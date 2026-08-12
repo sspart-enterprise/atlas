@@ -82,7 +82,10 @@ export function Terminal() {
     useSetPageTitle('Terminal');
     const navigate = useNavigate();
     const toast = useToast();
-    const { data: sessions = [], isLoading } = useCliSessions();
+    // Project terminals only. Standalone sessions live on their own page —
+    // they have no project, no branch and no worktree, so every filter and
+    // every column on this one would be empty for them.
+    const { data: sessions = [], isLoading } = useCliSessions({ standalone: false });
     const { data: projects = [] } = useProjects();
     const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -244,7 +247,11 @@ export function Terminal() {
                             <SessionCard
                                 key={s.id}
                                 session={s}
-                                projectName={projectNameById.get(s.project_id) ?? s.project_id}
+                                projectName={
+                                    s.project_id
+                                        ? projectNameById.get(s.project_id) ?? s.project_id
+                                        : 'Standalone'
+                                }
                                 onOpen={() => navigate(sessionDetailUrl(s))}
                             />
                         ))}
