@@ -18,7 +18,7 @@ describe('Project OverviewTab', () => {
                     open_tasks: 3,
                     tasks_ready: 1,
                     tasks_in_flight: 5,
-                    tasks_waiting_info: 2,
+                    tasks_waiting_info: 2, task_count: 0, active_agent_ids: [],
                 }}
                 projectId="p1"
                 onJumpToHistory={vi.fn()}

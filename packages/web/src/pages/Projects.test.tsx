@@ -5,12 +5,8 @@ import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { Projects } from './Projects.js';
-import {
-    makeProject,
-    makeAgent,
-    makeProjectRepo,
-    makeTaskListItem,
-} from '../test-utils/factories.js';
+import type { ProjectTaskSummary } from '../api/types.js';
+import { makeProject, makeAgent, makeProjectRepo } from '../test-utils/factories.js';
 
 // Mutable flag so individual tests can force the mobile card-view fallback
 // branch (`view === 'cards' || isMobileLayout`) independently of `view`.
@@ -25,6 +21,10 @@ function reposAre(...repos: ReturnType<typeof makeProjectRepo>[]) {
     return http.get(`${BASE}/repos`, () => HttpResponse.json(repos));
 }
 
+function summaryRow(row: Partial<ProjectTaskSummary> & { project_id: string }): ProjectTaskSummary {
+    return { task_count: 0, sub_task_count: 0, assignee_agent_ids: [], ...row };
+}
+
 function baseHandlers(projects = [makeProject()]) {
     return [
         http.get(`${BASE}/projects/paged`, () =>
@@ -37,8 +37,8 @@ function baseHandlers(projects = [makeProject()]) {
         ),
         http.get(`${BASE}/projects`, () => HttpResponse.json(projects)),
         http.get(`${BASE}/agents`, () => HttpResponse.json([makeAgent()])),
-        http.get(`${BASE}/tasks`, () =>
-            HttpResponse.json([makeTaskListItem({ project_id: 'p1' })])
+        http.get(`${BASE}/projects/task-summary`, () =>
+            HttpResponse.json([summaryRow({ project_id: 'p1', task_count: 1 })])
         ),
         ...defaultHandlers,
     ];
@@ -229,14 +229,17 @@ describe('Projects page', () => {
 
     it('renders with tasks assigned to agents (exercises categoriesByProject useMemo)', async () => {
         const agent = makeAgent({ id: 'a1', category: 'software-dev' });
-        const task = makeTaskListItem({ project_id: 'p1', assignee_agent_id: 'a1' });
         server.use(
             http.get(`${BASE}/projects/paged`, () =>
                 HttpResponse.json({ rows: [makeProject()], total: 1, page: 1, limit: 20 })
             ),
             http.get(`${BASE}/projects`, () => HttpResponse.json([makeProject()])),
             http.get(`${BASE}/agents`, () => HttpResponse.json([agent])),
-            http.get(`${BASE}/tasks`, () => HttpResponse.json([task])),
+            http.get(`${BASE}/projects/task-summary`, () =>
+                HttpResponse.json([
+                    summaryRow({ project_id: 'p1', task_count: 1, assignee_agent_ids: ['a1'] }),
+                ])
+            ),
             ...defaultHandlers
         );
         renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
@@ -248,22 +251,29 @@ describe('Projects page', () => {
         fireEvent.click(screen.getAllByText('All')[0]!);
     });
 
-    it('sums sub_task_count across tasks for the sub-task totals', async () => {
+    it('reads the task and sub-task totals from the summary, never the Task list', async () => {
         server.use(
             http.get(`${BASE}/projects/paged`, () =>
                 HttpResponse.json({ rows: [makeProject()], total: 1, page: 1, limit: 20 })
             ),
             http.get(`${BASE}/projects`, () => HttpResponse.json([makeProject()])),
-            http.get(`${BASE}/tasks`, () =>
+            http.get(`${BASE}/projects/task-summary`, () =>
                 HttpResponse.json([
-                    makeTaskListItem({ id: 't1', project_id: 'p1', sub_task_count: 2 }),
-                    makeTaskListItem({ id: 't2', project_id: 'p1', sub_task_count: 1 }),
+                    summaryRow({ project_id: 'p1', task_count: 2, sub_task_count: 3 }),
                 ])
             ),
             ...defaultHandlers
         );
+        let taskListCalls = 0;
+        server.use(
+            http.get(`${BASE}/tasks`, () => {
+                taskListCalls += 1;
+                return HttpResponse.json([]);
+            })
+        );
         renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
         expect(await screen.findByText(/2 tasks · 3 sub-tasks/)).toBeInTheDocument();
+        expect(taskListCalls).toBe(0);
     });
 
     it('page and rows come from the URL; changing them requests that page', async () => {
@@ -398,7 +408,6 @@ describe('Projects page', () => {
             ),
             http.get(`${BASE}/projects`, () => HttpResponse.json([makeProject()])),
             http.get(`${BASE}/agents`, () => HttpResponse.json([])),
-            http.get(`${BASE}/tasks`, () => HttpResponse.json([])),
             ...defaultHandlers
         );
         renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
@@ -434,14 +443,17 @@ describe('Projects page', () => {
         const p1 = makeProject({ id: 'p1', name: 'SW Project' });
         const p2 = makeProject({ id: 'p2', name: 'Empty Project' });
         const agent = makeAgent({ id: 'a1', category: 'software-dev' });
-        const task = makeTaskListItem({ project_id: 'p1', assignee_agent_id: 'a1' });
         server.use(
             http.get(`${BASE}/projects/paged`, () =>
                 HttpResponse.json({ rows: [p1, p2], total: 2, page: 1, limit: 20 })
             ),
             http.get(`${BASE}/projects`, () => HttpResponse.json([p1, p2])),
             http.get(`${BASE}/agents`, () => HttpResponse.json([agent])),
-            http.get(`${BASE}/tasks`, () => HttpResponse.json([task])),
+            http.get(`${BASE}/projects/task-summary`, () =>
+                HttpResponse.json([
+                    summaryRow({ project_id: 'p1', task_count: 1, assignee_agent_ids: ['a1'] }),
+                ])
+            ),
             ...defaultHandlers
         );
         renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
@@ -466,7 +478,6 @@ describe('Projects page', () => {
             ),
             http.get(`${BASE}/projects`, () => HttpResponse.json([p])),
             http.get(`${BASE}/agents`, () => HttpResponse.json([])),
-            http.get(`${BASE}/tasks`, () => HttpResponse.json([])),
             reposAre(makeProjectRepo({ name: 'repo' })),
             ...defaultHandlers
         );
@@ -486,7 +497,6 @@ describe('Projects page', () => {
             ),
             http.get(`${BASE}/projects`, () => HttpResponse.json([p])),
             http.get(`${BASE}/agents`, () => HttpResponse.json([])),
-            http.get(`${BASE}/tasks`, () => HttpResponse.json([])),
             reposAre(
                 makeProjectRepo({ id: 'r1', name: 'first' }),
                 makeProjectRepo({ id: 'r2', name: 'second' }),
@@ -513,7 +523,6 @@ describe('Projects page', () => {
             ),
             http.get(`${BASE}/projects`, () => HttpResponse.json([one, none, two])),
             http.get(`${BASE}/agents`, () => HttpResponse.json([])),
-            http.get(`${BASE}/tasks`, () => HttpResponse.json([])),
             http.get(`${BASE}/repos`, () => {
                 repoFetches += 1;
                 return HttpResponse.json([
@@ -536,14 +545,21 @@ describe('Projects page', () => {
     it('L108: agentCategoryById miss — task assignee_agent_id not in agents list', async () => {
         // Task has assignee_agent_id 'unknown-agent' which is not in the agents array.
         // This exercises the `if (!category) return` branch at L108.
-        const task = makeTaskListItem({ project_id: 'p1', assignee_agent_id: 'unknown-agent' });
         server.use(
             http.get(`${BASE}/projects/paged`, () =>
                 HttpResponse.json({ rows: [makeProject()], total: 1, page: 1, limit: 20 })
             ),
             http.get(`${BASE}/projects`, () => HttpResponse.json([makeProject()])),
             http.get(`${BASE}/agents`, () => HttpResponse.json([])), // no agents → category lookup misses
-            http.get(`${BASE}/tasks`, () => HttpResponse.json([task])),
+            http.get(`${BASE}/projects/task-summary`, () =>
+                HttpResponse.json([
+                    summaryRow({
+                        project_id: 'p1',
+                        task_count: 1,
+                        assignee_agent_ids: ['unknown-agent'],
+                    }),
+                ])
+            ),
             ...defaultHandlers
         );
         renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
@@ -562,7 +578,6 @@ describe('Projects page', () => {
             ),
             http.get(`${BASE}/projects`, () => HttpResponse.json([noRepos])),
             http.get(`${BASE}/agents`, () => HttpResponse.json([])),
-            http.get(`${BASE}/tasks`, () => HttpResponse.json([])),
             reposAre(),
             ...defaultHandlers
         );
@@ -570,10 +585,10 @@ describe('Projects page', () => {
         renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
         await screen.findByText('NoUrl Project');
         expect((await screen.findAllByText('No repos')).length).toBeGreaterThan(0);
-        // Switch to table view — the Repos cell falls back to an em-dash.
+        // Table view says the same as the card.
         fireEvent.click(screen.getByRole('button', { name: /^Table$/i }));
         await waitFor(() => expect(screen.getByText('NoUrl Project')).toBeInTheDocument());
-        expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+        expect(screen.getByRole('cell', { name: 'No repos' })).toBeInTheDocument();
     }, 30000);
 
     it('L203: ownerName fallback — settings without owner_name uses "Owner" default', async () => {
@@ -620,7 +635,6 @@ describe('Projects page', () => {
             // full list used for projectById also returns p99 initially
             http.get(`${BASE}/projects`, () => HttpResponse.json([tableProject])),
             http.get(`${BASE}/agents`, () => HttpResponse.json([])),
-            http.get(`${BASE}/tasks`, () => HttpResponse.json([])),
             ...defaultHandlers
         );
         renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
@@ -719,7 +733,6 @@ describe('Projects page', () => {
             ),
             http.get(`${BASE}/projects`, () => HttpResponse.json([p])),
             http.get(`${BASE}/agents`, () => HttpResponse.json([])),
-            http.get(`${BASE}/tasks`, () => HttpResponse.json([])),
             ...defaultHandlers
         );
         renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
@@ -757,7 +770,6 @@ describe('Projects page', () => {
             ),
             http.get(`${BASE}/projects`, () => HttpResponse.json([makeProject()])),
             http.get(`${BASE}/agents`, () => HttpResponse.json([])),
-            http.get(`${BASE}/tasks`, () => HttpResponse.json([])),
             ...defaultHandlers
         );
         renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
@@ -799,7 +811,6 @@ describe('Projects page', () => {
             ),
             http.get(`${BASE}/projects`, () => HttpResponse.json([rawProject])),
             http.get(`${BASE}/agents`, () => HttpResponse.json([])),
-            http.get(`${BASE}/tasks`, () => HttpResponse.json([])),
             ...defaultHandlers
         );
         renderWithProviders(<Projects />, { initialEntries: ['/projects'] });

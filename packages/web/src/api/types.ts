@@ -29,11 +29,22 @@ export interface TerminalCostSummary {
     session_count: number;
 }
 
+// `GET /api/projects/task-summary`: one row per project with any listed Task.
+export interface ProjectTaskSummary {
+    project_id: string;
+    task_count: number;
+    sub_task_count: number;
+    /** Distinct Task assignees; the list's category filter reads them. */
+    assignee_agent_ids: string[];
+}
+
 export interface ProjectCounts {
     open_tasks: number;
     tasks_ready: number;
     tasks_in_flight: number;
     tasks_waiting_info: number;
+    task_count: number;
+    active_agent_ids: string[];
     costSummary?: CostSummary;
     terminalCostSummary?: TerminalCostSummary;
 }

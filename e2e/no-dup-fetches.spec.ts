@@ -478,16 +478,20 @@ test.describe('useAgentRuns family — endpoint distinctness audit', () => {
 });
 
 test.describe('per-kind list endpoints vs useIssues tree — double-fetch audit', () => {
-    test('ProjectDetail calls /api/issues/tree once and no per-kind list endpoint', async ({ page }) => {
+    test('ProjectDetail calls /api/issues/tree once, on the Tasks tab only, and no per-kind list endpoint', async ({ page }) => {
         const href = `/projects/${await firstProjectId(page)}`;
 
-        const fetches = await captureApiFetches(page, () => goto(page, href));
+        // The other tabs read the tab count and Active agents from /api/counts.
+        const overview = await captureApiFetches(page, () => goto(page, href));
+        expect(overview.filter((f) => f.method === 'GET' && f.path === '/api/issues/tree')).toHaveLength(0);
+
+        const fetches = await captureApiFetches(page, () => goto(page, `${href}?tab=tasks`));
         const gets = (path: string) => fetches.filter((f) => f.method === 'GET' && f.path === path);
 
         const treeCalls = gets('/api/issues/tree');
         expect(
             treeCalls.length,
-            `ProjectDetail should call /api/issues/tree exactly once; got ${treeCalls.length}`,
+            `ProjectDetail's Tasks tab should call /api/issues/tree exactly once; got ${treeCalls.length}`,
         ).toBe(1);
         expect(gets('/api/tasks').length, 'ProjectDetail should NOT call /api/tasks (use tree)').toBe(0);
         expect(gets('/api/sub-tasks').length, 'ProjectDetail should NOT call /api/sub-tasks (use tree)').toBe(0);

@@ -101,7 +101,10 @@ export function ProjectDetail() {
         data: issueTree,
         error: issueTreeError,
         refetch: refetchIssueTree,
-    } = useIssues({ projectId: id });
+    // The whole tree is only the Tasks tab's: the tab count and Active agents
+    // come from `counts`, so the other tabs skip a download that grows with
+    // every Task in the project.
+    } = useIssues({ projectId: id, enabled: currentTab === 'tasks' });
     const subTasks = useMemo(
         () =>
             issueTree ? flattenIssueTree(issueTree.tree).filter((n) => n.kind === 'sub_task') : [],
@@ -151,12 +154,9 @@ export function ProjectDetail() {
 
     // Active agents = agents assigned to any open task or sub-task in this project.
     const activeAgents = useMemo(() => {
-        const ids = new Set<string>();
-        for (const i of [...tasks, ...subTasks]) {
-            if (i.assignee_agent_id && i.status !== 'done') ids.add(i.assignee_agent_id);
-        }
+        const ids = new Set(counts?.active_agent_ids ?? []);
         return agents.filter((w) => ids.has(w.id));
-    }, [tasks, subTasks, agents]);
+    }, [counts?.active_agent_ids, agents]);
 
     const { data: guardrailRules } = useProjectGuardrails(id);
     const activeRuleTitles = useMemo(
@@ -299,7 +299,7 @@ export function ProjectDetail() {
                         </Box>
                     }
                     iconPosition="start"
-                    label={`Tasks  ${tasks.length}`}
+                    label={`Tasks  ${counts?.task_count ?? 0}`}
                 />
                 <Tab
                     value="guardrails"

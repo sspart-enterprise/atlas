@@ -96,9 +96,9 @@ describe('ProjectsTable', () => {
         expect(screen.getByText(/No projects match this filter/i)).toBeInTheDocument();
     });
 
-    it('renders em-dash for missing gitPath', () => {
+    it('says "No repos" for a project without one, as the card does', () => {
         renderTable();
-        expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+        expect(screen.getByRole('cell', { name: 'No repos' })).toBeInTheDocument();
     });
 
     it('renders every repo name when the project has several repos', () => {

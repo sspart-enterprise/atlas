@@ -12,14 +12,14 @@ const emptyCounts: ProjectCounts = {
     open_tasks: 0,
     tasks_ready: 0,
     tasks_in_flight: 0,
-    tasks_waiting_info: 0,
+    tasks_waiting_info: 0, task_count: 0, active_agent_ids: [],
 };
 
 const countsWith: ProjectCounts = {
     open_tasks: 5,
     tasks_ready: 2,
     tasks_in_flight: 3,
-    tasks_waiting_info: 1,
+    tasks_waiting_info: 1, task_count: 0, active_agent_ids: [],
     costSummary: {
         total_cost_usd: 12.5,
         run_count: 8,

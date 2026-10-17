@@ -40,6 +40,15 @@ export function useProjectsPaged(params: { page: number; limit: number }) {
     });
 }
 
+// Per-project Task totals for /projects. Under ['projects'], which every
+// item change (counts_changed) invalidates.
+export function useProjectTaskSummary() {
+    return useQuery({
+        queryKey: ['projects', 'task-summary'],
+        queryFn: () => api.projects.taskSummary(),
+    });
+}
+
 export function useProject(id: string) {
     return useQuery({
         queryKey: ['projects', id],

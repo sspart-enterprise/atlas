@@ -460,10 +460,15 @@ describe('ProjectDetail page', () => {
 
     it('derives sub_task_count per task from the tree (with and without sub-tasks)', async () => {
         const user = userEvent.setup();
+        let treeCalls = 0;
         registerProjectMocks(
             undefined,
-            http.get('http://localhost:3000/api/issues/tree', () =>
-                HttpResponse.json({
+            http.get('http://localhost:3000/api/counts/project/p1', () =>
+                HttpResponse.json({ task_count: 2, active_agent_ids: [] })
+            ),
+            http.get('http://localhost:3000/api/issues/tree', () => {
+                treeCalls += 1;
+                return HttpResponse.json({
                     tree: [
                         taskNode('ATL-1', [
                             subTaskNode({ id: 'ATL-2' }),
@@ -476,8 +481,8 @@ describe('ProjectDetail page', () => {
                         makeTask({ id: 'ATL-1', title: 'Task With Sub-tasks' }),
                         makeTask({ id: 'ATL-9', title: 'Task Without Sub-tasks' }),
                     ],
-                })
-            )
+                });
+            })
         );
         renderWithProviders(
             <Routes>
@@ -485,7 +490,10 @@ describe('ProjectDetail page', () => {
             </Routes>,
             { initialEntries: ['/projects/p1'] }
         );
-        await user.click(await screen.findByRole('tab', { name: /tasks\s+2/i }));
+        // The tab count comes from the counts call; the tree waits for the tab.
+        const tasksTab = await screen.findByRole('tab', { name: /tasks\s+2/i });
+        expect(treeCalls).toBe(0);
+        await user.click(tasksTab);
         // The sub-task count cell sits right after the title cell.
         const countCell = (title: string) =>
             screen.getByText(title).parentElement?.nextElementSibling?.textContent;
@@ -545,43 +553,24 @@ describe('ProjectDetail page', () => {
         expect(matches.length).toBeGreaterThan(0);
     });
 
-    it('activeAgents includes task/sub-task assignees, excluding done items', async () => {
+    it('activeAgents come from the counts call, without loading the issue tree', async () => {
         const agentA = makeAgent({ id: 'agent-a', name: 'Agent A' });
         const agentB = makeAgent({ id: 'agent-b', name: 'Agent B' });
-        const agentDoneTask = makeAgent({ id: 'agent-done-task', name: 'Done Task Agent' });
-        const agentDoneSub = makeAgent({ id: 'agent-done-sub', name: 'Done Sub-task Agent' });
+        const idle = makeAgent({ id: 'agent-idle', name: 'Idle Agent' });
+        let treeCalls = 0;
         registerProjectMocks(
             undefined,
             http.get('http://localhost:3000/api/agents', () =>
-                HttpResponse.json([agentA, agentB, agentDoneTask, agentDoneSub])
+                HttpResponse.json([agentA, agentB, idle])
             ),
-            http.get('http://localhost:3000/api/issues/tree', () =>
-                HttpResponse.json({
-                    tree: [
-                        taskNode('ATL-1', [
-                            subTaskNode({
-                                id: 'ATL-2',
-                                assignee_agent_id: 'agent-b',
-                                status: 'in_progress',
-                            }),
-                            subTaskNode({
-                                id: 'ATL-3',
-                                assignee_agent_id: 'agent-done-sub',
-                                status: 'done',
-                            }),
-                        ]),
-                    ],
-                    projects: [],
-                    tasks: [
-                        makeTask({ id: 'ATL-1', assignee_agent_id: 'agent-a' }),
-                        makeTask({
-                            id: 'ATL-4',
-                            assignee_agent_id: 'agent-done-task',
-                            status: 'done',
-                        }),
-                    ],
-                })
-            )
+            // The server leaves out done and archived work (counts.test.ts).
+            http.get('http://localhost:3000/api/counts/project/p1', () =>
+                HttpResponse.json({ task_count: 1, active_agent_ids: ['agent-a', 'agent-b'] })
+            ),
+            http.get('http://localhost:3000/api/issues/tree', () => {
+                treeCalls += 1;
+                return HttpResponse.json({ tree: [], projects: [], tasks: [] });
+            })
         );
         renderWithProviders(
             <Routes>
@@ -589,11 +578,10 @@ describe('ProjectDetail page', () => {
             </Routes>,
             { initialEntries: ['/projects/p1'] }
         );
-        // Active agents surface in the right rail: Agent A (task) + Agent B (open sub-task).
         expect(await screen.findByText('Agent A')).toBeInTheDocument();
         expect(screen.getByText('Agent B')).toBeInTheDocument();
-        expect(screen.queryByText('Done Task Agent')).not.toBeInTheDocument();
-        expect(screen.queryByText('Done Sub-task Agent')).not.toBeInTheDocument();
+        expect(screen.queryByText('Idle Agent')).not.toBeInTheDocument();
+        expect(treeCalls).toBe(0);
     });
 
     const renderDetail = (tab = '') =>
@@ -610,7 +598,10 @@ describe('ProjectDetail page', () => {
             http.get('http://localhost:3000/api/projects/p1', () => {
                 calls++;
                 return calls === 1
-                    ? HttpResponse.json({ error: 'db down', kind: 'internal_error' }, { status: 500 })
+                    ? HttpResponse.json(
+                          { error: 'db down', kind: 'internal_error' },
+                          { status: 500 }
+                      )
                     : HttpResponse.json(makeProject({ id: 'p1', name: 'Atlas' }));
             }),
             ...defaultHandlers
@@ -625,7 +616,10 @@ describe('ProjectDetail page', () => {
     it('a 404 still says "Project not found"', async () => {
         server.use(
             http.get('http://localhost:3000/api/projects/p1', () =>
-                HttpResponse.json({ error: 'Project not found', kind: 'not_found' }, { status: 404 })
+                HttpResponse.json(
+                    { error: 'Project not found', kind: 'not_found' },
+                    { status: 404 }
+                )
             ),
             ...defaultHandlers
         );
@@ -673,7 +667,10 @@ describe('ProjectDetail page', () => {
         );
 
     it('shows the "Guard-rails active" pill and rail titles from the rules, not guardrails_md', async () => {
-        registerProjectMocks(makeProject({ id: 'p1', name: 'Atlas', guardrails_md: '' }), withRule(1));
+        registerProjectMocks(
+            makeProject({ id: 'p1', name: 'Atlas', guardrails_md: '' }),
+            withRule(1)
+        );
         renderWithProviders(
             <Routes>
                 <Route path="/projects/:id" element={<ProjectDetail />} />

@@ -87,9 +87,9 @@ test.describe('/projects', () => {
             const body = (await (await r.fetch()).json()) as { rows: unknown[] };
             await r.fulfill({ json: { ...body, rows: body.rows.slice(0, 1), total: 1 } });
         });
-        await page.route(/\/api\/tasks(\?.*)?$/, async (r) => {
+        await page.route('**/api/projects/task-summary', async (r) => {
             const body = (await (await r.fetch()).json()) as Array<Record<string, unknown>>;
-            await r.fulfill({ json: body.slice(0, 1).map((t) => ({ ...t, sub_task_count: 1 })) });
+            await r.fulfill({ json: body.slice(0, 1).map((s) => ({ ...s, task_count: 1, sub_task_count: 1 })) });
         });
         await goto(page, '/projects');
         await expect(page.locator('main header')).toContainText('1 project · 1 task · 1 sub-task');
