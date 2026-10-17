@@ -2,7 +2,7 @@
   "generated_at": "2026-06-26",
   "source": "W7 chunk 1 perf-baseline.ndjson (CI artifact, not committed)",
   "metric": "nav_timing.load_ms",
-  "notes": "Floors are CURRENT p95 + 25% headroom. They lock in dev-mode-on-Windows worst-case; CI on Linux + Vite dev still hits Vite cold-compile tail. Goal per master plan is p95 < 200ms — that requires production-build perf measurement, currently deferred. These floors catch regressions, not absolute SLOs.",
+  "notes": "Floors are CURRENT p95 + 25% headroom. They lock in dev-mode-on-Windows worst-case; CI on Linux + Vite dev still hits Vite cold-compile tail. Goal per master plan is p95 < 200ms — that requires production-build perf measurement, currently deferred. These floors catch regressions, not absolute SLOs. 2026-10-18: project tabs (all 7) and /tasks/ETM-1, /sub-tasks/ETM-2 regenerated from 9-40 dev samples each (chromium); prod run of the same routes: p95 13-35ms, all under the 200ms strict ceiling.",
   "routes": {
     "/": {
       "samples": 23,
@@ -65,28 +65,46 @@
       "floor_ms": 380
     },
     "/projects/e2e-terminal-project?tab=guardrails": {
-      "samples": 2,
-      "p50_ms": 143,
-      "p95_ms": 143,
-      "floor_ms": 179
+      "samples": 10,
+      "p50_ms": 171,
+      "p95_ms": 180,
+      "floor_ms": 225
     },
     "/projects/e2e-terminal-project?tab=history": {
-      "samples": 2,
-      "p50_ms": 129,
-      "p95_ms": 129,
-      "floor_ms": 162
+      "samples": 9,
+      "p50_ms": 148,
+      "p95_ms": 178,
+      "floor_ms": 222
+    },
+    "/projects/e2e-terminal-project?tab=jira": {
+      "samples": 9,
+      "p50_ms": 149,
+      "p95_ms": 175,
+      "floor_ms": 219
     },
     "/projects/e2e-terminal-project?tab=overview": {
-      "samples": 3,
+      "samples": 10,
       "p50_ms": 260,
-      "p95_ms": 260,
-      "floor_ms": 325
+      "p95_ms": 266,
+      "floor_ms": 332
+    },
+    "/projects/e2e-terminal-project?tab=repos": {
+      "samples": 10,
+      "p50_ms": 152,
+      "p95_ms": 171,
+      "floor_ms": 214
+    },
+    "/projects/e2e-terminal-project?tab=setup": {
+      "samples": 9,
+      "p50_ms": 158,
+      "p95_ms": 177,
+      "floor_ms": 221
     },
     "/projects/e2e-terminal-project?tab=tasks": {
-      "samples": 2,
-      "p50_ms": 141,
-      "p95_ms": 141,
-      "floor_ms": 177
+      "samples": 10,
+      "p50_ms": 193,
+      "p95_ms": 224,
+      "floor_ms": 280
     },
     "/queue": {
       "samples": 20,
@@ -124,11 +142,23 @@
       "p95_ms": 15621,
       "floor_ms": 19527
     },
+    "/sub-tasks/ETM-2": {
+      "samples": 40,
+      "p50_ms": 249,
+      "p95_ms": 274,
+      "floor_ms": 342
+    },
     "/tasks": {
       "samples": 35,
       "p50_ms": 9308,
       "p95_ms": 23090,
       "floor_ms": 28863
+    },
+    "/tasks/ETM-1": {
+      "samples": 40,
+      "p50_ms": 255,
+      "p95_ms": 274,
+      "floor_ms": 342
     },
     "/tasks/new": {
       "samples": 19,
