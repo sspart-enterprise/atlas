@@ -134,7 +134,7 @@ test.describe('perf baseline', () => {
         // onClick, so the old locator matched nothing even with a seeded DB and
         // this walk silently never ran.
         const href = `/projects/${await firstProjectId(page)}`;
-        const tabs = ['overview', 'tasks', 'history', 'guardrails'] as const;
+        const tabs = ['overview', 'tasks', 'guardrails', 'repos', 'jira', 'setup', 'history'] as const;
         for (const tab of tabs) {
             const record = await gotoWithPerf(page, `${href}?tab=${tab}`);
             assertApiBudget(record, `${href}?tab=${tab}`);
