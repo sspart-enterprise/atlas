@@ -100,6 +100,15 @@ const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
         return new Response(`bytes of ${id}`, { status: 200, headers: { 'content-type': 'application/octet-stream' } });
     }
     if (url.pathname === '/rest/api/2/myself') return json({ displayName: 'Sam Owner' });
+    if (url.pathname === '/rest/api/3/jql/parse') {
+        // Strict validation: an unclosed "(" or the field `nosuchfield` is an error.
+        const [q = ''] = (JSON.parse(String(init?.body)) as { queries: string[] }).queries;
+        const errors = [
+            ...(q.split('(').length !== q.split(')').length ? ["Expecting ')' before the end of the query."] : []),
+            ...(/nosuchfield/.test(q) ? ["Field 'nosuchfield' does not exist or you do not have permission to view it."] : []),
+        ];
+        return json({ queries: [{ query: q, ...(errors.length ? { errors } : {}) }] });
+    }
     if (url.pathname === '/rest/api/2/field')
         return json([{ id: 'customfield_1', name: 'Acceptance Criteria' }]);
     if (url.pathname === '/rest/api/2/search/jql') {
@@ -211,6 +220,8 @@ async function configure() {
         { jql: 'project = ATL AND labels = development', workflow_id: 'wf-dev' },
         { jql: 'project = ATL', workflow_id: null }
     );
+    // Saving a source checks its JQL with Jira; that's setup, not what a test counts.
+    fakeFetch.mockClear();
 }
 
 async function insertRepo(id: string, projectId: string, name: string) {
@@ -298,6 +309,19 @@ describe('jira bridge config', () => {
                 repo_ids: ['nope'],
             })
         ).rejects.toThrow(/Repo nope is not in this project/);
+    });
+
+    it("checks the JQL with Jira on save: a syntax error or unknown field is refused, a good one saves, and with no connection it isn't checked", async () => {
+        const source = (jql: string) => jiraSync.createSource('p1', { jql, workflow_id: null, repo_ids: ['p1'] });
+        await expect(source('labels = x AND nosuchfield = 1')).resolves.toBeTruthy(); // not connected yet
+        await configure();
+        await expect(source('project = ATL AND (labels = x')).rejects.toThrow(/Jira rejects this JQL: Expecting '\)'/);
+        await expect(source('labels = x AND nosuchfield = 1')).rejects.toThrow(/Field 'nosuchfield' does not exist/);
+        const ok = await source('labels = x');
+        await expect(jiraSync.updateSource('p1', ok.id, { jql: 'labels = (x' })).rejects.toThrow(/Jira rejects this JQL/);
+        // Jira down: the save goes ahead, as before.
+        failStatus = 503;
+        await expect(source('labels = y')).resolves.toBeTruthy();
     });
 
     it('drops the stored token when the site or email changes, and never sends it elsewhere', async () => {
@@ -798,6 +822,19 @@ describe('jira bridge failures', () => {
         // The same failure again is not news.
         await expect(jiraSync.syncNow()).rejects.toBeTruthy();
         expect(sendExternal).toHaveBeenCalledTimes(1);
+    });
+
+    it("a project's own Sync now failure links to that project's Jira tab, where its sources are", async () => {
+        await configure();
+        failStatus = 400;
+        await expect(jiraSync.syncNow({ id: 'p1', name: 'Project p1' })).rejects.toBeTruthy();
+        const row = await testDb
+            .selectFrom('notifications')
+            .select(['link_url', 'message'])
+            .where('event_type', '=', 'jira_sync')
+            .executeTakeFirstOrThrow();
+        expect(row.link_url).toBe('/projects/p1?tab=jira');
+        expect(row.message).toMatch(/^Jira sync failed: Project p1: /);
     });
 
     it('import notifications open the imported Task', async () => {
@@ -1722,6 +1759,8 @@ describe('jira bridge v2 — scenario matrix', () => {
     const setMap = (projectId: string, map: unknown) =>
         testDb.updateTable('projects').set({ jira_status_map: map === null ? null : JSON.stringify(map) } as never).where('id', '=', projectId).execute();
     const row = (key: string) => testDb.selectFrom('jira_issues').selectAll().where('jira_key', '=', key).executeTakeFirst();
+    const lastNotice = async () =>
+        (await testDb.selectFrom('notifications').select('message').where('event_type', '=', 'jira_sync').orderBy('id', 'desc').executeTakeFirst())?.message;
 
     beforeEach(async () => {
         board = [...BOARD];
@@ -1772,6 +1811,7 @@ describe('jira bridge v2 — scenario matrix', () => {
         await jiraSync.syncNow();
         // Source for `design` has no workflow: can't queue, stays Draft and says so.
         expect((await taskFor('ATL-1')).status).toBe('draft');
+        expect(await lastNotice()).toMatch(/: [A-Z]+-\d+ stays Draft: pick a workflow to queue it$/);
     });
 
     it('a three-column board (To Do / In Progress / Done, no Draft): imports straight to Ready, works, reopens', async () => {
@@ -1833,6 +1873,7 @@ describe('jira bridge v2 — scenario matrix', () => {
         setJira('ATL-1', 'Selected for Development');
         await jiraSync.syncNow();
         expect((await taskFor('ATL-1')).status).toBe('draft');
+        expect(await lastNotice()).toMatch(/: [A-Z]+-\d+ reopened to Draft: pick a workflow to queue it$/);
     });
 
     it('Jira jumping a Draft Task to an in-progress / done / unmapped status changes nothing in Atlas', async () => {

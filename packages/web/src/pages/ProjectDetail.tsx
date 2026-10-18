@@ -30,6 +30,7 @@ import { SetupTab } from './project/SetupTab.js';
 import { DefaultWorkflowCard } from './project/DefaultWorkflowCard.js';
 import { JiraStatusMapCard } from './project/JiraStatusMapCard.js';
 import { ProjectJiraCard } from './project/ProjectJiraCard.js';
+import { AddRepoDialog } from './project/AddRepoDialog.js';
 import { ProjectReposCard } from './project/ProjectReposCard.js';
 import { ProjectTeamCard } from './project/ProjectTeamCard.js';
 const DeleteProjectModal = lazyNamed(
@@ -72,7 +73,6 @@ export function ProjectDetail() {
     // functions and the memo never gets a chance to skip.
     const handleRename = useCallback(() => setRenameOpen(true), []);
     const handleEditGuardrails = useCallback(() => setTab('guardrails'), [setTab]);
-    const handleViewRepos = useCallback(() => setTab('repos'), [setTab]);
     const handleManageSecrets = useCallback(() => setSecretsOpen(true), []);
     const handleJumpToHistory = useCallback(() => setTab('history'), [setTab]);
     const handleGenerateAiScaffold = useCallback(() => setAiScaffoldOpen(true), []);
@@ -87,6 +87,14 @@ export function ProjectDetail() {
     } = useProject(id);
     const handleDelete = useCallback(() => setDeleting(project), [project]);
     const { data: repos = NO_REPOS } = useProjectRepos(id);
+    // With no repos the header button reads "Add a repo": it opens the dialog,
+    // not just the Repos tab (where it would otherwise do nothing).
+    const [addRepoOpen, setAddRepoOpen] = useState(false);
+    const noRepos = repos.length === 0;
+    const handleViewRepos = useCallback(() => {
+        setTab('repos');
+        if (noRepos) setAddRepoOpen(true);
+    }, [setTab, noRepos]);
     const { data: agents = [] } = useAgents();
     const { data: settings } = useSettings();
     // Lifted from per-tab containers so tab swaps are pure-render. The fetches
@@ -455,6 +463,8 @@ export function ProjectDetail() {
                 displayId={displayId}
                 onClose={() => setRenameOpen(false)}
             />
+
+            {addRepoOpen && <AddRepoDialog projectId={id} onClose={() => setAddRepoOpen(false)} />}
 
             <GenerateAiScaffoldDialog
                 project={project}

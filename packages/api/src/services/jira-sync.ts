@@ -347,12 +347,34 @@ async function validateSource(
             if (!repos.has(id)) throw bad(`Repo ${id} is not in this project`);
         }
     }
-    if (!input.workflow_id) return;
-    const wf = await workflowsService.get(input.workflow_id);
-    if (!wf) throw bad('Workflow not found');
-    if (wf.input_kind !== 'item') throw bad(`${wf.name} does not take Tasks`);
-    if (wf.project_id && wf.project_id !== projectId)
-        throw bad(`${wf.name} belongs to a different project`);
+    if (input.workflow_id) {
+        const wf = await workflowsService.get(input.workflow_id);
+        if (!wf) throw bad('Workflow not found');
+        if (wf.input_kind !== 'item') throw bad(`${wf.name} does not take Tasks`);
+        if (wf.project_id && wf.project_id !== projectId)
+            throw bad(`${wf.name} belongs to a different project`);
+    }
+    if (input.jql !== undefined) {
+        const errors = await jqlErrors(input.jql);
+        if (errors.length > 0) throw bad(`Jira rejects this JQL: ${errors.join(' ')}`);
+    }
+}
+
+/**
+ * Jira's own strict check, so a broken query fails on save instead of at the
+ * next poll. Strict also names a field that doesn't exist, which a search
+ * quietly answers with no issues. No connection, or Jira unreachable: the
+ * save goes ahead (the sync reports it as before).
+ */
+async function jqlErrors(jql: string): Promise<string[]> {
+    const row = await loadRow();
+    if (!row?.site_url || !row.email || !row.api_token_encrypted) return [];
+    const parsed = await jiraFetch<{ queries?: { errors?: string[] }[] }>(
+        credsOf(row),
+        '/rest/api/3/jql/parse?validation=strict',
+        { method: 'POST', body: { queries: [jql] } }
+    ).catch(() => null);
+    return parsed?.queries?.[0]?.errors ?? [];
 }
 
 async function createSource(
@@ -856,10 +878,14 @@ async function followJiraStatus(
     }
     await notificationsService.create({
         event_type: 'jira_sync',
+        // Not queued means the Task is Draft now: say so, not "moved".
         message:
             `${issue.key} moved to "${now}" in Jira: ${task.id} ` +
-            (reopened ? 'reopened' : 'moved') +
-            (target === 'ready' ? (queued ? ' and queued' : ' (pick a workflow to queue it)') : ' to Draft'),
+            (target === 'ready' && queued
+                ? `${reopened ? 'reopened' : 'moved'} and queued`
+                : target === 'ready'
+                  ? `${reopened ? 'reopened to Draft' : 'stays Draft'}: pick a workflow to queue it`
+                  : `${reopened ? 'reopened' : 'moved'} to Draft`),
         kind: target === 'ready' && !queued ? 'needs_you' : 'update',
         issue_type: 'task',
         issue_id: task.id,
@@ -1482,7 +1508,13 @@ async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
     }
 }
 
-async function recordSync(ok: boolean, message: string, stampSyncTime: boolean): Promise<void> {
+async function recordSync(
+    ok: boolean,
+    message: string,
+    stampSyncTime: boolean,
+    // A project's own "Sync now" points at that project's Jira tab, where its sources are.
+    linkUrl = '/settings?tab=jira'
+): Promise<void> {
     const text = message.slice(0, 2_000);
     // A failing push used to surface only as grey text on the Settings tab, so a
     // 401 (which also abandons every remaining issue in the pass) went unnoticed
@@ -1509,7 +1541,7 @@ async function recordSync(ok: boolean, message: string, stampSyncTime: boolean):
             event_key: 'jira.sync_failed',
             kind: 'needs_you',
             agent_id: null,
-            link_url: '/settings?tab=jira',
+            link_url: linkUrl,
         });
         await sendExternalForNotification(n.id, n.message, 'jira.sync_failed').catch(() => {
             /* outward delivery is best-effort; the row and the log carry it */
@@ -1535,6 +1567,7 @@ async function fullSync(
     const result = { ...EMPTY_RESULT };
     const prefix = project ? `${project.name}: ` : '';
     const stamp = project === null;
+    const link = project ? `/projects/${project.id}?tab=jira` : undefined;
     try {
         const row = await loadRow();
         const creds = credsOf(row);
@@ -1545,11 +1578,12 @@ async function fullSync(
         await recordSync(
             errors.length === 0 && notes.length === 0,
             prefix + [summarize(result), ...notes, ...errors].join(' '),
-            stamp
+            stamp,
+            link
         );
         return result;
     } catch (err) {
-        await recordSync(false, prefix + errMsg(err), stamp);
+        await recordSync(false, prefix + errMsg(err), stamp, link);
         throw err;
     }
 }

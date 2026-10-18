@@ -417,6 +417,37 @@ This branch (`fix/projects-tasks-open-items`):
 | Worktree after a `push_code:false` run: kept while the Task exists, on purpose — without a push the worktree and its branch are the only copy of the work (`workflow-engine.ts` `deliver` cleans up only after a successful push). Deleting the Task left every such checkout on disk forever; now the delete removes the Task's and its sub-tasks' checkouts (workflow runs and direct runs; a multi-repo workspace folder too) and their local branches, in the background, skipping a still-running run. The delete dialog says unpushed work goes too. | `packages/api/src/services/run-repos.ts` `taskCheckouts` / `removeTaskCheckouts`, `services/tasks.ts` `delete`; `packages/web/src/components/ConfirmDeleteModal.tsx` | u:task-delete-worktrees (4, real git); u:ConfirmDeleteModal; WSA "a passing setup runs once…; deleting the Task removes the kept worktree" |
 | `/tasks` Rows = All scroll: measured, not a defect (4× CPU throttle, 2100 rows, ~9000 px/s: p95 19–23 ms, 0–52 ms long tasks; unthrottled ~5 ms). Two row/chip rewrites gave no repeatable gain, so neither shipped. The perf harness now fails a Projects / Tasks route whose scroll p95 passes 33.4 ms (two frames), whose long tasks while scrolling pass 200 ms, or that scrolls into a blank list. | `e2e/perf-harness/scroll-and-load.spec.ts` (`SCROLL_CEILING`) | `PERF=1 … playwright test -c playwright.perf.config.ts` against `pnpm perf:stack up` |
 
+## Real Jira (manual, dev stack, 2026-10-19)
+
+Site sspart.atlassian.net, Jira project ATL, issues ATL-15 / ATL-16 (label `atlas-e2e-jira`). Atlas side: throwaway project JZE (team config off), one repo, one source with no workflow (nothing could queue), mapping Draft = To Do, Ready = In Progress, Done = Done. Driven through the dev web UI; "Sync now" on the project's Jira tab each time. Project deleted with content afterwards.
+
+| Check | Result |
+|---|---|
+| Import: To Do issue → Draft Task, not queued; priority High → high; labels; Jira link; description + pre-import comment in the managed sections | pass (JZE-1) |
+| Import: issue in a Ready status, source has no workflow → Draft + needs-you "pick a workflow" | pass (JZE-2) |
+| Atlas → Jira status: a Draft Task moves its In Progress issue back to To Do, silently | pass (ATL-16) |
+| Jira → Atlas comment after import (Task not started) → "Comments from Jira" section | pass |
+| Atlas → Jira comment: Owner comment → "**Atlas JZE-1**: progress update. • Owner: …" | pass |
+| Jira → Atlas status: To Do → In Progress, no workflow → stays Draft, needs-you notification | pass |
+| Atlas → Jira done: Task Done → comment "Atlas JZE-2: done." + issue transitioned to Done | pass |
+| Reopen from Jira: Done → To Do → Task reopened to Draft, notification | pass |
+| Failure: JQL syntax error → `last_sync_ok=false`, `jira.sync_failed` needs-you notification, error toast on the tab | pass |
+| Delete project and content: Tasks, repo folder, source gone; `jira_issues` rows kept with `item_id` null (no re-import) | pass |
+| Attachments | not run: the Atlassian connector has no upload tool (fake-Jira JB/JM cover it) |
+| Bad token | not run: would overwrite the real saved Jira connection |
+
+## Fixed after the real-Jira walk
+
+| Finding | Fix | Where | Tests |
+|---|---|---|---|
+| Sidebar "Tasks N" counted archived Tasks (done > 7 days), so dev showed "Tasks 9" over an empty Tasks page. Predated this pass. | The Tasks and sub-tasks badges use the same archive scope as `/api/tasks` and `/projects`. | `packages/api/src/services/counts.ts` `getSidenavCounts` | u:counts "tasks and sub_tasks leave out archived Tasks…" (fails on the old code) |
+| Jira tables and numbered lists showed as raw wiki (`\|\|Field\|\|Value\|\|`, `# first step`) in a quoted description. | A quote renders Jira's blocks as what they mean: tables, numbered / bulleted lists (nested), `h1.`–`h6.` as bold (never a real heading), `{code}` / `{noformat}`. Every other block marker stays escaped text, and a list item's text can't open a block. | `packages/web/src/components/MarkdownBody.tsx` `quoteAsInline` | u:MarkdownPreview "quoted Jira wiki text renders Jira's blocks…" |
+| "JZE-1 moved (pick a workflow to queue it)" when the Task stayed Draft. | "stays Draft: pick a workflow to queue it" / "reopened to Draft: pick a workflow…". | `jira-sync.ts` `followJiraStatus` | u:jira-sync scenario matrix (2 assertions) |
+| A project "Sync now" failure linked to Settings → Jira, not the project's Jira tab with the bad source. | Project-scoped failures link to `/projects/:id?tab=jira`; the poller's still go to Settings. | `jira-sync.ts` `recordSync`, `fullSync` | u:jira-sync "a project's own Sync now failure links to that project's Jira tab…" |
+| A source's JQL wasn't checked on save; a syntax error surfaced only at the next sync, and an unknown field quietly matched nothing. | Saving a source runs Jira's strict JQL check (`POST /rest/api/3/jql/parse?validation=strict`) and refuses it with Jira's message. Not connected or Jira unreachable: the save goes ahead as before. | `jira-sync.ts` `validateSource`, `jqlErrors` | u:jira-sync "checks the JQL with Jira on save…" |
+| Delete project's success card said "No repos" for a project that had one: the finished delete drops `['projects', id]`, repos included. | The modal keeps the repos it showed when the delete started. | `pages/projects/DeleteProjectModal.tsx` | u:DeleteProjectModal "the success view still names the repo folders it removed…" (fails on the old code) |
+| The header's "Add a repo" (no repos yet) only switched to the Repos tab, so on that tab it did nothing. | With no repos it also opens the Add repo dialog; "N repos" still just opens the tab. | `pages/ProjectDetail.tsx` | u:ProjectDetail "the header's "Add a repo"…" (fails on the old code) |
+
 ## Open
 
-Nothing open.
+Nothing open. Not run against real Jira: attachments (the connector has no upload tool; fake-Jira JB / JM cover them) and a bad token (it would overwrite the real saved connection).

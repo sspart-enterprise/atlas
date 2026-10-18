@@ -233,27 +233,75 @@ const keepUrl = (url: string): string => url;
 /** The rendered markdown. Loaded on its own chunk by MarkdownPreview. */
 // Quotes hold imported Jira text (ADR 0016), which is wiki markup, not
 // markdown: "# step" is a numbered item and "||a||b||" a table there. So a
-// quote renders its own source lines with every block marker escaped, keeping
-// the inline marks (bold, code, links, Jira attachment images) and its line
-// breaks, and never turning into headings, lists or tables.
+// quote renders Jira's own blocks as what they mean in Jira — tables,
+// numbered and bulleted lists, h1.–h6. (as bold, never a real heading) and
+// {code} / {noformat} — and every other line with its block marker escaped,
+// keeping the inline marks (bold, code, links, Jira attachment images) and its
+// line breaks.
 // Only what opens a block: a bullet needs its space, a fence its three marks,
 // so a line starting with **bold** or `code` keeps its inline formatting.
 const BLOCK_START = /^([#>|=]|[*+-](\s|$)|-{3,}|`{3}|~{3})/;
+type QuoteLine = { kind: 'inline' | 'table' | 'list' | 'code'; text: string };
+const cells = (row: string, sep: string) => row.split(sep).map((c) => c.trim());
+// Escape what would open a block; "1." would start a list.
+const escapeBlock = (t: string) =>
+    BLOCK_START.test(t) ? `\\${t}` : t.replace(/^(\d+)([.)])/, '$1\\$2');
 export function quoteAsInline(quoteSource: string): string {
-    return quoteSource
-        .split('\n')
-        .map((line) => line.replace(/^\s*>\s?/, ''))
-        .map((line) => {
-            const indent = line.match(/^\s*/)?.[0] ?? '';
-            const rest = line.slice(indent.length);
-            // Leading spaces stay visible without becoming a code block.
-            const escaped = BLOCK_START.test(rest)
-                ? `\\${rest}`
-                : rest.replace(/^(\d+)([.)])/, '$1\\$2'); // "1." would start a list
-            return '\u00a0'.repeat(indent.length) + escaped;
+    let inCode = false;
+    const out: QuoteLine[] = [];
+    for (const raw of quoteSource.split('\n')) {
+        const line = raw.replace(/^\s*>\s?/, '');
+        if (/^\s*\{(code|noformat)(:[^}]*)?\}\s*$/.test(line)) {
+            inCode = !inCode;
+            out.push({ kind: 'code', text: '```' });
+            continue;
+        }
+        if (inCode) {
+            out.push({ kind: 'code', text: line });
+            continue;
+        }
+        const head = /^\s*\|\|(.*)\|\|\s*$/.exec(line);
+        const row = /^\s*\|(.*)\|\s*$/.exec(line);
+        if (head || row) {
+            const cs = head ? cells(head[1] ?? '', '||') : cells(row?.[1] ?? '', '|');
+            const md = `| ${cs.join(' | ')} |`;
+            // A table opens with a header row; Jira's may have none.
+            if (out.at(-1)?.kind !== 'table') {
+                out.push({ kind: 'table', text: md }, { kind: 'table', text: `|${cs.map(() => ' --- ').join('|')}|` });
+            } else out.push({ kind: 'table', text: md });
+            continue;
+        }
+        const item = /^([#*-]+)\s+(.*)$/.exec(line);
+        if (item && /^(#+|\*+|-)$/.test(item[1] ?? '')) {
+            const marks = item[1] ?? '';
+            const numbered = marks.startsWith('#');
+            const indent = (numbered ? '   ' : '  ').repeat(marks.length - 1);
+            // The item's own text can't open another block (a heading, a quote).
+            out.push({ kind: 'list', text: `${indent}${numbered ? '1.' : '-'} ${escapeBlock(item[2] ?? '')}` });
+            continue;
+        }
+        const heading = /^\s*h[1-6]\.\s+(.*)$/.exec(line);
+        if (heading) {
+            out.push({ kind: 'inline', text: `**${heading[1] ?? ''}**` });
+            continue;
+        }
+        const indent = line.match(/^\s*/)?.[0] ?? '';
+        const rest = line.slice(indent.length);
+        // Leading spaces stay visible without becoming a code block.
+        out.push({ kind: 'inline', text: '\u00a0'.repeat(indent.length) + escapeBlock(rest) });
+    }
+    if (inCode) out.push({ kind: 'code', text: '```' });
+    // Inline lines keep their breaks (a hard break between two non-empty
+    // lines); a block stays one block; a change of kind starts a new block.
+    return out
+        .map((l, i) => {
+            const prev = out[i - 1];
+            if (!prev) return l.text;
+            if (prev.kind !== l.kind) return `\n\n${l.text}`;
+            if (l.kind === 'inline' && prev.text !== '' && l.text !== '') return `\\\n${l.text}`;
+            return `\n${l.text}`;
         })
-        .join('\n')
-        .replace(/([^\n])\n(?=[^\n])/g, '$1\\\n');
+        .join('');
 }
 
 function Quote({ source }: { source: string }) {

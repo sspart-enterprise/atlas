@@ -132,15 +132,23 @@ export const countsService = {
                 .selectFrom('projects')
                 .select(({ fn }) => fn.countAll<string>().as('n'))
                 .executeTakeFirst(),
+            // Same archive scope as /api/tasks and /projects: a Task done more
+            // than 7 days ago is archived, and its sub-tasks with it. Counting
+            // them made the badge say "Tasks 9" over an empty Tasks page.
             db
                 .selectFrom('items_live')
                 .select(({ fn }) => fn.countAll<string>().as('n'))
                 .where('type', '=', 'task')
+                .where(sql<boolean>`(status <> 'done' OR updated_at >= NOW() - INTERVAL '7 days')`)
                 .executeTakeFirst(),
             db
-                .selectFrom('items_live')
+                .selectFrom('items_live as x')
+                .innerJoin('items_live as parent', 'parent.id', 'x.parent_id')
                 .select(({ fn }) => fn.countAll<string>().as('n'))
-                .where('type', '=', 'sub_task')
+                .where('x.type', '=', 'sub_task')
+                .where(
+                    sql<boolean>`(parent.status <> 'done' OR parent.updated_at >= NOW() - INTERVAL '7 days')`
+                )
                 .executeTakeFirst(),
             // Queue badge = Tasks queued for a workflow + Task runs running
             // now, the same rows the Queue page lists as queued / running

@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
 
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 
+import { sql } from 'kysely';
 import { countsService } from './counts.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
@@ -58,6 +59,20 @@ describe('countsService', () => {
             expect(c.agents).toBe(2);
             // unread notifications (read_at IS NULL)
             expect(c.notifications).toBe(1);
+        });
+
+        it('tasks and sub_tasks leave out archived Tasks (done > 7 days) and their sub-tasks, like /tasks', async () => {
+            await insertItem({ id: 'old', type: 'task', project_id: 'p1', title: 'Old', status: 'done' });
+            await insertItem({ id: 'old-st', type: 'sub_task', project_id: 'p1', parent_id: 'old', title: 'Old ST', status: 'done' });
+            // items_set_updated_at would reset updated_at to NOW().
+            await sql`
+                ALTER TABLE items DISABLE TRIGGER items_set_updated_at;
+                UPDATE items SET updated_at = NOW() - INTERVAL '8 days' WHERE id IN ('old', 'old-st');
+                ALTER TABLE items ENABLE TRIGGER items_set_updated_at;
+            `.execute(testDb);
+            const c = await countsService.getSidenavCounts();
+            // s4 is done but recent: still counted.
+            expect([c.tasks, c.sub_tasks]).toEqual([7, 5]);
         });
 
         it('queue = Tasks queued for a workflow + running Task runs', async () => {
