@@ -11,6 +11,8 @@ import {
     rowToTask,
 } from './items.js';
 import { eventsLog } from './events-log.js';
+import { appLog } from './app-log.js';
+import { removeTaskCheckouts, taskCheckouts } from './run-repos.js';
 import { projectReposService } from './project-repos.js';
 import { workflowsService } from './workflows.js';
 import { ApiError } from '../utils/errors.js';
@@ -267,6 +269,9 @@ export const tasksService = {
     },
 
     async delete(id: string): Promise<void> {
+        // Read the checkouts before the rows go; remove them after, in the
+        // background — a busy file can hold the removal for minutes.
+        const checkouts = await taskCheckouts(id);
         await eventsLog.record({
             item_id: id,
             item_type: 'task',
@@ -274,6 +279,9 @@ export const tasksService = {
         });
         await deleteItem(id);
         broadcastSSE({ type: 'counts_changed' });
+        void removeTaskCheckouts(checkouts).catch((err: unknown) => {
+            appLog().warn({ err, taskId: id }, '[task-delete] worktree cleanup failed');
+        });
     },
 
     async count(): Promise<number> {

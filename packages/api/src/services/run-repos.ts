@@ -1,8 +1,10 @@
+import { existsSync, rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { IProjectRepo } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
+import { appLog } from './app-log.js';
 import { projectReposService } from './project-repos.js';
-import { computeWorktreePath } from './worktree-orchestrator.js';
+import { cleanupWorktreeAfterPush, computeWorktreePath } from './worktree-orchestrator.js';
 
 export interface RunRepo {
     repo: IProjectRepo;
@@ -106,4 +108,61 @@ export function repositoriesMarkdown(repos: RunRepo[], branch: string | null): s
         '- **This shared parent folder is temporary.** It is deleted at teardown, and each repo is merged and built on its own. Never import or require across repos by relative path (`../<other-repo>/...`) and never point a config or test fixture at a sibling folder — it resolves here and nowhere else, so the test passes in this run and fails in CI, in a fresh clone, and after merge. Cross-repo agreement is asserted by duplicating the expected values in each repo, not by reaching across.',
         '',
     ].join('\n');
+}
+
+export interface TaskCheckouts {
+    checkouts: Array<{ repo: IProjectRepo; path: string; branch: string }>;
+    workspaces: string[];
+}
+
+/**
+ * Every checkout a Task and its sub-tasks left on disk, read while the rows
+ * still exist: each workflow run's, and each item's own direct-run worktree.
+ * A sub-task's run shares its Task's checkout, so this is only safe for a
+ * whole Task. A `running` run is skipped — its agent is still in there.
+ */
+export async function taskCheckouts(taskId: string): Promise<TaskCheckouts> {
+    const items = await db
+        .selectFrom('items')
+        .select(['id', 'project_id', 'worktree_branch', 'worktree_path'])
+        .where((eb) => eb.or([eb('id', '=', taskId), eb('parent_id', '=', taskId)]))
+        .execute();
+    if (items.length === 0) return { checkouts: [], workspaces: [] };
+    const runs = await db
+        .selectFrom('workflow_runs')
+        .select(['item_id', 'project_id', 'branch', 'worktree_path', 'status'])
+        .where('item_id', 'in', items.map((i) => i.id))
+        .where('branch', 'is not', null)
+        .execute();
+    const live = new Set(runs.filter((r) => r.status === 'running').map((r) => r.branch));
+    const sources = [
+        ...runs.map((r) => ({ project_id: r.project_id, item_id: r.item_id, branch: r.branch, worktree_path: r.worktree_path })),
+        ...items.map((i) => ({ project_id: i.project_id, item_id: i.id, branch: i.worktree_branch, worktree_path: i.worktree_path })),
+    ].filter((s) => s.branch && !live.has(s.branch));
+
+    const checkouts = new Map<string, TaskCheckouts['checkouts'][number]>();
+    const workspaces = new Set<string>();
+    for (const source of sources) {
+        const { repos, workspace } = await runRepos(source);
+        for (const { repo, path } of repos) checkouts.set(path, { repo, path, branch: source.branch ?? '' });
+        if (workspace) workspaces.add(workspace);
+    }
+    return { checkouts: [...checkouts.values()], workspaces: [...workspaces] };
+}
+
+/** Remove what `taskCheckouts` found: each worktree and its local branch, then any multi-repo workspace folder. */
+export async function removeTaskCheckouts({ checkouts, workspaces }: TaskCheckouts): Promise<void> {
+    for (const { repo, path, branch } of checkouts) {
+        if (!repo.git_path || !existsSync(path)) continue;
+        const { warnings } = await cleanupWorktreeAfterPush({
+            itemId: null,
+            projectId: repo.id,
+            repoGitPath: repo.git_path,
+            worktreePath: path,
+            branch,
+            credentialId: null,
+        });
+        if (warnings.length) appLog().warn({ path, warnings }, '[task-delete] worktree cleanup');
+    }
+    for (const w of workspaces) rmSync(w, { recursive: true, force: true });
 }

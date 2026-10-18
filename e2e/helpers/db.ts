@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process';
 // seeding rows no API produces on demand and for hand-computed expectations.
 
 /** Rows of a query, tab-separated columns. */
-export function sql(query: string): string[][] {
-    const out = execFileSync('docker', ['exec', 'atlas-postgres', 'psql', '-U', 'atlas', '-d', 'atlas_e2e', '-v', 'ON_ERROR_STOP=1', '-tAF', '\t', '-c', query], {
+export function sql(query: string, dbName = 'atlas_e2e'): string[][] {
+    const out = execFileSync('docker', ['exec', 'atlas-postgres', 'psql', '-U', 'atlas', '-d', dbName, '-v', 'ON_ERROR_STOP=1', '-tAF', '\t', '-c', query], {
         encoding: 'utf8',
     });
     return out
@@ -15,7 +15,7 @@ export function sql(query: string): string[][] {
         .map((l) => l.split('\t'));
 }
 
-export const one = (query: string): string => sql(query)[0]?.[0] ?? '';
+export const one = (query: string, dbName?: string): string => sql(query, dbName)[0]?.[0] ?? '';
 
 /** A SQL string literal. */
 const lit = (v: string | null): string => (v === null ? 'NULL' : `'${v.replace(/'/g, "''")}'`);
