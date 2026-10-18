@@ -240,7 +240,7 @@ export function ProjectsTable({
                                         whiteSpace: 'nowrap',
                                     }}
                                 >
-                                    {row.gitPath || '—'}
+                                    {row.gitPath || 'No repos'}
                                 </TableCell>
                                 <TableCell sx={{ p: 4, fontSize: 14, color: ATLAS_PALETTE.slate }}>
                                     {row.tasks}

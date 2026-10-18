@@ -50,6 +50,10 @@ export async function projectsRoutes(app: FastifyInstance) {
         return reply.send(await projectsService.listPaged({ page, limit }));
     });
 
+    app.get('/api/projects/task-summary', async (_req, reply) =>
+        reply.send(await projectsService.taskSummary())
+    );
+
     app.get('/api/projects/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         const project = await projectsService.get(id);

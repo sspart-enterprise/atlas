@@ -12,9 +12,8 @@ import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
 import AddRounded from '@mui/icons-material/AddRounded';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
-import { useProjects, useProjectsPaged } from '../hooks/useProjects.js';
+import { useProjects, useProjectsPaged, useProjectTaskSummary } from '../hooks/useProjects.js';
 import { useAllRepos } from '../hooks/useProjectRepos.js';
-import { useTasks } from '../hooks/useTasks.js';
 import { useAgents } from '../hooks/useAgents.js';
 import { useSettings } from '../hooks/useSettings.js';
 import { ViewToggle, type ProjectsView } from './projects/ViewToggle.js';
@@ -79,7 +78,9 @@ export function Projects() {
     // page, grouped client-side: a per-card useProjectRepos would be an N+1.
     const { data: allRepos = [] } = useAllRepos();
 
-    const { data: allTasks = [] } = useTasks();
+    // Totals, not the Tasks: the list only counts them, and the full set grows
+    // with every Task in the workspace.
+    const { data: taskSummary = [] } = useProjectTaskSummary();
     const { data: agents = [] } = useAgents();
     const { data: settings } = useSettings();
 
@@ -133,33 +134,30 @@ export function Projects() {
     // Best-effort: project owner relationship lands later; this proxies "queue" by category.
     const categoriesByProject = useMemo(() => {
         const map = new Map<string, Set<AgentCategory>>();
-        allTasks.forEach((task) => {
-            if (!task.assignee_agent_id) return;
-            const category = agentCategoryById.get(task.assignee_agent_id);
-            if (!category) return;
-            let set = map.get(task.project_id);
-            if (!set) {
-                set = new Set();
-                map.set(task.project_id, set);
+        for (const row of taskSummary) {
+            for (const agentId of row.assignee_agent_ids) {
+                const category = agentCategoryById.get(agentId);
+                if (!category) continue;
+                let set = map.get(row.project_id);
+                if (!set) {
+                    set = new Set();
+                    map.set(row.project_id, set);
+                }
+                set.add(category);
             }
-            set.add(category);
-        });
+        }
         return map;
-    }, [allTasks, agentCategoryById]);
+    }, [taskSummary, agentCategoryById]);
 
-    const taskCountByProject = useMemo(() => {
-        const map = new Map<string, number>();
-        allTasks.forEach((t) => map.set(t.project_id, (map.get(t.project_id) ?? 0) + 1));
-        return map;
-    }, [allTasks]);
+    const taskCountByProject = useMemo(
+        () => new Map(taskSummary.map((r) => [r.project_id, r.task_count])),
+        [taskSummary]
+    );
 
-    const subTaskCountByProject = useMemo(() => {
-        const map = new Map<string, number>();
-        allTasks.forEach((t) =>
-            map.set(t.project_id, (map.get(t.project_id) ?? 0) + t.sub_task_count)
-        );
-        return map;
-    }, [allTasks]);
+    const subTaskCountByProject = useMemo(
+        () => new Map(taskSummary.map((r) => [r.project_id, r.sub_task_count])),
+        [taskSummary]
+    );
 
     // Filter logic.
     function matchesFilter(projectId: string): boolean {
@@ -197,8 +195,8 @@ export function Projects() {
         };
     }, [everyProject, categoriesByProject]);
 
-    const totalTasks = allTasks.length;
-    const totalSubTasks = allTasks.reduce((n, t) => n + t.sub_task_count, 0);
+    const totalTasks = taskSummary.reduce((n, r) => n + r.task_count, 0);
+    const totalSubTasks = taskSummary.reduce((n, r) => n + r.sub_task_count, 0);
 
     // All hooks must be called above any conditional early return — React keys
     // hook state by call order, so a useMemo introduced after `if (isPending) return`

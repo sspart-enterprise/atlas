@@ -151,6 +151,43 @@ export const projectsService = {
         return { rows, total, page, limit };
     },
 
+    /**
+     * Per-project Task totals for the /projects list, so it needn't download
+     * every Task. Same scope as `tasksService.list()`: a Task done more than 7
+     * days ago is archived; `sub_task_count` counts each listed Task's live
+     * sub-tasks. `assignee_agent_ids` (Tasks only) drive the category filter.
+     */
+    async taskSummary(): Promise<
+        Array<{ project_id: string; task_count: number; sub_task_count: number; assignee_agent_ids: string[] }>
+    > {
+        const { rows } = await sql<{
+            project_id: string;
+            task_count: string;
+            sub_task_count: string;
+            assignee_agent_ids: string[];
+        }>`
+            SELECT t.project_id,
+                   COUNT(*) AS task_count,
+                   COALESCE(SUM(sc.n), 0) AS sub_task_count,
+                   COALESCE(ARRAY_AGG(DISTINCT t.assignee_agent_id)
+                       FILTER (WHERE t.assignee_agent_id IS NOT NULL), '{}') AS assignee_agent_ids
+            FROM items_live t
+            LEFT JOIN (
+                SELECT parent_id, COUNT(*) AS n FROM items_live
+                WHERE type = 'sub_task' GROUP BY parent_id
+            ) sc ON sc.parent_id = t.id
+            WHERE t.type = 'task'
+              AND (t.status <> 'done' OR t.updated_at >= NOW() - INTERVAL '7 days')
+            GROUP BY t.project_id
+        `.execute(db);
+        return rows.map((r) => ({
+            project_id: r.project_id,
+            task_count: Number(r.task_count),
+            sub_task_count: Number(r.sub_task_count),
+            assignee_agent_ids: r.assignee_agent_ids,
+        }));
+    },
+
     async get(id: string): Promise<IProject | undefined> {
         const row = await db
             .selectFrom('projects as p')

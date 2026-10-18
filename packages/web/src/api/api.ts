@@ -93,6 +93,7 @@ import type {
     SidenavCounts,
     DashboardResponse,
     ProjectCounts,
+    ProjectTaskSummary,
     AnalyticsResponse,
     AnalyticsProjectResponse,
     AnalyticsProjectTasksResponse,
@@ -561,6 +562,8 @@ export const api = {
                 `/projects/paged?page=${params.page}&limit=${params.limit}`
             ),
         get: (id: string) => get<IProject>(`/projects/${id}`),
+        /** Per-project Task totals for the /projects list (not the Tasks themselves). */
+        taskSummary: () => get<ProjectTaskSummary[]>('/projects/task-summary'),
         /** The Health card: 30 days of this project's workflow runs. */
         health: (id: string) => get<ProjectHealth>(`/projects/${id}/health`),
         create: (data: Partial<IProject>) => post<IProject>('/projects', data),

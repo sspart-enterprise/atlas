@@ -1,4 +1,4 @@
-import type { ExpressionBuilder } from 'kysely';
+import { sql, type ExpressionBuilder } from 'kysely';
 import { notTestRun, resolveWindow } from './analytics-window.js';
 import { db } from '../db/kysely-client.js';
 import type { DB } from '../db/types.js';
@@ -70,6 +70,11 @@ export interface ProjectCounts {
     tasks_ready: number;
     tasks_in_flight: number;
     tasks_waiting_info: number;
+    // The Tasks tab's count and the Active agents card, so Project Detail
+    // needn't load the whole issue tree on every tab. Same scope as the tree:
+    // a Task done more than 7 days ago is archived, and its sub-tasks with it.
+    task_count: number;
+    active_agent_ids: string[];
     costSummary: ICostSummary;
     // Manual terminal sessions closed in the same month for this
     // project. Powers the Project Overview AI Cost tile's combined
@@ -407,6 +412,8 @@ export const countsService = {
             tasksReady,
             tasksInFlight,
             tasksWaitingInfo,
+            taskCount,
+            activeAgents,
             costRow,
             terminalCostRow,
         ] = await Promise.all([
@@ -438,6 +445,31 @@ export const countsService = {
                 .where('type', '=', 'task')
                 .where('status', '=', 'waiting_for_info')
                 .executeTakeFirst(),
+            db
+                .selectFrom('items_live')
+                .select(({ fn }) => fn.countAll<string>().as('n'))
+                .where('project_id', '=', projectId)
+                .where('type', '=', 'task')
+                .where(sql<boolean>`(status <> 'done' OR updated_at >= NOW() - INTERVAL '7 days')`)
+                .executeTakeFirst(),
+            db
+                .selectFrom('items_live as x')
+                .leftJoin('items_live as parent', 'parent.id', 'x.parent_id')
+                .select('x.assignee_agent_id')
+                .distinct()
+                .where('x.project_id', '=', projectId)
+                .where('x.status', '!=', 'done')
+                .where('x.assignee_agent_id', 'is not', null)
+                .where((eb) =>
+                    eb.or([
+                        eb('x.type', '=', 'task'),
+                        eb.and([
+                            eb('x.type', '=', 'sub_task'),
+                            sql<boolean>`(parent.status <> 'done' OR parent.updated_at >= NOW() - INTERVAL '7 days')`,
+                        ]),
+                    ])
+                )
+                .execute(),
             // Sum cost across all completed runs for items in this project
             // (including project-scope runs via agent_runs.project_id) using
             // a LEFT JOIN through items to capture item-attached runs.
@@ -485,6 +517,8 @@ export const countsService = {
             tasks_ready: Number(tasksReady?.n ?? 0),
             tasks_in_flight: Number(tasksInFlight?.n ?? 0),
             tasks_waiting_info: Number(tasksWaitingInfo?.n ?? 0),
+            task_count: Number(taskCount?.n ?? 0),
+            active_agent_ids: activeAgents.map((r) => r.assignee_agent_id as string),
             costSummary: {
                 total_cost_usd: Number(costRow?.total_cost_usd ?? 0),
                 input_tokens: Number(costRow?.input_tokens ?? 0),

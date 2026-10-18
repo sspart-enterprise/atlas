@@ -69,8 +69,8 @@ test.describe('/projects list', () => {
         await expect(table.getByRole('row')).toHaveCount(names.length + 1);
         const row = table.getByRole('row').filter({ hasText: 'Quill Docs' });
         await expect(row).toContainText('QDC');
-        // The card says "No repos"; the table cell is a dash.
-        await expect(row.locator('td').nth(2)).toHaveText('—');
+        // The table cell says what the card says.
+        await expect(row.locator('td').nth(2)).toHaveText('No repos');
         // Sorting by Project puts the names in order.
         await table.getByRole('columnheader', { name: 'Project', exact: true }).getByRole('button').click();
         const firstCells = await table.getByRole('row').locator('td:nth-child(2)').allInnerTexts();
