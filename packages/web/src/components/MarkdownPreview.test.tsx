@@ -222,36 +222,50 @@ describe('MarkdownPreview', () => {
         await waitFor(() => expect(container.querySelector('strong')?.textContent).toBe('bold'));
     });
 
-    it('quoted Jira wiki text keeps its markers as text, not headings, lists or tables', () => {
+    it("quoted Jira wiki text renders Jira's blocks (table, numbered and bulleted lists, h1., {code}) and keeps every other marker as text", () => {
         const source = [
             '## Description',
             '',
-            '> Steps:',
+            '> h2. Steps',
             '> # Import into Atlas',
-            '> # Comment round trip',
+            '> ## nested step',
+            '> # # not a heading',
             '> * wiki bullet',
-            '> 1. not a list',
             '> ||Name||Value||',
             '> |a|b|',
+            '> {code:bash}',
+            '> # a shell comment',
+            '> {code}',
+            '> 1. not a list',
+            '> = not a heading',
             '> **bold** and `code` and [ATL-1](https://example.com) ![s.png](/api/jira-attachments/7)',
+            '> line two',
             '>     indented line',
             '',
             'after',
         ].join('\n');
         const { container } = renderWithProviders(<MarkdownPreview source={source} />);
         const quote = container.querySelector('blockquote')!;
-        expect(quote.querySelector('h1, h2, h3, ul, ol, table, pre')).toBeNull();
+        // Never a real heading: h2. is bold, and "# #" stays a list item's text.
+        expect(quote.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull();
+        expect(quote.querySelector('strong')?.textContent).toBe('Steps');
+        const items = [...quote.querySelectorAll(':scope > ol > li')].map((li) => li.firstChild?.textContent);
+        expect(items).toEqual(['Import into Atlas', '# not a heading']);
+        expect(quote.querySelector('ol ol > li')?.textContent).toBe('nested step');
+        expect(quote.querySelector('ul > li')?.textContent).toBe('wiki bullet');
+        expect([...quote.querySelectorAll('th')].map((c) => c.textContent)).toEqual(['Name', 'Value']);
+        expect([...quote.querySelectorAll('td')].map((c) => c.textContent)).toEqual(['a', 'b']);
+        expect(quote.querySelector('pre')?.textContent).toContain('# a shell comment');
         const text = quote.textContent ?? '';
-        for (const line of ['# Import into Atlas', '# Comment round trip', '* wiki bullet', '1. not a list', '||Name||Value||', '|a|b|']) {
+        for (const line of ['1. not a list', '= not a heading', `${'\u00a0'.repeat(4)}indented line`]) {
             expect(text).toContain(line);
         }
         expect(text).not.toContain('\\');
-        expect(quote.querySelectorAll('br').length).toBeGreaterThanOrEqual(8);
-        expect(quote.querySelector('strong')?.textContent).toBe('bold');
-        expect(quote.querySelector('code')?.textContent).toBe('code');
+        expect(quote.querySelectorAll('br').length).toBeGreaterThanOrEqual(3);
+        expect(quote.querySelector('p strong')?.textContent).toBe('Steps');
+        expect(quote.querySelector('code:not(pre code)')?.textContent).toBe('code');
         expect(quote.querySelector('a[href="https://example.com"]')).not.toBeNull();
         expect(quote.querySelector('img')).toHaveAttribute('src', '/api/jira-attachments/7');
-        expect(text).toContain('    indented line');
         expect(screen.getByText('after').closest('blockquote')).toBeNull();
     });
 });

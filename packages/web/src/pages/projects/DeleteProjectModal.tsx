@@ -18,7 +18,7 @@ import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
-import type { IProject } from '@atlas/shared';
+import type { IProject, IProjectRepo } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useDeleteJob } from '../../hooks/useDeleteJob.js';
 import { newJobId } from '../../hooks/sse-hub.js';
@@ -27,6 +27,8 @@ import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { FormHeading } from '../../components/FormHeading.js';
 
 const MONO = '"JetBrains Mono", monospace';
+// Stable default, so `repos` keeps its identity while the query loads.
+const NO_REPOS: readonly IProjectRepo[] = [];
 
 type View = 'confirm' | 'deleting' | 'success' | 'error';
 type Mode = 'unregister' | 'purge';
@@ -83,9 +85,15 @@ const ConfirmChips = ({ items }: { items: string[] }) => (
     </Box>
 );
 
-function ProjectChip({ project, displayId }: { project: IProject; displayId: string }) {
-    // ADR 0018 — the folders at stake are the project's repos, 0..N of them.
-    const { data: repos = [] } = useProjectRepos(project.id);
+function ProjectChip({
+    project,
+    displayId,
+    repos,
+}: {
+    project: IProject;
+    displayId: string;
+    repos: readonly IProjectRepo[];
+}) {
     return (
         <Box
             sx={{
@@ -168,6 +176,12 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
 
     const job = useDeleteJob(deleteId);
     const projectId = project?.id;
+    // ADR 0018 — the folders at stake are the project's repos, 0..N of them.
+    // Kept as they were when the delete started: a finished delete drops
+    // ['projects', id] (repos included), and the success view still names them.
+    const { data: liveRepos = NO_REPOS } = useProjectRepos(projectId ?? '');
+    const [deletedRepos, setDeletedRepos] = useState<readonly IProjectRepo[] | null>(null);
+    const repos = deletedRepos ?? liveRepos;
 
     useEffect(() => {
         if (!open) {
@@ -175,6 +189,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
             setMode('unregister');
             setConfirmInput('');
             setDeleteId(null);
+            setDeletedRepos(null);
             setSubmitError(null);
             setStartedAt(null);
             setElapsedMs(0);
@@ -224,6 +239,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
         setSubmitError(null);
         // Subscribe (via useDeleteJob) before the POST — see newJobId.
         const id = newJobId();
+        setDeletedRepos(liveRepos);
         setDeleteId(id);
         setStartedAt(Date.now());
         setElapsedMs(0);
@@ -324,7 +340,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
             </Box>
 
             <Box sx={{ p: 5, pt: 4 }}>
-                <ProjectChip project={project} displayId={displayId} />
+                <ProjectChip project={project} displayId={displayId} repos={repos} />
 
                 {view === 'confirm' && (
                     <>

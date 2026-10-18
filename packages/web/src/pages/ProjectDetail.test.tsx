@@ -754,6 +754,44 @@ describe('ProjectDetail page', () => {
         }
     });
 
+    it('the header\'s "Add a repo" (no repos) opens the Add repo dialog on the Repos tab; "1 repo" only opens the tab', async () => {
+        let repos: ReturnType<typeof makeProjectRepo>[] = [];
+        registerProjectMocks(
+            undefined,
+            http.get('http://localhost:3000/api/projects/p1/repos', () => HttpResponse.json(repos))
+        );
+        const user = userEvent.setup();
+        const view = renderWithProviders(
+            <>
+                <LocationDisplay />
+                <Routes>
+                    <Route path="/projects/:id" element={<ProjectDetail />} />
+                </Routes>
+            </>,
+            { initialEntries: ['/projects/p1?tab=repos'] }
+        );
+        await user.click(await screen.findByRole('button', { name: 'Add a repo' }));
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog).toHaveTextContent('Add repo');
+        expect(screen.getByTestId('search').textContent).toBe('?tab=repos');
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+        repos = [makeProjectRepo({ id: 'r1', clone_status: 'ready' })];
+        view.unmount();
+        renderWithProviders(
+            <Routes>
+                <Route path="/projects/:id" element={<ProjectDetail />} />
+            </Routes>,
+            { initialEntries: ['/projects/p1'] }
+        );
+        await user.click(await screen.findByRole('button', { name: '1 repo' }));
+        expect(
+            await screen.findByRole('tab', { name: /repos/i, selected: true })
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
     it('aiScaffoldEnabled is false when no repo is cloned — menu item is disabled', async () => {
         registerProjectMocks(
             undefined,

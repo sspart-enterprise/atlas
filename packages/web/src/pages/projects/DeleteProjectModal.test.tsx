@@ -325,6 +325,28 @@ describe('DeleteProjectModal — success view via SSE', () => {
         expect(screen.getByRole('button', { name: /Back to projects/i })).toBeInTheDocument();
     });
 
+    it('the success view still names the repo folders it removed, though the repos query now 404s', async () => {
+        let deleted = false;
+        server.use(
+            http.get(`${BASE}/projects/p1/repos`, () =>
+                deleted
+                    ? HttpResponse.json({ error: 'Project not found' }, { status: 404 })
+                    : HttpResponse.json([makeProjectRepo({ id: 'r1', project_id: 'p1', git_path: '/repos/acme' })])
+            ),
+            http.post(`${BASE}/projects/p1/delete`, () => HttpResponse.json({ delete_id: JOB_ID }))
+        );
+        renderWithProviders(<DeleteProjectModal open project={project} displayId="ACM" onClose={vi.fn()} />);
+        expect(await screen.findByText('/repos/acme')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: /Remove from Atlas/i }));
+        deleted = true;
+        act(() => StubEventSource.instances[0]!.fire({ type: 'delete_completed', deleteId: JOB_ID, mode: 'unregister' }));
+        await waitFor(() => expect(screen.getByText(/Project deleted/i)).toBeInTheDocument());
+        // The finished delete drops ['projects', 'p1'] and the repos refetch 404s.
+        await new Promise((r) => setTimeout(r, 50));
+        expect(screen.getByText('/repos/acme')).toBeInTheDocument();
+        expect(screen.queryByText('No repos')).toBeNull();
+    });
+
     // Regression: after a delete succeeds, the Projects list page must show
     // the fresh state. The page reads from useProjectsPaged, not the unpaged
     // ['projects'] used by sidenav. This asserts against that hook's real key
