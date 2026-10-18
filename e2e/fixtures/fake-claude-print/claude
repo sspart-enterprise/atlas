@@ -1,0 +1,8 @@
+#!/bin/sh
+# `claude --print` stand-in for the AI-on e2e API (flows/workflow-setup-ai.spec.ts):
+# it sits first on that API's PATH so a run never reaches the real CLI. It logs
+# where it ran and ends the step with a `done` outcome.
+if [ "$1" = "--version" ]; then echo "2.1.0 (Claude Code)"; exit 0; fi
+cat > /dev/null
+[ -n "$E2E_FAKE_CLAUDE_LOG" ] && pwd >> "$E2E_FAKE_CLAUDE_LOG"
+printf '```atlas-outcome\noutcome: done\nsummary: Fake CLI step.\n```\n'

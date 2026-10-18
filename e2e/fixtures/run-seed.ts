@@ -51,7 +51,9 @@ await db
 // points at. Wipe-and-recreate every seed so reruns are hermetic.
 // The Atlas worktrees the Terminal route creates land alongside as
 // `<E2E_FIX_DIR>/worktrees/<projectId>/…` and get wiped with the dir.
-const E2E_FIX_DIR = join(tmpdir(), 'atlas-e2e-fixtures');
+// E2E_FIXTURE_DIR: a second stack (flows/workflow-setup-ai.spec.ts) seeds its
+// own copy so it never wipes the main stack's clone mid-suite.
+const E2E_FIX_DIR = process.env['E2E_FIXTURE_DIR'] ?? join(tmpdir(), 'atlas-e2e-fixtures');
 const BARE_REPO = join(E2E_FIX_DIR, 'remote.git');
 const CLONE_PATH = join(E2E_FIX_DIR, 'project');
 const PROJECT_ID = 'e2e-terminal-project';

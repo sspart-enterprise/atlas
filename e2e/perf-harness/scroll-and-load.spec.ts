@@ -1,4 +1,4 @@
-import { test, type Page } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ROUTES, type PerfRoute } from './routes.js';
 
@@ -24,6 +24,12 @@ const PERF_ENABLED = process.env['PERF'] === '1';
 const LABEL = process.env['PERF_LABEL'] ?? 'run';
 // A dev Mac hides jank a mid-range laptop shows; 4x is Lighthouse's mobile setting.
 const CPU_THROTTLE = Number(process.env['PERF_CPU_THROTTLE'] ?? '4');
+// Scroll ceilings for the Projects / Tasks routes, at the default 4x throttle.
+// Measured on the large seed (2100 Tasks, Rows = All): p95 19–23 ms, scroll
+// long tasks 0–52 ms. A p95 past two 60Hz frames, a blank list mid-scroll, or
+// long tasks past 200 ms is a regression, not noise.
+const SCROLL_CEILING = { p95Ms: 33.4, longTaskMs: 200 };
+const hasScrollCeiling = (name: string) => CPU_THROTTLE === 4 && /^(tasks|task-|sub-task|projects?|project-)/.test(name);
 
 interface RouteResult {
     name: string;
@@ -173,7 +179,12 @@ test.describe('perf: load, scroll, interaction', () => {
 
     for (const route of ROUTES) {
         test(route.name, async ({ page }) => {
-            results.push(await measure(page, route));
+            const r = await measure(page, route);
+            results.push(r);
+            if (!hasScrollCeiling(r.name) || r.scroll_frames === 0) return;
+            expect.soft(r.scroll_p95_ms, `${r.name} scroll p95`).toBeLessThanOrEqual(SCROLL_CEILING.p95Ms);
+            expect.soft(r.scroll_long_task_ms, `${r.name} long tasks while scrolling`).toBeLessThanOrEqual(SCROLL_CEILING.longTaskMs);
+            expect.soft(r.mid_scroll_text, `${r.name} text visible mid-scroll`).toBeGreaterThan(0);
         });
     }
 

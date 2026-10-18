@@ -30,7 +30,7 @@ const ENTITY_LABELS: Record<DeletableEntityKind, DeletableEntityLabel> = {
         singular: 'Task',
         lower: 'task',
         describeImpact:
-            'and every sub-task, comment, and run history will be removed permanently. This cannot be undone.',
+            'and every sub-task, comment, and run history will be removed permanently, with the local worktrees and branches its runs left — unpushed work included. This cannot be undone.',
     },
     sub_task: {
         singular: 'Sub-task',

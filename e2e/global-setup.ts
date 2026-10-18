@@ -22,6 +22,8 @@ const __dirname = dirname(__filename);
 // reach it on host port 5500).
 
 const E2E_DB = 'atlas_e2e';
+// The dev postgres container (docker compose `atlas-postgres`, host port 5500).
+const dbUrl = (dbName: string) => `postgres://atlas:atlas@localhost:5500/${dbName}`;
 const API_PORT = 6001;
 // 2026-06-23 — moved off 6000 (X11 server port) because it sits on the
 // WHATWG "bad ports" blocklist. Node's undici-backed fetch refuses it
@@ -45,7 +47,7 @@ const PID_FILE = join(LOG_DIR, 'pids.json');
 // else changes — NODE_EXTRA_CA_CERTS adds to the system CAs).
 const PUSH_TLS_DIR = join(LOG_DIR, 'push-tls');
 
-async function dropAndCreateDb(): Promise<void> {
+export async function dropAndCreateDb(dbName = E2E_DB): Promise<void> {
     // atlas user owns the cluster — we connect to `postgres` and
     // recreate the e2e DB to guarantee a clean slate. FORCE detaches
     // any open connections (a previous flaky run might have left
@@ -58,18 +60,18 @@ async function dropAndCreateDb(): Promise<void> {
         );
     };
     try {
-        await psql(`DROP DATABASE IF EXISTS ${E2E_DB} WITH (FORCE);`);
+        await psql(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE);`);
     } catch {
         // Older PG without FORCE — fall through; CREATE will fail
         // loudly if the DB is still attached, which is what we want.
     }
-    await psql(`CREATE DATABASE ${E2E_DB};`);
+    await psql(`CREATE DATABASE ${dbName};`);
 }
 
-async function migrate(): Promise<void> {
+export async function migrate(dbName = E2E_DB): Promise<void> {
     // Reuse the api's run-migrations.ts. DATABASE_URL points at
     // the e2e DB; everything else inherits.
-    const url = `postgres://atlas:atlas@localhost:5500/${E2E_DB}`;
+    const url = dbUrl(dbName);
     await execFileP(
         'pnpm',
         ['--filter', '@atlas/api', 'exec', 'tsx', 'src/db/run-migrations.ts', 'latest'],
@@ -82,24 +84,24 @@ async function migrate(): Promise<void> {
     );
 }
 
-async function seed(): Promise<void> {
+export async function seed(dbName = E2E_DB, fixtureDir?: string): Promise<void> {
     // Run the small `e2e/fixtures/run-seed.ts` wrapper which imports
     // `runSeed()` from the api module. Inline `tsx -e` shell-quoting
     // is unreliable on Windows; a dedicated file is cleaner.
-    const url = `postgres://atlas:atlas@localhost:5500/${E2E_DB}`;
+    const url = dbUrl(dbName);
     await execFileP(
         'pnpm',
         ['exec', 'tsx', 'e2e/fixtures/run-seed.ts'],
         {
             cwd: REPO_ROOT,
-            env: { ...process.env, DATABASE_URL: url },
+            env: { ...process.env, DATABASE_URL: url, ...(fixtureDir ? { E2E_FIXTURE_DIR: fixtureDir } : {}) },
             maxBuffer: 8 * 1024 * 1024,
             shell: process.platform === 'win32',
         },
     );
 }
 
-async function waitForUrl(url: string, label: string, maxMs = 60_000): Promise<void> {
+export async function waitForUrl(url: string, label: string, maxMs = 60_000): Promise<void> {
     const deadline = Date.now() + maxMs;
     let lastErr: unknown = null;
     while (Date.now() < deadline) {
@@ -128,8 +130,26 @@ async function pushTls(): Promise<void> {
     }
 }
 
-function startApi(): ChildProcess {
-    const logPath = join(LOG_DIR, 'api.log');
+/**
+ * A second API for one spec (flows/workflow-setup-ai.spec.ts): its own port,
+ * MCP port, DB, data dir and env file, AI on, and `extraPath` ahead of PATH
+ * (a fake `claude`, so a real CLI is never reached).
+ */
+export interface ApiOptions {
+    port: number;
+    mcpPort?: number;
+    dbName: string;
+    aiEnabled: boolean;
+    dataDir: string;
+    envFile: string;
+    extraPath?: string;
+    logName: string;
+}
+
+export function startApi(
+    o: ApiOptions = { port: API_PORT, dbName: E2E_DB, aiEnabled: false, dataDir: E2E_DATA_DIR, envFile: E2E_ENV_FILE, logName: 'api.log' },
+): ChildProcess {
+    const logPath = join(LOG_DIR, o.logName);
     const out = createWriteStream(logPath, { flags: 'w' });
     // 2026-06-22 — Terminal v1. cli-session-host spawns this binary for
     // every PTY. Defaulting to the fake-claude fixture keeps the E2E
@@ -169,7 +189,8 @@ function startApi(): ChildProcess {
             cwd: REPO_ROOT,
             env: {
                 ...process.env,
-                API_PORT: String(API_PORT),
+                API_PORT: String(o.port),
+                ...(o.mcpPort ? { ATLAS_MCP_PORT: String(o.mcpPort) } : {}),
                 // 2026-06-23 — the API's MCP-token gate trusts the browser
                 // origins built from WEB_PORT (see utils/lan-origins.ts).
                 // Without this the e2e web at 127.0.0.1:6010 hits the API's
@@ -177,8 +198,8 @@ function startApi(): ChildProcess {
                 // to the dev port (4000). The dev pnpm script sets this
                 // automatically; the e2e spawn has to be explicit.
                 WEB_PORT: String(WEB_PORT),
-                DATABASE_URL: `postgres://atlas:atlas@localhost:5500/${E2E_DB}`,
-                ATLAS_AI_ENABLED: 'false',
+                DATABASE_URL: dbUrl(o.dbName),
+                ATLAS_AI_ENABLED: String(o.aiEnabled),
                 // The suite drives writes over plain HTTP with no browser
                 // headers, so it opts out of the generated MCP write token.
                 ATLAS_MCP_TOKEN_OPEN: '1',
@@ -187,8 +208,8 @@ function startApi(): ChildProcess {
                 ATLAS_REQUEST_LOG: 'false',
                 ATLAS_CLAUDE_BINARY: claudeBinary,
                 ATLAS_COPILOT_BINARY: copilotBinary,
-                ATLAS_DATA_DIR: E2E_DATA_DIR,
-                ATLAS_ENV_FILE: E2E_ENV_FILE,
+                ATLAS_DATA_DIR: o.dataDir,
+                ATLAS_ENV_FILE: o.envFile,
                 ATLAS_TELEGRAM_API_BASE: `http://127.0.0.1:${FAKE_TELEGRAM_PORT}`,
                 ...(existsSync(join(PUSH_TLS_DIR, 'cert.pem')) ? { NODE_EXTRA_CA_CERTS: join(PUSH_TLS_DIR, 'cert.pem') } : {}),
                 // team-config.spec.ts publishes to a local bare repo over file://.
@@ -198,7 +219,7 @@ function startApi(): ChildProcess {
                 ...fakeGithubGitEnv(),
                 // ...and their workflows' "open a PR" step reaches a fake `gh`
                 // (fixtures/fake-gh) instead of api.github.com.
-                PATH: `${join(REPO_ROOT, 'e2e', 'fixtures', 'fake-gh')}${delimiter}${process.env['PATH'] ?? ''}`,
+                PATH: `${o.extraPath ? `${o.extraPath}${delimiter}` : ''}${join(REPO_ROOT, 'e2e', 'fixtures', 'fake-gh')}${delimiter}${process.env['PATH'] ?? ''}`,
             },
             shell: process.platform === 'win32',
             // POSIX: lead a process group so teardown can stop pnpm AND the

@@ -17,6 +17,10 @@ describe('ConfirmDeleteModal', () => {
         );
         expect(screen.getByText(/Delete this task\?/i)).toBeInTheDocument();
         expect(screen.getByText('Task A')).toBeInTheDocument();
+        // Deleting a Task also removes its runs' checkouts (tasksService.delete).
+        expect(
+            screen.getByText(/local worktrees and branches its runs left — unpushed work included/)
+        ).toBeInTheDocument();
     });
 
     it('fires onConfirm then onClose on the destructive button', async () => {
