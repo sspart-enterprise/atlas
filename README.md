@@ -587,11 +587,6 @@ same machine.
 
 ## License
 
-Atlas is open source under the [Apache License 2.0](LICENSE).
+Atlas is commercial software from Sspart Enterprise Private Limited. See [LICENSE](LICENSE); licensing enquiries go to sspart.org@gmail.com.
 
-Copyright © 2026 Sspart Enterprise Private Limited.
-
-You are free to use, modify, and distribute Atlas — including in commercial and
-closed-source products — as long as you retain the copyright and attribution
-notices from the [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE) files. The `NOTICE`
-file contains the attribution that must accompany any redistribution.
+The free edition, **Atlas Open** (one agent per Task, no workflows), is open source under the AGPL-3.0 at [sspartorg/atlas-open](https://github.com/sspartorg/atlas-open).
