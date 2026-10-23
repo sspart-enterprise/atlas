@@ -776,13 +776,10 @@ export const api = {
     },
 
     tasks: {
-        list: (projectId?: string, includeArchived = false) => {
-            const params = new URLSearchParams();
-            if (projectId) params.set('project_id', projectId);
-            if (includeArchived) params.set('include_archived', 'true');
-            const qs = params.toString();
-            return get<ITaskListItem[]>(`/tasks${qs ? `?${qs}` : ''}`);
-        },
+        list: (projectId?: string) =>
+            get<ITaskListItem[]>(
+                `/tasks${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ''}`
+            ),
         stats: () => get<{ total: number; awaiting_pickup: number }>('/tasks/stats'),
         get: (id: string) => get<ITask>(`/tasks/${id}`),
         // Composite — task + project + sub_tasks + related_links + activity +
