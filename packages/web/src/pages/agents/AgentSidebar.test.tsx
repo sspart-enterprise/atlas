@@ -42,6 +42,33 @@ describe('AgentSidebar', () => {
         expect(onEditColor).toHaveBeenCalledOnce();
     });
 
+    it('exposes the swatch and glyph as named buttons', async () => {
+        server.use(...defaultHandlers);
+        const onEditColor = vi.fn();
+        const onReplaceGlyph = vi.fn();
+        renderWithProviders(
+            <AgentSidebar
+                agent={makeAgent()}
+                stats={makeStats()}
+                onEditColor={onEditColor}
+                onReplaceGlyph={onReplaceGlyph}
+            />
+        );
+        await userEvent.click(await screen.findByRole('button', { name: 'Edit accent color' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Replace glyph' }));
+        expect(onEditColor).toHaveBeenCalledOnce();
+        expect(onReplaceGlyph).toHaveBeenCalledOnce();
+    });
+
+    it('disables the swatch button without onEditColor', async () => {
+        server.use(...defaultHandlers);
+        renderWithProviders(
+            <AgentSidebar agent={makeAgent({ accent_color: '#AABBCC' })} stats={makeStats()} />
+        );
+        expect(await screen.findByText('#AABBCC')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Edit accent color' })).toBeDisabled();
+    });
+
     it('renders Telemetry panel with all token/cost rows when non-null', async () => {
         // Exercises lines 166-179 (AI Cost), 180-192 (Input tok.), 193-204 (Output tok.), 206-217 (Cached tok.)
         server.use(...defaultHandlers);
@@ -79,17 +106,6 @@ describe('AgentSidebar', () => {
         // Name still renders; no designation Typography should appear
         expect(await screen.findByText(agent.name)).toBeInTheDocument();
         expect(screen.queryByText('Senior Engineer')).not.toBeInTheDocument();
-    });
-
-    it('renders without onEditColor prop (cursor default branch)', async () => {
-        server.use(...defaultHandlers);
-        // Without onEditColor, cursor is 'default' (the falsy branch of onEditColor ternary)
-        const agent = makeAgent({ accent_color: '#AABBCC' });
-        renderWithProviders(<AgentSidebar agent={agent} stats={makeStats()} />);
-        // Color still renders; clicking it does nothing (no handler)
-        expect(await screen.findByText('#AABBCC')).toBeInTheDocument();
-        await userEvent.click(screen.getByText('#AABBCC'));
-        expect(document.body).toBeTruthy();
     });
 
     it('calls onReplaceGlyph when Replace… link is clicked', async () => {
