@@ -99,7 +99,7 @@ A08 â€” `POST /api/agents` and `PATCH /api/agents/:id` accept an optional `
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/tasks?project_id=…&include_archived=…` | `ITaskListItem[]` (Task + `sub_task_count`), newest first. Hides `done` Tasks older than 7 days unless `include_archived=true\|1` |
+| GET | `/api/tasks?project_id=…` | `ITaskListItem[]` (Task + `sub_task_count`), newest first. Open Tasks + those done in the last 7 days (`updated_at`) only; the archive is never listed here — `/api/search` reaches it |
 | GET | `/api/tasks/stats` | `{ total, awaiting_pickup }` — all Tasks / `ready` Tasks. No web caller since the Tasks subtitle counts its listed rows |
 | GET | `/api/tasks/:id` | Single `ITask`, 404 `Task not found` |
 | GET | `/api/tasks/:id/full` | `ITaskFullResponse`: `task`, `project`, `sub_tasks`, `related_links`, `external_links`, `activity`, `agents` (`services/issue-full.ts`) |
