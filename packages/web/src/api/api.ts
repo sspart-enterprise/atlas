@@ -818,15 +818,10 @@ export const api = {
     issues: {
         // One round-trip view of Tasks + their Sub-tasks, with project +
         // agent dictionaries inlined. Backs Project Detail.
-        tree: (
-            opts: { projectId?: string | undefined; includeArchived?: boolean | undefined } = {}
-        ) => {
-            const params = new URLSearchParams();
-            if (opts.projectId) params.set('project_id', opts.projectId);
-            if (opts.includeArchived) params.set('include_archived', 'true');
-            const qs = params.toString();
-            return get<IIssueTreeResponse>(`/issues/tree${qs ? `?${qs}` : ''}`);
-        },
+        tree: (opts: { projectId?: string | undefined } = {}) =>
+            get<IIssueTreeResponse>(
+                `/issues/tree${opts.projectId ? `?project_id=${encodeURIComponent(opts.projectId)}` : ''}`
+            ),
     },
 
     comments: {
