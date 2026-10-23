@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
@@ -55,8 +56,10 @@ export const AgentSidebar = memo(function AgentSidebar({
                     </Box>
                 </InfoRow>
                 <InfoRow label="Color">
-                    <Box
+                    <ButtonBase
                         onClick={onEditColor}
+                        disabled={!onEditColor}
+                        aria-label="Edit accent color"
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
@@ -88,17 +91,19 @@ export const AgentSidebar = memo(function AgentSidebar({
                         >
                             {agent.accent_color.toUpperCase()}
                         </Typography>
-                    </Box>
+                    </ButtonBase>
                 </InfoRow>
                 <InfoRow label="Glyph">
-                    <Box
+                    <ButtonBase
                         onClick={onReplaceGlyph}
+                        aria-label="Replace glyph"
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
                             gap: 0.5,
                             color: ATLAS_PALETTE.brandBlue,
                             cursor: 'pointer',
+                            fontFamily: 'inherit',
                             fontSize: 12,
                             fontWeight: 500,
                             '&:hover .icon-link-text': {
@@ -117,7 +122,7 @@ export const AgentSidebar = memo(function AgentSidebar({
                         <Box component="span" className="icon-link-text">
                             Replace…
                         </Box>
-                    </Box>
+                    </ButtonBase>
                 </InfoRow>
             </InfoPanel>
 
