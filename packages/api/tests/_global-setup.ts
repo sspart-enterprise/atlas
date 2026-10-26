@@ -61,6 +61,27 @@ async function runMigrations(testUrl: string): Promise<void> {
     }
 }
 
+// The test DB persists between runs, so one migrated before a baseline squash
+// records migrations that no longer exist on disk and Knex refuses it as
+// "corrupt". Squashes are fresh installs by design: rebuild the DB.
+async function migrateOrRebuild(testUrl: string): Promise<void> {
+    try {
+        await runMigrations(testUrl);
+    } catch (err) {
+        if (!/corrupt/i.test(err instanceof Error ? err.message : String(err))) throw err;
+        const { adminUrl, dbName } = parseDbName(testUrl);
+        const admin = new Client({ connectionString: adminUrl });
+        await admin.connect();
+        try {
+            await admin.query(`DROP DATABASE "${dbName}" WITH (FORCE)`);
+        } finally {
+            await admin.end();
+        }
+        await ensureDatabase(testUrl);
+        await runMigrations(testUrl);
+    }
+}
+
 export default async function setup(): Promise<() => Promise<void>> {
     const testUrl = process.env['DATABASE_URL'] ?? DEFAULT_TEST_URL;
     if (!testUrl.includes('_test')) {
@@ -84,7 +105,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     }
 
     await ensureDatabase(testUrl);
-    await runMigrations(testUrl);
+    await migrateOrRebuild(testUrl);
 
     return async () => {
         // The test DB persists between runs so reruns skip the CREATE/migrate

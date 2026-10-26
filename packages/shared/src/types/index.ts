@@ -208,8 +208,6 @@ export interface IAgent {
      * route boundary.
      */
     settings_json: Record<string, unknown>;
-    /** Pulled from the team config repo; the next sync overwrites local edits. */
-    team_managed: boolean;
     /**
      * Marketplace back-link. Set when the agent was forked from a catalog
      * entry (either by the first-run auto-install or an explicit Add).
@@ -313,11 +311,6 @@ export interface IProject {
     // (schedule runs, guardrail edits, Task and sub-task edits).
     // Computed at read time in projectsService.list/get — never persisted.
     last_activity_at: string;
-    /**
-     * On a publisher: this project is published to the team config repo. On a
-     * subscriber: it arrived from there, and the next sync overwrites local edits.
-     */
-    team_managed: boolean;
     /**
      * Jira bridge: which Jira status names mean each Atlas status, e.g.
      * `ready: ['Selected for Development']`. Null = unmapped (Jira status ignored).
@@ -710,44 +703,88 @@ export interface ITerminalCostSummary {
     session_count: number;
 }
 
-export interface ISettings {
-    id: number;
-    owner_name: string;
-    workspace_path: string;
-    constitution_md: string;
-    external_notification_provider: ExternalNotificationProvider;
-    // Batch-9 audit: `external_notification_token` and
-    // `external_notification_webhook_url` are ALWAYS null on the GET
-    // /api/settings response. The `_set` booleans below tell the UI
-    // whether a value is configured; the plaintext is fetched
-    // on-demand via POST /api/settings/external-notification/reveal-*.
-    external_notification_token: string | null;
-    external_notification_chat_id: string | null;
-    external_notification_webhook_url: string | null;
-    /** true when a token is stored (encrypted) in the settings row. */
-    external_notification_token_set?: boolean;
-    /** true when a webhook URL is stored (encrypted) in the settings row. */
-    external_notification_webhook_url_set?: boolean;
-    onboarding_complete: number;
+// ── Identity (Atlas Enterprise, spec §3 / §6) ────────────────────────────────
+
+export type OrgRole = 'admin' | 'member';
+export type UserStatus = 'active' | 'deactivated';
+
+/** A person who signs in to this Atlas install. Never carries credentials. */
+export interface IUser {
+    id: string;
+    email: string;
+    display_name: string;
     accent_color: string;
-    external_notification_event_toggles: string;
-    quiet_hours_from: string | null;
-    quiet_hours_to: string | null;
-    quiet_hours_timezone: string | null;
-    // 1 = quiet hours active, 0 = disabled. Distinct from from/to nullness
-    // so the UI can toggle without wiping the saved time window.
-    quiet_hours_enabled: number;
-    external_notification_last_test_ok: number | null; // 1 = ok, 0 = failed, null = untested
-    external_notification_endpoint_label: string | null; // e.g. "@bot_handle" — channel-agnostic label of the configured endpoint
-    guardrails_published_at: string | null; // updated by POST /api/guardrails/save
-    // Seconds of total silence (no PTY output, no user keystrokes) before
-    // a Terminal session fires a 'waiting for input' notification.
-    // Default 300 (5 min); editable in Settings → Notifications.
-    terminal_idle_notify_seconds: number;
+    org_role: OrgRole;
+    status: UserStatus;
+    /** Break-glass local account (has a password). */
+    has_password: boolean;
+    /** Linked to an OIDC subject. */
+    has_sso: boolean;
+    last_login_at: string | null;
     created_at: string;
-    updated_at: string;
+}
+
+/** Org-wide settings singleton (`org_settings`). Secrets surface only as `_set` flags. */
+export interface IOrgSettings {
+    org_name: string;
+    public_url: string | null;
+    scheduling_timezone: string;
+    /** Interim: where the server clones repos until P3 moves it onto each runner. */
+    workspace_path: string;
+    local_login_enabled: boolean;
+    oidc_issuer: string | null;
+    oidc_client_id: string | null;
+    oidc_client_secret_set: boolean;
+    oidc_allowed_domains: string[];
+    oidc_admin_group: string | null;
+    guardrails_published_at: string | null;
     // Reflects ATLAS_AI_ENABLED env var at read time; never persisted.
     ai_enabled: boolean;
+}
+
+/** One user's personal preferences. Tokens surface only as `_set` flags. */
+export interface IUserPreferences {
+    notify_provider: ExternalNotificationProvider;
+    notify_token_set: boolean;
+    notify_chat_id: string | null;
+    notify_webhook_set: boolean;
+    notify_event_toggles: Record<string, boolean>;
+    notify_last_test_ok: number | null; // 1 = ok, 0 = failed, null = untested
+    notify_endpoint_label: string | null;
+    quiet_hours_from: string | null;
+    quiet_hours_to: string | null;
+    quiet_hours_enabled: boolean;
+    /** IANA zone used for quiet hours; null = the server's zone. */
+    timezone: string | null;
+    // Seconds of total silence before a Terminal session fires a
+    // 'waiting for input' notification.
+    terminal_idle_notify_seconds: number;
+}
+
+export type AuditAction = 'auth.login' | 'auth.logout' | 'setup.complete' | 'sso.update';
+
+/** Append-only audit record (`audit_log`). Never carries a secret value. */
+export interface IAuditEntry {
+    id: string;
+    user_id: string | null;
+    runner_id: string | null;
+    action: AuditAction;
+    target_type: string | null;
+    target_id: string | null;
+    detail: Record<string, unknown>;
+    ip: string | null;
+    created_at: string;
+}
+
+export interface ISetupStatus {
+    needs_setup: boolean;
+}
+
+/** What the login page may offer, readable before sign-in. */
+export interface IAuthConfig {
+    org_name: string;
+    local_login_enabled: boolean;
+    oidc_enabled: boolean;
 }
 
 export interface ICliModel {
@@ -971,26 +1008,6 @@ export interface IJiraConfig {
     last_sync_at: string | null;
     last_sync_ok: boolean | null;
     last_sync_message: string | null;
-}
-
-export type TeamConfigRole = 'off' | 'publisher' | 'subscriber';
-
-/**
- * Team config sync (singleton). A publisher pushes its team-managed projects —
- * with their repos, guardrails, scripts, Jira queries, workflows and the agents
- * those use — to one git repo; a subscriber pulls them in. Secrets never go
- * into the repo.
- */
-export interface ITeamConfig {
-    role: TeamConfigRole;
-    repo_url: string | null;
-    credential_id: string | null;
-    branch: string;
-    interval_minutes: number;
-    last_sync_at: string | null;
-    last_sync_ok: boolean | null;
-    last_sync_message: string | null;
-    last_commit: string | null;
 }
 
 export interface IJiraTestResult {
@@ -1742,7 +1759,8 @@ export interface WorkflowRunDiffResponse {
 // alone are still tolerated; the web client defaults `kind` to
 // 'internal_error' when missing so round-trip back-compat holds.
 export type ApiErrorKind =
-    | 'unauthorized'           // missing/bad MCP token
+    | 'unauthorized'           // no session / invalid credentials
+    | 'forbidden'              // signed in, but not allowed (role, cross-origin write)
     | 'credentials_missing'    // user hasn't configured this integration yet
     | 'credentials_invalid'    // creds present but rejected by upstream (Jira/OpenAI/etc.)
     | 'rate_limited'           // upstream returned 429

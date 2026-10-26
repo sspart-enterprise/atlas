@@ -29,10 +29,10 @@ describe('migrations (Knex, via globalSetup)', () => {
         expect(rows[0]?.name).toBe('001_baseline.ts');
     });
 
-    it('seeded the singleton settings row', async () => {
+    it('seeded the singleton org_settings row', async () => {
         const row = await testDb
-            .selectFrom('settings')
-            .select(['id', 'owner_name'])
+            .selectFrom('org_settings')
+            .select(['id', 'org_name'])
             .where('id', '=', 1)
             .executeTakeFirst();
         expect(row?.id).toBe(1);
@@ -362,5 +362,68 @@ describe('Workstream #4 — model registry alignment', () => {
                 .execute();
             expect(rows).toHaveLength(ENGINEERING_AGENTS.length);
         });
+    });
+});
+
+// Atlas Enterprise P0 (spec §6) — the squashed baseline carries the
+// multi-user tables and drops the single-Owner ones.
+describe('enterprise P0 baseline', () => {
+    async function tables(): Promise<string[]> {
+        const r = await sql<{ tablename: string }>`
+            SELECT tablename FROM pg_tables WHERE schemaname = 'public'
+        `.execute(testDb);
+        return r.rows.map((x) => x.tablename);
+    }
+    async function nullable(table: string, column: string): Promise<string | undefined> {
+        const r = await sql<{ is_nullable: string }>`
+            SELECT is_nullable FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = ${table} AND column_name = ${column}
+        `.execute(testDb);
+        return r.rows[0]?.is_nullable;
+    }
+
+    it('baseline creates the enterprise P0 tables and drops single-user ones', async () => {
+        const names = await tables();
+        for (const t of ['users', 'sessions', 'project_members', 'org_settings', 'audit_log']) {
+            expect(names).toContain(t);
+        }
+        expect(names).not.toContain('settings');
+        expect(names).not.toContain('team_config');
+        const banned = await sql<{ table_name: string; column_name: string }>`
+            SELECT table_name, column_name FROM information_schema.columns
+            WHERE table_schema = 'public' AND column_name IN ('team_managed', 'org_id')
+        `.execute(testDb);
+        expect(banned.rows).toEqual([]);
+        expect(await nullable('scratch_pad', 'user_id')).toBe('NO');
+        expect(await nullable('reminders', 'user_id')).toBe('NO');
+        expect(await nullable('push_subscriptions', 'user_id')).toBe('NO');
+        expect(await nullable('notifications', 'user_id')).toBe('YES');
+        for (const [t, c] of [
+            ['items', 'owner_user_id'],
+            ['items', 'reporter_user_id'],
+            ['comments', 'author_user_id'],
+            ['issue_events', 'actor_user_id'],
+            ['cli_sessions', 'user_id'],
+            ['workflows', 'run_as_user_id'],
+            ['workflow_runs', 'started_by_user_id'],
+            ['agent_runs', 'triggered_by_user_id'],
+            ['agent_prompt_versions', 'edited_by_user_id'],
+            ['jira_sources', 'owner_user_id'],
+            ['published_workflows', 'published_by_user_id'],
+        ] as const) {
+            expect(await nullable(t, c), `${t}.${c}`).toBe('YES');
+        }
+        expect(await nullable('agent_prompt_versions', 'edited_by')).toBeUndefined();
+        // items_live is a view; Postgres freezes its column list at CREATE.
+        expect(await nullable('items_live', 'owner_user_id')).toBe('YES');
+        expect(await nullable('items_live', 'reporter_user_id')).toBe('YES');
+        const count = await sql<{ n: string }>`SELECT count(*)::text AS n FROM org_settings`.execute(testDb);
+        expect(count.rows[0]?.n).toBe('1');
+    });
+
+    it('audit_log rejects UPDATE and DELETE', async () => {
+        await sql`INSERT INTO audit_log (action) VALUES ('auth.login')`.execute(testDb);
+        await expect(sql`UPDATE audit_log SET action = 'x'`.execute(testDb)).rejects.toThrow(/append-only/);
+        await expect(sql`DELETE FROM audit_log`.execute(testDb)).rejects.toThrow(/append-only/);
     });
 });

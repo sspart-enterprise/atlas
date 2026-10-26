@@ -160,7 +160,6 @@ const PAGE_INDEXES = [
     'idx_cli_sessions_credential_id',
     'idx_cli_sessions_repo_id',
     'idx_project_repos_credential_id',
-    'idx_team_config_credential_id',
     'idx_agent_tests_project_id',
     'idx_agent_tests_repo_id',
     'idx_project_schedules_project_id',
@@ -407,8 +406,9 @@ const ANALYTICS_SEED = `
     INSERT INTO item_external_links (item_id, link_kind, url)
         SELECT 'pln-' || g, CASE WHEN g % 2 = 0 THEN 'pull_request' ELSE 'jira_issue' END, 'https://git.example/pr/' || g
           FROM generate_series(1, 4000) g;
-    INSERT INTO reminders (label, schedule_kind, schedule_value, next_fire_at, status, updated_at)
-        SELECT 'r' || g, 'once', 'x', now() + g * interval '1 hour',
+    INSERT INTO users (id, email, display_name, org_role) VALUES ('plan-u', 'plan@example.com', 'Plan', 'admin');
+    INSERT INTO reminders (user_id, label, schedule_kind, schedule_value, next_fire_at, status, updated_at)
+        SELECT 'plan-u', 'r' || g, 'once', 'x', now() + g * interval '1 hour',
                (ARRAY['active', 'paused', 'cancelled', 'completed'])[1 + g % 4], now() - g * interval '1 minute'
           FROM generate_series(1, 4000) g;
     ANALYZE items, agent_runs, item_external_links, reminders;

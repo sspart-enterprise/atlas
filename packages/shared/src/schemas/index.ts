@@ -229,8 +229,6 @@ export const UpdateProjectSchema = z
         guardrails_md: z.string().optional(),
         // null clears it. Must name an item-workflow of this project or a global one.
         default_workflow_id: z.string().min(1).nullable().optional(),
-        // Publisher only: include this project in the team config repo.
-        team_managed: z.boolean().optional(),
         // null clears it (back to "Jira status ignored").
         jira_status_map: JiraStatusMapSchema.nullable().optional(),
     })
@@ -374,10 +372,68 @@ export const PruneItemHistorySchema = z.object({
     before_time: z.string().datetime({ offset: true }),
 });
 
-export const OnboardingSchema = z.object({
-    owner_name: z.string().min(1).max(100),
-    workspace_path: z.string().min(1),
+// ── Identity (Atlas Enterprise, spec §3) ─────────────────────────────────────
+
+export const SsoConfigSchema = z.object({
+    issuer: z.url(),
+    client_id: z.string().min(1),
+    client_secret: z.string().min(1),
+    allowed_domains: z.array(z.string().trim().min(1)).min(1),
+    admin_group: z.string().min(1),
 });
+
+export const SetupSchema = z.object({
+    setup_token: z.string().min(1),
+    admin: z.object({
+        email: z.email(),
+        display_name: z.string().trim().min(1).max(100),
+        password: z.string().min(12).max(256),
+    }),
+    org_name: z.string().trim().min(1).max(200),
+    scheduling_timezone: z.string().min(1),
+    oidc: SsoConfigSchema.optional(),
+});
+
+export const LoginSchema = z.object({
+    email: z.email(),
+    password: z.string().min(1).max(256),
+});
+
+/** PUT /api/admin/sso — omit `client_secret` to keep the stored one. */
+export const UpdateSsoSchema = SsoConfigSchema.extend({
+    client_secret: z.string().min(1).optional(),
+    local_login_enabled: z.boolean().optional(),
+});
+
+export const UpdateOrgSettingsSchema = z
+    .object({
+        org_name: z.string().trim().min(1).max(200),
+        scheduling_timezone: z.string().min(1),
+        workspace_path: z.string(),
+    })
+    .partial()
+    .strict();
+
+const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Personal preferences. Token/webhook are plaintext in, encrypted at rest; null clears. */
+export const UpdatePreferencesSchema = z
+    .object({
+        display_name: z.string().trim().min(1).max(100),
+        accent_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+        notify_provider: z.enum(['telegram', 'teams']),
+        notify_token: z.string().min(1).nullable(),
+        notify_chat_id: z.string().min(1).nullable(),
+        notify_webhook: z.string().min(1).nullable(),
+        notify_event_toggles: z.record(z.string(), z.boolean()),
+        quiet_hours_from: z.string().regex(HH_MM).nullable(),
+        quiet_hours_to: z.string().regex(HH_MM).nullable(),
+        quiet_hours_enabled: z.boolean(),
+        timezone: z.string().min(1).nullable(),
+        terminal_idle_notify_seconds: z.number().int().min(30).max(86_400),
+    })
+    .partial()
+    .strict();
 
 // `requested_by_agent_id` lets agent-driven assignments stamp the
 // activity-log row with the calling agent's id instead of leaving it

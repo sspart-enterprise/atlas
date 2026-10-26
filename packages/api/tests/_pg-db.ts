@@ -57,6 +57,11 @@ export async function closeTestDb(): Promise<void> {
 // list is intentionally explicit (not "every table") so adding new tables
 // makes you think about whether they need test cleanup.
 const TRUNCATE_TABLES = [
+    // Enterprise P0 — identity. `audit_log` is append-only (UPDATE/DELETE
+    // trigger), which TRUNCATE does not fire.
+    'audit_log',
+    'sessions',
+    'project_members',
     // ADR 0014 — listed explicitly for the same reason as cli_sessions.
     'workflow_runs',
     // Migration 041 — Marketplace entries published from workflows.
@@ -83,8 +88,6 @@ const TRUNCATE_TABLES = [
     // Migration 010 — cascades from projects, but truncate runs before them.
     'jira_sources',
     'jira_config',
-    // Migration 004 — team config sync singleton.
-    'team_config',
     'items',
     // Migration 043 — a project's extra repos (ADR 0017).
     'project_repos',
@@ -118,11 +121,13 @@ const TRUNCATE_TABLES = [
     // Marketplace catalog + cascades.
     'marketplace_agent_checklists',
     'marketplace_agents',
+    // Last: every personal/attribution column references it.
+    'users',
 ] as const;
 
 /**
- * Wipes every test-mutable table in dependency order. Settings is kept
- * (single-row, schema-managed). Call from `beforeEach` to isolate tests.
+ * Wipes every test-mutable table in dependency order. org_settings is kept
+ * (single-row, schema-managed) and reset. Call from `beforeEach` to isolate tests.
  */
 // `cli_models` is reference data inserted by `001_baseline.sql`, NOT part of
 // TRUNCATE_TABLES — so nothing restores it once a test wipes it. Two files
@@ -217,19 +222,16 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             }
         }
     }
-    // Reset settings row to defaults so each test starts with
-    // onboarding_complete=0 / empty workspace_path.
+    // Reset the org_settings singleton so each test starts from a fresh
+    // install's defaults.
     await sql`
-        UPDATE settings SET
-            owner_name='Owner', workspace_path='', constitution_md='',
-            external_notification_provider='telegram',
-            external_notification_token=NULL, external_notification_chat_id=NULL,
-            external_notification_webhook_url=NULL,
-            onboarding_complete=0, accent_color='#2E2E2E',
-            external_notification_event_toggles='{}',
-            quiet_hours_from=NULL, quiet_hours_to=NULL, quiet_hours_timezone=NULL,
-            quiet_hours_enabled=0,
-            external_notification_last_test_ok=NULL, external_notification_endpoint_label=NULL
+        UPDATE org_settings SET
+            org_name='', public_url=NULL, scheduling_timezone='UTC',
+            license=NULL, license_status=NULL, install_id=NULL,
+            oidc_issuer=NULL, oidc_client_id=NULL, oidc_client_secret_enc=NULL,
+            oidc_allowed_domains='{}', oidc_admin_group=NULL, local_login_enabled=true,
+            vapid_public_key=NULL, vapid_private_key_enc=NULL,
+            guardrails_published_at=NULL, workspace_path=''
         WHERE id=1
     `.execute(db);
     // Reference data, not test data — see reseedCliModels above.

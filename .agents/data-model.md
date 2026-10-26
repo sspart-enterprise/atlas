@@ -1,6 +1,6 @@
 # Data Model
 
-> **2026-05 â€” Postgres migration in progress.** The DB engine is now Postgres 16 (docker compose service `atlas-postgres`, host port 5500 â†’ container port 5432). Schema is a single Knex migration: `packages/api/src/db/migrations/001_baseline.ts`. Items live in a **single `items` table with a `type` discriminator** and a `parent_id`/`parent_type` pair. Since migration 037 (ADR 0015, `docs/adr/0015-one-task-one-pr.md`) there are exactly two kinds: `task` (top level) and `sub_task` (a Task's child); epics became Tasks and stories / bugs / sub-bugs became sub-tasks. The legacy polymorphic side tables (`comments`, `issue_events`, `agent_runs`, `notifications`) now use a single `item_id` FK to `items` with `ON DELETE CASCADE`. The link table is renamed `item_links` and carries a `relation_type` column (`relates_to` or `depends_on`). The entity descriptions below document the per-kind API contract (`/api/tasks`, `/api/sub-tasks`); the storage shape is unified.
+> **2026-05 â€” Postgres migration in progress.** The DB engine is now Postgres 16 (docker compose service `atlas-postgres`, host port 5500 â†’ container port 5432). Schema is a single Knex migration: `packages/api/src/db/migrations/001_baseline.ts` (re-squashed 2026-10-27 for Atlas Enterprise). Items live in a **single `items` table with a `type` discriminator** and a `parent_id`/`parent_type` pair. Since migration 037 (ADR 0015, `docs/adr/0015-one-task-one-pr.md`) there are exactly two kinds: `task` (top level) and `sub_task` (a Task's child); epics became Tasks and stories / bugs / sub-bugs became sub-tasks. The legacy polymorphic side tables (`comments`, `issue_events`, `agent_runs`, `notifications`) now use a single `item_id` FK to `items` with `ON DELETE CASCADE`. The link table is renamed `item_links` and carries a `relation_type` column (`relates_to` or `depends_on`). The entity descriptions below document the per-kind API contract (`/api/tasks`, `/api/sub-tasks`); the storage shape is unified.
 
 **`priority` lives on both item kinds** (`low | normal | high | urgent`, default `'normal'`); the detail-page right rail's `<DetailsRailCard>` renders a priority chip wired to the kind's update mutation.
 
@@ -28,8 +28,13 @@ The read-side is also worth noting: `services/prompt-builder.ts::buildLinkedItem
 
 ## Entities
 
-### Owner (implicit)
-Not a table. Always one. The "Owner" is the human running the app. Stored in `settings.owner_name` + `settings.accent_color`. Workflows escalate (park) to the Owner only; agents never route items.
+### IUser / sessions / IProjectMember / IAuditEntry (Atlas Enterprise P0, ADR 0032)
+- `users`: `id, email UNIQUE (lowercased, CHECK), display_name, accent_color, oidc_subject UNIQUE NULL, password_hash NULL (scrypt; set = break-glass local account), org_role ∈ admin|member, status ∈ active|deactivated, last_login_at, created_at`, plus the personal preferences that used to live on `settings`: `notify_provider ∈ telegram|teams, notify_token_enc, notify_chat_id, notify_webhook_enc, notify_event_toggles jsonb, notify_last_test_ok, notify_endpoint_label, quiet_hours_from/to/enabled, timezone, terminal_idle_notify_seconds (default 300)`. `IUser` never carries credentials (`has_password` / `has_sso` flags instead); `IUserPreferences` exposes tokens only as `notify_token_set` / `notify_webhook_set`.
+- `sessions`: `id_hash PK` (sha256 of the cookie token; the raw token is never stored), `user_id -> users ON DELETE CASCADE, created_at, last_seen_at, expires_at, ip, user_agent`.
+- `project_members (project_id, user_id) PK, role ∈ admin|member|viewer`. The table exists from P0; nothing reads it until P2.
+- `audit_log`: `id bigserial, user_id -> users ON DELETE SET NULL, runner_id, action, target_type, target_id, detail jsonb, ip, created_at`. Append-only (trigger). P0 writes `auth.login`, `auth.logout`, `setup.complete`, `sso.update` (`AuditAction`). Never a secret value.
+- There is no `org_id` anywhere: one install = one org = one database.
+- Who did what: user FK columns exist on `items.owner_user_id/reporter_user_id`, `comments.author_user_id`, `issue_events.actor_user_id`, `notifications.user_id` (nullable until P2 fan-out), `push_subscriptions/reminders/scratch_pad.user_id` (NOT NULL), `cli_sessions.user_id`, `workflows.run_as_user_id`, `workflow_runs.started_by_user_id`, `agent_runs.triggered_by_user_id`, `agent_prompt_versions.edited_by_user_id` (replaces the `edited_by` text), `jira_sources.owner_user_id`, `published_workflows.published_by_user_id`. Workflows still escalate to "the Owner" in P0; Task owners arrive in P2.
 
 ### IAgent
 **Why this entity exists**: An agent is a reusable AI worker definition (CLI + model + effort + prompt + memory + checklists). Since ADR 0014 it carries no schedule, routing or git-delivery state — workflows own those — so the same agent can be a node in many workflows. The engine sets `items.assignee_agent_id` to the agent of the step currently running, which keeps assignee chips meaningful.
@@ -237,13 +242,6 @@ Fields: `id, item_id, link_kind, url, title, external_ref, created_at, created_b
 - `ci_state` ∈ `'pending' | 'success' | 'failure' | null` (migration 023, CHECK) — CI on an **open** PR's head commit (check runs + legacy statuses, see `ci-routing.ts`). Null = no CI observed (a repo without checks, or never read), not success. `ci_failing_checks` = `ci_summary` jsonb `[{name, detail}]`, `[]` unless failing.
 - DB only: `ci_head_sha`, `ci_checked_at`, `ci_handled_sha` (head commit Atlas already acted on), `ci_fix_attempts` (automatic fix runs started). A Task in review whose PR goes red on a new commit gets a comment + `needs_you` notification and, at most twice per Task and never over a live run, a fix run (a "Fix failing CI" sub-task continued from the Sub-tasks step, else a restart on the same branch) — `ci-follow-through.ts`.
 
-### ITeamConfig / team_managed (migration 004)
-`team_config` is a singleton row (`id = 1`) for team config sync. `ITeamConfig` returns every column:
-- `role` ∈ `off | publisher | subscriber`, `repo_url`, `credential_id` → `credentials` `ON DELETE SET NULL`, `branch` (default `main`), `interval_minutes` (≥ 5, default 60)
-- `last_sync_at`, `last_sync_ok`, `last_sync_message`, `last_commit` (the repo commit last published or pulled)
-
-`team_managed boolean NOT NULL DEFAULT false` on `projects`, `agents`, `workflows` (and on `IProject`, `IAgent`, `IWorkflow`). On a publisher it is the project's "include in team config" switch (`PATCH /api/projects/:id`). On a subscriber it marks rows that came from the repo; the next pull overwrites them. Rows with `false` are never touched by a sync.
-
 ### IJiraConfig / jira_sources / jira_issues (ADR 0016, migrations 042 + 044 + 010)
 `jira_config` is a singleton row holding the Jira bridge config. `IJiraConfig` returns every column except the token, and adds `api_token_set: boolean`:
 - `enabled`, `site_url`, `email`
@@ -401,12 +399,8 @@ Fields: `id, label, host, kind, token_fingerprint, scope, expires_at, last_used_
 - `human_name` / `human_email` (migration 026) are valid on **both** kinds and mean different things by kind. On `github_app` the human is a **co-author**: the bot is the primary author (`[user]` = `<app_slug>[bot]`) and the human is credited via a `Co-Authored-By` trailer written by the `prepare-commit-msg` hook. On `pat` the human is the **author** — a PAT has no identity of its own, so `buildGitAuth` writes these straight into the session's `[user]` block. Both must be set for that block to appear; with neither (or only one) commits fall back to the host machine's `~/.gitconfig`, which is the pre-existing behaviour.
 - `human_gh_login` stays `github_app`-only — it feeds `gh pr create --assignee` and the `Requested-By: @<login>` PR-body prefix, neither of which any PAT flow reaches. The service rejects it on a PAT patch.
 
-### ISettings
-**Why this entity exists**: Workspace-level config (owner profile, External Notification Channel, env, notification routing, onboarding state) lives in one row because there's only one Owner and one workspace. Modeled as a row rather than scattered key/value pairs so PATCHing multiple fields (e.g., accent + workspace) stays atomic and readable. `onboarding_complete` lives here because the route guard reads it on every request.
-
-Single-row settings table.
-
-Fields: `owner_name, accent_color, workspace_path, onboarding_complete, external_notification_token (encrypted), external_notification_chat_id, external_notification_endpoint_label, external_notification_last_test_ok, external_notification_event_toggles (JSON), quiet_hours_from, quiet_hours_to, quiet_hours_timezone, constitution_md, ...`
+### IOrgSettings / IUserPreferences (replace ISettings, Atlas Enterprise P0)
+`org_settings` is the org singleton (`id = 1`, seeded): `org_name, public_url, scheduling_timezone (default UTC), license / license_status / install_id (P1), oidc_issuer, oidc_client_id, oidc_client_secret_enc, oidc_allowed_domains text[], oidc_admin_group, local_login_enabled, vapid_public_key, vapid_private_key_enc, guardrails_published_at, workspace_path` (interim until P3 moves it to each runner). `IOrgSettings` surfaces the OIDC secret only as `oidc_client_secret_set`. Personal preferences moved to the `users` row (`IUserPreferences`, see IUser above). `owner_name`, `onboarding_complete` and `constitution_md` are gone.
 
 ### ICliModel
 **Why this entity exists**: CLIs ship new model names faster than the app releases; modeling the registry as user-editable data means the Owner can add tomorrow's model without a code change. Pre-validating model names through the registry also prevents the agent picker from offering values that would spawn a failing CLI invocation.

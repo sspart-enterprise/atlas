@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { LoginSchema, SetupSchema, SsoConfigSchema, UpdatePreferencesSchema } from './index.js';
+
+const sso = {
+    issuer: 'https://login.example.com',
+    client_id: 'atlas',
+    client_secret: 's3cret',
+    allowed_domains: ['example.com'],
+    admin_group: 'atlas-admins',
+};
+
+function setup(password: string) {
+    return {
+        setup_token: 'tok',
+        admin: { email: 'admin@example.com', display_name: 'Admin', password },
+        org_name: 'Acme',
+        scheduling_timezone: 'Europe/London',
+    };
+}
+
+describe('auth schemas', () => {
+    it('SetupSchema rejects an 11-character password and accepts 12', () => {
+        expect(SetupSchema.safeParse(setup('a'.repeat(11))).success).toBe(false);
+        expect(SetupSchema.safeParse(setup('a'.repeat(12))).success).toBe(true);
+    });
+
+    it('SetupSchema accepts an optional OIDC block', () => {
+        expect(SetupSchema.safeParse({ ...setup('a'.repeat(12)), oidc: sso }).success).toBe(true);
+    });
+
+    it('SsoConfigSchema requires at least one allowed domain', () => {
+        expect(SsoConfigSchema.safeParse({ ...sso, allowed_domains: [] }).success).toBe(false);
+        expect(SsoConfigSchema.safeParse(sso).success).toBe(true);
+    });
+
+    it('LoginSchema rejects a non-email', () => {
+        expect(LoginSchema.safeParse({ email: 'nope', password: 'x' }).success).toBe(false);
+        expect(LoginSchema.safeParse({ email: 'a@b.co', password: 'x' }).success).toBe(true);
+    });
+
+    it('UpdatePreferencesSchema lets null clear the notification token', () => {
+        expect(UpdatePreferencesSchema.parse({ notify_token: null })).toEqual({ notify_token: null });
+        expect(UpdatePreferencesSchema.safeParse({ terminal_idle_notify_seconds: -1 }).success).toBe(false);
+    });
+});

@@ -38,7 +38,6 @@ import {
     IssueTypeSchema,
     NotificationFilterSchema,
     NotificationKindSchema,
-    OnboardingSchema,
     ProjectScheduleSchema,
     RecloneProjectSchema,
     RunStatusSchema,
@@ -344,14 +343,6 @@ describe('comment / link / onboarding / assign / transition', () => {
                 issue_id: 's1',
                 body: '',
             }).success
-        ).toBe(false);
-    });
-
-    it('OnboardingSchema requires both fields', () => {
-        const out = OnboardingSchema.parse({ owner_name: 'A', workspace_path: '/tmp' });
-        expect(out.owner_name).toBe('A');
-        expect(
-            OnboardingSchema.safeParse({ owner_name: '', workspace_path: '/tmp' }).success
         ).toBe(false);
     });
 
