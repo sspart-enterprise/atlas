@@ -15,6 +15,10 @@ export default defineConfig({
                 'postgres://atlas:atlas@localhost:5500/atlas_test',
             // Silence Fastify pino during tests.
             ATLAS_LOG_LEVEL: 'error',
+            // A fixed, obviously-fake deployment key (32 ASCII bytes) and the
+            // origin the principal hook's Origin check compares against.
+            ATLAS_MASTER_KEY: Buffer.from('test-master-key-for-atlas-tests!').toString('base64'),
+            ATLAS_PUBLIC_URL: 'http://localhost:4000',
             // Force the MCP-write gate into degraded/open mode so route-
             // level tests can call POST/PATCH/DELETE without supplying a
             // token. The real .env's token must NOT leak in here.

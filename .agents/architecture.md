@@ -505,11 +505,10 @@ reset-rounds banner and A05 Freedom-run pill on the Runs tab.
 
 ## Storage layout
 
-- **Database**: SQLite file (`atlas.db`) inside the workspace folder selected during onboarding. Schema in `packages/api/src/db/migrations/*.sql` (11 migrations as of writing â€” see `api-surface.md`).
-- **Repos**: cloned under the workspace folder, one subfolder per project.
-- **`.env`**: the API mirrors the `settings.env` table into a `.env` file in the server folder on every save (powered by `packages/api/src/services/env-file.ts`).
-- **External notification secrets**: token stored encrypted at rest (AES-256-GCM); decrypted only in-memory by `services/external notification.ts`.
-- **Git credentials**: same encryption approach â€” `credentials` table + `services/credentials.ts`.
+- **Database**: Postgres 16 (`DATABASE_URL`). One install = one org = one database (no `org_id`). Schema: the single `001_baseline` migration (see `api-surface.md`).
+- **Repos**: cloned under `org_settings.workspace_path` until P3 moves checkouts onto each user's runner.
+- **Secrets at rest** (OIDC client secret, VAPID private key, users' notification tokens, git credentials, env secrets): AES-256-GCM under **`ATLAS_MASTER_KEY`**, a deployment secret (env var / k8s secret, base64 of 32 bytes) — `services/crypto.ts`. The API refuses to boot without a valid key (`assertMasterKey` in `main.ts`). `deriveSubkey(label)` (HKDF-SHA256) gives purpose-bound keys from it: `run-token` (agent run tokens), `oidc-flow` (the signed PKCE/state cookie). The old machine-id-derived `workspace.key` is gone, so a server image moves between hosts without orphaning its data.
+- **`.env`**: the Environment tab writes `ATLAS_LOG_LEVEL` / `ATLAS_FEEDBACK_URL` to the root env file (`services/env-file.ts`); deployment config (`DATABASE_URL`, `ATLAS_MASTER_KEY`, `ATLAS_PUBLIC_URL`, `ATLAS_BIND_HOST`) is never writable from the UI.
 
 ---
 

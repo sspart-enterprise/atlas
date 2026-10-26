@@ -35,7 +35,7 @@ step() { printf '\n[setup] %s\n' "$*"; }
 # -----------------------------------------------------------------------------
 PG_USER='${variable.POSTGRES_USER}'
 PG_PASSWORD='${variable.POSTGRES_PASSWORD}'
-MCP_TOKEN='${variable.ATLAS_MCP_TOKEN}'
+MASTER_KEY='${variable.ATLAS_MASTER_KEY}'
 
 # -----------------------------------------------------------------------------
 # Per-key overrides applied on top of .env.example.
@@ -48,9 +48,8 @@ OVERRIDES=(
   "POSTGRES_USER=${PG_USER}"
   "POSTGRES_PASSWORD=${PG_PASSWORD}"
   "DATABASE_URL=postgres://${PG_USER}:${PG_PASSWORD}@localhost:5500/atlas"
-  "ATLAS_MCP_TOKEN=${MCP_TOKEN}"
+  "ATLAS_MASTER_KEY=${MASTER_KEY}"
   "ATLAS_AI_ENABLED=true"
-  "ATLAS_LAN_ACCESS=true"
 )
 # -----------------------------------------------------------------------------
 

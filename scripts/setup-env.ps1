@@ -43,7 +43,7 @@ function Step($m) { Write-Host ("`n[setup] " + $m) }
 # -----------------------------------------------------------------------------
 $PgUser      = '${variable.POSTGRES_USER}'
 $PgPassword  = '${variable.POSTGRES_PASSWORD}'
-$McpToken    = '${variable.ATLAS_MCP_TOKEN}'
+$MasterKey   = '${variable.ATLAS_MASTER_KEY}'
 
 # -----------------------------------------------------------------------------
 # Per-key overrides applied on top of .env.example.
@@ -56,9 +56,8 @@ $overrides = [ordered]@{
   'POSTGRES_USER'      = $PgUser
   'POSTGRES_PASSWORD'  = $PgPassword
   'DATABASE_URL'       = "postgres://${PgUser}:${PgPassword}@localhost:5500/atlas"
-  'ATLAS_MCP_TOKEN'   = $McpToken
+  'ATLAS_MASTER_KEY'  = $MasterKey
   'ATLAS_AI_ENABLED'  = 'true'
-  'ATLAS_LAN_ACCESS'  = 'true'
 }
 # -----------------------------------------------------------------------------
 
