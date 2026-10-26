@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 import { commentsService } from '../services/comments.js';
@@ -28,7 +28,7 @@ beforeEach(async () => {
     await insertAgent({ id: 'agent-reviewer' });
     await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'E' });
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });

@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
 import { environmentSecretsService } from '../services/environment-secrets.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 
 // 2026-06-10 — Global tier of the two-scope secrets model. Replace-all
 // PUT semantics mirror `PUT /api/projects/:id/env` (see projects.ts:406);
@@ -24,7 +23,6 @@ export async function environmentSecretsRoutes(app: FastifyInstance) {
     // not a batch broadcast on every settings-tab render.
     app.get(
         '/api/environment-secrets/:key/value',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { key } = req.params as { key: string };
             if (!KEY_RE.test(key)) {
@@ -44,7 +42,6 @@ export async function environmentSecretsRoutes(app: FastifyInstance) {
 
     app.put(
         '/api/environment-secrets',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const raw = req.body as { vars?: unknown };
             if (!raw || !Array.isArray(raw.vars)) {

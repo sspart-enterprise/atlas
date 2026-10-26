@@ -264,7 +264,7 @@ vi.mock('../services/worktree-stage.js', () => ({
 
 // ── Imports under test ─────────────────────────────────────────────────────
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertItem } from '../../tests/_items.js';
 import {
@@ -354,7 +354,7 @@ const DEFAULT_FILE_PATCH = {
 let app: FastifyInstance;
 
 beforeAll(async () => {
-    app = await buildApp({ logger: false });
+    app = await buildTestApp({ logger: false });
     await app.ready();
 });
 

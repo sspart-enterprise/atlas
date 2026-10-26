@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
 import { rolesService } from '../services/roles.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 import { SDLC_ROLES, SdlcRoleSchema, UpdateRoleSchema, type SdlcRole } from '@atlas/shared';
 
 // A08 — SDLC role catalog routes. `GET /api/roles` powers the Agents
@@ -27,7 +26,7 @@ export async function rolesRoutes(app: FastifyInstance) {
         return reply.send(role);
     });
 
-    app.patch('/api/roles/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/roles/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         const parseId = SdlcRoleSchema.safeParse(id);
         if (!parseId.success) {

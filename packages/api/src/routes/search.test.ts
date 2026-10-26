@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertItem } from '../../tests/_items.js';
 
@@ -19,7 +19,7 @@ beforeEach(async () => {
     await insertProject('p1', 'ATL');
     await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'Fix authentication flow' });
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });

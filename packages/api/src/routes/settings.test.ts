@@ -17,7 +17,8 @@ vi.mock('../services/external-notifications.js', () => ({
     isInQuietHours: vi.fn().mockReturnValue(false),
 }));
 
-import { buildApp, isValidLogLevel } from '../server.js';
+import { isValidLogLevel } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 // ADR 0018 — the project row no longer carries git fields; the shared fixture
 // inserts the project, its counter row and its repo.
@@ -28,7 +29,7 @@ let app: FastifyInstance;
 
 beforeEach(async () => {
     await truncateAll();
-    app = await buildApp({ logger: false });
+    app = await buildTestApp({ logger: false });
     await app.ready();
 });
 
@@ -394,7 +395,7 @@ describe('POST /api/settings/reset', () => {
 // IMPORTANT: POST /api/settings/reset is destructive — it wipes all projects,
 // agents, items, etc. and resets the settings row. Tests that call it must live
 // in their own describe so sibling describes that need seeded data are not
-// affected. The global beforeEach calls truncateAll() + buildApp(), so each
+// affected. The global beforeEach calls truncateAll() + buildTestApp(), so each
 // describe already starts from a clean slate before seeding its own data.
 
 describe('POST /api/settings/reset — destructive isolation', () => {

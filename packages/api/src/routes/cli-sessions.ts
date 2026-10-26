@@ -27,8 +27,7 @@ import {
     asAgentCli,
 } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
-import { getTrustedBrowserOrigins } from '../utils/lan-origins.js';
-import { requireMcpToken, tokensMatch } from '../plugins/mcp-auth.js';
+import { requireUser } from '../services/principal.js';
 import { credentialsService } from '../services/credentials.js';
 import { projectsService } from '../services/projects.js';
 import { projectReposService } from '../services/project-repos.js';
@@ -536,6 +535,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 .insertInto('cli_sessions')
                 .values({
                     id: sessionId,
+                    user_id: requireUser(req).id,
                     project_id: project.id,
                     repo_id: repo.id,
                     title,
@@ -631,14 +631,11 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     // the one with a destructive finalize step, so it should be impossible to
     // reach by accident from here.
     //
-    // Gated by `requireMcpToken` for the same reason `/api/fs/*` is: it takes
-    // an arbitrary server-side path from the caller and spawns a process
-    // there, so it must not be reachable from any local HTTP client. The gate
-    // auto-passes for same-origin browser requests, so the web UI is
-    // unaffected.
+    // It takes an arbitrary server-side path from the caller and spawns a
+    // process there; the global principal hook requires a signed-in session
+    // and a same-origin write, like every other route.
     app.post(
         '/api/cli/sessions/standalone',
-        { preHandler: requireMcpToken },
         async (req: FastifyRequest, reply: FastifyReply) => {
             const body = CliSessionStandaloneCreateSchema.parse(req.body);
 
@@ -702,6 +699,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                     .insertInto('cli_sessions')
                     .values({
                         id: sessionId,
+                        user_id: requireUser(req).id,
                         project_id: null,
                         title,
                         status: 'active',
@@ -1344,36 +1342,25 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     // from a stale client is consumed and dropped (never typed into the
     // shell) -- see cli-session-host.
     //
-    // Auth gate: `websocket:true` bypasses the global write-gate hook
-    // (that hook only fires for POST/PUT/PATCH/DELETE — WS upgrades are
-    // GET). Without an explicit check any cross-origin page could open
-    // a WebSocket to a session and inject bytes into the attached PTY,
-    // which is arbitrary local code execution. Accept the connection
-    // only when EITHER the Origin header matches the trusted browser
-    // allowlist OR the URL query carries `?token=<ATLAS_MCP_TOKEN>`
-    // (mirrors the two-path shape of `requireMcpToken`). When the token
-    // env is empty (fresh dev), the gate stays open — same posture as
-    // the write gate.
+    // Auth: the global principal hook already demanded a session and a
+    // same-origin upgrade (a WebSocket is not covered by CORS, so a foreign
+    // page could otherwise type into the PTY). Spec §3.3 adds ownership:
+    // only the user who started the session may attach. Checked before the
+    // upgrade so a refusal is a plain HTTP 403/404.
     app.get(
         '/api/cli/sessions/:id/stream',
-        { websocket: true },
-        (sock: WebSocket, req: FastifyRequest) => {
-            const expected = process.env['ATLAS_MCP_TOKEN'] ?? '';
-            if (expected) {
-                const origin = (req.headers['origin'] as string | undefined) ?? '';
-                const originOk = origin && getTrustedBrowserOrigins().has(origin);
-                const providedToken =
-                    (req.query as { token?: string } | undefined)?.token ?? '';
-                const tokenOk = tokensMatch(providedToken, expected);
-                if (!originOk && !tokenOk) {
-                    try {
-                        sock.close(4401, 'unauthorized');
-                    } catch {
-                        /* best-effort */
-                    }
-                    return;
+        {
+            websocket: true,
+            preValidation: async (req, reply) => {
+                const { id } = req.params as { id: string };
+                const row = await db.selectFrom('cli_sessions').select('user_id').where('id', '=', id).executeTakeFirst();
+                if (!row) return reply.status(404).send({ error: 'Session not found', kind: 'not_found' });
+                if (req.principal?.kind !== 'user' || row.user_id !== req.principal.user.id) {
+                    return reply.status(403).send({ error: 'Not your terminal session', kind: 'forbidden' });
                 }
-            }
+            },
+        },
+        (sock: WebSocket, req: FastifyRequest) => {
             const id = (req.params as { id: string }).id;
             const attached = hostAttachWebSocket(id, sock as never);
             if (!attached) {

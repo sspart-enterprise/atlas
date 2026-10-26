@@ -31,7 +31,6 @@ import {
     RecloneProjectSchema,
     UpdateProjectSchema,
 } from '@atlas/shared';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 import { unregisterOne } from '../services/schedule-registry.js';
 
 /** The Health card's window; its label says "30 d". */
@@ -70,7 +69,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         return reply.send(await projectHealth(id, since));
     });
 
-    app.post('/api/projects', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/projects', async (req, reply) => {
         const body = CreateProjectSchema.parse(req.body);
         try {
             return reply.status(201).send(await projectsService.create(body));
@@ -123,7 +122,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         return repo;
     }
 
-    app.post('/api/projects/:id/repos/:repoId/reveal', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/projects/:id/repos/:repoId/reveal', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };
         const repo = await repoOr404(id, repoId, reply);
         if (!repo) return reply;
@@ -166,7 +165,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         }
     });
 
-    app.post('/api/projects/:id/repos/:repoId/reclone', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/projects/:id/repos/:repoId/reclone', async (req, reply) => {
         /* v8 ignore next */
         const body = RecloneProjectSchema.parse(req.body ?? {});
         const { id, repoId } = req.params as { id: string; repoId: string };
@@ -318,7 +317,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         return reply.send(await projectReposService.list(id));
     });
 
-    app.post('/api/projects/:id/repos', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/projects/:id/repos', async (req, reply) => {
         const { id } = req.params as { id: string };
         const body = CreateProjectRepoSchema.parse(req.body);
         await projectReposService.assertNameFree(id, body.name);
@@ -373,13 +372,13 @@ export async function projectsRoutes(app: FastifyInstance) {
         return reply.status(202).send({ clone_id: cloneId, destination });
     });
 
-    app.patch('/api/projects/:id/repos/:repoId', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/projects/:id/repos/:repoId', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };
         const body = UpdateProjectRepoSchema.parse(req.body);
         return reply.send(await projectReposService.update(id, repoId, body));
     });
 
-    app.delete('/api/projects/:id/repos/:repoId', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/projects/:id/repos/:repoId', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };
         await projectReposService.remove(id, repoId);
         // The row went with the repo (FK cascade, migration 018); stop its cron too.
@@ -387,7 +386,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         return reply.status(204).send();
     });
 
-    app.post('/api/projects/:id/delete', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/projects/:id/delete', async (req, reply) => {
         const { id } = req.params as { id: string };
         const body = DeleteProjectSchema.parse(req.body);
         const project = await projectsService.get(id);
@@ -408,14 +407,14 @@ export async function projectsRoutes(app: FastifyInstance) {
         }
     });
 
-    app.patch('/api/projects/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/projects/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await projectsService.get(id))) return reply.status(404).send({ error: 'Project not found' });
         const body = UpdateProjectSchema.parse(req.body);
         return reply.send(await projectsService.update(id, body));
     });
 
-    app.delete('/api/projects/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/projects/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await projectsService.get(id))) return reply.status(404).send({ error: 'Project not found' });
         await projectsService.delete(id);
@@ -429,7 +428,6 @@ export async function projectsRoutes(app: FastifyInstance) {
     // the UI can surface clear failure messages.
     app.post(
         '/api/projects/:id/generate-ai-scaffold',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id } = req.params as { id: string };
             const project = await projectsService.get(id);
@@ -488,7 +486,6 @@ export async function projectsRoutes(app: FastifyInstance) {
     // On-demand reveal for a single project env var.
     app.get(
         '/api/projects/:id/env/:key/value',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id, key } = req.params as { id: string; key: string };
             const project = await projectsService.get(id);
@@ -512,7 +509,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         },
     );
 
-    app.put('/api/projects/:id/env', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.put('/api/projects/:id/env', async (req, reply) => {
         const { id } = req.params as { id: string };
         const project = await projectsService.get(id);
         if (!project) return reply.status(404).send({ error: 'Project not found' });

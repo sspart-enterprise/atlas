@@ -7,7 +7,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertItem, insertProject } from '../../tests/_items.js';
 
@@ -63,7 +63,7 @@ beforeEach(async () => {
     await insertProject('p1', 'ATL');
     await insertProject('p2', 'OTH');
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });

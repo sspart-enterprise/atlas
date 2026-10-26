@@ -17,17 +17,13 @@ vi.mock('../services/workflow-engine.js', () => ({
     continueResumedRun: vi.fn(),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
 
 // ADR 0023 phase 3 / ATL-173 over HTTP.
 
 let app: FastifyInstance;
-// The POST routes carry `requireMcpToken`. `vitest.config.ts` sets
-// `ATLAS_MCP_TOKEN_OPEN: '1'`, so the gate is open here by design and no route
-// test can assert a 401 — the header is sent to document the real requirement.
-const token = { 'x-atlas-token': process.env['ATLAS_MCP_TOKEN'] ?? '' };
 
 const body = {
     project_id: 'p1',
@@ -56,7 +52,7 @@ beforeEach(async () => {
     await insertProject('p1', 'ATL');
     await makeWorkflow('wf-1');
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });
@@ -71,7 +67,6 @@ describe('workflow evals over HTTP', () => {
         const created = await app.inject({
             method: 'POST',
             url: '/api/workflows/wf-1/tests',
-            headers: token,
             payload: body,
         });
         expect(created.statusCode).toBe(201);
@@ -85,7 +80,6 @@ describe('workflow evals over HTTP', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/workflows/nope/tests',
-            headers: token,
             payload: body,
         });
         expect(res.statusCode).toBe(404);
@@ -99,7 +93,6 @@ describe('workflow evals over HTTP', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/workflows/wf-sub/tests',
-            headers: token,
             payload: body,
         });
         expect(res.statusCode).toBe(400);
@@ -110,7 +103,6 @@ describe('workflow evals over HTTP', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/workflows/wf-1/tests',
-            headers: token,
             payload: { name: 'no project or item' },
         });
         expect(res.statusCode).toBe(400);
@@ -121,7 +113,6 @@ describe('workflow evals over HTTP', () => {
         const created = await app.inject({
             method: 'POST',
             url: '/api/workflows/wf-1/tests',
-            headers: token,
             payload: body,
         });
         const testId = created.json().id as string;
@@ -154,7 +145,7 @@ describe('workflow evals over HTTP', () => {
     });
 
     it('reports nothing parked when nothing is', async () => {
-        await app.inject({ method: 'POST', url: '/api/workflows/wf-1/tests', headers: token, payload: body });
+        await app.inject({ method: 'POST', url: '/api/workflows/wf-1/tests', payload: body });
         const parked = await app.inject({ method: 'GET', url: '/api/workflows/wf-1/evals/parked' });
         expect(parked.json()).toEqual([]);
     });

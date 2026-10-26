@@ -53,8 +53,7 @@ import { recordTiming } from './services/perf-stats.js';
 // directly (no HTTP indirection from the MCP server back into the API
 // for git operations). See `services/worktree-orchestrator.ts`.
 import { ApiError, asErrorBody } from './utils/errors.js';
-import { getAllowedOrigins, getLanOrigins } from './utils/lan-origins.js';
-import { requireMcpToken } from './plugins/mcp-auth.js';
+import { publicOrigin, registerPrincipalHook } from './services/principal.js';
 import type { ApiErrorBody } from '@atlas/shared';
 import { registerCompression } from './plugins/compression.js';
 
@@ -293,28 +292,15 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
         return reply.status(e.statusCode ?? 500).send(body);
     });
 
-    // Global MCP-token gate for write methods. The plugin allows trusted
-    // browser origins (the local React app) through unchanged, so the UI
-    // works without ever sending a token; external MCP clients must send
-    // X-Atlas-Token when ATLAS_MCP_TOKEN is set. Reads (GET) are unaffected.
-    // Per-route `preHandler: requireMcpToken` still works alongside this — it
-    // just runs after the same plugin already passed.
     registerCompression(server);
 
-    const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-    server.addHook('onRequest', async (req, reply) => {
-        if (!WRITE_METHODS.has(req.method)) return;
-        await requireMcpToken(req, reply);
-    });
+    // Spec §3.3: every /api request resolves a principal (session cookie or
+    // run token) or gets 401; browser writes must come from ATLAS_PUBLIC_URL.
+    // Registered before any route so its onRoute table sees all of them.
+    registerPrincipalHook(server);
 
-    const lanOrigins = getLanOrigins();
-    if (lanOrigins.length > 0) {
-        server.log.info(
-            `[security] ATLAS_LAN_ACCESS=true — trusting LAN origins for CORS + MCP-token gate: ${lanOrigins.join(', ')}`
-        );
-    }
     await server.register(cors, {
-        origin: getAllowedOrigins(),
+        origin: [publicOrigin()],
         methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
         credentials: true,
     });

@@ -6,7 +6,6 @@ import {
     MarketplaceNotFoundError,
 } from '../services/marketplace.js';
 import { ModelNotInRegistryError } from '../services/agents.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 import { broadcastSSE } from './events.js';
 import type { AgentCategory, AgentKindSlug } from '@atlas/shared';
 
@@ -57,7 +56,6 @@ export async function marketplaceRoutes(app: FastifyInstance) {
 
     app.post(
         '/api/marketplace/agents/:id/install',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id } = req.params as { id: string };
             /* v8 ignore next */

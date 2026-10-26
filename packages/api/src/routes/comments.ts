@@ -19,7 +19,7 @@ import {
     ISSUE_TYPES,
 } from '@atlas/shared';
 import { historyPruneService } from '../services/history-prune.js';
-import { headerAgentId } from '../services/request-actor.js';
+import { principalAgentId } from '../services/principal.js';
 import type { IssueType, IssueStatus, IItemLinkRow, IReplyResponse } from '@atlas/shared';
 
 const VALID_TYPES = new Set<IssueType>(ISSUE_TYPES);
@@ -117,10 +117,8 @@ export async function commentsRoutes(app: FastifyInstance) {
     //     had a chance to observe yet.
     //   * The item must exist AND its type must match the URL segment
     //     — a typo returns 404, not a silent {0,0}.
-    //   * The MCP write-token gate is enforced upstream by the global
-    //     mcp-auth plugin; this route also captures the caller's agent
-    //     id from `x-atlas-agent-id` (set by the MCP tool) for the
-    //     audit row.
+    //   * The acting agent for the audit row comes from the caller's run
+    //     token (the principal), never from a self-declared header.
     const MIN_PRUNE_AGE_MS = 60 * 60 * 1000; // 1 hour
     app.post('/api/issues/:type/:id/history/prune', async (req, reply) => {
         const { type, id } = req.params as { type: string; id: string };
@@ -151,8 +149,7 @@ export async function commentsRoutes(app: FastifyInstance) {
             });
         }
 
-        const actorAgentId =
-            (req.headers['x-atlas-agent-id'] as string | undefined) ?? null;
+        const actorAgentId = principalAgentId(req);
         const result = await historyPruneService.pruneBefore(
             id,
             type as IssueType,
@@ -196,7 +193,7 @@ export async function commentsRoutes(app: FastifyInstance) {
             id,
             parsed.to_id,
             rel,
-            await headerAgentId(req.headers),
+            principalAgentId(req),
         );
         if (!result.ok) {
             const message =
@@ -218,7 +215,7 @@ export async function commentsRoutes(app: FastifyInstance) {
         if (!Number.isFinite(id)) {
             return reply.status(400).send({ error: 'Invalid link id' });
         }
-        await itemLinks.delete(id, await headerAgentId(req.headers));
+        await itemLinks.delete(id, principalAgentId(req));
         return reply.status(204).send();
     });
 
@@ -279,7 +276,7 @@ export async function commentsRoutes(app: FastifyInstance) {
             linkKind: parsed.link_kind,
             title,
             externalRef,
-            actorAgentId: await headerAgentId(req.headers),
+            actorAgentId: principalAgentId(req),
         });
         return reply.status(201).send(link);
     });

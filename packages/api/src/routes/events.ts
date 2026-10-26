@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { SSEEvent } from '@atlas/shared';
-import { getTrustedBrowserOrigins } from '../utils/lan-origins.js';
+import { publicOrigin } from '../services/principal.js';
 
 // SSE client registry — in Phase 5, real agent runs will push events here
 const clients = new Set<(event: SSEEvent) => void>();
@@ -20,13 +20,10 @@ export async function eventsRoutes(app: FastifyInstance) {
         // fires `onopen`. With hijack(), we own `reply.raw` end-to-end.
         reply.hijack();
 
-        // Only reflect the Origin header when it matches the trusted browser
-        // allowlist (static localhost + optional LAN origins). Previously
-        // this reflected any origin verbatim, letting a cross-origin
-        // attacker page open an EventSource and read live agent activity,
-        // clone status, and notifications for the local Owner.
+        // The principal hook already required a session. Reflect Origin only
+        // for ATLAS_PUBLIC_URL so no other page can read the stream.
         const origin = (req.headers['origin'] as string | undefined) ?? '';
-        const trusted = origin && getTrustedBrowserOrigins().has(origin) ? origin : '';
+        const trusted = origin === publicOrigin() ? origin : '';
 
         reply.raw.writeHead(200, {
             'Content-Type': 'text/event-stream',

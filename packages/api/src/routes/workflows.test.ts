@@ -34,7 +34,7 @@ vi.mock('../services/worktree-orchestrator.js', async (importOriginal) => ({
     cleanupWorktreeAfterPush: vi.fn(async () => ({ worktreeRemoved: true, branchDeleted: true, dbCleared: false, warnings: [] })),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { workflowsService } from '../services/workflows.js';
@@ -78,7 +78,7 @@ beforeEach(async () => {
     await insertProject('p1', 'ATL', { git_path: '/tmp/repo' });
     await insertAgent({ id: 'agent-coder', status: 'active' });
     await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'Task', status: 'ready' });
-    app = await buildApp({ logger: false });
+    app = await buildTestApp({ logger: false });
     await app.ready();
 });
 

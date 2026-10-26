@@ -18,7 +18,7 @@ vi.mock('../services/compile-prompt.js', () => ({
     compilePromptFor: vi.fn().mockResolvedValue({ prompt: 'compiled', tokens: 100 }),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
 import { packAgentBundle } from '../services/agent-bundle.js';
@@ -76,7 +76,7 @@ beforeEach(async () => {
     await truncateAll();
     await ensureCliModelsBaseline();
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });

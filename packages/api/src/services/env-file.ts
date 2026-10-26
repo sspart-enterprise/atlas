@@ -217,12 +217,11 @@ export const envFileService = {
         // G-020 — 0600, and chmod again after the rename.
         //
         // This file holds DATABASE_URL (with the password), POSTGRES_PASSWORD
-        // and ATLAS_MCP_TOKEN. Without `mode` the tmp file is created 0644 by
+        // and ATLAS_MASTER_KEY. Without `mode` the tmp file is created 0644 by
         // the process umask, and `rename` carries those bits onto the target —
         // so a write here *downgraded* an existing 0600 `.env` to
-        // world-readable. `main.ts` calls this to persist the MCP token it
-        // mints at boot, which meant the security feature published its own
-        // secret to every user on the box.
+        // world-readable, publishing every secret in it to every user on the
+        // box.
         //
         // The explicit `chmod` after the rename is not redundant: it repairs
         // a `.env` that predates this fix, which `mode` alone would not touch

@@ -6,7 +6,6 @@ import {
     CredentialValidationError,
 } from '../services/credentials.js';
 import { refreshCredential } from '../services/github-app-tokens.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 import { ApiError } from '../utils/errors.js';
 
 export async function credentialsRoutes(app: FastifyInstance) {
@@ -33,7 +32,7 @@ export async function credentialsRoutes(app: FastifyInstance) {
     // installation token that rotates on its own, so revealing it tells the
     // Owner nothing they can act on and would hand out a live credential
     // that outlives the click.
-    app.get('/api/credentials/:id/token', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.get('/api/credentials/:id/token', async (req, reply) => {
         const { id } = req.params as { id: string };
         const cred = await credentialsService.get(id);
         if (!cred) throw new ApiError('not_found', 'Credential not found', 404);
@@ -48,7 +47,7 @@ export async function credentialsRoutes(app: FastifyInstance) {
         return reply.send({ id, value });
     });
 
-    app.post('/api/credentials', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/credentials', async (req, reply) => {
         const body = CreateCredentialSchema.parse(req.body);
         try {
             const cred =
@@ -86,7 +85,7 @@ export async function credentialsRoutes(app: FastifyInstance) {
         }
     });
 
-    app.patch('/api/credentials/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/credentials/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await credentialsService.get(id)))
             throw new ApiError('not_found', 'Credential not found', 404);
@@ -102,7 +101,7 @@ export async function credentialsRoutes(app: FastifyInstance) {
         }
     });
 
-    app.delete('/api/credentials/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/credentials/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await credentialsService.get(id)))
             throw new ApiError('not_found', 'Credential not found', 404);
@@ -115,7 +114,6 @@ export async function credentialsRoutes(app: FastifyInstance) {
     // UI can show the fresh expires_at without a separate GET.
     app.post(
         '/api/credentials/:id/refresh',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id } = req.params as { id: string };
             const cred = await credentialsService.get(id);

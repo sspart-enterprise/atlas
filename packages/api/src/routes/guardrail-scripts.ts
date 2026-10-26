@@ -4,7 +4,6 @@ import {
     guardrailScriptsService,
     GuardrailScriptIdConflictError,
 } from '../services/guardrailScripts.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 
 // Phase 1.5b — Org-wide guardrail SCRIPTS routes. Mirrors the shape
 // of guardrails-routes.ts but for the independent scripts table.
@@ -14,7 +13,7 @@ export async function guardrailScriptsRoutes(app: FastifyInstance) {
         return reply.send(await guardrailScriptsService.list());
     });
 
-    app.post('/api/guardrail-scripts', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/guardrail-scripts', async (req, reply) => {
         const body = CreateGuardrailScriptSchema.parse(req.body);
         try {
             return reply.status(201).send(await guardrailScriptsService.create(body));
@@ -29,7 +28,6 @@ export async function guardrailScriptsRoutes(app: FastifyInstance) {
 
     app.patch(
         '/api/guardrail-scripts/:id',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id } = req.params as { id: string };
             const body = UpdateGuardrailScriptSchema.parse(req.body);
@@ -41,7 +39,6 @@ export async function guardrailScriptsRoutes(app: FastifyInstance) {
 
     app.delete(
         '/api/guardrail-scripts/:id',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id } = req.params as { id: string };
             await guardrailScriptsService.remove(id);

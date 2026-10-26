@@ -20,7 +20,7 @@ vi.mock('../services/web-push.js', () => ({
     sendWebPushForNotification: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { sendOwnerExternalMessage } from '../services/external-notifications.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 
@@ -29,7 +29,7 @@ let app: FastifyInstance;
 beforeEach(async () => {
     await truncateAll();
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });

@@ -7,7 +7,6 @@ import { broadcastSSE } from './events.js';
 import { asAgentRun } from '../services/agents.js';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 import { type ApiErrorBody, type IssueType, type RunStatus } from '@atlas/shared';
 
 // Every RunStatus, as a record so the compiler flags a status added to the
@@ -191,7 +190,7 @@ export async function runRoutes(app: FastifyInstance) {
     // the item for the next pass. The item is reset back to `ready`
     // unless it never left `draft` (Owner hadn't promoted it yet),
     // in which case we leave it where it was.
-    app.delete('/api/run/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/run/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         const run = await db
             .selectFrom('agent_runs')

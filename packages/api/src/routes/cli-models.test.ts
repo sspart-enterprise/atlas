@@ -9,7 +9,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, testDb, closeTestDb } from '../../tests/_pg-db.js';
 
 let app: FastifyInstance;
@@ -25,7 +25,7 @@ beforeEach(async () => {
     await truncateAll();
     await truncateCliModels();
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });

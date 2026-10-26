@@ -9,7 +9,7 @@ vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, bro
 const dataDir = mkdtempSync(join(tmpdir(), 'atlas-team-routes-'));
 process.env['ATLAS_DATA_DIR'] = dataDir;
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { encrypt } from '../services/crypto.js';
 import { teamConfigDir } from '../services/team-config.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
@@ -29,7 +29,7 @@ const put = (payload: Record<string, unknown>) => app.inject({ method: 'PUT', ur
 beforeEach(async () => {
     await truncateAll();
     rmSync(teamConfigDir(), { recursive: true, force: true });
-    app = await buildApp({ logger: false });
+    app = await buildTestApp({ logger: false });
     await app.ready();
 });
 

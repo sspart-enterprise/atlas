@@ -64,7 +64,7 @@ One-page reminder list with create, edit, pause / resume, snooze, cancel and del
 
 ## Permissions / guards
 - Post-onboarding only.
-- Writes are gated by `requireMcpToken` (trusted browser origins pass).
+- Writes need a signed-in session and a same-origin `Origin` (principal hook).
 - Only `active` rows fire; paused rows are skipped and the claim CAS also requires `status='active'`.
 
 ## Edge cases / quirks

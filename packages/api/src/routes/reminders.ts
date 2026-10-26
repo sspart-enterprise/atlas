@@ -8,7 +8,6 @@ import {
     ReminderChannelSchema,
 } from '@atlas/shared';
 import { remindersService } from '../services/reminders.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 
 // Theme 07 — REST surface for reminders. The Reminders page and the MCP
 // tools (through the api-client wrapper) call these endpoints.
@@ -47,7 +46,7 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
         return remindersService.fires(id, limit);
     });
 
-    app.post('/api/reminders/:id/snooze', { preHandler: requireMcpToken }, async (req) => {
+    app.post('/api/reminders/:id/snooze', async (req) => {
         const id = IdSchema.parse((req.params as { id: string }).id);
         const { minutes } = SnoozeReminderSchema.parse(req.body);
         return remindersService.snooze(id, minutes);
@@ -61,7 +60,7 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
         return row;
     });
 
-    app.post('/api/reminders', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/reminders', async (req, reply) => {
         const body = SetReminderSchema.parse(req.body);
         const created = await remindersService.create({
             label: body.label,
@@ -73,7 +72,7 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
         return reply.status(201).send(created);
     });
 
-    app.patch('/api/reminders/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/reminders/:id', async (req, reply) => {
         const id = Number((req.params as { id: string }).id);
         if (!Number.isFinite(id)) return reply.status(400).send({ error: 'invalid id' });
         const patch = UpdateReminderSchema.parse(req.body);
@@ -82,7 +81,7 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
         return row;
     });
 
-    app.delete('/api/reminders/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/reminders/:id', async (req, reply) => {
         const parsed = CancelReminderSchema.parse({
             id: Number((req.params as { id: string }).id),
         });

@@ -13,8 +13,7 @@ import {
 } from '@atlas/shared';
 import type { IssueStatus } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
-import { headerAgentId } from '../services/request-actor.js';
+import { principalAgentId } from '../services/principal.js';
 
 export async function tasksRoutes(app: FastifyInstance) {
     app.get('/api/tasks', async (req, reply) => {
@@ -43,21 +42,21 @@ export async function tasksRoutes(app: FastifyInstance) {
         return reply.send(full);
     });
 
-    app.post('/api/tasks', { preHandler: requireMcpToken }, async (req, reply) => {
-        const actor = await headerAgentId(req.headers);
+    app.post('/api/tasks', async (req, reply) => {
+        const actor = principalAgentId(req);
         // The header agent is the default reporter; an explicit body value wins.
         const body = CreateTaskSchema.parse({ reporter_agent_id: actor, ...(req.body as object) });
         return reply.status(201).send(await tasksService.create(body, actor));
     });
 
-    app.patch('/api/tasks/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/tasks/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await tasksService.get(id))) return reply.status(404).send({ error: 'Task not found' });
         const body = UpdateTaskSchema.parse(req.body);
-        return reply.send(await tasksService.update(id, body, await headerAgentId(req.headers)));
+        return reply.send(await tasksService.update(id, body, principalAgentId(req)));
     });
 
-    app.patch('/api/tasks/:id/status', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/tasks/:id/status', async (req, reply) => {
         const { id } = req.params as { id: string };
         const { status, requested_by_agent_id, close_sub_tasks } = TransitionStatusSchema.parse(req.body);
         const q = req.query as { override?: string };
@@ -114,7 +113,7 @@ export async function tasksRoutes(app: FastifyInstance) {
         }
     });
 
-    app.put('/api/tasks/:id/sub-tasks/order', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.put('/api/tasks/:id/sub-tasks/order', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await tasksService.get(id))) return reply.status(404).send({ error: 'Task not found' });
         const { ids } = ReorderSubTasksSchema.parse(req.body);
@@ -126,7 +125,7 @@ export async function tasksRoutes(app: FastifyInstance) {
         return reply.status(204).send();
     });
 
-    app.patch('/api/tasks/:id/assign', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/tasks/:id/assign', async (req, reply) => {
         const { id } = req.params as { id: string };
         const { assignee_agent_id, requested_by_agent_id } = AssignSchema.parse(req.body);
         if (!(await tasksService.get(id))) return reply.status(404).send({ error: 'Task not found' });
@@ -145,7 +144,7 @@ export async function tasksRoutes(app: FastifyInstance) {
         );
     });
 
-    app.delete('/api/tasks/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/tasks/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await tasksService.get(id))) return reply.status(404).send({ error: 'Task not found' });
         await tasksService.delete(id);

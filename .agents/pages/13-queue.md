@@ -56,7 +56,7 @@ None.
 - `PUT /api/items/:id/workflow`
 
 ## Permissions / guards
-- Post-onboarding only. Writes are token-gated like every workflow write.
+- Post-onboarding only. Writes need a signed-in session like every route.
 
 ## Edge cases / quirks
 - Queued lists Tasks blocked by a `depends_on` target too, in `updated_at` order; dispatch skips them until the target is done, so the next one to start may not be #1.

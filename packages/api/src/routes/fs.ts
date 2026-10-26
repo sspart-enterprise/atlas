@@ -2,7 +2,6 @@ import type { FastifyInstance } from 'fastify';
 import { promises as fs } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve as resolvePath, dirname, join } from 'node:path';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 
 interface FsEntry {
     name: string;
@@ -50,7 +49,7 @@ export async function fsRoutes(app: FastifyInstance) {
     // is a high-value info-disclosure surface (drive layout, project
     // folder names, user home path) and MUST NOT be reachable without
     // the write gate. Applied via preHandler on every route below.
-    app.get('/api/fs/list', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.get('/api/fs/list', async (req, reply) => {
         const { path: raw } = req.query as { path?: string };
         const trimmed = (raw ?? '').trim();
 
@@ -103,7 +102,7 @@ export async function fsRoutes(app: FastifyInstance) {
     });
 
     // Used by the picker to validate a typed path without listing it.
-    app.get('/api/fs/stat', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.get('/api/fs/stat', async (req, reply) => {
         const { path: raw } = req.query as { path?: string };
         const trimmed = (raw ?? '').trim();
         if (trimmed === '') return reply.status(400).send({ error: 'path required' });
@@ -117,7 +116,7 @@ export async function fsRoutes(app: FastifyInstance) {
     });
 
     // join — server-side path join so the web side doesn't have to know separator rules.
-    app.get('/api/fs/join', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.get('/api/fs/join', async (req, reply) => {
         const { base, name } = req.query as { base?: string; name?: string };
         if (!base || !name) return reply.status(400).send({ error: 'base and name required' });
         const joined =
@@ -126,7 +125,7 @@ export async function fsRoutes(app: FastifyInstance) {
     });
 
     // home — quick affordance so the picker can offer "Home" as a starting point.
-    app.get('/api/fs/home', { preHandler: requireMcpToken }, async (_req, reply) => {
+    app.get('/api/fs/home', async (_req, reply) => {
         return reply.send({ path: homedir() });
     });
 }

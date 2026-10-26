@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { WorkflowRunDiffResponse } from '@atlas/shared';
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
 
@@ -97,7 +97,7 @@ const getFile = (q: Record<string, string>) =>
     app.inject({ method: 'GET', url: `/api/workflow-runs/wr-1/diff/file?${new URLSearchParams(q).toString()}` });
 
 beforeAll(async () => {
-    app = await buildApp({ logger: false });
+    app = await buildTestApp({ logger: false });
 });
 
 beforeEach(async () => {

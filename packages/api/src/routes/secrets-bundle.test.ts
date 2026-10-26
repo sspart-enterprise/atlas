@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { environmentSecretsService } from '../services/environment-secrets.js';
 import { jiraSync } from '../services/jira-sync.js';
 import { projectEnvFileService } from '../services/project-env-file.js';
@@ -18,7 +18,7 @@ const post = (url: string, payload: unknown) => app.inject({ method: 'POST', url
 
 beforeEach(async () => {
     await truncateAll();
-    app = await buildApp({ logger: false });
+    app = await buildTestApp({ logger: false });
     await app.ready();
 });
 

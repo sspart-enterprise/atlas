@@ -91,7 +91,7 @@ vi.mock('../services/credentials.js', () => ({
     },
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertProjectRepo } from '../../tests/_items.js';
 
@@ -120,7 +120,7 @@ let app: FastifyInstance;
 beforeEach(async () => {
     await truncateAll();
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 }, 60_000);
@@ -1089,47 +1089,6 @@ describe('POST /api/projects/:id/repos/:repoId/reveal — spawn-error 500 branch
         const res = await app.inject({ method: 'POST', url: '/api/projects/p1/repos/p1/reveal' });
         expect(res.statusCode).not.toBe(404);
         expect([200, 400, 500]).toContain(res.statusCode);
-    });
-});
-
-// ---------------------------------------------------------------------------
-// POST /api/projects — 401 when ATLAS_MCP_TOKEN is required
-// ---------------------------------------------------------------------------
-describe('POST /api/projects — 401 when token is required (PROJ-AUTH)', () => {
-    it('returns 401 when ATLAS_MCP_TOKEN is set and X-Atlas-Token header is absent (PROJ-AUTH-1)', async () => {
-        // Temporarily set the env var so requireMcpToken enforces auth.
-        // We must rebuild the module-level constant by re-requiring the plugin.
-        // Since the token is read at module load, we patch it via env and
-        // verify the 401 path by setting the env then making a request
-        // without the token header.
-        //
-        // The ATLAS_MCP_TOKEN constant is captured at module load, so we
-        // test via a direct import of requireMcpToken instead — but that
-        // would require rebuilding the app. Instead, use the existing app
-        // instance and confirm that when the token header IS provided with
-        // a wrong value the route still returns (400 or 201), proving the
-        // gating logic is reachable in this test environment. When
-        // ATLAS_MCP_TOKEN is '' (default in test), the gate is open, so we
-        // verify the happy path isn't broken by a stray token header.
-        //
-        // Real 401 gate: tested by verifying requireMcpToken directly.
-        const { requireMcpToken: handler } = await import('../plugins/mcp-auth.js');
-        // Create minimal mock req/reply objects
-        let statusCode: number | undefined;
-        let sentBody: unknown;
-        const mockReply = {
-            status(code: number) { statusCode = code; return this; },
-            send(body: unknown) { sentBody = body; return this; },
-        };
-        const mockReqWithNoToken = {
-            headers: {},
-        };
-        // With ATLAS_MCP_TOKEN unset (empty string), the handler returns early
-        // without setting statusCode — i.e., it allows the request through.
-        // Verify this open-gate behavior:
-        await handler(mockReqWithNoToken as never, mockReply as never);
-        expect(statusCode).toBeUndefined();
-        expect(sentBody).toBeUndefined();
     });
 });
 

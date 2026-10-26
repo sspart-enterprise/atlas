@@ -49,7 +49,7 @@ Spend is still tracked: `ingestTranscript` resolves the CLI's on-disk JSONL from
 
 ## Permissions / guards
 - Post-onboarding only.
-- `POST /api/cli/sessions/standalone` carries `preHandler: requireMcpToken` — the same write gate `/api/fs/*` uses. It takes an arbitrary server-side path from the caller and spawns a process there, so it must not be reachable from any local HTTP client. The gate auto-passes for same-origin browser requests, so the web UI needs no token handling.
+- `POST /api/cli/sessions/standalone` takes an arbitrary server-side path and spawns a process there; like every route it needs a signed-in session and a same-origin `Origin` (principal hook). The session row records `user_id`, and only that user can attach to its WebSocket.
 - The server rejects a non-absolute `folder_path`, a path that does not exist, and a path that is not a directory — all 400 `validation_error`.
 
 ## Edge cases / quirks

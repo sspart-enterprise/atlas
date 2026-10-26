@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach, afterAll } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { __resetCliAvailabilityCacheForTest } from '../services/cli-availability.js';
 import { closeTestDb } from '../../tests/_pg-db.js';
 
@@ -18,7 +18,7 @@ beforeEach(async () => {
     process.env['ATLAS_CLAUDE_BINARY'] = process.execPath;
     process.env['ATLAS_COPILOT_BINARY'] = '/nonexistent/atlas-test/copilot';
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });

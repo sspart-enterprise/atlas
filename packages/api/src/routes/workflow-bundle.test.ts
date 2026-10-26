@@ -5,7 +5,7 @@ import type { IPublishedWorkflow, IPublishedWorkflowDetail, IWorkflow, IWorkflow
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { unpackWorkflowBundle } from '../services/workflow-bundle.js';
 import { workflowsService } from '../services/workflows.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
@@ -105,7 +105,7 @@ beforeEach(async () => {
     await insertAgent({ id: 'agent-code-reviewer', name: 'Code Reviewer', status: 'inactive' });
     await testDb.insertInto('agent_checklists').values({ agent_id: 'agent-coder', label: 'Tests pass', sort_order: 0, required: true }).execute();
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });

@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import Knex from 'knex';
 import { buildApp } from './server.js';
 import { runSeed } from './db/seed.js';
@@ -13,7 +12,6 @@ import knexConfig from './db/knex-config.js';
 import { bootStep } from './utils/boot-errors.js';
 import { startMcpHost, stopMcpHost, type IMcpHostHandle } from './plugins/mcp-host.js';
 import { apiPort } from './config.js';
-import { envFileService } from './services/env-file.js';
 import { assertMasterKey } from './services/crypto.js';
 
 const isDev = process.env['NODE_ENV'] !== 'production';
@@ -253,62 +251,8 @@ async function main(): Promise<void> {
     // Prefer API_PORT so dev/prod/E2E never fight over a shared PORT var.
     // Fall back to PORT for tools that only set the generic var.
     const PORT = apiPort();
-    const HOST = '127.0.0.1';
-
-    // Live posture: an empty ATLAS_MCP_TOKEN puts requireMcpToken in
-    // fully-open mode — every local process (and any origin-spoofing caller
-    // from the LAN when ATLAS_LAN_ACCESS is on) can POST/PATCH/DELETE freely.
-    //
-    // This used to only warn. The warning was accurate, loud, dual-logged —
-    // and useless: it fired 14 times in a single session of the 2026-09-20
-    // campaign and the token was still empty at the end (F-021). A default
-    // nobody acts on is the default. So mint one instead, and persist it to
-    // the env file the server actually loads.
-    //
-    // The browser UI is unaffected either way: it passes the gate on
-    // `Sec-Fetch-Site: same-origin` and never sends the token at all.
-    // G-023 — that header is NOT proof of a browser; any local client can
-    // set it, so this gate is defence-in-depth, not a boundary. The full
-    // reasoning, and what closing it properly would take, is in
-    // `plugins/mcp-auth.ts`.
-    //
-    // ATLAS_MCP_TOKEN_OPEN=1 keeps the gate open deliberately. The e2e suite
-    // and the Lighthouse workflow set it because they drive writes over plain
-    // HTTP with no browser headers. Nothing else should.
-    if (process.env['ATLAS_MCP_TOKEN_OPEN'] === '1') {
-        // Authoritative: the flag means "open", so it clears any token the env
-        // file supplies rather than merely skipping generation. Getting this
-        // wrong the first time cost 17 e2e failures — the suite set the flag,
-        // but `.env` already carried a generated token, so the gate came on
-        // anyway and every plain-HTTP write 401'd.
-        process.env['ATLAS_MCP_TOKEN'] = '';
-        const msg =
-            '[security] ATLAS_MCP_TOKEN_OPEN=1 — MCP write gate is OPEN by request. ' +
-            'Any local process can POST/PATCH/DELETE against this API.';
-        server.log.warn(msg);
-        console.warn(msg);
-    } else if (!(process.env['ATLAS_MCP_TOKEN'] ?? '').trim()) {
-        // base64url: no padding, no shell-hostile characters, so it
-        // survives .env round-tripping and process env inheritance.
-        const token = randomBytes(48).toString('base64url');
-        process.env['ATLAS_MCP_TOKEN'] = token;
-        try {
-            envFileService.write([{ key: 'ATLAS_MCP_TOKEN', value: token }]);
-            const msg =
-                '[security] ATLAS_MCP_TOKEN was empty — generated one and saved it ' +
-                'to the root env file. The MCP write gate is CLOSED.';
-            server.log.info(msg);
-            console.log(msg);
-        } catch (err) {
-            // A read-only checkout still gets a closed gate for this
-            // process; it just won't be the same token after a restart.
-            const msg =
-                '[security] ATLAS_MCP_TOKEN was empty — generated one for this ' +
-                `process, but could not persist it: ${err instanceof Error ? err.message : String(err)}`;
-            server.log.warn(msg);
-            console.warn(msg);
-        }
-    }
+    // ATLAS_BIND_HOST=0.0.0.0 in the container (spec §10); loopback otherwise.
+    const HOST = process.env['ATLAS_BIND_HOST'] ?? '127.0.0.1';
 
     // Graceful shutdown: stop the scheduler poller and close Fastify before
     // exit so SIGINT/SIGTERM doesn't leak the per-minute timer or leave the

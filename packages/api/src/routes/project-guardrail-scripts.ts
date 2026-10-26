@@ -8,7 +8,6 @@ import {
     ProjectGuardrailScriptIdConflictError,
 } from '../services/projectGuardrailScripts.js';
 import { db } from '../db/kysely-client.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 
 // Phase 1.5b — Per-project guardrail SCRIPTS routes.
 
@@ -31,7 +30,6 @@ export async function projectGuardrailScriptsRoutes(app: FastifyInstance) {
 
     app.post(
         '/api/projects/:projectId/guardrail-scripts',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { projectId } = req.params as { projectId: string };
             if (!(await projectExists(projectId)))
@@ -53,7 +51,6 @@ export async function projectGuardrailScriptsRoutes(app: FastifyInstance) {
 
     app.patch(
         '/api/projects/:projectId/guardrail-scripts/:id',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { projectId, id } = req.params as { projectId: string; id: string };
             if (!(await projectGuardrailScriptsService.get(projectId, id)))
@@ -65,7 +62,6 @@ export async function projectGuardrailScriptsRoutes(app: FastifyInstance) {
 
     app.delete(
         '/api/projects/:projectId/guardrail-scripts/:id',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { projectId, id } = req.params as { projectId: string; id: string };
             if (!(await projectGuardrailScriptsService.get(projectId, id)))

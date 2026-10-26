@@ -106,44 +106,21 @@ Every spawn point in the process model is a cross-platform binary:
 
 Auto-fetch runs in Node on every OS â€” `auto-fetch-runner.ts` calls the typed `performAutoFetch()` in `services/auto-fetch.ts`, which shells out to `git` via `execFile`. The previous PowerShell holdout (`auto-fetch.ps1`) was retired in C01.
 
-The CORS allowlist + `requireMcpToken` trusted-browser-origin set are computed from `utils/lan-origins.ts`. When `ATLAS_LAN_ACCESS=true`, the helper walks `os.networkInterfaces()` for non-loopback non-link-local IPv4 addresses and adds `http://<ip>:${WEB_PORT}` (dev 4000 / prod 5000) to both sets, plus the machine's mDNS name `http://<hostname>.local:${WEB_PORT}` (lowercased, one `.local` suffix) so LAN browsers can use the friendly name instead of an IP. Vite mirrors this with `server.allowedHosts: ['.local']`. The boot log lists what got added.
+### Security — the principal hook (Atlas Enterprise P0, spec §3.3)
 
-### Security â€” write gate & origin allowlist
+The API has exactly one auth gate: `registerPrincipalHook` (`services/principal.ts`), a global `onRequest` hook registered in `buildApp` before any route. For every `/api/*` request it resolves exactly one principal into `req.principal`, or answers.
 
-> **G-023 (2026-09-21) â€” the write gate is defence-in-depth, not a security
-> boundary.** A request carrying `Sec-Fetch-Site: same-origin` passes it
-> without a token, and *any* local client can set that header â€” proven with
-> curl against a running API: `DELETE /api/credentials/<id>` returns 401
-> without it and reaches the handler with it. No header-based check can fix
-> this, because nothing in an HTTP request distinguishes a browser from a
-> local process. It does still stop naive callers and, with CORS, cross-origin
-> pages. A hostile process running as the Owner can read `ATLAS_MCP_TOKEN`
-> from `.env` regardless, so the token is no stronger against that threat.
-> Closing it needs a same-origin bootstrap setting an HttpOnly
-> `SameSite=Strict` cookie â€” an Owner decision, not an improvisation.
+| Principal | Credential | Used by |
+|---|---|---|
+| `user` | `atlas_session` cookie → `services/sessions.ts::resolveSession` | the browser |
+| `run` | `Authorization: Bearer atr_…` → `services/run-token.ts::verifyRunToken` | agent MCP calls and `.atlas/scripts` validators (Task-scoped, expires when the run ends) |
 
-The API has exactly one auth gate: a global Fastify `onRequest` hook (`server.ts:76â€“80`) that delegates to `requireMcpToken` (`plugins/mcp-auth.ts`) for every `POST/PUT/PATCH/DELETE`. The same `getAllowedOrigins()` set feeds `@fastify/cors`, so CORS preflight and the gate agree.
-
-**What is checked**
-
-| Method | Gate runs? | Origin check | Token check |
-|---|---|---|---|
-| `GET` (reads, SSE) | no | n/a | n/a |
-| `POST`/`PUT`/`PATCH`/`DELETE` | yes | `Origin âˆˆ getTrustedBrowserOrigins()` | `X-Atlas-Token === ATLAS_MCP_TOKEN` |
-
-**What is allowed**
-
-1. **Empty token (`ATLAS_MCP_TOKEN=""`)** â€” gate is bypassed entirely. **Reaching this state now takes `ATLAS_MCP_TOKEN_OPEN=1`**: `main.ts` generates a 48-byte token at boot when the var is empty and persists it to the root env file, so a fresh install is closed by default (F-021). Only the e2e suite opts out, because it writes over plain HTTP with no browser headers.
-2. **Trusted browser origin** â€” `Origin` header matches the static set (`http://localhost:${WEB_PORT}`, `http://127.0.0.1:${WEB_PORT}` â€” dev 4000 / prod 5000) plus, when `ATLAS_LAN_ACCESS=true`, the host's non-loopback IPv4s.
-3. **Matching token header** â€” `X-Atlas-Token` equals `ATLAS_MCP_TOKEN`. This is the path the MCP server uses for write-side calls.
-
-**What is rejected**
-
-Anything else â†’ `401 unauthorized`. The most common case: a second device on the same LAN whose `Origin` is not in the trusted set because `ATLAS_LAN_ACCESS` was left at the default (`false`).
-
-**Trade-off when `ATLAS_LAN_ACCESS=true`**
-
-Any device on the host's LAN can write â€” fine for home Wi-Fi, **do not enable on public networks**. The boot log (`[security] ATLAS_LAN_ACCESS=true â€” trusting LAN origins ...`) lists every IP the helper added so the Owner can audit. VPN / virtual adapter IPs are intentionally included; flip the flag back to `false` if any of them is reachable from somewhere the Owner doesn't control.
+- **No principal → 401** `{ error: 'Sign in required', kind: 'unauthorized' }`, on GETs too — including SSE `/api/events`, the terminal WebSocket, `/api/docs`, and unknown `/api/*` paths (no route oracle). The only exceptions are `PUBLIC_ROUTES`: `GET /api/health`, `GET /api/setup/status`, `POST /api/setup`, `GET /api/auth/config`, `POST /api/auth/login`, `GET /api/auth/oidc/start`, `GET /api/auth/oidc/callback`. Non-`/api` paths (the static web bundle) are public.
+- **CSRF**: cookie principals and the public writes need `Origin === new URL(ATLAS_PUBLIC_URL).origin` on `POST/PUT/PATCH/DELETE` and on WebSocket upgrades, else **403** `{ error: 'Cross-origin request rejected', kind: 'forbidden' }`. Bearer (run) principals skip it: a browser never sends one ambiently. Together with `SameSite=Lax` cookies this is the whole CSRF story; `@fastify/cors` allows only that one origin.
+- **Terminal WebSocket** additionally requires session ownership (`cli_sessions.user_id`), checked in the route's `preValidation`, so a refusal is a plain 403/404 before the upgrade.
+- Helpers: `requireUser(req)`, `requireOrgAdmin(req)` (403 `forbidden`), `principalAgentId(req)` (the run token's agent; replaces the self-declared `x-atlas-agent-id` of the deleted `services/request-actor.ts`), `actingUserId(req)` (user, or the run's user, else — interim until P2 — the oldest active org admin).
+- `listRoutes(app)` exposes the route table the hook saw; `routes/auth-matrix.test.ts` walks it and asserts 401 for every non-public route, so a new route cannot skip the gate.
+- Deleted with this: `plugins/mcp-auth.ts`, `utils/lan-origins.ts`, `ATLAS_MCP_TOKEN`, `ATLAS_MCP_TOKEN_OPEN`, `ATLAS_LAN_ACCESS`, the `Sec-Fetch-Site` branch and the G-023 caveat it carried. LAN access is now just "open `ATLAS_PUBLIC_URL`".
 
 ## Request flow (typical mutation)
 

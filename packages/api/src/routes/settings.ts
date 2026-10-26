@@ -11,19 +11,19 @@ import {
 } from '@atlas/shared';
 import { rm } from 'node:fs/promises';
 import { db } from '../db/kysely-client.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 import { jiraAttachmentsDir } from '../services/jira-sync.js';
 import { teamConfigDir } from '../services/team-config.js';
 import { isValidLogLevel } from '../server.js';
 
 // Env keys that must NEVER be writable through the /api/settings/env
-// surface. A caller past the write gate could otherwise disable the gate
-// itself (clear ATLAS_MCP_TOKEN) or hijack every subprocess this API
-// spawns (PATH, NODE_OPTIONS, LD_PRELOAD, PYTHONPATH). Keep this list
+// surface. A caller could otherwise swap the deployment secret or public
+// origin (ATLAS_MASTER_KEY, ATLAS_PUBLIC_URL) or hijack every subprocess this
+// API spawns (PATH, NODE_OPTIONS, LD_PRELOAD, PYTHONPATH). Keep this list
 // tight — anything security-load-bearing goes here.
 const ENV_WRITE_DENYLIST = new Set([
-    'ATLAS_MCP_TOKEN',
-    'ATLAS_LAN_ACCESS',
+    'ATLAS_MASTER_KEY',
+    'ATLAS_PUBLIC_URL',
+    'ATLAS_BIND_HOST',
     'ATLAS_AI_ENABLED',
     'ATLAS_DATA_DIR',
     'DATABASE_URL',
@@ -43,19 +43,19 @@ export async function settingsRoutes(app: FastifyInstance) {
         return reply.send(await settingsService.get());
     });
 
-    app.post('/api/settings/onboard', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/settings/onboard', async (req, reply) => {
         const body = OnboardingSchema.parse(req.body);
         return reply
             .status(200)
             .send(await settingsService.onboard(body.owner_name, body.workspace_path));
     });
 
-    app.patch('/api/settings/profile', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/settings/profile', async (req, reply) => {
         const body = UpdateProfileSchema.parse(req.body);
         return reply.send(await settingsService.updateProfile(body));
     });
 
-    app.patch('/api/settings/constitution', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/settings/constitution', async (req, reply) => {
         // Length-cap + type-guard the payload — previously an unchecked
         // cast, so `{ constitution_md: null }` would 500 on the DB write
         // and a 50 MB string would land in the singleton settings row
@@ -81,7 +81,6 @@ export async function settingsRoutes(app: FastifyInstance) {
 
     app.patch(
         '/api/settings/external-notification',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const body = UpdateExternalNotificationSchema.parse(req.body);
             // G-007 — the schema is now `.strict()`, so a body with unknown
@@ -116,7 +115,6 @@ export async function settingsRoutes(app: FastifyInstance) {
 
     app.post(
         '/api/settings/external-notification/test',
-        { preHandler: requireMcpToken },
         async (_req, reply) => {
             const result = await testExternalNotification();
             return reply.status(result.ok ? 200 : 400).send(result);
@@ -132,7 +130,6 @@ export async function settingsRoutes(app: FastifyInstance) {
     // auditable action.
     app.post(
         '/api/settings/external-notification/reveal-token',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const value = await settingsService.revealExternalNotificationToken();
             if (value === null) {
@@ -145,7 +142,6 @@ export async function settingsRoutes(app: FastifyInstance) {
 
     app.post(
         '/api/settings/external-notification/reveal-webhook-url',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const value = await settingsService.revealExternalNotificationWebhookUrl();
             if (value === null) {
@@ -156,7 +152,7 @@ export async function settingsRoutes(app: FastifyInstance) {
         },
     );
 
-    app.patch('/api/settings/notifications', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/settings/notifications', async (req, reply) => {
         const body = UpdateNotificationsSchema.parse(req.body);
         return reply.send(await settingsService.updateNotifications(body));
     });
@@ -165,12 +161,11 @@ export async function settingsRoutes(app: FastifyInstance) {
         return reply.send({ vars: envFileService.read() });
     });
 
-    app.patch('/api/settings/env', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/settings/env', async (req, reply) => {
         const body = UpdateEnvSchema.parse(req.body);
-        // Security: reject keys that would let a caller (already past the
-        // write gate) escalate — clearing ATLAS_MCP_TOKEN turns the gate
-        // itself off for subsequent request, PATH/NODE_OPTIONS/etc. can be
-        // used to hijack any subprocess this server spawns. Zod's
+        // Security: reject keys that would let a caller escalate — swapping
+        // ATLAS_MASTER_KEY / ATLAS_PUBLIC_URL, or PATH/NODE_OPTIONS/etc. to
+        // hijack any subprocess this server spawns. Zod's
         // UPPER_SNAKE regex is a shape check, not an authorisation check.
         const denied = body.updates.filter((u) => ENV_WRITE_DENYLIST.has(u.key));
         if (denied.length > 0) {
@@ -199,7 +194,7 @@ export async function settingsRoutes(app: FastifyInstance) {
     // /api/settings/env (above) reuses it when the env edit happens to be the
     // log-level row. The dedicated route is here so a UI control or a script
     // can target it without going through the env-vars surface.
-    app.post('/api/settings/log-level', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/settings/log-level', async (req, reply) => {
         const body = req.body as { level?: unknown };
         const raw = typeof body?.level === 'string' ? body.level.toLowerCase() : '';
         if (!isValidLogLevel(raw)) {
@@ -215,7 +210,6 @@ export async function settingsRoutes(app: FastifyInstance) {
 
     app.post(
         '/api/settings/test/clear-onboarding',
-        { preHandler: requireMcpToken },
         async (_req, reply) => {
             await db
                 .updateTable('settings')
@@ -226,7 +220,7 @@ export async function settingsRoutes(app: FastifyInstance) {
         },
     );
 
-    app.post('/api/settings/reset', { preHandler: requireMcpToken }, async (_req, reply) => {
+    app.post('/api/settings/reset', async (_req, reply) => {
         await db.transaction().execute(async (trx) => {
             await trx.deleteFrom('comments').execute();
             await trx.deleteFrom('notifications').execute();

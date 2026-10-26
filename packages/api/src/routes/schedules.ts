@@ -8,7 +8,6 @@ import { materializeCron } from '../services/cron-materializer.js';
 import { registerOne, unregisterOne, nextRun } from '../services/schedule-registry.js';
 import { runAutoFetch } from '../services/auto-fetch-runner.js';
 import { randomUUID } from 'node:crypto';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 
 export async function schedulesRoutes(app: FastifyInstance) {
     // ADR 0018 — auto-fetch is per repo, so every route below names one.
@@ -25,7 +24,7 @@ export async function schedulesRoutes(app: FastifyInstance) {
         return reply.send(await schedulesService.getOrDefault(repoId, id));
     });
 
-    app.put('/api/projects/:id/repos/:repoId/schedule', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.put('/api/projects/:id/repos/:repoId/schedule', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };
         if (!(await repoOr404(id, repoId))) return reply.status(404).send({ error: 'Repo not found' });
         const parsed = ProjectScheduleSchema.safeParse(req.body);
@@ -88,7 +87,7 @@ export async function schedulesRoutes(app: FastifyInstance) {
         return reply.send(await schedulesService.getOrDefault(repoId, id));
     });
 
-    app.delete('/api/projects/:id/repos/:repoId/schedule', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/projects/:id/repos/:repoId/schedule', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };
         if (!(await repoOr404(id, repoId))) return reply.status(404).send({ error: 'Repo not found' });
         unregisterOne(repoId);
@@ -96,7 +95,7 @@ export async function schedulesRoutes(app: FastifyInstance) {
         return reply.send({ ok: true });
     });
 
-    app.post('/api/projects/:id/repos/:repoId/schedule/fire', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/projects/:id/repos/:repoId/schedule/fire', async (req, reply) => {
         void req.body;
         const { id, repoId } = req.params as { id: string; repoId: string };
         if (!(await repoOr404(id, repoId))) return reply.status(404).send({ error: 'Repo not found' });

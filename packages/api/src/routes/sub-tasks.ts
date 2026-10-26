@@ -9,8 +9,7 @@ import {
     AssignSchema,
 } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
-import { headerAgentId } from '../services/request-actor.js';
+import { principalAgentId } from '../services/principal.js';
 
 async function assertActiveAgent(agentId: string): Promise<string | null> {
     const w = await db
@@ -31,10 +30,10 @@ export async function subTasksRoutes(app: FastifyInstance) {
         return reply.send(await subTasksService.list(id));
     });
 
-    app.post('/api/tasks/:id/sub-tasks', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/tasks/:id/sub-tasks', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await tasksService.get(id))) return reply.status(404).send({ error: 'Task not found' });
-        const actor = await headerAgentId(req.headers);
+        const actor = principalAgentId(req);
         // The path wins over any body `task_id`; the header agent is the
         // default reporter, an explicit body value wins.
         const body = CreateSubTaskSchema.parse({
@@ -59,15 +58,15 @@ export async function subTasksRoutes(app: FastifyInstance) {
         return reply.send(full);
     });
 
-    app.patch('/api/sub-tasks/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/sub-tasks/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await subTasksService.get(id)))
             return reply.status(404).send({ error: 'Sub-task not found' });
         const body = UpdateSubTaskSchema.parse(req.body);
-        return reply.send(await subTasksService.update(id, body, await headerAgentId(req.headers)));
+        return reply.send(await subTasksService.update(id, body, principalAgentId(req)));
     });
 
-    app.patch('/api/sub-tasks/:id/status', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/sub-tasks/:id/status', async (req, reply) => {
         const { id } = req.params as { id: string };
         const { status, requested_by_agent_id } = TransitionStatusSchema.parse(req.body);
         const q = req.query as { override?: string };
@@ -81,7 +80,7 @@ export async function subTasksRoutes(app: FastifyInstance) {
         }
     });
 
-    app.patch('/api/sub-tasks/:id/assign', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/sub-tasks/:id/assign', async (req, reply) => {
         const { id } = req.params as { id: string };
         const { assignee_agent_id, requested_by_agent_id } = AssignSchema.parse(req.body);
         if (!(await subTasksService.get(id)))
@@ -95,7 +94,7 @@ export async function subTasksRoutes(app: FastifyInstance) {
         );
     });
 
-    app.delete('/api/sub-tasks/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/sub-tasks/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await subTasksService.get(id)))
             return reply.status(404).send({ error: 'Sub-task not found' });

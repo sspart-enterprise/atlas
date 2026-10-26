@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
 import { UpdateTeamConfigSchema } from '@atlas/shared';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 import { teamConfig } from '../services/team-config.js';
 
 // Team config sync: the connection to the team's config repo and a manual
@@ -8,7 +7,7 @@ import { teamConfig } from '../services/team-config.js';
 export async function teamConfigRoutes(app: FastifyInstance) {
     app.get('/api/team-config', async (_req, reply) => reply.send(await teamConfig.getConfig()));
 
-    app.put('/api/team-config', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.put('/api/team-config', async (req, reply) => {
         // Test hook: the e2e suite publishes to a local bare repo over file://,
         // which the https-only schema refuses. Off unless the env var is set.
         const raw = (req.body ?? {}) as { repo_url?: unknown };
@@ -22,7 +21,7 @@ export async function teamConfigRoutes(app: FastifyInstance) {
         return reply.send(await teamConfig.saveConfig(fileUrl ? { ...body, repo_url: fileUrl } : body));
     });
 
-    app.post('/api/team-config/sync', { preHandler: requireMcpToken }, async (_req, reply) => {
+    app.post('/api/team-config/sync', async (_req, reply) => {
         const message = await teamConfig.syncNow();
         return reply.send({ message, config: await teamConfig.getConfig() });
     });

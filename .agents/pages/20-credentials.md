@@ -55,7 +55,7 @@ Manage encrypted git credentials. Personal Access Tokens (PAT) and GitHub App cr
 - `useToast`
 
 ## API endpoints touched
-- `GET /api/credentials/:id/token` (on-demand PAT reveal — `requireMcpToken`, audited, `pat` only)
+- `GET /api/credentials/:id/token` (on-demand PAT reveal — signed-in, audited, `pat` only)
 - `GET /api/credentials`
 - `POST /api/credentials` (create — encrypts token before persisting)
 - `PATCH /api/credentials/:id` (update — token blank keeps existing)

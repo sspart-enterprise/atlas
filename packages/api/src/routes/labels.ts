@@ -8,9 +8,7 @@ import { db } from '../db/kysely-client.js';
 // `jsonb_array_elements_text(labels)` filtered by `project_id`. The
 // GIN index from migration 083 lets PG pick the matching rows quickly.
 //
-// Read-only; no `requireMcpToken` — the web client calls this directly
-// to populate autocompletes, matching how other read routes (tasks,
-// sub-tasks, search) are exposed.
+// Read-only; the web client calls this directly to populate autocompletes.
 
 export async function labelsRoutes(app: FastifyInstance): Promise<void> {
     app.get('/api/labels', async (req, reply) => {

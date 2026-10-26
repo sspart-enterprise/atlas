@@ -4,7 +4,7 @@ import { sql } from 'kysely';
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
 
@@ -64,7 +64,7 @@ beforeEach(async () => {
     await insertProject('p2', 'OTH');
     await insertAgent({ id: 'agent-coder', status: 'active' });
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });

@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { sql } from 'kysely';
 
@@ -19,7 +19,7 @@ beforeEach(async () => {
     // reminders is not in truncateAll (persistent store), clear it explicitly
     await sql`DELETE FROM reminders`.execute(testDb);
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });

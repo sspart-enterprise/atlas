@@ -8,7 +8,6 @@ import {
     UpdateWorkflowSchema,
     UsePublishedWorkflowSchema,
 } from '@atlas/shared';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 import { ApiError } from '../utils/errors.js';
 import { workflowsService } from '../services/workflows.js';
 import { agentTestsService } from '../services/agent-tests.js';
@@ -117,7 +116,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
     // Multipart (file + `project_id` field) from the browser, or a raw
     // application/zip body with `?project_id=` for curl / MCP — same as
     // POST /api/agents/import.
-    app.post('/api/workflows/import', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/workflows/import', async (req, reply) => {
         const query = req.query as { project_id?: string };
         let data: Buffer;
         let projectId = query.project_id;
@@ -139,7 +138,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
         return reply.status(201).send(await importWorkflowBundle(bundle, projectId));
     });
 
-    app.post('/api/workflows/:id/publish', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/workflows/:id/publish', async (req, reply) => {
         const { id } = req.params as { id: string };
         const entry = await publishWorkflow(id);
         return reply.status(entry.published_at === entry.updated_at ? 201 : 200).send(entry);
@@ -157,24 +156,24 @@ export async function workflowsRoutes(app: FastifyInstance) {
         return sendZip(reply, await publishedWorkflowZip(id));
     });
 
-    app.post('/api/marketplace/workflows/:id/use', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/marketplace/workflows/:id/use', async (req, reply) => {
         const { id } = req.params as { id: string };
         const { project_id } = parseBody(UsePublishedWorkflowSchema, req.body);
         return reply.status(201).send(await importPublishedWorkflow(id, project_id));
     });
 
-    app.delete('/api/marketplace/workflows/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/marketplace/workflows/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         await unpublishWorkflow(id);
         return reply.status(204).send();
     });
 
-    app.post('/api/workflows', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/workflows', async (req, reply) => {
         const input = parseBody(CreateWorkflowSchema, req.body);
         return reply.status(201).send(await workflowsService.create(input));
     });
 
-    app.post('/api/workflows/from-template', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/workflows/from-template', async (req, reply) => {
         const { template_id, project_id } = parseBody(CreateWorkflowFromTemplateSchema, req.body);
         return reply.status(201).send(await workflowsService.createFromTemplate(template_id, project_id));
     });
@@ -182,7 +181,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
     // Pull the workflow's upstream again. Explicit on purpose — this replaces
     // the graph, so it is the Owner's call, exactly as accepting an agent
     // upgrade is. The automatic path (import) checks for local edits first.
-    app.post('/api/workflows/:id/upgrade', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/workflows/:id/upgrade', async (req, reply) => {
         const { id } = req.params as { id: string };
         const wf = await workflowsService.get(id);
         if (!wf) return reply.status(404).send({ error: 'Workflow not found' });
@@ -206,13 +205,13 @@ export async function workflowsRoutes(app: FastifyInstance) {
         return reply.send(wf);
     });
 
-    app.patch('/api/workflows/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/workflows/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         const patch = parseBody(UpdateWorkflowSchema, req.body);
         return reply.send(await workflowsService.update(id, patch));
     });
 
-    app.delete('/api/workflows/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/workflows/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         await workflowsService.remove(id);
         return reply.status(204).send();
@@ -223,7 +222,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
         return reply.send(await workflowsService.listRuns(id));
     });
 
-    app.post('/api/workflows/:id/runs', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/workflows/:id/runs', async (req, reply) => {
         const { id } = req.params as { id: string };
         const { item_id, from_subtasks } = parseBody(StartWorkflowRunSchema, req.body);
         try {
@@ -274,7 +273,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
         return reply.send(patch);
     });
 
-    app.post('/api/workflow-runs/:id/stop', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/workflow-runs/:id/stop', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await workflowsService.getRun(id))) throw new ApiError('not_found', 'Workflow run not found', 404);
         await cancelWorkflowRun(id);
@@ -293,7 +292,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
         return reply.send(await agentTestsService.listForWorkflow(id));
     });
 
-    app.post('/api/workflows/:id/tests', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/workflows/:id/tests', async (req, reply) => {
         const { id } = req.params as { id: string };
         const workflow = await workflowsService.get(id);
         if (!workflow) return reply.status(404).send({ error: 'Workflow not found' });
@@ -338,7 +337,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
         return reply.send(await agentTestsService.parked(tests.map((t) => t.id)));
     });
 
-    app.post('/api/workflow-runs/:id/resume', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/workflow-runs/:id/resume', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await workflowsService.getRun(id))) throw new ApiError('not_found', 'Workflow run not found', 404);
         try {
@@ -354,7 +353,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
         return reply.send(await workflowsService.listRunsForItem(id));
     });
 
-    app.put('/api/items/:id/workflow', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.put('/api/items/:id/workflow', async (req, reply) => {
         const { id } = req.params as { id: string };
         const { workflow_id } = parseBody(SetItemWorkflowSchema, req.body);
         await workflowsService.setItemWorkflow(id, workflow_id);

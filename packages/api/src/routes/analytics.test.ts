@@ -20,7 +20,7 @@ vi.mock('../services/notifications.js', () => ({
 }));
 
 import { sql } from 'kysely';
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { seedFullTree, insertItem, insertProject, insertAgent } from '../../tests/_items.js';
 
@@ -32,7 +32,7 @@ beforeEach(async () => {
     // against connections kept open by Promise.all analytics queries.
     if (app) await app.close();
     await truncateAll();
-    app = await buildApp({ logger: false });
+    app = await buildTestApp({ logger: false });
     await app.ready();
 });
 

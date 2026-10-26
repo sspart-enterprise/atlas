@@ -55,7 +55,7 @@ const MAX_LOG = 1024 * 1024;
  * G-021 — the gate's failure output is persisted to the run log and rendered
  * to the Owner, and `redactSecretValues` masks only `environment_secrets` and
  * the project env file. The parent process carries `DATABASE_URL` (with the
- * password), `POSTGRES_PASSWORD` and `ATLAS_MCP_TOKEN`, none of which are in
+ * password), `POSTGRES_PASSWORD` and `ATLAS_MASTER_KEY`, none of which are in
  * that mask set — so a test that dumps its environment on failure, which is
  * common, wrote a live DB password into a stored log with nobody doing
  * anything wrong.
@@ -150,7 +150,7 @@ function capLog(text: string): string {
  * output is persisted to `run_gate_results` and posted on the item. So:
  *
  *   - the child gets an environment ALLOWLIST, never `process.env` (G-021):
- *     `DATABASE_URL`, `POSTGRES_PASSWORD` and `ATLAS_MCP_TOKEN` are not in it,
+ *     `DATABASE_URL`, `POSTGRES_PASSWORD` and `ATLAS_MASTER_KEY` are not in it,
  *     so a suite that dumps its environment on failure cannot write a live
  *     password into a stored log;
  *   - output is secret-redacted before it is returned, and withheld entirely
