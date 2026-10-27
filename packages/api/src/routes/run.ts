@@ -7,6 +7,7 @@ import { broadcastSSE } from './events.js';
 import { asAgentRun } from '../services/agents.js';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
+import { assertLicenseWritable } from '../services/license.js';
 import { type ApiErrorBody, type IssueType, type RunStatus } from '@atlas/shared';
 
 // Every RunStatus, as a record so the compiler flags a status added to the
@@ -33,6 +34,7 @@ export async function runRoutes(app: FastifyInstance) {
     // through a workflow: that is what provisions the worktree, routes the
     // result, and delivers the PR.
     app.post('/api/run', async (req, reply) => {
+        assertLicenseWritable();
         const { agent_id, issue_type, issue_id, project_id } = req.body as {
             agent_id?: string;
             issue_type?: string;

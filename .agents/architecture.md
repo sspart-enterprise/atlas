@@ -108,11 +108,21 @@ Auto-fetch runs in Node on every OS â€” `auto-fetch-runner.ts` calls the ty
 
 ### Sign-in flows (Atlas Enterprise P0, spec §3.1–3.2)
 
-- **First boot.** No users → `main.ts` prints a one-time setup token. The web `/setup` wizard posts it with the break-glass admin, org name, timezone and optional OIDC config to `POST /api/setup`, which runs once (row lock on `org_settings`) and signs the admin in.
+- **First boot.** No users → `main.ts` prints a one-time setup token. The web `/setup` wizard posts it with the break-glass admin, org name, timezone, optional licence and optional OIDC config to `POST /api/setup`, which runs once (row lock on `org_settings`) and signs the admin in.
 - **Break-glass login.** `POST /api/auth/login` (scrypt). Only for users with a `password_hash`; `org_settings.local_login_enabled` can turn it off once SSO works.
-- **OIDC.** `GET /api/auth/oidc/start` → IdP (code + PKCE) → `GET /api/auth/oidc/callback` → JIT user + session → `/`. Flow state lives in a signed, 10-minute HttpOnly cookie, so the server stays stateless across the redirect. Seats are not checked until P1.
+- **OIDC.** `GET /api/auth/oidc/start` → IdP (code + PKCE) → `GET /api/auth/oidc/callback` → JIT user + session → `/`. Flow state lives in a signed, 10-minute HttpOnly cookie, so the server stays stateless across the redirect. A NEW user needs a free licence seat (P1, see Licensing below); existing users never do.
 - **Client address.** TLS ends at the customer's ingress (spec §10), so `req.ip` is the proxy unless `ATLAS_TRUST_PROXY` (`true`, or a comma list of proxy addresses / CIDRs → Fastify `trustProxy`) says to believe `X-Forwarded-For`. The audit log and the login throttle use `req.ip`.
 - **Sessions.** `sessions` rows keyed by sha256(token); cookie `atlas_session`, `HttpOnly; Secure; SameSite=Lax`, 12 h idle / 7 d max. Logout deletes the row. Every step above writes `audit_log`.
+
+### Licensing (Atlas Enterprise P1, spec §4)
+
+- **Token.** `<b64url(payload JSON)>.<b64url(Ed25519 signature)>`, signed by the License Portal (separate repo). The portal's public key is a constant in `services/license-key.ts`, compiled into the build; no env var, setting or route can swap it (tests `vi.mock` the module). The private key never ships.
+- **Storage + cache.** `org_settings.license` holds the token; `services/license.ts` keeps the verified payload in memory, re-verified at boot (`initLicense` in `main.ts`, which also mints `install_id` once and seeds `ATLAS_LICENSE` when newer) and after every change (upload, setup, check-in). A licence may name an `install_id`; it then verifies only on that install.
+- **No licence / invalid licence.** Writable, no expiry, but **one seat**: the setup admin works, the people already here keep signing in, nobody new joins. Admin → License says so; there is no global banner.
+- **Seats.** Active users < `seats`, checked on every NEW user (OIDC JIT is the only creation path besides `/setup`'s first admin) under the `org_settings` row lock. Refusal → `/login?error=no_seat`.
+- **Expiry.** valid → `expiring` from 30 days before `expires_at` (admin banner) → `grace` for 14 days after it (banner for everyone) → `read_only`. Read-only blocks starting new work through one guard, `assertLicenseWritable()` (workflow starts, resume, ad-hoc runs, terminal sessions; dispatch passes start nothing; P3 runner jobs call it too). Reads, exports, in-flight runs, comments and licence upload keep working.
+- **Check-in.** Daily from the minute tick (`checkInIfDue`) when `ATLAS_LICENSE_PORTAL_URL` is set and the licence is `online`: `POST {portal}/v1/check-in` → `{ license }`, verified and stored. Failures are recorded in `org_settings.license_status` (JSON) and never block. Offline installs export the same body from Admin → License.
+- **Web.** `LicenseBanner` sits under the Topbar on every shell page; Admin → License (`/admin/license`, UserMenu → License, admins only); the /setup licence step is optional.
 
 ### Security — the principal hook (Atlas Enterprise P0, spec §3.3)
 

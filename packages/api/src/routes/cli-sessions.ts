@@ -28,6 +28,7 @@ import {
 } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { requireUser } from '../services/principal.js';
+import { assertLicenseWritable } from '../services/license.js';
 import { credentialsService } from '../services/credentials.js';
 import { projectsService } from '../services/projects.js';
 import { projectReposService } from '../services/project-repos.js';
@@ -336,6 +337,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     app.post('/api/cli/sessions', async (req: FastifyRequest, reply: FastifyReply) => {
         // Users only, checked before any worktree is created.
         const user = requireUser(req);
+        assertLicenseWritable();
         const body = CliSessionCreateSchema.parse(req.body);
         const project = await projectsService.get(body.project_id);
         if (!project) return reply.status(404).send({ error: 'project not found', kind: 'not_found' });
@@ -640,6 +642,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         '/api/cli/sessions/standalone',
         async (req: FastifyRequest, reply: FastifyReply) => {
             const user = requireUser(req);
+            assertLicenseWritable();
             const body = CliSessionStandaloneCreateSchema.parse(req.body);
 
             // Trust boundary. `resolve()` alone is not enough — it would
@@ -792,6 +795,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
 
     // RESUME
     app.post('/api/cli/sessions/:id/resume', async (req: FastifyRequest, reply: FastifyReply) => {
+        assertLicenseWritable();
         const id = (req.params as { id: string }).id;
         const session = await loadSession(id);
         if (!session) return reply.status(404).send({ error: 'session not found', kind: 'not_found' });

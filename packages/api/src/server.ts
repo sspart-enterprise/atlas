@@ -8,6 +8,7 @@ import multipart from '@fastify/multipart';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import websocket from '@fastify/websocket';
+import { ATLAS_VERSION } from './config.js';
 import { settingsRoutes } from './routes/settings.js';
 import { jiraRoutes } from './routes/jira.js';
 import { secretsBundleRoutes } from './routes/secrets-bundle.js';
@@ -54,6 +55,7 @@ import { recordTiming } from './services/perf-stats.js';
 import { ApiError, asErrorBody } from './utils/errors.js';
 import { publicOrigin, registerPrincipalHook } from './services/principal.js';
 import { authRoutes } from './routes/auth.js';
+import { licenseRoutes } from './routes/license.js';
 import type { ApiErrorBody } from '@atlas/shared';
 import { registerCompression } from './plugins/compression.js';
 
@@ -338,7 +340,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
         openapi: {
             info: {
                 title: 'Atlas API',
-                version: '0.2.0',
+                version: ATLAS_VERSION,
                 description:
                     'Internal API for the Atlas agent orchestration UI. See .agents/api-surface.md for the human index.',
             },
@@ -362,11 +364,12 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     server.get('/api/health', async () => ({
         status: 'ok',
         service: 'atlas-api',
-        version: '0.2.0',
+        version: ATLAS_VERSION,
     }));
 
     registerWorkflowItemLock(server);
     await server.register(authRoutes);
+    await server.register(licenseRoutes);
     await server.register(settingsRoutes);
     await server.register(jiraRoutes);
     await server.register(secretsBundleRoutes);

@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { workflowsService } from '../services/workflows.js';
 import { startWorkflowRun } from '../services/workflow-engine.js';
+import { ApiError } from '../utils/errors.js';
 import { projectsService, PrefixCollisionError } from '../services/projects.js';
 import { projectReposService } from '../services/project-repos.js';
 import { projectHealth } from '../services/agent-scorecard.js';
@@ -471,6 +472,8 @@ export async function projectsRoutes(app: FastifyInstance) {
                 await auditFrom(req, 'workflow.start', { type: 'workflow_run', id: runId }, { workflow_id: workflow.id, item_id: null });
                 return reply.status(202).send({ run_id: runId, workflow_id: workflow.id });
             } catch (err) {
+                // The read-only licence guard answers 403, not a spawn failure.
+                if (err instanceof ApiError) throw err;
                 return reply.status(500).send({
                     error: 'Failed to spawn AI-readiness run',
                     detail: (err as Error).message,

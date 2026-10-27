@@ -1,8 +1,10 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { sql } from 'kysely';
 import * as client from 'openid-client';
 import { db } from '../db/kysely-client.js';
 import { writeAudit } from './audit.js';
 import { decrypt, deriveSubkey } from './crypto.js';
+import { seatAvailable } from './license.js';
 import { publicOrigin } from './principal.js';
 import { createSession } from './sessions.js';
 import { createUser, findUserByEmail, type UserRow } from './users.js';
@@ -16,7 +18,7 @@ const FLOW_TTL_S = 600;
 
 /** A failure the login page has copy for (`/login?error=<code>`). */
 export class OidcLoginError extends Error {
-    constructor(public readonly code: 'domain_not_allowed' | 'deactivated' | 'oidc_failed', reason: string) {
+    constructor(public readonly code: 'domain_not_allowed' | 'deactivated' | 'no_seat' | 'oidc_failed', reason: string) {
         super(reason);
     }
 }
@@ -150,7 +152,14 @@ async function provision(claims: client.IDToken, adminGroup: string | null, allo
                 .returningAll()
                 .executeTakeFirstOrThrow();
         } else {
-            user = await createUser({ email, display_name: name, org_role: isAdmin ? 'admin' : 'member', oidc_subject: claims.sub });
+            // Spec §4.2: a new person needs a free seat. The row lock on the
+            // org singleton serialises concurrent first logins, so two cannot
+            // both take the last seat.
+            user = await db.transaction().execute(async (trx) => {
+                await sql`SELECT id FROM org_settings WHERE id = 1 FOR UPDATE`.execute(trx);
+                if (!(await seatAvailable(trx))) throw new OidcLoginError('no_seat', 'no seat available');
+                return createUser({ email, display_name: name, org_role: isAdmin ? 'admin' : 'member', oidc_subject: claims.sub }, trx);
+            });
         }
     }
     if (user.status !== 'active') throw new OidcLoginError('deactivated', 'user is deactivated');

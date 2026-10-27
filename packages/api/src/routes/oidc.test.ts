@@ -1,11 +1,17 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { startMockIssuer, type IMockIssuer } from '../../tests/_mock-oidc.js';
+import { testLicense } from '../../tests/_license.js';
+import { installLicense, loadLicense } from '../services/license.js';
 import { buildApp } from '../server.js';
 import { encrypt } from '../services/crypto.js';
 import { hashPassword } from '../services/passwords.js';
 import { createUser } from '../services/users.js';
+
+vi.mock('../services/license-key.js', async () => ({
+    LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
+}));
 
 // Spec §3.2 / §12: OIDC authorization code + PKCE against a mock issuer, JIT
 // provisioning, allowed domains and admin-group mapping.
@@ -30,6 +36,7 @@ beforeEach(async () => {
             oidc_admin_group: 'atlas-admins',
         })
         .execute();
+    await loadLicense();
 });
 afterAll(async () => {
     await app.close();
@@ -174,5 +181,36 @@ describe('OIDC login', () => {
         const res = await app.inject({ method: 'GET', url: '/api/auth/oidc/start' });
         expect(res.statusCode).toBe(302);
         expect(res.headers['location']).toBe('/login?error=oidc_failed');
+    });
+});
+
+describe('OIDC seats (spec §4.2)', () => {
+    async function license(seats: number) {
+        await installLicense(testLicense({ seats }), { user_id: null, ip: null }, 'upload');
+        await loadLicense();
+    }
+
+    it('unlicensed: the first person gets in, a second new person is refused with no_seat', async () => {
+        expect((await signIn(base)).headers['location']).toBe('/');
+        const res = await signIn({ ...base, sub: 'sub-bob', email: 'bob@example.com' });
+        expect(res.headers['location']).toBe('/login?error=no_seat');
+        expect(await testDb.selectFrom('users').select('email').execute()).toEqual([{ email: 'ada@example.com' }]);
+        expect(await testDb.selectFrom('sessions').select('id_hash').execute()).toHaveLength(1);
+    });
+
+    it('at the seat limit a new user is refused but existing users keep signing in', async () => {
+        await license(2);
+        expect((await signIn(base)).headers['location']).toBe('/');
+        expect((await signIn({ ...base, sub: 'sub-bob', email: 'bob@example.com' })).headers['location']).toBe('/');
+        expect((await signIn({ ...base, sub: 'sub-cy', email: 'cy@example.com' })).headers['location']).toBe('/login?error=no_seat');
+        expect((await signIn(base)).headers['location']).toBe('/');
+        expect(await testDb.selectFrom('users').select('id').execute()).toHaveLength(2);
+    });
+
+    it('deactivating a user frees a seat', async () => {
+        await license(1);
+        await signIn(base);
+        await testDb.updateTable('users').set({ status: 'deactivated' }).execute();
+        expect((await signIn({ ...base, sub: 'sub-bob', email: 'bob@example.com' })).headers['location']).toBe('/');
     });
 });

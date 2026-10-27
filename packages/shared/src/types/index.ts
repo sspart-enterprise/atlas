@@ -776,7 +776,8 @@ export type AuditAction =
     | 'project.delete'
     | 'workflow.start'
     | 'workflow.stop'
-    | 'status.override';
+    | 'status.override'
+    | 'license.update';
 
 /** Append-only audit record (`audit_log`). Never carries a secret value. */
 export interface IAuditEntry {
@@ -789,6 +790,58 @@ export interface IAuditEntry {
     detail: Record<string, unknown>;
     ip: string | null;
     created_at: string;
+}
+
+// ── Licensing (Atlas Enterprise, spec §4) ───────────────────────────────────
+
+export type LicenseMode = 'online' | 'offline';
+
+/**
+ * `unlicensed`: none installed; `invalid`: the stored token failed
+ * verification. Both allow only the existing users (one seat). `expiring`:
+ * within 30 days of `expires_at`; `grace`: up to 14 days past it;
+ * `read_only`: after grace.
+ */
+export type LicenseState = 'unlicensed' | 'invalid' | 'valid' | 'expiring' | 'grace' | 'read_only';
+
+/** The banner the signed-in user should see, already filtered by role. */
+export type LicenseBanner = 'expiring' | 'grace' | 'read_only';
+
+/** Admin → License detail. Never carries the token. */
+export interface ILicenseDetail {
+    state: LicenseState;
+    /** Why the stored token was rejected, when `state` is `invalid`. */
+    error: string | null;
+    license_id: string | null;
+    customer_name: string | null;
+    org_name: string | null;
+    tier: string | null;
+    seats: number;
+    seats_used: number;
+    features: string[];
+    issued_at: string | null;
+    mode: LicenseMode | null;
+    install_id: string | null;
+    last_check_in_at: string | null;
+    last_check_in_error: string | null;
+}
+
+/** GET /api/license — members get the banner fields only; admins also get `detail`. */
+export interface ILicenseStatus {
+    banner: LicenseBanner | null;
+    read_only: boolean;
+    expires_at: string | null;
+    grace_ends_at: string | null;
+    detail: ILicenseDetail | null;
+}
+
+/** Body of the daily check-in and of the offline usage-report export (spec §4.3). */
+export interface ILicenseUsageReport {
+    license_id: string | null;
+    install_id: string;
+    version: string;
+    active_users: number;
+    runners_online_peak: number;
 }
 
 export interface ISetupStatus {

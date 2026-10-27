@@ -14,6 +14,7 @@ import { startMcpHost, stopMcpHost, type IMcpHostHandle } from './plugins/mcp-ho
 import { apiPort } from './config.js';
 import { assertMasterKey } from './services/crypto.js';
 import { ensureSetupToken } from './services/setup.js';
+import { initLicense } from './services/license.js';
 import { registerStaticWeb } from './plugins/static-web.js';
 
 const isDev = process.env['NODE_ENV'] !== 'production';
@@ -199,6 +200,9 @@ async function main(): Promise<void> {
     // by `claudeIsolationArgs` (strict, Atlas-only), Copilot by
     // `copilotDenyToolArgs`. See services/agent-runner.ts.
     await bootStep('agent defaults sync', syncAgentDefaults);
+    // Spec §4.1: verify the stored licence (and seed ATLAS_LICENSE) before
+    // the first request or tick reads the cached result.
+    await bootStep('license', () => initLicense({ warn: (msg) => console.warn(msg) }));
 
     // Migrations may succeed against one DB and the runtime then point at a
     // different one if env vars drift between steps; ping confirms the

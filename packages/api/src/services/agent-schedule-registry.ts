@@ -4,13 +4,15 @@ import { flushDeferredExternal } from './external-notifications.js';
 import { refreshExpiring as refreshExpiringAppTokens } from './github-app-tokens.js';
 import { externalLinks } from './external-links.js';
 import { jiraSync } from './jira-sync.js';
+import { checkInIfDue } from './license.js';
 import { onStepFinished, reconcileWorkflowRuns, tickWorkflowDispatch } from './workflow-engine.js';
 
 // Single clock-driven poller. One setInterval ticks every minute and runs,
 // in order: the stuck-run watchdog, due reminders, the quiet-hours flush of
 // held outward sends, GitHub App token
 // pre-warm, the workflow-run reconcile sweep, PR-state sync, the Jira
-// bridge, and workflow dispatch.
+// bridge, workflow dispatch, and the daily licence check-in (which no-ops
+// until a day has passed since its last attempt).
 //
 // ADR 0014 — agents no longer have schedules or queues. Workflows do: the
 // engine starts runs for `item_ready` workflows whenever a ready item waits
@@ -103,6 +105,14 @@ export async function tickAgentScheduler(): Promise<void> {
         if (started > 0) schedLog(`[workflow-dispatch] started ${started} workflow run(s)`);
     } catch (err) {
         schedLog(`[workflow-dispatch] tick failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+
+    // Last, so a slow or unreachable portal never delays this minute's work.
+    try {
+        const result = await checkInIfDue(now);
+        if (result !== 'skipped') schedLog(`[license] check-in ${result}`);
+    } catch (err) {
+        schedLog(`[license] check-in failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 }
 

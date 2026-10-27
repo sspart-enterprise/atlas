@@ -5,6 +5,7 @@ import type { IComment, IssueType } from '@atlas/shared';
 import { eventsLog } from './events-log.js';
 import { broadcastSSE } from '../routes/events.js';
 import { recordRunEvent } from './workflow-run-events.js';
+import { isLicenseWritable } from './license.js';
 
 const RESUME_DETAIL = 'resumed_by_owner_reply';
 
@@ -175,7 +176,11 @@ export const commentsService = {
                 },
                 trx
             );
-            if (data.author === 'owner') resumedRunId = await claimParkedWorkflowRun(trx, data.issue_id, type);
+            // A read-only install (spec §4.2) keeps the reply but resumes
+            // nothing; the run waits for a Resume after a new licence.
+            if (data.author === 'owner' && isLicenseWritable()) {
+                resumedRunId = await claimParkedWorkflowRun(trx, data.issue_id, type);
+            }
             return row;
         });
         if (resumedRunId) {

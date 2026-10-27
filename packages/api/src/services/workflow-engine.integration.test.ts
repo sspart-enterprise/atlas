@@ -70,6 +70,9 @@ vi.mock('./external-links.js', async (importOriginal) => ({
     ...(await importOriginal<typeof ExternalLinksModule>()),
     fetchGithubPrTitle: vi.fn(async () => null),
 }));
+vi.mock('./license-key.js', async () => ({
+    LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
+}));
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 const sendExternal = vi.hoisted(() => vi.fn(async (_id: number, _m: string, _k?: string) => {}));
 vi.mock('./external-notifications.js', () => ({ sendExternalForNotification: sendExternal }));
@@ -89,6 +92,8 @@ import {
     WorkflowStartError,
 } from './workflow-engine.js';
 import { commentsService } from './comments.js';
+import { installLicense, loadLicense } from './license.js';
+import { daysFrom, testLicense } from '../../tests/_license.js';
 import { spawnAgentRun } from './agent-runner.js';
 import { workflowsService } from './workflows.js';
 import { tasksService } from './tasks.js';
@@ -570,6 +575,55 @@ describe('workflow engine — stop, reconcile, dispatch', () => {
         expect(new Date(wf.next_run_at ?? 0).getTime()).toBeGreaterThan(Date.now());
         expect(spawned.at(-1)?.nodeId).toBe('scout');
         expect(git.ensureWorktree).not.toHaveBeenCalled();
+    });
+});
+
+describe('workflow engine — read-only licence (spec §4.2)', () => {
+    async function expireLicence() {
+        await installLicense(
+            testLicense({ issued_at: daysFrom(new Date(), -400).toISOString(), expires_at: daysFrom(new Date(), -20).toISOString() }),
+            { user_id: null, ip: null },
+            'upload',
+        );
+        await loadLicense();
+    }
+    afterEach(async () => {
+        await testDb.updateTable('org_settings').set({ license: null }).execute();
+        await loadLicense();
+    });
+
+    it('refuses a manual start', async () => {
+        await expireLicence();
+        await expect(startWorkflowRun('wf-dev', 'ATL-2')).rejects.toThrow(/read-only/);
+        expect(await testDb.selectFrom('workflow_runs').select('id').execute()).toEqual([]);
+    });
+
+    it('dispatch starts neither queued Tasks nor due schedules, and reports no failure', async () => {
+        await testDb.updateTable('workflows').set({ trigger: 'item_ready' }).where('id', '=', 'wf-dev').execute();
+        await testDb.updateTable('items').set({ workflow_id: 'wf-dev' }).where('id', '=', 'ATL-2').execute();
+        await insertWorkflow('wf-cron', {
+            trigger: 'schedule',
+            cron_expr: '0 9 * * *',
+            next_run_at: new Date(Date.now() - 60_000).toISOString(),
+        });
+        await expireLicence();
+        expect(await tickWorkflowDispatch()).toBe(0);
+        await kickWorkflowDispatch('test');
+        expect(spawned).toHaveLength(0);
+        expect(await testDb.selectFrom('notifications').select('id').execute()).toEqual([]);
+    });
+
+    it('refuses a resume and an Owner reply leaves the run parked (the reply is kept)', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await finishStep('completed', 'rejected', 'cannot start'); // coder fail → owner
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner' });
+        await expireLicence();
+
+        await expect(resumeWorkflowRun(runId)).rejects.toThrow(/read-only/);
+        await commentsService.create({ author: 'owner', issue_type: 'task', issue_id: 'ATL-2', body: 'Go on.' });
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner' });
+        expect(spawned).toHaveLength(1);
+        expect((await commentsService.list('task', 'ATL-2')).some((c) => c.body === 'Go on.')).toBe(true);
     });
 });
 

@@ -60,6 +60,7 @@ import { runRepos } from './run-repos.js';
 import { stageArgs } from './atlas-artifacts.js';
 import { spawnAgentRun, cancelRun } from './agent-runner.js';
 import { isRetryableStepError } from './step-error-retry.js';
+import { assertLicenseWritable, isLicenseWritable } from './license.js';
 
 const exec = promisify(execFile);
 
@@ -234,6 +235,9 @@ export async function startWorkflowRun(
     parent?: ParentStep,
     opts: { fromSubtasks?: boolean; repoIds?: string[]; startedByUserId?: string | null } = {},
 ): Promise<string> {
+    // Spec §4.2: a read-only install starts no new runs. A sub-task run is a
+    // step of a run already in flight, which is left to finish.
+    if (!parent) assertLicenseWritable();
     const workflow = await loadWorkflow(workflowId);
     if (!workflow) throw new WorkflowStartError('not_found', 'Workflow not found');
     const graph = workflow.graph;
@@ -921,6 +925,7 @@ async function waitOnChild(child: RunRow, reason: string): Promise<void> {
 
 /** Owner-initiated resume (project-level runs have no item to reply on). */
 export async function resumeWorkflowRun(runId: string): Promise<void> {
+    assertLicenseWritable();
     const updated = await db
         .updateTable('workflow_runs')
         .set({ status: 'running', park_reason: null })
@@ -1524,6 +1529,9 @@ export function tickWorkflowDispatch(now: Date = new Date()): Promise<number> {
 }
 
 async function dispatchPass(now: Date): Promise<number> {
+    // Read-only (spec §4.2): nothing starts, and nothing is reported as a
+    // failed dispatch either — the banner already says why.
+    if (!isLicenseWritable(now)) return 0;
     const workflows = await db
         .selectFrom('workflows')
         .selectAll()

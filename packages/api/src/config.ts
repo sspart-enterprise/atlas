@@ -38,3 +38,6 @@ export function loadConfig(): AppConfig {
 export function apiPort(): number {
     return Number(process.env['API_PORT'] ?? process.env['PORT']) || 4001;
 }
+
+/** The server version reported by /api/health, the OpenAPI doc and licence check-in. */
+export const ATLAS_VERSION = '0.2.0';

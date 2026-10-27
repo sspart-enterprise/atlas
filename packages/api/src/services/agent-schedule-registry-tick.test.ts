@@ -6,6 +6,7 @@
 // into the existing test file.
 
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
+import type * as LicenseModule from './license.js';
 
 // remindersService is called inside tickAgentScheduler; mock it so the tick
 // can run without the full reminders runtime.
@@ -22,7 +23,13 @@ vi.mock('./agent-runner.js', () => ({
     cancelRun: vi.fn(),
 }));
 
+vi.mock('./license.js', async (importOriginal) => ({
+    ...(await importOriginal<typeof LicenseModule>()),
+    checkInIfDue: vi.fn().mockResolvedValue('skipped'),
+}));
+
 import { tickAgentScheduler } from './agent-schedule-registry.js';
+import { checkInIfDue } from './license.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent } from '../../tests/_items.js';
 
@@ -143,5 +150,14 @@ describe('tickAgentScheduler — sweepStuckRuns: swept > 0 log branch (ASRTICK)'
             .where('id', '=', 'atk-run-stuck')
             .executeTakeFirst();
         expect(run?.status).toBe('error');
+    });
+});
+
+describe('tickAgentScheduler — licence check-in (spec §4.3)', () => {
+    it('offers the daily check-in on every tick and survives it throwing', async () => {
+        await tickAgentScheduler();
+        expect(checkInIfDue).toHaveBeenCalledTimes(1);
+        vi.mocked(checkInIfDue).mockRejectedValueOnce(new Error('portal down'));
+        await expect(tickAgentScheduler()).resolves.toBeUndefined();
     });
 });
