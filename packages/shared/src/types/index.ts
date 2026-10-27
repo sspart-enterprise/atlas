@@ -755,8 +755,6 @@ export interface IOrgSettings {
     org_name: string;
     public_url: string | null;
     scheduling_timezone: string;
-    /** Interim: where the server clones repos until P3 moves it onto each runner. */
-    workspace_path: string;
     local_login_enabled: boolean;
     oidc_issuer: string | null;
     oidc_client_id: string | null;
@@ -808,7 +806,9 @@ export type AuditAction =
     | 'user.update'
     | 'member.add'
     | 'member.update'
-    | 'member.remove';
+    | 'member.remove'
+    | 'runner.register'
+    | 'runner.revoke';
 
 /** Append-only audit record (`audit_log`). Never carries a secret value. */
 export interface IAuditEntry {
@@ -2052,6 +2052,7 @@ export const WORKFLOW_PARK_KINDS = [
     'dispatch_failed',
     'wiring_gap',
     'subtask_waiting',
+    'runner_offline',
     'other',
 ] as const;
 export type WorkflowParkKind = (typeof WORKFLOW_PARK_KINDS)[number];

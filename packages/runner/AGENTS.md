@@ -1,0 +1,36 @@
+# @atlas/runner — AI Rules
+
+## Responsibility
+
+`atlas-runner`, the program each user runs on their own machine (Atlas Enterprise spec §7, ADR 0032).
+It connects outbound to the Org server over one WebSocket (`/api/runners/connect`) and executes the
+jobs the server sends with **that user's own** git, `gh` and AI-CLI logins: checkouts, git steps,
+Script-step commands and agent CLI runs. It also hosts the local MCP + API proxy agents talk to.
+
+It never touches Postgres, never decides routing, and never holds secrets beyond one job: the server
+sends what a job needs (staged files, setup scripts with secrets substituted, a redaction list, a run
+token) and the runner forgets it when the job ends.
+
+```
+src/
+├── cli.ts         → `atlas-runner configure | run` (argv only; no logic)
+├── configure.ts   → device-code registration, saves ~/.atlas-runner/<name>/config.json (0600)
+├── config.ts      → config file load/save (ATLAS_RUNNER_HOME moves the root)
+├── client.ts      → startRunner(): socket, hello/heartbeat/reconnect, job dispatch, result buffer
+├── layout.ts      → where a run's clones and checkouts live (deterministic from repos + branch)
+├── git.ts         → checkout.prepare and git.op (per-repo lock)
+├── command.ts     → command.run (Script steps), output redaction
+├── agent-run.ts   → agent.run: staging bundle, setup scripts, claude/copilot/ollama spawn or simulation
+├── mcp-proxy.ts   → 127.0.0.1 MCP + /api proxy that accepts only live jobs' run tokens
+└── probe.ts       → capabilities reported in hello
+```
+
+## Hard rules
+
+- Message and payload types come from `@atlas/shared` (`runner-protocol/`) — never redeclare them here.
+- Git uses the user's own credential helper and identity. Keep `GIT_TERMINAL_PROMPT=0` so a missing
+  login fails fast. Never add `http.extraheader` or a bot identity.
+- A job's secrets (`setup`, `redact`, `run_token`) are never written anywhere but the job's own temp
+  files, which are deleted when the job ends.
+- Every job handler must be idempotent on a resent `job.start` (`client.ts` already dedupes by id).
+- `ATLAS_AI_ENABLED` (default off) decides real CLI runs vs simulated ones.

@@ -47,6 +47,7 @@ Rules of engagement for any AI coding agent operating in this repo (Claude, Code
 packages/shared/    → Types, constants, status machine, Zod schemas. Zero runtime deps except zod.
 packages/api/       → Fastify server, SQLite DB, all business logic, REST routes, SSE.
 packages/web/       → React UI, MUI components, React Router, TanStack Query.
+packages/runner/    → `atlas-runner` (Atlas Enterprise §7): runs jobs on a user's machine over one WebSocket. Imports @atlas/shared (protocol) and @atlas/mcp only.
 ```
 
 ### Import rules
@@ -55,7 +56,7 @@ packages/web/       → React UI, MUI components, React Router, TanStack Query.
 - `@atlas/web` does NOT import from `@atlas/api` ❌
 - `@atlas/shared` has NO imports from api or web ❌
 
-Per-package coding patterns live in `packages/web/AGENTS.md`, `packages/api/AGENTS.md`, `packages/shared/AGENTS.md`.
+Per-package coding patterns live in `packages/web/AGENTS.md`, `packages/api/AGENTS.md`, `packages/shared/AGENTS.md`, `packages/runner/AGENTS.md`.
 
 ---
 
@@ -107,6 +108,7 @@ For full MUI/data-fetching/status-display patterns, see `packages/web/AGENTS.md`
 - Org roles are `admin | member`. Admin-only controls (org settings, Environment, Reset) are hidden from members, never greyed out
 - Projects are shared by members with roles `admin | member | viewer` (`project_members`); org admins hold `admin` on every project. Every `/api` route has one access rule in `packages/api/src/services/authz-routes.ts` (an unclassified route is refused), every cross-project list filters by `visibleProjectIds`, and every `broadcastSSE` call names its audience. Controls a role lacks are hidden (`useProjectRole`), never greyed out
 - Tasks have a human owner (`items.owner_user_id`, "Task owner" in the UI): workflows park for them and notify them; notifications are one row per recipient
+- Execution runs on **runners** (`atlas-runner`, spec §7): a queued Task runs only on its owner's online runner and its run is pinned there (`workflow_runs.runner_id`); engine git/script/agent steps for such a run go through `services/runner-exec.ts` / `runner-rpc.ts`, never straight to `child_process`. `ATLAS_EXECUTION=local` (tests, e2e) keeps in-process execution
 - Personal surfaces stay first person ("Your profile", your notifications, your reminders). "Owner" in older code and docs means the signed-in user
 
 ### Workflows own routing

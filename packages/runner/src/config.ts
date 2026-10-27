@@ -1,0 +1,41 @@
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+/** One configured runner (spec §7.2): `~/.atlas-runner/<name>/config.json`, mode 0600. */
+export interface IRunnerConfig {
+    url: string;
+    name: string;
+    runner_id: string;
+    token: string;
+    workspace: string;
+    /** The local MCP + API proxy port (spec §7.6); 0 picks a free one. */
+    proxy_port: number;
+}
+
+/** `ATLAS_RUNNER_HOME` moves the config root (tests; several users on one machine). */
+export function runnerHome(): string {
+    return process.env['ATLAS_RUNNER_HOME']?.trim() || join(homedir(), '.atlas-runner');
+}
+
+export function runnerDir(name: string): string {
+    return join(runnerHome(), name);
+}
+
+export function loadConfig(name: string): IRunnerConfig {
+    const file = join(runnerDir(name), 'config.json');
+    if (!existsSync(file)) {
+        throw new Error(`Runner "${name}" is not configured. Run: atlas-runner configure --url <server> --name ${name} --workspace <folder>`);
+    }
+    return JSON.parse(readFileSync(file, 'utf8')) as IRunnerConfig;
+}
+
+export function saveConfig(config: IRunnerConfig): string {
+    const dir = runnerDir(config.name);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const file = join(dir, 'config.json');
+    writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+    // writeFileSync keeps an existing file's mode; the token must not be readable by others.
+    chmodSync(file, 0o600);
+    return file;
+}

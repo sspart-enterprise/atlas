@@ -445,7 +445,6 @@ export const UpdateOrgSettingsSchema = z
     .object({
         org_name: z.string().trim().min(1).max(200),
         scheduling_timezone: z.string().min(1),
-        workspace_path: z.string(),
     })
     .partial()
     .strict();
@@ -1108,4 +1107,23 @@ export const AnalyticsQuerySchema = z
         tz: TimeZoneSchema.default('UTC'),
         window: z.enum(ANALYTICS_WINDOWS).default('month'),
     })
+    .strict();
+
+// ── Runners (Atlas Enterprise spec §7.2) ─────────────────────────────────────
+
+/** `atlas-runner configure` asks for a device code. */
+export const RunnerDeviceCodeSchema = z
+    .object({
+        name: z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9._-]+$/, 'Letters, digits, dot, dash and underscore only'),
+        hostname: z.string().max(255).optional(),
+        os: z.string().max(64).optional(),
+    })
+    .strict();
+
+/** The runner polls with its device code until the user approves. */
+export const RunnerDeviceTokenSchema = z.object({ device_code: z.string().min(1).max(200) }).strict();
+
+/** The signed-in user approves (or denies) the code the runner printed. */
+export const RunnerApproveSchema = z
+    .object({ user_code: z.string().trim().min(1).max(20), approve: z.boolean() })
     .strict();

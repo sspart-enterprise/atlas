@@ -193,6 +193,7 @@ export const WORKFLOW_PARK_KIND_LABELS: Record<WorkflowParkKind, string> = {
     dispatch_failed: 'Could not start a step',
     wiring_gap: 'Workflow wiring gap',
     subtask_waiting: 'Sub-task waiting for you',
+    runner_offline: 'Runner went offline',
     other: 'Other',
 };
 
