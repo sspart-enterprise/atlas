@@ -11,7 +11,7 @@ const BASE = 'http://localhost:3000/api';
 
 function baseHandlers() {
     return [
-        http.get(`${BASE}/settings`, () => HttpResponse.json(makeOrgSettings({ workspace_path: '' }))),
+        http.get(`${BASE}/settings`, () => HttpResponse.json(makeOrgSettings())),
         ...defaultHandlers,
         http.get(`${BASE}/cli-models`, () => HttpResponse.json([])),
         http.get(`${BASE}/tool-catalog`, () => HttpResponse.json({ groups: [] })),

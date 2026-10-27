@@ -64,11 +64,12 @@ describe('ProfileTab', () => {
         });
         expect(screen.getByText('Display Name')).toBeInTheDocument();
         expect(screen.getByText('Accent Color')).toBeInTheDocument();
-        expect(await screen.findByText('Workspace Folder')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Reset Workspace/i })).toBeInTheDocument();
+        // Spec §7.2: the workspace folder is each runner's own setting now.
+        expect(screen.queryByText('Workspace Folder')).not.toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: /Reset Workspace/i })).toBeInTheDocument();
     });
 
-    it('hides the workspace folder and Reset from a member', async () => {
+    it('hides Reset from a member', async () => {
         server.use(...settingsHandlers(), meHandler({ org_role: 'member' }));
         renderWithProviders(<ProfileTab />);
         await screen.findByDisplayValue('Owner');
@@ -175,31 +176,6 @@ describe('ProfileTab', () => {
         fireEvent.click(btn);
     });
 
-    it('shows a warning alert when there are existing projects', async () => {
-        server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    workspace_path: 'C:/work',
-                })
-            ),
-            http.get(`${BASE}/credentials`, () => HttpResponse.json([])),
-            http.get(`${BASE}/fs/stat`, () =>
-                HttpResponse.json({ exists: true, is_directory: true })
-            ),
-            http.get(`${BASE}/projects`, () =>
-                HttpResponse.json([makeProject({ id: 'p1', name: 'Atlas' })])
-            )
-        );
-        renderWithProviders(<ProfileTab />);
-        await waitFor(() => {
-            expect(
-                screen.getAllByText((_c, el) =>
-                    (el?.textContent ?? '').includes('Existing projects won')
-                ).length
-            ).toBeGreaterThan(0);
-        });
-    });
-
     it('display name: blank reverts, a rejected save says so and reverts', async () => {
         server.use(
             http.get(`${BASE}/settings`, () =>
@@ -229,45 +205,6 @@ describe('ProfileTab', () => {
         fireEvent.blur(name);
         expect(await screen.findByText('Could not save')).toBeInTheDocument();
         await waitFor(() => expect(name).toHaveValue('Owner'));
-    });
-
-    it('saves the workspace folder once, after typing settles', async () => {
-        let patchedPath: string | null = null;
-        let patchCount = 0;
-        server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    workspace_path: 'C:/work',
-                })
-            ),
-            http.get(`${BASE}/credentials`, () => HttpResponse.json([])),
-            http.get(`${BASE}/projects`, () => HttpResponse.json([])),
-            http.get(`${BASE}/fs/stat`, () =>
-                HttpResponse.json({ exists: true, is_directory: true })
-            ),
-            http.get(`${BASE}/fs/home`, () => HttpResponse.json({ path: 'C:/Users/test' })),
-            http.get(`${BASE}/fs/list`, () =>
-                HttpResponse.json({
-                    path: 'C:/Users/test',
-                    parent: 'C:/',
-                    entries: [{ name: 'projects', is_dir: true }],
-                })
-            ),
-            http.patch(`${BASE}/settings`, async ({ request }) => {
-                const body = (await request.json()) as Record<string, unknown>;
-                patchCount += 1;
-                patchedPath = body['workspace_path'] as string;
-                return HttpResponse.json({ workspace_path: patchedPath });
-            })
-        );
-        renderWithProviders(<ProfileTab />);
-        const workspaceInput = await screen.findByDisplayValue('C:/work');
-        // Typing reports every keystroke; only the settled value is saved, once.
-        for (const v of ['C:/n', 'C:/ne', 'C:/new', 'C:/newpath']) {
-            fireEvent.change(workspaceInput, { target: { value: v } });
-        }
-        await waitFor(() => expect(patchedPath).toBe('C:/newpath'));
-        expect(patchCount).toBe(1);
     });
 
     it('shows credentials summary with +N more when more than 3 credentials exist', async () => {

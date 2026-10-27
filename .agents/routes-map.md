@@ -41,6 +41,9 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 | `/admin/license` | `AdminLicense` (org admins; members get Not found) | `useCurrentUser`, `useLicenseStatus`, `useUploadLicense` | `GET /license`, `PUT /admin/license`, link to `GET /admin/license/usage-report` | — | — Doc: [`pages/39-admin-license.md`](pages/39-admin-license.md). Sidenav → Admin → License. |
 | `/admin/users` | `AdminUsers` (org admins; members get Not found) | `useCurrentUser`, `useAdminUsers`, `useCreateUser`, `useUpdateUser`, `useLicenseStatus` | `GET /admin/users`, `POST /admin/users`, `PATCH /admin/users/:id`, `GET /license` | `AddUserDialog` | Doc: [`pages/40-admin-users.md`](pages/40-admin-users.md) |
 | `/admin/audit` | `AdminAudit` (org admins; members get Not found) | `useCurrentUser`, `useAuditLog`, `useAdminUsers` | `GET /admin/audit?action`, `GET /admin/users` | — | Doc: [`pages/41-admin-audit.md`](pages/41-admin-audit.md) |
+| `/runners` | `Runners` (My runners) | `useCurrentUser`, `useRunners('mine')`, `useRevokeRunner` | `GET /runners` (10 s poll), `DELETE /runners/:id` | — | Doc: [`pages/42-runners.md`](pages/42-runners.md) |
+| `/admin/runners` | `Runners scope="all"` (org admins; members get Not found) | `useRunners('all')`, `useRevokeRunner` | `GET /admin/runners`, `DELETE /runners/:id` | — | Doc: [`pages/42-runners.md`](pages/42-runners.md) |
+| `/runners/connect` | `RunnerConnect` | `useRunnerConnectRequest`, `useApproveRunner` | `GET /runners/connect-requests/:code`, `POST /runners/approve` | — | Doc: [`pages/43-runner-connect.md`](pages/43-runner-connect.md) |
 | `/settings/credentials` | `Credentials` | `useCredentials`, `useMutation(deleteCredential)` | `GET/POST/PATCH/DELETE /credentials` | `CredentialModal` (3-view: kind picker â†’ form â†’ saved), Delete confirm dialog, `CredentialRowMenu` | SSH radio option disabled in the kind picker (`CredentialModal.tsx:415-432`); GitHub App is a working kind. *(corrected 2026-09-22 — "Check expiries", "Verify now" and the App password radio do not exist.)* |
 | `/reminders` | `Reminders` | `useReminders`, `useCreateReminder`, `useCancelReminder`, `useToast` | `GET /reminders`, `POST /reminders`, `DELETE /reminders/:id` | `NewReminderModal`, cancel-confirm `Dialog` | â€” |
 | `/scratch-pad` | `ScratchPad` | `useScratchPadList`, `useCreateScratchPad`, `useUpdateScratchPad`, `useDeleteScratchPad`, `useToast` | `GET /scratch-pad`, `POST /scratch-pad`, `PATCH /scratch-pad/:id`, `DELETE /scratch-pad/:id` | `ScratchPadEditor` (markdown editor modal) | â€” |
@@ -61,7 +64,7 @@ These fire from `AppShell` / `Sidenav` / `Topbar` / `ReportBugLink` regardless o
 | `GET /api/setup/status`, `GET /api/auth/me` | `AuthGate` — every shell route; `useCurrentUser()` (Sidenav `UserMenu`, owner/assignee chips, Settings) | `staleTime: Infinity`; a 401 from `/auth/me` redirects to `/login` |
 | `GET /api/license` | `useLicenseStatus()` via `LicenseBanner` (above `main`, under the Topbar / mobile app bar) | `staleTime: 5 min` |
 | `GET /api/me/preferences` | `usePreferences()` — Topbar notifications pill, Notifications page, Reminders (timezone) | default (30 s) |
-| `GET /api/settings` | `useSettings()` — org settings (`ai_enabled`, `org_name`, `workspace_path`) for Topbar / Settings | `staleTime: Infinity`, `refetchOnMount: false`, `refetchOnWindowFocus: true` |
+| `GET /api/settings` | `useSettings()` — org settings (`ai_enabled`, `org_name`) for Topbar / Settings | `staleTime: Infinity`, `refetchOnMount: false`, `refetchOnWindowFocus: true` |
 | `GET /api/settings/env` | `useEnv()` via `ReportBugLink` (sidenav footer) | `staleTime: Infinity`, `refetchOnMount: false` (post-2026-06-09 B2 fix) |
 | `GET /api/counts` | `useSidenavCounts()` â€” Sidenav badges Counts ALL agents since 2026-09-12 (was `status='active'`, which disagreed with both `/agents` and `/queue`). | `staleTime: Infinity`, `refetchOnMount: false`, SSE-invalidated |
 | `GET /api/run?limit=500` | `useActiveRuns()` via `HeaderMascot` (Topbar) | `staleTime: 30_000`, `refetchOnMount: false` (post-2026-06-09 B2 fix), SSE-invalidated |
@@ -98,6 +101,7 @@ ALERTS & ADMIN
 
 ADMIN (org admins only — members never see this group)
   Users               /admin/users
+  Runners             /admin/runners
   Audit log           /admin/audit
   License             /admin/license
 

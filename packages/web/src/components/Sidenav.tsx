@@ -99,6 +99,7 @@ const NAV_GROUPS: NavGroup[] = [
                 unreadKey: 'notifications',
             },
             { key: 'reminders', icon: 'alarm', label: 'Reminders', path: '/reminders' },
+            { key: 'runners', icon: 'dns', label: 'My runners', path: '/runners' },
             { key: 'guardrails', icon: 'shield', label: 'Guard-rails', path: '/guardrails' },
             { key: 'settings', icon: 'settings', label: 'Settings', path: '/settings' },
         ],
@@ -110,6 +111,7 @@ const ADMIN_GROUP: NavGroup = {
     group: 'Admin',
     items: [
         { key: 'admin-users', icon: 'group', label: 'Users', path: '/admin/users' },
+        { key: 'admin-runners', icon: 'dns', label: 'Runners', path: '/admin/runners' },
         { key: 'admin-audit', icon: 'history', label: 'Audit log', path: '/admin/audit' },
         { key: 'admin-license', icon: 'key', label: 'License', path: '/admin/license' },
     ],

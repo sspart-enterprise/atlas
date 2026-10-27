@@ -4,19 +4,14 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import Alert from '@mui/material/Alert';
 import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
-import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import RestartAltRounded from '@mui/icons-material/RestartAltRounded';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined';
-import { useSettings, useUpdateOrgSettings } from '../../hooks/useSettings.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useUpdatePreferences } from '../../hooks/usePreferences.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
-import { useProjects } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
-import { FolderPicker } from '../../components/FolderPicker.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { SettingsSection } from './SettingsSection.js';
 import { SecretsBundleDialog } from './SecretsBundleDialog.js';
@@ -37,14 +32,10 @@ export function ProfileTab() {
     const toast = useToast();
     const user = useCurrentUser();
     const isAdmin = user?.org_role === 'admin';
-    const { data: settings } = useSettings();
     const { data: credentials = [] } = useCredentials();
-    const { data: projects = [] } = useProjects();
     const updatePrefs = useUpdatePreferences();
-    const updateOrg = useUpdateOrgSettings();
 
     const [displayName, setDisplayName] = useState(user?.display_name ?? '');
-    const [workspacePath, setWorkspacePath] = useState(settings?.workspace_path ?? '');
     const [resetOpen, setResetOpen] = useState(false);
     const [bundleMode, setBundleMode] = useState<'export' | 'import' | null>(null);
 
@@ -56,10 +47,6 @@ export function ProfileTab() {
     useEffect(() => {
         if (user) setDisplayName(user.display_name);
     }, [user]);
-
-    useEffect(() => {
-        if (settings) setWorkspacePath(settings.workspace_path);
-    }, [settings]);
 
     const credentialsSummary = useMemo(() => {
         if (credentials.length === 0) return null;
@@ -96,31 +83,6 @@ export function ProfileTab() {
             { onSuccess: () => toast.show({ message: 'Accent color updated' }) }
         );
     }
-
-    function commitWorkspace(next: string) {
-        if (isAdmin && next.trim() && next.trim() !== settings?.workspace_path) {
-            updateOrg.mutate(
-                { workspace_path: next.trim() },
-                {
-                    onSuccess: () => toast.show({ message: 'Workspace folder updated' }),
-                    onError: (err) =>
-                        toast.show({ message: 'Could not save', detail: err.message }),
-                }
-            );
-        }
-    }
-
-    // FolderPicker reports every keystroke. Saving each one raced: seven
-    // PATCHes for "/tmp/qa" landed out of order and stored "/tp/qa". Save
-    // once the value settles instead (typing pauses, or a Browse pick).
-    useEffect(() => {
-        const t = window.setTimeout(() => commitWorkspace(workspacePath), 600);
-        return () => window.clearTimeout(t);
-        // commitWorkspace reads the latest settings each render; only the
-        // typed value should re-arm the timer.
-    }, [workspacePath]);
-
-    const projectsCount = projects.length;
 
     return (
         <Box>
@@ -179,46 +141,6 @@ export function ProfileTab() {
                                 </Typography>
                             </Row>
 
-                            {isAdmin && (
-                                <Row label="Workspace Folder">
-                                    <Box sx={{ width: '100%' }}>
-                                        <FolderPicker
-                                            ariaLabel="Workspace Folder"
-                                            value={workspacePath}
-                                            onChange={setWorkspacePath}
-                                            placeholder="C:\Users\…\atlas-workspace"
-                                            size="small"
-                                        />
-                                        {projectsCount > 0 && (
-                                            <Alert
-                                                icon={
-                                                    <WarningAmberRounded
-                                                        sx={{
-                                                            color: ATLAS_PALETTE.warning,
-                                                            fontSize: 18,
-                                                        }}
-                                                    />
-                                                }
-                                                sx={{
-                                                    mt: 2,
-                                                    fontSize: 12,
-                                                    bgcolor: 'rgba(199,83,47,.06)',
-                                                    border: `1px solid rgba(199,83,47,.18)`,
-                                                    color: ATLAS_PALETTE.slate,
-                                                    '& .MuiAlert-message': { fontSize: 12 },
-                                                }}
-                                            >
-                                                <strong>
-                                                    Existing projects won&apos;t auto-migrate.
-                                                </strong>{' '}
-                                                Move or symlink the {projectsCount} project
-                                                {projectsCount === 1 ? '' : 's'} in this folder
-                                                before changing the path.
-                                            </Alert>
-                                        )}
-                                    </Box>
-                                </Row>
-                            )}
                         </Box>
                     </SettingsSection>
                 </Box>

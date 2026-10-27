@@ -4,12 +4,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import Skeleton from '@mui/material/Skeleton';
 import { useAgents } from '../hooks/useAgents.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useToast } from '../hooks/useToast.js';
+import { useUserNames } from '../hooks/useTeam.js';
 import { useWorkflowQueue } from '../hooks/useWorkflowQueue.js';
 import {
     useSetItemWorkflow,
@@ -48,6 +50,9 @@ export function Queue() {
 
     const entries = data?.workflows ?? [];
     const unassigned = data?.unassigned ?? [];
+    const nameOf = useUserNames();
+    // Spec §7.5: a queued Task runs only on its owner's runner; with none online it waits.
+    const waitingOwners = (data?.owners_without_runner ?? []).map((id) => nameOf(id) ?? 'Someone');
     const total = (k: 'running' | 'queued' | 'waiting') =>
         entries.reduce((n, e) => n + e[k].length, 0);
     const stats = [
@@ -90,6 +95,12 @@ export function Queue() {
                 }
             />
 
+            {waitingOwners.length > 0 && (
+                <Alert severity="info" sx={{ mb: 3 }}>
+                    {waitingOwners.map((n) => `Waiting for ${n}’s runner`).join(' · ')}. Their queued Tasks start when a runner is online
+                    (<Link component={RouterLink} to="/runners">My runners</Link>).
+                </Alert>
+            )}
             {error ? (
                 <Alert severity="error">Couldn&apos;t load the queue: {error.message}</Alert>
             ) : isLoading ? (

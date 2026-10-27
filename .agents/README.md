@@ -89,6 +89,8 @@ This folder is the **single source of truth for application behavior** — what 
 - [`pages/39-admin-license.md`](pages/39-admin-license.md) — `/admin/license`
 - [`pages/40-admin-users.md`](pages/40-admin-users.md) — `/admin/users`
 - [`pages/41-admin-audit.md`](pages/41-admin-audit.md) — `/admin/audit`
+- [`pages/42-runners.md`](pages/42-runners.md) — `/runners`, `/admin/runners`
+- [`pages/43-runner-connect.md`](pages/43-runner-connect.md) — `/runners/connect`
 
 ---
 

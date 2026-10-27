@@ -19,12 +19,12 @@ describe('useUpdateOrgSettings', () => {
     it('PATCHes /settings', async () => {
         server.use(
             http.patch('http://localhost:3000/api/settings', async ({ request }) => {
-                expect(await request.json()).toEqual({ workspace_path: '/x' });
-                return HttpResponse.json(makeOrgSettings({ workspace_path: '/x' }));
+                expect(await request.json()).toEqual({ org_name: 'X' });
+                return HttpResponse.json(makeOrgSettings({ org_name: 'X' }));
             }),
         );
         const { result } = renderHook(() => useUpdateOrgSettings(), { wrapper: makeWrapper() });
-        const r = await result.current.mutateAsync({ workspace_path: '/x' });
-        expect(r.workspace_path).toBe('/x');
+        const r = await result.current.mutateAsync({ org_name: 'X' });
+        expect(r.org_name).toBe('X');
     });
 });

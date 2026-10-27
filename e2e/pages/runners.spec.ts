@@ -1,0 +1,58 @@
+import { test, expect } from '@playwright/test';
+import { API } from '../helpers/api.js';
+
+// Atlas Enterprise P3 (spec §7.2, §9 My runners): register a runner by device
+// code the way `atlas-runner configure` does, approve it in the browser, see
+// it come online when its socket says hello, then revoke it.
+
+test.describe('My runners', () => {
+    test('device-code registration, online status and revoke', async ({ page, request }) => {
+        await page.goto('/', { waitUntil: 'load' });
+        await page.getByTestId('nav-item-runners').click();
+        await expect(page).toHaveURL(/\/runners$/);
+        await expect(page.getByText('Add runner')).toBeVisible();
+        await expect(page.getByText(/atlas-runner configure --url/)).toBeVisible();
+
+        // The CLI: no cookie, no Origin.
+        const name = `e2e-laptop-${Date.now().toString(36)}`;
+        const code = await (await request.post(`${API}/api/runners/device-code`, { data: { name, hostname: 'e2e-box', os: 'linux' }, headers: { cookie: '' } })).json();
+        await page.goto(new URL(code.verification_url).pathname + new URL(code.verification_url).search);
+        await expect(page.getByText(`“${name}”`)).toBeVisible();
+        await page.getByRole('button', { name: 'Connect' }).click();
+        await expect(page).toHaveURL(/\/runners$/);
+        const row = page.getByTestId(`runner-row-${name}`);
+        await expect(row.getByText('Offline')).toBeVisible();
+
+        const answer = await (await request.post(`${API}/api/runners/device-code/token`, { data: { device_code: code.device_code }, headers: { cookie: '' } })).json();
+        expect(answer.status).toBe('approved');
+
+        // The runner connects: one socket, hello → welcome.
+        const ws = new WebSocket(`${API.replace('http', 'ws')}/api/runners/connect`, { headers: { Authorization: `Bearer ${answer.token}` } } as unknown as string[]);
+        const welcome = new Promise<string>((resolve) => {
+            ws.onmessage = (ev) => resolve(String(ev.data));
+        });
+        ws.onopen = () =>
+            ws.send(
+                JSON.stringify({
+                    type: 'hello',
+                    version: '0.2.0',
+                    protocol: 1,
+                    instance: 'e2e',
+                    os: 'linux',
+                    hostname: 'e2e-box',
+                    workspace_path: '/tmp/e2e-runner',
+                    capabilities: { claude: true, copilot: false, ollama: true, gh: true, git: true, versions: {}, logged_in: { gh: true }, simulated: false },
+                    live_jobs: [],
+                    live_sessions: [],
+                }),
+            );
+        expect(JSON.parse(await welcome)).toMatchObject({ type: 'welcome', name });
+        await page.reload();
+        await expect(row.getByText('Online')).toBeVisible();
+        await expect(row.getByText('claude')).toBeVisible();
+
+        await row.getByRole('button', { name: 'Revoke' }).click();
+        await expect(row.getByText('Revoked')).toBeVisible();
+        ws.close();
+    });
+});

@@ -92,6 +92,15 @@ function setup(queue: IWorkflowQueue, ...extra: Parameters<typeof server.use>) {
 }
 
 describe('Queue page', () => {
+    it('says whose runner a queued Task waits for (spec §7.5)', async () => {
+        setup(
+            { ...busy, owners_without_runner: ['u-bob'] },
+            http.get(`${BASE}/users`, () => HttpResponse.json([{ id: 'u-bob', display_name: 'Bob', email: 'b@x.io', accent_color: '#000000', org_role: 'member', status: 'active', has_password: false, has_sso: true, last_login_at: null, created_at: '' }])),
+        );
+        expect(await screen.findByText(/Waiting for Bob’s runner/)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'My runners' })).toHaveAttribute('href', '/runners');
+    });
+
     it('shows the counter strip and points me at workflows when there are none', async () => {
         setup({ workflows: [], unassigned: [] });
         expect(screen.getByRole('heading', { name: 'Queue' })).toBeInTheDocument();

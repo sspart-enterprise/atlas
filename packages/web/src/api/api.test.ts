@@ -122,8 +122,8 @@ describe('api.settings', () => {
     });
     it('PATCH /settings for org fields', async () => {
         const cap = captureMethod('patch', '/settings', {});
-        await api.settings.updateOrg({ workspace_path: '/ws' });
-        expect(cap.body).toEqual({ workspace_path: '/ws' });
+        await api.settings.updateOrg({ org_name: 'Acme' });
+        expect(cap.body).toEqual({ org_name: 'Acme' });
     });
     it('GET /settings/env', async () => {
         captureGet('/settings/env', { vars: [] });

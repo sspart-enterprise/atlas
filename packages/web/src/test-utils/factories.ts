@@ -188,7 +188,6 @@ export function makeOrgSettings(overrides: Partial<IOrgSettings> = {}): IOrgSett
         org_name: 'Acme',
         public_url: 'http://localhost:4000',
         scheduling_timezone: 'UTC',
-        workspace_path: '/ws',
         local_login_enabled: true,
         oidc_issuer: null,
         oidc_client_id: null,

@@ -22,6 +22,8 @@ The old per-agent cards, agent drawer, "Pause All Agents" and the "Waiting on Yo
 - "Queue" (`h2`) and the counter strip (mono): `N running · N queued · N waiting on you · N need a workflow` — sums over the cards plus the unassigned count.
 - **Project** select (`All projects` + each project) → refetches with `?project_id=`. The only filter; the status chips went with the agent cards.
 
+**Waiting for a runner** (Atlas Enterprise P3, spec §7.5) — an info alert "Waiting for <owner>’s runner · … Their queued Tasks start when a runner is online (My runners)" when `IWorkflowQueue.owners_without_runner` names owners of queued Tasks with no runner online (always empty under `ATLAS_EXECUTION=local`). Names come from `useUserNames()`; the link goes to `/runners`.
+
 **Workflow card**
 - Name → `/workflows/:id`; sub-line `project · trigger` (`Scheduled · next <time>` when scheduled).
 - **Active / Paused** switch (`aria-label "<name> active"`) → `PATCH /api/workflows/:id {status}`.

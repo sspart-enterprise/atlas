@@ -34,6 +34,8 @@ import type {
     IUser,
     IUserPreferences,
     IAuditPage,
+    IRunner,
+    IRunnerConnectRequest,
     IProjectMember,
     OrgRole,
     ProjectRole,
@@ -244,7 +246,7 @@ export interface LoginInput {
 
 /** PATCH /settings body — mirrors `UpdateOrgSettingsSchema`. */
 export type UpdateOrgSettingsInput = Partial<
-    Pick<IOrgSettings, 'org_name' | 'scheduling_timezone' | 'workspace_path'>
+    Pick<IOrgSettings, 'org_name' | 'scheduling_timezone'>
 >;
 
 /** PATCH /me/preferences body — mirrors `UpdatePreferencesSchema`; null clears a secret. */
@@ -451,6 +453,16 @@ export const api = {
             const s = qs.toString();
             return get<IAuditPage>(`/admin/audit${s ? `?${s}` : ''}`);
         },
+    },
+
+    // Spec §7.2: My runners, Admin → Runners, and the device-code approval page.
+    runners: {
+        mine: () => get<IRunner[]>('/runners'),
+        all: () => get<IRunner[]>('/admin/runners'),
+        revoke: (id: string) => del(`/runners/${encodeURIComponent(id)}`),
+        connectRequest: (code: string) => get<IRunnerConnectRequest>(`/runners/connect-requests/${encodeURIComponent(code)}`),
+        approve: (userCode: string, approve: boolean) =>
+            post<{ approved: boolean; runner_id: string | null }>('/runners/approve', { user_code: userCode, approve }),
     },
 
     members: {

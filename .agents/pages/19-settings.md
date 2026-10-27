@@ -23,7 +23,6 @@
 - **Display Name** TextField — `onBlur` → `useUpdatePreferences.mutate({display_name})` → toast "Display name updated"; blank reverts, a rejected save toasts "Could not save" and reverts
 - **Accent Color** picker — clickable swatches → `useUpdatePreferences.mutate({accent_color})` → toast "Accent color updated". The current user's cache (`['auth','me']`) is patched optimistically, so the Sidenav avatar and owner chips update at once.
 - **Appearance** — light/dark toggle (browser-local)
-- **Workspace Folder** — *org admins only.* `FolderPicker`; saves once typing settles → `PATCH /api/settings {workspace_path}` (`useUpdateOrgSettings`) → toast "Workspace folder updated"; shows yellow warning if `projectsCount > 0` ("Existing projects won't auto-migrate")
 
 **Git credentials**
 - **Manage Credentials →** link → `/settings/credentials`
@@ -131,7 +130,7 @@ The same feedback URL powers the **Report a bug** link in the sidenav footer (`p
 - `useToast`
 
 ## API endpoints touched
-- `GET /api/settings`; `PATCH /api/settings` (`{workspace_path}`; org admins only)
+- `GET /api/settings`; (the Profile tab no longer writes org settings: the workspace folder moved to each runner, P3)
 - `GET /api/auth/me`
 - `GET/PATCH /api/me/preferences`, `POST /api/me/preferences/{notify-test,reveal-token,reveal-webhook}`
 - `GET/PATCH /api/settings/env` (org admins only)
