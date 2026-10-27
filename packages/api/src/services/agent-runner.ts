@@ -1597,7 +1597,7 @@ export interface SpawnAgentRunOptions {
     } | null;
     /** Who started an ad-hoc run; workflow steps inherit the run's `started_by_user_id`. */
     triggeredByUserId?: string | null;
-    /** Spec §7.4: the workflow run's pinned runner executes the step (`agent.run`), not this process. */
+    /** Spec §7.4: this runner executes the run (`agent.run`), not this process — a workflow step's pinned runner, or the caller's for Run-now / an agent test (P4). */
     runnerId?: string | null;
 }
 
@@ -1627,7 +1627,7 @@ export async function spawnAgentRun(
             : null);
     if (!agent) throw new Error(`Agent ${agentId} not found`);
 
-    if (opts.runnerId && workflowRun) {
+    if (opts.runnerId) {
         let runnerProjectId: string | null = projectId;
         if (!runnerProjectId && issueId) {
             runnerProjectId = (await db.selectFrom('items').select('project_id').where('id', '=', issueId).executeTakeFirst())?.project_id ?? null;
@@ -1641,13 +1641,17 @@ export async function spawnAgentRun(
             projectId,
             effectiveProjectId: runnerProjectId,
             triggeredByUserId,
-            workflowRun: {
-                id: workflowRun.id,
-                nodeId: workflowRun.nodeId,
-                branch: workflowRun.branch,
-                skipSetup: workflowRun.skipSetup,
-                ...(workflowRun.retryOf ? { retryOf: workflowRun.retryOf } : {}),
-            },
+            workflowRun: workflowRun
+                ? {
+                      id: workflowRun.id,
+                      nodeId: workflowRun.nodeId,
+                      branch: workflowRun.branch,
+                      skipSetup: workflowRun.skipSetup,
+                      ...(workflowRun.retryOf ? { retryOf: workflowRun.retryOf } : {}),
+                  }
+                : null,
+            existingRunId,
+            cwd: workingDir,
         });
     }
 

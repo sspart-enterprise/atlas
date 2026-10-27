@@ -12,6 +12,7 @@ import {
 } from '@atlas/shared';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
+import { ApiError } from '../utils/errors.js';
 import { callRunner, onlineRunnerIds, runnerInfo, RunnerGoneError } from './runner-rpc.js';
 import { runRepos } from './run-repos.js';
 import { mergeSecrets } from './secret-substitution.js';
@@ -39,7 +40,7 @@ export interface IRunRef {
     branch: string | null;
 }
 
-function toRunnerRepo(repo: IProjectRepo): IRunnerRepo {
+export function toRunnerRepo(repo: IProjectRepo): IRunnerRepo {
     // A repo with no remote (the agent-test sample) is cloned from its server path: same machine only.
     return { id: repo.id, name: repo.name, url: repo.git_url || repo.git_path, default_branch: repo.default_branch?.trim() || 'main' };
 }
@@ -151,4 +152,42 @@ export async function pickRunner(
     });
     fit.sort((a, b) => Number(a.live) - Number(b.live));
     return fit[0]?.id ?? null;
+}
+
+const NO_RUNNER_MESSAGE = 'No runner online. Start `atlas-runner run` on your machine.';
+
+/**
+ * Spec §11 item 5: the runner that does a person's own work (a terminal,
+ * Run-now, an agent test, a memory regeneration). The named one must be
+ * theirs and online; otherwise their online runner with the fewest live jobs.
+ */
+export async function userRunner(userId: string | null, runnerId?: string | null): Promise<string> {
+    const online = onlineRunnerIds();
+    const rows = userId
+        ? await db
+              .selectFrom('runners as r')
+              .select([
+                  'r.id',
+                  'r.name',
+                  sql<string>`(select count(*) from runner_jobs j where j.runner_id = r.id and j.status in ('sent', 'running'))`.as('live'),
+              ])
+              .where('r.user_id', '=', userId)
+              .where('r.revoked_at', 'is', null)
+              .execute()
+        : [];
+    if (runnerId) {
+        const row = rows.find((r) => r.id === runnerId);
+        if (!row) throw new ApiError('not_found', 'Runner not found', 404);
+        if (!online.includes(row.id)) throw new ApiError('conflict', `Runner ${row.name} is offline. Start \`atlas-runner run --name ${row.name}\` on its machine.`, 409, { code: 'runner_offline' });
+        return row.id;
+    }
+    const live = rows.filter((r) => online.includes(r.id)).sort((a, b) => Number(a.live) - Number(b.live));
+    if (!live[0]) throw new ApiError('conflict', NO_RUNNER_MESSAGE, 409, { code: 'no_runner' });
+    return live[0].id;
+}
+
+/** A session or test pinned to a runner that is not connected right now. */
+export async function runnerOfflineError(runnerId: string): Promise<ApiError> {
+    const row = await db.selectFrom('runners').select('name').where('id', '=', runnerId).executeTakeFirst();
+    return new ApiError('conflict', `Waiting for runner ${row?.name ?? runnerId}: start it, then try again.`, 409, { code: 'runner_offline' });
 }

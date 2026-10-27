@@ -50,7 +50,7 @@ describe('GET /api/auth/config (public)', () => {
         await testDb.updateTable('org_settings').set({ org_name: 'Acme' }).execute();
         const res = await app.inject({ method: 'GET', url: '/api/auth/config' });
         expect(res.statusCode).toBe(200);
-        expect(res.json()).toEqual({ org_name: 'Acme', local_login_enabled: true, oidc_enabled: false });
+        expect(res.json()).toEqual({ org_name: 'Acme', local_login_enabled: true, oidc_enabled: false, execution: 'local' });
         await testDb
             .updateTable('org_settings')
             .set({ oidc_issuer: 'https://idp', oidc_client_id: 'c', oidc_client_secret_enc: 'x' })

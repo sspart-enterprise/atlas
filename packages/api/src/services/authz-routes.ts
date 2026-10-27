@@ -224,6 +224,12 @@ const ownRunner = async (req: FastifyRequest, subject: ISubject) => {
     if (row.user_id !== subject.userId && !subject.orgAdmin) throw new ApiError('not_found', 'Runner not found', 404);
 };
 
+/** A runner's folders are its user's alone: not an org admin's, not a run's. */
+const ownRunnerOnly = async (req: FastifyRequest, subject: ISubject) => {
+    const row = await db.selectFrom('runners').select('user_id').where('id', '=', params(req)['id'] ?? '').executeTakeFirst();
+    if (!row || subject.run || row.user_id !== subject.userId) throw new ApiError('not_found', 'Runner not found', 404);
+};
+
 /** An agent may write its own memory from its run; otherwise memory is org library. */
 const agentMemoryWrite = async (req: FastifyRequest, subject: ISubject) => {
     if (subject.orgAdmin && !subject.run) return;
@@ -331,6 +337,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/runners': 'personal',
     'GET /api/admin/runners': 'org_admin',
     'DELETE /api/runners/:id': { custom: ownRunner },
+    'GET /api/runners/:id/fs': { custom: ownRunnerOnly },
     'GET /api/cli/sessions/:id': { custom: ownCliSession },
     'POST /api/cli/sessions/:id/pause': { custom: ownCliSession },
     'POST /api/cli/sessions/:id/resume': { custom: ownCliSession },

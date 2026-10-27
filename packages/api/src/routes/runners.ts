@@ -12,10 +12,17 @@ import {
     revokeRunner,
 } from '../services/runners.js';
 import { ApiError } from '../utils/errors.js';
+import { runnerFs } from '../services/runner-local.js';
 
 // Spec §7.2 (registration, My runners, Admin → Runners) and §7.3 (gateway).
 // Access rules live in services/authz-routes.ts.
 export async function runnersRoutes(app: FastifyInstance) {
+    // Spec §9: the standalone terminal's folder picker lists the runner's machine (own runners only).
+    app.get('/api/runners/:id/fs', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        return reply.send(await runnerFs(id, req.query as Record<string, string | undefined>));
+    });
+
     // `atlas-runner configure`: public (no account yet on that machine); the
     // code is worthless until a signed-in user approves it in the browser.
     app.post('/api/runners/device-code', async (req, reply) => {

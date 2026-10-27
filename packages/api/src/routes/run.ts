@@ -10,6 +10,7 @@ import { asAgentRun } from '../services/agents.js';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { assertLicenseWritable } from '../services/license.js';
+import { executionMode, userRunner } from '../services/runner-exec.js';
 import { type ApiErrorBody, type IssueType, type RunStatus } from '@atlas/shared';
 
 // Every RunStatus, as a record so the compiler flags a status added to the
@@ -63,6 +64,11 @@ export async function runRoutes(app: FastifyInstance) {
         if (!agent) throw new ApiError('not_found', 'Agent not found', 404);
         if (agent.status !== 'active') throw new ApiError('conflict', 'Agent is not active', 400);
 
+        // Spec §11 item 5: in runner mode Run-now executes on the caller's runner
+        // (a run token's: its user's). None online → 409 before any row exists.
+        const starter = req.principal?.kind === 'user' ? req.principal.user.id : req.principal?.kind === 'run' ? req.principal.run.user_id : null;
+        const runnerId = executionMode() === 'runner' ? await userRunner(starter) : null;
+
         // Insert synchronously so the 202 carries a real run id and returns in
         // ~50 ms; `existingRunId` tells spawnAgentRun to UPDATE this row instead
         // of inserting a second one. Background failures land on the row.
@@ -79,6 +85,7 @@ export async function runRoutes(app: FastifyInstance) {
                 triggered_by_user_id: req.principal?.kind === 'user' ? req.principal.user.id : null,
                 prompt_snapshot: null,
                 started_at: now,
+                runner_id: runnerId,
             })
             .execute();
 
@@ -89,6 +96,7 @@ export async function runRoutes(app: FastifyInstance) {
                 agentId: agent_id,
                 projectId: project_id ?? null,
                 existingRunId: runId,
+                runnerId,
                 triggeredByUserId: req.principal?.kind === 'user' ? req.principal.user.id : null,
             }).catch(async (err: unknown) => {
                 req.log.error({ err, runId }, 'spawn-failed');

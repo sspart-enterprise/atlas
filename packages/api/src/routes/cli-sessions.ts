@@ -90,6 +90,18 @@ import {
 } from '../services/external-links.js';
 import { broadcastSSE } from './events.js';
 import { cliSessionScope } from '../services/sse-streams.js';
+import { executionMode } from '../services/runner-exec.js';
+import { runWorktreeGit } from '../services/worktree-diff.js';
+import { attachViewer } from '../services/terminal-relay.js';
+import {
+    createSessionOnRunner,
+    createStandaloneOnRunner,
+    killOnRunner,
+    pauseOnRunner,
+    resumeOnRunner,
+    stopOnRunner,
+    withSessionGit,
+} from '../services/cli-sessions-remote.js';
 
 const exec = promisify(execFile);
 
@@ -179,6 +191,7 @@ function rowToSession(row: Record<string, unknown>): ICliSession {
         // that would turn null into the literal "null".
         project_id: (row['project_id'] as string | null) ?? null,
         repo_id: (row['repo_id'] as string | null) ?? null,
+        runner_id: (row['runner_id'] as string | null) ?? null,
         title: String(row['title']),
         status: row['status'] as ICliSession['status'],
         cli,
@@ -205,6 +218,20 @@ function rowToSession(row: Record<string, unknown>): ICliSession {
         cache_creation_tokens: num(row['cache_creation_tokens']),
         cache_read_tokens: num(row['cache_read_tokens']),
     };
+}
+
+export async function loadCliSession(id: string): Promise<ICliSession | null> {
+    return loadSession(id);
+}
+
+/** A session whose PTY and checkout live on a runner (spec §7.4). */
+function onRunner<T extends ICliSession>(session: T): session is T & { runner_id: string } {
+    return !!session.runner_id;
+}
+
+/** The review endpoints' git runs on the session's runner when it has one. */
+function sessionGit<T>(session: ICliSession, fn: () => Promise<T>): Promise<T> {
+    return onRunner(session) ? withSessionGit(session, fn) : fn();
 }
 
 async function loadSession(id: string): Promise<ICliSession | null> {
@@ -240,12 +267,9 @@ async function porcelainUnstaged(worktreePath: string): Promise<CliSessionUnstag
         // uses `all`, and a mismatch would let you tick a file the staging set
         // doesn't contain; and per-file staging out of a brand-new directory
         // is what you want anyway. `git add -- <file>` works either way.
-        const res = await exec(
-            'git',
-            ['-C', worktreePath, 'status', '--porcelain', '-z', '--untracked-files=all'],
-            { timeout: 30_000, maxBuffer: 4 * 1024 * 1024 },
-        );
-        const fields = (res.stdout || '').split('\0');
+        const res = await runWorktreeGit(worktreePath, ['status', '--porcelain', '-z', '--untracked-files=all']);
+        if (res.code !== 0) return [];
+        const fields = res.stdout.toString('utf8').split('\0');
         const entries: CliSessionUnstagedFile[] = [];
         for (let i = 0; i < fields.length; i++) {
             const raw = fields[i] ?? '';
@@ -264,29 +288,18 @@ async function porcelainUnstaged(worktreePath: string): Promise<CliSessionUnstag
 }
 
 async function currentBranch(worktreePath: string): Promise<string> {
-    try {
-        const res = await exec('git', ['-C', worktreePath, 'rev-parse', '--abbrev-ref', 'HEAD'], { timeout: 15_000 });
-        return res.stdout.trim();
-    } catch {
-        return '';
-    }
+    const res = await runWorktreeGit(worktreePath, ['rev-parse', '--abbrev-ref', 'HEAD']);
+    return res.code === 0 ? res.stdout.toString('utf8').trim() : '';
 }
 
 async function commitsAhead(worktreePath: string, branch: string): Promise<number> {
-    try {
-        const res = await exec(
-            'git',
-            ['-C', worktreePath, 'rev-list', '--count', `origin/${branch}..HEAD`],
-            { timeout: 15_000 },
-        );
-        const n = Number(res.stdout.trim());
-        /* v8 ignore next */
-        return Number.isFinite(n) ? n : 0;
-    } catch {
-        // Branch may not exist on origin yet -- count local commits since
-        // the merge base with the default branch isn't worth chasing here.
-        return 0;
-    }
+    const res = await runWorktreeGit(worktreePath, ['rev-list', '--count', `origin/${branch}..HEAD`]);
+    // Branch may not exist on origin yet -- count local commits since
+    // the merge base with the default branch isn't worth chasing here.
+    if (res.code !== 0) return 0;
+    const n = Number(res.stdout.toString('utf8').trim());
+    /* v8 ignore next */
+    return Number.isFinite(n) ? n : 0;
 }
 
 /**
@@ -307,6 +320,9 @@ async function hasCommitsBeyondBase(worktreePath: string, base: string): Promise
 }
 
 // ── Route registration ─────────────────────────────────────────────────────
+
+/** The stream route's pre-upgrade lookup, handed to the (synchronous) socket handler. */
+const terminalRunner = new WeakMap<FastifyRequest, string | null>();
 
 export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     // LIST -- optional ?project_id and ?standalone filters.
@@ -410,6 +426,25 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         const defaultModel = DEFAULT_MODEL_BY_CLI[cli];
         const model = body.model && body.model.length > 0 ? body.model : defaultModel;
         let initialPrompt: string | null = body.initial_prompt ?? null;
+
+        // Spec §7.4: in runner mode the checkout, staging, setup and PTY are the caller's runner's.
+        if (executionMode() === 'runner') {
+            return createSessionOnRunner(reply, {
+                userId: user.id,
+                runnerId: body.runner_id,
+                project,
+                repo,
+                itemId,
+                itemType,
+                sessionId,
+                cliSessionId,
+                cli,
+                branch: branchName,
+                title,
+                model,
+                initialPrompt,
+            });
+        }
 
         // Provision the worktree FIRST so we don't insert a row with no
         // worktree_path if provisioning fails. The cli_sessions_one_active_per_
@@ -647,6 +682,22 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             assertLicenseWritable();
             const body = CliSessionStandaloneCreateSchema.parse(req.body);
 
+            // Spec §9: the folder is on the caller's runner, picked through its `local.rpc`;
+            // the runner validates it. Its own git login applies, so no credential is used.
+            if (executionMode() === 'runner') {
+                return createStandaloneOnRunner(reply, {
+                    userId: user.id,
+                    runnerId: body.runner_id,
+                    sessionId: randomUUID(),
+                    cliSessionId: randomUUID(),
+                    cli: body.cli,
+                    model: body.model && body.model.length > 0 ? body.model : DEFAULT_MODEL_BY_CLI[body.cli],
+                    initialPrompt: body.initial_prompt ?? null,
+                    folder: body.folder_path.trim(),
+                    title: body.title,
+                });
+            }
+
             // Trust boundary. `resolve()` alone is not enough — it would
             // happily turn a relative path into one rooted at the API
             // process's cwd, which is not what the caller asked for. Require
@@ -784,7 +835,8 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         if (session.status !== 'active') {
             return reply.status(409).send({ error: `cannot pause session in status ${session.status}`, kind: 'conflict' });
         }
-        hostPauseSession(id);
+        if (onRunner(session)) await pauseOnRunner(session);
+        else hostPauseSession(id);
         await db
             .updateTable('cli_sessions')
             .set({ status: 'paused', updated_at: new Date().toISOString(), last_active_at: new Date().toISOString() })
@@ -808,6 +860,13 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             return reply
                 .status(409)
                 .send({ error: 'session has no worktree_path / claude_session_id; cannot resume', kind: 'conflict' });
+        }
+        if (onRunner(session)) {
+            return resumeOnRunner(
+                reply,
+                { ...session, worktree_path: session.worktree_path, claude_session_id: session.claude_session_id },
+                requireUser(req).id,
+            );
         }
         // Refresh ground-rules + slash-command bodies + current-task.md
         // in case anything changed since the session was paused. The
@@ -900,17 +959,17 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             return reply.status(409).send({ error: 'session has no worktree_path', kind: 'conflict' });
         }
         if (isStandalone(session)) return replyStandaloneConflict(reply);
-        const [unstaged, branch] = await Promise.all([
-            porcelainUnstaged(session.worktree_path),
-            currentBranch(session.worktree_path),
-        ]);
-        const ahead = branch ? await commitsAhead(session.worktree_path, branch) : 0;
-        const body: CliSessionPreflightStopResponse = {
-            unstaged,
-            current_branch: branch,
-            ahead_of_remote: ahead,
-        };
-        return body;
+        const worktreePath = session.worktree_path;
+        return sessionGit(session, async () => {
+            const [unstaged, branch] = await Promise.all([porcelainUnstaged(worktreePath), currentBranch(worktreePath)]);
+            const ahead = branch ? await commitsAhead(worktreePath, branch) : 0;
+            const body: CliSessionPreflightStopResponse = {
+                unstaged,
+                current_branch: branch,
+                ahead_of_remote: ahead,
+            };
+            return body;
+        });
     });
 
     // DIFF SUMMARY -- per-file change list for both review scopes.
@@ -929,11 +988,14 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         }
         if (isStandalone(session)) return replyStandaloneConflict(reply);
         const diffRepo = session.repo_id ? await projectReposService.get(session.repo_id) : null;
+        const diffPath = session.worktree_path;
         try {
-            return await getWorktreeDiffSummary({
-                worktreePath: session.worktree_path,
-                defaultBranch: diffRepo?.default_branch ?? null,
-            });
+            return await sessionGit(session, () =>
+                getWorktreeDiffSummary({
+                    worktreePath: diffPath,
+                    defaultBranch: diffRepo?.default_branch ?? null,
+                }),
+            );
         } catch (err) {
             if (err instanceof WorktreeDiffError) {
                 return reply
@@ -955,14 +1017,17 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         if (isStandalone(session)) return replyStandaloneConflict(reply);
         const q = DiffFileQuerySchema.parse(req.query);
         const fileRepo = session.repo_id ? await projectReposService.get(session.repo_id) : null;
+        const filePath = session.worktree_path;
         try {
-            const patch = await getWorktreeFilePatch({
-                worktreePath: session.worktree_path,
-                defaultBranch: fileRepo?.default_branch ?? null,
-                scope: q.scope as CliSessionDiffScopeName,
-                path: q.path,
-                context: q.context,
-            });
+            const patch = await sessionGit(session, () =>
+                getWorktreeFilePatch({
+                    worktreePath: filePath,
+                    defaultBranch: fileRepo?.default_branch ?? null,
+                    scope: q.scope as CliSessionDiffScopeName,
+                    path: q.path,
+                    context: q.context,
+                }),
+            );
             if (!patch) {
                 return reply
                     .status(404)
@@ -991,6 +1056,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         if (session.status === 'closed') {
             return reply.status(409).send({ error: 'session already closed', kind: 'conflict' });
         }
+        if (onRunner(session)) return stopOnRunner(req, reply, session, body);
 
         // STANDALONE: kill the PTY, capture the spend, mark closed. Nothing
         // else. The directory belongs to the Owner — Atlas neither created it
@@ -1335,7 +1401,8 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         const id = (req.params as { id: string }).id;
         const session = await loadSession(id);
         if (!session) return reply.status(404).send({ error: 'session not found', kind: 'not_found' });
-        hostKillSessionPty(id);
+        if (onRunner(session)) await killOnRunner(session);
+        else hostKillSessionPty(id);
         await db.deleteFrom('cli_sessions').where('id', '=', id).execute();
         return reply.status(204).send();
     });
@@ -1362,15 +1429,22 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             websocket: true,
             preValidation: async (req, reply) => {
                 const { id } = req.params as { id: string };
-                const row = await db.selectFrom('cli_sessions').select('user_id').where('id', '=', id).executeTakeFirst();
+                const row = await db.selectFrom('cli_sessions').select(['user_id', 'runner_id']).where('id', '=', id).executeTakeFirst();
                 if (!row) return reply.status(404).send({ error: 'Session not found', kind: 'not_found' });
                 if (req.principal?.kind !== 'user' || row.user_id !== req.principal.user.id) {
                     return reply.status(403).send({ error: 'Not your terminal session', kind: 'forbidden' });
                 }
+                terminalRunner.set(req, row.runner_id);
             },
         },
         (sock: WebSocket, req: FastifyRequest) => {
             const id = (req.params as { id: string }).id;
+            // Spec §1: a runner-pinned PTY is relayed browser ↔ server ↔ runner.
+            const runnerId = terminalRunner.get(req);
+            if (runnerId) {
+                attachViewer(id, runnerId, sock as never);
+                return;
+            }
             const attached = hostAttachWebSocket(id, sock as never);
             if (!attached) {
                 try {

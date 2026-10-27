@@ -1,3 +1,4 @@
+import { executionMode } from './runner-exec.js';
 import type { z } from 'zod';
 import type { IAuthConfig, IOrgSettings, UpdateSsoSchema } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
@@ -47,6 +48,7 @@ export async function getAuthConfig(): Promise<IAuthConfig> {
         org_name: row.org_name,
         local_login_enabled: row.local_login_enabled,
         oidc_enabled: !!(row.oidc_issuer && row.oidc_client_id && row.oidc_client_secret_enc),
+        execution: executionMode(),
     };
 }
 

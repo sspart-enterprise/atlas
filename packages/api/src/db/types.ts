@@ -1007,6 +1007,8 @@ export interface AgentTestRunsTable {
     workflow_run_id: StrN;
     /** Migration 003 — the throwaway checkout while the run is live; null once collected. */
     worktree_path: ColumnType<string | null, string | null | undefined, string | null | undefined>;
+    /** Migration 004 (P4) — the runner `worktree_path` is on; null = this server. */
+    runner_id: ColumnType<string | null, string | null | undefined, string | null>;
     /** Migration 003 — what the run changed (`AgentTestEvidence`), collected when it finished. */
     evidence: ColumnType<unknown, string | null | undefined, string | null | undefined>;
 }
@@ -1125,6 +1127,8 @@ export interface CliSessionsTable {
     project_id: StrN;
     // Migration 045 — the repo of that project the session is checked out on.
     repo_id: StrN;
+    // Migration 004 (P4) — the runner hosting the PTY; null = in-process (local mode).
+    runner_id: ColumnType<string | null, string | null | undefined, string | null>;
     title: Str;
     status: ColumnType<
         'active' | 'paused' | 'closed' | 'errored',

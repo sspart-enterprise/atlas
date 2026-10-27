@@ -77,6 +77,13 @@ interface IPendingJob {
 const connections = new Map<string, IConnection>();
 const pending = new Map<string, IPendingJob>();
 let onlinePeak = 0;
+
+/** Set by `terminal-relay.ts`: PTY traffic and the moments a runner arrives or leaves. */
+export const terminalHooks: {
+    message: ((runnerId: string, msg: Extract<RunnerToServer, { type: 'pty.data' | 'session.status' }>) => void) | null;
+    hello: ((runnerId: string, liveSessions: string[]) => Promise<void>) | null;
+    drop: ((runnerId: string) => void) | null;
+} = { message: null, hello: null, drop: null };
 let sweeper: NodeJS.Timeout | null = null;
 
 function send(socket: ISocket, msg: ServerToRunner): void {
@@ -85,6 +92,14 @@ function send(socket: ISocket, msg: ServerToRunner): void {
     } catch {
         /* the close handler takes it from here */
     }
+}
+
+/** A message outside any job (PTY input, attach/detach). False when the runner is not connected. */
+export function sendToRunner(runnerId: string, msg: ServerToRunner): boolean {
+    const conn = connections.get(runnerId);
+    if (!conn) return false;
+    send(conn.socket, msg);
+    return true;
 }
 
 export function isRunnerOnline(runnerId: string): boolean {
@@ -153,6 +168,7 @@ function dropConnection(conn: IConnection): void {
     connections.delete(conn.runner.id);
     startGrace(conn.runner.id);
     void markOffline(conn.runner.id);
+    terminalHooks.drop?.(conn.runner.id);
 }
 
 /** Close a runner's socket (revoke, user deactivated). Its jobs fail at once: it is not coming back. */
@@ -229,6 +245,7 @@ async function onHello(socket: ISocket, runner: RunnerRow, msg: Extract<RunnerTo
         .where('id', '=', runner.id)
         .execute();
     send(socket, { type: 'welcome', runner_id: runner.id, name: runner.name });
+    await (terminalHooks.hello?.(runner.id, msg.live_sessions) ?? Promise.resolve()).catch((err: unknown) => appLog().warn({ err }, '[runner] session reconcile failed'));
     // Reattach: every job this runner owes us is either still running there
     // (it keeps going), answered while we were apart (it resends the result),
     // or never arrived (the resent start runs it). `job.start` is idempotent
@@ -297,6 +314,8 @@ export function attachRunnerSocket(socket: ISocket, runner: RunnerRow): void {
                 conn.liveJobs.add(job.id);
                 void setJobStatus(job.id, 'running');
             }
+        } else if (msg.type === 'pty.data' || msg.type === 'session.status') {
+            terminalHooks.message?.(runner.id, msg);
         } else if (msg.type === 'job.result') {
             void onResult(socket, msg).catch((err: unknown) => appLog().error({ err }, '[runner] result failed'));
         }
@@ -308,7 +327,7 @@ export function attachRunnerSocket(socket: ISocket, runner: RunnerRow): void {
 }
 
 /** Payload keys that never reach `runner_jobs.payload_redacted` (spec §7.6). */
-const SECRET_KEYS = new Set(['run_token', 'setup', 'redact', 'bundle', 'home_files', 'body']);
+const SECRET_KEYS = new Set(['run_token', 'session_token', 'setup', 'redact', 'bundle', 'home_files', 'body', 'prompt', 'body_sh', 'evidence', 'initial_prompt']);
 
 function redactPayload(payload: unknown): Record<string, unknown> {
     if (!payload || typeof payload !== 'object') return {};
@@ -320,6 +339,7 @@ export interface ICallRunnerOptions {
     timeoutMs?: number;
     workflowRunId?: string | null;
     agentRunId?: string | null;
+    cliSessionId?: string | null;
 }
 
 /**
@@ -344,6 +364,7 @@ export async function callRunner<T>(runnerId: string, type: RunnerJobType, paylo
             payload_redacted: JSON.stringify(redactPayload(payload)),
             workflow_run_id: opts.workflowRunId ?? null,
             agent_run_id: opts.agentRunId ?? null,
+            cli_session_id: opts.cliSessionId ?? null,
         })
         .execute();
     return new Promise<T>((resolve, reject) => {

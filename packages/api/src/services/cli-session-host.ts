@@ -357,7 +357,7 @@ function markUserActivity(entry: SessionEntry): void {
     entry.idleNotifiedAt = null;
 }
 
-async function notifyTerminalWaiting(sessionId: string): Promise<void> {
+export async function notifyTerminalWaiting(sessionId: string): Promise<void> {
     // Look up the row each fire so the title reflects the latest rename
     // and the row's `item_id` is current. Best-effort: a deleted row
     // skips the notification.
@@ -970,6 +970,9 @@ export async function failOrphanedCliSessions(): Promise<number> {
             .selectFrom('cli_sessions')
             .select(['id'])
             .where('status', '=', 'active')
+            // A runner-pinned session's PTY lives on the runner, not in this
+            // process; its hello reconciles it (terminal-relay.ts).
+            .where('runner_id', 'is', null)
             .execute();
         const orphanIds = candidates.map((r) => r.id).filter((id) => !live.has(id));
         if (orphanIds.length === 0) return 0;

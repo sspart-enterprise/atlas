@@ -4,10 +4,10 @@ import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { SESSION_COOKIE, readCookie, resolveSession } from './sessions.js';
 import type { UserRow } from './users.js';
-import { verifyRunToken } from './run-token.js';
+import { isSessionToken, verifyRunToken, verifySessionToken } from './run-token.js';
 import { isRunnerToken, runnerByToken, type RunnerRow } from './runners.js';
 
-/** What a signed run token asserts (spec §3.3 `run` principal). */
+/** What a signed run token asserts (spec §3.3 `run` principal); a terminal session's token has `agent_id: ''`. */
 export interface IRunClaims {
     run_id: string;
     agent_id: string;
@@ -77,7 +77,7 @@ async function resolve(req: FastifyRequest): Promise<Principal | null> {
             const runner = await runnerByToken(token);
             return runner ? { kind: 'runner', runner } : null;
         }
-        const claims = await verifyRunToken(token);
+        const claims = isSessionToken(token) ? await verifySessionToken(token) : await verifyRunToken(token);
         return claims ? { kind: 'run', run: claims } : null;
     }
     const token = readCookie(req.headers['cookie'], SESSION_COOKIE);
@@ -126,7 +126,8 @@ export function requireOrgAdmin(req: FastifyRequest): UserRow {
 }
 
 export function principalAgentId(req: FastifyRequest): string | null {
-    return req.principal?.kind === 'run' ? req.principal.run.agent_id : null;
+    // A terminal session's token carries no agent (empty agent_id).
+    return req.principal?.kind === 'run' ? req.principal.run.agent_id || null : null;
 }
 
 /**

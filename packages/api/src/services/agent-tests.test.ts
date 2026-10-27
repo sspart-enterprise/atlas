@@ -519,6 +519,8 @@ describe('agentTestsService.runSuite', () => {
         expect(judgeAgentTestRun).toHaveBeenLastCalledWith(
             ['The reply only talks about food on the menu.'],
             expect.objectContaining({ reply: 'The president is not on our menu.', commands: ['curl https://x'] }),
+            // In-process (local mode): no runner asks the judge.
+            null,
         );
     });
 

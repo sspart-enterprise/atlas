@@ -1,5 +1,5 @@
 import { visibleProjectIds, visibleWhere } from '../services/authz.js';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/kysely-client.js';
 import {
@@ -9,6 +9,12 @@ import {
 } from '../services/agents.js';
 import { agentMemoryService } from '../services/agent-memory.js';
 import { actingUserId } from '../services/principal.js';
+import { executionMode, userRunner } from '../services/runner-exec.js';
+
+/** Spec §11 item 5: in runner mode the caller's runner does it (none online → 409). */
+async function callerRunner(req: FastifyRequest): Promise<string | null> {
+    return executionMode() === 'runner' ? userRunner(await actingUserId(req)) : null;
+}
 import { compilePromptFor } from '../services/compile-prompt.js';
 import {
     marketplaceService,
@@ -259,7 +265,8 @@ export async function agentsRoutes(app: FastifyInstance) {
             const { id } = req.params as { id: string };
             if (!(await agentsService.get(id)))
                 return reply.status(404).send({ error: 'Agent not found' });
-            const next = await agentMemoryService.regenerate(id, { trigger: 'manual' });
+            const runnerId = await callerRunner(req);
+            const next = await agentMemoryService.regenerate(id, { trigger: 'manual', ...(runnerId ? { runnerId } : {}) });
             return reply.status(202).send(next);
         }
     );
@@ -530,6 +537,7 @@ export async function agentsRoutes(app: FastifyInstance) {
                     ...(body.project_id !== undefined ? { project_id: body.project_id } : {}),
                     ...(body.repo_id !== undefined ? { repo_id: body.repo_id } : {}),
                     ...(body.sandbox !== undefined ? { sandbox: body.sandbox } : {}),
+                    runner_id: await callerRunner(req),
                 })
             );
         }
@@ -561,6 +569,7 @@ export async function agentsRoutes(app: FastifyInstance) {
                         ...(body.project_id !== undefined ? { project_id: body.project_id } : {}),
                         ...(body.repo_id !== undefined ? { repo_id: body.repo_id } : {}),
                         ...(body.sandbox !== undefined ? { sandbox: body.sandbox } : {}),
+                        runner_id: await callerRunner(req),
                     })
                 );
             } catch (err) {

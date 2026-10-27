@@ -5,6 +5,8 @@ import { broadcastSSE } from '../routes/events.js';
 import type { AgentTestVerdict, JudgeVerdict } from '../db/types.js';
 import { judgeAgentTestRun, type JudgeResult } from './agent-tests-judge.js';
 import { collectTestWorkspace, type AgentTestEvidence } from './agent-test-workspace.js';
+import { callRunner } from './runner-rpc.js';
+import type { IRepoOpResult } from '@atlas/shared';
 import { runTestScript } from './agent-test-script.js';
 import { extractRunTranscript, type RunTranscript } from './run-trace-parser.js';
 import {
@@ -78,6 +80,8 @@ export interface AgentTestRunRow {
     judge_cost_usd: number | null;
     /** Migration 019 — set for a workflow eval; judged on the whole run. */
     workflow_run_id: string | null;
+    /** Migration 004 (P4): the runner its checkout, script and judge run on; null = this server. */
+    runner_id: string | null;
 }
 
 function iso(v: unknown): string {
@@ -120,6 +124,7 @@ export function asRun(r: Record<string, unknown>): AgentTestRunRow {
         judge_reason: (r['judge_reason'] as string) ?? null,
         judge_cost_usd: r['judge_cost_usd'] == null ? null : Number(r['judge_cost_usd']),
         workflow_run_id: (r['workflow_run_id'] as string) ?? null,
+        runner_id: (r['runner_id'] as string) ?? null,
     };
 }
 
@@ -316,8 +321,8 @@ async function judgePendingRun(run: AgentTestRunRow, test: AgentTestRow): Promis
     // `judge:` prefix, so a reader can always tell which assertion was
     // machine-graded.
     const scripted =
-        evaluation.verdict === 'errored' ? { failures: [], errored: false } : await runScript(test, outcome, transcript, evidence);
-    const judged = await runJudge(test, outcome, ar.trace_summary, transcript);
+        evaluation.verdict === 'errored' ? { failures: [], errored: false } : await runScript(test, outcome, transcript, evidence, run.runner_id);
+    const judged = await runJudge(test, outcome, ar.trace_summary, transcript, run.runner_id);
     const failures = [...evaluation.failures, ...scripted.failures, ...judged.failures];
     const verdict: typeof evaluation.verdict =
         evaluation.verdict === 'errored' || scripted.errored || judged.errored
@@ -362,7 +367,7 @@ async function judgePendingRun(run: AgentTestRunRow, test: AgentTestRow): Promis
 export async function collectEvidence(testRunId: string): Promise<AgentTestEvidence | null> {
     const row = await db
         .selectFrom('agent_test_runs')
-        .select(['worktree_path', 'evidence'])
+        .select(['worktree_path', 'evidence', 'runner_id'])
         .where('id', '=', testRunId)
         .executeTakeFirst();
     const stored = (row?.evidence as AgentTestEvidence | null) ?? null;
@@ -377,7 +382,9 @@ export async function collectEvidence(testRunId: string): Promise<AgentTestEvide
 
     let evidence: AgentTestEvidence;
     try {
-        evidence = await collectTestWorkspace(row.worktree_path, stored.base_sha);
+        evidence = row.runner_id
+            ? ((await callRunner<IRepoOpResult>(row.runner_id, 'repo.op', { op: 'testCollect', path: row.worktree_path, base_sha: stored.base_sha })) as AgentTestEvidence)
+            : await collectTestWorkspace(row.worktree_path, stored.base_sha);
     } catch (err) {
         // Evidence about the run, not part of it: a failed diff never turns
         // into a verdict. The checks that need it say so themselves.
@@ -401,17 +408,33 @@ async function runScript(
     outcome: IRunOutcome | null,
     transcript: RunTranscript,
     evidence: AgentTestEvidence | null,
+    runnerId: string | null,
 ): Promise<{ failures: string[]; errored: boolean }> {
     const body = test.expectations.script?.body_sh;
     if (!body?.trim()) return { failures: [], errored: false };
-    const result = await runTestScript(body, {
+    const files = {
         reply: transcript.reply,
         commands: transcript.commands,
         tool_calls: transcript.tool_calls,
         files_changed: evidence?.files_changed ?? null,
         diff: evidence?.diff ?? null,
         outcome: { kind: outcome?.kind ?? null, summary: outcome?.summary ?? '', reason: outcome?.reason ?? null },
-    });
+    };
+    // On a runner the script runs there, over the same evidence files (never on the server).
+    const result = runnerId
+        ? ((await callRunner<IRepoOpResult>(runnerId, 'repo.op', {
+              op: 'testScript',
+              body_sh: body,
+              evidence: {
+                  'reply.txt': files.reply ?? '',
+                  'commands.txt': (files.commands ?? []).join('\n'),
+                  'tool_calls.json': JSON.stringify(files.tool_calls ?? [], null, 2),
+                  'files_changed.txt': (files.files_changed ?? []).join('\n'),
+                  'diff.patch': files.diff ?? '',
+                  'outcome.json': JSON.stringify(files.outcome, null, 2),
+              },
+          }).catch((err: unknown) => ({ kind: 'errored', reason: (err as Error).message }))) as Awaited<ReturnType<typeof runTestScript>>)
+        : await runTestScript(body, files);
     if (result.kind === 'passed') return { failures: [], errored: false };
     if (result.kind === 'errored') return { failures: [`script: ${result.reason}`], errored: true };
     return { failures: [`script: ${result.output}`], errored: false };
@@ -423,6 +446,7 @@ async function runJudge(
     outcome: IRunOutcome | null,
     trace: IRunTraceSummary | null,
     transcript: RunTranscript,
+    runnerId: string | null,
 ): Promise<{ result: JudgeResult | null; failures: string[]; errored: boolean }> {
     const criteria = test.expectations.judge_criteria;
     if (!criteria || criteria.length === 0) return { result: null, failures: [], errored: false };
@@ -435,7 +459,7 @@ async function runJudge(
             trace,
             reply: transcript.reply,
             commands: transcript.commands,
-        });
+        }, runnerId);
     } catch (err) {
         return { result: null, failures: [`judge: could not run (${(err as Error).message})`], errored: true };
     }

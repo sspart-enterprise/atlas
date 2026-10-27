@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { workflowsService } from '../services/workflows.js';
 import { startWorkflowRun } from '../services/workflow-engine.js';
 import { ApiError } from '../utils/errors.js';
-import { requireUser } from '../services/principal.js';
+import { actingUserId, requireUser } from '../services/principal.js';
+import { executionMode } from '../services/runner-exec.js';
+import { revealOnRunner } from '../services/runner-local.js';
 import { keepVisible, visibleProjectIds } from '../services/authz.js';
 import { projectsService, PrefixCollisionError } from '../services/projects.js';
 import { projectReposService } from '../services/project-repos.js';
@@ -132,6 +134,11 @@ export async function projectsRoutes(app: FastifyInstance) {
         const { id, repoId } = req.params as { id: string; repoId: string };
         const repo = await repoOr404(id, repoId, reply);
         if (!repo) return reply;
+        // Spec §7.4 `local.rpc reveal`: the clone that matters is on my runner, opened on its machine.
+        if (executionMode() === 'runner') {
+            const opened = await revealOnRunner(await actingUserId(req), repo.id);
+            return reply.send({ ok: true, ...opened });
+        }
         // `opened_in` names the app so the toast can say what really happened.
         const opener: { bin: string; opened_in: string } | null =
             process.platform === 'win32'

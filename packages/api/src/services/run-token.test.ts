@@ -3,7 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
 import { buildApp } from '../server.js';
-import { mintRunToken, verifyRunToken } from './run-token.js';
+import { mintRunToken, mintSessionToken, verifyRunToken, verifySessionToken } from './run-token.js';
+import { createTestUser } from '../../tests/_auth.js';
 
 let app: FastifyInstance;
 
@@ -82,5 +83,35 @@ describe('run tokens', () => {
             payload: {},
         });
         expect(res.statusCode).toBe(403);
+    });
+});
+
+describe('terminal session tokens (spec §7.6)', () => {
+    async function session(status: 'active' | 'paused'): Promise<string> {
+        const { user } = await createTestUser({ org_role: 'member' });
+        await testDb
+            .insertInto('cli_sessions')
+            .values({ id: 'sess-1', user_id: user.id, project_id: null, title: 't', status, cli: 'claude', model: 'm' })
+            .execute();
+        return user.id;
+    }
+
+    it('acts as the session user, with no agent, while the session is active', async () => {
+        const userId = await session('active');
+        const t = mintSessionToken({ session_id: 'sess-1', user_id: userId, project_id: null });
+        expect(t.startsWith('ats_')).toBe(true);
+        expect(await verifySessionToken(t)).toMatchObject({ run_id: 'sess-1', agent_id: '', user_id: userId, project_id: null });
+        // A run token's verifier does not accept it, and the API takes it as that user.
+        expect(await verifyRunToken(t)).toBeNull();
+        const me = await app.inject({ method: 'GET', url: '/api/reminders', headers: { authorization: `Bearer ${t}` } });
+        expect(me.statusCode).toBe(200);
+    });
+
+    it('stops working once the session is not active, or for another user', async () => {
+        const userId = await session('paused');
+        expect(await verifySessionToken(mintSessionToken({ session_id: 'sess-1', user_id: userId, project_id: null }))).toBeNull();
+        await testDb.updateTable('cli_sessions').set({ status: 'active' }).execute();
+        expect(await verifySessionToken(mintSessionToken({ session_id: 'sess-1', user_id: 'someone-else', project_id: null }))).toBeNull();
+        expect(await verifySessionToken(mintSessionToken({ session_id: 'sess-1', user_id: userId, project_id: null }, -1))).toBeNull();
     });
 });

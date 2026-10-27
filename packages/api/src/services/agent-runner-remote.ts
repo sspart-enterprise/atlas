@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import type { IAgent, IAgentRunPayload, IAgentRunResult, IssueType } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
@@ -43,7 +43,45 @@ export interface IRemoteRunInput {
     projectId: string | null;
     effectiveProjectId: string | null;
     triggeredByUserId: string | null;
-    workflowRun: { id: string; nodeId: string; branch: string | null; skipSetup: boolean; retryOf?: string };
+    /** A workflow step; null for an ad-hoc Run-now or an agent test (spec §11 item 5). */
+    workflowRun: { id: string; nodeId: string; branch: string | null; skipSetup: boolean; retryOf?: string } | null;
+    /** `POST /api/run` inserted the row already (status queued, no prompt). */
+    existingRunId?: string | undefined;
+    /** A folder on the runner to work in (an agent test's checkout there). */
+    cwd?: string | null | undefined;
+}
+
+export interface IStagedBundle {
+    bundle: Record<string, string>;
+    homeFiles: Record<string, string>;
+    constitutionMd: string;
+    /** `.atlas/current-task.md` was written (an item or a user prompt). */
+    currentTask: boolean;
+}
+
+/**
+ * Run the shared stager into a temp folder and ship what it wrote as a file
+ * bundle (P3 ruling: the server stages, the runner writes). `extra` adds to
+ * the folder before it is read.
+ */
+export async function stageBundle(
+    opts: Omit<Parameters<typeof stageCliWorktree>[0], 'worktreePath'>,
+    extra?: (stageDir: string) => Promise<void>,
+): Promise<IStagedBundle> {
+    const stageDir = mkdtempSync(join(tmpdir(), 'atlas-stage-'));
+    try {
+        const staged = await stageCliWorktree({ ...opts, worktreePath: stageDir });
+        const homeFiles: Record<string, string> = {};
+        if (staged.copilotUserAgentPath) {
+            // Staged into the server's home by the shared stager; it belongs in the runner user's home.
+            homeFiles[relative(homedir(), staged.copilotUserAgentPath).split(sep).join('/')] = readFileSync(staged.copilotUserAgentPath, 'utf8');
+            rmSync(staged.copilotUserAgentPath, { force: true });
+        }
+        if (extra) await extra(stageDir);
+        return { bundle: readTree(stageDir), homeFiles, constitutionMd: staged.constitutionMarkdown, currentTask: !!staged.currentTaskPath };
+    } finally {
+        rmSync(stageDir, { recursive: true, force: true });
+    }
 }
 
 /**
@@ -56,30 +94,22 @@ export interface IRemoteRunInput {
  */
 export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<string> {
     const { agent, runnerId, issueType, issueId, effectiveProjectId, workflowRun } = input;
-    const runId = randomUUID();
-    const wr = await db.selectFrom('workflow_runs').select(['id', 'runner_id', 'project_id', 'item_id', 'branch']).where('id', '=', workflowRun.id).executeTakeFirstOrThrow();
-    const { ref, repos } = await checkoutRef(wr);
-    const checkout = wr.branch && ref.repos.length > 0 ? ref : null;
+    const runId = input.existingRunId ?? randomUUID();
+    const wr = workflowRun
+        ? await db.selectFrom('workflow_runs').select(['id', 'runner_id', 'project_id', 'item_id', 'branch']).where('id', '=', workflowRun.id).executeTakeFirstOrThrow()
+        : null;
+    const { ref, repos } = wr ? await checkoutRef(wr) : { ref: null, repos: [] };
+    const checkout = wr?.branch && ref && ref.repos.length > 0 ? ref : null;
 
-    const stageDir = mkdtempSync(join(tmpdir(), `atlas-stage-${runId.slice(0, 8)}-`));
-    let bundle: Record<string, string>;
-    const homeFiles: Record<string, string> = {};
-    let constitutionMd: string;
-    try {
-        const staged = await stageCliWorktree({
-            worktreePath: stageDir,
+    const { bundle, homeFiles, constitutionMd } = await stageBundle(
+        {
             projectId: effectiveProjectId,
             ...(issueType && issueId ? { item: { type: issueType, id: issueId } } : {}),
             ...(agent.cli === 'copilot' ? { activeRunCopilotAgent: { runId, agentId: agent.id } } : {}),
             includeOutcome: { agentId: agent.id },
-        });
-        constitutionMd = staged.constitutionMarkdown;
-        if (staged.copilotUserAgentPath) {
-            // Staged into the server's home by the shared stager; it belongs in the runner user's home.
-            homeFiles[relative(homedir(), staged.copilotUserAgentPath).split('\\').join('/')] = readFileSync(staged.copilotUserAgentPath, 'utf8');
-            rmSync(staged.copilotUserAgentPath, { force: true });
-        }
-        if (checkout && repos.length > 1) {
+        },
+        async (stageDir) => {
+            if (!checkout || repos.length <= 1) return;
             for (const repo of repos) {
                 await stageCliWorktree({
                     worktreePath: join(stageDir, repo.name),
@@ -87,45 +117,48 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
                     ...(issueType && issueId ? { item: { type: issueType, id: issueId } } : {}),
                 });
             }
-            const md = repositoriesMarkdown(repos.map((repo) => ({ repo, path: join(stageDir, repo.name) })), wr.branch);
-            const { appendFileSync } = await import('node:fs');
+            const md = repositoriesMarkdown(repos.map((repo) => ({ repo, path: join(stageDir, repo.name) })), wr?.branch ?? null);
             appendFileSync(join(stageDir, '.atlas', 'current-task.md'), md);
-        }
-        bundle = readTree(stageDir);
-    } finally {
-        rmSync(stageDir, { recursive: true, force: true });
-    }
+        },
+    );
 
     const workBody = await buildPrompt({ agent, issueType, issueId, projectId: input.projectId, constitutionMd, omitConstitution: true });
     const preamble = `${assemblePreamble(agent.id)}\n\n`;
-    const workMd = wr.branch
+    const workMd = wr?.branch
         ? `${preamble}${buildWorktreePreamble({ branch: wr.branch, path: '(the runner checkout)', freshlyCreated: false })}\n${workBody}`
         : `${preamble}${workBody}`;
     const fullPrompt = constitutionMd.trim() ? `${constitutionMd.trim()}\n\n---\n\n${workMd}` : workMd;
 
-    await db
-        .insertInto('agent_runs')
-        .values({
-            id: runId,
-            agent_id: agent.id,
-            item_id: issueId,
-            project_id: input.projectId,
-            status: 'queued',
-            prompt_snapshot: fullPrompt,
-            started_at: new Date().toISOString(),
-            parent_run_id: workflowRun.retryOf ?? null,
-            triggered_by_user_id: input.triggeredByUserId,
-            runner_id: runnerId,
-            cli: agent.cli,
-            model: agent.model,
-            effort: agent.effort,
-            prompt_version: agent.prompt_version,
-            workflow_run_id: workflowRun.id,
-            node_id: workflowRun.nodeId,
-        })
-        .execute();
+    const runConfig = {
+        runner_id: runnerId,
+        cli: agent.cli,
+        model: agent.model,
+        effort: agent.effort,
+        prompt_version: agent.prompt_version,
+        workflow_run_id: workflowRun?.id ?? null,
+        node_id: workflowRun?.nodeId ?? null,
+    };
+    if (input.existingRunId) {
+        await db.updateTable('agent_runs').set({ prompt_snapshot: fullPrompt, ...runConfig }).where('id', '=', runId).execute();
+    } else {
+        await db
+            .insertInto('agent_runs')
+            .values({
+                id: runId,
+                agent_id: agent.id,
+                item_id: issueId,
+                project_id: input.projectId,
+                status: 'queued',
+                prompt_snapshot: fullPrompt,
+                started_at: new Date().toISOString(),
+                parent_run_id: workflowRun?.retryOf ?? null,
+                triggered_by_user_id: input.triggeredByUserId,
+                ...runConfig,
+            })
+            .execute();
+    }
     const item = { ...(issueType ? { issueType } : {}), ...(issueId ? { issueId } : {}) };
-    broadcastSSE({ type: 'run_queued', agentId: agent.id, runId, ...item }, projectScope(effectiveProjectId));
+    if (!input.existingRunId) broadcastSSE({ type: 'run_queued', agentId: agent.id, runId, ...item }, projectScope(effectiveProjectId));
     broadcastSSE({ type: 'agent_status', agentId: agent.id, runId, ...item, status: 'queued' }, projectScope(effectiveProjectId));
 
     setTimeout(() => {
@@ -142,7 +175,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
 
         const windows = runnerInfo(runnerId)?.os === 'win32';
         const setup: IAgentRunPayload['setup'] = [];
-        if (checkout && effectiveProjectId && !workflowRun.skipSetup) {
+        if (checkout && effectiveProjectId && workflowRun && !workflowRun.skipSetup) {
             for (const repo of repos) {
                 const s = await setupScriptFor(effectiveProjectId, repo.id, windows);
                 if (!s.ok) return failSetup({ kind: s.kind, output: s.output });
@@ -161,6 +194,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
             redact: await secretValues(effectiveProjectId),
             run_token: mintRunToken({ run_id: runId, agent_id: agent.id, user_id: input.triggeredByUserId, project_id: effectiveProjectId }, RUN_TOKEN_TTL_MS),
             checklist_ids: checklist.map((c) => Number(c.id)),
+            cwd: input.cwd ?? null,
         };
 
         let output = '';
@@ -171,7 +205,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
         }, 10_000);
         try {
             const result = await callRunner<IAgentRunResult>(runnerId, 'agent.run', payload, {
-                workflowRunId: workflowRun.id,
+                workflowRunId: workflowRun?.id ?? null,
                 agentRunId: runId,
                 onEvent: (_stream, lines) => {
                     for (const line of lines) {
