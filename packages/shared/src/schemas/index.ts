@@ -430,7 +430,7 @@ export const UpdatePreferencesSchema = z
         quiet_hours_to: z.string().regex(HH_MM).nullable(),
         quiet_hours_enabled: z.boolean(),
         timezone: z.string().min(1).nullable(),
-        terminal_idle_notify_seconds: z.number().int().min(30).max(86_400),
+        terminal_idle_notify_seconds: z.number().int().min(60).max(3600),
     })
     .partial()
     .strict();

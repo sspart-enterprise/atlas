@@ -8,7 +8,7 @@ import { projectReposService } from '../services/project-repos.js';
 import { projectHealth } from '../services/agent-scorecard.js';
 import { GenerateAiScaffoldSchema, IssueKeyPrefixSchema } from '@atlas/shared';
 import type { IProjectRepo } from '@atlas/shared';
-import { settingsService } from '../services/settings.js';
+import { getOrgSettings } from '../services/org-settings.js';
 import { startClone, injectToken } from '../services/clone-runner.js';
 import { startDelete } from '../services/delete-runner.js';
 import { startReclone } from '../services/reclone-runner.js';
@@ -335,9 +335,9 @@ export async function projectsRoutes(app: FastifyInstance) {
             await credentialsService.markUsed(body.credential_id);
             return reply.status(201).send(repo);
         }
-        const settings = await settingsService.get();
+        const settings = await getOrgSettings();
         if (!settings.workspace_path) {
-            return reply.status(400).send({ error: 'Workspace path is not set. Finish onboarding first.' });
+            return reply.status(400).send({ error: 'Workspace path is not set. An org admin sets it in Settings → Profile.' });
         }
         const project = await projectsService.get(id);
         /* v8 ignore next -- assertNameFree already 404s a missing project */
@@ -462,7 +462,10 @@ export async function projectsRoutes(app: FastifyInstance) {
                 const templateName = workflowsService.listTemplates().find((t) => t.id === 'ai-readiness')?.name;
                 const existing = (await workflowsService.list(id)).find((w) => w.name === templateName);
                 const workflow = existing ?? (await workflowsService.createFromTemplate('ai-readiness', id));
-                const runId = await startWorkflowRun(workflow.id, null, undefined, { repoIds: [repo.id] });
+                const runId = await startWorkflowRun(workflow.id, null, undefined, {
+                    repoIds: [repo.id],
+                    startedByUserId: req.principal?.kind === 'user' ? req.principal.user.id : null,
+                });
                 return reply.status(202).send({ run_id: runId, workflow_id: workflow.id });
             } catch (err) {
                 return reply.status(500).send({

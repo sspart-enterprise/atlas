@@ -26,7 +26,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1
 `scripts/bootstrap.ps1` installs (or upgrades) Git, Node.js LTS, pnpm, Docker
 Desktop, GitHub CLI, GitHub Copilot CLI extension, and Claude Code CLI via
 `winget`; enables WSL2 + Windows long paths; copies `.env` / `.env.prod` from
-their examples; generates a random `ATLAS_MCP_TOKEN`; runs `pnpm install`;
+their examples; generates a random `ATLAS_MASTER_KEY`; runs `pnpm install`;
 brings Postgres up and applies migrations; registers `atlas` as an MCP server
 with Claude Code CLI and GitHub Copilot CLI; and finishes by running
 `pnpm doctor`. It is idempotent — re-running on a configured machine walks
@@ -71,7 +71,7 @@ to the `docker` group), and optionally GitHub CLI, the GitHub Copilot CLI
 extension and Claude Code CLI (`npm install -g @anthropic-ai/claude-code`). On
 macOS without Homebrew it offers to install Homebrew first. Then it copies
 `.env` / `.env.prod` from their examples, generates a random
-`ATLAS_MCP_TOKEN`, runs `pnpm install`, brings Postgres up and migrates it,
+`ATLAS_MASTER_KEY`, runs `pnpm install`, brings Postgres up and migrates it,
 registers `atlas` with Claude Code CLI (the same `claude mcp add-json` call as
 the Windows script) and Copilot CLI, and finishes with `pnpm doctor`.
 
@@ -300,31 +300,13 @@ wizard.
 
 ## Multi-device access (LAN)
 
-By default, Atlas only trusts browser requests from `localhost:4000` and
-`127.0.0.1:4000` (dev) — `localhost:5000` / `127.0.0.1:5000` on prod. Open the
-UI from a second device on the same Wi-Fi and you can READ data (the page
-renders, SSE arrives) but every WRITE silently fails — the API blocks the
-cross-origin POST/PATCH.
-
-To enable LAN access, set this in `.env`:
-
-```bash
-ATLAS_LAN_ACCESS=true
-```
-
-Then restart the API. On boot you'll see something like:
-
-```
-[security] ATLAS_LAN_ACCESS=true — trusting LAN origins for CORS + MCP-token gate: http://192.168.1.50:4000, http://10.0.0.5:4000
-```
-
-Both ends of the trust contract are updated: the CORS allowlist accepts the
-LAN origin, and the MCP-token gate treats it as a trusted browser origin (so
-the React app doesn't need to start sending tokens).
-
-Leave `ATLAS_LAN_ACCESS` unset (or `false`) to keep Atlas locked to
-localhost — the safer default if you don't want your dev API reachable from
-any other device on the network.
+Atlas Enterprise signs every request in (session cookie) and accepts browser
+writes only from one origin: `ATLAS_PUBLIC_URL` (dev default
+`http://localhost:4000`). To use it from another device, set
+`ATLAS_PUBLIC_URL` to the address that device opens (for example
+`http://atlas.local:4000`), bind the API beyond loopback with
+`ATLAS_BIND_HOST=0.0.0.0` if you serve it directly, and sign in. For anything
+beyond a home network, put it behind TLS (see the Dockerfile and spec §10).
 
 ---
 
@@ -342,11 +324,12 @@ starts first owns port 4500 and serves MCP. The other instance catches
 its own `/api/*` traffic without MCP. To hand MCP over, stop the owning
 instance and start the other — the client config never changes.
 
-The listener binds loopback only. `ATLAS_LAN_ACCESS` does not expose MCP to
-the LAN under any setting. The `ATLAS_MCP_TOKEN` from `.env` / `.env.prod`
-is still required, but it's used internally by the MCP shim when it calls
-back into the API — it's never something the client sends. Clients connect
-anonymously to loopback.
+The listener binds loopback only. Every API call it makes needs a principal:
+agent runs Atlas starts pass their own short-lived run token in the
+`--mcp-config` they are given, and the listener forwards it. A client using
+the global `~/.claude.json` entry (an interactive terminal) has no token yet,
+so its Atlas tool calls get 401 until terminals get session-scoped tokens
+(Enterprise phase P4).
 
 **Prerequisite:** the API must be running (`pnpm dev` or `pnpm prod`). If you
 hit `ATLAS_HOST_MCP=false` in your env, the listener is disabled on that
@@ -566,9 +549,8 @@ common is host port 5500 already in use. Stop whatever else is bound there
 (`netstat -ano | findstr :5500` on Windows, `lsof -iTCP:5500 -sTCP:LISTEN` on
 Mac/Linux) or change the host port in `docker-compose.yml`.
 
-**Can't write from a second device on the LAN** — set
-`ATLAS_LAN_ACCESS=true` in `.env` and restart the API. See "Multi-device
-access" above.
+**Writes fail with 403 "Cross-origin request rejected"** — the page's origin
+is not `ATLAS_PUBLIC_URL`. See "Multi-device access" above.
 
 **`PowerShell` no longer used.** Every API script (db, clone, auto-fetch)
 runs in Node and spawns `git` / `docker` directly. Atlas's runtime has no

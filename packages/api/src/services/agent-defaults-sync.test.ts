@@ -129,7 +129,7 @@ describe('syncAgentDefaults — catalog-driven reconciliation', () => {
         expect(updated?.prompt_md).toBe(OWNER_EDIT);
     });
 
-    it('snapshots the patched body into agent_prompt_versions with the catalog edited_by tag', async () => {
+    it('snapshots the patched body into agent_prompt_versions as a system write (no editing user)', async () => {
         const CATALOG = '# fresh catalog body';
         await insertCatalogEntry('agent-po-reviewer', CATALOG);
         await insertInstalledAgent('agent-po-reviewer', {
@@ -141,14 +141,14 @@ describe('syncAgentDefaults — catalog-driven reconciliation', () => {
 
         const row = await testDb
             .selectFrom('agent_prompt_versions')
-            .select(['body_md', 'version', 'edited_by'])
+            .select(['body_md', 'version', 'edited_by_user_id'])
             .where('agent_id', '=', 'agent-po-reviewer')
             .where('version', '=', 1)
             .executeTakeFirst();
 
         expect(row).toBeDefined();
         expect(row?.body_md).toBe(CATALOG);
-        expect(row?.edited_by).toBe('Owner (catalog sync)');
+        expect(row?.edited_by_user_id).toBeNull();
     });
 
     it('skips catalog entries whose prompt_md is empty (early-continue guard)', async () => {

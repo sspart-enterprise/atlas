@@ -270,7 +270,7 @@ function spawnClaudeForMemory(agent: IAgent, prompt: string, cwd: string): Promi
 /* v8 ignore start */
 async function realCliBody(agent: IAgent, recent: IAgentRun[]): Promise<string> {
     const settingsRow = await db
-        .selectFrom('settings')
+        .selectFrom('org_settings')
         .select(['workspace_path'])
         .where('id', '=', 1)
         .executeTakeFirst();

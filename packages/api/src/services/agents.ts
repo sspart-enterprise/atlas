@@ -236,7 +236,7 @@ async function replaceChecklists(
 }
 
 const AGENT_SUMMARY_COLUMNS = [
-    'id', 'team_managed', 'name', 'category', 'cli', 'model', 'effort', 'framework', 'prompt_version', 'status',
+    'id', 'name', 'category', 'cli', 'model', 'effort', 'framework', 'prompt_version', 'status',
     'accent_color', 'sort_order', 'description', 'designation', 'role_id', 'glyph', 'memory_cadence', 'kind_slug',
     'settings_json', 'marketplace_source_id', 'marketplace_pulled_version', 'marketplace_upgradable_hash',
     'created_at', 'updated_at',
@@ -259,7 +259,7 @@ export const agentsService = {
         return row as unknown as IAgent | undefined;
     },
 
-    async create(data: IAgentCreateInput): Promise<IAgent> {
+    async create(data: IAgentCreateInput, editedByUserId: string | null = null): Promise<IAgent> {
         // Workstream #4 — block create when (cli, model) isn't in the
         // registry. Belt-and-suspenders alongside the composite FK
         // (migration 061): the FK gives correctness, this gives a clean
@@ -304,7 +304,7 @@ export const agentsService = {
                     agent_id: id,
                     version: (inserted as unknown as IAgent).prompt_version,
                     body_md: (inserted as unknown as IAgent).prompt_md,
-                    edited_by: 'Owner',
+                    edited_by_user_id: editedByUserId,
                 })
                 .execute();
 
@@ -326,7 +326,7 @@ export const agentsService = {
         return created;
     },
 
-    async update(id: string, data: IAgentUpdateInput): Promise<IAgent> {
+    async update(id: string, data: IAgentUpdateInput, editedByUserId: string | null = null): Promise<IAgent> {
         // Workstream #4 — re-check the (cli, model) pair when either
         // changes. We need both sides to validate; if only one is in the
         // patch body, fetch the other from the existing row.
@@ -367,7 +367,7 @@ export const agentsService = {
                         agent_id: id,
                         version: row.prompt_version,
                         body_md: row.prompt_md,
-                        edited_by: 'Owner',
+                        edited_by_user_id: editedByUserId,
                     })
                     .execute();
             } else if (Object.keys(scalars).length > 0) {
@@ -399,16 +399,20 @@ export const agentsService = {
     },
 
     async listPromptVersions(agentId: string): Promise<IAgentPromptVersion[]> {
+        // `edited_by` is the editor's display name; system writes (install,
+        // upgrade, import, catalog sync) have no user and read as Atlas.
         const rows = await db
-            .selectFrom('agent_prompt_versions')
-            .selectAll()
-            .where('agent_id', '=', agentId)
-            .orderBy('version', 'desc')
+            .selectFrom('agent_prompt_versions as v')
+            .leftJoin('users as u', 'u.id', 'v.edited_by_user_id')
+            .select(['v.id', 'v.agent_id', 'v.version', 'v.body_md', 'v.reverted_from', 'v.created_at'])
+            .select(sql<string>`coalesce(u.display_name, 'Atlas')`.as('edited_by'))
+            .where('v.agent_id', '=', agentId)
+            .orderBy('v.version', 'desc')
             .execute();
         return rows as unknown as IAgentPromptVersion[];
     },
 
-    async revertPrompt(agentId: string, sourceVersion: number): Promise<IAgent> {
+    async revertPrompt(agentId: string, sourceVersion: number, editedByUserId: string | null = null): Promise<IAgent> {
         const agent = await this.get(agentId);
         if (!agent) throw new Error('Agent not found');
         const source = await db
@@ -432,7 +436,7 @@ export const agentsService = {
                     agent_id: agentId,
                     version: nextVersion,
                     body_md: source.body_md,
-                    edited_by: 'Owner',
+                    edited_by_user_id: editedByUserId,
                     reverted_from: sourceVersion,
                 })
                 .execute();

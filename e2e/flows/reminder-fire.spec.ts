@@ -2,8 +2,8 @@ import { test, expect } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
 
 // Reminder flow: POST /api/reminders (cron schedule) → assert list → cancel
-// → assert moves to history. Auth note: ATLAS_MCP_TOKEN defaults to '' in
-// dev (open gate); Playwright request fixture sends no token, which is fine.
+// → assert moves to history. Auth: the request fixture carries the suite's
+// signed-in admin session (playwright.config `use.storageState`).
 
 const API = 'http://127.0.0.1:6001';
 

@@ -322,12 +322,32 @@ export const notificationsService = {
      * wins, the row is never sent twice, and a process that dies before
      * reaching it leaves a claim the stuck-send sweep can see.
      */
-    async claimDeferred(now: Date = new Date()): Promise<ClaimedRow[]> {
+    /** Rows held for quiet hours, oldest first (not claimed). */
+    async listDeferred(): Promise<Array<{ id: number; held_at: string; external_event_key: string | null }>> {
         const rows = await db
+            .selectFrom('notifications')
+            .select(['id', 'external_deferred_at', 'external_event_key'])
+            .where('external_deferred_at', 'is not', null)
+            .where('external_status', '=', 'pending')
+            .orderBy('created_at')
+            .orderBy('id')
+            .execute();
+        return rows.map((r) => ({
+            id: Number(r.id),
+            held_at: new Date(r.external_deferred_at as string).toISOString(),
+            external_event_key: r.external_event_key,
+        }));
+    },
+
+    async claimDeferred(now: Date = new Date(), ids?: number[]): Promise<ClaimedRow[]> {
+        if (ids?.length === 0) return [];
+        let q = db
             .updateTable('notifications')
             .set({ external_deferred_at: null, external_claimed_at: now.toISOString() })
             .where('external_deferred_at', 'is not', null)
-            .where('external_status', '=', 'pending')
+            .where('external_status', '=', 'pending');
+        if (ids) q = q.where('id', 'in', ids);
+        const rows = await q
             .returning(['id', 'message', 'created_at', 'external_event_key'])
             .execute();
         return rows

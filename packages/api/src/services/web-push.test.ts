@@ -34,15 +34,27 @@ const SUB_B = {
     auth: 'auth-b',
 };
 
+// Every subscription belongs to a user, whose prefs gate its pushes.
+const PUSH_USER = 'push-user';
+
 async function insertSub(s: { endpoint: string; p256dh: string; auth: string }) {
     await testDb
+        .insertInto('users')
+        .values({ id: PUSH_USER, email: 'push@example.com', display_name: 'Push', org_role: 'member' })
+        .onConflict((oc) => oc.column('id').doNothing())
+        .execute();
+    await testDb
         .insertInto('push_subscriptions')
-        .values({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth, user_agent: null })
+        .values({ user_id: PUSH_USER, endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth, user_agent: null })
         .execute();
 }
 
 beforeEach(async () => {
     await truncateAll();
+    await testDb
+        .insertInto('users')
+        .values({ id: PUSH_USER, email: 'push@example.com', display_name: 'Push', org_role: 'member' })
+        .execute();
     sendNotification.mockReset();
     sendNotification.mockResolvedValue({ statusCode: 201 });
 });
@@ -179,12 +191,12 @@ describe('getVapidPublicKey', () => {
     });
 
     it('generates + persists fresh VAPID keys when DB row has none (covers lines 40-47)', async () => {
-        // Clear the VAPID keys from settings so loadOrGenerateVapid takes the
+        // Clear the VAPID keys from org_settings so loadOrGenerateVapid takes the
         // key-generation path (lines 40-47).
         _resetVapidCacheForTest();
         await testDb
-            .updateTable('settings')
-            .set({ vapid_public_key: null, vapid_private_key: null })
+            .updateTable('org_settings')
+            .set({ vapid_public_key: null, vapid_private_key_enc: null })
             .where('id', '=', 1)
             .execute();
         const key = await getVapidPublicKey();
@@ -709,9 +721,9 @@ describe('partial delivery failures', () => {
 describe('web push follows the outward rules (toggles + quiet hours)', () => {
     async function quietHours() {
         await testDb
-            .updateTable('settings')
-            .set({ quiet_hours_enabled: 1, quiet_hours_from: '22:00', quiet_hours_to: '08:00', quiet_hours_timezone: 'UTC' })
-            .where('id', '=', 1)
+            .updateTable('users')
+            .set({ quiet_hours_enabled: 1, quiet_hours_from: '22:00', quiet_hours_to: '08:00', timezone: 'UTC' })
+            .where('id', '=', PUSH_USER)
             .execute();
     }
     async function silentCreate(event_key: string | null) {
@@ -725,9 +737,9 @@ describe('web push follows the outward rules (toggles + quiet hours)', () => {
 
     it('a toggled-off event is not pushed', async () => {
         await testDb
-            .updateTable('settings')
-            .set({ external_notification_event_toggles: JSON.stringify({ 'ci.failed': false }) })
-            .where('id', '=', 1)
+            .updateTable('users')
+            .set({ notify_event_toggles: JSON.stringify({ 'ci.failed': false }) })
+            .where('id', '=', PUSH_USER)
             .execute();
         const n = await silentCreate('ci.failed');
         await sendWebPushForNotification(n.id, 'ci.failed');
@@ -763,9 +775,9 @@ describe('web push follows the outward rules (toggles + quiet hours)', () => {
         const n = await silentCreate('ci.failed');
         await sendWebPushForNotification(n.id, 'ci.failed', new Date('2026-10-16T23:30:00Z'));
         await testDb
-            .updateTable('settings')
-            .set({ external_notification_event_toggles: JSON.stringify({ 'ci.failed': false }) })
-            .where('id', '=', 1)
+            .updateTable('users')
+            .set({ notify_event_toggles: JSON.stringify({ 'ci.failed': false }) })
+            .where('id', '=', PUSH_USER)
             .execute();
         await flushDeferredPush(new Date('2026-10-17T09:00:00Z'));
         expect(sendNotification).not.toHaveBeenCalled();

@@ -2,7 +2,7 @@
 # scripts/bootstrap.sh - one-command macOS / Linux installer for the Atlas repo.
 #
 # The bash sibling of scripts/bootstrap.ps1. Same steps, same order, same
-# end state: tools installed, .env + .env.prod created, ATLAS_MCP_TOKEN
+# end state: tools installed, .env + .env.prod created, ATLAS_MASTER_KEY
 # generated, pnpm install, Postgres up + migrated, `atlas` registered with
 # Claude Code CLI (and Copilot CLI), then `pnpm doctor`.
 #
@@ -61,7 +61,7 @@ Usage: bash scripts/bootstrap.sh [options]
 One-command install for Atlas on macOS and Linux. Installs Git, Node >= 20,
 pnpm >= 9, Docker (+ compose), and optionally gh, the GitHub Copilot CLI
 extension and Claude Code CLI; creates .env / .env.prod; generates
-ATLAS_MCP_TOKEN; runs pnpm install; starts and migrates Postgres; registers
+ATLAS_MASTER_KEY; runs pnpm install; starts and migrates Postgres; registers
 the atlas MCP server; finishes with pnpm doctor.
 
 Options:
@@ -426,48 +426,48 @@ ensure_env_files() {
     done
 }
 
-# 48 random bytes, base64url without padding - the same shape bootstrap.ps1
-# and the API's own boot-time generator produce.
-new_token() {
+# 32 random bytes, standard base64 - the shape the API requires for
+# ATLAS_MASTER_KEY (the same as bootstrap.ps1 produces).
+new_master_key() {
     if have openssl; then
-        openssl rand -base64 48
+        openssl rand -base64 32
     else
-        head -c 48 /dev/urandom | base64
-    fi | tr -d '\n=' | tr '+/' '-_'
+        head -c 32 /dev/urandom | base64
+    fi | tr -d '\n'
 }
 
-ensure_mcp_token() {
-    step 'ATLAS_MCP_TOKEN'
+ensure_master_key() {
+    step 'ATLAS_MASTER_KEY'
     local target file
     for target in .env .env.prod; do
         file="$target"
         if [ ! -f "$file" ]; then
             # Only reachable in --dry-run, where step 9 printed the copy.
-            [ "$DRY_RUN" -eq 1 ] && printf '[dry-run] generate ATLAS_MCP_TOKEN into %s\n' "$target"
+            [ "$DRY_RUN" -eq 1 ] && printf '[dry-run] generate ATLAS_MASTER_KEY into %s\n' "$target"
             continue
         fi
-        if grep -Eq '^ATLAS_MCP_TOKEN=[^[:space:]]+' "$file"; then
-            keep "$target already has ATLAS_MCP_TOKEN"
+        if grep -Eq '^ATLAS_MASTER_KEY=[^[:space:]]+' "$file"; then
+            keep "$target already has ATLAS_MASTER_KEY"
             continue
         fi
-        ask_yn "ATLAS_MCP_TOKEN is empty in $target. Generate a random token?" Y ||
+        ask_yn "ATLAS_MASTER_KEY is empty in $target. Generate a random key? (the API will not start without one)" Y ||
             { info "skipped for $target"; continue; }
         if [ "$DRY_RUN" -eq 1 ]; then
-            printf '[dry-run] generate ATLAS_MCP_TOKEN into %s\n' "$target"
+            printf '[dry-run] generate ATLAS_MASTER_KEY into %s\n' "$target"
             continue
         fi
         local token tmp
-        token="$(new_token)"
+        token="$(new_master_key)"
         tmp="$(mktemp "$file.XXXXXX")"
         # Replace the (empty) line in place, or append one; keep the mode.
         awk -v t="$token" '
-            /^ATLAS_MCP_TOKEN=/ { print "ATLAS_MCP_TOKEN=" t; done = 1; next }
+            /^ATLAS_MASTER_KEY=/ { print "ATLAS_MASTER_KEY=" t; done = 1; next }
             { print }
-            END { if (!done) print "ATLAS_MCP_TOKEN=" t }
+            END { if (!done) print "ATLAS_MASTER_KEY=" t }
         ' "$file" >"$tmp"
         chmod 600 "$tmp"
         mv "$tmp" "$file"
-        info "Generated ATLAS_MCP_TOKEN in $target."
+        info "Generated ATLAS_MASTER_KEY in $target."
     done
 }
 
@@ -559,7 +559,7 @@ ensure_gh
 ensure_copilot
 ensure_claude
 ensure_env_files
-ensure_mcp_token
+ensure_master_key
 ensure_pnpm_install
 ensure_database
 ensure_mcp_clients

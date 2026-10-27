@@ -706,20 +706,19 @@ function Ensure-EnvFile {
     Write-Info "Created $targetName from $exampleName."
 }
 
-function New-McpTokenValue {
+function New-MasterKeyValue {
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     try {
-        $buffer = New-Object byte[] 48
+        # 32 bytes, standard base64: the shape the API requires.
+        $buffer = New-Object byte[] 32
         $rng.GetBytes($buffer)
-        # Base64url (no padding)
-        $b64 = [Convert]::ToBase64String($buffer)
-        return ($b64.TrimEnd('=') -replace '\+', '-' -replace '/', '_')
+        return [Convert]::ToBase64String($buffer)
     } finally {
         $rng.Dispose()
     }
 }
 
-function Ensure-McpToken {
+function Ensure-MasterKey {
     param(
         [Parameter(Mandatory)][ValidateSet('dev', 'prod')][string]$Mode
     )
@@ -727,30 +726,32 @@ function Ensure-McpToken {
     $targetName = if ($Mode -eq 'prod') { '.env.prod' } else { '.env' }
     $targetPath = Join-Path $repoRoot $targetName
     if (-not (Test-Path $targetPath)) {
-        Write-Mute "$targetName not found; skipping ATLAS_MCP_TOKEN."
+        Write-Mute "$targetName not found; skipping ATLAS_MASTER_KEY."
         return
     }
 
     $content = Get-Content -Path $targetPath -Raw
-    if ($content -match '(?m)^ATLAS_MCP_TOKEN=\S+') {
-        Write-Mute "$targetName already has a non-empty ATLAS_MCP_TOKEN; leaving it."
+    if ($content -match '(?m)^ATLAS_MASTER_KEY=\S+') {
+        Write-Mute "$targetName already has a non-empty ATLAS_MASTER_KEY; leaving it."
         return
     }
 
-    $generate = Read-YesNo -Prompt "ATLAS_MCP_TOKEN is empty in $targetName. Generate a 48-byte random token now? (Y/N)" -Default 'Y'
+    $generate = Read-YesNo -Prompt "ATLAS_MASTER_KEY is empty in $targetName. Generate a random key now? The API will not start without one. (Y/N)" -Default 'Y'
     if (-not $generate) {
-        Write-Mute "Skipped ATLAS_MCP_TOKEN generation for $targetName."
+        Write-Mute "Skipped ATLAS_MASTER_KEY generation for $targetName."
         return
     }
 
-    $token = New-McpTokenValue
-    if ($content -match '(?m)^ATLAS_MCP_TOKEN=.*$') {
-        $content = [regex]::Replace($content, '(?m)^ATLAS_MCP_TOKEN=.*$', "ATLAS_MCP_TOKEN=$token")
+    $token = New-MasterKeyValue
+    if ($content -match '(?m)^ATLAS_MASTER_KEY=.*$') {
+        # A function replacement: a key can contain '$', which a string
+        # replacement would read as a group reference.
+        $content = [regex]::Replace($content, '(?m)^ATLAS_MASTER_KEY=.*$', { param($m) "ATLAS_MASTER_KEY=$token" })
     } else {
-        $content = $content.TrimEnd() + "`r`nATLAS_MCP_TOKEN=$token`r`n"
+        $content = $content.TrimEnd() + "`r`nATLAS_MASTER_KEY=$token`r`n"
     }
     Set-Content -Path $targetPath -Value $content -Encoding UTF8
-    Write-Info "Generated ATLAS_MCP_TOKEN in $targetName."
+    Write-Info "Generated ATLAS_MASTER_KEY in $targetName."
 }
 
 function Ensure-PnpmInstall {
@@ -949,8 +950,8 @@ function Invoke-Bootstrap {
     Write-Section 'Repo setup'
     Ensure-EnvFile -Mode 'dev'
     Ensure-EnvFile -Mode 'prod'
-    Ensure-McpToken -Mode 'dev'
-    Ensure-McpToken -Mode 'prod'
+    Ensure-MasterKey -Mode 'dev'
+    Ensure-MasterKey -Mode 'prod'
     Ensure-PnpmInstall
     Ensure-DatabaseUp
     Ensure-McpClientConfigs

@@ -226,7 +226,10 @@ export async function workflowsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         const { item_id, from_subtasks } = parseBody(StartWorkflowRunSchema, req.body);
         try {
-            const runId = await startWorkflowRun(id, item_id ?? null, undefined, { fromSubtasks: from_subtasks ?? false });
+            const runId = await startWorkflowRun(id, item_id ?? null, undefined, {
+                fromSubtasks: from_subtasks ?? false,
+                startedByUserId: req.principal?.kind === 'user' ? req.principal.user.id : null,
+            });
             return reply.status(202).send({ run_id: runId });
         } catch (err) {
             mapStartError(err);

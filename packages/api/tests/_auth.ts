@@ -79,3 +79,18 @@ export async function buildTestApp(
     (app as unknown as { inject: typeof signed }).inject = signed;
     return app;
 }
+
+/**
+ * Authorization header for an agent run (spec §3.3 `run` principal): inserts
+ * a live `agent_runs` row for `agentId` and mints its token. The agent must
+ * already exist.
+ */
+export async function runAs(agentId: string, projectId: string | null = null): Promise<{ authorization: string }> {
+    const { mintRunToken } = await import('../src/services/run-token.js');
+    const runId = `run-${agentId}-${Math.random().toString(36).slice(2)}`;
+    await testDb
+        .insertInto('agent_runs')
+        .values({ id: runId, agent_id: agentId, project_id: projectId, status: 'in_progress' } as never)
+        .execute();
+    return { authorization: `Bearer ${mintRunToken({ run_id: runId, agent_id: agentId, user_id: null, project_id: projectId }, 60_000)}` };
+}

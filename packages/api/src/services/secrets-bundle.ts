@@ -12,7 +12,7 @@ import { ApiError } from '../utils/errors.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import { jiraSync } from './jira-sync.js';
 import { projectEnvFileService } from './project-env-file.js';
-import { settingsService } from './settings.js';
+import { getNotifyChannel, updatePreferences } from './user-preferences.js';
 
 const FORMAT = 'atlas-secrets';
 const VERSION = 1;
@@ -90,7 +90,9 @@ function open(bundle: SecretsBundle, passphrase: string): Payload {
     return PayloadSchema.parse(JSON.parse(plain));
 }
 
-async function collect(): Promise<Payload> {
+// The notification channel is personal (spec §8): the bundle carries the
+// caller's own.
+async function collect(userId: string): Promise<Payload> {
     const shared = toMap(await environmentSecretsService.list());
 
     const projects: Payload['projects'] = {};
@@ -105,22 +107,16 @@ async function collect(): Promise<Payload> {
             ? { site_url: jiraCfg.site_url, email: jiraCfg.email, api_token: await jiraSync.revealToken() }
             : null;
 
-    const s = await settingsService.getWithSecrets();
+    const c = await getNotifyChannel(userId);
     const notification =
-        s.external_notification_provider &&
-        (s.external_notification_token || s.external_notification_webhook_url)
-            ? {
-                  provider: s.external_notification_provider,
-                  token: s.external_notification_token ?? null,
-                  chat_id: s.external_notification_chat_id ?? null,
-                  webhook_url: s.external_notification_webhook_url ?? null,
-              }
+        c.token || c.webhook_url
+            ? { provider: c.provider, token: c.token, chat_id: c.chat_id, webhook_url: c.webhook_url }
             : null;
 
     return { shared, projects, jira, notification };
 }
 
-async function apply(payload: Payload): Promise<SecretsImportReport> {
+async function apply(payload: Payload, userId: string): Promise<SecretsImportReport> {
     // Merge, file wins: a key only this machine has is kept.
     const shared = { ...toMap(await environmentSecretsService.list()), ...payload.shared };
     await environmentSecretsService.replaceAll(Object.entries(shared).map(([key, value]) => ({ key, value })));
@@ -153,11 +149,11 @@ async function apply(payload: Payload): Promise<SecretsImportReport> {
     }
     if (payload.notification) {
         const n = payload.notification;
-        await settingsService.updateExternalNotificationBatch({
-            external_notification_provider: n.provider,
-            external_notification_token: n.token,
-            external_notification_chat_id: n.chat_id,
-            external_notification_webhook_url: n.webhook_url,
+        await updatePreferences(userId, {
+            notify_provider: n.provider,
+            notify_token: n.token,
+            notify_chat_id: n.chat_id,
+            notify_webhook: n.webhook_url,
         });
         report.notification = true;
     }
@@ -165,10 +161,10 @@ async function apply(payload: Payload): Promise<SecretsImportReport> {
 }
 
 export const secretsBundle = {
-    async export(passphrase: string): Promise<SecretsBundle> {
-        return seal(await collect(), passphrase);
+    async export(passphrase: string, userId: string): Promise<SecretsBundle> {
+        return seal(await collect(userId), passphrase);
     },
-    async import(bundle: SecretsBundle, passphrase: string): Promise<SecretsImportReport> {
-        return apply(open(bundle, passphrase));
+    async import(bundle: SecretsBundle, passphrase: string, userId: string): Promise<SecretsImportReport> {
+        return apply(open(bundle, passphrase), userId);
     },
 };

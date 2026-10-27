@@ -77,7 +77,8 @@ Wave letters match the sweep order (entity graph first, readers after).
 
 | Route | Route-specific checks |
 |---|---|
-| `/onboarding` | Owner name + accent + workspace folder survive `POST /settings/onboard` and a reload. Route guard: post-onboarding hit redirects to `/`; pre-onboarding hit on any other route redirects here. | *(2026-09-20: the accent only survives since campaign F-001 was fixed — before that the swatch wrote nowhere. It rides on a follow-up `PATCH /settings/profile`, not the onboard payload.)*
+| `/setup` | Fresh install only: setup token from the API log, break-glass admin (password ≥ 12), license stub step, optional SSO, org name + timezone → signed in at `/`. A second `POST /api/setup` is 409. |
+| `/login` | Break-glass email/password; "Sign in with SSO" only when SSO is configured; each `?error=` code shows its copy; a signed-out visit to any route lands here. |
 | `/` (Dashboard) | KPI numbers equal the same figures on Projects / Tasks / Queue. "In motion" rows resolve agent names (`InMotionRow` reads `agent_name` denormalized by `counts.ts` — check it is populated, not falling back to "Unassigned"). AI-cost figures come from real `agent_runs` sums. |
 | `/projects` | Create → appears without reload (SSE `counts_changed`) and after one. Delete → gone from Projects, Dashboard, sidenav badge, and the NewProjectModal credential picker. Clone/reclone stream SSE and land in a terminal state, not a spinner. Auto-fetch schedule round-trips its cron. |
 | `/projects/:id` (7 tabs: Overview, Tasks, Guard-rails, Repos, Jira, Setup, History) | **Manage Secrets**: write → reload → per-row Reveal returns the stored value (X1); Copy copies the real value; Reveal-all fans out one call per row; Save with an untouched row preserves it (`keep`) instead of blanking it; Save stays disabled until the stored set loads. Guard-rails tab writes reach `/projects/:id/guardrails`; the header pill and rail follow the rules. Setup: each repo's dialog round-trips both bodies. Jira **Sync now** touches only this project. A 500 on the project shows an error + Retry, not "Project not found". Tab state survives `?tab=` deep links. |
@@ -197,10 +198,10 @@ routes: they have no direct GET endpoint and resolve by scanning story children.
 Their not-found states are correct too. **Re-creating those three fixtures is a
 prerequisite for re-testing these routes.**
 
-Redirect-only routes, verified as redirects: `/onboarding` → `/` (post-onboarding
-guard), `/projects/:id/guardrails` → `?tab=guardrails` (no-hyphen alias),
-`/terminal/:id` → `/:id/history` for a closed session, `*` → `/`. The onboarding
-**form** is still untested — that needs an un-onboarded workspace.
+Redirect-only routes, verified as redirects: any route while signed out → `/login`
+(auth gate), `/projects/:id/guardrails` → `?tab=guardrails` (no-hyphen alias),
+`/terminal/:id` → `/:id/history` for a closed session, `*` → `/`. The `/setup`
+wizard is covered by `e2e/global-setup.ts` (it completes setup for every run).
 
 **SSE live propagation — swept 2026-09-12.** Verified by holding an
 `EventSource` open (`curl -sN /api/events`) and watching pushes land, not by

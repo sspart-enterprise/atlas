@@ -1,0 +1,135 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { TEST_ORIGIN } from '../../tests/_auth.js';
+import { buildApp } from '../server.js';
+import { ensureSetupToken } from '../services/setup.js';
+import { decrypt } from '../services/crypto.js';
+
+// Spec §3.1: on first boot with no users the server mints a one-time setup
+// token; /setup consumes it exactly once to create the break-glass admin.
+
+let app: FastifyInstance;
+const silent = { warn: () => {} };
+
+beforeAll(async () => {
+    app = await buildApp({ logger: false });
+    await app.ready();
+});
+beforeEach(async () => {
+    await truncateAll();
+});
+afterAll(async () => {
+    await app.close();
+    await closeTestDb();
+});
+
+function body(token: string, extra: Record<string, unknown> = {}) {
+    return {
+        setup_token: token,
+        admin: { email: 'Admin@Example.com', display_name: 'Ada Admin', password: 'correct horse battery' },
+        org_name: 'Acme',
+        scheduling_timezone: 'Europe/London',
+        ...extra,
+    };
+}
+
+const post = (payload: unknown, origin: string | null = TEST_ORIGIN) =>
+    app.inject({ method: 'POST', url: '/api/setup', payload: payload as object, headers: origin ? { origin } : {} });
+
+describe('first-boot setup', () => {
+    it('reports needs_setup while there are no users, without a session', async () => {
+        const res = await app.inject({ method: 'GET', url: '/api/setup/status' });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({ needs_setup: true });
+    });
+
+    it('mints and logs a token only when there are no users', async () => {
+        const logged: string[] = [];
+        const token = await ensureSetupToken({ warn: (m: string) => logged.push(m) });
+        expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+        expect(logged.join('\n')).toContain(token as string);
+        await testDb.insertInto('users').values({ id: 'u', email: 'u@x.co', display_name: 'U', org_role: 'admin' }).execute();
+        expect(await ensureSetupToken(silent)).toBeNull();
+    });
+
+    it('rejects a wrong token with 401 and creates nothing', async () => {
+        await ensureSetupToken(silent);
+        const res = await post(body('wrong-token'));
+        expect(res.statusCode).toBe(401);
+        expect(await testDb.selectFrom('users').select('id').execute()).toEqual([]);
+    });
+
+    it('creates the break-glass admin, configures the org, signs them in and audits it', async () => {
+        const token = (await ensureSetupToken(silent)) as string;
+        const res = await post(
+            body(token, {
+                oidc: {
+                    issuer: 'https://login.example.com',
+                    client_id: 'atlas',
+                    client_secret: 'oidc-secret',
+                    allowed_domains: ['example.com'],
+                    admin_group: 'atlas-admins',
+                },
+            }),
+        );
+        expect(res.statusCode).toBe(201);
+        expect(res.json()).toMatchObject({ email: 'admin@example.com', display_name: 'Ada Admin', org_role: 'admin', has_password: true });
+        expect(res.body).not.toContain('correct horse');
+        const cookie = String(res.headers['set-cookie']);
+        expect(cookie).toMatch(/^atlas_session=[^;]+; Path=\/; HttpOnly; Secure; SameSite=Lax/);
+
+        const me = await app.inject({ method: 'GET', url: '/api/projects', headers: { cookie: cookie.split(';')[0] as string } });
+        expect(me.statusCode).toBe(200);
+
+        const org = await testDb.selectFrom('org_settings').selectAll().executeTakeFirstOrThrow();
+        expect(org).toMatchObject({
+            org_name: 'Acme',
+            scheduling_timezone: 'Europe/London',
+            oidc_issuer: 'https://login.example.com',
+            oidc_client_id: 'atlas',
+            oidc_allowed_domains: ['example.com'],
+            oidc_admin_group: 'atlas-admins',
+        });
+        expect(decrypt(org.oidc_client_secret_enc as string)).toBe('oidc-secret');
+        const user = await testDb.selectFrom('users').select(['password_hash']).executeTakeFirstOrThrow();
+        expect(user.password_hash).toMatch(/^scrypt\$/);
+
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'detail']).execute();
+        expect(audit).toHaveLength(1);
+        expect(audit[0]?.action).toBe('setup.complete');
+        expect(JSON.stringify(audit[0]?.detail)).not.toContain('oidc-secret');
+
+        expect((await app.inject({ method: 'GET', url: '/api/setup/status' })).json()).toEqual({ needs_setup: false });
+    });
+
+    it('is single use: a replay is 409', async () => {
+        const token = (await ensureSetupToken(silent)) as string;
+        expect((await post(body(token))).statusCode).toBe(201);
+        const again = await post(body(token, { admin: { email: 'b@example.com', display_name: 'B', password: 'another long pass' } }));
+        expect(again.statusCode).toBe(409);
+        expect(await testDb.selectFrom('users').select('id').execute()).toHaveLength(1);
+    });
+
+    it('two concurrent setups with the right token: exactly one wins', async () => {
+        const token = (await ensureSetupToken(silent)) as string;
+        const [a, b] = await Promise.all([
+            post(body(token)),
+            post(body(token, { admin: { email: 'b@example.com', display_name: 'B', password: 'another long pass' } })),
+        ]);
+        expect([a.statusCode, b.statusCode].sort()).toEqual([201, 409]);
+        expect(await testDb.selectFrom('users').select('id').execute()).toHaveLength(1);
+    });
+
+    it('validates the body (short password)', async () => {
+        const token = (await ensureSetupToken(silent)) as string;
+        const res = await post(body(token, { admin: { email: 'a@example.com', display_name: 'A', password: 'short' } }));
+        expect(res.statusCode).toBe(400);
+    });
+
+    it('needs a same-origin request (CSRF)', async () => {
+        const token = (await ensureSetupToken(silent)) as string;
+        expect((await post(body(token), null)).statusCode).toBe(403);
+        expect((await post(body(token), 'https://evil.example')).statusCode).toBe(403);
+    });
+});

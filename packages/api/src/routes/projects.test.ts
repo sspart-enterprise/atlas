@@ -91,7 +91,7 @@ vi.mock('../services/credentials.js', () => ({
     },
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { TEST_USER_ID, buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertProjectRepo } from '../../tests/_items.js';
 
@@ -796,6 +796,7 @@ describe('POST /api/projects/:id/generate-ai-scaffold — success + error', () =
         const { startWorkflowRun } = await import('../services/workflow-engine.js');
         expect(startWorkflowRun).toHaveBeenLastCalledWith('wf-ai', null, undefined, {
             repoIds: ['p-scaffold'],
+            startedByUserId: TEST_USER_ID.admin,
         });
     });
 
@@ -1264,7 +1265,7 @@ describe('project repos (ADR 0018)', () => {
     it('clones a new repo next to the workspace and registers it when the clone finishes', async () => {
         await insertProject('p1', 'ATL', { name: 'Dhe Quest', git_path: '/ws/dhe' });
         await insertTestCredential();
-        await testDb.updateTable('settings').set({ workspace_path: '/ws' }).where('id', '=', 1).execute();
+        await testDb.updateTable('org_settings').set({ workspace_path: '/ws' }).where('id', '=', 1).execute();
         const { startClone } = await import('../services/clone-runner.js');
         const res = await app.inject({
             method: 'POST',
@@ -1284,7 +1285,7 @@ describe('project repos (ADR 0018)', () => {
     it('passes the client-chosen clone_id to the runner, and refuses a malformed one', async () => {
         await insertProject('p1', 'ATL', { name: 'Dhe Quest', git_path: '/ws/dhe' });
         await insertTestCredential();
-        await testDb.updateTable('settings').set({ workspace_path: '/ws' }).where('id', '=', 1).execute();
+        await testDb.updateTable('org_settings').set({ workspace_path: '/ws' }).where('id', '=', 1).execute();
         const { startClone } = await import('../services/clone-runner.js');
         const payload = { mode: 'clone', name: 'api', repo_url: 'https://github.com/org/api', credential_id: 'cred-1' };
         const ok = await app.inject({

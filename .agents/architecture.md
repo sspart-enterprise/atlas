@@ -106,6 +106,13 @@ Every spawn point in the process model is a cross-platform binary:
 
 Auto-fetch runs in Node on every OS â€” `auto-fetch-runner.ts` calls the typed `performAutoFetch()` in `services/auto-fetch.ts`, which shells out to `git` via `execFile`. The previous PowerShell holdout (`auto-fetch.ps1`) was retired in C01.
 
+### Sign-in flows (Atlas Enterprise P0, spec §3.1–3.2)
+
+- **First boot.** No users → `main.ts` prints a one-time setup token. The web `/setup` wizard posts it with the break-glass admin, org name, timezone and optional OIDC config to `POST /api/setup`, which runs once (row lock on `org_settings`) and signs the admin in.
+- **Break-glass login.** `POST /api/auth/login` (scrypt). Only for users with a `password_hash`; `org_settings.local_login_enabled` can turn it off once SSO works.
+- **OIDC.** `GET /api/auth/oidc/start` → IdP (code + PKCE) → `GET /api/auth/oidc/callback` → JIT user + session → `/`. Flow state lives in a signed, 10-minute HttpOnly cookie, so the server stays stateless across the redirect. Seats are not checked until P1.
+- **Sessions.** `sessions` rows keyed by sha256(token); cookie `atlas_session`, `HttpOnly; Secure; SameSite=Lax`, 12 h idle / 7 d max. Logout deletes the row. Every step above writes `audit_log`.
+
 ### Security — the principal hook (Atlas Enterprise P0, spec §3.3)
 
 The API has exactly one auth gate: `registerPrincipalHook` (`services/principal.ts`), a global `onRequest` hook registered in `buildApp` before any route. For every `/api/*` request it resolves exactly one principal into `req.principal`, or answers.
@@ -295,7 +302,7 @@ SSE state is **in-memory only**. Restarting the API drops all subscribers; web c
 
 Scouts (`kind_slug` ∈ `ai-news | market-research | regulations | jira-to-epic`) and project agents (`agent-ai-readiness`, `agent-knowledge-base`) have no schedule of their own. They run as a step of an `input_kind='none'` workflow:
 
-- **Scheduled** — `trigger='schedule'`; `schedule_preset` + time / weekday materialise to `workflows.cron_expr` (`materializeCron`) and `next_run_at` (croner, `settings.quiet_hours_timezone`). The dispatch tick starts one project-level run when due.
+- **Scheduled** — `trigger='schedule'`; `schedule_preset` + time / weekday materialise to `workflows.cron_expr` (`materializeCron`) and `next_run_at` (croner, `org_settings.scheduling_timezone`). The dispatch tick starts one project-level run when due.
 - **Manual** — `POST /api/workflows/:id/runs` with no body.
 - **Prompt** — `prompt-builder` renders the constitution, the role with `{{ key }}` substitution against `settings_json` and the outcome contract, then either `# Project Context` (name, description, guardrails, every Task + spec, commit discipline) when the workflow has a project, or a `# Project-level Run` paragraph when it doesn't, then output instructions and self-memory. A **gate step** (ADR 0021, 0024) spawns its **checker agent** like any other step the first time it is entered: the checker reads the repo and emits `applies` + `command` in its `atlas-outcome` block, and Atlas then runs that command per repo, writes the verdict and the command to `run_gate_results`, and takes the pass edge on exit 0 or the fail edge (to a fixer agent, with the command's output posted on the item as its contract) otherwise. A later entry — a fixer looping back — re-runs the memoised command with no second dispatch. `applies: false` records `skipped` and passes; a checker that names no command parks the run, because absence of evidence is never a pass (ADR 0020). Atlas ships no thresholds, no probes and no file-extension heuristics: a project that declares no perf or visual tooling is recorded as `skipped`, not measured against a number Atlas picked. Agent steps read `.atlas/outcome.md`, `.atlas/self-memory.md` and `.atlas/changed-files.md` from the working directory — the last is the branch diff against the merge-base, staged so an agent does not rediscover it by crawling the repo.
 - **Created items** — Tasks a scout creates (Jira import, market research) land as `draft` and stay put; nothing routes them (End-node child routing was removed by ADR 0015). The Owner queues them for a Task workflow.
@@ -368,14 +375,9 @@ Terminal sessions are the one subprocess surface that does NOT stream over SSE. 
 
 ---
 
-## Onboarding gate
+## Auth gate (Atlas Enterprise P0)
 
-`packages/web/src/App.tsx:61-88` defines a route guard:
-
-- `!settings.onboarding_complete` â†’ forces `/onboarding`, blocks all other routes
-- `settings.onboarding_complete && pathname === '/onboarding'` â†’ forces `/`
-
-Everything inside `AppShell` (Sidenav + Topbar + Outlet) is post-onboarding only. The gate exists because every other surface assumes a workspace path and an Owner name; rendering them without those values produces broken empty states rather than a useful first-run experience.
+`packages/web/src/components/AuthGate.tsx` wraps the app shell: `GET /api/setup/status` says `needs_setup` → `/setup`; `GET /api/auth/me` answers 401 → `/login`; otherwise the shell renders. `/setup` and `/login` render outside the shell. Any other API call that answers 401 sends the browser to `/login` (`api/api.ts`). This replaces the single-Owner onboarding gate (`settings.onboarding_complete` is gone).
 
 ---
 

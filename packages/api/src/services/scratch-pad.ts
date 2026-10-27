@@ -79,7 +79,7 @@ export const scratchPadService = {
         return row ? rowToScratchPad(row as never) : undefined;
     },
 
-    async create(input: CreateInput): Promise<IScratchPad> {
+    async create(input: CreateInput, userId: string): Promise<IScratchPad> {
         const id = input.id ?? randomUUID();
         const title = input.title ?? '';
         const body_md = input.body_md ?? '';
@@ -87,6 +87,7 @@ export const scratchPadService = {
             .insertInto('scratch_pad')
             .values({
                 id,
+                user_id: userId,
                 title,
                 body_md,
             })

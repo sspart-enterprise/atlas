@@ -72,6 +72,7 @@ export async function runRoutes(app: FastifyInstance) {
                 item_id: null,
                 project_id: project_id ?? null,
                 status: 'queued',
+                triggered_by_user_id: req.principal?.kind === 'user' ? req.principal.user.id : null,
                 prompt_snapshot: null,
                 started_at: now,
             })
@@ -84,6 +85,7 @@ export async function runRoutes(app: FastifyInstance) {
                 agentId: agent_id,
                 projectId: project_id ?? null,
                 existingRunId: runId,
+                triggeredByUserId: req.principal?.kind === 'user' ? req.principal.user.id : null,
             }).catch(async (err: unknown) => {
                 req.log.error({ err, runId }, 'spawn-failed');
                 try {

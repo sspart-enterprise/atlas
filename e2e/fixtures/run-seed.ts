@@ -1,8 +1,8 @@
 // Theme 13 — tiny wrapper that invokes the api seed module. Spawned
 // by `e2e/global-setup.ts` with DATABASE_URL pointing at atlas_e2e
-// so the seed runs against the e2e DB (not the dev DB). Also flips
-// `settings.onboarding_complete=1` so the route guard doesn't
-// redirect every spec to /onboarding.
+// so the seed runs against the e2e DB (not the dev DB). Also sets the
+// org's interim workspace folder (org_settings, Atlas Enterprise P0);
+// global-setup then completes /setup as the break-glass admin.
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
@@ -31,11 +31,7 @@ try {
 } catch (err) {
     if (!(err instanceof MarketplaceSlugTakenError)) throw err;
 }
-await db
-    .updateTable('settings')
-    .set({ onboarding_complete: 1, workspace_path: '/tmp/atlas-e2e' })
-    .where('id', '=', 1)
-    .execute();
+await db.updateTable('org_settings').set({ workspace_path: '/tmp/atlas-e2e' }).where('id', '=', 1).execute();
 
 // 2026-06-22 — Terminal v1 fixture. The Playwright spec at
 // `e2e/pages/terminal.spec.ts` drives a real cli-session lifecycle

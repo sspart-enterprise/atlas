@@ -26,10 +26,8 @@ vi.mock('./project-repos.js', () => ({
 // The new workspace-scope guard on `mode=purge` reads settings; return a
 // workspace_path that CONTAINS the repo folder so the guard
 // passes and the tests exercise the existing rm/access/delete branches.
-vi.mock('./settings.js', () => ({
-    settingsService: {
-        get: vi.fn().mockResolvedValue({ workspace_path: '/workspace' }),
-    },
+vi.mock('./org-settings.js', () => ({
+    getOrgSettings: vi.fn().mockResolvedValue({ workspace_path: '/workspace' }),
 }));
 
 vi.mock('../routes/events.js', () => ({

@@ -67,7 +67,6 @@ function asWorkflow(row: Record<string, unknown>): IWorkflow {
         // Filled in by `withUpgradeFlags`; resolving the source's current
         // version needs a lookup the row mapper has no business doing.
         upgrade_available: false,
-        team_managed: Boolean(row['team_managed']),
         created_at: row['created_at'] as string,
         updated_at: new Date(row['updated_at'] as string).toISOString(),
     };
@@ -168,8 +167,8 @@ async function resolveSchedule(s: ScheduleFields): Promise<{ cron_expr: string |
     } catch (err) {
         throw new ApiError('validation_error', (err as Error).message, 400);
     }
-    const settings = await db.selectFrom('settings').select('quiet_hours_timezone').where('id', '=', 1).executeTakeFirst();
-    const next = computeNextWorkflowFire(cron, new Date(), settings?.quiet_hours_timezone ?? undefined);
+    const org = await db.selectFrom('org_settings').select('scheduling_timezone').where('id', '=', 1).executeTakeFirst();
+    const next = computeNextWorkflowFire(cron, new Date(), org?.scheduling_timezone ?? undefined);
     return { cron_expr: cron, next_run_at: next?.toISOString() ?? null };
 }
 

@@ -76,7 +76,6 @@ function projectFromRow(r: Record<string, unknown>): IProject {
         status: r['status'] as string,
         guardrails_md: r['guardrails_md'] as string,
         default_workflow_id: (r['default_workflow_id'] as string | null) ?? null,
-        team_managed: Boolean(r['team_managed']),
         jira_status_map: (r['jira_status_map'] as IProject['jira_status_map']) ?? null,
         created_at: r['created_at'] as string,
         updated_at: r['updated_at'] as string,
@@ -97,7 +96,6 @@ export const projectsService = {
                 'p.status',
                 'p.guardrails_md',
                 'p.default_workflow_id',
-                'p.team_managed',
                 'p.jira_status_map',
                 'p.created_at',
                 'p.updated_at',
@@ -130,7 +128,6 @@ export const projectsService = {
                     'p.status',
                     'p.guardrails_md',
                     'p.default_workflow_id',
-                'p.team_managed',
                 'p.jira_status_map',
                     'p.created_at',
                     'p.updated_at',
@@ -199,7 +196,6 @@ export const projectsService = {
                 'p.status',
                 'p.guardrails_md',
                 'p.default_workflow_id',
-                'p.team_managed',
                 'p.jira_status_map',
                 'p.created_at',
                 'p.updated_at',
@@ -252,7 +248,6 @@ export const projectsService = {
             status?: string | undefined;
             guardrails_md?: string | undefined;
             default_workflow_id?: string | null | undefined;
-            team_managed?: boolean | undefined;
             jira_status_map?: IProject['jira_status_map'] | undefined;
         },
     ): Promise<IProject> {

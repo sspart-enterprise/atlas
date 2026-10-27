@@ -10,7 +10,6 @@ import swaggerUi from '@fastify/swagger-ui';
 import websocket from '@fastify/websocket';
 import { settingsRoutes } from './routes/settings.js';
 import { jiraRoutes } from './routes/jira.js';
-import { teamConfigRoutes } from './routes/team-config.js';
 import { secretsBundleRoutes } from './routes/secrets-bundle.js';
 import { agentsRoutes } from './routes/agents.js';
 import { marketplaceRoutes } from './routes/marketplace.js';
@@ -54,6 +53,7 @@ import { recordTiming } from './services/perf-stats.js';
 // for git operations). See `services/worktree-orchestrator.ts`.
 import { ApiError, asErrorBody } from './utils/errors.js';
 import { publicOrigin, registerPrincipalHook } from './services/principal.js';
+import { authRoutes } from './routes/auth.js';
 import type { ApiErrorBody } from '@atlas/shared';
 import { registerCompression } from './plugins/compression.js';
 
@@ -354,9 +354,9 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     }));
 
     registerWorkflowItemLock(server);
+    await server.register(authRoutes);
     await server.register(settingsRoutes);
     await server.register(jiraRoutes);
-    await server.register(teamConfigRoutes);
     await server.register(secretsBundleRoutes);
     await server.register(agentsRoutes);
     await server.register(workflowsRoutes);

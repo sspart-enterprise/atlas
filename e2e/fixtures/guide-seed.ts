@@ -22,8 +22,8 @@ const PROJECT_ID = 'acme-notes';
 await runSeed();
 
 await db
-    .updateTable('settings')
-    .set({ onboarding_complete: 1, owner_name: 'Alex Rivera', workspace_path: WORKSPACE })
+    .updateTable('org_settings')
+    .set({ org_name: 'Acme', workspace_path: WORKSPACE })
     .where('id', '=', 1)
     .execute();
 

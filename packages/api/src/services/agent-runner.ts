@@ -47,6 +47,7 @@ import { commentsService } from './comments.js';
 import { normalizeModelForCli, resolveSpawn } from './cli-model-naming.js';
 import { ollamaEnv } from './ollama-env.js';
 import { gitInvokeEnv } from './git-env.js';
+import { mintRunToken, RUN_TOKEN_TTL_MS } from './run-token.js';
 import { ATLAS_MCP_URL } from '../plugins/mcp-host.js';
 import { apiPort } from '../config.js';
 import { buildGitAuth, buildMultiRepoGitAuth, cleanupGitConfig } from './git-credentials.js';
@@ -794,7 +795,7 @@ async function runCommitVerifier(
         }
     }
     const settings = await db
-        .selectFrom('settings')
+        .selectFrom('org_settings')
         .select(['workspace_path'])
         .where('id', '=', 1)
         .executeTakeFirst();
@@ -874,6 +875,8 @@ function simulateRun(
 interface SpawnCliOptions {
     agent: IAgent;
     runId: string;
+    /** Signed run token (spec §3.3): the CLI's MCP calls and `.atlas/scripts` authenticate with it. */
+    runToken: string;
     issueType: IssueType | null;
     issueId: string | null;
     prompt: string;
@@ -917,20 +920,21 @@ interface SpawnCliOptions {
  * plugins (the Owner's SessionStart hooks ran inside agent runs), the user
  * CLAUDE.md, and whatever MCP servers ~/.claude.json declares. `project,local`
  * keeps the worktree's `.claude/commands/atlas-*` slash commands loading; the
- * strict MCP config declares only the Atlas HTTP server, which needs no auth
- * header. `--mcp-config` is variadic, so the prompt must stay on stdin.
+ * strict MCP config declares only the Atlas HTTP server, authenticated with
+ * the run's token. `--mcp-config` is variadic, so the prompt must stay on stdin.
  */
-export function claudeIsolationArgs(itemAttached: boolean): string[] {
+export function claudeIsolationArgs(itemAttached: boolean, runToken: string): string[] {
+    // The Atlas entry carries this run's token (spec §3.3): the MCP host is one
+    // listener for every run, so identity has to travel with each request.
+    const atlas = JSON.stringify({
+        mcpServers: { atlas: { type: 'http', url: ATLAS_MCP_URL, headers: { Authorization: `Bearer ${runToken}` } } },
+    });
     // Runs without an item (ai-news, market-research, regulations,
     // jira-to-epic scouts) depend on Owner-scoped MCP servers — the Playwright
     // plugin and claude.ai connectors — that a strict Atlas-only config would
-    // strip.
-    if (!itemAttached) return [];
-    return [
-        '--setting-sources', 'project,local',
-        '--strict-mcp-config',
-        '--mcp-config', JSON.stringify({ mcpServers: { atlas: { type: 'http', url: ATLAS_MCP_URL } } }),
-    ];
+    // strip; the same-named entry here overrides only the user's `atlas` one.
+    if (!itemAttached) return ['--mcp-config', atlas];
+    return ['--setting-sources', 'project,local', '--strict-mcp-config', '--mcp-config', atlas];
 }
 
 /**
@@ -1038,6 +1042,7 @@ function spawnCli(opts: SpawnCliOptions): void {
         ghToken,
         artefactTmpRoot,
         copilotUserAgentPath,
+        runToken,
     } = opts;
     // One helper for both the exit and the error handler below, so they can
     // never drift on which dirs get removed.
@@ -1187,7 +1192,7 @@ function spawnCli(opts: SpawnCliOptions): void {
               // consume stdin).
               '--print',
               '--verbose',
-              ...claudeIsolationArgs(issueId !== null),
+              ...claudeIsolationArgs(issueId !== null, runToken),
               '--model', model,
               ...effortArgs,
               '--output-format', 'stream-json',
@@ -1263,7 +1268,7 @@ function spawnCli(opts: SpawnCliOptions): void {
     // inherit the exact same GCM-silencing env shape. Drift between
     // the spawn env and the orchestrator's would re-open the same
     // class of leak we just closed.
-    const childEnv = agentRunEnv(agent.cli, model, gitConfigPath ?? null, ghToken ?? null);
+    const childEnv = { ...agentRunEnv(agent.cli, model, gitConfigPath ?? null, ghToken ?? null), ATLAS_RUN_TOKEN: runToken };
 
     let child: ReturnType<typeof nodeSpawn>;
     try {
@@ -1593,6 +1598,8 @@ export interface SpawnAgentRunOptions {
          */
         retryOf?: string;
     } | null;
+    /** Who started an ad-hoc run; workflow steps inherit the run's `started_by_user_id`. */
+    triggeredByUserId?: string | null;
 }
 
 export async function spawnAgentRun(
@@ -1608,6 +1615,17 @@ export async function spawnAgentRun(
         workingDir = null,
     } = opts;
     const agent = await getAgent(agentId);
+    const triggeredByUserId =
+        opts.triggeredByUserId ??
+        (workflowRun
+            ? ((
+                  await db
+                      .selectFrom('workflow_runs')
+                      .select('started_by_user_id')
+                      .where('id', '=', workflowRun.id)
+                      .executeTakeFirst()
+              )?.started_by_user_id ?? null)
+            : null);
     if (!agent) throw new Error(`Agent ${agentId} not found`);
 
     const runId = existingRunId ?? randomUUID();
@@ -1815,6 +1833,7 @@ export async function spawnAgentRun(
                     prompt_snapshot: fullPrompt,
                     started_at: now,
                     parent_run_id: workflowRun?.retryOf ?? null,
+                    triggered_by_user_id: triggeredByUserId,
                     ...runConfig,
                 })
                 .execute();
@@ -1922,6 +1941,10 @@ export async function spawnAgentRun(
                 spawnCli({
                     agent,
                     runId,
+                    runToken: mintRunToken(
+                        { run_id: runId, agent_id: agentId, user_id: triggeredByUserId, project_id: effectiveProjectId },
+                        RUN_TOKEN_TTL_MS,
+                    ),
                     issueType,
                     issueId,
                     prompt: fullPrompt,

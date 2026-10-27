@@ -33,8 +33,8 @@ function sandbox(stubs: Stubs, opts: { osRelease?: string } = {}) {
     mkdirSync(bin);
     mkdirSync(home);
     copyFileSync(SCRIPT, join(root, 'scripts', 'bootstrap.sh'));
-    writeFileSync(join(root, '.env.example'), 'POSTGRES_USER=\nATLAS_MCP_TOKEN=\n');
-    writeFileSync(join(root, '.env.prod.example'), 'ATLAS_MCP_TOKEN=\n');
+    writeFileSync(join(root, '.env.example'), 'POSTGRES_USER=\nATLAS_MASTER_KEY=\n');
+    writeFileSync(join(root, '.env.prod.example'), 'ATLAS_MASTER_KEY=\n');
     for (const tool of REAL_TOOLS) {
         const real = spawnSync('bash', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).stdout.trim();
         if (real) symlinkSync(real, join(bin, tool));
@@ -96,8 +96,8 @@ describe('scripts/bootstrap.sh', () => {
             'npm install -g @anthropic-ai/claude-code',
             'cp .env.example .env',
             'cp .env.prod.example .env.prod',
-            'generate ATLAS_MCP_TOKEN into .env',
-            'generate ATLAS_MCP_TOKEN into .env.prod',
+            'generate ATLAS_MASTER_KEY into .env',
+            'generate ATLAS_MASTER_KEY into .env.prod',
             'pnpm install',
             'pnpm db:up',
             'pnpm db:wait',
@@ -167,8 +167,8 @@ describe('scripts/bootstrap.sh', () => {
 
     it('a configured machine: every step says keep; only the idempotent db + doctor commands run', () => {
         const box = sandbox({ uname: 'echo Darwin', ...CONFIGURED });
-        writeFileSync(join(box.root, '.env'), 'ATLAS_MCP_TOKEN=abc\n');
-        writeFileSync(join(box.root, '.env.prod'), 'ATLAS_MCP_TOKEN=def\n');
+        writeFileSync(join(box.root, '.env'), 'ATLAS_MASTER_KEY=abc\n');
+        writeFileSync(join(box.root, '.env.prod'), 'ATLAS_MASTER_KEY=def\n');
         mkdirSync(join(box.root, 'node_modules'));
         mkdirSync(join(box.home, '.copilot'));
         writeFileSync(join(box.home, '.copilot', 'mcp-config.json'), '{"mcpServers":{"atlas":{"type":"http"}}}');
@@ -187,7 +187,7 @@ describe('scripts/bootstrap.sh', () => {
             'claude 2.0.0',
             '.env already exists',
             '.env.prod already exists',
-            '.env already has ATLAS_MCP_TOKEN',
+            '.env already has ATLAS_MASTER_KEY',
             'existing node_modules',
             'atlas already registered with Claude Code CLI',
             'atlas already in GitHub Copilot CLI config',
@@ -207,8 +207,8 @@ describe('scripts/bootstrap.sh', () => {
         const first = box.run('--non-interactive');
         expect(first.code, first.out).toBe(0);
         const env = readFileSync(join(box.root, '.env'), 'utf8');
-        expect(env).toMatch(/^POSTGRES_USER=\nATLAS_MCP_TOKEN=[A-Za-z0-9_-]{64}\n$/);
-        expect(readFileSync(join(box.root, '.env.prod'), 'utf8')).toMatch(/^ATLAS_MCP_TOKEN=[A-Za-z0-9_-]{64}\n$/);
+        expect(env).toMatch(/^POSTGRES_USER=\nATLAS_MASTER_KEY=[A-Za-z0-9+/]{43}=\n$/);
+        expect(readFileSync(join(box.root, '.env.prod'), 'utf8')).toMatch(/^ATLAS_MASTER_KEY=[A-Za-z0-9+/]{43}=\n$/);
         expect(readFileSync(join(box.home, 'pnpm.log'), 'utf8')).toBe('pnpm install\npnpm db:up\npnpm db:wait\npnpm db:migrate\npnpm doctor\n');
         expect(readFileSync(join(box.home, 'claude.log'), 'utf8')).toBe('claude mcp add-json atlas --scope user {"url":"http://127.0.0.1:4500/mcp"}\n');
 
@@ -216,7 +216,7 @@ describe('scripts/bootstrap.sh', () => {
         const second = box.run('--non-interactive');
         expect(second.code, second.out).toBe(0);
         expect(readFileSync(join(box.root, '.env'), 'utf8')).toBe(env);
-        expect(second.out).toContain('keep: .env already has ATLAS_MCP_TOKEN');
+        expect(second.out).toContain('keep: .env already has ATLAS_MASTER_KEY');
     });
 
     it('names the failed step and how to resume', () => {

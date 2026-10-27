@@ -1,0 +1,29 @@
+# Atlas Enterprise server image (spec §10): the API serves the built web
+# bundle on one origin. TLS terminates at the customer's ingress / load
+# balancer. Required at run time: DATABASE_URL, ATLAS_PUBLIC_URL,
+# ATLAS_MASTER_KEY. Migrations run at container start.
+
+FROM node:22-bookworm-slim AS build
+# node-pty compiles from source when no prebuild matches the platform.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
+RUN npm install -g pnpm@11.5.1
+WORKDIR /app
+COPY . .
+RUN pnpm install --frozen-lockfile
+RUN pnpm -F @atlas/web exec vite build
+
+FROM node:22-bookworm-slim
+# git: the server still clones and pushes until P3 moves that onto runners.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN npm install -g pnpm@11.5.1
+WORKDIR /app
+COPY --from=build /app /app
+ENV NODE_ENV=production \
+    ATLAS_BIND_HOST=0.0.0.0 \
+    API_PORT=8080
+EXPOSE 8080
+CMD ["sh", "-c", "pnpm -F @atlas/api db:migrate && exec pnpm -F @atlas/api start"]

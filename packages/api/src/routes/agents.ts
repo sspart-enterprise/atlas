@@ -7,6 +7,7 @@ import {
     RoleNotInCatalogError,
 } from '../services/agents.js';
 import { agentMemoryService } from '../services/agent-memory.js';
+import { actingUserId } from '../services/principal.js';
 import { compilePromptFor } from '../services/compile-prompt.js';
 import {
     marketplaceService,
@@ -179,7 +180,7 @@ export async function agentsRoutes(app: FastifyInstance) {
     app.post('/api/agents', async (req, reply) => {
         const body = CreateAgentSchema.parse(req.body);
         try {
-            return reply.status(201).send(await agentsService.create(body));
+            return reply.status(201).send(await agentsService.create(body, await actingUserId(req)));
         } catch (err) {
             if (err instanceof ModelNotInRegistryError || err instanceof RoleNotInCatalogError) {
                 return reply.status(400).send({ error: err.message, code: err.code });
@@ -195,7 +196,7 @@ export async function agentsRoutes(app: FastifyInstance) {
             return reply.status(404).send({ error: 'Agent not found' });
         const body = UpdateAgentSchema.parse(req.body);
         try {
-            return reply.send(await agentsService.update(id, body));
+            return reply.send(await agentsService.update(id, body, await actingUserId(req)));
         } catch (err) {
             if (err instanceof ModelNotInRegistryError || err instanceof RoleNotInCatalogError) {
                 return reply.status(400).send({ error: err.message, code: err.code });
@@ -596,7 +597,7 @@ export async function agentsRoutes(app: FastifyInstance) {
                 return reply.status(400).send({ error: 'Invalid version' });
             }
             try {
-                const next = await agentsService.revertPrompt(id, v);
+                const next = await agentsService.revertPrompt(id, v, await actingUserId(req));
                 return reply.send(next);
             } catch (e) {
                 return reply.status(404).send({ error: (e as Error).message });

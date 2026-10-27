@@ -54,7 +54,7 @@ for (const entry of await marketplaceService.search()) {
 }
 const workspace = join(tmpdir(), 'atlas-perf-workspace');
 mkdirSync(workspace, { recursive: true });
-await db.updateTable('settings').set({ onboarding_complete: 1, workspace_path: workspace }).where('id', '=', 1).execute();
+await db.updateTable('org_settings').set({ workspace_path: workspace }).where('id', '=', 1).execute();
 
 const agents = (await db.selectFrom('agents').select(['id']).orderBy('id').execute()).map((a) => a.id);
 if (agents.length === 0) throw new Error('perf-seed: no agents installed');

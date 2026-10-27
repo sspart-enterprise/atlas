@@ -45,7 +45,7 @@ import { decideRunRouting } from './agent-runner-outcome-routing.js';
 import { runNamedCommand } from './verification-gate.js';
 import { recordGateResult } from './run-gate-results.js';
 import { checkLogPath, writeScriptStepLog } from './script-step-log.js';
-import { settingsService } from './settings.js';
+import { getOrgSettings } from './org-settings.js';
 import { recordRunEvent } from './workflow-run-events.js';
 import {
     WORKTREE_BRANCH_RE,
@@ -87,6 +87,7 @@ export class WorkflowStartError extends Error {
 
 interface RunRow {
     id: string;
+    started_by_user_id: string | null;
     workflow_id: string;
     item_id: string | null;
     project_id: string | null;
@@ -231,7 +232,7 @@ export async function startWorkflowRun(
     workflowId: string,
     itemId: string | null,
     parent?: ParentStep,
-    opts: { fromSubtasks?: boolean; repoIds?: string[] } = {},
+    opts: { fromSubtasks?: boolean; repoIds?: string[]; startedByUserId?: string | null } = {},
 ): Promise<string> {
     const workflow = await loadWorkflow(workflowId);
     if (!workflow) throw new WorkflowStartError('not_found', 'Workflow not found');
@@ -295,6 +296,8 @@ export async function startWorkflowRun(
                 project_id: projectId,
                 graph_snapshot: JSON.stringify(graph),
                 branch,
+                // A sub-workflow acts for whoever started its parent run.
+                started_by_user_id: parent ? parent.run.started_by_user_id : (opts.startedByUserId ?? null),
                 ...(opts.repoIds ? { repo_ids: JSON.stringify(opts.repoIds) } : {}),
                 ...(parent
                     ? {
@@ -489,7 +492,7 @@ async function executeScriptCheck(run: RunRow, node: IWorkflowNode, command: str
             await writeScriptStepLog(workspace ?? path, entry).catch(() => null);
             // One folder per attempt, so a red run's log survives the green one that
             // follows it. The path is absolute: the run page opens it directly.
-            const workspacePath = (await settingsService.get()).workspace_path;
+            const workspacePath = (await getOrgSettings()).workspace_path;
             if (workspacePath) {
                 const attempt = join(workspacePath, 'check-logs', run.id, `${Date.now()}-${node.id}`);
                 const rel = await writeScriptStepLog(attempt, entry).catch(() => null);
@@ -1454,8 +1457,8 @@ export function computeNextWorkflowFire(cronExpr: string, from: Date, timezone?:
 }
 
 async function schedulingTimezone(): Promise<string | undefined> {
-    const row = await db.selectFrom('settings').select('quiet_hours_timezone').where('id', '=', 1).executeTakeFirst();
-    return row?.quiet_hours_timezone ?? undefined;
+    const row = await db.selectFrom('org_settings').select('scheduling_timezone').where('id', '=', 1).executeTakeFirst();
+    return row?.scheduling_timezone ?? undefined;
 }
 
 async function oldestReadyItem(workflowId: string, readyByLastFire: boolean): Promise<string | null> {

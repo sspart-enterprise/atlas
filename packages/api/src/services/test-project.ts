@@ -104,7 +104,7 @@ async function freePrefix(): Promise<string> {
 }
 
 async function workspaceRoot(): Promise<string> {
-    const row = await db.selectFrom('settings').select(['workspace_path']).executeTakeFirst();
+    const row = await db.selectFrom('org_settings').select(['workspace_path']).executeTakeFirst();
     return (row?.workspace_path as string | null) || join(homedir(), '.atlas', 'workspace');
 }
 

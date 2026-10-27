@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => {
     const loadConfig = vi.fn(() => ({
         apiBase: 'http://api.test',
         requestTimeoutMs: 5000,
-        mcpToken: 'test-token',
+        bearerToken: 'test-token',
     }));
     const createServer = vi.fn(() => ({ connect, close }));
     return {
@@ -55,7 +55,7 @@ describe('main', () => {
         expect(mocks.createServer).toHaveBeenCalledWith({
             apiBase: 'http://api.test',
             requestTimeoutMs: 5000,
-            mcpToken: 'test-token',
+            bearerToken: 'test-token',
         });
         expect(mocks.StdioServerTransport).toHaveBeenCalledTimes(1);
         expect(mocks.connect).toHaveBeenCalledTimes(1);

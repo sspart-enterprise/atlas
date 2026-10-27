@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+.git
+.env
+.env.prod
+.superpowers
+.claude
+e2e-logs
+logs
+test-results
+playwright-report
+docs/visual-audit
+*.stackdump

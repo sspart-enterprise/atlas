@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { TEST_USER_ID, buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { sql } from 'kysely';
 
@@ -363,5 +363,14 @@ describe('GET /api/reminders — status list + paging', () => {
     it('400 for an unknown status or a bad limit', async () => {
         expect((await app.inject({ method: 'GET', url: '/api/reminders?status=active,bogus' })).statusCode).toBe(400);
         expect((await app.inject({ method: 'GET', url: '/api/reminders?limit=-1' })).statusCode).toBe(400);
+    });
+});
+
+describe('reminders are personal (Atlas Enterprise P0)', () => {
+    it("stores the signed-in user's id on a created reminder", async () => {
+        const res = await app.inject({ method: 'POST', url: '/api/reminders', payload: VALID_REMINDER });
+        expect(res.statusCode).toBe(201);
+        const row = await testDb.selectFrom('reminders').select('user_id').where('id', '=', JSON.parse(res.body).id).executeTakeFirstOrThrow();
+        expect(row.user_id).toBe(TEST_USER_ID.admin);
     });
 });

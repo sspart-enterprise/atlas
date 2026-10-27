@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { CreateScratchPadSchema, UpdateScratchPadSchema } from '@atlas/shared';
+import { actingUserId } from '../services/principal.js';
 import { scratchPadService } from '../services/scratch-pad.js';
 
 // P12 — REST surface for the Scratch Pad. Free-form markdown tiles for the
@@ -20,7 +21,7 @@ export async function scratchPadRoutes(app: FastifyInstance): Promise<void> {
     app.post('/api/scratch-pad', async (req, reply) => {
         /* v8 ignore next */
         const body = CreateScratchPadSchema.parse(req.body ?? {});
-        const created = await scratchPadService.create(body);
+        const created = await scratchPadService.create(body, await actingUserId(req));
         return reply.status(201).send(created);
     });
 

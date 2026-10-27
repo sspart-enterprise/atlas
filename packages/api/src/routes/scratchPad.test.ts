@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { TEST_USER_ID, buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import type { IScratchPad } from '@atlas/shared';
 
@@ -183,5 +183,14 @@ describe('scratchPad routes', () => {
             url: '/api/scratch-pad/missing',
         });
         expect(res.statusCode).toBe(404);
+    });
+});
+
+describe('scratch pad tiles are personal (Atlas Enterprise P0)', () => {
+    it("stores the signed-in user's id on a created tile", async () => {
+        const res = await app.inject({ method: 'POST', url: '/api/scratch-pad', payload: { title: 'mine', body_md: 'x' } });
+        expect(res.statusCode).toBe(201);
+        const row = await testDb.selectFrom('scratch_pad').select('user_id').where('id', '=', JSON.parse(res.body).id).executeTakeFirstOrThrow();
+        expect(row.user_id).toBe(TEST_USER_ID.admin);
     });
 });

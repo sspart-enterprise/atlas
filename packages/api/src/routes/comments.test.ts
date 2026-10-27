@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { buildTestApp, runAs } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 import { commentsService } from '../services/comments.js';
@@ -412,10 +412,9 @@ describe('DELETE /api/issues/links/:linkId', () => {
         expect(res.statusCode).toBe(400);
     });
 
-    // MCP add_link / remove_link forward the calling agent as
-    // `x-atlas-agent-id`; recordLinkEvent used to write a null actor on
-    // both endpoints, so every agent link rendered as the Owner.
-    it('credits x-atlas-agent-id as the actor on link_created + link_deleted (both endpoints)', async () => {
+    // MCP add_link / remove_link run with the agent's run token; the link
+    // events on both endpoints credit that agent (spec §3.3).
+    it('credits the run token agent as the actor on link_created + link_deleted (both endpoints)', async () => {
         await insertItem({
             id: 'ATL-2',
             type: 'sub_task',
@@ -424,7 +423,7 @@ describe('DELETE /api/issues/links/:linkId', () => {
             parent_type: 'task',
             title: 'Story',
         });
-        const headers = { 'x-atlas-agent-id': 'agent-coder' };
+        const headers = await runAs('agent-coder');
         const createRes = await app.inject({
             method: 'POST',
             url: '/api/issues/sub_task/ATL-2/links',
@@ -670,11 +669,11 @@ describe('POST /api/issues/:type/:id/external-links', () => {
         expect(body.external_ref).toBe('42');
     });
 
-    it('credits x-atlas-agent-id as the actor on the external link_created event', async () => {
+    it('credits the run token agent as the actor on the external link_created event', async () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/issues/task/ATL-1/external-links',
-            headers: { 'x-atlas-agent-id': 'agent-coder' },
+            headers: await runAs('agent-coder'),
             payload: { link_kind: 'pull_request', url: 'https://github.com/foo/bar/pull/77', title: 'x' },
         });
         expect(res.statusCode).toBe(201);

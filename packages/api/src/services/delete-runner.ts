@@ -3,7 +3,7 @@ import { rm, access } from 'node:fs/promises';
 import { resolve as resolvePath, sep } from 'node:path';
 import { projectsService } from './projects.js';
 import { projectReposService } from './project-repos.js';
-import { settingsService } from './settings.js';
+import { getOrgSettings } from './org-settings.js';
 import { broadcastSSE } from '../routes/events.js';
 import { notificationsService } from './notifications.js';
 
@@ -55,7 +55,7 @@ export function startDelete(input: StartDeleteInput): string {
             // caller who has already flipped `projects.git_path` to `C:\`,
             // `/`, or any other sensitive tree can turn a purge into an
             // arbitrary-directory wipe (confirm_name only catches typos).
-            const settings = await settingsService.get();
+            const settings = await getOrgSettings();
             const workspaceRoot = settings.workspace_path
                 ? resolvePath(settings.workspace_path)
                 : '';

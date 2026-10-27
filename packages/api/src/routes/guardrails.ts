@@ -1,13 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { CreateGuardrailRuleSchema, UpdateGuardrailRuleSchema } from '@atlas/shared';
 import { guardrailsService } from '../services/guardrails.js';
-import { settingsService } from '../services/settings.js';
+import { getOrgSettings } from '../services/org-settings.js';
 
 export async function guardrailsRoutes(app: FastifyInstance) {
     app.get('/api/guardrails', async (_req, reply) => {
         const [rules, settings] = await Promise.all([
             guardrailsService.list(),
-            settingsService.get(),
+            getOrgSettings(),
         ]);
         return reply.send({ rules, published_at: settings.guardrails_published_at });
     });

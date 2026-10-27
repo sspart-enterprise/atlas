@@ -5,7 +5,7 @@ import type { IAgent } from '@atlas/shared';
 const config = {
     apiBase: 'http://api.test',
     requestTimeoutMs: 5000,
-    mcpToken: 'unit-secret',
+    bearerToken: 'unit-secret',
 };
 
 const okJson = (body: unknown) =>
@@ -40,7 +40,7 @@ const sampleAgent: IAgent = {
 afterEach(() => vi.restoreAllMocks());
 
 describe('createApiClient — agent endpoints', () => {
-    it('listAgents hits /api/agents with GET and no token header', async () => {
+    it('listAgents hits /api/agents with GET and the run token as a bearer', async () => {
         const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okJson([sampleAgent]));
         const out = await createApiClient(config).listAgents();
         expect(out).toEqual([sampleAgent]);
@@ -48,7 +48,7 @@ describe('createApiClient — agent endpoints', () => {
         expect(url).toBe('http://api.test/api/agents');
         expect((init as RequestInit).method).toBe('GET');
         const headers = (init as RequestInit).headers as Record<string, string>;
-        expect(headers['X-Atlas-Token']).toBeUndefined();
+        expect(headers['Authorization']).toBe('Bearer unit-secret');
     });
 
     it('getAgent fans out to two parallel GETs', async () => {
@@ -83,7 +83,7 @@ describe('createApiClient — agent endpoints', () => {
         expect(postUrl).toBe('http://api.test/api/agents');
         expect((postInit as RequestInit).method).toBe('POST');
         const headers = (postInit as RequestInit).headers as Record<string, string>;
-        expect(headers['X-Atlas-Token']).toBe('unit-secret');
+        expect(headers['Authorization']).toBe('Bearer unit-secret');
         expect(headers['Content-Type']).toBe('application/json');
         expect(JSON.parse((postInit as RequestInit).body as string)).toMatchObject({
             id: 'a1',
@@ -104,7 +104,7 @@ describe('createApiClient — agent endpoints', () => {
         expect(patchUrl).toBe('http://api.test/api/agents/a1');
         expect((patchInit as RequestInit).method).toBe('PATCH');
         const headers = (patchInit as RequestInit).headers as Record<string, string>;
-        expect(headers['X-Atlas-Token']).toBe('unit-secret');
+        expect(headers['Authorization']).toBe('Bearer unit-secret');
     });
 
     it('tolerates empty 204 responses (decoded as undefined)', async () => {
@@ -179,7 +179,7 @@ describe('createApiClient — agent endpoints', () => {
             const promise = createApiClient({
                 apiBase: 'http://api.test',
                 requestTimeoutMs: 100,
-                mcpToken: '',
+                bearerToken: '',
             }).listAgents();
             const settled = vi.fn();
             promise.catch(settled);
@@ -193,7 +193,7 @@ describe('createApiClient — agent endpoints', () => {
         }
     });
 
-    it('omits the token header when mcpToken is empty', async () => {
+    it('omits Authorization when there is no run token', async () => {
         const fetchSpy = vi
             .spyOn(globalThis, 'fetch')
             .mockResolvedValueOnce(okJson(sampleAgent))
@@ -204,11 +204,11 @@ describe('createApiClient — agent endpoints', () => {
         await createApiClient({
             apiBase: 'http://api.test',
             requestTimeoutMs: 5000,
-            mcpToken: '',
+            bearerToken: '',
         }).updateAgent('a1', { description: 'x' });
         const [, init] = fetchSpy.mock.calls[0]!;
         const headers = (init as RequestInit).headers as Record<string, string>;
-        expect(headers['X-Atlas-Token']).toBeUndefined();
+        expect(headers['Authorization']).toBeUndefined();
     });
 });
 
@@ -260,7 +260,7 @@ describe('createApiClient — agent lifecycle gaps (delete + memory + runs)', ()
         expect(url).toBe('http://api.test/api/agents/a1');
         expect((init as RequestInit).method).toBe('DELETE');
         const headers = (init as RequestInit).headers as Record<string, string>;
-        expect(headers['X-Atlas-Token']).toBe('unit-secret');
+        expect(headers['Authorization']).toBe('Bearer unit-secret');
     });
 
     it('getAgentMemory hits /memory with GET', async () => {
@@ -290,7 +290,7 @@ describe('createApiClient — agent lifecycle gaps (delete + memory + runs)', ()
         expect(body.mode).toBe('append');
         expect(body.body_md).toContain('- note');
         const headers = (init as RequestInit).headers as Record<string, string>;
-        expect(headers['X-Atlas-Token']).toBe('unit-secret');
+        expect(headers['Authorization']).toBe('Bearer unit-secret');
     });
 
     it('listAgentRuns GETs /runs', async () => {
@@ -355,7 +355,7 @@ describe('createApiClient — issue create endpoints', () => {
             title: 'New',
         });
         const headers = (init as RequestInit).headers as Record<string, string>;
-        expect(headers['X-Atlas-Token']).toBe('unit-secret');
+        expect(headers['Authorization']).toBe('Bearer unit-secret');
     });
 });
 

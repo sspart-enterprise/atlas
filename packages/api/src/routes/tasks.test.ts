@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { buildTestApp, runAs } from '../../tests/_auth.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 
@@ -373,12 +373,12 @@ describe('PATCH /api/tasks/:id/assign — requested_by_agent_id non-null branch'
     });
 });
 
-describe('POST /api/tasks — x-atlas-agent-id attribution', () => {
-    it('credits the header agent as the created actor + default reporter', async () => {
+describe('POST /api/tasks — run-token attribution (spec §3.3)', () => {
+    it('credits the run token agent as the created actor + default reporter', async () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/tasks',
-            headers: { 'x-atlas-agent-id': 'agent-coder' },
+            headers: await runAs('agent-coder'),
             payload: { project_id: 'p1', title: 'Imported' },
         });
         expect(res.statusCode).toBe(201);

@@ -1,0 +1,100 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { LoginSchema, SetupSchema, UpdateSsoSchema } from '@atlas/shared';
+import { getAuthConfig, loginLocal, updateSso } from '../services/auth.js';
+import { writeAudit } from '../services/audit.js';
+import { requireOrgAdmin, requireUser } from '../services/principal.js';
+import { completeSetup, getSetupStatus } from '../services/setup.js';
+import {
+    OIDC_FLOW_COOKIE,
+    OidcLoginError,
+    clearFlowCookie,
+    finishOidcLogin,
+    resetOidcCache,
+    startOidcLogin,
+} from '../services/oidc.js';
+import { publicOrigin } from '../services/principal.js';
+import { SESSION_COOKIE, clearSessionCookie, deleteSession, readCookie, sessionCookie } from '../services/sessions.js';
+import { toPublicUser } from '../services/users.js';
+
+export function requestMeta(req: FastifyRequest): { ip: string | null; user_agent: string | null } {
+    const ua = req.headers['user-agent'];
+    return { ip: req.ip ?? null, user_agent: typeof ua === 'string' ? ua : null };
+}
+
+// Identity routes (spec §3). The public ones are listed in PUBLIC_ROUTES
+// (services/principal.ts); everything else needs a session like any route.
+export async function authRoutes(app: FastifyInstance) {
+    app.get('/api/setup/status', async (_req, reply) => {
+        return reply.send(await getSetupStatus());
+    });
+
+    app.post('/api/setup', async (req, reply) => {
+        const body = SetupSchema.parse(req.body);
+        const { user, session } = await completeSetup(body, requestMeta(req));
+        return reply
+            .status(201)
+            .header('set-cookie', sessionCookie(session.token, session.expires_at))
+            .send(toPublicUser(user));
+    });
+
+    app.get('/api/auth/config', async (_req, reply) => {
+        return reply.send(await getAuthConfig());
+    });
+
+    app.post('/api/auth/login', async (req, reply) => {
+        const body = LoginSchema.parse(req.body);
+        const { user, session } = await loginLocal(body.email, body.password, requestMeta(req));
+        return reply.header('set-cookie', sessionCookie(session.token, session.expires_at)).send(toPublicUser(user));
+    });
+
+    app.post('/api/auth/logout', async (req, reply) => {
+        const user = requireUser(req);
+        const token = readCookie(req.headers['cookie'], SESSION_COOKIE);
+        if (token) await deleteSession(token);
+        await writeAudit({ user_id: user.id, action: 'auth.logout', ip: req.ip ?? null });
+        return reply.status(204).header('set-cookie', clearSessionCookie()).send();
+    });
+
+    app.get('/api/auth/me', async (req, reply) => {
+        return reply.send(toPublicUser(requireUser(req)));
+    });
+
+    // Admin → SSO lands with the P2 admin pages; the endpoint (and its audit
+    // trail) exists from P0 so SSO can be changed after /setup.
+    app.put('/api/admin/sso', async (req, reply) => {
+        const admin = requireOrgAdmin(req);
+        const body = UpdateSsoSchema.parse(req.body);
+        const org = await updateSso(body, { user_id: admin.id, ip: req.ip ?? null });
+        resetOidcCache();
+        return reply.send(org);
+    });
+
+    // OIDC failures land on the login page with a code it has copy for; the
+    // reason goes to the log, never the URL.
+    const toLogin = (err: unknown, req: FastifyRequest): string => {
+        const code = err instanceof OidcLoginError ? err.code : 'oidc_failed';
+        req.log.warn({ reason: err instanceof Error ? err.message : String(err), code }, '[auth] OIDC login failed');
+        return `/login?error=${code}`;
+    };
+
+    app.get('/api/auth/oidc/start', async (req, reply) => {
+        try {
+            const { redirect, cookie } = await startOidcLogin();
+            return reply.header('set-cookie', cookie).redirect(redirect);
+        } catch (err) {
+            return reply.redirect(toLogin(err, req));
+        }
+    });
+
+    app.get('/api/auth/oidc/callback', async (req, reply) => {
+        try {
+            const current = new URL(req.url, publicOrigin());
+            const { session } = await finishOidcLogin(current, readCookie(req.headers['cookie'], OIDC_FLOW_COOKIE), requestMeta(req));
+            return reply
+                .header('set-cookie', [sessionCookie(session.token, session.expires_at), clearFlowCookie()])
+                .redirect('/');
+        } catch (err) {
+            return reply.header('set-cookie', clearFlowCookie()).redirect(toLogin(err, req));
+        }
+    });
+}

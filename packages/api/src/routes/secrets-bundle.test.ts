@@ -7,7 +7,8 @@ import { buildTestApp } from '../../tests/_auth.js';
 import { environmentSecretsService } from '../services/environment-secrets.js';
 import { jiraSync } from '../services/jira-sync.js';
 import { projectEnvFileService } from '../services/project-env-file.js';
-import { settingsService } from '../services/settings.js';
+import { getNotifyChannel, updatePreferences } from '../services/user-preferences.js';
+import { TEST_USER_ID, ensureTestSession } from '../../tests/_auth.js';
 import { closeTestDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
 
@@ -35,11 +36,9 @@ describe('/api/secrets-bundle', () => {
         await projectEnvFileService.dbUpsert('p1', [{ key: 'DB_URL', value: 'postgres://x' }]);
         await projectEnvFileService.dbUpsert('p2', [{ key: 'GONE_KEY', value: 'g' }]);
         await jiraSync.saveConfig({ site_url: 'https://acme.atlassian.net', email: 'me@acme.test', api_token: 'jira-tok' });
-        await settingsService.updateExternalNotificationBatch({
-            external_notification_provider: 'telegram',
-            external_notification_token: 'bot-tok',
-            external_notification_chat_id: '42',
-        });
+        // The notification channel is personal: the bundle carries the caller's.
+        await ensureTestSession('admin');
+        await updatePreferences(TEST_USER_ID.admin, { notify_provider: 'telegram', notify_token: 'bot-tok', notify_chat_id: '42' });
 
         const exported = await post('/api/secrets-bundle/export', { passphrase: PASS });
         expect(exported.statusCode).toBe(200);
@@ -72,12 +71,8 @@ describe('/api/secrets-bundle', () => {
             ]),
         );
         expect(await jiraSync.revealToken()).toBe('jira-tok');
-        const s = await settingsService.getWithSecrets();
-        expect([s.external_notification_provider, s.external_notification_token, s.external_notification_chat_id]).toEqual([
-            'telegram',
-            'bot-tok',
-            '42',
-        ]);
+        const c = await getNotifyChannel(TEST_USER_ID.admin);
+        expect([c.provider, c.token, c.chat_id]).toEqual(['telegram', 'bot-tok', '42']);
     });
 
     it('refuses a tampered file and a file from a newer Atlas', async () => {
@@ -114,11 +109,11 @@ describe('/api/secrets-bundle', () => {
     it("a bundle without Jira or a channel leaves this machine's Jira and channel alone", async () => {
         const bundle = (await post('/api/secrets-bundle/export', { passphrase: PASS })).json();
         await jiraSync.saveConfig({ site_url: 'https://acme.atlassian.net', email: 'me@acme.test', api_token: 'keep-me' });
-        await settingsService.updateExternalNotificationBatch({ external_notification_token: 'keep-bot', external_notification_chat_id: '7' });
+        await updatePreferences(TEST_USER_ID.admin, { notify_token: 'keep-bot', notify_chat_id: '7' });
         const res = await post('/api/secrets-bundle/import', { passphrase: PASS, bundle });
         expect(res.json()).toMatchObject({ jira: false, notification: false });
         expect(await jiraSync.revealToken()).toBe('keep-me');
-        expect((await settingsService.getWithSecrets()).external_notification_token).toBe('keep-bot');
+        expect((await getNotifyChannel(TEST_USER_ID.admin)).token).toBe('keep-bot');
     });
 
     it('refuses a short passphrase', async () => {

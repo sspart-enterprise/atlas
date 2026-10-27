@@ -42,7 +42,7 @@ import { createHttpMcpHandler } from './http-handler.js';
 const CONFIG = {
     apiBase: 'http://api.test',
     requestTimeoutMs: 5000,
-    mcpToken: 'test-token',
+    bearerToken: '',
 };
 
 // Minimal req/res stubs — only the surface the SDK transport touches is
@@ -64,7 +64,7 @@ function makeReqRes() {
             }
         },
     } as unknown as ServerResponse & { emit: (e: 'close') => void };
-    const req = {} as IncomingMessage;
+    const req = { headers: {} } as IncomingMessage;
     return { req, res };
 }
 
@@ -132,5 +132,13 @@ describe('createHttpMcpHandler', () => {
     it('close: is a no-op (per-request teardown owns lifecycle)', async () => {
         const host = await createHttpMcpHandler(CONFIG);
         await expect(host.close()).resolves.toBeUndefined();
+    });
+
+    it("forwards each request's run token to the API client (spec §3.3 run principal)", async () => {
+        const host = await createHttpMcpHandler(CONFIG);
+        const { res } = makeReqRes();
+        const req = { headers: { authorization: 'Bearer atr_abc.def' } } as unknown as IncomingMessage;
+        await host.handle(req, res, {});
+        expect(mocks.createServerMock).toHaveBeenCalledWith({ ...CONFIG, bearerToken: 'atr_abc.def' });
     });
 });

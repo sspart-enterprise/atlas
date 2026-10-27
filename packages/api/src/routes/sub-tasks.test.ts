@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { buildTestApp, runAs } from '../../tests/_auth.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 
@@ -278,16 +278,16 @@ describe('DELETE /api/sub-tasks/:id', () => {
     });
 });
 
-describe('PATCH routes — x-atlas-agent-id attribution on field_updated', () => {
+describe('PATCH routes — run-token attribution on field_updated (spec §3.3)', () => {
     it.each([
         { url: 'SUB', payload: { title: 'Renamed sub-task' } },
         { url: '/api/tasks/ATL-1', payload: { title: 'Renamed task' } },
-    ])('PATCH $url credits the header agent on field_updated', async (c) => {
+    ])('PATCH $url credits the run token agent on field_updated', async (c) => {
         const url = c.url === 'SUB' ? `/api/sub-tasks/${(await createSubTask()).id}` : c.url;
         const res = await app.inject({
             method: 'PATCH',
             url,
-            headers: { 'x-atlas-agent-id': 'agent-coder' },
+            headers: await runAs('agent-coder'),
             payload: c.payload,
         });
         expect(res.statusCode).toBe(200);
@@ -300,7 +300,7 @@ describe('PATCH routes — x-atlas-agent-id attribution on field_updated', () =>
     });
 });
 
-describe('create routes — x-atlas-agent-id attribution', () => {
+describe('create routes — run-token attribution (spec §3.3)', () => {
     async function createdEvent(itemId: string) {
         return testDb
             .selectFrom('issue_events')
@@ -313,11 +313,11 @@ describe('create routes — x-atlas-agent-id attribution', () => {
     it.each([
         { url: '/api/tasks', payload: { project_id: 'p1', title: 'T' } },
         { url: '/api/tasks/ATL-1/sub-tasks', payload: { title: 'S' } },
-    ])('POST $url credits the header agent as actor + default reporter', async (c) => {
+    ])('POST $url credits the run token agent as actor + default reporter', async (c) => {
         const res = await app.inject({
             method: 'POST',
             url: c.url,
-            headers: { 'x-atlas-agent-id': 'agent-coder' },
+            headers: await runAs('agent-coder'),
             payload: c.payload,
         });
         expect(res.statusCode).toBe(201);
@@ -326,12 +326,12 @@ describe('create routes — x-atlas-agent-id attribution', () => {
         expect((await createdEvent(item.id)).actor_agent_id).toBe('agent-coder');
     });
 
-    it('keeps an explicit body reporter but still credits the header agent as actor', async () => {
+    it('keeps an explicit body reporter but still credits the run token agent as actor', async () => {
         await insertAgent({ id: 'agent-po-writer' });
         const res = await app.inject({
             method: 'POST',
             url: '/api/tasks/ATL-1/sub-tasks',
-            headers: { 'x-atlas-agent-id': 'agent-po-writer' },
+            headers: await runAs('agent-po-writer'),
             payload: { title: 'S', reporter_agent_id: 'agent-coder' },
         });
         const item = JSON.parse(res.body) as { id: string; reporter_agent_id: string | null };
@@ -339,11 +339,11 @@ describe('create routes — x-atlas-agent-id attribution', () => {
         expect((await createdEvent(item.id)).actor_agent_id).toBe('agent-po-writer');
     });
 
-    it('ignores a header naming an unknown agent (Owner attribution, no FK 500)', async () => {
+    it('ignores a self-declared x-atlas-agent-id header (identity comes from the run token only)', async () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/tasks/ATL-1/sub-tasks',
-            headers: { 'x-atlas-agent-id': 'agent-nope' },
+            headers: { 'x-atlas-agent-id': 'agent-coder' },
             payload: { title: 'S' },
         });
         expect(res.statusCode).toBe(201);

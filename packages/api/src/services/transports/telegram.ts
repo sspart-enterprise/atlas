@@ -1,4 +1,3 @@
-import { settingsService } from '../settings.js';
 import { TRANSPORT_TIMEOUT_MS, type ExternalNotificationTransport } from './types.js';
 
 const TELEGRAM_MAX_CHARS = 4096;
@@ -13,14 +12,9 @@ function telegramApiBase(): string {
 // toggles; this file does NOT gate — `send()` always attempts delivery
 // when `isConfigured()` is true.
 
-function getTransportCredentials(
-    s: { external_notification_token: string | null; external_notification_chat_id: string | null },
-): { token: string; chatId: string } | null {
-    if (!s.external_notification_token || !s.external_notification_chat_id) return null;
-    return {
-        token: s.external_notification_token,
-        chatId: s.external_notification_chat_id,
-    };
+function getTransportCredentials(c: { token: string | null; chat_id: string | null }): { token: string; chatId: string } | null {
+    if (!c.token || !c.chat_id) return null;
+    return { token: c.token, chatId: c.chat_id };
 }
 
 async function postMessage(
@@ -57,23 +51,17 @@ async function fetchBotUsername(token: string): Promise<string | null> {
 }
 
 export const telegramTransport: ExternalNotificationTransport = {
-    isConfigured: (s) =>
-        !!s.external_notification_token && !!s.external_notification_chat_id,
+    isConfigured: (c) => !!c.token && !!c.chat_id,
 
-    async send(message: string, s): Promise<void> {
-        // Settings arrive pre-decrypted from `transportSend`
-        // — no local DB roundtrip. See ExternalNotificationTransport.send
-        // for the rationale (single-fetch invariant + race-window fix).
-        const config = getTransportCredentials(s);
+    async send(message: string, c): Promise<void> {
+        const config = getTransportCredentials(c);
         if (!config) return;
         await postMessage(config, message);
     },
 
-    async test() {
-        const s = await settingsService.getWithSecrets();
-        const config = getTransportCredentials(s);
+    async test(c) {
+        const config = getTransportCredentials(c);
         if (!config) {
-            await settingsService.recordExternalNotificationTest(false, null);
             return { ok: false, error: 'No Telegram token or chat ID configured' };
         }
 
@@ -83,10 +71,8 @@ export const telegramTransport: ExternalNotificationTransport = {
                 'Atlas test notification — external channel is connected.',
             );
             const botUsername = await fetchBotUsername(config.token);
-            await settingsService.recordExternalNotificationTest(true, botUsername);
             return { ok: true, endpoint_label: botUsername };
         } catch (err) {
-            await settingsService.recordExternalNotificationTest(false, null);
             return { ok: false, error: err instanceof Error ? err.message : String(err) };
         }
     },

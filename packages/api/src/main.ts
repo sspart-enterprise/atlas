@@ -13,6 +13,8 @@ import { bootStep } from './utils/boot-errors.js';
 import { startMcpHost, stopMcpHost, type IMcpHostHandle } from './plugins/mcp-host.js';
 import { apiPort } from './config.js';
 import { assertMasterKey } from './services/crypto.js';
+import { ensureSetupToken } from './services/setup.js';
+import { registerStaticWeb } from './plugins/static-web.js';
 
 const isDev = process.env['NODE_ENV'] !== 'production';
 
@@ -213,6 +215,8 @@ async function main(): Promise<void> {
     // Use buildApp's default logger config (stdout + persistent log file via
     // Pino multi-target transport). Tests pass `logger: false` and bypass it.
     const server = await buildApp();
+    // Spec §10: in the server image the API also serves the built web bundle.
+    if (await registerStaticWeb(server)) server.log.info('[web] serving packages/web/dist on the API origin');
     await bootSchedules();
     await catchUpMissedFires();
     // One-minute tick: stuck-run watchdog, reminders, token refresh, the
@@ -292,13 +296,19 @@ async function main(): Promise<void> {
         console.log(
             `\nAtlas API running at http://${HOST}:${PORT} (env: ${isDev ? 'dev' : 'prod'})\n`,
         );
+        // Spec §3.1: a fresh install prints a one-time token for /setup.
+        await ensureSetupToken({
+            warn: (msg) => {
+                server.log.warn(msg);
+                console.warn(msg);
+            },
+        });
         // Start the fixed-port MCP HTTP listener AFTER the API is up so the
         // first request the MCP forwards to apiBase actually has somewhere
         // to land. First-boot-wins: if another stack already owns :4500 the
         // host returns null and this instance runs API-only.
         mcpHost = await startMcpHost({
             apiBase: `http://127.0.0.1:${PORT}`,
-            mcpToken: process.env['ATLAS_MCP_TOKEN'] ?? '',
             log: server.log,
         });
     } catch (err) {

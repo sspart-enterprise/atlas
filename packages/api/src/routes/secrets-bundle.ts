@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { MIN_PASSPHRASE, SecretsBundleSchema, secretsBundle } from '../services/secrets-bundle.js';
+import { requireUser } from '../services/principal.js';
 
 const Passphrase = z.string().min(MIN_PASSPHRASE, `Passphrase must be at least ${MIN_PASSPHRASE} characters`);
 
@@ -8,7 +9,7 @@ const Passphrase = z.string().min(MIN_PASSPHRASE, `Passphrase must be at least $
 export async function secretsBundleRoutes(app: FastifyInstance) {
     app.post('/api/secrets-bundle/export', async (req, reply) => {
         const { passphrase } = z.object({ passphrase: Passphrase }).strict().parse(req.body);
-        const bundle = await secretsBundle.export(passphrase);
+        const bundle = await secretsBundle.export(passphrase, requireUser(req).id);
         req.log.info({ tag: 'secret_reveal', scope: 'secrets_bundle' }, 'secrets bundle exported');
         return reply.send(bundle);
     });
@@ -18,6 +19,6 @@ export async function secretsBundleRoutes(app: FastifyInstance) {
             .object({ passphrase: z.string().min(1), bundle: SecretsBundleSchema })
             .strict()
             .parse(req.body);
-        return reply.send(await secretsBundle.import(bundle, passphrase));
+        return reply.send(await secretsBundle.import(bundle, passphrase, requireUser(req).id));
     });
 }

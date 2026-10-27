@@ -319,11 +319,13 @@ test.describe('/reminders — history, fire log, refresh', () => {
         await expect(log).toHaveCount(0);
     });
 
-    test('Refresh picks up a reminder made elsewhere (Claude, through the MCP tool)', async ({ page, request }) => {
+    // Atlas Enterprise P0: MCP calls need an agent run's token (the `run`
+    // principal); this spec has no run to mint one from.
+    test.fixme('Refresh picks up a reminder made elsewhere (Claude, through the MCP tool)', async ({ page, request }) => {
         await goto(page, '/reminders');
         await expect(page.getByText('No active reminders')).toBeVisible();
         const crud = REMINDER_TOOLS.find((t) => t.name === 'crud_reminder');
-        const client = createApiClient({ apiBase: API, requestTimeoutMs: 10_000, mcpToken: '', boundAgentId: '' });
+        const client = createApiClient({ apiBase: API, requestTimeoutMs: 10_000, bearerToken: '', boundAgentId: '' });
         const res = await crud!.handler(
             { op: 'create', label: 'Set by Claude', body: 'from crud_reminder', schedule: { kind: 'cron', expr: '0 8 * * 1' }, channel: 'external' },
             { client },

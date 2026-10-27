@@ -1,19 +1,19 @@
 import type { FastifyInstance } from 'fastify';
-import { settingsService } from '../services/settings.js';
 import { testExternalNotification } from '../services/external-notifications.js';
 import { envFileService } from '../services/env-file.js';
-import {
-    OnboardingSchema,
-    UpdateProfileSchema,
-    UpdateEnvSchema,
-    UpdateNotificationsSchema,
-    UpdateExternalNotificationSchema,
-} from '@atlas/shared';
+import { UpdateEnvSchema, UpdateOrgSettingsSchema, UpdatePreferencesSchema } from '@atlas/shared';
 import { rm } from 'node:fs/promises';
 import { db } from '../db/kysely-client.js';
 import { jiraAttachmentsDir } from '../services/jira-sync.js';
-import { teamConfigDir } from '../services/team-config.js';
 import { isValidLogLevel } from '../server.js';
+import { getOrgSettings, updateOrgSettings } from '../services/org-settings.js';
+import {
+    getPreferences,
+    revealNotifyToken,
+    revealNotifyWebhook,
+    updatePreferences,
+} from '../services/user-preferences.js';
+import { requireOrgAdmin, requireUser } from '../services/principal.js';
 
 // Env keys that must NEVER be writable through the /api/settings/env
 // surface. A caller could otherwise swap the deployment secret or public
@@ -39,129 +39,56 @@ const ENV_WRITE_DENYLIST = new Set([
 ]);
 
 export async function settingsRoutes(app: FastifyInstance) {
+    // Org settings (spec §8): everyone reads them, org admins change them.
     app.get('/api/settings', async (_req, reply) => {
-        return reply.send(await settingsService.get());
+        return reply.send(await getOrgSettings());
     });
 
-    app.post('/api/settings/onboard', async (req, reply) => {
-        const body = OnboardingSchema.parse(req.body);
-        return reply
-            .status(200)
-            .send(await settingsService.onboard(body.owner_name, body.workspace_path));
+    app.patch('/api/settings', async (req, reply) => {
+        requireOrgAdmin(req);
+        return reply.send(await updateOrgSettings(UpdateOrgSettingsSchema.parse(req.body)));
     });
 
-    app.patch('/api/settings/profile', async (req, reply) => {
-        const body = UpdateProfileSchema.parse(req.body);
-        return reply.send(await settingsService.updateProfile(body));
+    // Personal preferences: always the caller's own row.
+    app.get('/api/me/preferences', async (req, reply) => {
+        return reply.send(await getPreferences(requireUser(req).id));
     });
 
-    app.patch('/api/settings/constitution', async (req, reply) => {
-        // Length-cap + type-guard the payload — previously an unchecked
-        // cast, so `{ constitution_md: null }` would 500 on the DB write
-        // and a 50 MB string would land in the singleton settings row
-        // (which every agent-run prompt reads and templates in). 64k is
-        // ample for any real constitution and small enough that a runaway
-        // agent-generated payload can't bloat every subsequent CLI call.
-        const body = req.body as { constitution_md?: unknown };
-        const raw = body?.constitution_md;
-        if (typeof raw !== 'string') {
-            return reply.status(400).send({
-                error: 'constitution_md must be a string',
-                kind: 'validation_error',
-            });
-        }
-        if (raw.length > 64_000) {
-            return reply.status(400).send({
-                error: `constitution_md too long (${raw.length} > 64000)`,
-                kind: 'validation_error',
-            });
-        }
-        return reply.send(await settingsService.updateConstitution(raw));
+    app.patch('/api/me/preferences', async (req, reply) => {
+        const user = requireUser(req);
+        return reply.send(await updatePreferences(user.id, UpdatePreferencesSchema.parse(req.body)));
     });
 
-    app.patch(
-        '/api/settings/external-notification',
-        async (req, reply) => {
-            const body = UpdateExternalNotificationSchema.parse(req.body);
-            // G-007 — the schema is now `.strict()`, so a body with unknown
-            // keys throws above and the global handler turns it into a 400
-            // naming the key. This check is still load-bearing for the one
-            // case strictness cannot catch: a literally empty `{}`, which is
-            // valid against every-field-optional and would otherwise apply an
-            // empty patch and answer 200.
-            if (Object.values(body).every((v) => v === undefined)) {
-                return reply.status(400).send({
-                    error:
-                        'No recognised fields in the request body. Expected one or more of: ' +
-                        'external_notification_provider, external_notification_token, ' +
-                        'external_notification_chat_id, external_notification_webhook_url.',
-                    kind: 'validation_error',
-                });
-            }
-            // Apply every provided field in ONE UPDATE — atomic. The
-            // previous per-field sequence would, on a mid-sequence failure,
-            // leave settings with `provider='teams'` but the old-provider
-            // token/webhook still in place, causing the next test-send to
-            // post the previous secret to the new provider.
-            const settings = await settingsService.updateExternalNotificationBatch({
-                external_notification_provider: body.external_notification_provider,
-                external_notification_token: body.external_notification_token,
-                external_notification_chat_id: body.external_notification_chat_id,
-                external_notification_webhook_url: body.external_notification_webhook_url,
-            });
-            return reply.send(settings);
-        },
-    );
-
-    app.post(
-        '/api/settings/external-notification/test',
-        async (_req, reply) => {
-            const result = await testExternalNotification();
-            return reply.status(result.ok ? 200 : 400).send(result);
-        },
-    );
-
-    // Batch-9 enterprise-secrets read model: on-demand reveal for the
-    // external-notification token + webhook URL. GET /api/settings
-    // returns these fields as `null` regardless of storage state; the
-    // UI reads `*_set` booleans to know whether a value is configured,
-    // and hits these POST endpoints one-shot when the Owner clicks
-    // Reveal. Requires the write-gate — reveal is an authenticated +
-    // auditable action.
-    app.post(
-        '/api/settings/external-notification/reveal-token',
-        async (req, reply) => {
-            const value = await settingsService.revealExternalNotificationToken();
-            if (value === null) {
-                return reply.status(404).send({ error: 'No external-notification token stored' });
-            }
-            req.log.info({ tag: 'secret_reveal', scope: 'external_notification_token' }, 'secret revealed');
-            return reply.send({ value });
-        },
-    );
-
-    app.post(
-        '/api/settings/external-notification/reveal-webhook-url',
-        async (req, reply) => {
-            const value = await settingsService.revealExternalNotificationWebhookUrl();
-            if (value === null) {
-                return reply.status(404).send({ error: 'No external-notification webhook URL stored' });
-            }
-            req.log.info({ tag: 'secret_reveal', scope: 'external_notification_webhook_url' }, 'secret revealed');
-            return reply.send({ value });
-        },
-    );
-
-    app.patch('/api/settings/notifications', async (req, reply) => {
-        const body = UpdateNotificationsSchema.parse(req.body);
-        return reply.send(await settingsService.updateNotifications(body));
+    app.post('/api/me/preferences/notify-test', async (req, reply) => {
+        const result = await testExternalNotification(requireUser(req).id);
+        return reply.status(result.ok ? 200 : 400).send(result);
     });
 
-    app.get('/api/settings/env', async (_req, reply) => {
+    // On-demand reveal of the caller's own channel secrets. GET bodies only
+    // carry `notify_token_set` / `notify_webhook_set`; plaintext leaves one
+    // value per request, logged as a secret reveal.
+    app.post('/api/me/preferences/reveal-token', async (req, reply) => {
+        const value = await revealNotifyToken(requireUser(req).id);
+        if (value === null) return reply.status(404).send({ error: 'No notification token stored' });
+        req.log.info({ tag: 'secret_reveal', scope: 'notify_token' }, 'secret revealed');
+        return reply.send({ value });
+    });
+
+    app.post('/api/me/preferences/reveal-webhook', async (req, reply) => {
+        const value = await revealNotifyWebhook(requireUser(req).id);
+        if (value === null) return reply.status(404).send({ error: 'No notification webhook URL stored' });
+        req.log.info({ tag: 'secret_reveal', scope: 'notify_webhook' }, 'secret revealed');
+        return reply.send({ value });
+    });
+
+    // The env file is deployment config: org admins only.
+    app.get('/api/settings/env', async (req, reply) => {
+        requireOrgAdmin(req);
         return reply.send({ vars: envFileService.read() });
     });
 
     app.patch('/api/settings/env', async (req, reply) => {
+        requireOrgAdmin(req);
         const body = UpdateEnvSchema.parse(req.body);
         // Security: reject keys that would let a caller escalate — swapping
         // ATLAS_MASTER_KEY / ATLAS_PUBLIC_URL, or PATH/NODE_OPTIONS/etc. to
@@ -195,6 +122,7 @@ export async function settingsRoutes(app: FastifyInstance) {
     // log-level row. The dedicated route is here so a UI control or a script
     // can target it without going through the env-vars surface.
     app.post('/api/settings/log-level', async (req, reply) => {
+        requireOrgAdmin(req);
         const body = req.body as { level?: unknown };
         const raw = typeof body?.level === 'string' ? body.level.toLowerCase() : '';
         if (!isValidLogLevel(raw)) {
@@ -208,19 +136,10 @@ export async function settingsRoutes(app: FastifyInstance) {
         return reply.send({ level: raw, applied: true });
     });
 
-    app.post(
-        '/api/settings/test/clear-onboarding',
-        async (_req, reply) => {
-            await db
-                .updateTable('settings')
-                .set({ onboarding_complete: 0 })
-                .where('id', '=', 1)
-                .execute();
-            return reply.status(200).send({ onboarding_complete: 0 });
-        },
-    );
-
-    app.post('/api/settings/reset', async (_req, reply) => {
+    // Wipes the org's work (projects, items, agents, secrets). Users, sessions
+    // and the audit log survive: a reset is not a way to erase who did what.
+    app.post('/api/settings/reset', async (req, reply) => {
+        requireOrgAdmin(req);
         await db.transaction().execute(async (trx) => {
             await trx.deleteFrom('comments').execute();
             await trx.deleteFrom('notifications').execute();
@@ -230,8 +149,6 @@ export async function settingsRoutes(app: FastifyInstance) {
             await trx.deleteFrom('jira_issues').execute();
             await trx.deleteFrom('jira_attachments').execute();
             await trx.deleteFrom('jira_config').execute();
-            // Left behind, the next tick would pull the team's projects straight back in.
-            await trx.deleteFrom('team_config').execute();
             await trx.deleteFrom('items').execute();
             await trx.deleteFrom('projects').execute();
             await trx.deleteFrom('credentials').execute();
@@ -243,31 +160,11 @@ export async function settingsRoutes(app: FastifyInstance) {
             await trx.deleteFrom('environment_secrets').execute();
             await trx.deleteFrom('push_subscriptions').execute();
             await trx
-                .updateTable('settings')
-                .set({
-                    owner_name: 'Owner',
-                    workspace_path: '',
-                    constitution_md: '',
-                    external_notification_provider: 'telegram',
-                    external_notification_token: null,
-                    external_notification_chat_id: null,
-                    external_notification_webhook_url: null,
-                    onboarding_complete: 0,
-                    accent_color: '#2E2E2E',
-                    external_notification_event_toggles: '{}',
-                    quiet_hours_from: null,
-                    quiet_hours_to: null,
-                    quiet_hours_timezone: null,
-                    // From/to are cleared above, so the switch must go off too.
-                    quiet_hours_enabled: 0,
-                    terminal_idle_notify_seconds: 300,
-                    external_notification_last_test_ok: null,
-                    external_notification_endpoint_label: null,
-                })
+                .updateTable('org_settings')
+                .set({ workspace_path: '', updated_at: new Date().toISOString() })
                 .where('id', '=', 1)
                 .execute();
         });
-        await rm(teamConfigDir(), { recursive: true, force: true });
         await rm(jiraAttachmentsDir(), { recursive: true, force: true });
         return reply.status(200).send({ ok: true });
     });

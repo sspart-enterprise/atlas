@@ -4,6 +4,7 @@ import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { SESSION_COOKIE, readCookie, resolveSession } from './sessions.js';
 import type { UserRow } from './users.js';
+import { verifyRunToken } from './run-token.js';
 
 /** What a signed run token asserts (spec §3.3 `run` principal). */
 export interface IRunClaims {
@@ -51,17 +52,10 @@ export function listRoutes(app: FastifyInstance): ReadonlyArray<{ method: string
     return routeTables.get(app) ?? [];
 }
 
-// Set by the run-token module once it exists, so this file has no import
-// cycle with it and the hook stays one place.
-let bearerResolver: ((token: string) => Promise<IRunClaims | null>) | null = null;
-export function setBearerResolver(fn: (token: string) => Promise<IRunClaims | null>): void {
-    bearerResolver = fn;
-}
-
 async function resolve(req: FastifyRequest): Promise<Principal | null> {
     const auth = req.headers['authorization'];
     if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
-        const claims = bearerResolver ? await bearerResolver(auth.slice(7).trim()) : null;
+        const claims = await verifyRunToken(auth.slice(7).trim());
         return claims ? { kind: 'run', run: claims } : null;
     }
     const token = readCookie(req.headers['cookie'], SESSION_COOKIE);

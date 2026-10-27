@@ -26,7 +26,9 @@ const child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), s
     env: {
         ...process.env,
         ATLAS_API_BASE: process.env.ATLAS_API_BASE ?? 'http://127.0.0.1:4001',
-        ATLAS_MCP_TOKEN: process.env.ATLAS_MCP_TOKEN ?? '',
+        // A run token for the API principal hook (Atlas Enterprise); empty
+        // still lists tools, but API-backed calls answer 401.
+        ATLAS_RUN_TOKEN: process.env.ATLAS_RUN_TOKEN ?? '',
     },
 });
 

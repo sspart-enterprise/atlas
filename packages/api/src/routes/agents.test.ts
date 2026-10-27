@@ -735,7 +735,7 @@ describe('POST /api/agents/:id/prompt-versions/:version/revert — happy path', 
                 agent_id: 'agent-revert',
                 version: 1,
                 body_md: 'original prompt text',
-                edited_by: 'Owner',
+                edited_by_user_id: null,
                 reverted_from: null,
             })
             .execute();

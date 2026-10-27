@@ -57,7 +57,7 @@ up)
     # guide or write outside $DATA is pinned here; dotenv never overrides these.
     # `exec` + </dev/null so no subshell is left holding the caller's stdout open.
     (cd "$ROOT" && exec env DATABASE_URL="$DB_URL" API_PORT=$API_PORT ATLAS_MCP_PORT=$MCP_PORT WEB_PORT=$WEB_PORT \
-        ATLAS_AI_ENABLED=true ATLAS_MCP_TOKEN_OPEN=1 ATLAS_DATA_DIR="$DATA/keys" \
+        ATLAS_AI_ENABLED=true ATLAS_MASTER_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("base64"))')" ATLAS_DATA_DIR="$DATA/keys" \
         ATLAS_LOG_FILE=off ATLAS_PTY_DUMP=false ATLAS_LOG_LEVEL=warn ATLAS_REQUEST_LOG=false \
         nohup pnpm --filter @atlas/api start >"$LOGS/api.log" 2>&1 </dev/null) & echo $! >>"$LOGS/pids"
     (cd "$ROOT" && exec env WEB_PORT=$WEB_PORT API_PROXY_TARGET="http://127.0.0.1:${API_PORT}" \

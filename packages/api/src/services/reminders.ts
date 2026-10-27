@@ -21,6 +21,7 @@ import type {
 // selected via `settings.external_notification_provider`).
 
 interface CreateReminderInput {
+    user_id: string;
     label: string;
     body: string;
     schedule: ReminderSchedule;
@@ -108,9 +109,10 @@ export function computeNextFire(schedule: ReminderSchedule, from: Date = new Dat
     return next;
 }
 
-async function ownerTimezone(): Promise<string | undefined> {
-    const row = await db.selectFrom('settings').select('quiet_hours_timezone').where('id', '=', 1).executeTakeFirst();
-    return row?.quiet_hours_timezone ?? undefined;
+// Daily/weekly/cron reminders fire in their owner's zone; none → server time.
+async function ownerTimezone(userId: string): Promise<string | undefined> {
+    const row = await db.selectFrom('users').select('timezone').where('id', '=', userId).executeTakeFirst();
+    return row?.timezone ?? undefined;
 }
 
 function rowToReminder(row: Record<string, unknown>): IReminder {
@@ -166,10 +168,11 @@ async function setRow(id: number, update: Record<string, unknown>): Promise<IRem
 export const remindersService = {
     async create(input: CreateReminderInput): Promise<IReminder> {
         const enc = encodeSchedule(input.schedule);
-        const nextFire = computeNextFire(input.schedule, new Date(), await ownerTimezone()).toISOString();
+        const nextFire = computeNextFire(input.schedule, new Date(), await ownerTimezone(input.user_id)).toISOString();
         const row = await db
             .insertInto('reminders')
             .values({
+                user_id: input.user_id,
                 label: input.label,
                 body: input.body,
                 schedule_kind: enc.kind,
@@ -211,7 +214,8 @@ export const remindersService = {
                 update['schedule_kind'] = enc.kind;
                 update['schedule_value'] = enc.value;
             }
-            update['next_fire_at'] = computeNextFire(schedule, new Date(), await ownerTimezone()).toISOString();
+            const owner = await db.selectFrom('reminders').select('user_id').where('id', '=', id).executeTakeFirstOrThrow();
+            update['next_fire_at'] = computeNextFire(schedule, new Date(), await ownerTimezone(owner.user_id)).toISOString();
         }
         return setRow(id, update);
     },
@@ -323,11 +327,10 @@ export const remindersService = {
             .where('next_fire_at', '<=', now.toISOString())
             .execute();
         if (due.length === 0) return 0;
-        const tz = await ownerTimezone();
         let fired = 0;
         for (const row of due) {
             const r = rowToReminder(row as never);
-            const claimed = await claimReminder(r, now, tz);
+            const claimed = await claimReminder(r, now, await ownerTimezone(row.user_id));
             if (!claimed) continue; // another tick beat us to it
             await fireOne(r);
             fired += 1;

@@ -90,10 +90,8 @@ Two transports, share the same tool registrations (`registerAllTools()`):
 - Opt-out via `ATLAS_HOST_MCP=false` on a given instance â€” useful when
   running a second stack headless or in CI.
 - `ATLAS_MCP_PORT` moves the listener off 4500 for a second stack that needs its own MCP (a test stack whose agents must reach its own database). Item-attached agent runs receive the port via `--mcp-config`; runs using the Owner's `~/.claude.json` still reach 4500.
-- Loopback only. No LAN exposure regardless of `ATLAS_LAN_ACCESS`.
-- MCP â†’ API loopback HTTP still carries `X-Atlas-Token` per the existing
-  `api-client.ts`; the token is the `ATLAS_MCP_TOKEN` from `.env` /
-  `.env.prod` of the owning stack.
+- Loopback only.
+- **Auth (Atlas Enterprise P0, spec §3.3).** Every API call needs a principal. Each agent run gets a signed run token (`services/run-token.ts`, `atr_<payload>.<hmac>`, keyed from `ATLAS_MASTER_KEY`, valid only while its `agent_runs` row is `queued`/`in_progress`). `claudeIsolationArgs` puts it in the run's `--mcp-config` as `headers.Authorization` (strict for item runs; non-strict for item-less runs so it overrides only the user's `atlas` entry). `http-handler.ts` builds each request's MCP server with `bearerToken` taken from that inbound header, and `api-client.ts` sends `Authorization: Bearer <token>` on every request, reads included. The API credits writes to the token's `agent_id` (`principalAgentId`), so identity can no longer be self-declared. A client on the global `~/.claude.json` entry (interactive terminals) carries no token and gets 401 until P4. Copilot-dialect runs read their own `mcp-config.json` and are in the same position until the P3 runner proxy.
 
 ### stdio (legacy)
 
@@ -179,7 +177,7 @@ chains.
 |---|---|---|
 | `ATLAS_API_BASE` | `http://127.0.0.1:4001` | Base URL of the `@atlas/api` server |
 | `ATLAS_MCP_TIMEOUT_MS` | `15000` | Per-request HTTP timeout |
-| `ATLAS_MCP_TOKEN` | _(generated at API boot)_ | Sent as `X-Atlas-Token` on every non-GET request. The API's `requireMcpToken` preHandler rejects mutating calls when this header is missing on protected routes. |
+| `ATLAS_RUN_TOKEN` | _(empty)_ | A run token, sent as `Authorization: Bearer` on every request. Agent runs get one in their env; without it every API-backed tool answers 401. |
 
 The MCP server expects the API server to already be running. If the API is
 down, individual tool calls return an error carrying the HTTP status and a
@@ -251,16 +249,7 @@ carries an explicit "Forbidden Atlas MCP tool calls" clause that forbids
 `crud_agent` with `op` in `{create, update, delete}` and any project /
 guardrail / global-settings mutation.
 
-**Attribution.** The in-process MCP host has no bound agent id, so a write
-is credited to an agent only when the call passes `agent_id`; catalog prompts
-tell the agent to pass its own id on every `create_item` / `update_item` call. `create_item` (top-level `agent_id`) and
-`update_item` `patch_fields` / `add_link` / `remove_link` / `add_external_link` forward it as
-the `x-atlas-agent-id` header; the create routes credit it as the `created`
-event actor (and default `reporter_agent_id`), the item-link routes as the
-`link_created` / `link_deleted` actor on both endpoints. An id that is not a
-real agent is ignored (Owner attribution). Catalog prompts that create items
-or links (PO Writer, Jira Importer) pass their literal id. `patch_fields`
-field events still carry no actor.
+**Attribution.** Since Atlas Enterprise P0 the acting agent is the run token's `agent_id` (`principalAgentId` in `services/principal.ts`). The `agent_id` argument and the `x-atlas-agent-id` header the client still forwards are ignored by the API: a caller can no longer claim to be another agent.
 
 The `tool_catalog` table (read-only directory at `GET /api/tool-catalog`)
 still lists every Atlas MCP tool the server exposes. It's informational â€”

@@ -8,6 +8,7 @@ import {
     ReminderChannelSchema,
 } from '@atlas/shared';
 import { remindersService } from '../services/reminders.js';
+import { actingUserId } from '../services/principal.js';
 
 // Theme 07 — REST surface for reminders. The Reminders page and the MCP
 // tools (through the api-client wrapper) call these endpoints.
@@ -63,6 +64,7 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
     app.post('/api/reminders', async (req, reply) => {
         const body = SetReminderSchema.parse(req.body);
         const created = await remindersService.create({
+            user_id: await actingUserId(req),
             label: body.label,
             body: body.body,
             schedule: body.schedule,

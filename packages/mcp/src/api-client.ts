@@ -385,10 +385,10 @@ export function createApiClient(config: IMcpConfig): IApiClient {
         const url = buildUrl(path);
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), config.requestTimeoutMs);
-        const isWrite = init?.method && init.method !== 'GET';
         const headers: Record<string, string> = { Accept: 'application/json' };
         if (init?.body !== undefined) headers['Content-Type'] = 'application/json';
-        if (isWrite && config.mcpToken) headers['X-Atlas-Token'] = config.mcpToken;
+        // Every route needs a principal, reads included.
+        if (config.bearerToken) headers['Authorization'] = `Bearer ${config.bearerToken}`;
         // Caller-supplied headers layer over the defaults so the MCP tool
         // can forward `x-atlas-agent-id` for audit-trail attribution on
         // destructive routes like history/prune.

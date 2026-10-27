@@ -16,7 +16,7 @@ let root: string;
 beforeEach(async () => {
     await truncateAll();
     root = mkdtempSync(join(tmpdir(), 'atlas-sandbox-'));
-    await testDb.updateTable('settings').set({ workspace_path: root } as never).execute();
+    await testDb.updateTable('org_settings').set({ workspace_path: root } as never).execute();
 });
 
 afterEach(() => {

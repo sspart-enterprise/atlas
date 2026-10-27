@@ -321,12 +321,14 @@ function buildCliArgs(params: {
 // future spawned binary (Claude today, Copilot tomorrow) because it only
 // looks at byte timing, not transcript contents.
 
-async function readIdleThresholdMs(): Promise<number> {
+// The session owner's preference (spec §8: terminal idle is personal).
+async function readIdleThresholdMs(sessionId: string): Promise<number> {
     try {
         const row = await db
-            .selectFrom('settings')
-            .select(['terminal_idle_notify_seconds'])
-            .where('id', '=', 1)
+            .selectFrom('cli_sessions as s')
+            .innerJoin('users as u', 'u.id', 's.user_id')
+            .select(['u.terminal_idle_notify_seconds'])
+            .where('s.id', '=', sessionId)
             .executeTakeFirst();
         const secs = (row as { terminal_idle_notify_seconds?: number } | undefined)?.terminal_idle_notify_seconds;
         if (typeof secs === 'number' && Number.isFinite(secs) && secs > 0) {
@@ -414,7 +416,7 @@ function startIdleCheck(entry: SessionEntry): void {
             if (!entry.pty) return;
             if (entry.lastActivityAt === null) return;
             if (entry.idleNotifiedAt !== null) return;
-            const thresholdMs = await readIdleThresholdMs();
+            const thresholdMs = await readIdleThresholdMs(entry.sessionId);
             if (Date.now() - entry.lastActivityAt < thresholdMs) return;
             entry.idleNotifiedAt = Date.now();
             await notifyTerminalWaiting(entry.sessionId);
