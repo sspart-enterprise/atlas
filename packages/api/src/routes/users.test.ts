@@ -1,0 +1,151 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { insertProject } from '../../tests/_items.js';
+import { TEST_USER_ID, addMember, buildTestApp, createTestUser, ensureTestSession } from '../../tests/_auth.js';
+import { testLicense } from '../../tests/_license.js';
+import { installLicense, loadLicense } from '../services/license.js';
+
+vi.mock('../services/license-key.js', async () => ({
+    LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
+}));
+
+// Spec §9 Admin → Users & seats, Admin → Audit log, Project → Members; §4.2
+// seats; §3.4 audit of user and membership changes.
+
+let app: FastifyInstance;
+
+beforeAll(async () => {
+    app = await buildTestApp({ logger: false });
+    await app.ready();
+});
+beforeEach(async () => {
+    await truncateAll();
+    await loadLicense();
+});
+afterAll(async () => {
+    await app.close();
+    await closeTestDb();
+});
+
+async function licensed(seats: number) {
+    await ensureTestSession('admin');
+    await installLicense(testLicense({ seats }), { user_id: TEST_USER_ID.admin, ip: null }, 'upload');
+    await loadLicense();
+}
+
+const audits = (action: string) => testDb.selectFrom('audit_log').selectAll().where('action', '=', action).execute();
+
+describe('Admin → Users', () => {
+    it('creates a local user when a seat is free, and audits it without the password', async () => {
+        await licensed(5);
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/admin/users',
+            payload: { email: 'New@X.io', display_name: 'New Person', org_role: 'member', password: 'a-long-password-1' },
+        });
+        expect(res.statusCode).toBe(201);
+        expect(res.json()).toMatchObject({ email: 'new@x.io', has_password: true, org_role: 'member', status: 'active' });
+        const [row] = await audits('user.create');
+        expect(row).toMatchObject({ user_id: TEST_USER_ID.admin, target_type: 'user', target_id: res.json().id });
+        expect(JSON.stringify(row)).not.toContain('a-long-password-1');
+    });
+
+    it('refuses a new user when every seat is taken (unlicensed = one seat)', async () => {
+        await ensureTestSession('admin');
+        const res = await app.inject({ method: 'POST', url: '/api/admin/users', payload: { email: 'n@x.io', display_name: 'N' } });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toMatch(/No seat available/);
+    });
+
+    it('deactivates a user: sessions end, the seat frees, reactivation needs a seat again', async () => {
+        await licensed(2);
+        const bob = await createTestUser();
+        const res = await app.inject({ method: 'PATCH', url: `/api/admin/users/${bob.user.id}`, payload: { status: 'deactivated' } });
+        expect(res.statusCode).toBe(200);
+        expect(await testDb.selectFrom('sessions').select('id_hash').where('user_id', '=', bob.user.id).execute()).toEqual([]);
+        const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie: bob.cookie } });
+        expect(me.statusCode).toBe(401);
+        await createTestUser();
+        const back = await app.inject({ method: 'PATCH', url: `/api/admin/users/${bob.user.id}`, payload: { status: 'active' } });
+        expect(back.statusCode).toBe(409);
+        const [row] = await audits('user.update');
+        expect(row?.detail).toMatchObject({ status: { from: 'active', to: 'deactivated' } });
+    });
+
+    it('never demotes or deactivates the last active admin, nor lets an admin deactivate themselves', async () => {
+        await ensureTestSession('admin');
+        const demote = await app.inject({ method: 'PATCH', url: `/api/admin/users/${TEST_USER_ID.admin}`, payload: { org_role: 'member' } });
+        expect(demote.statusCode).toBe(409);
+        const other = await createTestUser({ org_role: 'admin' });
+        const self = await app.inject({ method: 'PATCH', url: `/api/admin/users/${TEST_USER_ID.admin}`, payload: { status: 'deactivated' } });
+        expect(self.statusCode).toBe(409);
+        const ok = await app.inject({ method: 'PATCH', url: `/api/admin/users/${other.user.id}`, payload: { org_role: 'member' } });
+        expect(ok.statusCode).toBe(200);
+    });
+
+    it('is org-admin only', async () => {
+        const res = await app.inject({ method: 'GET', url: '/api/admin/users', headers: { cookie: await ensureTestSession('member') } });
+        expect(res.statusCode).toBe(403);
+        const people = await app.inject({ method: 'GET', url: '/api/users', headers: { cookie: await ensureTestSession('member') } });
+        expect(people.statusCode).toBe(200);
+    });
+
+    it('lists the audit log newest first, filtered by action', async () => {
+        await ensureTestSession('admin');
+        await testDb
+            .insertInto('audit_log')
+            .values([
+                { user_id: TEST_USER_ID.admin, action: 'auth.login', detail: '{}', created_at: '2026-01-01T00:00:00Z' },
+                { user_id: TEST_USER_ID.admin, action: 'member.add', detail: '{"role":"viewer"}', created_at: '2026-01-02T00:00:00Z' },
+                { user_id: null, action: 'auth.login', detail: '{}', created_at: '2026-01-03T00:00:00Z' },
+            ] as never)
+            .execute();
+        const all = (await app.inject({ method: 'GET', url: '/api/admin/audit?limit=2' })).json();
+        expect(all.entries.map((e: { action: string }) => e.action)).toEqual(['auth.login', 'member.add']);
+        expect(all.next_before).toBe(all.entries[1].created_at);
+        const next = (await app.inject({ method: 'GET', url: `/api/admin/audit?limit=2&before=${encodeURIComponent(all.next_before)}` })).json();
+        expect(next.entries).toHaveLength(1);
+        const filtered = (await app.inject({ method: 'GET', url: '/api/admin/audit?action=member.add' })).json();
+        expect(filtered.entries).toHaveLength(1);
+        expect(filtered.entries[0].detail).toEqual({ role: 'viewer' });
+    });
+});
+
+describe('Project → Members', () => {
+    it('a project admin adds, re-roles and removes members; each change is audited', async () => {
+        await insertProject('p1', 'PRO');
+        const owner = await createTestUser();
+        const bob = await createTestUser();
+        await addMember('p1', owner.user.id, 'admin');
+        const as = { cookie: owner.cookie };
+        const add = await app.inject({ method: 'POST', url: '/api/projects/p1/members', headers: as, payload: { user_id: bob.user.id, role: 'viewer' } });
+        expect(add.statusCode).toBe(201);
+        expect(add.json()).toMatchObject({ user_id: bob.user.id, role: 'viewer' });
+        const dup = await app.inject({ method: 'POST', url: '/api/projects/p1/members', headers: as, payload: { user_id: bob.user.id, role: 'member' } });
+        expect(dup.statusCode).toBe(409);
+        const up = await app.inject({ method: 'PATCH', url: `/api/projects/p1/members/${bob.user.id}`, headers: as, payload: { role: 'member' } });
+        expect(up.json().role).toBe('member');
+        const list = await app.inject({ method: 'GET', url: '/api/projects/p1/members', headers: { cookie: bob.cookie } });
+        expect(list.json().map((m: { user_id: string }) => m.user_id).sort()).toEqual([owner.user.id, bob.user.id].sort());
+        const del = await app.inject({ method: 'DELETE', url: `/api/projects/p1/members/${bob.user.id}`, headers: as });
+        expect(del.statusCode).toBe(204);
+        expect((await app.inject({ method: 'GET', url: '/api/projects/p1', headers: { cookie: bob.cookie } })).statusCode).toBe(404);
+        expect((await audits('member.add')).length).toBe(1);
+        expect((await audits('member.update'))[0]?.detail).toMatchObject({ from: 'viewer', to: 'member' });
+        expect((await audits('member.remove')).length).toBe(1);
+    });
+
+    it('makes the creator of a project its admin', async () => {
+        const maker = await createTestUser();
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/projects',
+            headers: { cookie: maker.cookie },
+            payload: { name: 'Mine', issue_key_prefix: 'MIN' },
+        });
+        expect(res.statusCode).toBe(201);
+        const members = await app.inject({ method: 'GET', url: `/api/projects/${res.json().id}/members`, headers: { cookie: maker.cookie } });
+        expect(members.json()).toMatchObject([{ user_id: maker.user.id, role: 'admin' }]);
+    });
+});

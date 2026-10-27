@@ -1,3 +1,5 @@
+import { keepVisible, visibleProjectIds, visibleWhere } from '../services/authz.js';
+import { actingUserId } from '../services/principal.js';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
@@ -183,6 +185,14 @@ async function projectTaskRollup(projectId: string, limit: number, offset: numbe
     return { rows, total };
 }
 
+/** Keep the per-workflow rows of workflows the caller can see (org workflows included). */
+async function visibleWorkflowRows<T extends { workflow_id: string }>(rows: T[], visible: readonly string[] | null): Promise<T[]> {
+    if (visible === null || rows.length === 0) return rows;
+    const wfs = await db.selectFrom('workflows').select(['id', 'project_id']).where('id', 'in', rows.map((r) => r.workflow_id)).execute();
+    const project = new Map(wfs.map((w) => [w.id, w.project_id]));
+    return keepVisible(rows, visible, (r) => project.get(r.workflow_id), true);
+}
+
 export async function analyticsRoutes(app: FastifyInstance) {
     app.get('/api/analytics/delivery', async (req, reply) => {
         reply.header('Cache-Control', ANALYTICS_CACHE_CONTROL);
@@ -199,6 +209,8 @@ export async function analyticsRoutes(app: FastifyInstance) {
         const tz = normalizeTz((req.query as { tz?: string } | undefined)?.tz);
         const { window } = SummaryWindowSchema.parse(req.query ?? {});
         const win = await resolveWindow(tz, window);
+        const visible = await visibleProjectIds(req);
+        const me = await actingUserId(req);
 
         // `window=month` (the default) is the month start in the viewer's tz —
         // exactly what this endpoint always used, so the Dashboard's month
@@ -253,6 +265,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                     ])
                     .where('status', '=', 'completed')
                     .where(notTestRun('agent_runs.item_id'))
+                    .where(visibleWhere('coalesce((select it.project_id from items it where it.id = agent_runs.item_id), agent_runs.project_id)', visible, true))
                     .where(sql`completed_at`, '>=', monthStartSql)
                     .executeTakeFirst(),
 
@@ -271,6 +284,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                     ])
                     .where('status', '=', 'completed')
                     .where(notTestRun('agent_runs.item_id'))
+                    .where(visibleWhere('coalesce((select it.project_id from items it where it.id = agent_runs.item_id), agent_runs.project_id)', visible, true))
                     .where(sql`completed_at`, '>=', monthStartSql)
                     .groupBy(sql`1`)
                     .orderBy(sql`1`, 'asc')
@@ -290,6 +304,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                     ])
                     .where('r.status', '=', 'completed')
                     .where(notTestRun('r.item_id'))
+                    .where(visibleWhere('coalesce((select it.project_id from items it where it.id = r.item_id), r.project_id)', visible, true))
                     .where(sql`r.completed_at`, '>=', monthStartSql)
                     .groupBy(['r.agent_id', 'a.name'])
                     .orderBy(sql`SUM(r.total_cost_usd)`, 'desc')
@@ -310,6 +325,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                     ])
                     .where('r.status', '=', 'completed')
                     .where(notTestRun('r.item_id'))
+                    .where(visibleWhere('coalesce((select it.project_id from items it where it.id = r.item_id), r.project_id)', visible, true))
                     .where(sql`r.completed_at`, '>=', monthStartSql)
                     .groupBy(sql`COALESCE(r.project_id, i.project_id), p.name`)
                     .orderBy(sql`SUM(r.total_cost_usd)`, 'desc')
@@ -334,6 +350,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                     ])
                     .where('r.status', '=', 'completed')
                     .where(notTestRun('r.item_id'))
+                    .where(visibleWhere('coalesce((select it.project_id from items it where it.id = r.item_id), r.project_id)', visible, true))
                     .where(sql`r.completed_at`, '>=', monthStartSql)
                     .where('r.total_cost_usd', 'is not', null)
                     .orderBy('r.total_cost_usd', 'desc')
@@ -353,6 +370,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                     ])
                     .where('status', '=', 'completed')
                     .where(notTestRun('agent_runs.item_id'))
+                    .where(visibleWhere('coalesce((select it.project_id from items it where it.id = agent_runs.item_id), agent_runs.project_id)', visible, true))
                     .where(sql`completed_at`, '>=', twelveStartSql)
                     .groupBy(sql`1`)
                     .orderBy(sql`1`, 'asc')
@@ -375,6 +393,8 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.countAll<string>().as('session_count'),
                     ])
                     .where('status', '=', 'closed')
+                    // Terminal sessions are personal: a member sees their own.
+                    .$if(visible !== null, (q) => q.where('user_id', '=', me))
                     .where(sql`closed_at`, 'is not', null)
                     .where(sql`closed_at`, '>=', monthStartSql)
                     .executeTakeFirst(),
@@ -395,6 +415,8 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.countAll<string>().as('session_count'),
                     ])
                     .where('status', '=', 'closed')
+                    // Terminal sessions are personal: a member sees their own.
+                    .$if(visible !== null, (q) => q.where('user_id', '=', me))
                     .where(sql`closed_at`, 'is not', null)
                     .where(sql`closed_at`, '>=', monthStartSql)
                     .groupBy(sql`1`)
@@ -412,6 +434,8 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.countAll<string>().as('session_count'),
                     ])
                     .where('status', '=', 'closed')
+                    // Terminal sessions are personal: a member sees their own.
+                    .$if(visible !== null, (q) => q.where('user_id', '=', me))
                     .where(sql`closed_at`, 'is not', null)
                     .where(sql`closed_at`, '>=', monthStartSql)
                     .groupBy('cli')
@@ -429,6 +453,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.countAll<string>().as('session_count'),
                     ])
                     .where('s.status', '=', 'closed')
+                    .$if(visible !== null, (q) => q.where('s.user_id', '=', me))
                     .where(sql`s.closed_at`, 'is not', null)
                     .where(sql`s.closed_at`, '>=', monthStartSql)
                     .groupBy(['s.project_id', 'p.name'])
@@ -452,6 +477,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         's.closed_at as closed_at',
                     ])
                     .where('s.status', '=', 'closed')
+                    .$if(visible !== null, (q) => q.where('s.user_id', '=', me))
                     .where(sql`s.closed_at`, 'is not', null)
                     .where(sql`s.closed_at`, '>=', monthStartSql)
                     .where('s.total_cost_usd', 'is not', null)
@@ -469,6 +495,8 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.countAll<string>().as('session_count'),
                     ])
                     .where('status', '=', 'closed')
+                    // Terminal sessions are personal: a member sees their own.
+                    .$if(visible !== null, (q) => q.where('user_id', '=', me))
                     .where(sql`closed_at`, 'is not', null)
                     .where(sql`closed_at`, '>=', twelveStartSql)
                     .groupBy(sql`1`)
@@ -482,6 +510,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                 .select(({ fn }) => fn.sum<string>('total_cost_usd').as('usd'))
                 .where('status', '=', 'completed')
                 .where(notTestRun('agent_runs.item_id'))
+                    .where(visibleWhere('coalesce((select it.project_id from items it where it.id = agent_runs.item_id), agent_runs.project_id)', visible, true))
                 .where(sql`completed_at`, '>=', sql`${win.previous_start}::timestamptz`)
                 .where(sql`completed_at`, '<', sql`${win.previous_end}::timestamptz`)
                 .executeTakeFirst(),
@@ -489,6 +518,8 @@ export async function analyticsRoutes(app: FastifyInstance) {
                 .selectFrom('cli_sessions')
                 .select(({ fn }) => fn.sum<string>('total_cost_usd').as('usd'))
                 .where('status', '=', 'closed')
+                    // Terminal sessions are personal: a member sees their own.
+                    .$if(visible !== null, (q) => q.where('user_id', '=', me))
                 .where(sql`closed_at`, '>=', sql`${win.previous_start}::timestamptz`)
                 .where(sql`closed_at`, '<', sql`${win.previous_end}::timestamptz`)
                 .executeTakeFirst(),
@@ -503,6 +534,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                 ])
                 .where('status', '=', 'completed')
                 .where(notTestRun('agent_runs.item_id'))
+                    .where(visibleWhere('coalesce((select it.project_id from items it where it.id = agent_runs.item_id), agent_runs.project_id)', visible, true))
                 .where(sql`completed_at`, '>=', monthStartSql)
                 .groupBy(['cli', 'model'])
                 .execute(),
@@ -516,6 +548,8 @@ export async function analyticsRoutes(app: FastifyInstance) {
                     fn.countAll<string>().as('count'),
                 ])
                 .where('status', '=', 'closed')
+                    // Terminal sessions are personal: a member sees their own.
+                    .$if(visible !== null, (q) => q.where('user_id', '=', me))
                 .where(sql`closed_at`, '>=', monthStartSql)
                 .groupBy(['cli', 'model'])
                 .execute(),
@@ -648,6 +682,11 @@ export async function analyticsRoutes(app: FastifyInstance) {
             cache_savings_unpriced_tokens: savings.unpriced,
             shipped_tasks: shippedTasks,
             ...insight,
+            // Spend trends are org-wide numbers; workflow names are project data.
+            cost_efficiency: {
+                ...insight.cost_efficiency,
+                by_workflow: await visibleWorkflowRows(insight.cost_efficiency.by_workflow, visible),
+            },
             summary: {
                 total_cost_usd: Number(summaryRow?.total_cost_usd ?? 0),
                 input_tokens: inputTok,

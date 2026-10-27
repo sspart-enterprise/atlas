@@ -212,9 +212,10 @@ const PLAN_SEED = `
         SELECT 'pls-' || g, 'plan-p', 'S' || g, CASE WHEN g % 5 = 0 THEN 'active' ELSE 'closed' END, 'm', 'claude',
                CASE WHEN g % 5 <> 0 THEN now() - g * interval '3 hours' END, 0.1
           FROM generate_series(1, 4000) g;
-    INSERT INTO notifications (event_type, message, item_id, kind, created_at)
+    INSERT INTO users (id, email, display_name, org_role) VALUES ('plan-n', 'plan-n@example.com', 'Reader', 'member');
+    INSERT INTO notifications (event_type, message, item_id, kind, created_at, user_id)
         SELECT (ARRAY['agent_completed','workflow_run','agent_error','reminder'])[1 + g % 4], 'n',
-               'pln-' || (1 + g % 4000), (ARRAY['needs_you','update','system'])[1 + g % 3], now() - g * interval '1 minute'
+               'pln-' || (1 + g % 4000), (ARRAY['needs_you','update','system'])[1 + g % 3], now() - g * interval '1 minute', 'plan-n'
           FROM generate_series(1, 6000) g;
     INSERT INTO issue_events (item_id, event_type, field, from_value, to_value, created_at)
         SELECT 'pln-' || (1 + g % 4000), CASE WHEN g % 3 = 0 THEN 'comment_added' ELSE 'status_changed' END,

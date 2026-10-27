@@ -391,6 +391,8 @@ export interface ITask {
     /** ADR 0014 — the workflow this Task is queued for; null = unassigned. */
     workflow_id: string | null;
     reporter_agent_id: string | null;
+    /** Spec §6.2 — the human who owns the Task (its runs, its notifications). */
+    owner_user_id?: string | null;
     priority: IssuePriority;
     acceptance_criteria: string;
     /** Architect's spec for the whole Task (ADR 0015). */
@@ -426,6 +428,8 @@ export interface ISubTask {
     status: IssueStatus;
     assignee_agent_id: string | null;
     reporter_agent_id: string | null;
+    /** Inherited from the Task. */
+    owner_user_id?: string | null;
     priority: IssuePriority;
     acceptance_criteria: string;
     started_at: string | null;
@@ -708,6 +712,28 @@ export interface ITerminalCostSummary {
 export type OrgRole = 'admin' | 'member';
 export type UserStatus = 'active' | 'deactivated';
 
+/** Spec §5.1 — org admins hold `admin` on every project implicitly. */
+export type ProjectRole = 'admin' | 'member' | 'viewer';
+export const PROJECT_ROLES: readonly ProjectRole[] = ['admin', 'member', 'viewer'];
+
+/** One row of a project's Members tab. */
+export interface IProjectMember {
+    project_id: string;
+    user_id: string;
+    role: ProjectRole;
+    display_name: string;
+    email: string;
+    accent_color: string;
+    status: UserStatus;
+}
+
+/** A page of `GET /api/admin/audit`, newest first. */
+export interface IAuditPage {
+    entries: IAuditEntry[];
+    /** Pass as `before` for the next page; null on the last one. */
+    next_before: string | null;
+}
+
 /** A person who signs in to this Atlas install. Never carries credentials. */
 export interface IUser {
     id: string;
@@ -777,7 +803,12 @@ export type AuditAction =
     | 'workflow.start'
     | 'workflow.stop'
     | 'status.override'
-    | 'license.update';
+    | 'license.update'
+    | 'user.create'
+    | 'user.update'
+    | 'member.add'
+    | 'member.update'
+    | 'member.remove';
 
 /** Append-only audit record (`audit_log`). Never carries a secret value. */
 export interface IAuditEntry {
@@ -968,8 +999,10 @@ export const EXTERNAL_NOTIFICATION_EVENT_LABELS: Record<ExternalNotificationEven
 
 export interface IComment {
     id: number;
+    /** `owner` = a person (see `author_user_id`), kept from the single-user schema. */
     author: 'owner' | 'agent';
     agent_id: string | null;
+    author_user_id?: string | null;
     issue_type: IssueType;
     issue_id: string;
     body: string;
@@ -1163,6 +1196,8 @@ export interface IIssueEvent {
     issue_id: string;
     event_type: IssueEventType;
     actor_agent_id: string | null;
+    /** The person who did it; null with a null agent = the system. */
+    actor_user_id?: string | null;
     field: IssueEventField;
     from_value: string | null;
     to_value: string | null;

@@ -1,19 +1,34 @@
 import type { FastifyInstance } from 'fastify';
 import type { SSEEvent } from '@atlas/shared';
-import { publicOrigin } from '../services/principal.js';
+import { publicOrigin, requireUser } from '../services/principal.js';
+import { loadScope, sendScoped, streams, type IStream, type SseScope } from '../services/sse-streams.js';
 
-// SSE client registry — in Phase 5, real agent runs will push events here
-const clients = new Set<(event: SSEEvent) => void>();
-
-export function broadcastSSE(event: Omit<SSEEvent, 'timestamp'>): void {
+/**
+ * Push an event to the streams its scope reaches (spec §5.2; scopes in
+ * services/sse-streams.ts). `scope` may be a lookup still in flight
+ * (`itemScope`, `runScope`, `cliSessionScope`); the event goes once it lands.
+ */
+export function broadcastSSE(event: Omit<SSEEvent, 'timestamp'>, scope: SseScope | Promise<SseScope>): void {
     const stamped: SSEEvent = { ...event, timestamp: new Date().toISOString() };
-    for (const send of clients) {
-        send(stamped);
+    if (scope instanceof Promise) {
+        void scope.then((s) => sendScoped(stamped, s)).catch(() => {});
+        return;
     }
+    sendScoped(stamped, scope);
 }
 
 export async function eventsRoutes(app: FastifyInstance) {
     app.get('/api/events', async (req, reply) => {
+        const user = requireUser(req);
+        const stream: IStream = {
+            userId: user.id,
+            orgAdmin: user.org_role === 'admin',
+            projects: new Set(),
+            send: () => {},
+            close: () => {},
+        };
+        await loadScope(stream);
+
         // Hijack the reply so Fastify 5 stops managing this response — without
         // this the handler's pending Promise keeps the framework waiting for a
         // serializable payload, headers never flush, and EventSource never
@@ -39,11 +54,15 @@ export async function eventsRoutes(app: FastifyInstance) {
         // UI sits in "connecting" forever.
         reply.raw.write(': connected\n\n');
 
-        const send = (event: SSEEvent) => {
+        stream.send = (event: SSEEvent) => {
             reply.raw.write(`data: ${JSON.stringify(event)}\n\n`);
         };
-
-        clients.add(send);
+        // A deactivated user's open stream ends with their sessions.
+        stream.close = () => {
+            streams.delete(stream);
+            reply.raw.end();
+        };
+        streams.add(stream);
 
         // Heartbeat every 30s to keep connection alive
         const heartbeat = setInterval(() => {
@@ -52,7 +71,7 @@ export async function eventsRoutes(app: FastifyInstance) {
 
         req.raw.on('close', () => {
             clearInterval(heartbeat);
-            clients.delete(send);
+            streams.delete(stream);
         });
     });
 }

@@ -33,7 +33,7 @@ const API_PORT = 6001;
 const WEB_PORT = 6010;
 const REPO_ROOT = resolve(__dirname, '..');
 // The API under test gets its own data dir and env file: Reset Workspace
-// deletes <dataDir>/team-config and the Environment tab rewrites the env
+// clears <dataDir> and the Environment tab rewrites the env
 // file, and neither may touch the developer's real ~/.config/Atlas or .env.
 // Specs import the same paths from helpers/api.ts.
 const E2E_DATA_DIR = join(REPO_ROOT, 'e2e-logs', 'data');

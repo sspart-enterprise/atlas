@@ -1,3 +1,4 @@
+import { visibleProjectIds } from '../services/authz.js';
 import type { FastifyInstance } from 'fastify';
 import { searchItems } from '../services/items.js';
 import { ISSUE_TYPES } from '@atlas/shared';
@@ -95,7 +96,10 @@ export async function searchRoutes(app: FastifyInstance) {
         const types = splitCsv(params.type).filter((t): t is ItemType =>
             VALID_TYPES.has(t as ItemType),
         );
-        const projectIds = splitCsv(params.project_id);
+        const visible = await visibleProjectIds(req);
+        const asked = splitCsv(params.project_id);
+        const projectIds = visible === null ? asked : asked.length > 0 ? asked.filter((p) => visible.includes(p)) : visible;
+        if (visible !== null && projectIds.length === 0) return reply.send([]);
         const agentIds = splitCsv(params.agent_id);
         const labels = splitCsv(params.labels);
         const statusRaw = params.status?.trim();

@@ -4,10 +4,14 @@ vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 // A run with no item notifies the Owner, and with a bot token in the
 // environment that is a real HTTP call with real retries — seconds per run, and
 // flaky on the network. The subject here is the trace and the verdict.
-vi.mock('./external-notifications.js', () => ({
-    sendExternalForNotification: vi.fn().mockResolvedValue(undefined),
-    sendExternalNotification: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock('./external-notifications.js', () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    return {
+        sendExternalForNotification: send,
+        sendExternalForEach: async (rows: Array<{ id: number; message: string }>, key?: string) => { for (const r of rows) await (send)(r.id, r.message, key); },
+        sendExternalNotification: vi.fn().mockResolvedValue(undefined),
+    };
+});
 vi.mock('./web-push.js', () => ({ sendWebPushForNotification: vi.fn().mockResolvedValue(undefined) }));
 // `notifyStep` does a dynamic `import('./workflow-engine.js')` to break a
 // cycle. In production that resolves once and is cached; under vitest it is a
@@ -56,6 +60,8 @@ async function seedRun(id: string): Promise<void> {
 
 beforeEach(async () => {
     await truncateAll();
+    // P2: a notification needs a recipient; with no Task owner it is the org admins.
+    await testDb.insertInto('users').values({ id: 'notify-admin', email: 'notify-admin@test.atlas', display_name: 'Admin', org_role: 'admin' }).onConflict((oc) => oc.column('id').doNothing()).execute();
     await insertProject('p1', 'ATL');
     await insertAgent({ id: 'agent-coder', status: 'active' });
 });

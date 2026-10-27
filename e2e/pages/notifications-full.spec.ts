@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
 import { API, FAKE_TELEGRAM_PORT, apiGet, apiPost, chainGraph, createTask, createWorkflow, setPrefs } from '../helpers/api.js';
-import { insertNotifications, sql, type NotificationRow } from '../helpers/db.js';
+import { E2E_RECIPIENT, insertNotifications, sql, type NotificationRow } from '../helpers/db.js';
 
 // /notifications against the REAL API: every event type's icon, label and click
 // target; every delivery chip and its action (Resend, Retry, Cancel, Send now)
@@ -340,8 +340,8 @@ test.describe('/notifications — In-App Feed', () => {
     });
 
     test('Load more pages the feed 200 at a time, on both tabs', async ({ page }) => {
-        sql(`INSERT INTO notifications (event_type, message, kind, external_status, sent_external, created_at)
-             SELECT 'reminder', 'Paged row ' || g, 'system', 'sent', 1, now() - (g || ' minutes')::interval FROM generate_series(1, 205) g`);
+        sql(`INSERT INTO notifications (event_type, message, kind, external_status, sent_external, created_at, user_id)
+             SELECT 'reminder', 'Paged row ' || g, 'system', 'sent', 1, now() - (g || ' minutes')::interval, ${E2E_RECIPIENT} FROM generate_series(1, 205) g`);
         await goto(page, '/notifications?tab=in-app');
         await expect(page.getByTestId('notification-card')).toHaveCount(200);
         await expect(feedCard(page, 'Paged row 200')).toBeVisible();

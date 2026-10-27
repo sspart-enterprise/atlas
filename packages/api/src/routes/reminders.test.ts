@@ -307,7 +307,7 @@ describe('GET /api/reminders/:id/fires', () => {
         for (let i = 0; i < 3; i++) {
             await testDb
                 .insertInto('notifications')
-                .values({ event_type: 'reminder', message: 'x', sent_external: 0, kind: 'system', external_status: 'sent', reminder_id: id })
+                .values({ event_type: 'reminder', message: 'x', sent_external: 0, kind: 'system', external_status: 'sent', reminder_id: id, user_id: TEST_USER_ID.admin })
                 .execute();
         }
         const res = await app.inject({ method: 'GET', url: `/api/reminders/${id}/fires?limit=2` });

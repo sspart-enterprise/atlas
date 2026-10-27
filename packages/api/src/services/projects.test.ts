@@ -384,15 +384,15 @@ describe('projectsService — SSE broadcast', () => {
         vi.mocked(broadcastSSE).mockClear();
 
         const project = await projectsService.create({ name: 'SSE', issue_key_prefix: 'SSE' });
-        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' });
+        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' }, expect.anything());
 
         vi.mocked(broadcastSSE).mockClear();
         await projectsService.update(project.id, { name: 'SSE renamed' });
-        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' });
+        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' }, expect.anything());
 
         vi.mocked(broadcastSSE).mockClear();
         await projectsService.delete(project.id);
-        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' });
+        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' }, expect.anything());
     });
 
     it('does not broadcast when create fails on a prefix collision', async () => {

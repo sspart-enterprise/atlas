@@ -1,9 +1,11 @@
+import { visibleProjectIds, visibleWhere } from '../services/authz.js';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'crypto';
 import { sql } from 'kysely';
 import { spawnAgentRun, runOutputRegistry, cancelRun } from '../services/agent-runner.js';
 import { cancelWorkflowRun, onStepFinished } from '../services/workflow-engine.js';
 import { broadcastSSE } from './events.js';
+import { projectScope, runScope } from '../services/sse-streams.js';
 import { asAgentRun } from '../services/agents.js';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
@@ -80,7 +82,7 @@ export async function runRoutes(app: FastifyInstance) {
             })
             .execute();
 
-        broadcastSSE({ type: 'run_queued', agentId: agent_id, runId });
+        broadcastSSE({ type: 'run_queued', agentId: agent_id, runId }, projectScope(project_id));
 
         queueMicrotask(() => {
             void spawnAgentRun({
@@ -336,7 +338,7 @@ export async function runRoutes(app: FastifyInstance) {
             agentId: run.agent_id as string,
             runId: id,
             status: finalStatus,
-        });
+        }, runScope(id));
 
         return reply.send({
             runId: id,
@@ -439,6 +441,8 @@ export async function runRoutes(app: FastifyInstance) {
             .map((s) => s.trim())
             .filter((s): s is RunStatus => Object.hasOwn(RUN_STATUSES, s));
         if (statuses?.length) q = q.where('r.status', 'in', statuses);
+        // A project-less run (ad-hoc, agent test) is org-level: everyone sees it.
+        q = q.where(visibleWhere('coalesce(i.project_id, r.project_id)', await visibleProjectIds(req), true));
         const rows = await q.orderBy('r.created_at', 'desc').limit(n).execute();
         /* v8 ignore next */
         return reply.send(

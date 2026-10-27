@@ -7,6 +7,8 @@ import { countsService } from './counts.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 
+const READER = 'reader-1';
+
 beforeEach(async () => {
     await truncateAll();
     vi.clearAllMocks();
@@ -32,12 +34,13 @@ beforeEach(async () => {
     await insertItem({ id: 'st1', type: 'sub_task', project_id: 'p1', parent_id: 's1', title: 'ST1', status: 'in_progress', acceptance_criteria: '' });
     await insertItem({ id: 'st2', type: 'sub_task', project_id: 'p1', parent_id: 's1', title: 'ST2', status: 'waiting_for_info', acceptance_criteria: '' });
     await insertItem({ id: 'sb1', type: 'sub_task', project_id: 'p1', parent_id: 's1', title: 'SB1', status: 'in_review' });
-    // 2 notifications (one unread, one read)
+    // 2 notifications for the reader (one unread, one read) — P2: one row per recipient
+    await testDb.insertInto('users').values({ id: READER, email: 'reader@test.atlas', display_name: 'Reader', org_role: 'admin' }).execute();
     await testDb
         .insertInto('notifications')
         .values([
-            { event_type: 'a', message: 'm1' },
-            { event_type: 'b', message: 'm2', read_at: new Date().toISOString() },
+            { event_type: 'a', message: 'm1', user_id: READER },
+            { event_type: 'b', message: 'm2', read_at: new Date().toISOString(), user_id: READER },
         ])
         .execute();
 });
@@ -49,7 +52,7 @@ afterAll(async () => {
 describe('countsService', () => {
     describe('getSidenavCounts', () => {
         it('aggregates projects/tasks/sub_tasks/queue/agents/notifications', async () => {
-            const c = await countsService.getSidenavCounts();
+            const c = await countsService.getSidenavCounts(READER);
             expect(c.projects).toBe(1);
             expect(c.tasks).toBe(7);
             expect(c.sub_tasks).toBe(5);
@@ -70,7 +73,7 @@ describe('countsService', () => {
                 UPDATE items SET updated_at = NOW() - INTERVAL '8 days' WHERE id IN ('old', 'old-st');
                 ALTER TABLE items ENABLE TRIGGER items_set_updated_at;
             `.execute(testDb);
-            const c = await countsService.getSidenavCounts();
+            const c = await countsService.getSidenavCounts(READER);
             // s4 is done but recent: still counted.
             expect([c.tasks, c.sub_tasks]).toEqual([7, 5]);
         });
@@ -92,7 +95,7 @@ describe('countsService', () => {
             // A ready Task with no workflow is not in any queue.
             await insertItem({ id: 's7', type: 'task', project_id: 'p1', title: 'S7', status: 'ready' });
 
-            expect((await countsService.getSidenavCounts()).queue).toBe(3);
+            expect((await countsService.getSidenavCounts(READER)).queue).toBe(3);
         });
     });
 

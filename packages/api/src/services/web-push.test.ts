@@ -23,6 +23,14 @@ import { notificationsService } from './notifications.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertItem } from '../../tests/_items.js';
 
+
+// P2: create() returns one row per recipient; these tests have one recipient.
+async function createOne(data: Parameters<typeof notificationsService.create>[0]) {
+    const [row] = await notificationsService.create(data);
+    if (!row) throw new Error('no recipient for the notification');
+    return row;
+}
+
 const SUB_A = {
     endpoint: 'https://push.example/aaa',
     p256dh: 'p256dh-a',
@@ -40,7 +48,7 @@ const PUSH_USER = 'push-user';
 async function insertSub(s: { endpoint: string; p256dh: string; auth: string }) {
     await testDb
         .insertInto('users')
-        .values({ id: PUSH_USER, email: 'push@example.com', display_name: 'Push', org_role: 'member' })
+        .values({ id: PUSH_USER, email: 'push@example.com', display_name: 'Push', org_role: 'admin' })
         .onConflict((oc) => oc.column('id').doNothing())
         .execute();
     await testDb
@@ -53,7 +61,7 @@ beforeEach(async () => {
     await truncateAll();
     await testDb
         .insertInto('users')
-        .values({ id: PUSH_USER, email: 'push@example.com', display_name: 'Push', org_role: 'member' })
+        .values({ id: PUSH_USER, email: 'push@example.com', display_name: 'Push', org_role: 'admin' })
         .execute();
     sendNotification.mockReset();
     sendNotification.mockResolvedValue({ statusCode: 201 });
@@ -65,7 +73,7 @@ afterAll(async () => {
 
 describe('web-push service', () => {
     it('leaves push_status="none" when no subscriptions are registered', async () => {
-        const created = await notificationsService.create({
+        const created = await createOne({
             event_type: 'test',
             message: 'no subs',
             kind: 'update',
@@ -81,7 +89,7 @@ describe('web-push service', () => {
     it('marks push_status="sent" when all subscriptions accept the push', async () => {
         await insertSub(SUB_A);
         await insertSub(SUB_B);
-        const created = await notificationsService.create({
+        const created = await createOne({
             event_type: 'test',
             message: 'two devices',
             kind: 'update',
@@ -99,7 +107,7 @@ describe('web-push service', () => {
         sendNotification.mockRejectedValueOnce(
             Object.assign(new Error('Gone'), { statusCode: 410 }),
         );
-        const created = await notificationsService.create({
+        const created = await createOne({
             event_type: 'test',
             message: 'kills dead sub',
             kind: 'update',
@@ -120,7 +128,7 @@ describe('web-push service', () => {
         sendNotification.mockRejectedValue(
             Object.assign(new Error('boom'), { statusCode: 500 }),
         );
-        const created = await notificationsService.create({
+        const created = await createOne({
             event_type: 'test',
             message: 'real failure',
             kind: 'update',
@@ -140,7 +148,7 @@ describe('web-push service', () => {
         sendNotification.mockRejectedValue(
             Object.assign(new Error('Gone'), { statusCode: 410 }),
         );
-        const created = await notificationsService.create({
+        const created = await createOne({
             event_type: 'test',
             message: 'all gone',
             kind: 'update',
@@ -298,8 +306,7 @@ describe('urlForNotification via sendWebPushForNotification', () => {
                 agent_id: null,
                 sent_external: 0,
                 external_status: 'none',
-                failure_reason: null,
-            })
+                failure_reason: null, user_id: PUSH_USER })
             .returning('id')
             .executeTakeFirstOrThrow();
         return Number(row.id);
@@ -368,8 +375,7 @@ describe('titleForKind via sendWebPushForNotification', () => {
                 agent_id: null,
                 sent_external: 0,
                 external_status: 'none',
-                failure_reason: null,
-            })
+                failure_reason: null, user_id: PUSH_USER })
             .returning('id')
             .executeTakeFirstOrThrow();
         return Number(row.id);
@@ -432,8 +438,7 @@ describe('isDeadSubscription — 404 case', () => {
                 agent_id: null,
                 sent_external: 0,
                 external_status: 'none',
-                failure_reason: null,
-            })
+                failure_reason: null, user_id: PUSH_USER })
             .returning('id')
             .executeTakeFirstOrThrow();
         await sendWebPushForNotification(Number(row.id));
@@ -475,8 +480,7 @@ describe('sendWebPushForNotification outer catch — last-ditch error handling',
                 agent_id: null,
                 sent_external: 0,
                 external_status: 'none',
-                failure_reason: null,
-            })
+                failure_reason: null, user_id: PUSH_USER })
             .returning('id')
             .executeTakeFirstOrThrow();
         // sendWebPushForNotification must not throw even when updatePushStatus fails.
@@ -503,8 +507,7 @@ describe('sendWebPushForNotification outer catch — last-ditch error handling',
                 agent_id: null,
                 sent_external: 0,
                 external_status: 'none',
-                failure_reason: null,
-            })
+                failure_reason: null, user_id: PUSH_USER })
             .returning('id')
             .executeTakeFirstOrThrow();
         await expect(sendWebPushForNotification(Number(row.id))).resolves.toBeUndefined();
@@ -530,8 +533,7 @@ describe('sendWebPushForNotification outer catch — last-ditch error handling',
                 agent_id: null,
                 sent_external: 0,
                 external_status: 'none',
-                failure_reason: null,
-            })
+                failure_reason: null, user_id: PUSH_USER })
             .returning('id')
             .executeTakeFirstOrThrow();
         await expect(sendWebPushForNotification(Number(row.id))).resolves.toBeUndefined();
@@ -558,8 +560,7 @@ describe('sendWebPushForNotification outer catch — last-ditch error handling',
                 agent_id: null,
                 sent_external: 0,
                 external_status: 'none',
-                failure_reason: null,
-            })
+                failure_reason: null, user_id: PUSH_USER })
             .returning('id')
             .executeTakeFirstOrThrow();
         await expect(sendWebPushForNotification(Number(row.id))).resolves.toBeUndefined();
@@ -595,8 +596,7 @@ describe('deliver — error reason branches', () => {
                 agent_id: null,
                 sent_external: 0,
                 external_status: 'none',
-                failure_reason: null,
-            })
+                failure_reason: null, user_id: PUSH_USER })
             .returning('id')
             .executeTakeFirstOrThrow();
         await sendWebPushForNotification(Number(row.id));
@@ -627,8 +627,7 @@ describe('deliver — error reason branches', () => {
                 agent_id: null,
                 sent_external: 0,
                 external_status: 'none',
-                failure_reason: null,
-            })
+                failure_reason: null, user_id: PUSH_USER })
             .returning('id')
             .executeTakeFirstOrThrow();
         await sendWebPushForNotification(Number(row.id));
@@ -701,8 +700,7 @@ describe('partial delivery failures', () => {
                 agent_id: null,
                 sent_external: 0,
                 external_status: 'none',
-                failure_reason: null,
-            })
+                failure_reason: null, user_id: PUSH_USER })
             .returning('id')
             .executeTakeFirstOrThrow();
         const notifId = Number(row.id);
@@ -728,7 +726,7 @@ describe('web push follows the outward rules (toggles + quiet hours)', () => {
     }
     async function silentCreate(event_key: string | null) {
         // No subscriptions yet, so create()'s own fan-out is a no-op.
-        const n = await notificationsService.create({ event_type: 'ci_failed', message: 'm', event_key });
+        const n = await createOne({ event_type: 'ci_failed', message: 'm', event_key });
         // Let create()'s background fan-out finish (it reads settings + subs).
         await new Promise((r) => setTimeout(r, 150));
         await insertSub(SUB_A);
@@ -814,7 +812,7 @@ describe('web push is addressed when the row is (Atlas Enterprise P0)', () => {
     it("a row addressed to a user is pushed only to that user's browsers", async () => {
         await otherUserSub();
         await insertSub(SUB_A);
-        const n = await notificationsService.create({ event_type: 'reminder', message: 'mine', kind: 'system', user_id: PUSH_USER });
+        const n = await createOne({ event_type: 'reminder', message: 'mine', kind: 'system', user_id: PUSH_USER });
         await new Promise((r) => setTimeout(r, 150));
         sendNotification.mockClear();
         await sendWebPushForNotification(n.id, null);

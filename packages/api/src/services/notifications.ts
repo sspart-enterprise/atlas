@@ -2,6 +2,7 @@ import { sql, type ExpressionBuilder } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import type { DB } from '../db/types.js';
 import { broadcastSSE } from '../routes/events.js';
+import { type SseScope } from './sse-streams.js';
 import { sendWebPushForNotification } from './web-push.js';
 import { notificationLinkUrl } from '@atlas/shared';
 import type {
@@ -34,7 +35,7 @@ interface CreateInput {
      *  same key). Web push follows it; null = only quiet hours hold the push. */
     event_key?: string | null;
     /** The one user this is for (a reminder, an MCP send for a run's user).
-     *  Null = a system event, which reaches every user until P2. */
+     *  Unset = whoever the event concerns (`recipientsFor`): one row each. */
     user_id?: string | null;
 }
 
@@ -195,13 +196,69 @@ function selectNotificationsWithItemType() {
         ]);
 }
 
+async function activeAmong(ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const rows = await db.selectFrom('users').select('id').where('id', 'in', ids).where('status', '=', 'active').execute();
+    return rows.map((r) => r.id);
+}
+
+async function taskOwner(itemId: string): Promise<{ owner: string | null; project_id: string } | undefined> {
+    const row = await db
+        .selectFrom('items as i')
+        .leftJoin('items as p', 'p.id', 'i.parent_id')
+        .select(['i.owner_user_id as own', 'p.owner_user_id as parent_owner', 'i.project_id as project_id'])
+        .where('i.id', '=', itemId)
+        .executeTakeFirst();
+    return row ? { owner: row.own ?? row.parent_owner ?? null, project_id: row.project_id } : undefined;
+}
+
+/**
+ * Spec §1 default 4 / §6.2: who a system event is for. The Task owner when the
+ * event is about an item (sub-tasks inherit the Task's owner); else the
+ * project's admins; else the org admins. Deactivated people get nothing.
+ */
+async function recipientsFor(issueId: string | null, projectId: string | null): Promise<string[]> {
+    let pid = projectId;
+    if (issueId) {
+        const t = await taskOwner(issueId);
+        if (t?.owner) {
+            const [owner] = await activeAmong([t.owner]);
+            if (owner) return [owner];
+        }
+        pid = pid ?? t?.project_id ?? null;
+    }
+    if (pid) {
+        const admins = await db
+            .selectFrom('project_members as m')
+            .innerJoin('users as u', 'u.id', 'm.user_id')
+            .select('u.id')
+            .where('m.project_id', '=', pid)
+            .where('m.role', '=', 'admin')
+            .where('u.status', '=', 'active')
+            .execute();
+        if (admins.length > 0) return admins.map((a) => a.id);
+    }
+    const org = await db.selectFrom('users').select('id').where('org_role', '=', 'admin').where('status', '=', 'active').execute();
+    return org.map((u) => u.id);
+}
+
+async function rowScope(id: number): Promise<SseScope> {
+    try {
+        const row = await db.selectFrom('notifications').select('user_id').where('id', '=', id).executeTakeFirst();
+        return row ? { userId: row.user_id } : 'admins';
+    } catch {
+        return 'admins';
+    }
+}
+
 export const notificationsService = {
-    async list(filter: ListFilter = {}): Promise<INotification[]> {
+    async list(userId: string, filter: ListFilter = {}): Promise<INotification[]> {
         let q = filter.log
             ? selectNotificationsWithItemType().where((eb) =>
                   eb.or([eb('n.external_status', '!=', 'none'), eb('n.failure_reason', 'is not', null)]),
               )
             : selectNotificationsWithItemType().where(notStaleNeedsYou);
+        q = q.where('n.user_id', '=', userId);
         if (filter.kind) q = q.where('n.kind', '=', filter.kind);
         if (filter.external_status) q = q.where('n.external_status', '=', filter.external_status);
         if (filter.in_app !== undefined) q = q.where('n.in_app', '=', filter.in_app);
@@ -218,14 +275,17 @@ export const notificationsService = {
         return rows.map((r) => rowToNotification(r as Record<string, unknown>));
     },
 
-    async get(id: number): Promise<INotification | null> {
+    /** `userId` narrows to that recipient's rows (routes); unset = any row (internal senders). */
+    async get(id: number, userId?: string): Promise<INotification | null> {
         const row = await selectNotificationsWithItemType()
             .where('n.id', '=', id)
+            .$if(userId !== undefined, (q) => q.where('n.user_id', '=', userId as string))
             .executeTakeFirst();
         return row ? rowToNotification(row as Record<string, unknown>) : null;
     },
 
-    async create(data: CreateInput): Promise<INotification> {
+    /** One row per recipient (spec §6.2); [] when nobody is left to tell. */
+    async create(data: CreateInput): Promise<INotification[]> {
         // Stamp the click target now, while the producer's context is known, so
         // the feed, push and log never have to guess it later.
         let issueType = data.issue_type ?? null;
@@ -240,45 +300,47 @@ export const notificationsService = {
             project_id: data.project_id ?? null,
             event_type: data.event_type,
         });
-        const inserted = await db
-            .insertInto('notifications')
-            .values({
-                event_type: data.event_type,
-                message: data.message,
-                item_id: data.issue_id ?? null,
-                project_id: data.project_id ?? null,
-                sent_external: 0,
-                kind: data.kind ?? 'update',
-                agent_id: data.agent_id ?? null,
-                external_status: data.external_status ?? 'none',
-                failure_reason: data.failure_reason ?? null,
-                link_url: linkUrl,
-                reminder_id: data.reminder_id ?? null,
-                in_app: data.in_app ?? true,
-                external_event_key: data.event_key ?? null,
-                user_id: data.user_id ?? null,
-            })
-            .returning('id')
-            .executeTakeFirstOrThrow();
-        // Re-select via the join so the response carries item_type without
-        // requiring a second per-row lookup in callers.
-        const row = await selectNotificationsWithItemType()
-            .where('n.id', '=', inserted.id as number)
-            .executeTakeFirstOrThrow();
-        const created = rowToNotification(row as Record<string, unknown>);
-        broadcastSSE({
-            type: 'notification_created',
-            notificationId: created.id,
-            notificationKind: created.kind,
-        });
-        // A log-only row changes no badge and has nothing to push to the browser.
-        if (!created.in_app) return created;
-        broadcastSSE({ type: 'counts_changed' });
-        // Web push fan-out runs after the row + SSE broadcast so an outbound
-        // delivery hiccup can never wedge the in-app feed. The push service
-        // catches its own errors and updates `push_status` accordingly; the
-        // wrapper here just guarantees a synchronous create() return.
-        void sendWebPushForNotification(created.id, data.event_key ?? null).catch(() => {});
+        const recipients = data.user_id
+            ? [data.user_id]
+            : await recipientsFor(data.issue_id ?? null, data.project_id ?? null);
+        const created: INotification[] = [];
+        for (const userId of recipients) {
+            const inserted = await db
+                .insertInto('notifications')
+                .values({
+                    event_type: data.event_type,
+                    message: data.message,
+                    item_id: data.issue_id ?? null,
+                    project_id: data.project_id ?? null,
+                    sent_external: 0,
+                    kind: data.kind ?? 'update',
+                    agent_id: data.agent_id ?? null,
+                    external_status: data.external_status ?? 'none',
+                    failure_reason: data.failure_reason ?? null,
+                    link_url: linkUrl,
+                    reminder_id: data.reminder_id ?? null,
+                    in_app: data.in_app ?? true,
+                    external_event_key: data.event_key ?? null,
+                    user_id: userId,
+                })
+                .returning('id')
+                .executeTakeFirstOrThrow();
+            // Re-select via the join so the response carries item_type without
+            // requiring a second per-row lookup in callers.
+            const row = await selectNotificationsWithItemType()
+                .where('n.id', '=', inserted.id as number)
+                .executeTakeFirstOrThrow();
+            const one = rowToNotification(row as Record<string, unknown>);
+            created.push(one);
+            broadcastSSE({ type: 'notification_created', notificationId: one.id, notificationKind: one.kind }, { userId });
+            // A log-only row changes no badge and has nothing to push to the browser.
+            if (!one.in_app) continue;
+            broadcastSSE({ type: 'counts_changed' }, { userId });
+            // Web push runs after the row + SSE broadcast so an outbound
+            // delivery hiccup can never wedge the in-app feed. The push service
+            // catches its own errors and updates `push_status` accordingly.
+            void sendWebPushForNotification(one.id, data.event_key ?? null).catch(() => {});
+        }
         return created;
     },
 
@@ -305,7 +367,7 @@ export const notificationsService = {
             })
             .where('id', '=', id)
             .execute();
-        broadcastSSE({ type: 'notification_updated', notificationId: id });
+        broadcastSSE({ type: 'notification_updated', notificationId: id }, rowScope(id));
     },
 
     /** Quiet hours: hold the outward send until `flushDeferredExternal`. The
@@ -326,7 +388,7 @@ export const notificationsService = {
             })
             .where('id', '=', id)
             .execute();
-        broadcastSSE({ type: 'notification_updated', notificationId: id });
+        broadcastSSE({ type: 'notification_updated', notificationId: id }, rowScope(id));
     },
 
     /**
@@ -397,7 +459,7 @@ export const notificationsService = {
             .where('external_reclaimed', '=', true)
             .returning('id')
             .execute();
-        for (const r of failed) broadcastSSE({ type: 'notification_updated', notificationId: Number(r.id) });
+        for (const r of failed) broadcastSSE({ type: 'notification_updated', notificationId: Number(r.id) }, rowScope(Number(r.id)));
         const rows = await db
             .updateTable('notifications')
             .set({ external_claimed_at: now.toISOString(), external_reclaimed: true })
@@ -421,7 +483,7 @@ export const notificationsService = {
             })
             .where('id', '=', id)
             .execute();
-        broadcastSSE({ type: 'notification_updated', notificationId: id });
+        broadcastSSE({ type: 'notification_updated', notificationId: id }, rowScope(id));
     },
 
     async markSent(id: number): Promise<void> {
@@ -445,14 +507,15 @@ export const notificationsService = {
             .executeTakeFirst();
         /* v8 ignore next */
         if (Number(r.numUpdatedRows ?? 0) === 0) return false;
-        broadcastSSE({ type: 'notification_updated', notificationId: id });
+        broadcastSSE({ type: 'notification_updated', notificationId: id }, rowScope(id));
         return true;
     },
 
-    async markAllRead(): Promise<number> {
+    async markAllRead(userId: string): Promise<number> {
         const r = await db
             .updateTable('notifications')
             .set({ read_at: new Date().toISOString() })
+            .where('user_id', '=', userId)
             .where('read_at', 'is', null)
             .where('in_app', '=', true)
             .executeTakeFirst();
@@ -461,17 +524,18 @@ export const notificationsService = {
         /* v8 ignore next */
         const changes = Number(r.numUpdatedRows ?? 0);
         if (changes > 0) {
-            broadcastSSE({ type: 'notification_updated' });
-            broadcastSSE({ type: 'counts_changed' });
+            broadcastSSE({ type: 'notification_updated' }, { userId });
+            broadcastSSE({ type: 'counts_changed' }, { userId });
         }
         return changes;
     },
 
-    async markRead(id: number): Promise<boolean> {
+    async markRead(id: number, userId: string): Promise<boolean> {
         const r = await db
             .updateTable('notifications')
             .set({ read_at: new Date().toISOString() })
             .where('id', '=', id)
+            .where('user_id', '=', userId)
             .where('read_at', 'is', null)
             .executeTakeFirst();
         // Same defensive fallback as markAllRead above — numUpdatedRows is
@@ -479,17 +543,18 @@ export const notificationsService = {
         /* v8 ignore next */
         const ok = Number(r.numUpdatedRows ?? 0) > 0;
         if (ok) {
-            broadcastSSE({ type: 'notification_updated', notificationId: id });
-            broadcastSSE({ type: 'counts_changed' });
+            broadcastSSE({ type: 'notification_updated', notificationId: id }, { userId });
+            broadcastSSE({ type: 'counts_changed' }, { userId });
         }
         return ok;
     },
 
-    async countUnread(): Promise<number> {
+    async countUnread(userId: string): Promise<number> {
         const r = await db
             .selectFrom('notifications as n')
             .leftJoin('items as i', 'i.id', 'n.item_id')
             .select(({ fn }) => fn.countAll<string>().as('n'))
+            .where('n.user_id', '=', userId)
             .where('n.read_at', 'is', null)
             .where('n.in_app', '=', true)
             .where(notStaleNeedsYou)

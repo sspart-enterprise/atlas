@@ -1,3 +1,4 @@
+import { scopeProjectsOrNull } from './authz.js';
 // Workflow CRUD, starter templates and run read-models (ADR 0014). Execution
 // lives in `workflow-engine.ts`.
 
@@ -26,6 +27,7 @@ import { computeNextWorkflowFire, kickWorkflowDispatch } from './workflow-engine
 import { marketplaceService } from './marketplace.js';
 import { eventsLog } from './events-log.js';
 import { broadcastSSE } from '../routes/events.js';
+import { itemScope } from './sse-streams.js';
 
 const TEMPLATES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'marketplace', 'workflows');
 let templatesCache: IWorkflowTemplate[] | null = null;
@@ -189,7 +191,7 @@ function emptyGraph(): IWorkflowGraph {
 }
 
 function broadcastWorkflowsChanged(): void {
-    broadcastSSE({ type: 'counts_changed', scope: 'sidenav' });
+    broadcastSSE({ type: 'counts_changed', scope: 'sidenav' }, 'org');
 }
 
 /** Cost of every agent step across the given workflow runs. */
@@ -203,9 +205,11 @@ async function runCost(runIds: string[]): Promise<number> {
 }
 
 export const workflowsService = {
-    async list(projectId?: string): Promise<IWorkflow[]> {
+    /** Project-less (org) workflows stay visible to everyone. */
+    async list(projectId?: string, visible: readonly string[] | null = null): Promise<IWorkflow[]> {
         let q = db.selectFrom('workflows').selectAll().orderBy('name', 'asc');
         if (projectId) q = q.where('project_id', '=', projectId);
+        q = scopeProjectsOrNull(q, 'project_id', visible);
         return this.withUpgradeFlags((await q.execute()).map((r) => asWorkflow(r as never)));
     },
 
@@ -755,7 +759,7 @@ export const workflowsService = {
                 detail: `queued_for_workflow: ${workflowId}`,
             });
         }
-        broadcastSSE({ type: 'counts_changed', issueType: item.type as IssueType, issueId: itemId });
+        broadcastSSE({ type: 'counts_changed', issueType: item.type as IssueType, issueId: itemId }, itemScope(itemId));
         // Start it now if its workflow picks up Ready Tasks, instead of up to
         // a minute later on the tick.
         if (workflowId) void kickWorkflowDispatch('task_queued');

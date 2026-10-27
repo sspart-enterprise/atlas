@@ -91,12 +91,16 @@ vi.mock('node-pty', () => ({
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 vi.mock('./notifications.js', () => ({
     notificationsService: {
-        create: vi.fn().mockResolvedValue({ id: 1 }),
+        create: vi.fn().mockResolvedValue([{ id: 1, message: 'm' }]),
     },
 }));
-vi.mock('./external-notifications.js', () => ({
-    sendExternalForNotification: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock('./external-notifications.js', () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    return {
+        sendExternalForNotification: send,
+        sendExternalForEach: async (rows: Array<{ id: number; message: string }>, key?: string) => { for (const r of rows) await (send)(r.id, r.message, key); },
+    };
+});
 vi.mock('./git-env.js', () => ({
     gitInvokeEnv: vi.fn((_path: string | null) => ({ ...process.env })),
 }));
@@ -1429,8 +1433,7 @@ describe('PTY onExit handler', () => {
         expect(sentTexts.some((t) => t.includes('[atlas-terminal] PTY exited with code 0'))).toBe(true);
 
         await vi.waitFor(() => expect(broadcastSSE).toHaveBeenCalledWith(
-            expect.objectContaining({ type: 'cli_session_status', cliSessionId: id, cliSessionStatus: 'paused' }),
-        ));
+            expect.objectContaining({ type: 'cli_session_status', cliSessionId: id, cliSessionStatus: 'paused' }), expect.anything()));
 
         pauseSession(id);
     });

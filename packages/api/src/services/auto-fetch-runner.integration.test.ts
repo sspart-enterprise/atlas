@@ -3,12 +3,16 @@ import type { AutoFetchCode, AutoFetchResult } from './auto-fetch.js';
 
 vi.mock('./agent-activity.js', () => ({ isAnyAgentActiveForProject: vi.fn(() => false) }));
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
-vi.mock('./external-notifications.js', () => ({
-    sendExternalForNotification: vi.fn(async () => {}),
-}));
+vi.mock('./external-notifications.js', () => {
+    const send = vi.fn(async () => {});
+    return {
+        sendExternalForNotification: send,
+        sendExternalForEach: async (rows: Array<{ id: number; message: string }>, key?: string) => { for (const r of rows) await (send)(r.id, r.message, key); },
+    };
+});
 vi.mock('./notifications.js', () => ({
     notificationsService: {
-        create: vi.fn((d: { message: string }) => ({ id: 1, message: d.message })),
+        create: vi.fn((d: { message: string }) => [{ id: 1, message: d.message }]),
     },
 }));
 

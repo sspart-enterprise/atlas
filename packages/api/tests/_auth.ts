@@ -94,3 +94,12 @@ export async function runAs(agentId: string, projectId: string | null = null): P
         .execute();
     return { authorization: `Bearer ${mintRunToken({ run_id: runId, agent_id: agentId, user_id: null, project_id: projectId }, 60_000)}` };
 }
+
+/** Give `userId` a role on a project (spec §5.1). */
+export async function addMember(projectId: string, userId: string, role: 'admin' | 'member' | 'viewer'): Promise<void> {
+    await testDb
+        .insertInto('project_members')
+        .values({ project_id: projectId, user_id: userId, role })
+        .onConflict((oc) => oc.columns(['project_id', 'user_id']).doUpdateSet({ role }))
+        .execute();
+}

@@ -1,3 +1,4 @@
+import { currentUserId } from './authz.js';
 import type { Kysely, Transaction } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import type { DB } from '../db/types.js';
@@ -101,6 +102,7 @@ function asIssueEvent(row: {
     item_id: string;
     event_type: string;
     actor_agent_id: string | null;
+    actor_user_id: string | null;
     field: string | null;
     from_value: string | null;
     to_value: string | null;
@@ -113,6 +115,7 @@ function asIssueEvent(row: {
         issue_id: row.item_id,
         event_type: row.event_type as IssueEventType,
         actor_agent_id: row.actor_agent_id,
+        actor_user_id: row.actor_user_id,
         field: row.field as IssueEventField,
         from_value: row.from_value,
         to_value: row.to_value,
@@ -125,6 +128,7 @@ function asComment(row: {
     id: number;
     author: 'owner' | 'agent';
     agent_id: string | null;
+    author_user_id: string | null;
     item_id: string;
     body: string;
     edited_at: string | null;
@@ -134,6 +138,7 @@ function asComment(row: {
         id: row.id,
         author: row.author,
         agent_id: row.agent_id,
+        author_user_id: row.author_user_id,
         issue_type,
         issue_id: row.item_id,
         body: row.body,
@@ -171,6 +176,9 @@ export const eventsLog = {
                 item_id: input.item_id,
                 event_type: input.event_type as IIssueEvent['event_type'],
                 actor_agent_id: input.actor_agent_id ?? null,
+                // Spec §6.2: who did it. An agent's act is the agent's; a
+                // person's is theirs; neither = the system.
+                actor_user_id: input.actor_agent_id ? null : currentUserId(),
                 field: input.field ?? null,
                 from_value: truncate(input.from_value),
                 to_value: truncate(input.to_value),

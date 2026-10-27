@@ -49,8 +49,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
+import { cliSessionScope } from './sse-streams.js';
 import { notificationsService } from './notifications.js';
-import { sendExternalForNotification } from './external-notifications.js';
+import { sendExternalForEach } from './external-notifications.js';
 import { gitInvokeEnv } from './git-env.js';
 import { ollamaEnv } from './ollama-env.js';
 import { cleanupGitConfig } from './git-credentials.js';
@@ -362,7 +363,7 @@ async function notifyTerminalWaiting(sessionId: string): Promise<void> {
     // skips the notification.
     const row = await db
         .selectFrom('cli_sessions')
-        .select(['title', 'project_id', 'item_id', 'status'])
+        .select(['title', 'project_id', 'item_id', 'status', 'user_id'])
         .where('id', '=', sessionId)
         .executeTakeFirst();
     if (!row || row.status !== 'active') return;
@@ -382,11 +383,13 @@ async function notifyTerminalWaiting(sessionId: string): Promise<void> {
             // Direct deep-link so a push click + an in-app row click both
             // land on the session, not the generic /notifications page.
             link_url: `/terminal/${sessionId}`,
+            // A terminal is personal: only its owner hears it is idle.
+            ...(row.user_id ? { user_id: row.user_id } : {}),
         });
         // External (Teams/Telegram) fires only if the Owner opted in via
         // Settings → Notifications. shouldSendForEvent defaults the new
         // 'terminal.waiting_for_input' key to OFF, matching the chosen UX.
-        await sendExternalForNotification(created.id, message, 'terminal.waiting_for_input').catch(
+        await sendExternalForEach(created, 'terminal.waiting_for_input').catch(
             () => {
                 /* delivery failure is non-fatal */
             },
@@ -614,7 +617,7 @@ function attachPtyToEntry(entry: SessionEntry, pty: IPty): void {
                     type: 'cli_session_status',
                     cliSessionId: entry.sessionId,
                     cliSessionStatus: 'paused',
-                });
+                }, cliSessionScope(entry.sessionId));
             } catch {
                 /* row may have been deleted; nothing to do */
             }
@@ -982,7 +985,7 @@ export async function failOrphanedCliSessions(): Promise<number> {
                 type: 'cli_session_status',
                 cliSessionId: id,
                 cliSessionStatus: 'paused',
-            });
+            }, cliSessionScope(id));
         }
         return orphanIds.length;
     } catch {

@@ -69,7 +69,7 @@ export async function marketplaceRoutes(app: FastifyInstance) {
                 // ['sidenav-counts'] (which feeds the sidenav "Agents" badge)
                 // on this event — without it the badge sits at the stale
                 // count until a hard refresh.
-                broadcastSSE({ type: 'counts_changed' });
+                broadcastSSE({ type: 'counts_changed' }, 'org');
                 return reply.status(201).send(installed);
             } catch (err) {
                 if (err instanceof MarketplaceSlugTakenError) {

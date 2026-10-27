@@ -34,7 +34,6 @@ relative to the repo root.
 | ST | `e2e/pages/setup-tab.spec.ts` |
 | JB / JM | `e2e/flows/jira-bridge.spec.ts` / `e2e/flows/jira-status-mapping.spec.ts` |
 | RWP / MR | `e2e/flows/repos-without-primary.spec.ts` / `e2e/flows/multi-repo.spec.ts` |
-| TC | `e2e/flows/team-config.spec.ts` |
 | NPM, DPM, RNM, GAS, RCM, AFM, PEM, SCM, GRM | `e2e/modals/{new-project,delete-project,rename-project,generate-ai-scaffold-dialog,reclone-project,auto-fetch,project-env-secrets,script,guardrail}-modal.spec.ts` |
 | GR / GT | `e2e/pages/guardrails.spec.ts` / `e2e/tabs/guardrails-tabs.spec.ts` |
 | TS / KB / TNs / TDs / SDs | `e2e/pages/{tasks,kanban,task-new,task-detail,sub-task-detail}.spec.ts` |
@@ -114,7 +113,6 @@ TDF "the status menu offers exactly…" asserts the menu equals `getValidNextSta
 | P124–P129 | Helper: "Item ids … become {PREFIX}-1…", "Exactly 3 uppercase letters.", "Checking availability…", "Available. New items will be QUO-1, QUO-2, …", `Already used by "<name>"`, invalid |  | PF (Available, taken by the project just made); u:NewProjectModal; PLM "a short or non-letter key is refused locally…" | unit only | unit+e2e |
 | P130 | Probe fails / times out → "Couldn't check availability. Create still refuses a prefix that's taken." and Create stays usable |  | u:NewProjectModal; PLM "a short or non-letter key is refused locally; a failed probe still lets Create through, and a taken key 409s in the dialog" *(routed probe)* | gap (was a hang) | unit+e2e |
 | P131 | Create enabled only with a name and an ok (or unverified) prefix |  | NPM; PF; PLM | yes | e2e |
-| P132 | Publisher checkbox "Include in team config — …" |  | u:NewProjectModal; TC | unit only | unit+e2e |
 | P133–P134 | **Create project** → `POST /api/projects` → `/projects/:id?tab=repos`; the list shows it without a reload |  | PF "New project creates it end to end…" | unit only / gap | e2e |
 | P135–P137 | Server error / 409 / Zod 400 in the Alert, modal stays |  | u:NewProjectModal; u:api-P; PLM "a server error on Create stays in the dialog with its message; the next Create works" *(routed 500)*; PLM "…a taken key 409s in the dialog" (real 409); PLM "the API refuses a malformed key with 400" | unit only | unit+e2e |
 | P138–P140 | Cancel, Close (`aria-label="Close"`), Escape |  | NPM; PF; A11 (Escape returns focus to **New Project**); PLM "Enter in a field does not submit…" (Cancel, Close) | yes | e2e |
@@ -161,7 +159,6 @@ TDF "the status menu offers exactly…" asserts the menu equals `getValidNextSta
 | PRR1–PRR10 | Rail "Health · 30 d": PRs merged, Specs accepted first try, Median time to PR, Tasks that needed you, caption |  | u:ProjectRightRail; A11 (renders, axe) | unit only | unit+e2e |
 | PRR11–PRR15 | "Active agents" + "All →", running / idle |  | u:ProjectRightRail; PTS "Active agents lists agents on open Tasks, idle or running, and links to /agents" | gap | unit+e2e |
 | PRR16–PRR21 | Rail "Guard-rails" + **Edit →**, now listing the active rule titles |  | u:ProjectRightRail; PTS "the rail hides on Guard-rails…" (active titles, Edit →, paused rule drops out) | unit only | unit+e2e |
-| PRR22–PRR29 | Team card switch / subscriber warning |  | TC; u:ProjectTeamCard | yes | unit+e2e |
 
 ## 3. Overview, Tasks and History tabs
 
@@ -419,7 +416,7 @@ This branch (`fix/projects-tasks-open-items`):
 
 ## Real Jira (manual, dev stack, 2026-10-19)
 
-Site sspart.atlassian.net, Jira project ATL, issues ATL-15 / ATL-16 (label `atlas-e2e-jira`). Atlas side: throwaway project JZE (team config off), one repo, one source with no workflow (nothing could queue), mapping Draft = To Do, Ready = In Progress, Done = Done. Driven through the dev web UI; "Sync now" on the project's Jira tab each time. Project deleted with content afterwards.
+Site sspart.atlassian.net, Jira project ATL, issues ATL-15 / ATL-16 (label `atlas-e2e-jira`). Atlas side: throwaway project JZE, one repo, one source with no workflow (nothing could queue), mapping Draft = To Do, Ready = In Progress, Done = Done. Driven through the dev web UI; "Sync now" on the project's Jira tab each time. Project deleted with content afterwards.
 
 | Check | Result |
 |---|---|

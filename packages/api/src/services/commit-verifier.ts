@@ -2,6 +2,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
+import { runScope } from './sse-streams.js';
 import { commentsService } from './comments.js';
 import { parseCommitMessage } from './commit-discipline.js';
 import { gitInvokeEnv } from './git-env.js';
@@ -182,7 +183,7 @@ async function persistAndEmit(args: VerifyArgs, out: VerifyOutput): Promise<Veri
         agentId: args.agentId,
         runId: args.runId,
         commitVerificationResult: out.result,
-    });
+    }, runScope(args.runId));
 
     if (
         args.itemId !== null &&

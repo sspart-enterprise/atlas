@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
 // Mock notifications so in-app notification creation is traceable
 vi.mock('./notifications.js', () => ({
     notificationsService: {
-        create: vi.fn().mockResolvedValue({ id: 999 }),
+        create: vi.fn().mockResolvedValue([{ id: 999, message: 'm' }]),
         list: vi.fn().mockResolvedValue([]),
         markAllRead: vi.fn(),
         markRead: vi.fn(),
@@ -16,9 +16,13 @@ vi.mock('./notifications.js', () => ({
     },
 }));
 // Mock external notifications to prevent real HTTP calls
-vi.mock('./external-notifications.js', () => ({
-    sendExternalForNotification: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock('./external-notifications.js', () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    return {
+        sendExternalForNotification: send,
+        sendExternalForEach: async (rows: Array<{ id: number; message: string }>, key?: string) => { for (const r of rows) await (send)(r.id, r.message, key); },
+    };
+});
 
 import { sql } from 'kysely';
 import { remindersService } from './reminders.js';

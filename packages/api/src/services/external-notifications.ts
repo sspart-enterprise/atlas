@@ -217,6 +217,22 @@ export async function sendExternalForNotification(
     if (held.length > 0) await notificationsService.holdExternal(notificationId, now, key, partialFailure);
 }
 
+/** `sendExternalForNotification` for each recipient's row of one event; every row is tried before a failure is raised. */
+export async function sendExternalForEach(
+    rows: ReadonlyArray<{ id: number; message: string }>,
+    eventKey?: ExternalNotificationEventKey | string,
+): Promise<void> {
+    let first: unknown = null;
+    for (const n of rows) {
+        try {
+            await sendExternalForNotification(n.id, n.message, eventKey);
+        } catch (err) {
+            first ??= err;
+        }
+    }
+    if (first) throw first;
+}
+
 /** A claim older than this is a send whose process died mid-flight. */
 export const STUCK_SEND_MS = 10 * 60_000;
 
@@ -309,7 +325,7 @@ export async function sendOwnerExternalMessage(
     // Only the user the caller acts for: a run's user, or the signed-in one.
     userId: string,
 ): Promise<{ notification_id: number; external_status: string; held: boolean }> {
-    const n = await notificationsService.create({
+    const [n] = await notificationsService.create({
         event_type: 'mcp_external',
         user_id: userId,
         message,
@@ -318,6 +334,8 @@ export async function sendOwnerExternalMessage(
         link_url: '/notifications?tab=external',
         in_app: false,
     });
+    /* v8 ignore next -- an addressed create always returns its one row */
+    if (!n) throw new Error('notification row was not created');
     try {
         await sendExternalForNotification(n.id, message, eventKey);
     } catch {

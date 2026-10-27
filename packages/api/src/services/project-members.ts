@@ -1,0 +1,71 @@
+import type { FastifyRequest } from 'fastify';
+import type { IProjectMember, ProjectRole } from '@atlas/shared';
+import { db } from '../db/kysely-client.js';
+import { ApiError } from '../utils/errors.js';
+import { auditFrom } from './audit.js';
+import { refreshStreamScopes } from './sse-streams.js';
+
+// Spec §5.1 / §6.1 `project_members`: who holds which role on a project. Org
+// admins are not listed here; they hold `admin` on every project implicitly.
+
+function memberQuery() {
+    return db
+        .selectFrom('project_members as m')
+        .innerJoin('users as u', 'u.id', 'm.user_id')
+        .select(['m.project_id', 'm.user_id', 'm.role', 'u.display_name', 'u.email', 'u.accent_color', 'u.status']);
+}
+
+function toMember(r: {
+    project_id: string;
+    user_id: string;
+    role: string;
+    display_name: string;
+    email: string;
+    accent_color: string;
+    status: 'active' | 'deactivated';
+}): IProjectMember {
+    return { ...r, role: r.role as ProjectRole };
+}
+
+export const projectMembersService = {
+    async list(projectId: string): Promise<IProjectMember[]> {
+        const rows = await memberQuery().where('m.project_id', '=', projectId).orderBy('u.display_name').execute();
+        return rows.map(toMember);
+    },
+
+    async get(projectId: string, userId: string): Promise<IProjectMember | undefined> {
+        const row = await memberQuery().where('m.project_id', '=', projectId).where('m.user_id', '=', userId).executeTakeFirst();
+        return row ? toMember(row) : undefined;
+    },
+
+    async add(req: FastifyRequest, projectId: string, userId: string, role: ProjectRole): Promise<IProjectMember> {
+        const user = await db.selectFrom('users').select('status').where('id', '=', userId).executeTakeFirst();
+        if (!user || user.status !== 'active') throw new ApiError('validation_error', 'No active user with that id', 400);
+        if (await this.get(projectId, userId)) throw new ApiError('conflict', 'Already a member of this project', 409);
+        await db.insertInto('project_members').values({ project_id: projectId, user_id: userId, role }).execute();
+        await auditFrom(req, 'member.add', { type: 'project', id: projectId }, { user_id: userId, role });
+        await refreshStreamScopes(userId);
+        return (await this.get(projectId, userId)) as IProjectMember;
+    },
+
+    async update(req: FastifyRequest, projectId: string, userId: string, role: ProjectRole): Promise<IProjectMember> {
+        const before = await this.get(projectId, userId);
+        if (!before) throw new ApiError('not_found', 'Not a member of this project', 404);
+        await db
+            .updateTable('project_members')
+            .set({ role })
+            .where('project_id', '=', projectId)
+            .where('user_id', '=', userId)
+            .execute();
+        await auditFrom(req, 'member.update', { type: 'project', id: projectId }, { user_id: userId, from: before.role, to: role });
+        return { ...before, role };
+    },
+
+    async remove(req: FastifyRequest, projectId: string, userId: string): Promise<void> {
+        const before = await this.get(projectId, userId);
+        if (!before) throw new ApiError('not_found', 'Not a member of this project', 404);
+        await db.deleteFrom('project_members').where('project_id', '=', projectId).where('user_id', '=', userId).execute();
+        await auditFrom(req, 'member.remove', { type: 'project', id: projectId }, { user_id: userId, role: before.role });
+        await refreshStreamScopes(userId);
+    },
+};

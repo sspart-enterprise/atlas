@@ -34,9 +34,10 @@ import {
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
+import { itemScope, projectScope } from './sse-streams.js';
 import { eventsLog } from './events-log.js';
 import { notificationsService, plainNotice } from './notifications.js';
-import { sendExternalForNotification } from './external-notifications.js';
+import { sendExternalForEach } from './external-notifications.js';
 import { appLog } from './app-log.js';
 import { externalLinks, parseGithubPrUrl, fetchGithubPrTitle } from './external-links.js';
 import { commentsService } from './comments.js';
@@ -118,7 +119,7 @@ async function loadWorkflow(workflowId: string) {
 async function loadItem(itemId: string) {
     return db
         .selectFrom('items')
-        .select(['id', 'type', 'title', 'status', 'project_id', 'worktree_branch'])
+        .select(['id', 'type', 'title', 'status', 'project_id', 'worktree_branch', 'owner_user_id'])
         .where('id', '=', itemId)
         .executeTakeFirst();
 }
@@ -132,7 +133,7 @@ function nextNodeId(graph: IWorkflowGraph, nodeId: string, kind: 'pass' | 'fail'
 }
 
 function broadcastRun(
-    run: Pick<RunRow, 'id' | 'workflow_id' | 'item_id' | 'parent_workflow_run_id'>,
+    run: Pick<RunRow, 'id' | 'workflow_id' | 'item_id' | 'parent_workflow_run_id' | 'project_id'>,
     status: WorkflowRunStatus,
     nodeId: string | null,
 ): void {
@@ -144,7 +145,7 @@ function broadcastRun(
         nodeId,
         ...(run.item_id ? { issueId: run.item_id } : {}),
         ...(run.parent_workflow_run_id ? { parentWorkflowRunId: run.parent_workflow_run_id } : {}),
-    });
+    }, projectScope(run.project_id));
 }
 
 async function setItemStatus(
@@ -171,7 +172,7 @@ async function setItemStatus(
             detail,
         });
     }
-    broadcastSSE({ type: 'counts_changed', issueType: item.type as IssueType, issueId: itemId });
+    broadcastSSE({ type: 'counts_changed', issueType: item.type as IssueType, issueId: itemId }, itemScope(itemId));
 }
 
 type OwnerEventKey =
@@ -199,7 +200,7 @@ async function notifyOwner(
             // The run page says why it stopped and links the item to reply on.
             link_url: `/workflows/${run.workflow_id}/runs/${run.id}`,
         });
-        if (eventKey) await sendExternalForNotification(notification.id, notification.message, eventKey);
+        if (eventKey) await sendExternalForEach(notification, eventKey);
     } catch (err) {
         // Best-effort (a notification must never wedge a run), but not silent.
         appLog().warn({ err, runId: run.id }, '[workflow] owner notification failed');
@@ -301,7 +302,11 @@ export async function startWorkflowRun(
                 graph_snapshot: JSON.stringify(graph),
                 branch,
                 // A sub-workflow acts for whoever started its parent run.
-                started_by_user_id: parent ? parent.run.started_by_user_id : (opts.startedByUserId ?? null),
+                // A dispatch-started run acts for the Task's owner (spec §1
+                // default 3), a project-level one for whoever enabled it (§6.2).
+                started_by_user_id: parent
+                    ? parent.run.started_by_user_id
+                    : (opts.startedByUserId ?? item?.owner_user_id ?? workflow.run_as_user_id ?? null),
                 ...(opts.repoIds ? { repo_ids: JSON.stringify(opts.repoIds) } : {}),
                 ...(parent
                     ? {
@@ -1630,7 +1635,7 @@ async function reportDispatchFailure(
             agent_id: null,
             link_url: `/workflows/${wf.id}`,
         });
-        await sendExternalForNotification(n.id, n.message, 'workflow.failed');
+        await sendExternalForEach(n, 'workflow.failed');
     } catch (err) {
         appLog().warn({ err, workflowId: wf.id }, '[workflow-dispatch] failure notification failed');
     }

@@ -26,11 +26,12 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
+import { projectScope, runScope } from './sse-streams.js';
 import { buildPrompt } from './prompt-builder.js';
 import { stageCliWorktree } from './worktree-stage.js';
 import { projectReposService } from './project-repos.js';
 import { runRepos, repositoriesMarkdown } from './run-repos.js';
-import { sendExternalForNotification } from './external-notifications.js';
+import { sendExternalForEach } from './external-notifications.js';
 import { notificationsService } from './notifications.js';
 import { agentMemoryService } from './agent-memory.js';
 import { verifyRunCommits } from './commit-verifier.js';
@@ -59,6 +60,7 @@ import {
     type ApiErrorKind,
     type ExternalNotificationEventKey,
     type IAgent,
+    type INotification,
     type IRunOutcome,
     type IssueType,
 } from '@atlas/shared';
@@ -437,8 +439,10 @@ async function createAgentNotification(opts: {
     runId: string;
     kind: 'needs_you' | 'update';
     eventKey: ExternalNotificationEventKey;
-}): Promise<number> {
-    const row = await notificationsService.create({
+}): Promise<INotification[]> {
+    // A run someone started tells them; any other run tells whoever the item concerns.
+    const run = await db.selectFrom('agent_runs').select('triggered_by_user_id').where('id', '=', opts.runId).executeTakeFirst();
+    return notificationsService.create({
         event_key: opts.eventKey,
         event_type: opts.eventType,
         message: opts.message,
@@ -448,8 +452,8 @@ async function createAgentNotification(opts: {
         kind: opts.kind,
         // An item-attached run opens its item; a standalone one has only its run page.
         link_url: opts.issueId ? null : `/agents/${opts.agentId}/runs/${opts.runId}`,
+        ...(run?.triggered_by_user_id ? { user_id: run.triggered_by_user_id } : {}),
     });
-    return row.id;
 }
 
 // Agent-agnostic by design — agents persist their own deliverables via
@@ -516,7 +520,7 @@ export async function completeRun(
     await persistRunOutcome(runId, outcome);
 
     if (wasCancelled) {
-        broadcastSSE({ type: 'run_completed', agentId, runId, status: 'cancelled' });
+        broadcastSSE({ type: 'run_completed', agentId, runId, status: 'cancelled' }, runScope(runId));
         await notifyStep(runId);
         return;
     }
@@ -528,7 +532,7 @@ export async function completeRun(
         ...(issueType ? { issueType } : {}),
         ...(issueId ? { issueId } : {}),
         status: 'completed',
-    });
+    }, runScope(runId));
 
     const inWorkflow = await isWorkflowStep(runId);
     if (issueId && issueType) {
@@ -556,7 +560,7 @@ export async function completeRun(
             // A workflow step reports through its run's park / End; a direct
             // run on an item has only this to tell the Owner it finished.
             const doneMessage = `Agent "${agent?.name ?? agentId}" finished its run on ${issueType} ${issueId}.`;
-            const doneId = await createAgentNotification({
+            const done = await createAgentNotification({
                 eventType: 'agent_completed',
                 message: doneMessage,
                 issueType,
@@ -567,7 +571,7 @@ export async function completeRun(
                 eventKey: 'workflow.finished',
             });
             try {
-                await sendExternalForNotification(doneId, doneMessage, 'workflow.finished');
+                await sendExternalForEach(done, 'workflow.finished');
             } catch {
                 /* External notification optional. */
             }
@@ -576,7 +580,7 @@ export async function completeRun(
         // Workflow steps notify at park / End; a standalone run has no one
         // else to tell the Owner it finished.
         const noItemMessage = `Agent "${agent?.name ?? agentId}" finished a run.`;
-        const noItemNotificationId = await createAgentNotification({
+        const noItem = await createAgentNotification({
             eventType: 'agent_completed_no_item',
             message: noItemMessage,
             issueType: null,
@@ -587,11 +591,7 @@ export async function completeRun(
             eventKey: 'agent.run_finished_no_item',
         });
         try {
-            await sendExternalForNotification(
-                noItemNotificationId,
-                noItemMessage,
-                'agent.run_finished_no_item',
-            );
+            await sendExternalForEach(noItem, 'agent.run_finished_no_item');
         } catch {
             /* External notification optional. */
         }
@@ -668,7 +668,7 @@ async function errorRun(
         .execute();
 
     if (errWasCancelled) {
-        broadcastSSE({ type: 'run_completed', agentId, runId, status: 'cancelled' });
+        broadcastSSE({ type: 'run_completed', agentId, runId, status: 'cancelled' }, runScope(runId));
         await notifyStep(runId);
         return;
     }
@@ -683,7 +683,7 @@ async function errorRun(
         errorDetail: errorMsg,
         ...(classification?.kind ? { errorKind: classification.kind } : {}),
         ...(classification?.details !== undefined ? { errorDetails: classification.details } : {}),
-    });
+    }, runScope(runId));
 
     const inWorkflow = await isWorkflowStep(runId);
     if (issueId && issueType) {
@@ -709,7 +709,7 @@ async function errorRun(
     }
     if (!inWorkflow) {
         const message = `Agent "${errAgent?.name ?? agentId}" errored${issueId ? ` on ${issueType} ${issueId}` : ''}. Error: ${errorMsg}`;
-        const notificationId = await createAgentNotification({
+        const errored = await createAgentNotification({
             eventType: issueId ? 'agent_error' : 'agent_error_no_item',
             message,
             issueType,
@@ -720,11 +720,7 @@ async function errorRun(
             eventKey: issueId ? 'agent.failed' : 'agent.failed_no_item',
         });
         try {
-            await sendExternalForNotification(
-                notificationId,
-                message,
-                issueId ? 'agent.failed' : 'agent.failed_no_item',
-            );
+            await sendExternalForEach(errored, issueId ? 'agent.failed' : 'agent.failed_no_item');
         } catch {
             /* non-fatal */
         }
@@ -842,11 +838,12 @@ function simulateRun(
     ];
 
     let i = 0;
+    const scope = runScope(runId);
     const tick = (): void => {
         if (i < lines.length) {
             const line = lines[i];
             if (line) {
-                broadcastSSE({ type: 'agent_output', agentId, runId, output: line });
+                broadcastSSE({ type: 'agent_output', agentId, runId, output: line }, scope);
             }
             i++;
             setTimeout(tick, 600);
@@ -1323,12 +1320,13 @@ function spawnCli(opts: SpawnCliOptions): void {
     let output = '';
     let stdoutBuf = '';
     runOutputRegistry.set(runId, '');
+    const scope = runScope(runId);
 
     function emit(line: string): void {
         if (!line) return;
         output += line + '\n';
         runOutputRegistry.set(runId, output);
-        broadcastSSE({ type: 'agent_output', agentId: agent.id, runId, output: line });
+        broadcastSSE({ type: 'agent_output', agentId: agent.id, runId, output: line }, scope);
     }
 
     // Periodic flush — bounds data loss on API crash to ≤10s. Best-effort;
@@ -1749,7 +1747,7 @@ export async function spawnAgentRun(
             broadcastSSE({
                 type: 'agent_output',
                 output: `[agent-runner] warning: could not prepare per-repo git auth: ${(err as Error).message}`,
-            });
+            }, projectScope(effectiveProjectId));
         }
     } else if (effectiveProjectId && projectCredentialId) {
         try {
@@ -1767,7 +1765,7 @@ export async function spawnAgentRun(
             broadcastSSE({
                 type: 'agent_output',
                 output: `[agent-runner] warning: could not prepare git auth: ${(err as Error).message}`,
-            });
+            }, projectScope(effectiveProjectId));
         }
     }
 
@@ -1854,7 +1852,7 @@ export async function spawnAgentRun(
         runId,
         ...(issueType ? { issueType } : {}),
         ...(issueId ? { issueId } : {}),
-    });
+    }, projectScope(effectiveProjectId));
     broadcastSSE({
         type: 'agent_status',
         agentId,
@@ -1862,7 +1860,7 @@ export async function spawnAgentRun(
         ...(issueType ? { issueType } : {}),
         ...(issueId ? { issueId } : {}),
         status: 'queued',
-    });
+    }, projectScope(effectiveProjectId));
 
     setTimeout(() => {
         void (async () => {
@@ -1885,7 +1883,7 @@ export async function spawnAgentRun(
                 ...(issueType ? { issueType } : {}),
                 ...(issueId ? { issueId } : {}),
                 status: 'in_progress',
-            });
+            }, projectScope(effectiveProjectId));
 
             const aiEnabled = process.env['ATLAS_AI_ENABLED'] === 'true';
             if (aiEnabled) {
@@ -1932,7 +1930,7 @@ export async function spawnAgentRun(
                                 ...(setupResult.exitCode !== undefined
                                     ? { exitCode: setupResult.exitCode }
                                     : {}),
-                            });
+                            }, projectScope(effectiveProjectId));
                         }
                         await notifyStep(runId);
                         return;

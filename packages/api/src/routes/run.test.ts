@@ -313,8 +313,7 @@ describe('POST /api/run/:id/stop — kill switch (W6)', () => {
                 type: 'run_completed',
                 runId: 'run-q',
                 status: 'cancelled',
-            })
-        );
+            }), expect.anything());
     });
 
     it('broadcasts the actual row status, not a hard-coded cancelled, when the row was finalised mid-handler', async () => {
@@ -354,8 +353,7 @@ describe('POST /api/run/:id/stop — kill switch (W6)', () => {
                 type: 'run_completed',
                 runId: 'run-race',
                 status: 'completed',
-            })
-        );
+            }), expect.anything());
 
         const row = await testDb
             .selectFrom('agent_runs')

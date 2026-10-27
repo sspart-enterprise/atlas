@@ -1,3 +1,4 @@
+import { currentUserId } from './authz.js';
 import type { z } from 'zod';
 import type {
     IJiraConfig,
@@ -20,7 +21,7 @@ import { commentsService } from './comments.js';
 import { dataDir, decrypt, encrypt } from './crypto.js';
 import { externalLinks } from './external-links.js';
 import { notificationsService } from './notifications.js';
-import { sendExternalForNotification } from './external-notifications.js';
+import { sendExternalForEach } from './external-notifications.js';
 import { projectReposService } from './project-repos.js';
 import { projectsService } from './projects.js';
 import { tasksService } from './tasks.js';
@@ -397,6 +398,7 @@ async function createSource(
     const row = await db
         .insertInto('jira_sources')
         .values({
+            owner_user_id: currentUserId(),
             project_id: projectId,
             jql: input.jql,
             workflow_id: input.workflow_id,
@@ -924,7 +926,10 @@ async function importIssue(
         repos.map((r) => r.name),
         files
     );
+    // Spec §6.2 `jira_sources.owner_user_id`: the source's owner owns what it imports.
+    const source = await db.selectFrom('jira_sources').select('owner_user_id').where('id', '=', first.source.id).executeTakeFirst();
     const task = await tasksService.create({
+        owner_user_id: source?.owner_user_id ?? null,
         project_id: projectId,
         title,
         description: withComments(description, composeFilesSection(issue, files), composeCommentsSection(issue, new Set(), files)),
@@ -1543,7 +1548,7 @@ async function recordSync(
             agent_id: null,
             link_url: linkUrl,
         });
-        await sendExternalForNotification(n.id, n.message, 'jira.sync_failed').catch(() => {
+        await sendExternalForEach(n, 'jira.sync_failed').catch(() => {
             /* outward delivery is best-effort; the row and the log carry it */
         });
     }

@@ -109,7 +109,6 @@ export interface AuditLogTable {
 
 export interface AgentsTable {
     id: string;
-    // Migration 004 — row belongs to the team config repo.
     name: Str;
     category: 'software-dev' | 'marketing' | 'content' | 'design';
     cli: AgentCli;
@@ -323,7 +322,6 @@ export interface ProjectReposTable {
 
 export interface ProjectsTable {
     id: string;
-    // Migration 004 — row belongs to the team config repo.
     name: string;
     issue_key_prefix: string;
     description: Str;
@@ -744,8 +742,8 @@ export interface NotificationsTable {
     // Migration 015.
     push_deferred_at: TSn;
     created_at: CreatedAt;
-    // Nullable until P2 fans notifications out per recipient.
-    user_id: StrN;
+    // The recipient (migration 002): one row per person.
+    user_id: string;
 }
 
 export interface PushSubscriptionsTable {
@@ -828,7 +826,6 @@ export interface ScratchPadTable {
 // as agent_runs.outcome_checklist).
 export interface WorkflowsTable {
     id: string;
-    // Migration 004 — row belongs to the team config repo.
     project_id: StrN;
     name: string;
     description: StrN;

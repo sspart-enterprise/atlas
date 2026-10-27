@@ -478,7 +478,7 @@ function judgeOnce(run: AgentTestRunRow, test: AgentTestRow): Promise<AgentTestR
                     type: 'agent_test_judged',
                     agentTestId: run.agent_test_id,
                     ...(test.agent_id ? { agentId: test.agent_id } : {}),
-                });
+                }, 'admins');
             }
             return judged;
         })

@@ -1,3 +1,4 @@
+import { requireProjectRole, visibleProjectIds } from '../services/authz.js';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { auditFrom } from '../services/audit.js';
 import { z } from 'zod';
@@ -99,7 +100,7 @@ const WorkflowTestBodySchema = z
 export async function workflowsRoutes(app: FastifyInstance) {
     app.get('/api/workflows', async (req, reply) => {
         const { project_id } = req.query as { project_id?: string };
-        return reply.send(await workflowsService.list(project_id));
+        return reply.send(await workflowsService.list(project_id, await visibleProjectIds(req)));
     });
 
     app.get('/api/workflows/templates', async (_req, reply) => reply.send(workflowsService.listTemplates()));
@@ -135,6 +136,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
             throw new ApiError('validation_error', 'Expected an application/zip body or multipart/form-data with a file part', 400);
         }
         if (!projectId) throw new ApiError('validation_error', 'Pick the project to import into (project_id)', 400);
+        await requireProjectRole(req, projectId, 'admin');
         const bundle = await unpackWorkflowBundle(data);
         return reply.status(201).send(await importWorkflowBundle(bundle, projectId));
     });

@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { workflowsService } from '../services/workflows.js';
 import { startWorkflowRun } from '../services/workflow-engine.js';
 import { ApiError } from '../utils/errors.js';
+import { requireUser } from '../services/principal.js';
+import { keepVisible, visibleProjectIds } from '../services/authz.js';
 import { projectsService, PrefixCollisionError } from '../services/projects.js';
 import { projectReposService } from '../services/project-repos.js';
 import { projectHealth } from '../services/agent-scorecard.js';
@@ -39,7 +41,9 @@ import { unregisterOne } from '../services/schedule-registry.js';
 const PROJECT_HEALTH_DAYS = 30;
 
 export async function projectsRoutes(app: FastifyInstance) {
-    app.get('/api/projects', async (_req, reply) => reply.send(await projectsService.list()));
+    app.get('/api/projects', async (req, reply) =>
+        reply.send(keepVisible(await projectsService.list(), await visibleProjectIds(req), (p) => p.id)),
+    );
 
     // Page-scoped variant for the visible /projects table. Defaults to
     // page=1&limit=20; max limit=100. Response shape matches the
@@ -48,11 +52,11 @@ export async function projectsRoutes(app: FastifyInstance) {
         const q = req.query as { page?: string; limit?: string };
         const page = parseInt(q.page ?? '1', 10) || 1;
         const limit = parseInt(q.limit ?? '20', 10) || 20;
-        return reply.send(await projectsService.listPaged({ page, limit }));
+        return reply.send(await projectsService.listPaged({ page, limit }, await visibleProjectIds(req)));
     });
 
-    app.get('/api/projects/task-summary', async (_req, reply) =>
-        reply.send(await projectsService.taskSummary())
+    app.get('/api/projects/task-summary', async (req, reply) =>
+        reply.send(keepVisible(await projectsService.taskSummary(), await visibleProjectIds(req), (r) => r.project_id)),
     );
 
     app.get('/api/projects/:id', async (req, reply) => {
@@ -74,7 +78,7 @@ export async function projectsRoutes(app: FastifyInstance) {
     app.post('/api/projects', async (req, reply) => {
         const body = CreateProjectSchema.parse(req.body);
         try {
-            return reply.status(201).send(await projectsService.create(body));
+            return reply.status(201).send(await projectsService.create(body, requireUser(req).id));
         } catch (err) {
             if (err instanceof PrefixCollisionError) {
                 return reply.status(409).send({
@@ -310,8 +314,8 @@ export async function projectsRoutes(app: FastifyInstance) {
     }
 
     // ADR 0018 — a project's repos, all equal; none is primary.
-    app.get('/api/repos', async (_req, reply) => {
-        return reply.send(await projectReposService.listAll());
+    app.get('/api/repos', async (req, reply) => {
+        return reply.send(keepVisible(await projectReposService.listAll(), await visibleProjectIds(req), (r) => r.project_id));
     });
 
     app.get('/api/projects/:id/repos', async (req, reply) => {
@@ -360,6 +364,7 @@ export async function projectsRoutes(app: FastifyInstance) {
                 default_branch: body.default_branch,
                 destination,
                 clone_id: body.clone_id,
+                scope: { projectId: id },
             },
             async (clone) => ({
                 repo: await projectReposService.insert({

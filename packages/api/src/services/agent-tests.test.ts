@@ -410,7 +410,7 @@ describe('agentTestsService', () => {
                 type: 'agent_test_judged',
                 agentTestId: test.id,
                 agentId: 'agent-coder',
-            });
+            }, expect.anything());
         });
     });
 

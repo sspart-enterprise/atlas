@@ -89,6 +89,7 @@ import {
     fetchGithubPrTitle,
 } from '../services/external-links.js';
 import { broadcastSSE } from './events.js';
+import { cliSessionScope } from '../services/sse-streams.js';
 
 const exec = promisify(execFile);
 
@@ -220,7 +221,7 @@ function emitStatus(session: ICliSession): void {
         type: 'cli_session_status',
         cliSessionId: session.id,
         cliSessionStatus: session.status,
-    });
+    }, cliSessionScope(session.id));
 }
 
 // `git status --porcelain -z` returns NUL-separated fields. A normal entry is
@@ -317,7 +318,8 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     app.get('/api/cli/sessions', async (req: FastifyRequest) => {
         const query = req.query as { project_id?: string; standalone?: string } | undefined;
         const projectId = query?.project_id;
-        let q = db.selectFrom('cli_sessions').selectAll();
+        // Terminal sessions are personal (spec §8): only the caller's own.
+        let q = db.selectFrom('cli_sessions').selectAll().where('user_id', '=', requireUser(req).id);
         if (projectId) q = q.where('project_id', '=', projectId);
         if (query?.standalone === 'true') q = q.where('project_id', 'is', null);
         if (query?.standalone === 'false') q = q.where('project_id', 'is not', null);
@@ -1015,7 +1017,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                     type: 'cli_session_closed',
                     cliSessionId: closed.id,
                     cliSessionFinalizePrUrl: null,
-                });
+                }, cliSessionScope(closed.id));
             }
             // Awaited for the same reason as the project path: the history
             // page is opened straight after Stop and reads this column.
@@ -1240,7 +1242,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 type: 'cli_session_closed',
                 cliSessionId: updated.id,
                 cliSessionFinalizePrUrl: updated.finalize_pr_url,
-            });
+            }, cliSessionScope(updated.id));
         }
 
         // Fire-and-forget worktree cleanup so the HTTP response returns

@@ -952,9 +952,11 @@ describe('POST /api/issues/:type/:id/reply — agent author (CMNT-EXTRA)', () =>
 
 describe('POST /api/comments — agent author (CMNT-EXTRA)', () => {
     it('returns 201 with agent comment (CMNT-EXTRA-9)', async () => {
+        // P2: the run token, not the body, makes it the agent's comment.
         const res = await app.inject({
             method: 'POST',
             url: '/api/comments',
+            headers: await runAs('agent-coder'),
             payload: {
                 author: 'agent',
                 agent_id: 'agent-coder',

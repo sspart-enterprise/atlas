@@ -163,7 +163,9 @@ async function provision(claims: client.IDToken, adminGroup: string | null, allo
         }
     }
     if (user.status !== 'active') throw new OidcLoginError('deactivated', 'user is deactivated');
-    const role = user.password_hash ? 'admin' : isAdmin ? 'admin' : 'member';
+    // With no admin group configured, Admin → Users decides the role; a
+    // break-glass (password) account keeps whatever role it was given there.
+    const role = adminGroup && !user.password_hash ? (isAdmin ? 'admin' : 'member') : user.org_role;
     return db
         .updateTable('users')
         .set({ org_role: role, last_login_at: new Date().toISOString() })

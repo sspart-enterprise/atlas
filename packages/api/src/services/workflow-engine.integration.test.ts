@@ -75,7 +75,10 @@ vi.mock('./license-key.js', async () => ({
 }));
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 const sendExternal = vi.hoisted(() => vi.fn(async (_id: number, _m: string, _k?: string) => {}));
-vi.mock('./external-notifications.js', () => ({ sendExternalForNotification: sendExternal }));
+vi.mock('./external-notifications.js', () => ({
+    sendExternalForNotification: sendExternal,
+    sendExternalForEach: async (rows: Array<{ id: number; message: string }>, key?: string) => { for (const r of rows) await (sendExternal)(r.id, r.message, key); },
+}));
 
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
@@ -183,6 +186,8 @@ beforeEach(async () => {
     // previous test would leak into the next one's pre-push gate.
     gate.runNamedCommand.mockResolvedValue({ kind: 'pass' } as never);
     await truncateAll();
+    // Notifications need someone to go to (P2): with no Task owner, the org admins.
+    await testDb.insertInto('users').values({ id: 'owner-1', email: 'owner@test.atlas', display_name: 'Owner', org_role: 'admin' }).execute();
     await insertProject('p1', 'ATL', { git_path: '/tmp/repo' });
     await insertAgent({ id: 'agent-coder', status: 'active' });
     await insertAgent({ id: 'agent-reviewer', status: 'active' });

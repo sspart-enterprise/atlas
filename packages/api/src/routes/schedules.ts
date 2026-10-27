@@ -1,3 +1,4 @@
+import { keepVisible, visibleProjectIds } from '../services/authz.js';
 import type { FastifyInstance } from 'fastify';
 import { Cron } from 'croner';
 import { ProjectScheduleSchema } from '@atlas/shared';
@@ -16,7 +17,9 @@ export async function schedulesRoutes(app: FastifyInstance) {
         return repos?.find((r) => r.id === repoId) ?? null;
     }
 
-    app.get('/api/schedules', async (_req, reply) => reply.send(await schedulesService.listEnabled()));
+    app.get('/api/schedules', async (req, reply) =>
+        reply.send(keepVisible(await schedulesService.listEnabled(), await visibleProjectIds(req), (s) => s.project_id)),
+    );
 
     app.get('/api/projects/:id/repos/:repoId/schedule', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };

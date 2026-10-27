@@ -1,3 +1,4 @@
+import { visibleWhere } from './authz.js';
 import { db } from '../db/kysely-client.js';
 import { sql, type Transaction } from 'kysely';
 import type { DB } from '../db/types.js';
@@ -322,7 +323,7 @@ export const agentsService = {
         // sidenav badge, the dashboard `activeAgents` KPI and any open
         // /agents list. Broadcast after the transaction commits, never inside
         // it — a rolled-back insert must not tell clients to refetch.
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, 'org');
         return created;
     },
 
@@ -394,7 +395,7 @@ export const agentsService = {
         // Same staleness as create: `status` flips active/inactive, which moves
         // the dashboard `activeAgents` KPI, and a rename changes every list
         // that shows the name.
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, 'org');
         return updated;
     },
 
@@ -454,10 +455,11 @@ export const agentsService = {
             throw new ApiError('conflict', `Agent is used by workflow(s): ${names}`, 409);
         }
         await db.deleteFrom('agents').where('id', '=', id).execute();
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, 'org');
     },
 
-    async getRuns(agentId: string): Promise<IAgentRun[]> {
+    /** `visible` from `visibleProjectIds`; a project-less run is org-level and always listed. */
+    async getRuns(agentId: string, visible: readonly string[] | null = null): Promise<IAgentRun[]> {
         // List projection: drop prompt_snapshot entirely and truncate
         // output_text to head + tail. See `routes/run.ts` for full
         // rationale — same pattern, same trade-off. The Agent / Overview
@@ -486,6 +488,7 @@ export const agentsService = {
                 'r.total_cost_usd as total_cost_usd',
             ])
             .where('r.agent_id', '=', agentId)
+            .where(visibleWhere('coalesce((select it.project_id from items it where it.id = r.item_id), r.project_id)', visible, true))
             .orderBy('r.created_at', 'desc')
             .execute();
         return rows.map((r) => asAgentRun(r as never, (r.item_type as IssueType) ?? 'task'));

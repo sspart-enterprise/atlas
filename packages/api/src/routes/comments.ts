@@ -30,8 +30,15 @@ export async function commentsRoutes(app: FastifyInstance) {
         return reply.send(await commentsService.list(issue_type, issue_id));
     });
 
+    // The principal decides who is speaking (spec §3.3): a run token is its
+    // agent, a session is a person; the body cannot claim otherwise.
     app.post('/api/comments', async (req, reply) => {
-        const body = CreateCommentSchema.parse(req.body);
+        const agentId = principalAgentId(req);
+        const body = CreateCommentSchema.parse({
+            ...(req.body as object),
+            author: agentId ? 'agent' : 'owner',
+            agent_id: agentId,
+        });
         return reply.status(201).send(await commentsService.create(body));
     });
 
@@ -324,9 +331,10 @@ export async function commentsRoutes(app: FastifyInstance) {
         if (!ctx) {
             return reply.status(404).send({ error: `${type} not found: ${id}` });
         }
+        const agentId = principalAgentId(req);
         const comment = await commentsService.create({
-            author: parsed.author,
-            agent_id: parsed.agent_id,
+            author: agentId ? 'agent' : parsed.author,
+            agent_id: agentId ?? parsed.agent_id,
             issue_type: type as IssueType,
             issue_id: id,
             body: parsed.body,

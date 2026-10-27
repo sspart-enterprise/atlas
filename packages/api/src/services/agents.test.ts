@@ -414,15 +414,15 @@ describe('agentsService — SSE broadcast', () => {
         vi.mocked(broadcastSSE).mockClear();
 
         const agent = await agentsService.create(BASE_AGENT);
-        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' });
+        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' }, expect.anything());
 
         vi.mocked(broadcastSSE).mockClear();
         await agentsService.update(agent.id, { status: 'inactive' });
-        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' });
+        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' }, expect.anything());
 
         vi.mocked(broadcastSSE).mockClear();
         await agentsService.delete(agent.id);
-        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' });
+        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' }, expect.anything());
     });
 
     it('does not broadcast when create fails — a rolled-back insert must not tell clients to refetch', async () => {

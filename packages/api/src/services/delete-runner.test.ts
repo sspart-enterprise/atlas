@@ -35,7 +35,7 @@ vi.mock('../routes/events.js', () => ({
 }));
 
 vi.mock('./notifications.js', () => ({
-    notificationsService: { create: vi.fn().mockResolvedValue({ id: 1 }) },
+    notificationsService: { create: vi.fn().mockResolvedValue([{ id: 1 }]) },
 }));
 
 // ---------------------------------------------------------------------------

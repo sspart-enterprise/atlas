@@ -105,7 +105,8 @@ For full MUI/data-fetching/status-display patterns, see `packages/web/AGENTS.md`
 - Users sign in: a break-glass email + password account, or OIDC single sign-on. A fresh install runs `/setup` (setup token → first org admin) before anything else; `/login` is the only other public page
 - Sessions exist: the `atlas_session` cookie gates every `/api` route; the web client sends a 401 to `/login`
 - Org roles are `admin | member`. Admin-only controls (org settings, Environment, Reset) are hidden from members, never greyed out
-- Project roles and per-user filtering arrive in P2 — until then every signed-in user sees every project, item and agent
+- Projects are shared by members with roles `admin | member | viewer` (`project_members`); org admins hold `admin` on every project. Every `/api` route has one access rule in `packages/api/src/services/authz-routes.ts` (an unclassified route is refused), every cross-project list filters by `visibleProjectIds`, and every `broadcastSSE` call names its audience. Controls a role lacks are hidden (`useProjectRole`), never greyed out
+- Tasks have a human owner (`items.owner_user_id`, "Task owner" in the UI): workflows park for them and notify them; notifications are one row per recipient
 - Personal surfaces stay first person ("Your profile", your notifications, your reminders). "Owner" in older code and docs means the signed-in user
 
 ### Workflows own routing

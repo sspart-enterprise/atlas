@@ -122,7 +122,7 @@ Auto-fetch runs in Node on every OS â€” `auto-fetch-runner.ts` calls the ty
 - **Seats.** Active users < `seats`, checked on every NEW user (OIDC JIT is the only creation path besides `/setup`'s first admin) under the `org_settings` row lock. Refusal → `/login?error=no_seat`.
 - **Expiry.** valid → `expiring` from 30 days before `expires_at` (admin banner) → `grace` for 14 days after it (banner for everyone) → `read_only`. Read-only blocks starting new work through one guard, `assertLicenseWritable()` (workflow starts, resume, ad-hoc runs, terminal sessions; dispatch passes start nothing; P3 runner jobs call it too). Reads, exports, in-flight runs, comments and licence upload keep working.
 - **Check-in.** Daily from the minute tick (`checkInIfDue`) when `ATLAS_LICENSE_PORTAL_URL` is set and the licence is `online`: `POST {portal}/v1/check-in` → `{ license }`, verified and stored. Failures are recorded in `org_settings.license_status` (JSON) and never block. Offline installs export the same body from Admin → License.
-- **Web.** `LicenseBanner` sits under the Topbar on every shell page; Admin → License (`/admin/license`, UserMenu → License, admins only); the /setup licence step is optional.
+- **Web.** `LicenseBanner` sits under the Topbar on every shell page; Admin → License (`/admin/license`, sidenav Admin section, admins only); the /setup licence step is optional.
 
 ### Security — the principal hook (Atlas Enterprise P0, spec §3.3)
 
@@ -136,9 +136,30 @@ The API has exactly one auth gate: `registerPrincipalHook` (`services/principal.
 - **No principal → 401** `{ error: 'Sign in required', kind: 'unauthorized' }`, on GETs too — including SSE `/api/events`, the terminal WebSocket, `/api/docs`, and unknown `/api/*` paths (no route oracle). The only exceptions are `PUBLIC_ROUTES`: `GET /api/health`, `GET /api/setup/status`, `POST /api/setup`, `GET /api/auth/config`, `POST /api/auth/login`, `GET /api/auth/oidc/start`, `GET /api/auth/oidc/callback`. Non-`/api` paths (the static web bundle) are public. The API test is made on the route the router matched (`req.routeOptions.url`), or the percent-decoded path when nothing matched — never the raw URL, because find-my-way decodes `/%61pi/tasks` to `/api/tasks` (the 2026-10-27 review found that bypass; `auth-matrix.test.ts` pins encoded paths).
 - **CSRF**: cookie principals and the public writes need `Origin === new URL(ATLAS_PUBLIC_URL).origin` on `POST/PUT/PATCH/DELETE` and on WebSocket upgrades, else **403** `{ error: 'Cross-origin request rejected', kind: 'forbidden' }`. Bearer (run) principals skip it: a browser never sends one ambiently. Together with `SameSite=Lax` cookies this is the whole CSRF story; `@fastify/cors` allows only that one origin.
 - **Terminal WebSocket** additionally requires session ownership (`cli_sessions.user_id`), checked in the route's `preValidation`, so a refusal is a plain 403/404 before the upgrade.
-- Helpers: `requireUser(req)`, `requireOrgAdmin(req)` (403 `forbidden`), `principalAgentId(req)` (the run token's agent; replaces the self-declared `x-atlas-agent-id` of the deleted `services/request-actor.ts`), `actingUserId(req)` (user, or the run's user, else — interim until P2 — the oldest active org admin).
+- Helpers: `requireUser(req)`, `requireOrgAdmin(req)` (403 `forbidden`), `principalAgentId(req)` (the run token's agent; replaces the self-declared `x-atlas-agent-id` of the deleted `services/request-actor.ts`), `actingUserId(req)` (user, or the run's user, else the run's Task owner, else the oldest active org admin).
 - `listRoutes(app)` exposes the route table the hook saw; `routes/auth-matrix.test.ts` walks it and asserts 401 for every non-public route, so a new route cannot skip the gate.
 - Deleted with this: `plugins/mcp-auth.ts`, `utils/lan-origins.ts`, `ATLAS_MCP_TOKEN`, `ATLAS_MCP_TOKEN_OPEN`, `ATLAS_LAN_ACCESS`, the `Sec-Fetch-Site` branch and the G-023 caveat it carried. LAN access is now just "open `ATLAS_PUBLIC_URL`".
+
+### Authorization — project roles (Atlas Enterprise P2, spec §5)
+
+After the principal, a global `preHandler` (`registerAuthz`, `services/authz.ts`) applies the route's rule from **`services/authz-routes.ts`** — one table keyed `METHOD /route` covering every registered `/api` route. A route with no rule answers **403** (fail closed); `routes/auth-matrix.test.ts` fails on an unclassified route or a stale rule.
+
+| Rule | Meaning |
+|---|---|
+| `personal` | any principal; the handler reads/writes only the caller's rows (`actingUserId`) |
+| `list` | any principal; the handler filters by `visibleProjectIds(req)` |
+| `org_read` | any principal (org library, reference data) |
+| `user` | a signed-in person, not a run token |
+| `org_admin` | org admins only |
+| `handler` | the handler calls `requireProjectRole` itself (target id in a multipart body) |
+| `{ project, min }` | a resolver finds the target's project (param, item, comment, link, workflow, workflow run, agent run, body field); the caller needs role `min` there. No role → **404**, too low → **403**, no such target → the handler's own 404. Project-less targets (org workflows, ad-hoc runs) are readable by all, writable by org admins. Optional `check` adds own-Task rules |
+| `{ custom }` | terminal sessions (owner only, 404 otherwise), agent memory (org admin or the agent's own run), project-less agent run writes (its starter or an org admin) |
+
+- **Roles** (`project_members.role`): `viewer` reads everything in the project; `member` also creates/edits Tasks, comments, replies, queues Tasks, opens terminals; `admin` also changes settings, repos, members, secrets, guardrails, Jira sources, workflows and deletes the project. Org admins hold `admin` on every project and are not listed as members. Starting/stopping/resuming a run or an `?override=` status change needs project admin or the Task owner.
+- **Run tokens** act as their run's user (org role + memberships), confined to the run's project; a run with no user acts as `member` of its own project only; a deactivated user's run gets 403.
+- **List filtering**: routes pass `await visibleProjectIds(req)` (`null` = every project, for org admins) into the service; `scopeProjects` / `scopeProjectsOrNull` / `visibleWhere` / `keepVisible` apply it. Services default to unfiltered so background work (dispatch, engine) is unaffected.
+- **Attribution**: an AsyncLocalStorage request context (`currentUserId()`) supplies `items.owner_user_id/reporter_user_id`, `comments.author_user_id`, `issue_events.actor_user_id`, `jira_sources.owner_user_id`; it is cleared when the response is sent, so work that outlives the request is attributed to nobody (the system).
+- A project's creator becomes its `admin` member (`projectsService.create`).
 
 ## Request flow (typical mutation)
 
@@ -308,6 +329,8 @@ Web client                              API server (single process)
 - Commit discipline: `commit_verification`
 
 SSE state is **in-memory only**. Restarting the API drops all subscribers; web clients auto-reconnect.
+
+**Scope (P2, spec §5.2).** Every stream remembers its user, org role and project memberships. `broadcastSSE(event, scope)` takes a required scope: `{ projectId }` → members and org admins; `{ userId }` → that user only (notifications, terminal sessions); `'org'` → every signed-in user (org library: agents, marketplace, memory, workflows sidenav); `'admins'` → org admins (agent-test verdicts, events whose item is gone). A scope may be a promise (`itemScope(id)`, `runScope(id)`, `cliSessionScope(id)`), sent once it resolves. `refreshStreamScopes(userId)` reloads a user's streams after a membership or role change; a deactivated user's streams close.
 
 ## Autonomous and project-level runs (Theme 09 / 09b)
 

@@ -1,5 +1,7 @@
+import { scopeProjects } from './authz.js';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
+import { itemScope } from './sse-streams.js';
 import type { ISubTask, IssuePriority, IssueStatus } from '@atlas/shared';
 import { isValidTransition } from '@atlas/shared';
 import { createItem, deleteItem, getItemOfType, patchItem, rowToSubTask } from './items.js';
@@ -33,11 +35,12 @@ export const subTasksService = {
         return rows.map((r) => rowToSubTask(r as never));
     },
 
-    async listAll(): Promise<ISubTask[]> {
+    async listAll(visible: readonly string[] | null = null): Promise<ISubTask[]> {
         const rows = await db
             .selectFrom('items_live')
             .selectAll()
             .where('type', '=', 'sub_task')
+            .$call((q) => scopeProjects(q, 'project_id', visible))
             .orderBy('created_at', 'desc')
             .execute();
         return rows.map((r) => rowToSubTask(r as never));
@@ -72,7 +75,7 @@ export const subTasksService = {
             actor_agent_id: actorAgentId ?? data.reporter_agent_id ?? null,
             to_value: data.title,
         });
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, { projectId: row.project_id });
         return task;
     },
 
@@ -142,7 +145,7 @@ export const subTasksService = {
                 trx,
             );
         });
-        broadcastSSE({ type: 'counts_changed', issueType: 'sub_task', issueId: id });
+        broadcastSSE({ type: 'counts_changed', issueType: 'sub_task', issueId: id }, itemScope(id));
         return (await this.get(id))!;
     },
 
@@ -163,7 +166,7 @@ export const subTasksService = {
             from_value: before.assignee_agent_id,
             to_value: agentId,
         });
-        broadcastSSE({ type: 'counts_changed', issueType: 'sub_task', issueId: id });
+        broadcastSSE({ type: 'counts_changed', issueType: 'sub_task', issueId: id }, itemScope(id));
         return (await this.get(id))!;
     },
 
@@ -173,7 +176,8 @@ export const subTasksService = {
             item_type: 'sub_task',
             event_type: 'deleted',
         });
+        const scope = await itemScope(id);
         await deleteItem(id);
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, scope);
     },
 };

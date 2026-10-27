@@ -264,7 +264,7 @@ vi.mock('../services/worktree-stage.js', () => ({
 
 // ── Imports under test ─────────────────────────────────────────────────────
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { TEST_USER_ID, buildTestApp, ensureTestSession } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertItem } from '../../tests/_items.js';
 import {
@@ -365,6 +365,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
     await truncateAll();
+    await ensureTestSession('admin');
     mockPtys.length = 0;
     // Reset the ground-rules helpers to their no-op defaults so a test
     // that overrides one doesn't bleed into the next.
@@ -1431,6 +1432,7 @@ describe('failOrphanedCliSessions (boot sweeper)', () => {
         await testDb
             .insertInto('cli_sessions')
             .values({
+                user_id: TEST_USER_ID.admin,
                 id: 'stranded-session-1',
                 project_id: 'p1',
                 title: 'Pre-restart session',
@@ -1751,6 +1753,7 @@ describe('CS3 — RESUME error paths', () => {
         await testDb
             .insertInto('cli_sessions')
             .values({
+                user_id: TEST_USER_ID.admin,
                 id: 'cs3-no-worktree',
                 project_id: 'p1',
                 title: 'Paused no worktree',
@@ -1888,6 +1891,7 @@ describe('CS4 — PREFLIGHT-STOP error paths', () => {
         await testDb
             .insertInto('cli_sessions')
             .values({
+                user_id: TEST_USER_ID.admin,
                 id: 'cs4-no-wt',
                 project_id: 'p1',
                 title: 'No worktree',
@@ -2110,6 +2114,7 @@ describe('CS5 — STOP error paths', () => {
         await testDb
             .insertInto('cli_sessions')
             .values({
+                user_id: TEST_USER_ID.admin,
                 id: 'cs5-no-wt',
                 project_id: 'p1',
                 title: 'No worktree',
@@ -2365,6 +2370,7 @@ describe('CS7 — GET /api/cli/sessions/:id/transcript', () => {
         await testDb
             .insertInto('cli_sessions')
             .values({
+                user_id: TEST_USER_ID.admin,
                 id: 'cs7-closed-with-transcript',
                 project_id: 'p1',
                 title: 'Has transcript',
@@ -2399,6 +2405,7 @@ describe('CS7 — GET /api/cli/sessions/:id/transcript', () => {
         await testDb
             .insertInto('cli_sessions')
             .values({
+                user_id: TEST_USER_ID.admin,
                 id: 'cs7-closed-no-transcript',
                 project_id: 'p1',
                 title: 'No transcript yet',
@@ -2424,6 +2431,7 @@ describe('CS7 — GET /api/cli/sessions/:id/transcript', () => {
         await testDb
             .insertInto('cli_sessions')
             .values({
+                user_id: TEST_USER_ID.admin,
                 id: 'cs7-closed-lazy',
                 project_id: 'p1',
                 title: 'Lazy ingest',

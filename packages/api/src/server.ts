@@ -54,8 +54,10 @@ import { recordTiming } from './services/perf-stats.js';
 // for git operations). See `services/worktree-orchestrator.ts`.
 import { ApiError, asErrorBody } from './utils/errors.js';
 import { publicOrigin, registerPrincipalHook } from './services/principal.js';
+import { registerAuthz } from './services/authz.js';
 import { authRoutes } from './routes/auth.js';
 import { licenseRoutes } from './routes/license.js';
+import { usersRoutes } from './routes/users.js';
 import type { ApiErrorBody } from '@atlas/shared';
 import { registerCompression } from './plugins/compression.js';
 
@@ -312,6 +314,8 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     // run token) or gets 401; browser writes must come from ATLAS_PUBLIC_URL.
     // Registered before any route so its onRoute table sees all of them.
     registerPrincipalHook(server);
+    // Spec §5.2: every route's access rule (services/authz-routes.ts).
+    registerAuthz(server);
 
     await server.register(cors, {
         origin: [publicOrigin()],
@@ -370,6 +374,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     registerWorkflowItemLock(server);
     await server.register(authRoutes);
     await server.register(licenseRoutes);
+    await server.register(usersRoutes);
     await server.register(settingsRoutes);
     await server.register(jiraRoutes);
     await server.register(secretsBundleRoutes);

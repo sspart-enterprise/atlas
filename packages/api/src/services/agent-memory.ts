@@ -320,7 +320,7 @@ async function recordRegenAudit(opts: {
         ...(opts.runId ? { runId: opts.runId } : {}),
         memoryRegenerationTrigger: opts.trigger,
         memoryVersion: opts.newVersion,
-    });
+    }, 'org');
 }
 
 // Append a lesson under `## Course corrections`. If the section is

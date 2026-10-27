@@ -1,3 +1,4 @@
+import { scopeProjects } from './authz.js';
 import { sql } from 'kysely';
 import path from 'node:path';
 import { basename } from 'node:path';
@@ -7,6 +8,7 @@ import { projectReposService } from './project-repos.js';
 import { workflowsService } from './workflows.js';
 import { randomUUID } from 'crypto';
 import { broadcastSSE } from '../routes/events.js';
+import { refreshStreamScopes } from './sse-streams.js';
 
 /**
  * Reject any workspace / git path that contains a path-traversal component
@@ -109,10 +111,13 @@ export const projectsService = {
     // Page-scoped variant of list() for the Projects table — the full list()
     // is still used by Onboarding prefetch and internal connect-check, but the
     // visible /projects page should not fetch every row just to render twenty.
-    async listPaged(opts: {
-        page: number;
-        limit: number;
-    }): Promise<{ rows: IProject[]; total: number; page: number; limit: number }> {
+    async listPaged(
+        opts: {
+            page: number;
+            limit: number;
+        },
+        visible: readonly string[] | null = null,
+    ): Promise<{ rows: IProject[]; total: number; page: number; limit: number }> {
         const page = Math.max(1, Math.floor(opts.page) || 1);
         const limit = Math.min(100, Math.max(1, Math.floor(opts.limit) || 20));
         const offset = (page - 1) * limit;
@@ -133,6 +138,7 @@ export const projectsService = {
                     'p.updated_at',
                     LAST_ACTIVITY_SQL.as('last_activity_at'),
                 ])
+                .$call((q) => scopeProjects(q, 'p.id', visible))
                 .orderBy('p.created_at', 'desc')
                 .limit(limit)
                 .offset(offset)
@@ -140,6 +146,7 @@ export const projectsService = {
             db
                 .selectFrom('projects')
                 .select(({ fn }) => [fn.countAll<string>().as('total')])
+                .$call((q) => scopeProjects(q, 'projects.id', visible))
                 .executeTakeFirst(),
         ]);
 
@@ -212,7 +219,7 @@ export const projectsService = {
         name: string;
         issue_key_prefix: string;
         description?: string;
-    }): Promise<IProject> {
+    }, creatorUserId: string | null = null): Promise<IProject> {
         const id = randomUUID();
         await db.transaction().execute(async (trx) => {
             const check = await checkPrefixAvailable(data.issue_key_prefix);
@@ -232,11 +239,16 @@ export const projectsService = {
                 .insertInto('project_issue_counters')
                 .values({ project_id: id, last_seq: 0 })
                 .execute();
+            // Spec §1 default 2: whoever creates a project administers it.
+            if (creatorUserId) {
+                await trx.insertInto('project_members').values({ project_id: id, user_id: creatorUserId, role: 'admin' }).execute();
+            }
         });
+        if (creatorUserId) await refreshStreamScopes(creatorUserId);
         // The sidenav `projects` badge and the dashboard `projectCount` KPI both
         // just went stale, as does any open /projects list. Nothing pushed on a
         // plain create, so the badge sat one behind until a hard reload.
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, { projectId: id });
         return (await this.get(id))!;
     },
 
@@ -268,7 +280,7 @@ export const projectsService = {
             .where('id', '=', id)
             .execute();
         // A rename changes the project label on every page that shows it.
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, { projectId: id });
         return (await this.get(id))!;
     },
 
@@ -278,10 +290,11 @@ export const projectsService = {
         // 074 migration dropped the BEFORE-DELETE trigger that used to
         // permanently retire `issue_key_prefix` — the prefix is free for
         // reuse the moment this DELETE commits.
+        // Members' streams keep the id until their scope reloads, so they still hear this.
         await db.deleteFrom('projects').where('id', '=', id).execute();
         // CASCADE took this project's Tasks, sub-tasks and runs with it, so every
         // sidenav badge moves — not just `projects`.
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, { projectId: id });
     },
 
     async count(): Promise<number> {
@@ -337,7 +350,7 @@ export const projectsService = {
         // Same as create — the folder-attach route and the clone runner both
         // land here. The runner also emits `clone_completed`; the route emitted
         // nothing at all.
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, { projectId: id });
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- the transaction above always assigns it or throws
         return { project: (await this.get(id))!, repo: repo! };
     },

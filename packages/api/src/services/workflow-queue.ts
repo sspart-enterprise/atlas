@@ -1,3 +1,4 @@
+import { scopeProjects, scopeProjectsOrNull } from './authz.js';
 // What each workflow is working on and has lined up (ADR 0015). Read-only;
 // dispatch itself lives in `workflow-engine.ts` (`tickWorkflowDispatch`).
 
@@ -17,7 +18,7 @@ export interface IDashboardPipelines {
 
 // Tasks waiting for dispatch: `ready` (and `draft`, only to feed `unassigned`)
 // with no live run, in dispatch order (`oldestReadyItem`).
-function waitingTasks(projectId?: string) {
+function waitingTasks(projectId?: string, visible: readonly string[] | null = null) {
     let q = db
         .selectFrom('items_live as i')
         .where('i.type', '=', 'task')
@@ -38,10 +39,11 @@ function waitingTasks(projectId?: string) {
             )
         );
     if (projectId) q = q.where('i.project_id', '=', projectId);
+    q = scopeProjects(q, 'i.project_id', visible);
     return q;
 }
 
-function liveRuns(workflowIds: string[]) {
+function liveRuns(workflowIds: string[], visible: readonly string[] | null = null) {
     return workflowIds.length === 0
         ? Promise.resolve([])
         : db
@@ -52,22 +54,23 @@ function liveRuns(workflowIds: string[]) {
               .where('wr.workflow_id', 'in', workflowIds)
               .where('wr.parent_workflow_run_id', 'is', null)
               .where('wr.status', 'in', LIVE)
+              .$call((q) => scopeProjectsOrNull(q, 'wr.project_id', visible))
               .orderBy('wr.started_at', 'asc')
               .execute()
               .then((rows) => rows.map((r) => asRunSummary(r as never)));
 }
 
 export const workflowQueueService = {
-    async get(projectId?: string): Promise<IWorkflowQueue> {
+    async get(projectId?: string, visible: readonly string[] | null = null): Promise<IWorkflowQueue> {
         // Sub-task workflows only run inside a Task's run, so they never queue.
-        const workflows = (await workflowsService.list(projectId)).filter(
+        const workflows = (await workflowsService.list(projectId, visible)).filter(
             (w) => w.input_kind !== 'sub_task'
         );
         const ids = workflows.map((w) => w.id);
 
         const [runs, taskRows] = await Promise.all([
-            liveRuns(ids),
-            waitingTasks(projectId).selectAll('i').orderBy('i.updated_at', 'asc').execute(),
+            liveRuns(ids, visible),
+            waitingTasks(projectId, visible).selectAll('i').orderBy('i.updated_at', 'asc').execute(),
         ]);
         const tasks = taskRows.map((r) => rowToTask(r as never));
 
@@ -95,14 +98,14 @@ export const workflowQueueService = {
      * waiting Task: on a large backlog `get()` is hundreds of KB of Tasks the
      * panel only counts.
      */
-    async dashboardSummary(): Promise<IDashboardPipelines> {
-        const workflows = (await workflowsService.list()).filter(
+    async dashboardSummary(visible: readonly string[] | null = null): Promise<IDashboardPipelines> {
+        const workflows = (await workflowsService.list(undefined, visible)).filter(
             (w) => w.input_kind !== 'sub_task'
         );
         const byId = new Map(workflows.map((w) => [w.id, w]));
         const [runs, counts] = await Promise.all([
-            liveRuns(workflows.map((w) => w.id)),
-            waitingTasks()
+            liveRuns(workflows.map((w) => w.id), visible),
+            waitingTasks(undefined, visible)
                 .select(['i.workflow_id', 'i.status'])
                 .select(({ fn }) => fn.countAll<string>().as('n'))
                 .groupBy(['i.workflow_id', 'i.status'])

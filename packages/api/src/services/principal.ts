@@ -116,14 +116,24 @@ export function principalAgentId(req: FastifyRequest): string | null {
 }
 
 /**
- * The user a write is attributed to. A run acts for the user who started it;
- * dispatch-tick and scheduled runs have none in P0.
+ * The person a write is attributed to and a personal read is for. A run acts
+ * for its user; a run nobody started acts for its Task's owner.
  */
 export async function actingUserId(req: FastifyRequest): Promise<string> {
     if (req.principal?.kind === 'user') return req.principal.user.id;
     if (req.principal?.kind === 'run' && req.principal.run.user_id) return req.principal.run.user_id;
-    // ponytail: interim recipient until P2 gives Tasks an owner_user_id; the
-    // oldest active org admin owns rows a userless run creates.
+    if (req.principal?.kind === 'run') {
+        const owner = await db
+            .selectFrom('agent_runs as r')
+            .innerJoin('items as i', 'i.id', 'r.item_id')
+            .leftJoin('items as p', 'p.id', 'i.parent_id')
+            .select(['i.owner_user_id as own', 'p.owner_user_id as parent_owner'])
+            .where('r.id', '=', req.principal.run.run_id)
+            .executeTakeFirst();
+        const id = owner?.own ?? owner?.parent_owner;
+        if (id) return id;
+    }
+    // A project-less run nobody started: the oldest active org admin.
     const admin = await db
         .selectFrom('users')
         .select('id')

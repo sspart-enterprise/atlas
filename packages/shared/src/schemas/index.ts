@@ -286,6 +286,8 @@ export const UpdateTaskSchema = z
         worktree_branch: WORKTREE_BRANCH_SCHEMA.nullable().optional(),
         labels: ItemLabelsOptionalSchema,
         repo_ids: TaskRepoIdsSchema.optional(),
+        /** Spec §5.1: project admins reassign the Task owner (a person on the project). */
+        owner_user_id: z.string().min(1).optional(),
     })
     .strict();
 
@@ -398,6 +400,34 @@ export const SetupSchema = z.object({
 /** PUT /api/admin/license — the signed licence token (file contents or pasted key). */
 export const LicenseUploadSchema = z.object({
     license: z.string().trim().min(1).max(20_000),
+});
+
+/** POST /api/admin/users — no password = an SSO account, linked on its first verified login. */
+export const AdminCreateUserSchema = z.object({
+    email: z.email(),
+    display_name: z.string().trim().min(1).max(100),
+    org_role: z.enum(['admin', 'member']).default('member'),
+    password: z.string().min(12).max(256).optional(),
+});
+
+/** PATCH /api/admin/users/:id. */
+export const AdminUpdateUserSchema = z
+    .object({
+        org_role: z.enum(['admin', 'member']),
+        status: z.enum(['active', 'deactivated']),
+    })
+    .partial()
+    .strict();
+
+/** POST /api/projects/:id/members. */
+export const AddProjectMemberSchema = z.object({
+    user_id: z.string().min(1),
+    role: z.enum(['admin', 'member', 'viewer']),
+});
+
+/** PATCH /api/projects/:id/members/:userId. */
+export const UpdateProjectMemberSchema = z.object({
+    role: z.enum(['admin', 'member', 'viewer']),
 });
 
 export const LoginSchema = z.object({
@@ -801,18 +831,6 @@ export const UpdateJiraConfigSchema = z
         api_token: z.string().max(2_000),
         poll_interval_minutes: z.number().int().min(5).max(10_080),
         extra_fields: z.array(z.string().trim().min(1).max(200)).max(50),
-    })
-    .partial()
-    .strict();
-
-/** PUT /api/team-config — partial. */
-export const UpdateTeamConfigSchema = z
-    .object({
-        role: z.enum(['off', 'publisher', 'subscriber']),
-        repo_url: z.string().trim().url().startsWith('https://', 'Use an https:// git URL').nullable(),
-        credential_id: z.string().min(1).nullable(),
-        branch: z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9._/-]+$/, 'Not a valid branch name'),
-        interval_minutes: z.number().int().min(5).max(10_080),
     })
     .partial()
     .strict();

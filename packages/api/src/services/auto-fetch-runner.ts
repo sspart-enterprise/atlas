@@ -8,7 +8,7 @@ import { credentialsService } from './credentials.js';
 import { isAnyAgentActiveForProject } from './agent-activity.js';
 import { broadcastSSE } from '../routes/events.js';
 import { notificationsService } from './notifications.js';
-import { sendExternalForNotification } from './external-notifications.js';
+import { sendExternalForEach } from './external-notifications.js';
 import { performAutoFetch, type AutoFetchCode } from './auto-fetch.js';
 import { gitInvokeEnv } from './git-env.js';
 import { withProjectGitLock } from './project-git-lock.js';
@@ -92,7 +92,7 @@ export async function runAutoFetch(repoId: string): Promise<void> {
     if (!project) return;
     const projectId = repo.project_id;
 
-    broadcastSSE({ type: 'autofetch_status', autofetchId, projectId, repoId, status: 'starting' });
+    broadcastSSE({ type: 'autofetch_status', autofetchId, projectId, repoId, status: 'starting' }, { projectId });
 
     if (!repo.credential_id) {
         await schedulesService.recordRun(repoId, 'failure', 'no credential attached', schedule.next_run_at);
@@ -102,8 +102,8 @@ export async function runAutoFetch(repoId: string): Promise<void> {
             project_id: projectId,
             message: `Auto-fetch skipped on "${project.name}/${repo.name}": no credential attached.`,
         });
-        await sendExternalForNotification(failed.id, failed.message, 'autofetch.failed').catch(() => {});
-        broadcastSSE({ type: 'autofetch_completed', autofetchId, projectId, repoId, result: 'failure', detail: 'no credential attached' });
+        await sendExternalForEach(failed, 'autofetch.failed').catch(() => {});
+        broadcastSSE({ type: 'autofetch_completed', autofetchId, projectId, repoId, result: 'failure', detail: 'no credential attached' }, { projectId });
         return;
     }
     const cred = await credentialsService.get(repo.credential_id);
@@ -115,8 +115,8 @@ export async function runAutoFetch(repoId: string): Promise<void> {
             project_id: projectId,
             message: `Auto-fetch failed on "${project.name}/${repo.name}": credential missing.`,
         });
-        await sendExternalForNotification(failed.id, failed.message, 'autofetch.failed').catch(() => {});
-        broadcastSSE({ type: 'autofetch_completed', autofetchId, projectId, repoId, result: 'failure', detail: 'credential missing' });
+        await sendExternalForEach(failed, 'autofetch.failed').catch(() => {});
+        broadcastSSE({ type: 'autofetch_completed', autofetchId, projectId, repoId, result: 'failure', detail: 'credential missing' }, { projectId });
         return;
     }
     let token: string;
@@ -130,8 +130,8 @@ export async function runAutoFetch(repoId: string): Promise<void> {
             project_id: projectId,
             message: `Auto-fetch failed on "${project.name}/${repo.name}": token unreadable.`,
         });
-        await sendExternalForNotification(failed.id, failed.message, 'autofetch.failed').catch(() => {});
-        broadcastSSE({ type: 'autofetch_completed', autofetchId, projectId, repoId, result: 'failure', detail: 'token unreadable' });
+        await sendExternalForEach(failed, 'autofetch.failed').catch(() => {});
+        broadcastSSE({ type: 'autofetch_completed', autofetchId, projectId, repoId, result: 'failure', detail: 'token unreadable' }, { projectId });
         return;
     }
 
@@ -143,13 +143,13 @@ export async function runAutoFetch(repoId: string): Promise<void> {
             project_id: projectId,
             message: `Auto-fetch skipped on "${project.name}/${repo.name}": ${guard.detail}.`,
         });
-        broadcastSSE({ type: 'autofetch_status', autofetchId, projectId, repoId, status: 'skipped' });
-        broadcastSSE({ type: 'autofetch_completed', autofetchId, projectId, repoId, result: 'skipped', detail: guard.detail });
+        broadcastSSE({ type: 'autofetch_status', autofetchId, projectId, repoId, status: 'skipped' }, { projectId });
+        broadcastSSE({ type: 'autofetch_completed', autofetchId, projectId, repoId, result: 'skipped', detail: guard.detail }, { projectId });
         return;
     }
 
     const authB64 = Buffer.from(`${cred.username}:${token}`, 'utf8').toString('base64');
-    broadcastSSE({ type: 'autofetch_status', autofetchId, projectId, repoId, status: 'fetching' });
+    broadcastSSE({ type: 'autofetch_status', autofetchId, projectId, repoId, status: 'fetching' }, { projectId });
 
     const redact = (line: string) => line.split(authB64).join('***').split(token).join('***');
     // Same clone as worktree provisioning and re-clone: serialize on the repo.
@@ -169,7 +169,7 @@ export async function runAutoFetch(repoId: string): Promise<void> {
                     projectId,
                     repoId,
                     output: redact(line),
-                });
+                }, { projectId });
             }
         },
     }));
@@ -194,14 +194,14 @@ export async function runAutoFetch(repoId: string): Promise<void> {
                 message: `Auto-fetch disabled on "${project.name}/${repo.name}": credential rejected ${count} times in a row. Re-attach credential and re-enable.`,
             });
             // On the row, so the Notification Log tracks it and quiet hours hold it.
-            await sendExternalForNotification(disabled.id, disabled.message, 'autofetch.failed').catch(() => {});
+            await sendExternalForEach(disabled, 'autofetch.failed').catch(() => {});
             broadcastSSE({
                 type: 'autofetch_error',
                 autofetchId,
                 projectId,
                 repoId,
                 errorDetail: `${detail} - auto-disabled`,
-            });
+            }, { projectId });
             return;
         }
     } else if (result === 'success') {
@@ -219,9 +219,9 @@ export async function runAutoFetch(repoId: string): Promise<void> {
         message: `Auto-fetch on "${project.name}/${repo.name}": ${detail}.`,
     });
     if (evt === 'autofetch_failed' || (result === 'conflict' && schedule.conflict_policy === 'abort')) {
-        await sendExternalForNotification(done.id, done.message, 'autofetch.failed').catch(() => {});
+        await sendExternalForEach(done, 'autofetch.failed').catch(() => {});
     }
-    broadcastSSE({ type: 'autofetch_completed', autofetchId, projectId, repoId, result, detail });
+    broadcastSSE({ type: 'autofetch_completed', autofetchId, projectId, repoId, result, detail }, { projectId });
 }
 
 export const __internal = { isWorkingTreeDirty, checkGuards, mapCode };

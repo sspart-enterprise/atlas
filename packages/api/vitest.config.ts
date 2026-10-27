@@ -24,10 +24,10 @@ export default defineConfig({
             // falls back to server time when none is set; the tz tests set the
             // Owner zone explicitly and assert against this UTC server clock.
             TZ: 'UTC',
-            // Every on-disk side effect (team-config clone, Jira attachment
+            // Every on-disk side effect (Jira attachment
             // copies, the encryption key) goes to a scratch dir, never the
             // developer's ~/.config/Atlas — Reset Workspace's test deletes
-            // <dataDir>/team-config and <dataDir>/jira-attachments for real.
+            // <dataDir>/jira-attachments for real.
             ATLAS_DATA_DIR: join(tmpdir(), 'atlas-api-test-data'),
         },
         globalSetup: ['./tests/_global-setup.ts'],

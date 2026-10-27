@@ -257,7 +257,7 @@ describe('commentsService.create — Owner reply resumes a parked workflow run',
         expect(await resumeEvents()).toEqual([
             { event_type: 'status_changed', actor_agent_id: null, from_value: 'waiting_for_info', to_value: 'in_progress' },
         ]);
-        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed', issueType: 'sub_task', issueId: 'ATL-9' });
+        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed', issueType: 'sub_task', issueId: 'ATL-9' }, expect.anything());
         await vi.waitFor(() => expect(continueResumedRun).toHaveBeenCalledWith(RUN_ID));
     });
 

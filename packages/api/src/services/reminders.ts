@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import { Cron } from 'croner';
 import { db } from '../db/kysely-client.js';
 import { notificationsService } from './notifications.js';
-import { sendExternalForNotification } from './external-notifications.js';
+import { sendExternalForEach } from './external-notifications.js';
 import { ApiError } from '../utils/errors.js';
 import type {
     IReminder,
@@ -407,7 +407,7 @@ async function fireOne(r: IReminder, userId: string): Promise<void> {
     });
     if (r.channel === 'external' || r.channel === 'both') {
         try {
-            await sendExternalForNotification(n.id, message, 'reminder.fired');
+            await sendExternalForEach(n, 'reminder.fired');
         } catch {
             /* External notification optional. */
         }

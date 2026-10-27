@@ -397,7 +397,8 @@ describe('enterprise P0 baseline', () => {
         expect(await nullable('scratch_pad', 'user_id')).toBe('NO');
         expect(await nullable('reminders', 'user_id')).toBe('NO');
         expect(await nullable('push_subscriptions', 'user_id')).toBe('NO');
-        expect(await nullable('notifications', 'user_id')).toBe('YES');
+        // Migration 002 (P2): one row per recipient.
+        expect(await nullable('notifications', 'user_id')).toBe('NO');
         for (const [t, c] of [
             ['items', 'owner_user_id'],
             ['items', 'reporter_user_id'],

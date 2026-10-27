@@ -4,6 +4,7 @@ import { db } from '../db/kysely-client.js';
 import { eventsLog } from './events-log.js';
 import { credentialsService } from './credentials.js';
 import { broadcastSSE } from '../routes/events.js';
+import { itemScope } from './sse-streams.js';
 import { combineCi, type CiResult, type GithubCheckRun, type GithubCommitStatus } from './ci-routing.js';
 import type { RedPr } from './ci-follow-through.js';
 import type { ExternalLinkKind, ExternalPrState, IExternalCiCheck, IItemExternalLink } from '@atlas/shared';
@@ -245,7 +246,7 @@ async function syncPrStates(itemId: string, onlyStale: boolean): Promise<void> {
         if (!unmerged) await closeMergedTask(itemId);
     }
     // counts_changed is what the item detail + list queries already refetch on.
-    if (changed) broadcastSSE({ type: 'counts_changed', issueType: item.type, issueId: itemId });
+    if (changed) broadcastSSE({ type: 'counts_changed', issueType: item.type, issueId: itemId }, itemScope(itemId));
 }
 
 /**

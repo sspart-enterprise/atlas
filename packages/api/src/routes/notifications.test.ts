@@ -20,7 +20,7 @@ vi.mock('../services/web-push.js', () => ({
     sendWebPushForNotification: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { TEST_USER_ID, buildTestApp } from '../../tests/_auth.js';
+import { TEST_USER_ID, buildTestApp, ensureTestSession } from '../../tests/_auth.js';
 import { sendOwnerExternalMessage } from '../services/external-notifications.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 
@@ -28,6 +28,8 @@ let app: FastifyInstance;
 
 beforeEach(async () => {
     await truncateAll();
+    // Rows below belong to the signed-in test admin (P2: one row per recipient).
+    await ensureTestSession('admin');
     if (!app) {
         app = await buildTestApp({ logger: false });
         await app.ready();
@@ -57,6 +59,7 @@ async function insertNotification(overrides: {
             external_status: (overrides.external_status ?? 'none') as 'none' | 'pending' | 'sent' | 'failed',
             failure_reason: null,
             link_url: null,
+            user_id: TEST_USER_ID.admin,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -84,7 +87,7 @@ describe('GET /api/notifications', () => {
         // One statement, so all five share created_at and the id breaks the tie.
         await testDb
             .insertInto('notifications')
-            .values(Array.from({ length: 5 }, (_, i) => ({ event_type: 'test_event', message: `n${i}`, kind: 'update' as const })))
+            .values(Array.from({ length: 5 }, (_, i) => ({ event_type: 'test_event', message: `n${i}`, kind: 'update' as const, user_id: TEST_USER_ID.admin })))
             .execute();
         await insertNotification({ message: 'newest' });
         const page = async (qs: string) =>
@@ -99,8 +102,8 @@ describe('GET /api/notifications', () => {
         await testDb
             .insertInto('notifications')
             .values([
-                { event_type: 'test_event', message: 'feed', kind: 'update' as const },
-                { event_type: 'mcp_external', message: 'log only', kind: 'system' as const, in_app: false },
+                { event_type: 'test_event', message: 'feed', kind: 'update' as const, user_id: TEST_USER_ID.admin },
+                { event_type: 'mcp_external', message: 'log only', kind: 'system' as const, in_app: false, user_id: TEST_USER_ID.admin },
             ])
             .execute();
         const get = async (qs: string) =>

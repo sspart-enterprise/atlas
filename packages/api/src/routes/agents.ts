@@ -1,3 +1,4 @@
+import { visibleProjectIds, visibleWhere } from '../services/authz.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/kysely-client.js';
@@ -216,7 +217,7 @@ export async function agentsRoutes(app: FastifyInstance) {
 
     app.get('/api/agents/:id/runs', async (req, reply) => {
         const { id } = req.params as { id: string };
-        return reply.send(await agentsService.getRuns(id));
+        return reply.send(await agentsService.getRuns(id, await visibleProjectIds(req)));
     });
 
     app.get('/api/agents/:id/checklists', async (req, reply) => {
@@ -296,6 +297,13 @@ export async function agentsRoutes(app: FastifyInstance) {
             .selectFrom('commit_verifications')
             .selectAll()
             .where('agent_id', '=', id)
+            .where(
+                visibleWhere(
+                    '(select coalesce(it.project_id, ar.project_id) from agent_runs ar left join items it on it.id = ar.item_id where ar.id = commit_verifications.run_id)',
+                    await visibleProjectIds(req),
+                    true,
+                ),
+            )
             .orderBy('checked_at', 'desc')
             .limit(n)
             .execute();
