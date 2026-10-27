@@ -12,6 +12,7 @@ import { useAuthConfig, useLogin, useSetupStatus } from '../hooks/useAuth.js';
 const ERROR_COPY: Record<string, string> = {
     domain_not_allowed: "Your email domain isn't allowed to sign in to this Atlas.",
     deactivated: 'Your account is deactivated. Contact your Atlas admin.',
+    no_seat: 'No seat available, contact your Atlas admin.',
     oidc_failed: 'Single sign-on failed. Try again or contact your Atlas admin.',
 };
 

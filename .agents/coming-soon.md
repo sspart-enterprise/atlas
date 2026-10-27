@@ -14,7 +14,6 @@ When a stub is shipped (or removed), delete its row here AND update the page doc
 | **Prompt formatting toolbar** | `PromptTab.tsx:157-183` | [`16-agent-detail`](pages/16-agent-detail.md) | Toolbar icons not wired | Markdown formatting actions in the prompt editor | Editor library decision |
 | **Search → "Create from search"** | `Search.tsx:138-140` (`createType`) | [`14-search`](pages/14-search.md) | Empty state's **Create a Task / Sub-task** button → toast "Create from search is not wired up yet." | One-click create with prefilled fields | New item creation from search |
 | **Atlas MCP from interactive terminals / Copilot runs** | `packages/api/src/services/agent-runner.ts` (`claudeIsolationArgs`), `services/cli-session-host.ts` | [`23-terminal`](pages/23-terminal.md) | Atlas MCP tool calls answer 401 | Session-scoped token for terminals; runner-local MCP proxy for every dialect | Atlas Enterprise P3 (runner proxy) / P4 (terminal tokens) |
-| **License step in /setup (P1)** | `pages/Setup.tsx` (step 3, "License") | [`37-setup`](pages/37-setup.md) | Step shows "Licensing is coming in the next release. Continue to finish setup." with only **Continue** | Enter / validate a license key during first-run setup | Atlas Enterprise P1 (licensing) |
 
 ---
 

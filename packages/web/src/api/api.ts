@@ -34,6 +34,7 @@ import type {
     IUser,
     IUserPreferences,
     ISetupStatus,
+    ILicenseStatus,
     IAuthConfig,
     IComment,
     INotification,
@@ -227,6 +228,8 @@ export interface SetupInput {
         allowed_domains: string[];
         admin_group: string;
     };
+    /** The signed licence token; omitted = install unlicensed (one seat). */
+    license?: string;
 }
 
 export interface LoginInput {
@@ -423,6 +426,12 @@ export const api = {
         login: (data: LoginInput) => post<IUser>('/auth/login', data),
         logout: () => post<void>('/auth/logout', {}),
         me: () => get<IUser>('/auth/me'),
+    },
+
+    license: {
+        status: () => get<ILicenseStatus>('/license'),
+        upload: (license: string) => put<ILicenseStatus>('/admin/license', { license }),
+        usageReportUrl: () => apiUrl('/admin/license/usage-report'),
     },
 
     preferences: {

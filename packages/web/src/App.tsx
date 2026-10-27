@@ -19,6 +19,7 @@ import { useGlobalShortcuts } from './hooks/useGlobalShortcuts.js';
 import { DraftGuardProvider } from './hooks/useDraftGuard.js';
 import { MOBILE_SHELL, ATLAS_PALETTE } from './theme/tokens.js';
 import { AuthGate } from './components/AuthGate.js';
+import { LicenseBanner } from './components/LicenseBanner.js';
 import { useSSE } from './hooks/useSSE.js';
 import { ShellScrollContext } from './hooks/useShellVirtualizer.js';
 
@@ -31,6 +32,7 @@ const Dashboard = lazyNamed(() => import('./pages/Dashboard.js'), 'Dashboard');
 const ScratchPad = lazyNamed(() => import('./pages/ScratchPad.js'), 'ScratchPad');
 const Setup = lazyNamed(() => import('./pages/Setup.js'), 'Setup');
 const Login = lazyNamed(() => import('./pages/Login.js'), 'Login');
+const AdminLicense = lazyNamed(() => import('./pages/AdminLicense.js'), 'AdminLicense');
 const Projects = lazyNamed(() => import('./pages/Projects.js'), 'Projects');
 const ProjectDetail = lazyNamed(() => import('./pages/ProjectDetail.js'), 'ProjectDetail');
 const Tasks = lazyNamed(() => import('./pages/Tasks.js'), 'Tasks');
@@ -153,6 +155,7 @@ function AppShell() {
                         ) : (
                             <Topbar onShortcutsOpen={() => setShortcutsOpen(true)} />
                         )}
+                        <LicenseBanner />
                         <Box
                             ref={scrollRef}
                             // The page's landmark: screen readers jump here past the nav.
@@ -499,6 +502,14 @@ export function App() {
                             element={
                                 <Wrap name="Credentials">
                                     <Credentials />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/admin/license"
+                            element={
+                                <Wrap name="License">
+                                    <AdminLicense />
                                 </Wrap>
                             }
                         />

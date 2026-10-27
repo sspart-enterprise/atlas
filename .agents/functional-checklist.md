@@ -77,7 +77,7 @@ Wave letters match the sweep order (entity graph first, readers after).
 
 | Route | Route-specific checks |
 |---|---|
-| `/setup` | Fresh install only: setup token from the API log, break-glass admin (password ≥ 12), license stub step, optional SSO, org name + timezone → signed in at `/`. A second `POST /api/setup` is 409. |
+| `/setup` | Fresh install only: setup token from the API log, break-glass admin (password ≥ 12), optional licence (paste or file; Skip = unlicensed, one seat), optional SSO, org name + timezone → signed in at `/`. A second `POST /api/setup` is 409. |
 | `/login` | Break-glass email/password; "Sign in with SSO" only when SSO is configured; each `?error=` code shows its copy; a signed-out visit to any route lands here. |
 | `/` (Dashboard) | KPI numbers equal the same figures on Projects / Tasks / Queue. "In motion" rows resolve agent names (`InMotionRow` reads `agent_name` denormalized by `counts.ts` — check it is populated, not falling back to "Unassigned"). AI-cost figures come from real `agent_runs` sums. |
 | `/projects` | Create → appears without reload (SSE `counts_changed`) and after one. Delete → gone from Projects, Dashboard, sidenav badge, and the NewProjectModal credential picker. Clone/reclone stream SSE and land in a terminal state, not a spinner. Auto-fetch schedule round-trips its cron. |
@@ -108,6 +108,7 @@ Wave letters match the sweep order (entity graph first, readers after).
 
 | Route | Route-specific checks |
 |---|---|
+| `/admin/license` | Admins only (members: Not found, no UserMenu entry). Seats `used of total`, expiry, install id; a bad key shows `License is not valid: …`; a good one shows "License installed." and updates the banner; Export usage report downloads `atlas-usage-<date>.json`. |
 | `/settings` (5 tabs) | Profile round-trips. Env vars round-trip and Restart Server actually restarts. **Shared Secrets**: reveal returns the stored value (X1); save with untouched rows preserves them. Model Registry: removing a model still referenced by an agent or a catalog entry is refused with 409 and the reason is shown (X2). External notification: token/webhook reveal + test send. |
 | `/settings/credentials` | Fingerprint column is populated (not nulled server-side). Kind chip reflects `credential.kind`, not a literal. Edit-mode eye fetches the stored PAT; `github_app` reveal is refused. Blank token on save keeps the existing one. Delete is blocked or cascades sanely for projects/sessions referencing it. |
 | `/guardrails` | Create / update / delete / save persist. Known gap: Discard only resets the dirty counter, it does not roll edits back. |

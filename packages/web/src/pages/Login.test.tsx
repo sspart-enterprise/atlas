@@ -52,6 +52,7 @@ describe('Login', () => {
         ['domain_not_allowed', "Your email domain isn't allowed to sign in to this Atlas."],
         ['deactivated', 'Your account is deactivated. Contact your Atlas admin.'],
         ['oidc_failed', 'Single sign-on failed. Try again or contact your Atlas admin.'],
+        ['no_seat', 'No seat available, contact your Atlas admin.'],
     ])('renders the %s error copy', async (code, copy) => {
         renderLogin({}, `/login?error=${code}`);
         expect(await screen.findByText(copy)).toBeInTheDocument();

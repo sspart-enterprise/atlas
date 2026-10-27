@@ -11,6 +11,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { AtlasApiError, type SetupInput } from '../api/api.js';
 import { AuthCard } from '../components/AuthCard.js';
+import { LicenseKeyField } from '../components/LicenseKeyField.js';
 import { useCompleteSetup } from '../hooks/useAuth.js';
 
 const STEPS = ['Setup token', 'Admin account', 'License', 'Single sign-on', 'Organisation'];
@@ -39,6 +40,7 @@ export function Setup() {
     const [admin, setAdmin] = useState({ email: '', display_name: '', password: '' });
     const [sso, setSso] = useState(EMPTY_SSO);
     const [useSso, setUseSso] = useState(false);
+    const [license, setLicense] = useState('');
     const [orgName, setOrgName] = useState('');
     const [timezone, setTimezone] = useState(BROWSER_ZONE);
 
@@ -59,6 +61,7 @@ export function Setup() {
             admin,
             org_name: orgName,
             scheduling_timezone: timezone,
+            ...(license.trim() ? { license: license.trim() } : {}),
             ...(useSso
                 ? {
                       oidc: {
@@ -133,9 +136,14 @@ export function Setup() {
                     </>
                 )}
                 {step === 2 && (
-                    <Typography variant="body1">
-                        Licensing is coming in the next release. Continue to finish setup.
-                    </Typography>
+                    <>
+                        <Typography variant="body2" color="text.secondary">
+                            Upload the license file from Sspart, or paste its key. Without a license
+                            only your admin account can sign in; you can add one later in Admin →
+                            License.
+                        </Typography>
+                        <LicenseKeyField value={license} onChange={setLicense} />
+                    </>
                 )}
                 {step === 3 && (
                     <>
@@ -219,7 +227,17 @@ export function Setup() {
                 )}
 
                 <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
-                    {step > 0 && step !== 2 && <Button onClick={back}>Back</Button>}
+                    {step > 0 && <Button onClick={back}>Back</Button>}
+                    {step === 2 && (
+                        <Button
+                            onClick={() => {
+                                setLicense('');
+                                next();
+                            }}
+                        >
+                            Skip
+                        </Button>
+                    )}
                     {step === 3 && (
                         <Button
                             onClick={() => {
@@ -241,8 +259,8 @@ export function Setup() {
                         </Button>
                     )}
                     {step === 2 && (
-                        <Button variant="contained" onClick={next}>
-                            Continue
+                        <Button variant="contained" onClick={next} disabled={!license.trim()}>
+                            Next
                         </Button>
                     )}
                     {step === 3 && (

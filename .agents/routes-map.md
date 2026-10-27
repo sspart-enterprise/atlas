@@ -8,7 +8,7 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 
 | Route | Page component | Key hooks | Main API endpoints | Modals / drawers | Coming-soon items |
 |---|---|---|---|---|---|
-| `/setup` | `Setup` (outside the shell; 5-step Stepper) | `useCompleteSetup`, `useNavigate` | `POST /setup` | — | License step is a stub (P1) — see [`pages/37-setup.md`](pages/37-setup.md) |
+| `/setup` | `Setup` (outside the shell; 5-step Stepper) | `useCompleteSetup`, `useNavigate` | `POST /setup` (`license?` from step 3) | — | — Doc: [`pages/37-setup.md`](pages/37-setup.md) |
 | `/login` | `Login` (outside the shell) | `useSetupStatus`, `useAuthConfig`, `useLogin`, `useSearchParams` | `GET /setup/status`, `GET /auth/config`, `POST /auth/login`, link to `GET /auth/oidc/start` | — | — Doc: [`pages/38-login.md`](pages/38-login.md) |
 | `/` | `Dashboard` | `useSettings`, `useProjects`, `useDashboard`, `useAgentSummaries`, `useActiveRuns` | `GET /projects`, `GET /dashboard`, `GET /agents?view=summary`, `GET /run?status=queued,in_progress` | `NewProjectModal` (from empty state) | â€” |
 | `/projects` | `Projects` | `useProjects`, `useProjectsPaged`, `useAllRepos`, `useTasks`, `useAgents`, `useSettings`, `useEnabledSchedules` | `GET /projects`, `GET /projects/paged`, `GET /repos`, `GET /tasks`, `GET /agents?view=summary` | `NewProjectModal`, `DeleteProjectModal` | Reclone / auto-fetch / reveal moved to Project Detail's Repos tab (ADR 0018) |
@@ -38,6 +38,7 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 | `/notifications` | `Notifications` (2 tabs: external notification, InApp) | `useNotifications`, `useMarkAllRead`, `useResendNotification`, `useCancelNotification`, `useAgents`, `useNow` | `GET /notifications`, `POST /notifications/:id/{resend,cancel}`, `POST /notifications/mark-all-read`, `GET /me/preferences`, `POST /me/preferences/notify-test` | â€” | â€” |
 | `/guardrails` | `Guardrails` | `useGuardrails`, `useCreateGuardrail`, `useUpdateGuardrail`, `useDeleteGuardrail`, `useSaveGuardrails`, `useNow` | `GET/POST/PATCH/DELETE /guardrails`, `POST /guardrails/save` | `GuardrailModal` | Discard button only clears session dirty counter, doesn't roll back edits |
 | `/settings` | `Settings` (7 tabs for an org admin: Profile, Environment, **Shared Secrets**, Model Registry, Notifications, **Jira**, Help & About; members don't see Environment) | `useSettings`, `useUpdateOrgSettings`, `useCurrentUser`, `usePreferences`, `useUpdatePreferences`, `useJiraConfig`, `useUpdateJiraConfig`, `useTestJira`, `useSyncJira`, `useAllRepos`, `useWorkflows`, `useEnv`, `useUpdateEnv`, `useEnvironmentSecrets`, `useSaveEnvironmentSecrets`, `useRestartServer`, `useCliModels`, `useCreateCliModel`, `useRemoveCliModel`, `useCredentials`, `useProjects` | `GET /settings`, `PATCH /settings` (workspace path, admin), `GET/PATCH /me/preferences`, `POST /me/preferences/{notify-test,reveal-token,reveal-webhook}`, `GET/PATCH /settings/env` (admin), `GET/PUT /environment-secrets`, `POST /server/restart`, `GET/POST/DELETE /cli-models`, `GET/PUT /integrations/jira`, `POST /integrations/jira/{test,sync}`, `GET /repos`, `GET /workflows`, `POST /settings/reset` (admin) | `ResetWorkspaceModal`, Restart Server confirm dialog | Chat-ID Detect button (`NotificationsTab.tsx:209-214`) shows "Detection not yet wired" toast |
+| `/admin/license` | `AdminLicense` (org admins; members get Not found) | `useCurrentUser`, `useLicenseStatus`, `useUploadLicense` | `GET /license`, `PUT /admin/license`, link to `GET /admin/license/usage-report` | — | — Doc: [`pages/39-admin-license.md`](pages/39-admin-license.md). Reached from the UserMenu (admins). |
 | `/settings/credentials` | `Credentials` | `useCredentials`, `useMutation(deleteCredential)` | `GET/POST/PATCH/DELETE /credentials` | `CredentialModal` (3-view: kind picker â†’ form â†’ saved), Delete confirm dialog, `CredentialRowMenu` | SSH radio option disabled in the kind picker (`CredentialModal.tsx:415-432`); GitHub App is a working kind. *(corrected 2026-09-22 — "Check expiries", "Verify now" and the App password radio do not exist.)* |
 | `/reminders` | `Reminders` | `useReminders`, `useCreateReminder`, `useCancelReminder`, `useToast` | `GET /reminders`, `POST /reminders`, `DELETE /reminders/:id` | `NewReminderModal`, cancel-confirm `Dialog` | â€” |
 | `/scratch-pad` | `ScratchPad` | `useScratchPadList`, `useCreateScratchPad`, `useUpdateScratchPad`, `useDeleteScratchPad`, `useToast` | `GET /scratch-pad`, `POST /scratch-pad`, `PATCH /scratch-pad/:id`, `DELETE /scratch-pad/:id` | `ScratchPadEditor` (markdown editor modal) | â€” |
@@ -56,6 +57,7 @@ These fire from `AppShell` / `Sidenav` / `Topbar` / `ReportBugLink` regardless o
 | Endpoint | Origin | Caching |
 |---|---|---|
 | `GET /api/setup/status`, `GET /api/auth/me` | `AuthGate` — every shell route; `useCurrentUser()` (Sidenav `UserMenu`, owner/assignee chips, Settings) | `staleTime: Infinity`; a 401 from `/auth/me` redirects to `/login` |
+| `GET /api/license` | `useLicenseStatus()` via `LicenseBanner` (above `main`, under the Topbar / mobile app bar) | `staleTime: 5 min` |
 | `GET /api/me/preferences` | `usePreferences()` — Topbar notifications pill, Notifications page, Reminders (timezone) | default (30 s) |
 | `GET /api/settings` | `useSettings()` — org settings (`ai_enabled`, `org_name`, `workspace_path`) for Topbar / Settings | `staleTime: Infinity`, `refetchOnMount: false`, `refetchOnWindowFocus: true` |
 | `GET /api/settings/env` | `useEnv()` via `ReportBugLink` (sidenav footer) | `staleTime: Infinity`, `refetchOnMount: false` (post-2026-06-09 B2 fix) |
@@ -94,7 +96,8 @@ ALERTS & ADMIN
 
 FOOTER
   UserMenu            avatar (accent_color) + display name + Admin/Member
-                      menu: Preferences → /settings · Sign out → POST /auth/logout, then /login
+                      menu: Preferences → /settings · License → /admin/license (org admins only) ·
+                      Sign out → POST /auth/logout, then /login
 ```
 
 The shell's scrolling content area is the page's `main` landmark (`App.tsx`). Sidenav entries are real links (`<a href>`; Tab reaches them, Enter follows, a modified click opens a new tab — they were `Box onClick` rows the keyboard could not reach). The Topbar (`packages/web/src/components/Topbar.tsx`) holds the Notifications status indicator (popover: active provider, unread count, links to Notifications and Settings — see [17-notifications.md](pages/17-notifications.md)) and the shortcuts (`?`) icon that opens `ShortcutsDialog` (Cmd/Ctrl+?).

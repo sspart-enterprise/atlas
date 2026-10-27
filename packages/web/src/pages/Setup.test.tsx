@@ -40,17 +40,44 @@ describe('Setup', () => {
         expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     });
 
-    it('shows the license stub with only Continue', async () => {
+    it('the license step takes a pasted key; Next waits for one and Skip is offered', async () => {
         renderSetup();
         const user = userEvent.setup();
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
-        expect(
-            screen.getByText('Licensing is coming in the next release. Continue to finish setup.')
-        ).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+        expect(screen.getByText(/only your admin account can sign in/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Skip' })).toBeInTheDocument();
+        await user.type(screen.getByLabelText(/license key/i), 'abc.def');
+        expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+    });
+
+    it('sends the license loaded from a file, and explains a rejected one', async () => {
+        let body: { license?: string } = {};
+        server.use(
+            http.post(`${BASE}/setup`, async ({ request }) => {
+                body = (await request.json()) as { license?: string };
+                return HttpResponse.json(
+                    { error: 'License is not valid: signature does not match', kind: 'validation_error' },
+                    { status: 400 }
+                );
+            })
+        );
+        renderSetup();
+        const user = userEvent.setup();
+        await throughAdmin(user);
+        await user.click(screen.getByRole('button', { name: 'Next' }));
+        await user.upload(
+            screen.getByLabelText(/license file/i),
+            new File(['  file.token \n'], 'acme.lic', { type: 'text/plain' })
+        );
+        expect(await screen.findByDisplayValue('file.token')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Next' }));
+        await user.click(screen.getByRole('button', { name: 'Skip' }));
+        await user.type(screen.getByLabelText(/organisation name/i), 'Acme');
+        await user.click(screen.getByRole('button', { name: 'Finish setup' }));
+        expect(await screen.findByText(/License is not valid/)).toBeInTheDocument();
+        expect(body.license).toBe('file.token');
     });
 
     it('posts the SetupSchema shape without SSO when skipped, then goes home', async () => {
@@ -65,7 +92,7 @@ describe('Setup', () => {
         const user = userEvent.setup();
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
-        await user.click(screen.getByRole('button', { name: 'Continue' }));
+        await user.click(screen.getByRole('button', { name: 'Skip' }));
         await user.click(screen.getByRole('button', { name: 'Skip' }));
         await user.type(screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
@@ -90,7 +117,7 @@ describe('Setup', () => {
         const user = userEvent.setup();
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
-        await user.click(screen.getByRole('button', { name: 'Continue' }));
+        await user.click(screen.getByRole('button', { name: 'Skip' }));
         await user.type(screen.getByLabelText(/issuer/i), 'https://idp.example.com');
         await user.type(screen.getByLabelText(/client id/i), 'cid');
         await user.type(screen.getByLabelText(/client secret/i), 'shh');
@@ -122,7 +149,7 @@ describe('Setup', () => {
         const user = userEvent.setup();
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
-        await user.click(screen.getByRole('button', { name: 'Continue' }));
+        await user.click(screen.getByRole('button', { name: 'Skip' }));
         await user.click(screen.getByRole('button', { name: 'Skip' }));
         await user.type(screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
