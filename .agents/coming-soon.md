@@ -13,6 +13,8 @@ When a stub is shipped (or removed), delete its row here AND update the page doc
 | **SSH key credential** | `CredentialModal.tsx:415-432` | [`20-credentials`](pages/20-credentials.md) | Kind picker radio (disabled) | Add an SSH key as a credential kind | Backend support for ssh kind |
 | **Prompt formatting toolbar** | `PromptTab.tsx:157-183` | [`16-agent-detail`](pages/16-agent-detail.md) | Toolbar icons not wired | Markdown formatting actions in the prompt editor | Editor library decision |
 | **Search → "Create from search"** | `Search.tsx:138-140` (`createType`) | [`14-search`](pages/14-search.md) | Empty state's **Create a Task / Sub-task** button → toast "Create from search is not wired up yet." | One-click create with prefilled fields | New item creation from search |
+| **Audit log "Load more"** | `pages/AdminAudit.tsx` | [`41-admin-audit`](pages/41-admin-audit.md) | Only the latest 50 entries per filter show | Page older entries with `before` / `next_before` (the API already pages) | — |
+| **Task owner picker** | `pages/TaskDetail.tsx` (rail) | [`07-task-detail`](pages/07-task-detail.md) | Owner shows the Task owner's name; no control to change it | People picker for project admins (`PATCH /api/tasks/:id { owner_user_id }` exists) | — |
 | **Atlas MCP from interactive terminals / Copilot runs** | `packages/api/src/services/agent-runner.ts` (`claudeIsolationArgs`), `services/cli-session-host.ts` | [`23-terminal`](pages/23-terminal.md) | Atlas MCP tool calls answer 401 | Session-scoped token for terminals; runner-local MCP proxy for every dialect | Atlas Enterprise P3 (runner proxy) / P4 (terminal tokens) |
 
 ---

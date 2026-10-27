@@ -90,16 +90,6 @@ export function UserMenu({ onNavigate }: Props) {
                 >
                     Preferences
                 </MenuItem>
-                {user?.org_role === 'admin' && (
-                    <MenuItem
-                        onClick={() => {
-                            setAnchor(null);
-                            go('/admin/license');
-                        }}
-                    >
-                        License
-                    </MenuItem>
-                )}
                 <MenuItem onClick={signOut}>Sign out</MenuItem>
             </Menu>
         </>

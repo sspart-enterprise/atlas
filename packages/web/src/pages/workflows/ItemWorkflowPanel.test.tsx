@@ -6,6 +6,7 @@ import type { IWorkflowRunSummary } from '@atlas/shared';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeRunDetail, makeWorkflow } from '../../test-utils/workflowFixtures.js';
+import { makeUser } from '../../test-utils/factories.js';
 import { ItemWorkflowPanel } from './ItemWorkflowPanel.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -42,6 +43,7 @@ function mount(opts: {
     runs: IWorkflowRunSummary[];
     subTaskStatuses?: string[];
     taskStatus?: string;
+    ownerUserId?: string;
 }) {
     server.use(
         http.get(`${BASE}/tasks/ATL-7/full`, () =>
@@ -50,6 +52,7 @@ function mount(opts: {
                     id: 'ATL-7',
                     workflow_id: opts.workflowId,
                     status: opts.taskStatus ?? 'ready',
+                    owner_user_id: opts.ownerUserId ?? null,
                 },
                 sub_tasks: (opts.subTaskStatuses ?? []).map((status, i) => ({
                     id: `ATL-${10 + i}`,
@@ -90,7 +93,7 @@ describe('ItemWorkflowPanel', () => {
 
     it('links the latest run and hides Start now while it is live', async () => {
         mount({ workflowId: 'wf-1', runs: [summary({ status: 'waiting_for_owner' })] });
-        const chip = await screen.findByText('Waiting for you');
+        const chip = await screen.findByText('Waiting for Task owner');
         expect(chip.closest('a')).toHaveAttribute('href', '/workflows/wf-1/runs/wfr-1');
         expect(screen.getByRole('link', { name: 'View changes' })).toHaveAttribute(
             'href',
@@ -194,5 +197,41 @@ describe('ItemWorkflowPanel', () => {
         });
         await user.click(await screen.findByRole('button', { name: 'Restart' }));
         expect(await screen.findByText(/use "Continue"/)).toBeInTheDocument();
+    });
+});
+
+// Spec §5.1 / §9: a viewer reads the workflow but cannot queue or start it;
+// a member starts runs only on Tasks they own.
+describe('ItemWorkflowPanel role gating', () => {
+    function as(userId: string, role: 'viewer' | 'member') {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ id: userId, org_role: 'member' }))),
+            http.get(`${BASE}/projects/p1/members`, () =>
+                HttpResponse.json([
+                    { project_id: 'p1', user_id: userId, role, display_name: 'B', email: 'b@x.io', accent_color: '#000', status: 'active' },
+                ])
+            )
+        );
+    }
+
+    it('shows a viewer the workflow as text, with no picker and no Start now', async () => {
+        as('u-viewer', 'viewer');
+        mount({ workflowId: 'wf-1', runs: [summary({ status: 'completed' })] });
+        expect(await screen.findByText('Development')).toBeInTheDocument();
+        expect(screen.queryByRole('combobox', { name: 'Workflow' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Start now' })).not.toBeInTheDocument();
+    });
+
+    it('lets a member queue someone else’s Task but not start it', async () => {
+        as('u-member', 'member');
+        mount({ workflowId: 'wf-1', runs: [summary({ status: 'completed' })], ownerUserId: 'u-someone' });
+        expect(await screen.findByRole('combobox', { name: 'Workflow' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Start now' })).not.toBeInTheDocument();
+    });
+
+    it('lets a member start their own Task', async () => {
+        as('u-member', 'member');
+        mount({ workflowId: 'wf-1', runs: [summary({ status: 'completed' })], ownerUserId: 'u-member' });
+        expect(await screen.findByRole('button', { name: 'Start now' })).toBeInTheDocument();
     });
 });

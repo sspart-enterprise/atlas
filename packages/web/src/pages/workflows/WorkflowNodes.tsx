@@ -377,8 +377,8 @@ function OwnerNode({ id, selected }: NodeProps<WfNode>) {
         >
             <Glyph name="person" color={ATLAS_PALETTE.warnFg} bg={ATLAS_PALETTE.warnSoft} />
             <Box sx={{ minWidth: 0 }}>
-                <Title>Owner</Title>
-                <Caption>Sent back to you</Caption>
+                <Title>Task owner</Title>
+                <Caption>Sent back to the Task owner</Caption>
             </Box>
         </NodeShell>
     );

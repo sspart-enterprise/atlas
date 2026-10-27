@@ -58,12 +58,12 @@ describe('UserMenu', () => {
         expect(await screen.findByText('settings page')).toBeInTheDocument();
     });
 
-    it('offers License to org admins only', async () => {
+    // Admin → License moved to the sidenav's Admin section (P2).
+    it('has no License entry, even for org admins', async () => {
         renderMenu();
         const user = userEvent.setup();
         await user.click(await screen.findByRole('button', { name: /Ada Lovelace/ }));
-        await user.click(screen.getByRole('menuitem', { name: 'License' }));
-        expect(await screen.findByText('license page')).toBeInTheDocument();
+        expect(screen.queryByRole('menuitem', { name: 'License' })).toBeNull();
     });
 
     it('hides License from members', async () => {

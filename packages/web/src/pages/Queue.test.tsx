@@ -137,7 +137,7 @@ describe('Queue page', () => {
         ]);
 
         // Waiting on the Owner, with the reason.
-        expect(c.getByText('Waiting for you')).toBeInTheDocument();
+        expect(c.getByText('Waiting for Task owner')).toBeInTheDocument();
         expect(c.getByText('Postgres or SQLite?')).toBeInTheDocument();
 
         // Queued in dispatch order; no free slot → no Start now.

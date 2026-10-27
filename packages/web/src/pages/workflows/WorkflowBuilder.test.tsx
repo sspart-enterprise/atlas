@@ -161,8 +161,8 @@ describe('WorkflowBuilder', () => {
         const user = userEvent.setup();
         mount(makeWorkflow());
         await screen.findByTestId('workflow-canvas');
-        await user.click(await screen.findByRole('button', { name: 'Add Owner' }));
-        await user.click(screen.getByRole('button', { name: 'Add Owner' }));
+        await user.click(await screen.findByRole('button', { name: 'Add Task owner' }));
+        await user.click(screen.getByRole('button', { name: 'Add Task owner' }));
         await waitFor(() => {
             const owners = [
                 ...document.querySelectorAll<HTMLElement>('.react-flow__node[data-id^="owner"]'),
@@ -228,7 +228,7 @@ describe('WorkflowBuilder', () => {
     it('hides the Sub-tasks step and the trigger on a sub-task workflow', async () => {
         mount(makeWorkflow({ input_kind: 'sub_task', trigger: 'manual' }));
         await screen.findByTestId('workflow-canvas');
-        expect(await screen.findByRole('button', { name: 'Add Owner' })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Add Task owner' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Add Sub-tasks' })).not.toBeInTheDocument();
         expect(screen.queryByLabelText('Trigger')).not.toBeInTheDocument();
         expect(
@@ -332,7 +332,7 @@ describe('WorkflowBuilder', () => {
         await user.click(screen.getByRole('button', { name: /save/i }));
         await screen.findByTestId('graph-errors');
 
-        await user.click(screen.getByRole('button', { name: 'Add Owner' }));
+        await user.click(screen.getByRole('button', { name: 'Add Task owner' }));
         await waitFor(() =>
             expect(
                 screen.queryByText('Agent agent-reviewer does not exist')
@@ -590,7 +590,7 @@ describe('WorkflowBuilder', () => {
             const canvas = await screen.findByTestId('workflow-canvas');
             expect(screen.getByText(/canvas is read-only on a phone/i)).toBeInTheDocument();
             // Nothing that edits the graph is offered.
-            expect(screen.queryByRole('button', { name: 'Add Owner' })).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'Add Task owner' })).not.toBeInTheDocument();
             expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
             // The graph is still shown, just not draggable.
             expect(within(canvas).getByTestId('wf-node-coder')).toBeInTheDocument();

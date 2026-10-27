@@ -26,7 +26,7 @@ function mount(opts: { agents?: IAgent[]; showSubtasks?: boolean } = {}) {
 describe('NodePalette', () => {
     it('lists the flow chips and one chip per installed agent', () => {
         mount();
-        expect(screen.getByRole('button', { name: 'Add Owner' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Add Task owner' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Add End' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Add Coder' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Add Code Reviewer' })).toBeInTheDocument();
@@ -39,7 +39,7 @@ describe('NodePalette', () => {
         mount({ showSubtasks: false });
         expect(screen.queryByRole('button', { name: 'Add Sub-tasks' })).toBeNull();
         // The other flow chips are unaffected.
-        expect(screen.getByRole('button', { name: 'Add Owner' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Add Task owner' })).toBeInTheDocument();
     });
 
     it('offers the Sub-tasks chip on a Task workflow', () => {
@@ -55,7 +55,7 @@ describe('NodePalette', () => {
 
     it('adds a flow node with no agent attached when its chip is clicked', async () => {
         const onAdd = mount();
-        await userEvent.click(screen.getByRole('button', { name: 'Add Owner' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Add Task owner' }));
         expect(onAdd).toHaveBeenCalledWith({ type: 'owner' });
     });
 
@@ -106,7 +106,7 @@ describe('NodePalette', () => {
         expect(screen.getByRole('button', { name: 'Add Code Reviewer' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Add Coder' })).toBeNull();
         // The search filters agents only — the flow chips stay reachable.
-        expect(screen.getByRole('button', { name: 'Add Owner' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Add Task owner' })).toBeInTheDocument();
     });
 
     // "no agents installed" and "nothing matched your search" need different

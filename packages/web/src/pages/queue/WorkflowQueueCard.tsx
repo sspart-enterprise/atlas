@@ -25,7 +25,7 @@ interface Props {
 
 const NODE_LABEL = {
     start: 'Starting',
-    owner: 'Owner',
+    owner: 'Task owner',
     subtasks: 'Sub-tasks',
     // A Script step runs a command, not an agent, so the queue shows that a
     // command is running rather than who is working.

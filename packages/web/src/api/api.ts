@@ -33,6 +33,11 @@ import type {
     IOrgSettings,
     IUser,
     IUserPreferences,
+    IAuditPage,
+    IProjectMember,
+    OrgRole,
+    ProjectRole,
+    UserStatus,
     ISetupStatus,
     ILicenseStatus,
     IAuthConfig,
@@ -426,6 +431,39 @@ export const api = {
         login: (data: LoginInput) => post<IUser>('/auth/login', data),
         logout: () => post<void>('/auth/logout', {}),
         me: () => get<IUser>('/auth/me'),
+    },
+
+    /** Active people, for owner and member pickers. */
+    users: {
+        list: () => get<IUser[]>('/users'),
+    },
+
+    admin: {
+        users: () => get<IUser[]>('/admin/users'),
+        createUser: (data: { email: string; display_name: string; org_role: OrgRole; password?: string }) =>
+            post<IUser>('/admin/users', data),
+        updateUser: (id: string, data: { org_role?: OrgRole; status?: UserStatus }) =>
+            patch<IUser>(`/admin/users/${encodeURIComponent(id)}`, data),
+        audit: (opts: { before?: string; action?: string } = {}) => {
+            const qs = new URLSearchParams();
+            if (opts.before) qs.set('before', opts.before);
+            if (opts.action) qs.set('action', opts.action);
+            const s = qs.toString();
+            return get<IAuditPage>(`/admin/audit${s ? `?${s}` : ''}`);
+        },
+    },
+
+    members: {
+        list: (projectId: string) => get<IProjectMember[]>(`/projects/${encodeURIComponent(projectId)}/members`),
+        add: (projectId: string, userId: string, role: ProjectRole) =>
+            post<IProjectMember>(`/projects/${encodeURIComponent(projectId)}/members`, { user_id: userId, role }),
+        update: (projectId: string, userId: string, role: ProjectRole) =>
+            patch<IProjectMember>(
+                `/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`,
+                { role },
+            ),
+        remove: (projectId: string, userId: string) =>
+            del(`/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`),
     },
 
     license: {

@@ -38,7 +38,9 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 | `/notifications` | `Notifications` (2 tabs: external notification, InApp) | `useNotifications`, `useMarkAllRead`, `useResendNotification`, `useCancelNotification`, `useAgents`, `useNow` | `GET /notifications`, `POST /notifications/:id/{resend,cancel}`, `POST /notifications/mark-all-read`, `GET /me/preferences`, `POST /me/preferences/notify-test` | â€” | â€” |
 | `/guardrails` | `Guardrails` | `useGuardrails`, `useCreateGuardrail`, `useUpdateGuardrail`, `useDeleteGuardrail`, `useSaveGuardrails`, `useNow` | `GET/POST/PATCH/DELETE /guardrails`, `POST /guardrails/save` | `GuardrailModal` | Discard button only clears session dirty counter, doesn't roll back edits |
 | `/settings` | `Settings` (7 tabs for an org admin: Profile, Environment, **Shared Secrets**, Model Registry, Notifications, **Jira**, Help & About; members don't see Environment) | `useSettings`, `useUpdateOrgSettings`, `useCurrentUser`, `usePreferences`, `useUpdatePreferences`, `useJiraConfig`, `useUpdateJiraConfig`, `useTestJira`, `useSyncJira`, `useAllRepos`, `useWorkflows`, `useEnv`, `useUpdateEnv`, `useEnvironmentSecrets`, `useSaveEnvironmentSecrets`, `useRestartServer`, `useCliModels`, `useCreateCliModel`, `useRemoveCliModel`, `useCredentials`, `useProjects` | `GET /settings`, `PATCH /settings` (workspace path, admin), `GET/PATCH /me/preferences`, `POST /me/preferences/{notify-test,reveal-token,reveal-webhook}`, `GET/PATCH /settings/env` (admin), `GET/PUT /environment-secrets`, `POST /server/restart`, `GET/POST/DELETE /cli-models`, `GET/PUT /integrations/jira`, `POST /integrations/jira/{test,sync}`, `GET /repos`, `GET /workflows`, `POST /settings/reset` (admin) | `ResetWorkspaceModal`, Restart Server confirm dialog | Chat-ID Detect button (`NotificationsTab.tsx:209-214`) shows "Detection not yet wired" toast |
-| `/admin/license` | `AdminLicense` (org admins; members get Not found) | `useCurrentUser`, `useLicenseStatus`, `useUploadLicense` | `GET /license`, `PUT /admin/license`, link to `GET /admin/license/usage-report` | — | — Doc: [`pages/39-admin-license.md`](pages/39-admin-license.md). Reached from the UserMenu (admins). |
+| `/admin/license` | `AdminLicense` (org admins; members get Not found) | `useCurrentUser`, `useLicenseStatus`, `useUploadLicense` | `GET /license`, `PUT /admin/license`, link to `GET /admin/license/usage-report` | — | — Doc: [`pages/39-admin-license.md`](pages/39-admin-license.md). Sidenav → Admin → License. |
+| `/admin/users` | `AdminUsers` (org admins; members get Not found) | `useCurrentUser`, `useAdminUsers`, `useCreateUser`, `useUpdateUser`, `useLicenseStatus` | `GET /admin/users`, `POST /admin/users`, `PATCH /admin/users/:id`, `GET /license` | `AddUserDialog` | Doc: [`pages/40-admin-users.md`](pages/40-admin-users.md) |
+| `/admin/audit` | `AdminAudit` (org admins; members get Not found) | `useCurrentUser`, `useAuditLog`, `useAdminUsers` | `GET /admin/audit?action`, `GET /admin/users` | — | Doc: [`pages/41-admin-audit.md`](pages/41-admin-audit.md) |
 | `/settings/credentials` | `Credentials` | `useCredentials`, `useMutation(deleteCredential)` | `GET/POST/PATCH/DELETE /credentials` | `CredentialModal` (3-view: kind picker â†’ form â†’ saved), Delete confirm dialog, `CredentialRowMenu` | SSH radio option disabled in the kind picker (`CredentialModal.tsx:415-432`); GitHub App is a working kind. *(corrected 2026-09-22 — "Check expiries", "Verify now" and the App password radio do not exist.)* |
 | `/reminders` | `Reminders` | `useReminders`, `useCreateReminder`, `useCancelReminder`, `useToast` | `GET /reminders`, `POST /reminders`, `DELETE /reminders/:id` | `NewReminderModal`, cancel-confirm `Dialog` | â€” |
 | `/scratch-pad` | `ScratchPad` | `useScratchPadList`, `useCreateScratchPad`, `useUpdateScratchPad`, `useDeleteScratchPad`, `useToast` | `GET /scratch-pad`, `POST /scratch-pad`, `PATCH /scratch-pad/:id`, `DELETE /scratch-pad/:id` | `ScratchPadEditor` (markdown editor modal) | â€” |
@@ -94,9 +96,14 @@ ALERTS & ADMIN
   Guard-rails         /guardrails
   Settings            /settings
 
+ADMIN (org admins only — members never see this group)
+  Users               /admin/users
+  Audit log           /admin/audit
+  License             /admin/license
+
 FOOTER
   UserMenu            avatar (accent_color) + display name + Admin/Member
-                      menu: Preferences → /settings · License → /admin/license (org admins only) ·
+                      menu: Preferences → /settings ·
                       Sign out → POST /auth/logout, then /login
 ```
 

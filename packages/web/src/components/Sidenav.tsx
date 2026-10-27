@@ -9,6 +9,7 @@ import { prefetchRoute } from '../utils/prefetchRoute.js';
 import { useConfirmLeave } from '../hooks/useDraftGuard.js';
 import type { SidenavCounts } from '../api/types.js';
 import { UserMenu } from './UserMenu.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { AtlasLogo } from './AtlasLogo.js';
 
 interface NavItem {
@@ -104,6 +105,16 @@ const NAV_GROUPS: NavGroup[] = [
     },
 ];
 
+// Spec §9 `/admin/*`: org admins only; members never see the group.
+const ADMIN_GROUP: NavGroup = {
+    group: 'Admin',
+    items: [
+        { key: 'admin-users', icon: 'group', label: 'Users', path: '/admin/users' },
+        { key: 'admin-audit', icon: 'history', label: 'Audit log', path: '/admin/audit' },
+        { key: 'admin-license', icon: 'key', label: 'License', path: '/admin/license' },
+    ],
+};
+
 interface SidenavProps {
     onNavigate?: () => void;
 }
@@ -113,6 +124,8 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
     const location = useLocation();
     const counts = useSidenavCounts();
     const confirmLeave = useConfirmLeave();
+    const isAdmin = useCurrentUser()?.org_role === 'admin';
+    const groups = isAdmin ? [...NAV_GROUPS, ADMIN_GROUP] : NAV_GROUPS;
 
     const go = (path: string) =>
         confirmLeave(() => {
@@ -131,7 +144,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
         if (path === '/sub-tasks' || path.startsWith('/sub-tasks/')) return 'tasks';
         let bestKey: string | null = null;
         let bestLen = -1;
-        for (const group of NAV_GROUPS) {
+        for (const group of groups) {
             for (const item of group.items) {
                 if (item.path === '/') continue;
                 const matches = path === item.path || path.startsWith(item.path + '/');
@@ -201,7 +214,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
 
             {/* Nav Groups */}
             <Box sx={{ flex: 1, overflow: 'auto', py: 2 }}>
-                {NAV_GROUPS.map((group) => (
+                {groups.map((group) => (
                     <Box key={group.group} sx={{ px: 3, mb: 1 }}>
                         <Typography
                             sx={{

@@ -1,3 +1,4 @@
+import { useUsers } from '../hooks/useTeam.js';
 import { useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
@@ -60,6 +61,7 @@ export function SubTaskDetail() {
     const project = full?.project ?? null;
     const agents = full?.agents ?? [];
     const { data: projectLabels } = useProjectLabels(project?.id);
+    const { data: people } = useUsers();
 
     const assignee = useMemo(
         () =>
@@ -110,8 +112,10 @@ export function SubTaskDetail() {
         );
     }
 
-    const ownerName = currentUser?.display_name ?? '';
-    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    // The Task owner the sub-task inherited (spec §6.2), not the viewer.
+    const owner = people?.find((u) => u.id === subTask.owner_user_id);
+    const ownerName = owner?.display_name ?? currentUser?.display_name ?? '';
+    const ownerAccent = owner?.accent_color ?? currentUser?.accent_color ?? ATLAS_PALETTE.slate;
 
     const parents: ParentLink[] = parentTask
         ? [{ label: 'Task', text: parentTask.id, href: `/tasks/${parentTask.id}` }]

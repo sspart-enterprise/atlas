@@ -1,3 +1,4 @@
+import { useProjectRole, useUsers } from '../hooks/useTeam.js';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
@@ -180,6 +181,9 @@ export function TaskDetail() {
     const subTasks = full?.sub_tasks ?? [];
     const agents = full?.agents ?? [];
     const { data: projectLabels } = useProjectLabels(project?.id);
+    const { data: people } = useUsers();
+    // Viewers read; controls they cannot use are hidden (spec §9).
+    const { canWrite } = useProjectRole(project?.id);
 
     const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w])), [agents]);
 
@@ -216,8 +220,10 @@ export function TaskDetail() {
     const assignee = task.assignee_agent_id
         ? (agentsById.get(task.assignee_agent_id) ?? null)
         : null;
-    const ownerName = currentUser?.display_name ?? '';
-    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    // The Task owner (spec §6.2), not whoever is looking at it.
+    const owner = people?.find((u) => u.id === task?.owner_user_id);
+    const ownerName = owner?.display_name ?? currentUser?.display_name ?? '';
+    const ownerAccent = owner?.accent_color ?? currentUser?.accent_color ?? ATLAS_PALETTE.slate;
     const labelSuggestions = projectLabels?.labels ?? [];
 
     const addOptions: AddRelatedMenuOption[] = [
@@ -249,18 +255,20 @@ export function TaskDetail() {
                 headerExtras={
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         {task.is_test && <TestItemTag />}
-                        <AddRelatedMenu options={addOptions} label="Add related item" />
+                        {canWrite && <AddRelatedMenu options={addOptions} label="Add related item" />}
                     </Box>
                 }
                 actions={
-                    <IssueDeleteAction
-                        entityKind="task"
-                        entityTitle={task.title}
-                        onDelete={async () => {
-                            await deleteTask.mutateAsync(task.id);
-                        }}
-                        redirectTo="/tasks"
-                    />
+                    canWrite ? (
+                        <IssueDeleteAction
+                            entityKind="task"
+                            entityTitle={task.title}
+                            onDelete={async () => {
+                                await deleteTask.mutateAsync(task.id);
+                            }}
+                            redirectTo="/tasks"
+                        />
+                    ) : null
                 }
                 rightRail={
                     <>
@@ -369,7 +377,7 @@ export function TaskDetail() {
                     formatRelative={relativeTime}
                     onRowClick={(row) => navigate(`/sub-tasks/${row.id}`)}
                     headerRight={
-                        adding ? null : (
+                        adding || !canWrite ? null : (
                             <Stack direction="row" spacing={1}>
                                 {subTasks.length > 1 && (
                                     <Button

@@ -33,6 +33,8 @@ const ScratchPad = lazyNamed(() => import('./pages/ScratchPad.js'), 'ScratchPad'
 const Setup = lazyNamed(() => import('./pages/Setup.js'), 'Setup');
 const Login = lazyNamed(() => import('./pages/Login.js'), 'Login');
 const AdminLicense = lazyNamed(() => import('./pages/AdminLicense.js'), 'AdminLicense');
+const AdminUsers = lazyNamed(() => import('./pages/AdminUsers.js'), 'AdminUsers');
+const AdminAudit = lazyNamed(() => import('./pages/AdminAudit.js'), 'AdminAudit');
 const Projects = lazyNamed(() => import('./pages/Projects.js'), 'Projects');
 const ProjectDetail = lazyNamed(() => import('./pages/ProjectDetail.js'), 'ProjectDetail');
 const Tasks = lazyNamed(() => import('./pages/Tasks.js'), 'Tasks');
@@ -510,6 +512,22 @@ export function App() {
                             element={
                                 <Wrap name="License">
                                     <AdminLicense />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/admin/users"
+                            element={
+                                <Wrap name="Users">
+                                    <AdminUsers />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/admin/audit"
+                            element={
+                                <Wrap name="AuditLog">
+                                    <AdminAudit />
                                 </Wrap>
                             }
                         />

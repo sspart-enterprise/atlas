@@ -1,3 +1,4 @@
+import { useUserNames } from '../hooks/useTeam.js';
 import { useState, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
@@ -105,11 +106,12 @@ function CommentRow({
     ownerAccent: string;
 }) {
     const agent = comment.agent_id ? agentsById.get(comment.agent_id) : null;
+    const personName = useUserNames();
     // An agent comment with no agent_id is the workflow itself speaking
     // (e.g. "waiting for you" when a run parks).
     const name =
         comment.author === 'owner'
-            ? ownerName
+            ? (personName(comment.author_user_id) ?? ownerName)
             : comment.agent_id
               ? (agent?.name ?? 'Agent')
               : 'Workflow';
@@ -433,7 +435,9 @@ function EventRow({
     ownerAccent: string;
 }) {
     const actor = event.actor_agent_id ? agentsById.get(event.actor_agent_id) : null;
-    const actorName = actor?.name ?? ownerName;
+    const personName = useUserNames();
+    // Spec §9 "Activity shows who did what": the person who acted, by name.
+    const actorName = actor?.name ?? personName(event.actor_user_id) ?? ownerName;
     const actorColor = actor?.accent_color ?? ownerAccent;
 
     let icon = <FiberManualRecordRounded sx={{ fontSize: 14, color: ATLAS_PALETTE.slate40 }} />;

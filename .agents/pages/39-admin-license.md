@@ -7,7 +7,7 @@ Org admins see this install's licence (spec §4): state, seats used of total, ex
 
 ## States
 - **Loading** — spinner until `GET /auth/me` and `GET /license` resolve
-- **Member** — renders the Not found page (the UserMenu never links here for members)
+- **Member** — renders the Not found page (the sidenav Admin section is hidden from members)
 - **Unlicensed** — info `Alert`: "No license installed. People who already have an account keep signing in; nobody new can join until a license is uploaded." Seats read `n of 1`
 - **Invalid** — error `Alert` naming why the stored token was rejected (`detail.error`); treated like unlicensed (one seat)
 - **Licensed** — detail rows only (state copy: Active · Expiring soon · Expired, in grace period · Expired: read-only)
@@ -49,4 +49,4 @@ None.
 - **Entities**: `org_settings.license`, `license_status`, `install_id`; `audit_log` (`license.update`) — see `data-model.md`.
 
 ## Coming soon on this page
-None. Seat management (deactivating users) arrives with Admin → Users in P2.
+None. Seats are freed by deactivating people in [Admin → Users](40-admin-users.md).

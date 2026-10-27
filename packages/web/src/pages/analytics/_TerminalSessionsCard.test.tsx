@@ -91,8 +91,8 @@ describe('TerminalSessionsCard', () => {
             />
         );
         // Eyebrow + title for the populated state.
-        expect(screen.getByText(/Owner-driven runs/i)).toBeInTheDocument();
-        expect(screen.getByText(/Owner-driven runs/i)).toBeInTheDocument();
+        expect(screen.getByText(/Hands-on runs/i)).toBeInTheDocument();
+        expect(screen.getByText(/Hands-on runs/i)).toBeInTheDocument();
         // Three metric tile labels.
         expect(screen.getByText(/Sessions closed/i)).toBeInTheDocument();
         expect(screen.getByText(/Total spend/i)).toBeInTheDocument();

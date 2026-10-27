@@ -16,7 +16,7 @@ function entry(label: string, from: Omit<StatusPaletteEntry, 'label'> | undefine
 
 export const WORKFLOW_RUN_STATUS_PALETTE: Record<WorkflowRunStatus, StatusPaletteEntry> = {
     running: entry('Running', STATUS_PALETTE['in_progress']),
-    waiting_for_owner: entry('Waiting for you', STATUS_PALETTE['waiting_for_info']),
+    waiting_for_owner: entry('Waiting for Task owner', STATUS_PALETTE['waiting_for_info']),
     completed: entry('Completed', STATUS_PALETTE['done']),
     cancelled: entry('Cancelled', RUN_STATUS_PALETTE.cancelled),
     error: entry('Error', RUN_STATUS_PALETTE.error),

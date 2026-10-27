@@ -26,6 +26,7 @@ import { OverviewTab } from './project/OverviewTab.js';
 import { TasksTab } from './project/TasksTab.js';
 import { GuardrailsTab } from './project/GuardrailsTab.js';
 import { HistoryTab } from './project/HistoryTab.js';
+import { MembersTab } from './project/MembersTab.js';
 import { SetupTab } from './project/SetupTab.js';
 import { DefaultWorkflowCard } from './project/DefaultWorkflowCard.js';
 import { JiraStatusMapCard } from './project/JiraStatusMapCard.js';
@@ -47,8 +48,8 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { relativeTime } from '../utils/time.js';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 
-type TabKey = 'overview' | 'tasks' | 'guardrails' | 'repos' | 'jira' | 'setup' | 'history';
-const TAB_KEYS = ['overview', 'tasks', 'guardrails', 'repos', 'jira', 'setup', 'history'] as const;
+type TabKey = 'overview' | 'tasks' | 'guardrails' | 'repos' | 'jira' | 'setup' | 'members' | 'history';
+const TAB_KEYS = ['overview', 'tasks', 'guardrails', 'repos', 'jira', 'setup', 'members', 'history'] as const;
 
 // Module-scoped so the `repos` prop keeps a stable identity while the query
 // is still pending — `ProjectHeader` is memo'd.
@@ -368,6 +369,21 @@ export function ProjectDetail() {
                     label="Setup"
                 />
                 <Tab
+                    value="members"
+                    icon={
+                        <Box
+                            component="span"
+                            className="material-symbols-rounded"
+                            aria-hidden="true"
+                            sx={{ fontSize: 16 }}
+                        >
+                            group
+                        </Box>
+                    }
+                    iconPosition="start"
+                    label="Members"
+                />
+                <Tab
                     value="history"
                     icon={
                         <Box
@@ -430,6 +446,7 @@ export function ProjectDetail() {
                             <SetupTab projectId={id} />
                         </>
                     )}
+                    {currentTab === 'members' && <MembersTab projectId={id} />}
                     {currentTab === 'history' && <HistoryTab projectId={id} />}
                 </Box>
 
