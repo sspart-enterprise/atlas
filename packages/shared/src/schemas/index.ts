@@ -1077,6 +1077,8 @@ export const CliSessionCreateSchema = z
         model: z.string().min(1).max(80).optional(),
         item_id: z.string().min(1).max(200).optional(),
         cli: AgentCliSchema.default('claude'),
+        // Spec §7.4 — which of the caller's runners hosts the PTY (runner mode); default: the least busy one.
+        runner_id: z.string().min(1).max(200).optional(),
     })
     .strict();
 
@@ -1097,6 +1099,8 @@ export const CliSessionStandaloneCreateSchema = z
         initial_prompt: z.string().max(8_000).optional(),
         model: z.string().min(1).max(80).optional(),
         cli: AgentCliSchema.default('claude'),
+        // Runner mode: the folder is on this runner's machine (picked through its `local.rpc`).
+        runner_id: z.string().min(1).max(200).optional(),
     })
     .strict();
 

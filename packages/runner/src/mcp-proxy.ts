@@ -80,7 +80,7 @@ export async function startMcpProxy(serverUrl: string, port: number): Promise<IM
             const upstream = await fetch(`${base}${req.url ?? path}`, {
                 method: req.method ?? 'GET',
                 headers,
-                ...(body.length ? { body } : {}),
+                ...(body.length ? { body: new Uint8Array(body) } : {}),
             });
             res.statusCode = upstream.status;
             upstream.headers.forEach((value, key) => {

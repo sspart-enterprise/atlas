@@ -1,0 +1,356 @@
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir, release, tmpdir } from 'node:os';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { spawn as ptySpawn, type IPty } from 'node-pty';
+import { TERMINAL_COLS, TERMINAL_ROWS, type ITerminalJobPayload, type ITerminalJobResult, type RunnerToServer } from '@atlas/shared';
+import { runSetup, writeFiles } from './agent-run.js';
+import { checkoutLayout } from './layout.js';
+import { createScreenState, type IScreenState, type IWindowsPtyInfo } from './screen-state.js';
+
+// Spec §7.4 `terminal`: the PTY runs here, on the user's machine, and its
+// bytes travel runner → server → browser. Same behaviour as the server's
+// in-process `cli-session-host` (pinned geometry, a headless mirror for the
+// attach snapshot, auto-prompt, idle detection), with viewers named by id:
+// the server owns the browser sockets and fans `pty.data` out to them.
+
+const IDLE_CHECK_MS = 5_000;
+const MAX_TRANSCRIPT_BYTES = 10 * 1024 * 1024;
+const ALLOWED_TOOLS = 'mcp__atlas,mcp__playwright,mcp__claude_ai_Atlassian,Bash,Read,Write,Edit,Glob,Grep';
+const DISALLOWED_TOOLS = 'Task,WebFetch,WebSearch';
+
+type Cli = 'claude' | 'copilot' | 'ollama';
+
+function windowsPtyInfo(): IWindowsPtyInfo | undefined {
+    if (process.platform !== 'win32') return undefined;
+    const build = Number.parseInt(release().split('.')[2] ?? '', 10);
+    if (!Number.isInteger(build)) return { backend: 'winpty' };
+    return { backend: build >= 18309 ? 'conpty' : 'winpty', buildNumber: build };
+}
+
+const PTY_WINDOWS = windowsPtyInfo();
+const PTY_INFO_FRAME = JSON.stringify({ cmd: 'ptyInfo', ...(PTY_WINDOWS ? { windowsPty: PTY_WINDOWS } : {}) });
+
+function binaryFor(cli: Cli): string {
+    if (cli === 'copilot') return process.env['ATLAS_COPILOT_BINARY'] ?? 'copilot';
+    return process.env['ATLAS_CLAUDE_BINARY'] ?? 'claude';
+}
+
+/** npm@7 `.cmd` shims need cmd.exe to parse them; a concrete path or .exe spawns directly. */
+function windowsSpawn(binary: string, args: string[]): { binary: string; args: string[] } {
+    if (process.platform !== 'win32' || /[\\/]/.test(binary) || binary.toLowerCase().endsWith('.exe')) return { binary, args };
+    return { binary: 'cmd.exe', args: ['/c', binary, ...args] };
+}
+
+function encodeClaudeProjectDir(absPath: string): string {
+    return absPath.replace(/[^a-zA-Z0-9-]/g, '-');
+}
+
+/** Claude files a project under its symlink-resolved cwd; resolve the longest prefix that still exists. */
+function recordedCwd(absPath: string): string {
+    let head = absPath;
+    const tail: string[] = [];
+    for (;;) {
+        try {
+            return join(realpathSync(head), ...tail);
+        } catch {
+            const parent = dirname(head);
+            if (parent === head) return absPath;
+            tail.unshift(basename(head));
+            head = parent;
+        }
+    }
+}
+
+/** The CLI's own on-disk transcript of the session (the server parses cost and history from it). */
+export function readTranscript(cli: Cli, cliSessionId: string | null, cwd: string | null): string | null {
+    if (!cliSessionId) return null;
+    const candidates =
+        cli === 'copilot'
+            ? [join(homedir(), '.copilot', 'session-state', cliSessionId, 'events.jsonl')]
+            : cwd
+              ? [recordedCwd(cwd), cwd].map((c) => join(homedir(), '.claude', 'projects', encodeClaudeProjectDir(c), `${cliSessionId}.jsonl`))
+              : [];
+    for (const file of candidates) {
+        try {
+            if (statSync(file).size > MAX_TRANSCRIPT_BYTES) return null;
+            return readFileSync(file, 'utf8');
+        } catch {
+            /* try the next */
+        }
+    }
+    return null;
+}
+
+interface ISession {
+    id: string;
+    pty: IPty | null;
+    screen: IScreenState | null;
+    viewers: Set<string>;
+    /** Viewers whose snapshot is not sent yet: live bytes skip them (they arrive in the snapshot). */
+    pending: Set<string>;
+    autoPromptPending: boolean;
+    queued: string[];
+    lastActivityAt: number | null;
+    idleNotified: boolean;
+    idleMs: number;
+    idleTimer: NodeJS.Timeout | null;
+    token: string;
+    scratch: string | null;
+    exited: Promise<void>;
+}
+
+export interface ITerminalContext {
+    workspace: string;
+    proxyUrl: string;
+    allowToken: (token: string) => void;
+    revokeToken: (token: string) => void;
+    send: (msg: RunnerToServer) => void;
+}
+
+export interface ITerminalHost {
+    run(payload: ITerminalJobPayload): Promise<ITerminalJobResult>;
+    attach(sessionId: string, viewer: string): void;
+    detach(sessionId: string, viewer: string): void;
+    input(sessionId: string, data: string): void;
+    /** Sessions with a live PTY (hello / heartbeat `live_sessions`). */
+    live(): string[];
+    /** The server connection dropped: its viewers are gone with it. */
+    dropViewers(): void;
+    killAll(): void;
+}
+
+function folderOf(folder: string): string {
+    if (!isAbsolute(folder)) throw new Error('folder_path must be an absolute path');
+    const path = resolve(folder);
+    let isDir = false;
+    try {
+        isDir = statSync(path).isDirectory();
+    } catch {
+        throw new Error(`folder not found: ${path}`);
+    }
+    if (!isDir) throw new Error(`folder_path is not a directory: ${path}`);
+    return path;
+}
+
+export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
+    const sessions = new Map<string, ISession>();
+
+    const sendBytes = (s: ISession, viewers: string[], data: string, text = false) => {
+        if (viewers.length) ctx.send({ type: 'pty.data', session_id: s.id, viewers, data: text ? data : Buffer.from(data, 'utf8').toString('base64'), ...(text ? { text } : {}) });
+    };
+    const live = (s: ISession) => [...s.viewers].filter((v) => !s.pending.has(v));
+
+    const stopIdle = (s: ISession) => {
+        if (s.idleTimer) clearInterval(s.idleTimer);
+        s.idleTimer = null;
+    };
+
+    async function spawn(p: Extract<ITerminalJobPayload, { action: 'start' | 'resume' }>): Promise<ITerminalJobResult> {
+        if (sessions.get(p.session_id)?.pty) throw new Error(`Session ${p.session_id} is already running`);
+        let cwd: string;
+        if (p.checkout) {
+            cwd = checkoutLayout(ctx.workspace, p.checkout).cwd;
+            if (!existsSync(cwd)) throw new Error(`The session's checkout is not on this runner (${cwd})`);
+            writeFiles(cwd, p.bundle);
+            if (p.action === 'start') {
+                const layout = checkoutLayout(ctx.workspace, p.checkout);
+                for (const step of p.setup) {
+                    const repoPath = layout.paths[step.repo_id];
+                    const failed = repoPath ? await runSetup(repoPath, step.script, p.redact) : null;
+                    if (failed && 'setup_failed' in failed) throw new Error(`project setup script failed: ${failed.setup_failed.output || failed.setup_failed.kind}`);
+                }
+            }
+        } else if (p.folder) cwd = folderOf(p.folder);
+        else throw new Error('A terminal needs a checkout or a folder');
+
+        const dialect = p.cli === 'copilot' ? 'copilot' : 'claude';
+        const args = [p.action === 'resume' ? '--resume' : '--session-id', p.cli_session_id];
+        let scratch: string | null = null;
+        if (dialect === 'claude') {
+            // The token travels in a 0600 file: argv is visible to every process on the machine.
+            scratch = mkdtempSync(join(tmpdir(), `atlas-term-${p.session_id.slice(0, 8)}-`));
+            const config = join(scratch, 'mcp-config.json');
+            writeFileSync(
+                config,
+                JSON.stringify({ mcpServers: { atlas: { type: 'http', url: `${ctx.proxyUrl}/mcp`, headers: { Authorization: `Bearer ${p.session_token}` } } } }),
+                { encoding: 'utf8', mode: 0o600 },
+            );
+            args.push('--mcp-config', config, '--model', p.model, '--allowedTools', ALLOWED_TOOLS, '--disallowedTools', DISALLOWED_TOOLS);
+        } else args.push('--model', p.model, '--allow-all-tools');
+
+        ctx.allowToken(p.session_token);
+        const spec = windowsSpawn(binaryFor(p.cli), args);
+        let pty: IPty;
+        try {
+            pty = ptySpawn(spec.binary, spec.args, {
+                name: 'xterm-256color',
+                cols: TERMINAL_COLS,
+                rows: TERMINAL_ROWS,
+                cwd,
+                env: {
+                    ...process.env,
+                    ...(p.cli === 'ollama'
+                        ? {
+                              ANTHROPIC_BASE_URL: process.env['ATLAS_OLLAMA_BASE_URL'] || 'http://localhost:11434',
+                              ANTHROPIC_AUTH_TOKEN: 'ollama',
+                              ANTHROPIC_API_KEY: '',
+                              ANTHROPIC_SMALL_FAST_MODEL: p.model,
+                              ANTHROPIC_DEFAULT_HAIKU_MODEL: p.model,
+                          }
+                        : {}),
+                    TERM: 'xterm-256color',
+                    COLORTERM: 'truecolor',
+                    ATLAS_CLI_SESSION_ID: p.session_id,
+                    ATLAS_API_URL: ctx.proxyUrl,
+                    ATLAS_RUN_TOKEN: p.session_token,
+                } as Record<string, string>,
+            });
+        } catch (err) {
+            ctx.revokeToken(p.session_token);
+            if (scratch) rmSync(scratch, { recursive: true, force: true });
+            const msg = (err as Error).message ?? String(err);
+            throw new Error(/ENOENT|not found/i.test(msg) ? `${p.cli} CLI not on PATH: ${msg}` : `PTY spawn failed: ${msg}`);
+        }
+
+        const screen = createScreenState(TERMINAL_COLS, TERMINAL_ROWS, PTY_WINDOWS);
+        const prompt = p.action === 'start' && p.initial_prompt?.trim() ? p.initial_prompt : null;
+        let markExited: () => void = () => undefined;
+        const s: ISession = {
+            id: p.session_id,
+            pty,
+            screen,
+            viewers: new Set(),
+            pending: new Set(),
+            autoPromptPending: prompt !== null,
+            queued: [],
+            lastActivityAt: null,
+            idleNotified: false,
+            idleMs: p.idle_ms,
+            idleTimer: null,
+            token: p.session_token,
+            scratch,
+            exited: new Promise((r) => {
+                markExited = r;
+            }),
+        };
+        sessions.set(s.id, s);
+        pty.onData((data) => {
+            screen.feed(data, () => {
+                sendBytes(s, live(s), data);
+                s.lastActivityAt = Date.now();
+            });
+        });
+        pty.onExit(({ exitCode }) => {
+            s.pty = null;
+            stopIdle(s);
+            const notice = `\r\n[atlas-terminal] PTY exited with code ${exitCode}\r\n`;
+            screen.feed(notice, () => {
+                sendBytes(s, live(s), notice);
+                screen.dispose();
+            });
+            s.screen = null;
+            ctx.revokeToken(s.token);
+            if (s.scratch) rmSync(s.scratch, { recursive: true, force: true });
+            if (sessions.get(s.id) === s) sessions.delete(s.id);
+            ctx.send({ type: 'session.status', session_id: s.id, status: 'exited', exit_code: exitCode });
+            markExited();
+        });
+        s.idleTimer = setInterval(() => {
+            if (!s.pty || s.lastActivityAt === null || s.idleNotified) return;
+            if (Date.now() - s.lastActivityAt < s.idleMs) return;
+            s.idleNotified = true;
+            ctx.send({ type: 'session.status', session_id: s.id, status: 'idle' });
+        }, IDLE_CHECK_MS);
+        s.idleTimer.unref();
+        if (prompt) {
+            // The welcome screen eats input typed too early; Enter goes separately or it reads as a pasted newline.
+            setTimeout(() => {
+                s.pty?.write(prompt);
+                setTimeout(() => {
+                    s.pty?.write('\r');
+                    s.autoPromptPending = false;
+                    for (const chunk of s.queued) s.pty?.write(chunk);
+                    s.queued.length = 0;
+                }, 500);
+            }, 1_500);
+        }
+        return { cwd };
+    }
+
+    async function kill(sessionId: string): Promise<void> {
+        const s = sessions.get(sessionId);
+        if (!s?.pty) return;
+        try {
+            s.pty.kill();
+        } catch {
+            /* already gone */
+        }
+        // Give the CLI a moment to flush its transcript before it is read.
+        await Promise.race([s.exited, new Promise((r) => setTimeout(r, 3_000))]);
+    }
+
+    return {
+        async run(p) {
+            if (p.action === 'start' || p.action === 'resume') return spawn(p);
+            await kill(p.session_id);
+            return p.action === 'kill' ? { transcript: readTranscript(p.cli, p.cli_session_id, p.cwd) } : {};
+        },
+        attach(sessionId, viewer) {
+            const s = sessions.get(sessionId);
+            const screen = s?.screen;
+            if (!s?.pty || !screen) {
+                ctx.send({ type: 'session.status', session_id: sessionId, status: 'not_live', viewer });
+                return;
+            }
+            s.viewers.add(viewer);
+            sendBytes(s, [viewer], PTY_INFO_FRAME, true);
+            s.pending.add(viewer);
+            screen.whenFlushed(() => {
+                s.pending.delete(viewer);
+                if (!s.viewers.has(viewer)) return;
+                const snapshot = screen.snapshot();
+                if (snapshot) sendBytes(s, [viewer], snapshot);
+            });
+        },
+        detach(sessionId, viewer) {
+            const s = sessions.get(sessionId);
+            s?.viewers.delete(viewer);
+            s?.pending.delete(viewer);
+        },
+        input(sessionId, data) {
+            const s = sessions.get(sessionId);
+            if (!s?.pty) return;
+            if (data.startsWith('{')) {
+                try {
+                    // Geometry is pinned: a resize envelope is consumed, never typed into the shell.
+                    if ((JSON.parse(data) as { cmd?: string }).cmd === 'resize') return;
+                } catch {
+                    /* typed text that starts with "{" */
+                }
+            }
+            if (s.autoPromptPending) {
+                s.queued.push(data);
+                return;
+            }
+            s.pty.write(data);
+            s.lastActivityAt = Date.now();
+            s.idleNotified = false;
+        },
+        live: () => [...sessions.values()].filter((s) => s.pty).map((s) => s.id),
+        dropViewers() {
+            for (const s of sessions.values()) {
+                s.viewers.clear();
+                s.pending.clear();
+            }
+        },
+        killAll() {
+            for (const s of sessions.values()) {
+                try {
+                    s.pty?.kill();
+                } catch {
+                    /* gone */
+                }
+            }
+        },
+    };
+}

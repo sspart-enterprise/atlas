@@ -884,6 +884,8 @@ export interface IAuthConfig {
     org_name: string;
     local_login_enabled: boolean;
     oidc_enabled: boolean;
+    /** Spec §7.5 `ATLAS_EXECUTION`: `runner` = work runs on the user's runner (pickers list its folders); `local` = on the server. */
+    execution?: 'runner' | 'local';
 }
 
 export interface ICliModel {
@@ -1618,6 +1620,8 @@ export interface ICliSession {
     project_id: string | null;
     /** ADR 0018 — the repo of that project the session is checked out on. Null on a standalone session. */
     repo_id: string | null;
+    /** Spec §7.4 — the runner whose machine hosts the PTY; null for an in-process (local mode) session. */
+    runner_id?: string | null;
     title: string;
     status: CliSessionStatus;
     /** Which CLI this session is running. The claude dialect (`claude`, `ollama`) supports `--resume`; `copilot` does not. */
@@ -1682,6 +1686,8 @@ export interface CliSessionCreateInput {
     item_id?: string;
     /** Which CLI to spawn. Defaults to `claude` server-side. */
     cli?: AgentCli;
+    /** Runner mode: which of my runners hosts the PTY (default: the least busy online one). */
+    runner_id?: string;
 }
 
 /**
@@ -1705,6 +1711,8 @@ export interface CliSessionStandaloneCreateInput {
     model?: string;
     /** Which CLI to spawn. Defaults to `claude` server-side. */
     cli?: AgentCli;
+    /** Runner mode: the runner whose machine `folder_path` is on. */
+    runner_id?: string;
 }
 
 /** One entry from `git status --porcelain -z` in the session worktree. */

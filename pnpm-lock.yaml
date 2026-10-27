@@ -192,6 +192,15 @@ importers:
       '@atlas/shared':
         specifier: workspace:*
         version: link:../shared
+      '@xterm/addon-serialize':
+        specifier: ^0.14.0
+        version: 0.14.0
+      '@xterm/headless':
+        specifier: ^6.0.0
+        version: 6.0.0
+      node-pty:
+        specifier: ^1.1.0
+        version: 1.1.0
       tsx:
         specifier: ^4.22.4
         version: 4.22.4

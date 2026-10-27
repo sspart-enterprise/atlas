@@ -9,7 +9,11 @@ import {
     type ICheckoutPreparePayload,
     type ICommandRunPayload,
     type IGitOpPayload,
+    type ILocalRpcPayload,
+    type IPromptOneshotPayload,
+    type IRepoOpPayload,
     type IRunnerCapabilities,
+    type ITerminalJobPayload,
     type RunnerJobType,
     type RunnerToServer,
     type ServerToRunner,
@@ -20,6 +24,10 @@ import { runnerDir } from './config.js';
 import { gitOp, prepareCheckout } from './git.js';
 import { startMcpProxy, type IMcpProxy } from './mcp-proxy.js';
 import { probeCapabilities } from './probe.js';
+import { localRpc, systemOpener, type Opener } from './local-rpc.js';
+import { promptOneshot } from './oneshot.js';
+import { repoOp } from './repo-op.js';
+import { createTerminalHost } from './terminal.js';
 import pkg from '../package.json' with { type: 'json' };
 
 export const RUNNER_VERSION: string = pkg.version;
@@ -39,6 +47,8 @@ export interface IStartRunnerOptions {
     /** Skips probing the machine (tests). */
     capabilities?: IRunnerCapabilities;
     log?: (line: string) => void;
+    /** Opens a folder in the file browser (Reveal); tests record the call instead. */
+    opener?: Opener;
 }
 
 export interface IRunnerHandle {
@@ -104,6 +114,14 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         }
     };
 
+    const terminals = createTerminalHost({
+        workspace: opts.workspace,
+        proxyUrl: proxy.url,
+        allowToken: (t) => proxy.allow(t),
+        revokeToken: (t) => proxy.revoke(t),
+        send: (msg) => void send(msg),
+    });
+
     const execute = async (type: RunnerJobType, payload: unknown, jobId: string, signal: AbortSignal): Promise<unknown> => {
         const progress = (line: string) => send({ type: 'job.event', job_id: jobId, stream: 'progress', lines: [line] });
         switch (type) {
@@ -113,6 +131,14 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
                 return gitOp(opts.workspace, payload as IGitOpPayload);
             case 'command.run':
                 return runCommand(opts.workspace, payload as ICommandRunPayload);
+            case 'terminal':
+                return terminals.run(payload as ITerminalJobPayload);
+            case 'prompt.oneshot':
+                return promptOneshot(payload as IPromptOneshotPayload, aiEnabled, signal);
+            case 'local.rpc':
+                return localRpc(opts.workspace, payload as ILocalRpcPayload, opts.opener ?? systemOpener);
+            case 'repo.op':
+                return repoOp(opts.workspace, payload as IRepoOpPayload, progress);
             case 'agent.run': {
                 const p = payload as IAgentRunPayload;
                 proxy.allow(p.run_token);
@@ -171,6 +197,9 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
             resendResults();
         } else if (msg.type === 'job.start') startJob(msg.job_id, msg.job_type, msg.payload);
         else if (msg.type === 'job.cancel') jobs.get(msg.job_id)?.controller.abort();
+        else if (msg.type === 'pty.attach') terminals.attach(msg.session_id, msg.viewer);
+        else if (msg.type === 'pty.detach') terminals.detach(msg.session_id, msg.viewer);
+        else if (msg.type === 'pty.input') terminals.input(msg.session_id, msg.data);
         else if (msg.type === 'ack') rmSync(resultFile(msg.job_id), { force: true });
         else if (msg.type === 'refused') {
             refused = true;
@@ -194,13 +223,14 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
                 workspace_path: opts.workspace,
                 capabilities,
                 live_jobs: [...jobs.keys()],
-                live_sessions: [],
+                live_sessions: terminals.live(),
             });
         };
         socket.onmessage = (ev) => onMessage(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data as ArrayBuffer).toString('utf8'));
         socket.onerror = () => undefined;
         socket.onclose = (ev) => {
             if (ws === socket) ws = null;
+            terminals.dropViewers();
             if (ev.code === RUNNER_CLOSE.refused || ev.code === 1008) {
                 refused = true;
                 rejectReady(new Error(ev.reason || 'The server refused this runner'));
@@ -211,7 +241,7 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         };
     };
 
-    const heartbeat = setInterval(() => send({ type: 'heartbeat', live_jobs: [...jobs.keys()], live_sessions: [] }), opts.heartbeatMs ?? 15_000);
+    const heartbeat = setInterval(() => send({ type: 'heartbeat', live_jobs: [...jobs.keys()], live_sessions: terminals.live() }), opts.heartbeatMs ?? 15_000);
     heartbeat.unref();
     connect();
 
@@ -220,6 +250,7 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         clearInterval(heartbeat);
         if (reconnectTimer) clearTimeout(reconnectTimer);
         if (abortJobs) for (const j of jobs.values()) j.controller.abort();
+        terminals.killAll();
         ws?.close();
         ws = null;
         await proxy.close();
@@ -233,6 +264,7 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
             ws = null;
             if (reconnectTimer) clearTimeout(reconnectTimer);
             if (socket) {
+                terminals.dropViewers();
                 // Our own close handler must not schedule a second reconnect.
                 socket.onclose = null;
                 socket.close();

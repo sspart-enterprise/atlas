@@ -42,7 +42,15 @@ export interface IRunner {
     live_jobs: IRunnerJob[];
 }
 
-export type RunnerJobType = 'checkout.prepare' | 'agent.run' | 'command.run' | 'git.op';
+export type RunnerJobType =
+    | 'checkout.prepare'
+    | 'agent.run'
+    | 'command.run'
+    | 'git.op'
+    | 'terminal'
+    | 'prompt.oneshot'
+    | 'local.rpc'
+    | 'repo.op';
 export type RunnerJobStatus = 'queued' | 'sent' | 'running' | 'done' | 'failed' | 'lost' | 'cancelled';
 
 export interface IRunnerJob {
@@ -130,6 +138,8 @@ export interface IAgentRunPayload {
     run_token: string;
     /** Checklist ids a simulated run ticks in its outcome block. */
     checklist_ids: number[];
+    /** A folder on the runner to work in instead of a throwaway one (an agent test's checkout). */
+    cwd?: string | null;
 }
 
 export type IAgentRunResult =
@@ -155,6 +165,8 @@ export type IGitOpPayload = IRunnerCheckoutRef & { repo_id: string } & (
         | { op: 'push'; target: string }
         | { op: 'openPr'; base: string; title: string; body: string }
         | { op: 'cleanup' }
+        /** Any git argv in the repo's checkout (terminal Stop review, diff, commit of picked files). */
+        | { op: 'exec'; args: string[] }
     );
 
 export interface IGitOpResult {
@@ -164,7 +176,98 @@ export interface IGitOpResult {
     pushed?: boolean;
     already_up_to_date?: boolean;
     url?: string | null;
+    /** exec: never rejects; a non-zero exit is reported here. */
+    code?: number;
+    /** exec: stdout as base64 (git paths and patches are bytes). */
+    stdout_b64?: string;
+    stderr?: string;
 }
+
+// ── P4 jobs: terminals, one-shot prompts, local RPC, agent-test workspaces ──
+
+/** Spec §7.4 `terminal`: the PTY lives on the runner beyond the job; start/resume answer once it spawned. */
+export type ITerminalJobPayload =
+    | {
+          action: 'start' | 'resume';
+          session_id: string;
+          cli: 'claude' | 'copilot' | 'ollama';
+          model: string;
+          /** The UUID passed to `--session-id` (start) / `--resume` (resume). */
+          cli_session_id: string;
+          /** A project session's checkout (prepared by `checkout.prepare` first), or null. */
+          checkout: IRunnerCheckoutRef | null;
+          /** A standalone session's folder on the runner; validated there. */
+          folder: string | null;
+          bundle: Record<string, string>;
+          /** Setup scripts, start only (secrets substituted for the runner's OS). */
+          setup: Array<{ repo_id: string; script: string }>;
+          redact: string[];
+          initial_prompt: string | null;
+          /** Session-scoped token for the runner's local MCP + API proxy (spec §7.6). */
+          session_token: string;
+          /** The session owner's idle threshold; the runner reports `session.status idle` once per quiet stretch. */
+          idle_ms: number;
+      }
+    | { action: 'pause'; session_id: string }
+    | {
+          action: 'kill';
+          session_id: string;
+          /** Enough to find the CLI's transcript even when the PTY is already gone. */
+          cli: 'claude' | 'copilot' | 'ollama';
+          cli_session_id: string | null;
+          cwd: string | null;
+      };
+
+export interface ITerminalJobResult {
+    /** start/resume: the PTY's cwd on the runner. */
+    cwd?: string;
+    /** kill: the CLI's on-disk transcript (capped), or null when there is none. */
+    transcript?: string | null;
+}
+
+/** Spec §7.4 `prompt.oneshot`: one `claude --print` call (memory regeneration, test judge). */
+export interface IPromptOneshotPayload {
+    prompt: string;
+    cli: 'claude' | 'ollama';
+    model: string;
+    format: 'text' | 'stream-json';
+}
+
+/** `simulated`: AI is off on the runner and nothing was asked; the server falls back as it does when AI is off. */
+export type IPromptOneshotResult = { simulated: true } | { simulated: false; text: string };
+
+export interface IFsEntry {
+    name: string;
+    is_directory: boolean;
+}
+
+/** Spec §7.4 `local.rpc`: questions only the runner's machine can answer. */
+export type ILocalRpcPayload =
+    | { op: 'fs.list'; path: string }
+    | { op: 'fs.stat'; path: string }
+    | { op: 'fs.join'; base: string; name: string }
+    | { op: 'fs.home' }
+    /** Open the runner's clone of a repo in the machine's file browser. */
+    | { op: 'reveal'; repo_id: string };
+
+export type ILocalRpcResult =
+    | { path: string; parent: string | null; entries: IFsEntry[] }
+    | { path: string; exists: boolean; is_directory: boolean }
+    | { path: string }
+    | { path: string; opened_in: string };
+
+/** Spec §7.4 `repo.op` (agent-test workspace): a detached checkout of the runner's clone. */
+export type IRepoOpPayload =
+    | { op: 'testOpen'; repo: IRunnerRepo; run_id: string }
+    | { op: 'testCollect'; path: string; base_sha: string }
+    | { op: 'testScript'; body_sh: string; evidence: Record<string, string> };
+
+export type IRepoOpResult =
+    | { path: string; base_sha: string }
+    | { base_sha: string; files_changed?: string[]; diff?: string; diff_truncated?: boolean; collect_error?: string }
+    | { kind: 'passed' }
+    | { kind: 'failed'; output: string }
+    | { kind: 'errored'; reason: string };
 
 // ── Messages ─────────────────────────────────────────────────────────────────
 
@@ -185,7 +288,11 @@ export type RunnerToServer =
     | { type: 'heartbeat'; live_jobs: string[]; live_sessions: string[] }
     | { type: 'job.event'; job_id: string; stream: 'stdout' | 'stderr' | 'progress'; lines: string[] }
     | { type: 'job.result'; job_id: string; ok: true; result: unknown }
-    | { type: 'job.result'; job_id: string; ok: false; error: string };
+    | { type: 'job.result'; job_id: string; ok: false; error: string }
+    /** PTY bytes (base64) for the listed viewers; `text` marks a control frame (the attach `ptyInfo`). */
+    | { type: 'pty.data'; session_id: string; viewers: string[]; data: string; text?: boolean }
+    /** exited: the PTY ended; idle: quiet past the owner's threshold; not_live: `viewer` attached to no PTY. */
+    | { type: 'session.status'; session_id: string; status: 'exited' | 'idle' | 'not_live'; exit_code?: number | null; viewer?: string };
 
 export type ServerToRunner =
     | { type: 'welcome'; runner_id: string; name: string }
@@ -193,7 +300,12 @@ export type ServerToRunner =
     | { type: 'job.cancel'; job_id: string }
     /** The server stored this job's result; the runner may forget it. */
     | { type: 'ack'; job_id: string }
-    | { type: 'refused'; reason: 'version' | 'already_connected' | 'revoked'; message: string };
+    | { type: 'refused'; reason: 'version' | 'already_connected' | 'revoked'; message: string }
+    /** A browser attached: send it the snapshot, then live bytes. */
+    | { type: 'pty.attach'; session_id: string; viewer: string }
+    | { type: 'pty.detach'; session_id: string; viewer: string }
+    /** What the user typed (or a control envelope), UTF-8. */
+    | { type: 'pty.input'; session_id: string; data: string };
 
 /** WebSocket close codes the runner acts on (4000–4999 is the application range). */
 export const RUNNER_CLOSE = { refused: 4400, replaced: 4409 } as const;

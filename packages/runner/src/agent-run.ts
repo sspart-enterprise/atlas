@@ -37,7 +37,7 @@ async function killTree(pid: number | undefined): Promise<void> {
     }
 }
 
-function writeFiles(root: string, files: Record<string, string>): string[] {
+export function writeFiles(root: string, files: Record<string, string>): string[] {
     const written: string[] = [];
     for (const [rel, content] of Object.entries(files)) {
         const target = join(root, rel);
@@ -48,7 +48,7 @@ function writeFiles(root: string, files: Record<string, string>): string[] {
     return written;
 }
 
-async function runSetup(cwd: string, script: string, values: readonly string[]): Promise<IAgentRunResult | null> {
+export async function runSetup(cwd: string, script: string, values: readonly string[]): Promise<IAgentRunResult | null> {
     const isWin = process.platform === 'win32';
     const file = join(tmpdir(), `atlas-setup-${process.pid}-${Date.now()}.${isWin ? 'ps1' : 'sh'}`);
     // Secrets are inlined in the script: it never touches the checkout and is deleted at once.
@@ -251,11 +251,11 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
 export async function runAgent(ctx: IAgentRunContext, payload: IAgentRunPayload): Promise<IAgentRunResult> {
     const scratch = mkdtempSync(join(tmpdir(), `atlas-run-${payload.run_id.slice(0, 8)}-`));
     const layout = payload.checkout ? checkoutLayout(ctx.workspace, payload.checkout) : null;
-    const cwd = layout?.cwd ?? join(scratch, 'work');
-    mkdirSync(cwd, { recursive: true });
+    const cwd = layout?.cwd ?? payload.cwd ?? join(scratch, 'work');
+    if (!payload.cwd) mkdirSync(cwd, { recursive: true });
     const homeFiles: string[] = [];
     try {
-        if (layout && !existsSync(cwd)) throw new Error(`The run's checkout is not on this runner (${cwd})`);
+        if ((layout || payload.cwd) && !existsSync(cwd)) throw new Error(`The run's checkout is not on this runner (${cwd})`);
         writeFiles(cwd, payload.bundle);
         homeFiles.push(...writeFiles(homedir(), payload.home_files));
         if (ctx.aiEnabled && layout) {

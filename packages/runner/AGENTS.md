@@ -5,7 +5,8 @@
 `atlas-runner`, the program each user runs on their own machine (Atlas Enterprise spec §7, ADR 0032).
 It connects outbound to the Org server over one WebSocket (`/api/runners/connect`) and executes the
 jobs the server sends with **that user's own** git, `gh` and AI-CLI logins: checkouts, git steps,
-Script-step commands and agent CLI runs. It also hosts the local MCP + API proxy agents talk to.
+Script-step commands and agent CLI runs, plus (P4) terminal PTYs relayed through the server, one-shot
+prompts, agent-test workspaces and local questions (folders, reveal). It also hosts the local MCP + API proxy agents talk to.
 
 It never touches Postgres, never decides routing, and never holds secrets beyond one job: the server
 sends what a job needs (staged files, setup scripts with secrets substituted, a redaction list, a run
@@ -21,7 +22,12 @@ src/
 ├── git.ts         → checkout.prepare and git.op (per-repo lock)
 ├── command.ts     → command.run (Script steps), output redaction
 ├── agent-run.ts   → agent.run: staging bundle, setup scripts, claude/copilot/ollama spawn or simulation
-├── mcp-proxy.ts   → 127.0.0.1 MCP + /api proxy that accepts only live jobs' run tokens
+├── mcp-proxy.ts   → 127.0.0.1 MCP + /api proxy that accepts only live jobs' run tokens (and live terminal session tokens)
+├── terminal.ts    → `terminal` job: PTY host (node-pty), viewers, attach snapshot, idle, transcript read on kill
+├── screen-state.ts→ headless xterm mirror for the attach snapshot
+├── oneshot.ts     → `prompt.oneshot` (memory regeneration, test judge); simulated when AI is off
+├── local-rpc.ts   → `local.rpc`: fs.list/stat/join/home (folder picker), reveal
+├── repo-op.ts     → `repo.op`: agent-test workspace open/collect, test check script
 └── probe.ts       → capabilities reported in hello
 ```
 

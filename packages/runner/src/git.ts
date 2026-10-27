@@ -43,7 +43,7 @@ function errText(err: unknown): string {
 // Spec §7.5: the per-repo git lock lives on the runner now, since the clone is local.
 const locks = new Map<string, Promise<unknown>>();
 
-function withRepoLock<T>(repoId: string, fn: () => Promise<T>): Promise<T> {
+export function withRepoLock<T>(repoId: string, fn: () => Promise<T>): Promise<T> {
     const prev = locks.get(repoId) ?? Promise.resolve();
     const next = prev.then(fn, fn);
     locks.set(repoId, next.catch(() => undefined));
@@ -61,7 +61,7 @@ function ensureExcludes(clone: string): void {
     if (missing.length) appendFileSync(file, `${current.endsWith('\n') || current === '' ? '' : '\n'}${missing.join('\n')}\n`);
 }
 
-async function ensureClone(workspace: string, repo: IRunnerRepo, log: (line: string) => void): Promise<string> {
+export async function ensureClone(workspace: string, repo: IRunnerRepo, log: (line: string) => void): Promise<string> {
     const clone = clonePath(workspace, repo);
     if (existsSync(join(clone, '.git'))) {
         log(`${repo.name}: fetching`);
@@ -182,6 +182,24 @@ async function openPr(path: string, branch: string, base: string, title: string,
     }
 }
 
+/** Never rejects: a non-zero exit (`diff --no-index` differing, a missing ref) is an answer, not a failure. */
+async function gitExec(path: string, args: string[]): Promise<IGitOpResult> {
+    if (!existsSync(path)) throw new Error(`The checkout is not on this runner (${path})`);
+    try {
+        const { stdout, stderr } = await exec('git', ['-C', path, ...args], {
+            env: gitEnv(),
+            timeout: 120_000,
+            maxBuffer: 64 * 1024 * 1024,
+            encoding: 'buffer',
+            windowsHide: true,
+        });
+        return { code: 0, stdout_b64: stdout.toString('base64'), stderr: stderr.toString('utf8') };
+    } catch (err) {
+        const e = err as { code?: number | string; stdout?: Buffer; stderr?: Buffer; message?: string };
+        return { code: typeof e.code === 'number' ? e.code : -1, stdout_b64: (e.stdout ?? Buffer.alloc(0)).toString('base64'), stderr: e.stderr?.toString('utf8') ?? e.message ?? '' };
+    }
+}
+
 /** Spec §7.4 `git.op`: one git step on one repo of the run's checkout. */
 export async function gitOp(workspace: string, payload: IGitOpPayload): Promise<IGitOpResult> {
     const layout = checkoutLayout(workspace, payload);
@@ -199,6 +217,8 @@ export async function gitOp(workspace: string, payload: IGitOpPayload): Promise<
                 return push(path, payload.target, repo.default_branch);
             case 'openPr':
                 return openPr(path, payload.branch, payload.base, payload.title, payload.body);
+            case 'exec':
+                return gitExec(path, payload.args);
             case 'cleanup': {
                 const clone = clonePath(workspace, repo);
                 if (existsSync(path)) await gitOk(clone, ['worktree', 'remove', '--force', path]);
