@@ -393,3 +393,17 @@ describe('POST /api/tasks — run-token attribution (spec §3.3)', () => {
         expect(ev.actor_agent_id).toBe('agent-coder');
     });
 });
+
+describe('override status changes are audited (spec §3.4)', () => {
+    it('writes status.override when ?override moves an item', async () => {
+        const res = await app.inject({ method: 'PATCH', url: '/api/tasks/ATL-1/status?override=1', payload: { status: 'in_progress' } });
+        expect(res.statusCode).toBe(200);
+        const rows = await testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail']).execute();
+        expect(rows).toEqual([{ action: 'status.override', target_type: 'item', target_id: 'ATL-1', detail: { to: 'in_progress' } }]);
+    });
+
+    it('a normal transition is not an override and writes nothing', async () => {
+        await app.inject({ method: 'PATCH', url: '/api/tasks/ATL-1/status', payload: { status: 'ready' } });
+        expect(await testDb.selectFrom('audit_log').select('id').execute()).toEqual([]);
+    });
+});

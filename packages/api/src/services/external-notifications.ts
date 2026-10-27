@@ -205,14 +205,16 @@ export async function sendExternalForNotification(
         await notificationsService.updateExternalStatus(notificationId, 'none', skippedTurnedOff(key));
         return;
     }
+    let partialFailure: string | null = null;
     if (sendNow.length > 0 || held.length === 0) {
         try {
             await deliverExternalNow(notificationId, message, null, sendNow);
         } catch (err) {
             if (held.length === 0) throw err;
+            partialFailure = `Partly failed: ${err instanceof Error ? err.message : String(err)}`;
         }
     }
-    if (held.length > 0) await notificationsService.holdExternal(notificationId, now, key);
+    if (held.length > 0) await notificationsService.holdExternal(notificationId, now, key, partialFailure);
 }
 
 /** A claim older than this is a send whose process died mid-flight. */

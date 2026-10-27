@@ -1416,3 +1416,16 @@ describe('project repos (ADR 0018)', () => {
         expect(locked.statusCode).toBe(409);
     });
 });
+
+describe('project secrets and deletion are audited (spec §3.4)', () => {
+    it('records project env key changes and the project deletion', async () => {
+        await insertProject('p-aud', 'AUD');
+        await app.inject({ method: 'PUT', url: '/api/projects/p-aud/env', payload: { vars: [{ key: 'DB_URL', value: 'postgres://secret' }] } });
+        await app.inject({ method: 'DELETE', url: '/api/projects/p-aud' });
+        const rows = await testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail', 'user_id']).orderBy('id').execute();
+        expect(rows.map((r) => r.action)).toEqual(['secret.update', 'project.delete']);
+        expect(rows[0]).toMatchObject({ target_type: 'project', target_id: 'p-aud', detail: { scope: 'project', added: ['DB_URL'], changed: [], removed: [] } });
+        expect(rows[1]).toMatchObject({ target_type: 'project', target_id: 'p-aud', user_id: TEST_USER_ID.admin });
+        expect(JSON.stringify(rows)).not.toContain('postgres://secret');
+    });
+});

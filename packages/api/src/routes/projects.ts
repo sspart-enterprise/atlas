@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
+import { auditFrom, keyDiff } from '../services/audit.js';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { workflowsService } from '../services/workflows.js';
@@ -418,6 +419,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         if (!(await projectsService.get(id))) return reply.status(404).send({ error: 'Project not found' });
         await projectsService.delete(id);
+        await auditFrom(req, 'project.delete', { type: 'project', id });
         return reply.status(204).send();
     });
 
@@ -466,6 +468,7 @@ export async function projectsRoutes(app: FastifyInstance) {
                     repoIds: [repo.id],
                     startedByUserId: req.principal?.kind === 'user' ? req.principal.user.id : null,
                 });
+                await auditFrom(req, 'workflow.start', { type: 'workflow_run', id: runId }, { workflow_id: workflow.id, item_id: null });
                 return reply.status(202).send({ run_id: runId, workflow_id: workflow.id });
             } catch (err) {
                 return reply.status(500).send({
@@ -508,6 +511,7 @@ export async function projectsRoutes(app: FastifyInstance) {
                 { tag: 'secret_reveal', scope: 'project', project_id: project.id, key },
                 'secret revealed',
             );
+            await auditFrom(req, 'secret.reveal', { type: 'project', id: project.id }, { scope: 'project', key });
             return reply.send({ key, value });
         },
     );
@@ -545,6 +549,8 @@ export async function projectsRoutes(app: FastifyInstance) {
             next.push(hasKeep ? { key: v.key, keep: v.keep as string } : { key: v.key, value: v.value as string });
         }
 
+        const before = await projectEnvFileService.dbList(project.id);
+        const oldValue = new Map(before.map((v) => [v.key, v.value]));
         try {
             await projectEnvFileService.dbUpsert(project.id, next);
         } catch (err) {
@@ -556,6 +562,8 @@ export async function projectsRoutes(app: FastifyInstance) {
                     error: err instanceof Error ? err.message : 'Could not save project secrets',
                 });
         }
+        const after = next.map((r) => ('keep' in r ? { key: r.key, value: oldValue.get(r.keep) ?? '' } : r));
+        await auditFrom(req, 'secret.update', { type: 'project', id: project.id }, { scope: 'project', ...keyDiff(before, after) });
         // Metadata-only post-write response — see the GET route above.
         return reply.send({ vars: await projectEnvFileService.dbListMetadata(project.id) });
     });

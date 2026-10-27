@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
+import { auditFrom } from '../services/audit.js';
 import { z } from 'zod';
 import {
     CreateWorkflowFromTemplateSchema,
@@ -230,6 +231,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
                 fromSubtasks: from_subtasks ?? false,
                 startedByUserId: req.principal?.kind === 'user' ? req.principal.user.id : null,
             });
+            await auditFrom(req, 'workflow.start', { type: 'workflow_run', id: runId }, { workflow_id: id, item_id: item_id ?? null });
             return reply.status(202).send({ run_id: runId });
         } catch (err) {
             mapStartError(err);
@@ -280,6 +282,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         if (!(await workflowsService.getRun(id))) throw new ApiError('not_found', 'Workflow run not found', 404);
         await cancelWorkflowRun(id);
+        await auditFrom(req, 'workflow.stop', { type: 'workflow_run', id });
         return reply.send(await workflowsService.getRun(id));
     });
 

@@ -444,3 +444,17 @@ describe('POST /api/credentials/:id/refresh — classifying GitHub failures', ()
         expect(tokens.refreshCredential).toHaveBeenCalledWith(id);
     });
 });
+
+describe('service credentials are audited (spec §3.4), never with the token', () => {
+    it('writes credential.create, credential.reveal, credential.update and credential.delete', async () => {
+        const created = await app.inject({ method: 'POST', url: '/api/credentials', payload: VALID_CREDENTIAL });
+        const id = JSON.parse(created.body).id as string;
+        await app.inject({ method: 'GET', url: `/api/credentials/${id}/token` });
+        await app.inject({ method: 'PATCH', url: `/api/credentials/${id}`, payload: { label: 'Renamed' } });
+        await app.inject({ method: 'DELETE', url: `/api/credentials/${id}` });
+        const rows = await testDb.selectFrom('audit_log').select(['action', 'target_id', 'user_id', 'detail']).orderBy('id').execute();
+        expect(rows.map((r) => r.action)).toEqual(['credential.create', 'credential.reveal', 'credential.update', 'credential.delete']);
+        expect(rows.every((r) => r.target_id === id && r.user_id === 'test-user-admin')).toBe(true);
+        expect(JSON.stringify(rows)).not.toContain(VALID_CREDENTIAL.token);
+    });
+});

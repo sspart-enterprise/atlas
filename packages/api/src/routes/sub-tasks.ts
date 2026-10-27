@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { auditFrom } from '../services/audit.js';
 import { subTasksService } from '../services/sub-tasks.js';
 import { tasksService } from '../services/tasks.js';
 import { issueFullService } from '../services/issue-full.js';
@@ -72,9 +73,9 @@ export async function subTasksRoutes(app: FastifyInstance) {
         const q = req.query as { override?: string };
         const override = q.override === '1' || q.override === 'true';
         try {
-            return reply.send(
-                await subTasksService.transition(id, status, override, requested_by_agent_id ?? null),
-            );
+            const updated = await subTasksService.transition(id, status, override, requested_by_agent_id ?? null);
+            if (override) await auditFrom(req, 'status.override', { type: 'item', id }, { to: status });
+            return reply.send(updated);
         } catch (err) {
             return reply.status(400).send({ error: (err as Error).message });
         }

@@ -207,3 +207,17 @@ describe('PUT /api/environment-secrets', () => {
         expect(body.error).toBe('Expected { vars: Array<{key,value}> }');
     });
 });
+
+describe('org secrets are audited by key, never by value (spec §3.4)', () => {
+    it('records added, changed and removed keys, and reveals', async () => {
+        const { testDb } = await import('../../tests/_pg-db.js');
+        await app.inject({ method: 'PUT', url: '/api/environment-secrets', payload: { vars: [{ key: 'API_KEY', value: 'v1-secret' }, { key: 'OLD_KEY', value: 'x' }] } });
+        await app.inject({ method: 'PUT', url: '/api/environment-secrets', payload: { vars: [{ key: 'API_KEY', value: 'v2-secret' }, { key: 'NEW_KEY', value: 'y' }] } });
+        await app.inject({ method: 'GET', url: '/api/environment-secrets/API_KEY/value' });
+        const rows = await testDb.selectFrom('audit_log').select(['action', 'target_type', 'detail']).orderBy('id').execute();
+        expect(rows.map((r) => r.action)).toEqual(['secret.update', 'secret.update', 'secret.reveal']);
+        expect(rows[1]?.detail).toEqual({ scope: 'org', added: ['NEW_KEY'], changed: ['API_KEY'], removed: ['OLD_KEY'] });
+        expect(rows[2]).toMatchObject({ target_type: 'secret', detail: { scope: 'org', key: 'API_KEY' } });
+        expect(JSON.stringify(rows)).not.toMatch(/secret"?\s*:\s*"v[12]|v1-secret|v2-secret/);
+    });
+});

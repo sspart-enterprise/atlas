@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { auditFrom } from '../services/audit.js';
 import { CreateCredentialSchema, UpdateCredentialSchema } from '@atlas/shared';
 import {
     credentialsService,
@@ -44,6 +45,7 @@ export async function credentialsRoutes(app: FastifyInstance) {
             { tag: 'secret_reveal', scope: 'credential', credential_id: id },
             'secret revealed'
         );
+        await auditFrom(req, 'credential.reveal', { type: 'credential', id });
         return reply.send({ id, value });
     });
 
@@ -76,6 +78,7 @@ export async function credentialsRoutes(app: FastifyInstance) {
                           human_email: body.human_email ?? null,
                           human_gh_login: body.human_gh_login ?? null,
                       });
+            await auditFrom(req, 'credential.create', { type: 'credential', id: cred.id }, { kind: cred.kind, host: cred.host, label: cred.label });
             return reply.status(201).send(stripSecretsForApi(cred));
         } catch (err) {
             if (err instanceof CredentialValidationError) {
@@ -92,6 +95,8 @@ export async function credentialsRoutes(app: FastifyInstance) {
         const body = UpdateCredentialSchema.parse(req.body);
         try {
             const updated = await credentialsService.update(id, body);
+            // Field names only: a rotated token must not reach the log.
+            await auditFrom(req, 'credential.update', { type: 'credential', id }, { fields: Object.keys(body).sort() });
             return reply.send(stripSecretsForApi(updated));
         } catch (err) {
             if (err instanceof CredentialValidationError) {
@@ -106,6 +111,7 @@ export async function credentialsRoutes(app: FastifyInstance) {
         if (!(await credentialsService.get(id)))
             throw new ApiError('not_found', 'Credential not found', 404);
         await credentialsService.delete(id);
+        await auditFrom(req, 'credential.delete', { type: 'credential', id });
         return reply.status(204).send();
     });
 

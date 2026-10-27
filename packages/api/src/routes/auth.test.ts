@@ -6,6 +6,7 @@ import { buildApp } from '../server.js';
 import { hashPassword } from '../services/passwords.js';
 import { createUser } from '../services/users.js';
 import { decrypt } from '../services/crypto.js';
+import { _resetLoginThrottleForTest } from '../services/auth.js';
 
 let app: FastifyInstance;
 const PASSWORD = 'correct horse battery';
@@ -16,6 +17,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
     await truncateAll();
+    _resetLoginThrottleForTest();
 });
 afterAll(async () => {
     await app.close();
@@ -172,5 +174,24 @@ describe('PUT /api/admin/sso', () => {
             headers: { cookie, origin: TEST_ORIGIN },
         });
         expect(res.statusCode).toBe(409);
+    });
+});
+
+describe('break-glass login abuse controls', () => {
+    it('audits a failed login with the email, never the password', async () => {
+        await breakGlass();
+        await login('admin@example.com', 'wrong password!!');
+        const rows = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'detail']).execute();
+        expect(rows).toEqual([{ action: 'auth.login_failed', user_id: null, detail: { email: 'admin@example.com', method: 'local' } }]);
+        expect(JSON.stringify(rows)).not.toContain('wrong password');
+    });
+
+    it('locks an email out after 10 failures from one address, even with the right password', async () => {
+        await breakGlass();
+        for (let i = 0; i < 10; i++) expect((await login('admin@example.com', `wrong password ${i}!`)).statusCode).toBe(401);
+        const locked = await login('admin@example.com', PASSWORD);
+        expect(locked.statusCode).toBe(429);
+        expect(locked.json().kind).toBe('rate_limited');
+        expect(locked.headers['set-cookie']).toBeUndefined();
     });
 });

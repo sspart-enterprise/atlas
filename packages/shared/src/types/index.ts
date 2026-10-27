@@ -761,7 +761,22 @@ export interface IUserPreferences {
     terminal_idle_notify_seconds: number;
 }
 
-export type AuditAction = 'auth.login' | 'auth.logout' | 'setup.complete' | 'sso.update';
+export type AuditAction =
+    | 'auth.login'
+    | 'auth.login_failed'
+    | 'auth.logout'
+    | 'setup.complete'
+    | 'sso.update'
+    | 'secret.update'
+    | 'secret.reveal'
+    | 'credential.create'
+    | 'credential.update'
+    | 'credential.delete'
+    | 'credential.reveal'
+    | 'project.delete'
+    | 'workflow.start'
+    | 'workflow.stop'
+    | 'status.override';
 
 /** Append-only audit record (`audit_log`). Never carries a secret value. */
 export interface IAuditEntry {

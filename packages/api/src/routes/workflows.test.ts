@@ -510,6 +510,13 @@ describe('workflow runs over HTTP', () => {
 
         const resume = await app.inject({ method: 'POST', url: `/api/workflow-runs/${runId}/resume` });
         expect(resume.statusCode).toBe(409);
+
+        // Spec §3.4: workflow start and stop are audited.
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'target_id']).orderBy('id').execute();
+        expect(audit).toEqual([
+            { action: 'workflow.start', target_id: runId },
+            { action: 'workflow.stop', target_id: runId },
+        ]);
     });
 
     it('returns 400 when an item workflow is started without an item', async () => {

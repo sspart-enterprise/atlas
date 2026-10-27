@@ -111,6 +111,7 @@ Auto-fetch runs in Node on every OS â€” `auto-fetch-runner.ts` calls the ty
 - **First boot.** No users → `main.ts` prints a one-time setup token. The web `/setup` wizard posts it with the break-glass admin, org name, timezone and optional OIDC config to `POST /api/setup`, which runs once (row lock on `org_settings`) and signs the admin in.
 - **Break-glass login.** `POST /api/auth/login` (scrypt). Only for users with a `password_hash`; `org_settings.local_login_enabled` can turn it off once SSO works.
 - **OIDC.** `GET /api/auth/oidc/start` → IdP (code + PKCE) → `GET /api/auth/oidc/callback` → JIT user + session → `/`. Flow state lives in a signed, 10-minute HttpOnly cookie, so the server stays stateless across the redirect. Seats are not checked until P1.
+- **Client address.** TLS ends at the customer's ingress (spec §10), so `req.ip` is the proxy unless `ATLAS_TRUST_PROXY` (`true`, or a comma list of proxy addresses / CIDRs → Fastify `trustProxy`) says to believe `X-Forwarded-For`. The audit log and the login throttle use `req.ip`.
 - **Sessions.** `sessions` rows keyed by sha256(token); cookie `atlas_session`, `HttpOnly; Secure; SameSite=Lax`, 12 h idle / 7 d max. Logout deletes the row. Every step above writes `audit_log`.
 
 ### Security — the principal hook (Atlas Enterprise P0, spec §3.3)

@@ -11,6 +11,27 @@ import { findUserByEmail, type UserRow } from './users.js';
 
 const INVALID_LOGIN = 'Invalid email or password';
 
+// Break-glass login is a password on the open internet: after 10 failures
+// for one email from one address in 15 minutes, refuse further attempts
+// (even correct ones) until the window passes.
+// ponytail: in-memory, per process — fine for the single replica v1 runs
+// (spec §1 default 6); HA needs a shared store.
+const MAX_FAILURES = 10;
+const FAILURE_WINDOW_MS = 15 * 60_000;
+const failures = new Map<string, number[]>();
+
+function recentFailures(key: string, now: number): number[] {
+    const kept = (failures.get(key) ?? []).filter((t) => now - t < FAILURE_WINDOW_MS);
+    if (kept.length > 0) failures.set(key, kept);
+    else failures.delete(key);
+    return kept;
+}
+
+/** @internal Clears the login throttle between tests. */
+export function _resetLoginThrottleForTest(): void {
+    failures.clear();
+}
+
 // A real scrypt hash to verify against when the email is unknown, so a miss
 // costs the same time as a wrong password and response timing doesn't reveal
 // which emails exist.
@@ -35,12 +56,21 @@ export async function loginLocal(
     password: string,
     meta: { ip: string | null; user_agent: string | null },
 ): Promise<{ user: UserRow; session: { token: string; expires_at: Date } }> {
+    const normalized = email.trim().toLowerCase();
+    const key = `${meta.ip ?? '-'}|${normalized}`;
+    const now = Date.now();
+    if (recentFailures(key, now).length >= MAX_FAILURES) {
+        throw new ApiError('rate_limited', 'Too many failed sign-ins. Try again in 15 minutes.', 429);
+    }
     const [user, config] = await Promise.all([findUserByEmail(email), getAuthConfig()]);
     dummyHash ??= hashPassword('atlas-timing-equaliser');
     const ok = await verifyPassword(password, user?.password_hash ?? (await dummyHash));
     if (!user || !user.password_hash || !ok || user.status !== 'active' || !config.local_login_enabled) {
+        failures.set(key, [...recentFailures(key, now), now]);
+        await writeAudit({ user_id: null, action: 'auth.login_failed', detail: { email: normalized, method: 'local' }, ip: meta.ip });
         throw new ApiError('unauthorized', INVALID_LOGIN, 401);
     }
+    failures.delete(key);
     await db.updateTable('users').set({ last_login_at: new Date().toISOString() }).where('id', '=', user.id).execute();
     await writeAudit({ user_id: user.id, action: 'auth.login', detail: { method: 'local' }, ip: meta.ip });
     return { user, session: await createSession(user.id, meta) };

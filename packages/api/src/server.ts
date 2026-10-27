@@ -212,6 +212,14 @@ function installThreadStreamRescue(): void {
     });
 }
 
+/** `ATLAS_TRUST_PROXY` → Fastify `trustProxy`: `true`, or a comma list of proxy addresses / CIDRs. */
+export function resolveTrustProxy(raw: string | undefined): boolean | string[] {
+    const v = raw?.trim();
+    if (!v || v === 'false') return false;
+    if (v === 'true') return true;
+    return v.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
 /**
  * Constructs the Fastify app: registers CORS, swagger, every route plugin,
  * and the timestamp-normalisation pre-serialization hook. Does NOT seed the
@@ -238,6 +246,10 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
         // chatter is gated by this flag. ATLAS_REQUEST_LOG=true forces it on
         // even at info; ATLAS_REQUEST_LOG=false forces it off even at debug.
         disableRequestLogging: resolveRequestLoggingDisabled(),
+        // Spec §10: TLS ends at the customer's ingress, so the client address
+        // is in X-Forwarded-For. Unset ATLAS_TRUST_PROXY trusts nothing
+        // (req.ip = the proxy).
+        trustProxy: resolveTrustProxy(process.env['ATLAS_TRUST_PROXY']),
         ...opts,
     });
     setAppLog(server.log);

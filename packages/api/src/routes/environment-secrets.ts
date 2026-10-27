@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { auditFrom, keyDiff } from '../services/audit.js';
 import { environmentSecretsService } from '../services/environment-secrets.js';
 
 // 2026-06-10 — Global tier of the two-scope secrets model. Replace-all
@@ -36,6 +37,7 @@ export async function environmentSecretsRoutes(app: FastifyInstance) {
                 return reply.status(404).send({ error: 'Secret not found' });
             }
             req.log.info({ tag: 'secret_reveal', scope: 'environment', key }, 'secret revealed');
+            await auditFrom(req, 'secret.reveal', { type: 'secret', id: key }, { scope: 'org', key });
             return reply.send({ key, value });
         },
     );
@@ -69,7 +71,9 @@ export async function environmentSecretsRoutes(app: FastifyInstance) {
                 seen.add(v.key);
                 next.push({ key: v.key, value: v.value });
             }
+            const before = await environmentSecretsService.list();
             await environmentSecretsService.replaceAll(next);
+            await auditFrom(req, 'secret.update', { type: 'secrets', id: 'org' }, { scope: 'org', ...keyDiff(before, next) });
             // Post-write response is also metadata-only — the caller
             // already knows what they just sent; the UI just needs the
             // new updated_at timestamps.

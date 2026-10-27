@@ -310,12 +310,14 @@ export const notificationsService = {
 
     /** Quiet hours: hold the outward send until `flushDeferredExternal`. The
      *  event key is kept so the flush can re-check its toggle. */
-    async holdExternal(id: number, at: Date, eventKey: string | null = null): Promise<void> {
+    async holdExternal(id: number, at: Date, eventKey: string | null = null, failureReason: string | null = null): Promise<void> {
         await db
             .updateTable('notifications')
             .set({
                 external_status: 'pending',
-                failure_reason: null,
+                // Kept when part of the send already failed, so the log says so
+                // while the rest waits out quiet hours.
+                failure_reason: failureReason,
                 sent_external: 0,
                 external_deferred_at: at.toISOString(),
                 external_event_key: eventKey,

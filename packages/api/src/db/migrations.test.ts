@@ -421,6 +421,12 @@ describe('enterprise P0 baseline', () => {
         expect(count.rows[0]?.n).toBe('1');
     });
 
+    it('a user with audit history cannot be deleted (deactivate instead) — a plain FK refusal', async () => {
+        await sql`INSERT INTO users (id, email, display_name, org_role) VALUES ('aud-u', 'aud@x.co', 'A', 'member')`.execute(testDb);
+        await sql`INSERT INTO audit_log (user_id, action) VALUES ('aud-u', 'auth.login')`.execute(testDb);
+        await expect(sql`DELETE FROM users WHERE id = 'aud-u'`.execute(testDb)).rejects.toMatchObject({ code: '23503' });
+    });
+
     it('audit_log rejects UPDATE and DELETE', async () => {
         await sql`INSERT INTO audit_log (action) VALUES ('auth.login')`.execute(testDb);
         await expect(sql`UPDATE audit_log SET action = 'x'`.execute(testDb)).rejects.toThrow(/append-only/);

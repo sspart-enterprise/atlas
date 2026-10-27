@@ -748,6 +748,17 @@ describe('P0 interim: every active user with a channel is a recipient, gated by 
         expect((await notificationsService.get(n.id))!.external_status).toBe('sent');
     });
 
+    it('a failed immediate send is still visible while the rest is held', async () => {
+        await updatePreferences(second, { quiet_hours_enabled: true, quiet_hours_from: '22:00', quiet_hours_to: '08:00', timezone: 'UTC' });
+        mocks.telegramSend.mockRejectedValueOnce(new Error('telegram 502'));
+        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        await sendExternalForNotification(n.id, 'm', undefined, at('2026-10-16T23:30:00Z'));
+        const row = (await notificationsService.get(n.id))!;
+        expect(row.external_status).toBe('pending');
+        expect(row.external_deferred_at).not.toBeNull();
+        expect(row.failure_reason).toContain('telegram 502');
+    });
+
     it('a deactivated user receives nothing', async () => {
         await testDb.updateTable('users').set({ status: 'deactivated' }).where('id', '=', second).execute();
         const n = await notificationsService.create({ event_type: 'e', message: 'm' });

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { auditFrom } from '../services/audit.js';
 import { tasksService } from '../services/tasks.js';
 import { issueFullService } from '../services/issue-full.js';
 import {
@@ -100,14 +101,9 @@ export async function tasksRoutes(app: FastifyInstance) {
             }
         }
         try {
-            return reply.send(
-                await tasksService.transition(
-                    id,
-                    status as IssueStatus,
-                    override,
-                    requested_by_agent_id ?? null,
-                ),
-            );
+            const updated = await tasksService.transition(id, status as IssueStatus, override, requested_by_agent_id ?? null);
+            if (override) await auditFrom(req, 'status.override', { type: 'item', id }, { to: status });
+            return reply.send(updated);
         } catch (err) {
             return reply.status(400).send({ error: (err as Error).message });
         }
