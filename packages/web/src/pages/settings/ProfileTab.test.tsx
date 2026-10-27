@@ -6,7 +6,7 @@ import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { Toast } from '../../components/Toast.js';
 import { ProfileTab } from './ProfileTab.js';
-import { makePreferences, makeProject, makeUser } from '../../test-utils/factories.js';
+import { makePreferences, makeUser } from '../../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
