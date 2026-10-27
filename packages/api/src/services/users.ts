@@ -159,7 +159,12 @@ export async function adminUpdateUser(
             .executeTakeFirstOrThrow();
         return { before: prior, row: next };
     });
-    if (row.status === 'deactivated' && before.status !== 'deactivated') await deleteUserSessions(id);
+    if (row.status === 'deactivated' && before.status !== 'deactivated') {
+        await deleteUserSessions(id);
+        // Spec §3.2: deactivating a user also revokes their runners.
+        const { revokeRunnersOf } = await import('./runners.js');
+        await revokeRunnersOf(id, actor.id);
+    }
     await refreshStreamScopes(id);
     const detail: Record<string, unknown> = {};
     if (before.org_role !== row.org_role) detail['org_role'] = { from: before.org_role, to: row.org_role };

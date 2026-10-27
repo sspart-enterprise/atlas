@@ -5,6 +5,7 @@ import { ApiError } from '../utils/errors.js';
 import { SESSION_COOKIE, readCookie, resolveSession } from './sessions.js';
 import type { UserRow } from './users.js';
 import { verifyRunToken } from './run-token.js';
+import { isRunnerToken, runnerByToken, type RunnerRow } from './runners.js';
 
 /** What a signed run token asserts (spec §3.3 `run` principal). */
 export interface IRunClaims {
@@ -17,7 +18,7 @@ export interface IRunClaims {
 
 // Spec §3.3: one global onRequest hook resolves exactly one principal per
 // request, or answers 401. Reads are no longer open.
-type Principal = { kind: 'user'; user: UserRow } | { kind: 'run'; run: IRunClaims };
+type Principal = { kind: 'user'; user: UserRow } | { kind: 'run'; run: IRunClaims } | { kind: 'runner'; runner: RunnerRow };
 
 declare module 'fastify' {
     interface FastifyRequest {
@@ -34,7 +35,13 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
     'POST /api/auth/login',
     'GET /api/auth/oidc/start',
     'GET /api/auth/oidc/callback',
+    // `atlas-runner configure` (spec §7.2): no account on that machine yet.
+    'POST /api/runners/device-code',
+    'POST /api/runners/device-code/token',
 ]);
+
+/** Public writes a non-browser client makes: no cookie is involved, so no Origin to check. */
+const ORIGINLESS_ROUTES: ReadonlySet<string> = new Set(['POST /api/runners/device-code', 'POST /api/runners/device-code/token']);
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -65,7 +72,12 @@ export function listRoutes(app: FastifyInstance): ReadonlyArray<{ method: string
 async function resolve(req: FastifyRequest): Promise<Principal | null> {
     const auth = req.headers['authorization'];
     if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
-        const claims = await verifyRunToken(auth.slice(7).trim());
+        const token = auth.slice(7).trim();
+        if (isRunnerToken(token)) {
+            const runner = await runnerByToken(token);
+            return runner ? { kind: 'runner', runner } : null;
+        }
+        const claims = await verifyRunToken(token);
         return claims ? { kind: 'run', run: claims } : null;
     }
     const token = readCookie(req.headers['cookie'], SESSION_COOKIE);
@@ -94,7 +106,9 @@ export function registerPrincipalHook(app: FastifyInstance): void {
         // A bearer token is not sent ambiently by a browser, so it needs no
         // CSRF check; cookies and the unauthenticated login/setup writes do.
         const upgrade = String(req.headers['upgrade'] ?? '').toLowerCase() === 'websocket';
-        if ((WRITE_METHODS.has(req.method) || upgrade) && req.principal?.kind !== 'run') {
+        const bearer = req.principal?.kind === 'run' || req.principal?.kind === 'runner';
+        const originless = route !== undefined && ORIGINLESS_ROUTES.has(`${req.method} ${route}`);
+        if ((WRITE_METHODS.has(req.method) || upgrade) && !bearer && !originless) {
             if (req.headers['origin'] !== publicOrigin()) return reply.status(403).send(CROSS_ORIGIN);
         }
     });

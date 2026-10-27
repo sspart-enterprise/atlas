@@ -40,7 +40,8 @@ Domain terms used throughout Atlas. One line each. When in doubt, this file wins
 | **Auto-fetch** | A scheduled `git fetch` per **repo** (ADR 0018). Configured from Project Detail's Repos tab via the AutoFetchScheduleModal; jobs registered per repo id in `services/schedule-registry.ts`. |
 | **Conflict policy / dirty guard / idle guard / agents guard** | Per-schedule rules that decide whether to skip a fire if the worktree is dirty / an agent is running / etc. |
 | **Reclone** | Internal name (route, runner, SSE events) for the Repos tab's **Pull from remote**: stash local changes if dirty, `git fetch --prune`, `git pull --ff-only`. It does not wipe or re-clone. |
-| **Workspace** | The org's root folder for cloned repos and worktrees (`org_settings.workspace_path`, set by an org admin in Settings → Profile). Interim until P3 moves it onto each runner. |
+| **Workspace** | A runner's folder for its clones and worktrees (`atlas-runner configure --workspace`, reported as `runners.workspace_path`). The server keeps its own for server-side clones (`ATLAS_WORKSPACE_PATH`). |
+| **Runner** | `atlas-runner`, the program a user runs on their machine; it executes their Tasks' agent steps, git and Script steps with their own logins (spec §7). Called Runner because Agent means the AI worker definitions. |
 | **ATL-12** (and similar) | Item ids: `<project issue_key_prefix>-<seq>`, one counter per project shared by Tasks and sub-tasks (`services/items.ts::createItem`). Used as-is in headers, tables and URLs (`/tasks/ATL-12`). |
 | **AppShell** | The signed-in layout (behind `AuthGate`): Sidenav (left) + Topbar (top) + Outlet for the routed page. Lives in `App.tsx`. |
 | **In-app feed** | Notifications surfaced inside the app (`/notifications` â†’ In-App tab). Separate stream from external notification deliveries. |

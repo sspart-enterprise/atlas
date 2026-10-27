@@ -62,6 +62,10 @@ const TRUNCATE_TABLES = [
     'audit_log',
     'sessions',
     'project_members',
+    // Enterprise P3 — runner_jobs references workflow/agent runs and terminals.
+    'runner_jobs',
+    'runner_checkouts',
+    'runners',
     // ADR 0014 — listed explicitly for the same reason as cli_sessions.
     'workflow_runs',
     // Migration 041 — Marketplace entries published from workflows.
@@ -231,7 +235,7 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             oidc_issuer=NULL, oidc_client_id=NULL, oidc_client_secret_enc=NULL,
             oidc_allowed_domains='{}', oidc_admin_group=NULL, local_login_enabled=true,
             vapid_public_key=NULL, vapid_private_key_enc=NULL,
-            guardrails_published_at=NULL, workspace_path=''
+            guardrails_published_at=NULL
         WHERE id=1
     `.execute(db);
     // Reference data, not test data — see reseedCliModels above.

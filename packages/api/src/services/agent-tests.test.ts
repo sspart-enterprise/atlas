@@ -584,7 +584,8 @@ describe('agentTestsService.runSuite', () => {
     it('runs a fixture bound to no project in the Tests sandbox project', async () => {
         mockDistinctSpawns();
         const root = mkdtempSync(join(tmpdir(), 'atlas-sandbox-'));
-        await testDb.updateTable('org_settings').set({ workspace_path: root } as never).execute();
+        const savedWs = process.env['ATLAS_WORKSPACE_PATH'];
+        process.env['ATLAS_WORKSPACE_PATH'] = root;
         try {
             await insertProject('p2', 'OTH');
             const elsewhere = (await testDb.selectFrom('project_repos').select('id').where('project_id', '=', 'p2').executeTakeFirstOrThrow()).id;
@@ -611,7 +612,7 @@ describe('agentTestsService.runSuite', () => {
             // collects their checkouts; remove them rather than leak into tmp.
             const open = await testDb.selectFrom('agent_test_runs').select('worktree_path').execute();
             for (const r of open) if (r.worktree_path) rmSync(r.worktree_path, { recursive: true, force: true });
-            await testDb.updateTable('org_settings').set({ workspace_path: '' } as never).execute();
+            process.env['ATLAS_WORKSPACE_PATH'] = savedWs;
             rmSync(root, { recursive: true, force: true });
         }
     });

@@ -24,6 +24,8 @@ const subjects = new WeakMap<FastifyRequest, Promise<ISubject>>();
 
 async function loadSubject(req: FastifyRequest): Promise<ISubject> {
     const p = req.principal;
+    // A runner token opens the gateway and nothing else (spec §3.3).
+    if (p?.kind === 'runner') throw new ApiError('forbidden', 'A runner token only opens the runner gateway', 403);
     if (p?.kind === 'user') return { userId: p.user.id, orgAdmin: p.user.org_role === 'admin', run: null };
     if (p?.kind === 'run') {
         if (!p.run.user_id) return { userId: null, orgAdmin: false, run: p.run };
@@ -148,6 +150,9 @@ async function applyProjectRule(req: FastifyRequest, rule: IProjectRule): Promis
 }
 
 async function applyRule(req: FastifyRequest, rule: RouteRule): Promise<void> {
+    if ((rule === 'runner') !== (req.principal?.kind === 'runner')) {
+        throw new ApiError('forbidden', rule === 'runner' ? 'A runner token is required' : 'A runner token only opens the runner gateway', 403);
+    }
     if (typeof rule === 'string') {
         if (rule === 'org_admin') await requireOrgAdminSubject(req);
         else if (rule === 'user' && req.principal?.kind !== 'user') {
@@ -174,7 +179,7 @@ export function registerAuthz(app: FastifyInstance): void {
         const store = context.getStore();
         if (store) {
             const p = req.principal;
-            store.userId = p.kind === 'user' ? p.user.id : p.run.user_id;
+            store.userId = p.kind === 'user' ? p.user.id : p.kind === 'runner' ? p.runner.user_id : p.run.user_id;
         }
         const rule = ruleFor(req.method === 'HEAD' ? 'GET' : req.method, route);
         // Fail closed: a route nobody classified is nobody's.

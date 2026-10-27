@@ -23,7 +23,7 @@ await runSeed();
 
 await db
     .updateTable('org_settings')
-    .set({ org_name: 'Acme', workspace_path: WORKSPACE })
+    .set({ org_name: 'Acme' })
     .where('id', '=', 1)
     .execute();
 

@@ -51,6 +51,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@atlas/runner": "workspace:*",
     "@types/pg": "^8.11.10",
     "@types/web-push": "^3.6.4",
     "@vitest/coverage-v8": "^4.1.11",

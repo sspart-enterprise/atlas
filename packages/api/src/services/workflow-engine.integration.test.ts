@@ -898,15 +898,19 @@ describe('workflow engine — script steps', () => {
     });
 
     it('keeps a copy of each attempt under the workspace folder, and points the run at it', async () => {
-        await testDb.updateTable('org_settings').set({ workspace_path: '/tmp/atlas-ws-test' }).where('id', '=', 1).execute();
-        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass', log: 'green' } as never);
-        const runId = await startWorkflowRun('wf-script', 'ATL-2');
-        await finishStep('completed', 'done');
+        const saved = process.env['ATLAS_WORKSPACE_PATH'];
+        process.env['ATLAS_WORKSPACE_PATH'] = '/tmp/atlas-ws-test';
+        try {
+            gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass', log: 'green' } as never);
+            const runId = await startWorkflowRun('wf-script', 'ATL-2');
+            await finishStep('completed', 'done');
 
-        const roots = scriptLog.writeScriptStepLog.mock.calls.map((c) => String(c[0]));
-        expect(roots.some((r) => r.startsWith('/tmp/atlas-ws-test/check-logs/' + runId + '/'))).toBe(true);
-        expect((await buildRows(runId))[0]).toMatchObject({ verdict: 'pass' });
-        await testDb.updateTable('org_settings').set({ workspace_path: '' }).where('id', '=', 1).execute();
+            const roots = scriptLog.writeScriptStepLog.mock.calls.map((c) => String(c[0]));
+            expect(roots.some((r) => r.startsWith(join('/tmp/atlas-ws-test', 'check-logs', runId)))).toBe(true);
+            expect((await buildRows(runId))[0]).toMatchObject({ verdict: 'pass' });
+        } finally {
+            process.env['ATLAS_WORKSPACE_PATH'] = saved;
+        }
     });
 
     it('routes a red command down the fail edge to the fixer', async () => {
@@ -1102,10 +1106,11 @@ describe('workflow engine — Sub-tasks steps', () => {
         const child = await childOf('ATL-11');
 
         await commentsService.create({ author: 'owner', issue_type: 'task', issue_id: 'ATL-2', body: 'Postgres.' });
-        await vi.waitFor(async () => expect(await runOf(child.id)).toMatchObject({ status: 'running' }));
+        // The reply resumes in the background: the child flips to running a few awaits before its step spawns.
+        await vi.waitFor(() => expect(spawned.map((st) => st.nodeId)).toEqual(['planner', 'coder', 'coder']));
+        expect(await runOf(child.id)).toMatchObject({ status: 'running' });
         expect(await runOf(runId)).toMatchObject({ status: 'running', current_node_id: 'build' });
         expect(await itemOf('ATL-11')).toMatchObject({ status: 'in_progress' });
-        expect(spawned.map((st) => st.nodeId)).toEqual(['planner', 'coder', 'coder']);
     });
 
     it('stopping a sub-task step stops the whole Task run and opens no PR', async () => {

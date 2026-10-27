@@ -132,8 +132,9 @@ The API has exactly one auth gate: `registerPrincipalHook` (`services/principal.
 |---|---|---|
 | `user` | `atlas_session` cookie → `services/sessions.ts::resolveSession` | the browser |
 | `run` | `Authorization: Bearer atr_…` → `services/run-token.ts::verifyRunToken` | agent MCP calls and `.atlas/scripts` validators (Task-scoped, expires when the run ends) |
+| `runner` | `Authorization: Bearer atrn_…` → `services/runners.ts::runnerByToken` (sha256 lookup, not revoked, user active) | the runner gateway WebSocket `/api/runners/connect` only; authz refuses a runner token on every other route |
 
-- **No principal → 401** `{ error: 'Sign in required', kind: 'unauthorized' }`, on GETs too — including SSE `/api/events`, the terminal WebSocket, `/api/docs`, and unknown `/api/*` paths (no route oracle). The only exceptions are `PUBLIC_ROUTES`: `GET /api/health`, `GET /api/setup/status`, `POST /api/setup`, `GET /api/auth/config`, `POST /api/auth/login`, `GET /api/auth/oidc/start`, `GET /api/auth/oidc/callback`. Non-`/api` paths (the static web bundle) are public. The API test is made on the route the router matched (`req.routeOptions.url`), or the percent-decoded path when nothing matched — never the raw URL, because find-my-way decodes `/%61pi/tasks` to `/api/tasks` (the 2026-10-27 review found that bypass; `auth-matrix.test.ts` pins encoded paths).
+- **No principal → 401** `{ error: 'Sign in required', kind: 'unauthorized' }`, on GETs too — including SSE `/api/events`, the terminal WebSocket, `/api/docs`, and unknown `/api/*` paths (no route oracle). The only exceptions are `PUBLIC_ROUTES`: `GET /api/health`, `GET /api/setup/status`, `POST /api/setup`, `GET /api/auth/config`, `POST /api/auth/login`, `GET /api/auth/oidc/start`, `GET /api/auth/oidc/callback`, `POST /api/runners/device-code`, `POST /api/runners/device-code/token` (the two device-code routes also skip the Origin check: `atlas-runner configure` has no browser origin). Non-`/api` paths (the static web bundle) are public. The API test is made on the route the router matched (`req.routeOptions.url`), or the percent-decoded path when nothing matched — never the raw URL, because find-my-way decodes `/%61pi/tasks` to `/api/tasks` (the 2026-10-27 review found that bypass; `auth-matrix.test.ts` pins encoded paths).
 - **CSRF**: cookie principals and the public writes need `Origin === new URL(ATLAS_PUBLIC_URL).origin` on `POST/PUT/PATCH/DELETE` and on WebSocket upgrades, else **403** `{ error: 'Cross-origin request rejected', kind: 'forbidden' }`. Bearer (run) principals skip it: a browser never sends one ambiently. Together with `SameSite=Lax` cookies this is the whole CSRF story; `@fastify/cors` allows only that one origin.
 - **Terminal WebSocket** additionally requires session ownership (`cli_sessions.user_id`), checked in the route's `preValidation`, so a refusal is a plain 403/404 before the upgrade.
 - Helpers: `requireUser(req)`, `requireOrgAdmin(req)` (403 `forbidden`), `principalAgentId(req)` (the run token's agent; replaces the self-declared `x-atlas-agent-id` of the deleted `services/request-actor.ts`), `actingUserId(req)` (user, or the run's user, else the run's Task owner, else the oldest active org admin).
@@ -267,6 +268,36 @@ stop   → POST /api/workflow-runs/:id/stop, or stop / delete of a step run (a c
 Off-switches: set the workflow `inactive` (dispatch skips it), take the Task off the workflow (`PUT /api/items/:id/workflow {workflow_id:null}`), or stop the run.
 
 ---
+
+## Runners (Atlas Enterprise P3, spec §7)
+
+Execution of a workflow run happens on **`atlas-runner`** (`packages/runner`) on the Task owner's machine, with their own git, `gh` and AI-CLI logins. The server keeps the graph, prompt staging, secrets, parsers, notifications and the DB.
+
+```
+atlas-runner configure ──POST /api/runners/device-code──▶ code KQ7M-2XPD (memory, 10 min)
+user opens /runners/connect?code=… ──POST /api/runners/approve──▶ runners row (token sha256)
+atlas-runner run ──WS /api/runners/connect (Bearer atrn_…)──▶ hello → welcome, heartbeat 15 s
+
+dispatch (ATLAS_EXECUTION=runner, default)
+   pickRunner(Task owner, workflow) → online · not revoked · live runs < max_parallel_jobs · CLIs (+gh)
+   none → Task stays queued, next Task tried · manual start → 409 "No runner online for …"
+   startWorkflowRun(runnerId) → workflow_runs.runner_id (pinned for life; sub-task runs inherit)
+   prepare + first step continue in the background (the start request returns at once)
+
+engine step                       runner job (runner-rpc.callRunner → runner_jobs row)
+   prepareWorktree                checkout.prepare (lazy clone into <workspace>/repos/<repo>, worktree,
+                                  rebase onto origin/<default>) → runner_checkouts upsert
+   agent node (spawnAgentRun)     agent.run (bundle of staged .atlas/ files, setup scripts with
+                                  secrets substituted, redaction list, run token) → job.event lines
+                                  → agent_output SSE; result → completeRun / errorRun (parsed here)
+   Script step                    command.run → GateResult + .atlas/checks log on the runner
+   End / stop delivery            git.op commitPending · hasChanges · push · openPr (gh) · cleanup
+```
+
+- **Run token + local proxy.** The runner hosts `127.0.0.1:<proxy_port>` (default 4500): `/mcp` (the Atlas MCP, `@atlas/mcp` http handler) and `/api/*`, forwarded to the server. It accepts only the run tokens of jobs currently running on it; the server's `verifyRunToken` also dies with the `agent_runs` row.
+- **Lease.** `runner-rpc.ts`: socket closed or no heartbeat for 60 s → offline; its jobs wait 5 min. Reconnect within that → reattach (live jobs continue, buffered results are resent from `~/.atlas-runner/<name>/results/` and acked, unseen jobs re-sent; `job.start` is idempotent). After it → job `lost`, the step errors with `[runner-lost]`, the engine parks `runner_offline`. Resuming a run whose runner is offline is refused (409) / re-parked with "Waiting for runner <name>".
+- **Local mode.** `ATLAS_EXECUTION=local` (vitest, e2e, single-machine dev) dispatches without runners and executes in-process exactly as before P3; a run with no `runner_id` always does.
+- **Single replica** (spec §1 default 6): sockets and pending jobs are in memory; a server restart drops in-flight jobs and `reconcileWorkflowRuns` parks their runs.
 
 ## Workflow graph layout (Tidy up)
 
@@ -519,7 +550,7 @@ reset-rounds banner and A05 Freedom-run pill on the Runs tab.
 ## Storage layout
 
 - **Database**: Postgres 16 (`DATABASE_URL`). One install = one org = one database (no `org_id`). Schema: the single `001_baseline` migration (see `api-surface.md`).
-- **Repos**: cloned under `org_settings.workspace_path` until P3 moves checkouts onto each user's runner.
+- **Repos**: a runner-pinned run's clones and worktrees live in that runner's workspace folder (`runner_checkouts`); server-side clones (project repo setup, terminals, agent tests — P4 scope — and `ATLAS_EXECUTION=local` runs) go under `ATLAS_WORKSPACE_PATH` (default `~/.atlas/workspace`).
 - **Secrets at rest** (OIDC client secret, VAPID private key, users' notification tokens, git credentials, env secrets): AES-256-GCM under **`ATLAS_MASTER_KEY`**, a deployment secret (env var / k8s secret, base64 of 32 bytes) — `services/crypto.ts`. The API refuses to boot without a valid key (`assertMasterKey` in `main.ts`). `deriveSubkey(label)` (HKDF-SHA256) gives purpose-bound keys from it: `run-token` (agent run tokens), `oidc-flow` (the signed PKCE/state cookie). The old machine-id-derived `workspace.key` is gone, so a server image moves between hosts without orphaning its data.
 - **`.env`**: the Environment tab writes `ATLAS_LOG_LEVEL` / `ATLAS_FEEDBACK_URL` to the root env file (`services/env-file.ts`); deployment config (`DATABASE_URL`, `ATLAS_MASTER_KEY`, `ATLAS_PUBLIC_URL`, `ATLAS_BIND_HOST`) is never writable from the UI.
 

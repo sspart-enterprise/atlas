@@ -3,7 +3,7 @@ import { rm, access } from 'node:fs/promises';
 import { resolve as resolvePath, sep } from 'node:path';
 import { projectsService } from './projects.js';
 import { projectReposService } from './project-repos.js';
-import { getOrgSettings } from './org-settings.js';
+import { serverWorkspacePath } from '../config.js';
 import { broadcastSSE } from '../routes/events.js';
 import { projectScope } from './sse-streams.js';
 import { notificationsService } from './notifications.js';
@@ -53,14 +53,11 @@ export function startDelete(input: StartDeleteInput): string {
 
         if (input.mode === 'purge') {
             // Refuse to `rm -rf` any path that isn't strictly inside the
-            // Owner's configured workspace_path. Without this guard, a
+            // server workspace (ATLAS_WORKSPACE_PATH). Without this guard, a
             // caller who has already flipped `projects.git_path` to `C:\`,
             // `/`, or any other sensitive tree can turn a purge into an
             // arbitrary-directory wipe (confirm_name only catches typos).
-            const settings = await getOrgSettings();
-            const workspaceRoot = settings.workspace_path
-                ? resolvePath(settings.workspace_path)
-                : '';
+            const workspaceRoot = resolvePath(serverWorkspacePath());
             const insideWorkspace = (target: string): boolean => {
                 const resolvedTarget = resolvePath(target);
                 return (

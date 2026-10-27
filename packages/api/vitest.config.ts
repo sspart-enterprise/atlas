@@ -29,6 +29,10 @@ export default defineConfig({
             // developer's ~/.config/Atlas — Reset Workspace's test deletes
             // <dataDir>/jira-attachments for real.
             ATLAS_DATA_DIR: join(tmpdir(), 'atlas-api-test-data'),
+            // Spec §7.5: tests execute in-process unless they start a runner
+            // themselves (runner-integration.test.ts switches to `runner`).
+            ATLAS_EXECUTION: 'local',
+            ATLAS_WORKSPACE_PATH: join(tmpdir(), 'atlas-api-test-workspace'),
         },
         globalSetup: ['./tests/_global-setup.ts'],
         // Run test files serially so they share one PG connection pool

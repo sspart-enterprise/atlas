@@ -60,6 +60,38 @@ export function redactSecretValues(text: string, secrets: ReadonlyMap<string, st
     return out;
 }
 
+/**
+ * A repo's setup script for one OS with secrets substituted, the secrets it
+ * may print (for masking), or why it cannot run. `script: null` = nothing to
+ * run. Shared by the in-process runner below and the `agent.run` payload a
+ * runner receives (spec §7.4), which picks the blob for the runner's OS.
+ */
+export async function setupScriptFor(
+    projectId: string,
+    repoId: string,
+    windows: boolean,
+): Promise<
+    | { ok: true; script: string | null; secrets: ReadonlyMap<string, string> }
+    | { ok: false; kind: 'unknown_secret' | 'spawn_failed'; output: string }
+> {
+    const project = await db.selectFrom('projects').select(['id']).where('id', '=', projectId).executeTakeFirst();
+    if (!project) return { ok: false, kind: 'spawn_failed', output: 'project not found' };
+    const repo = await db.selectFrom('project_repos').selectAll().where('id', '=', repoId).executeTakeFirst();
+    if (!repo) return { ok: false, kind: 'spawn_failed', output: 'repo not found' };
+    const blob = windows ? repo.setup_ps1_body : repo.setup_sh_body;
+    if (!blob || blob.trim() === '') return { ok: true, script: null, secrets: new Map() };
+    const merged = mergeSecrets(
+        await environmentSecretsService.decryptAll(),
+        new Map((await projectEnvFileService.dbList(projectId)).map((v) => [v.key, v.value])),
+    );
+    try {
+        return { ok: true, script: substitute(blob, merged), secrets: merged };
+    } catch (err) {
+        if (err instanceof UnknownSecretError) return { ok: false, kind: 'unknown_secret', output: err.message };
+        throw err;
+    }
+}
+
 export async function runProjectSetup(opts: {
     projectId: string;
     worktreePath: string;
@@ -67,44 +99,11 @@ export async function runProjectSetup(opts: {
     /** ADR 0018 — setup scripts belong to a repo; every caller names one. */
     repoId: string;
 }): Promise<SetupResult> {
-    const project = await db
-        .selectFrom('projects')
-        .select(['id'])
-        .where('id', '=', opts.projectId)
-        .executeTakeFirst();
-    if (!project) {
-        return { ok: false, kind: 'spawn_failed', output: 'project not found' };
-    }
-    const repo = await db
-        .selectFrom('project_repos')
-        .selectAll()
-        .where('id', '=', opts.repoId)
-        .executeTakeFirst();
-    if (!repo) {
-        return { ok: false, kind: 'spawn_failed', output: 'repo not found' };
-    }
-
     const isWindows = process.platform === 'win32';
-    const blob = isWindows ? repo.setup_ps1_body : repo.setup_sh_body;
-
-    if (!blob || blob.trim() === '') {
-        return { ok: true };
-    }
-
-    const envSecrets = await environmentSecretsService.decryptAll();
-    const projectVars = await projectEnvFileService.dbList(opts.projectId);
-    const projectSecrets = new Map(projectVars.map((v) => [v.key, v.value]));
-    const merged = mergeSecrets(envSecrets, projectSecrets);
-
-    let body: string;
-    try {
-        body = substitute(blob, merged);
-    } catch (err) {
-        if (err instanceof UnknownSecretError) {
-            return { ok: false, kind: 'unknown_secret', output: err.message };
-        }
-        throw err;
-    }
+    const resolved = await setupScriptFor(opts.projectId, opts.repoId, isWindows);
+    if (!resolved.ok) return { ok: false, kind: resolved.kind, output: resolved.output };
+    if (resolved.script === null) return { ok: true };
+    const { script: body, secrets: merged } = resolved;
 
     const ext = isWindows ? 'ps1' : 'sh';
     const tmpPath = join(tmpdir(), `atlas-setup-${opts.runId}.${ext}`);

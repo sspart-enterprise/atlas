@@ -8,6 +8,10 @@ import type {
     WorkflowRunStatus,
     WorkflowTrigger,
     WorkflowParkKind,
+    IRunnerCapabilities,
+    RunnerJobStatus,
+    RunnerJobType,
+    RunnerStatus,
 } from '@atlas/shared';
 
 // Helper aliases
@@ -89,8 +93,6 @@ export interface OrgSettingsTable {
     vapid_public_key: StrN;
     vapid_private_key_enc: StrN;
     guardrails_published_at: TSn;
-    // Interim until P3 moves the workspace onto each runner.
-    workspace_path: Str;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
@@ -696,6 +698,8 @@ export interface AgentRunsTable {
     // unreadable; consumers must render that as "—", never as zero.
     trace_summary: ColumnType<RunTraceSummaryJson | null, string | null | undefined, string | null | undefined>;
     triggered_by_user_id: StrN;
+    /** Migration 003 (P3) — the runner that executed the step. */
+    runner_id: StrN;
 }
 
 export interface CommentsTable {
@@ -882,6 +886,8 @@ export interface WorkflowRunsTable {
     updated_at: UpdatedAt;
     finished_at: TSn;
     started_by_user_id: StrN;
+    /** Migration 003 (P3) — the runner the run is pinned to; null = executed in-process. */
+    runner_id: StrN;
 }
 
 // Migration 024 — every park and resume of a workflow run. `park_reason` holds
@@ -1061,6 +1067,50 @@ export interface DB {
     agent_templates: AgentTemplatesTable;
     cli_sessions: CliSessionsTable;
     cli_session_subagents: CliSessionSubagentsTable;
+    runners: RunnersTable;
+    runner_checkouts: RunnerCheckoutsTable;
+    runner_jobs: RunnerJobsTable;
+}
+
+// Migration 003 (Enterprise P3, spec §6.1) — runners and what they run.
+export interface RunnersTable {
+    id: string;
+    user_id: string;
+    name: string;
+    hostname: StrN;
+    os: StrN;
+    version: StrN;
+    capabilities: ColumnType<IRunnerCapabilities | null, string | null | undefined, string | null>;
+    workspace_path: StrN;
+    token_hash: string;
+    max_parallel_jobs: Int;
+    status: ColumnType<RunnerStatus, RunnerStatus | undefined, RunnerStatus>;
+    last_seen_at: TSn;
+    revoked_at: TSn;
+    created_at: CreatedAt;
+}
+
+export interface RunnerCheckoutsTable {
+    runner_id: string;
+    repo_id: string;
+    path: string;
+    clone_status: ColumnType<'cloning' | 'ready' | 'failed', 'cloning' | 'ready' | 'failed' | undefined, 'cloning' | 'ready' | 'failed'>;
+    last_fetch_at: TSn;
+}
+
+export interface RunnerJobsTable {
+    id: string;
+    runner_id: string;
+    type: RunnerJobType;
+    status: ColumnType<RunnerJobStatus, RunnerJobStatus | undefined, RunnerJobStatus>;
+    payload_redacted: ColumnType<Record<string, unknown>, string | undefined, string>;
+    result: ColumnType<unknown, string | null | undefined, string | null>;
+    workflow_run_id: StrN;
+    agent_run_id: StrN;
+    cli_session_id: StrN;
+    created_at: CreatedAt;
+    started_at: TSn;
+    finished_at: TSn;
 }
 
 // 2026-06-22 — Terminal v1. PTY-backed Claude Code sessions hosted in

@@ -1,4 +1,6 @@
 import './load-env.js';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 
 type LogLevel = 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
 type NodeEnv = 'development' | 'test' | 'production';
@@ -37,6 +39,15 @@ export function loadConfig(): AppConfig {
 /** The API's own listen port. Prefer API_PORT so dev/prod/E2E never fight over a shared PORT var. */
 export function apiPort(): number {
     return Number(process.env['API_PORT'] ?? process.env['PORT']) || 4001;
+}
+
+/**
+ * The server's own folder for the clones it still makes itself (project repo
+ * setup, terminals and agent tests until P4, and `ATLAS_EXECUTION=local` runs).
+ * A runner's checkouts live in that runner's workspace (spec §7.2).
+ */
+export function serverWorkspacePath(): string {
+    return process.env['ATLAS_WORKSPACE_PATH']?.trim() || join(homedir(), '.atlas', 'workspace');
 }
 
 /** The server version reported by /api/health, the OpenAPI doc and licence check-in. */

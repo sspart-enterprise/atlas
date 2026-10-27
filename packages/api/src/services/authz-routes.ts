@@ -13,6 +13,7 @@ import type { ISubject } from './authz.js';
 //   org_read  — any principal; org library or org-wide reference data
 //   user      — a signed-in person only (not a run token)
 //   org_admin — org admins only
+//   runner    — a runner token only (the gateway); a runner token is refused everywhere else
 //   handler   — the handler checks the project role itself (its target is in a multipart body)
 //   { project, min } — the role `min` on the project the resolver finds (no role → 404)
 
@@ -30,6 +31,7 @@ export interface IProjectRule {
 
 export type RouteRule =
     | 'public'
+    | 'runner'
     | 'personal'
     | 'list'
     | 'org_read'
@@ -212,6 +214,16 @@ const ownCliSession = async (req: FastifyRequest, subject: ISubject) => {
     if (subject.run || row.user_id !== subject.userId) throw new ApiError('not_found', 'Not found', 404);
 };
 
+/** Runners are personal (spec §7.2): their user revokes them, and so may an org admin. */
+const ownRunner = async (req: FastifyRequest, subject: ISubject) => {
+    const id = params(req)['id'];
+    if (!id) return;
+    const row = await db.selectFrom('runners').select('user_id').where('id', '=', id).executeTakeFirst();
+    if (!row) throw new ApiError('not_found', 'Runner not found', 404);
+    if (subject.run) throw new ApiError('forbidden', 'A signed-in user is required', 403);
+    if (row.user_id !== subject.userId && !subject.orgAdmin) throw new ApiError('not_found', 'Runner not found', 404);
+};
+
 /** An agent may write its own memory from its run; otherwise memory is org library. */
 const agentMemoryWrite = async (req: FastifyRequest, subject: ISubject) => {
     if (subject.orgAdmin && !subject.run) return;
@@ -312,6 +324,13 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/cli/sessions': 'user',
     'POST /api/cli/sessions': member(bodyProject('project_id')),
     'POST /api/cli/sessions/standalone': 'user',
+    // Runners (Enterprise P3, spec §7).
+    'GET /api/runners/connect': 'runner',
+    'GET /api/runners/connect-requests/:code': 'user',
+    'POST /api/runners/approve': 'user',
+    'GET /api/runners': 'personal',
+    'GET /api/admin/runners': 'org_admin',
+    'DELETE /api/runners/:id': { custom: ownRunner },
     'GET /api/cli/sessions/:id': { custom: ownCliSession },
     'POST /api/cli/sessions/:id/pause': { custom: ownCliSession },
     'POST /api/cli/sessions/:id/resume': { custom: ownCliSession },

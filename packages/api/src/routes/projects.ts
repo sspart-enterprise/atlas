@@ -12,7 +12,7 @@ import { projectReposService } from '../services/project-repos.js';
 import { projectHealth } from '../services/agent-scorecard.js';
 import { GenerateAiScaffoldSchema, IssueKeyPrefixSchema } from '@atlas/shared';
 import type { IProjectRepo } from '@atlas/shared';
-import { getOrgSettings } from '../services/org-settings.js';
+import { serverWorkspacePath } from '../config.js';
 import { startClone, injectToken } from '../services/clone-runner.js';
 import { startDelete } from '../services/delete-runner.js';
 import { startReclone } from '../services/reclone-runner.js';
@@ -341,10 +341,6 @@ export async function projectsRoutes(app: FastifyInstance) {
             await credentialsService.markUsed(body.credential_id);
             return reply.status(201).send(repo);
         }
-        const settings = await getOrgSettings();
-        if (!settings.workspace_path) {
-            return reply.status(400).send({ error: 'Workspace path is not set. An org admin sets it in Settings → Profile.' });
-        }
         const project = await projectsService.get(id);
         /* v8 ignore next -- assertNameFree already 404s a missing project */
         if (!project) return reply.status(404).send({ error: 'Project not found' });
@@ -352,7 +348,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         // repo name already carries it. Both parts are slugs, so the folder
         // can't escape the workspace.
         const destination = join(
-            settings.workspace_path,
+            serverWorkspacePath(),
             projectReposService.repoFolderName(project.name, body.name),
         );
         const cloneId = await startClone(

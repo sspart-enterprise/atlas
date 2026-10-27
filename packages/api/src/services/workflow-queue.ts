@@ -5,9 +5,22 @@ import { scopeProjects, scopeProjectsOrNull } from './authz.js';
 import type { IWorkflowQueue, IWorkflowRunSummary } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { rowToTask } from './items.js';
+import { executionMode } from './runner-exec.js';
+import { onlineRunnerIds } from './runner-rpc.js';
 import { asRunSummary, workflowsService } from './workflows.js';
 
 const LIVE = ['running', 'waiting_for_owner'] as const;
+
+/** Spec §7.5: owners of queued Tasks with no runner online — the Queue says their Tasks wait. */
+async function ownersWithoutRunner(queued: Array<{ owner_user_id?: string | null }>): Promise<string[]> {
+    if (executionMode() !== 'runner') return [];
+    const owners = [...new Set(queued.map((t) => t.owner_user_id).filter((id): id is string => Boolean(id)))];
+    if (owners.length === 0) return [];
+    const online = new Set(onlineRunnerIds());
+    const rows = await db.selectFrom('runners').select(['id', 'user_id']).where('user_id', 'in', owners).where('revoked_at', 'is', null).execute();
+    const covered = new Set(rows.filter((r) => online.has(r.id)).map((r) => r.user_id));
+    return owners.filter((id) => !covered.has(id));
+}
 
 /** The dashboard's slice of the queue: live runs in full, waiting Tasks only counted. */
 export interface IDashboardPipelines {
@@ -90,6 +103,7 @@ export const workflowQueueService = {
                 (e) => e.workflow.input_kind === 'item' || e.running.length + e.waiting.length > 0
             ),
             unassigned: tasks.filter((t) => t.workflow_id === null),
+            owners_without_runner: await ownersWithoutRunner(tasks.filter((t) => t.status === 'ready' && t.workflow_id !== null)),
         };
     },
 

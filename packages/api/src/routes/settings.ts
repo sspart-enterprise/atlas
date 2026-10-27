@@ -160,11 +160,6 @@ export async function settingsRoutes(app: FastifyInstance) {
             // devices) is not the wipe the Owner confirmed.
             await trx.deleteFrom('environment_secrets').execute();
             await trx.deleteFrom('push_subscriptions').execute();
-            await trx
-                .updateTable('org_settings')
-                .set({ workspace_path: '', updated_at: new Date().toISOString() })
-                .where('id', '=', 1)
-                .execute();
         });
         await rm(jiraAttachmentsDir(), { recursive: true, force: true });
         return reply.status(200).send({ ok: true });

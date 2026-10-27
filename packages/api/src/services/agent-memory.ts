@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { spawn as nodeSpawn } from 'child_process';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
+import { serverWorkspacePath } from '../config.js';
 import { broadcastSSE } from '../routes/events.js';
 import { commentsService } from './comments.js';
 import { resolveSpawn } from './cli-model-naming.js';
@@ -269,12 +270,7 @@ function spawnClaudeForMemory(agent: IAgent, prompt: string, cwd: string): Promi
 
 /* v8 ignore start */
 async function realCliBody(agent: IAgent, recent: IAgentRun[]): Promise<string> {
-    const settingsRow = await db
-        .selectFrom('org_settings')
-        .select(['workspace_path'])
-        .where('id', '=', 1)
-        .executeTakeFirst();
-    const cwd = (settingsRow?.workspace_path as string | null) || process.cwd();
+    const cwd = serverWorkspacePath();
 
     const prompt = buildMemoryPrompt(agent, recent);
     return spawnClaudeForMemory(agent, prompt, cwd);

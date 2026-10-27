@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { serverWorkspacePath } from '../config.js';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -103,10 +103,6 @@ async function freePrefix(): Promise<string> {
     throw new Error('No free issue prefix for the agent test project (tried TST, TSX, TSY, TSZ, TXT)');
 }
 
-async function workspaceRoot(): Promise<string> {
-    const row = await db.selectFrom('org_settings').select(['workspace_path']).executeTakeFirst();
-    return (row?.workspace_path as string | null) || join(homedir(), '.atlas', 'workspace');
-}
 
 async function create(): Promise<string> {
     const existing = await db
@@ -130,7 +126,7 @@ async function create(): Promise<string> {
     // A project the Owner stripped of its repo gets the sample back: a Task
     // needs at least one repo to be created at all.
     if ((await projectReposService.list(projectId)).length === 0) {
-        const path = await ensureSampleRepo(await workspaceRoot());
+        const path = await ensureSampleRepo(serverWorkspacePath());
         await projectReposService.insert({
             project_id: projectId,
             name: SAMPLE_REPO_NAME,

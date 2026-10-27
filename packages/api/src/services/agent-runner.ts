@@ -50,7 +50,7 @@ import { ollamaEnv } from './ollama-env.js';
 import { gitInvokeEnv } from './git-env.js';
 import { mintRunToken, RUN_TOKEN_TTL_MS } from './run-token.js';
 import { ATLAS_MCP_URL } from '../plugins/mcp-host.js';
-import { apiPort } from '../config.js';
+import { apiPort, serverWorkspacePath } from '../config.js';
 import { buildGitAuth, buildMultiRepoGitAuth, cleanupGitConfig } from './git-credentials.js';
 import { agentIdToSlug } from './commands-assembler.js';
 import { assemblePreamble } from './preamble-assembler.js';
@@ -361,7 +361,11 @@ export async function cancelRun(
     runId: string,
 ): Promise<{ cancelled: boolean; pidKilled: number | null }> {
     const child = runChildren.get(runId);
-    if (!child) return { cancelled: false, pidKilled: null };
+    if (!child) {
+        // A runner-executed step (spec §7.4): stop its job on the runner.
+        const { cancelAgentRunJob } = await import('./runner-rpc.js');
+        return { cancelled: cancelAgentRunJob(runId), pidKilled: null };
+    }
     const pid = child.pid ?? null;
     await killProcessTree(pid);
     // The `exit` handler clears the registry entry — leave it alone here
@@ -628,7 +632,7 @@ export async function completeRun(
     }
 }
 
-async function errorRun(
+export async function errorRun(
     runId: string,
     agentId: string,
     issueType: IssueType | null,
@@ -790,12 +794,7 @@ async function runCommitVerifier(
             return;
         }
     }
-    const settings = await db
-        .selectFrom('org_settings')
-        .select(['workspace_path'])
-        .where('id', '=', 1)
-        .executeTakeFirst();
-    const workspacePath = (settings?.workspace_path as string | null) || process.cwd();
+    const workspacePath = serverWorkspacePath();
     // ADR 0018 — with no worktree recorded, fall back to the Task's first
     // repo's folder; a project has none of its own.
     const itemRow = await db
@@ -1598,6 +1597,8 @@ export interface SpawnAgentRunOptions {
     } | null;
     /** Who started an ad-hoc run; workflow steps inherit the run's `started_by_user_id`. */
     triggeredByUserId?: string | null;
+    /** Spec §7.4: the workflow run's pinned runner executes the step (`agent.run`), not this process. */
+    runnerId?: string | null;
 }
 
 export async function spawnAgentRun(
@@ -1625,6 +1626,30 @@ export async function spawnAgentRun(
               )?.started_by_user_id ?? null)
             : null);
     if (!agent) throw new Error(`Agent ${agentId} not found`);
+
+    if (opts.runnerId && workflowRun) {
+        let runnerProjectId: string | null = projectId;
+        if (!runnerProjectId && issueId) {
+            runnerProjectId = (await db.selectFrom('items').select('project_id').where('id', '=', issueId).executeTakeFirst())?.project_id ?? null;
+        }
+        const { spawnAgentRunOnRunner } = await import('./agent-runner-remote.js');
+        return spawnAgentRunOnRunner({
+            agent,
+            runnerId: opts.runnerId,
+            issueType,
+            issueId,
+            projectId,
+            effectiveProjectId: runnerProjectId,
+            triggeredByUserId,
+            workflowRun: {
+                id: workflowRun.id,
+                nodeId: workflowRun.nodeId,
+                branch: workflowRun.branch,
+                skipSetup: workflowRun.skipSetup,
+                ...(workflowRun.retryOf ? { retryOf: workflowRun.retryOf } : {}),
+            },
+        });
+    }
 
     const runId = existingRunId ?? randomUUID();
 

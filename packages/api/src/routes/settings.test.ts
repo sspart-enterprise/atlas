@@ -57,7 +57,6 @@ describe('org settings: GET / PATCH /api/settings', () => {
                 'org_name',
                 'public_url',
                 'scheduling_timezone',
-                'workspace_path',
             ].sort(),
         );
         expect(body.oidc_client_secret_set).toBe(true);
@@ -262,9 +261,8 @@ describe('POST /api/settings/reset (destructive, org admins only)', () => {
         expect(await testDb.selectFrom('projects').select('id').execute()).toHaveLength(1);
     });
 
-    it("wipes the org's work and the workspace path, but keeps users, sessions and the audit log", async () => {
+    it("wipes the org's work, but keeps users, sessions and the audit log", async () => {
         await insertProject('reset-proj', 'RST', { name: 'Reset Project' });
-        await testDb.updateTable('org_settings').set({ workspace_path: '/ws' }).execute();
         await testDb
             .insertInto('environment_secrets')
             .values({ id: 'es-1', key: 'API_KEY', value_encrypted: 'x', updated_at: new Date().toISOString() } as never)
@@ -277,7 +275,6 @@ describe('POST /api/settings/reset (destructive, org admins only)', () => {
 
         expect(await testDb.selectFrom('projects').select('id').execute()).toHaveLength(0);
         expect(await testDb.selectFrom('environment_secrets').selectAll().execute()).toHaveLength(0);
-        expect((await testDb.selectFrom('org_settings').select('workspace_path').executeTakeFirstOrThrow()).workspace_path).toBe('');
         expect(await testDb.selectFrom('users').select('id').where('id', '=', TEST_USER_ID.admin).execute()).toHaveLength(1);
         expect(await testDb.selectFrom('audit_log').select('id').execute()).toHaveLength(1);
     });

@@ -31,7 +31,6 @@ try {
 } catch (err) {
     if (!(err instanceof MarketplaceSlugTakenError)) throw err;
 }
-await db.updateTable('org_settings').set({ workspace_path: '/tmp/atlas-e2e' }).where('id', '=', 1).execute();
 
 // 2026-06-22 — Terminal v1 fixture. The Playwright spec at
 // `e2e/pages/terminal.spec.ts` drives a real cli-session lifecycle

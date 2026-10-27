@@ -3,6 +3,7 @@ import type { Kysely, Transaction } from 'kysely';
 import { z } from 'zod';
 import type { ILicenseDetail, ILicenseStatus, ILicenseUsageReport, LicenseBanner, LicenseState } from '@atlas/shared';
 import { ATLAS_VERSION } from '../config.js';
+import { takeRunnersOnlinePeak } from './runner-rpc.js';
 import { db } from '../db/kysely-client.js';
 import type { DB } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
@@ -242,8 +243,8 @@ export async function usageReport(): Promise<ILicenseUsageReport> {
         install_id: await installId(),
         version: ATLAS_VERSION,
         active_users: await activeUsers(),
-        // Runners arrive in P3.
-        runners_online_peak: 0,
+        // Spec §4.3: the most runners connected at once since the last report.
+        runners_online_peak: takeRunnersOnlinePeak(),
     };
 }
 
