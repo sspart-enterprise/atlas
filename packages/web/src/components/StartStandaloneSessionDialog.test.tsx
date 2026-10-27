@@ -198,4 +198,40 @@ describe('StartStandaloneSessionDialog', () => {
         expect(await screen.findByText('Could not open terminal')).toBeInTheDocument();
         expect(onCreated).not.toHaveBeenCalled();
     });
+
+    describe('runner mode (spec §9)', () => {
+        const RUNNER = { id: 'r-1', name: 'laptop', hostname: 'box', status: 'online', revoked_at: null };
+
+        function runnerMode(runners: unknown[]) {
+            server.use(
+                http.get(`${BASE}/auth/config`, () =>
+                    HttpResponse.json({ org_name: 'Acme', local_login_enabled: true, oidc_enabled: false, execution: 'runner' })
+                ),
+                http.get(`${BASE}/runners`, () => HttpResponse.json(runners)),
+                http.get(`${BASE}/runners/r-1/fs`, ({ request }) => {
+                    const path = new URL(request.url).searchParams.get('path') ?? '';
+                    return HttpResponse.json({ path, exists: true, is_directory: true });
+                })
+            );
+        }
+
+        it('says no runner is online and keeps Open disabled', async () => {
+            runnerMode([{ ...RUNNER, status: 'offline' }]);
+            renderDialog();
+            expect(await screen.findByText(/No runner online/)).toBeInTheDocument();
+            expect(screen.queryByRole('textbox', { name: /folder/i })).not.toBeInTheDocument();
+            expect(screen.getByRole('button', { name: /open terminal/i })).toBeDisabled();
+        });
+
+        it("picks a folder on the runner's machine and posts runner_id, not a credential", async () => {
+            runnerMode([RUNNER]);
+            renderDialog();
+            const folderInput = await screen.findByPlaceholderText("Pick a folder on the runner's machine");
+            expect(screen.queryByLabelText(/git credentials/i)).not.toBeInTheDocument();
+            await userEvent.type(folderInput, '/work/repo');
+            await userEvent.click(screen.getByRole('button', { name: /open terminal/i }));
+            await waitFor(() => expect(lastPayload).not.toBeNull());
+            expect(lastPayload).toEqual({ folder_path: '/work/repo', cli: 'claude', model: expect.any(String), runner_id: 'r-1' });
+        });
+    });
 });

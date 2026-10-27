@@ -461,6 +461,17 @@ export const api = {
         all: () => get<IRunner[]>('/admin/runners'),
         revoke: (id: string) => del(`/runners/${encodeURIComponent(id)}`),
         connectRequest: (code: string) => get<IRunnerConnectRequest>(`/runners/connect-requests/${encodeURIComponent(code)}`),
+        /** Spec §9: the standalone terminal's folder picker lists the runner's machine, not the server's. */
+        fs: (runnerId: string) => {
+            const at = (op: string, q: Record<string, string> = {}) =>
+                `/runners/${encodeURIComponent(runnerId)}/fs?${new URLSearchParams({ op, ...q }).toString()}`;
+            return {
+                list: (path: string) => get<FsListResponse>(at('list', { path })),
+                stat: (path: string) => get<{ path: string; exists: boolean; is_directory: boolean }>(at('stat', { path })),
+                join: (base: string, name: string) => get<{ path: string }>(at('join', { base, name })),
+                home: () => get<{ path: string }>(at('home')),
+            };
+        },
         approve: (userCode: string, approve: boolean) =>
             post<{ approved: boolean; runner_id: string | null }>('/runners/approve', { user_code: userCode, approve }),
     },

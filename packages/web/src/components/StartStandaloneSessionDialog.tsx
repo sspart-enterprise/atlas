@@ -16,6 +16,9 @@ import type { AgentCli, ICliSession } from '@atlas/shared';
 import { DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
 import { FolderPicker } from './FolderPicker.js';
+import { RunnerPicker } from './RunnerPicker.js';
+import { api } from '../api/api.js';
+import { useRunnerMode } from '../hooks/useRunners.js';
 import { useCreateStandaloneCliSession } from '../hooks/useCliSessions.js';
 import { useCliModels } from '../hooks/useCliModels.js';
 import { useCredentials } from '../hooks/useCredentials.js';
@@ -44,6 +47,10 @@ export function StartStandaloneSessionDialog({
     const { data: credentials = [] } = useCredentials();
     const createMutation = useCreateStandaloneCliSession();
     const toast = useToast();
+    // Runner mode (spec §9): the folder is on my runner's machine and its own git login applies.
+    const runnerMode = useRunnerMode();
+    const [runnerId, setRunnerId] = useState('');
+    const runnerFs = useMemo(() => (runnerId ? api.runners.fs(runnerId) : undefined), [runnerId]);
 
     const [folderPath, setFolderPath] = useState('');
     const [credentialId, setCredentialId] = useState<string>(NO_CREDENTIAL);
@@ -84,7 +91,7 @@ export function StartStandaloneSessionDialog({
 
     function handleStart() {
         const trimmedFolder = folderPath.trim();
-        if (!trimmedFolder) return;
+        if (!trimmedFolder || (runnerMode && !runnerId)) return;
         const trimmedTitle = title.trim();
         const trimmedPrompt = initialPrompt.trim();
         const input: Parameters<typeof createMutation.mutate>[0] = {
@@ -92,7 +99,8 @@ export function StartStandaloneSessionDialog({
             cli,
             model: model || defaultModelForCli,
         };
-        if (credentialId) input.credential_id = credentialId;
+        if (runnerMode) input.runner_id = runnerId;
+        else if (credentialId) input.credential_id = credentialId;
         if (trimmedTitle) input.title = trimmedTitle;
         if (trimmedPrompt) input.initial_prompt = trimmedPrompt;
         createMutation.mutate(input, {
@@ -191,22 +199,27 @@ export function StartStandaloneSessionDialog({
                     </ToggleButtonGroup>
                 </Box>
 
-                <Box sx={{ mb: 3 }}>
-                    <Typography
-                        variant="caption"
-                        sx={{ display: 'block', color: ATLAS_PALETTE.slate60, mb: 1 }}
-                    >
-                        Folder
-                    </Typography>
-                    <FolderPicker
-                        ariaLabel="Folder"
-                        value={folderPath}
-                        onChange={setFolderPath}
-                        placeholder="Pick any folder on this machine"
-                        size="small"
-                        onEnterCommit={handleStart}
-                    />
-                </Box>
+                {runnerMode && <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />}
+
+                {(!runnerMode || runnerFs) && (
+                    <Box sx={{ mb: 3 }}>
+                        <Typography
+                            variant="caption"
+                            sx={{ display: 'block', color: ATLAS_PALETTE.slate60, mb: 1 }}
+                        >
+                            Folder
+                        </Typography>
+                        <FolderPicker
+                            ariaLabel="Folder"
+                            value={folderPath}
+                            onChange={setFolderPath}
+                            placeholder={runnerMode ? "Pick a folder on the runner's machine" : 'Pick any folder on this machine'}
+                            size="small"
+                            onEnterCommit={handleStart}
+                            {...(runnerFs ? { fs: runnerFs } : {})}
+                        />
+                    </Box>
+                )}
 
                 <Box
                     sx={{
@@ -217,6 +230,7 @@ export function StartStandaloneSessionDialog({
                         mb: 3,
                     }}
                 >
+                    {!runnerMode && (
                     <TextField
                         select
                         size="small"
@@ -234,6 +248,7 @@ export function StartStandaloneSessionDialog({
                             </MenuItem>
                         ))}
                     </TextField>
+                    )}
                     <TextField
                         select
                         size="small"
@@ -304,7 +319,7 @@ export function StartStandaloneSessionDialog({
                 <Button
                     variant="contained"
                     onClick={handleStart}
-                    disabled={!folderPath.trim() || isPending}
+                    disabled={!folderPath.trim() || (runnerMode && !runnerId) || isPending}
                     startIcon={
                         isPending ? <CircularProgress size={16} color="inherit" /> : <AddRounded />
                     }

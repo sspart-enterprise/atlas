@@ -38,7 +38,11 @@ interface Props {
     textFieldSx?: object;
     inputStyle?: CSSProperties;
     onEnterCommit?: () => void;
+    /** Whose folders to browse: the server's by default, a runner's in runner mode (spec §9). */
+    fs?: FsSource;
 }
+
+type FsSource = Pick<typeof api.fs, 'list' | 'stat' | 'join' | 'home'>;
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -54,6 +58,7 @@ export function FolderPicker(props: Props) {
         size = 'medium',
         textFieldSx,
         onEnterCommit,
+        fs = api.fs,
     } = props;
 
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
@@ -73,7 +78,7 @@ export function FolderPicker(props: Props) {
         }
         setStat('checking');
         statTimer.current = window.setTimeout(() => {
-            void api.fs
+            void fs
                 .stat(trimmed)
                 .then((r) => {
                     if (!r.exists) setStat('missing');
@@ -85,13 +90,13 @@ export function FolderPicker(props: Props) {
         return () => {
             if (statTimer.current !== null) window.clearTimeout(statTimer.current);
         };
-    }, [value]);
+    }, [value, fs]);
 
     async function loadListing(path: string) {
         setListLoading(true);
         setListError(null);
         try {
-            const r = await api.fs.list(path);
+            const r = await fs.list(path);
             setListing(r);
         } catch (err) {
             setListError(err instanceof Error ? err.message : 'Could not list folder');
@@ -106,7 +111,7 @@ export function FolderPicker(props: Props) {
         const trimmed = value.trim();
         if (trimmed === '') {
             try {
-                const home = await api.fs.home();
+                const home = await fs.home();
                 await loadListing(home.path);
             } catch {
                 await loadListing('');
@@ -120,7 +125,7 @@ export function FolderPicker(props: Props) {
              * implementation; kept defensively in case that invariant ever changes. */
         } catch {
             try {
-                const home = await api.fs.home();
+                const home = await fs.home();
                 await loadListing(home.path);
             } catch {
                 await loadListing('');
@@ -143,7 +148,7 @@ export function FolderPicker(props: Props) {
             return;
         }
         try {
-            const r = await api.fs.join(listing.path, name);
+            const r = await fs.join(listing.path, name);
             await loadListing(r.path);
         } catch {
             setListError('Could not enter folder');
@@ -165,7 +170,7 @@ export function FolderPicker(props: Props) {
 
     async function goHome() {
         try {
-            const r = await api.fs.home();
+            const r = await fs.home();
             await loadListing(r.path);
         } catch {
             setListError('Could not resolve home');

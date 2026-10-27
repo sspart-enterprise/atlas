@@ -777,3 +777,37 @@ describe('StartSessionDialog — issue tree fetch', () => {
         expect(urls.every((u) => new URLSearchParams(u).get('project_id') === 'p1')).toBe(true);
     });
 });
+
+describe('StartSessionDialog — runner mode (spec §7.4)', () => {
+    function runnerMode(runners: unknown[]) {
+        server.use(
+            http.get(`${BASE}/auth/config`, () =>
+                HttpResponse.json({ org_name: 'Acme', local_login_enabled: true, oidc_enabled: false, execution: 'runner' })
+            ),
+            http.get(`${BASE}/runners`, () => HttpResponse.json(runners))
+        );
+    }
+
+    it('keeps Start disabled with no runner online and says how to start one', async () => {
+        runnerMode([]);
+        renderDialog({ defaultProjectId: 'p1' });
+        expect(await screen.findByText(/No runner online/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /start session/i })).toBeDisabled();
+    });
+
+    it('opens the session on the picked runner', async () => {
+        runnerMode([{ id: 'r-1', name: 'laptop', hostname: null, status: 'online', revoked_at: null }]);
+        let capturedBody: unknown = null;
+        server.use(
+            http.post(`${BASE}/cli/sessions`, async ({ request }) => {
+                capturedBody = await request.json();
+                return HttpResponse.json(makeCreatedSession());
+            })
+        );
+        renderDialog({ defaultProjectId: 'p1' });
+        await screen.findByLabelText(/runner/i);
+        await waitFor(() => expect(screen.getByRole('button', { name: /start session/i })).not.toBeDisabled());
+        fireEvent.click(screen.getByRole('button', { name: /start session/i }));
+        await waitFor(() => expect(capturedBody).toMatchObject({ project_id: 'p1', runner_id: 'r-1' }));
+    });
+});

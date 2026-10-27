@@ -37,3 +37,9 @@ export function useApproveRunner() {
         onSuccess: () => void qc.invalidateQueries({ queryKey: ['runners'] }),
     });
 }
+
+/** Spec §7.5 `ATLAS_EXECUTION`: in runner mode terminals, folders and Run-now use the caller's runner. */
+export function useRunnerMode(): boolean {
+    const { data } = useQuery({ queryKey: ['auth', 'config'], queryFn: () => api.auth.config() });
+    return data?.execution === 'runner';
+}
