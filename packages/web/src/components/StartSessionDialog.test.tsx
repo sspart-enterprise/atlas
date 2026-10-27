@@ -7,6 +7,7 @@ import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { server } from '../test-setup.js';
 import { makeProject, makeProjectRepo } from '../test-utils/factories.js';
 import { DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
+import { makeUser } from '../test-utils/factories.js';
 
 const DEFAULT_CLI_MODEL = DEFAULT_MODEL_BY_CLI.claude;
 
@@ -74,9 +75,7 @@ beforeEach(() => {
         http.get(`${BASE}/issues/tree`, () =>
             HttpResponse.json({ tree: [], projects: [], tasks: [] })
         ),
-        http.get(`${BASE}/settings`, () =>
-            HttpResponse.json({ id: 1, owner_name: 'Owner', onboarding_complete: 1 })
-        ),
+        http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: 'Owner' }))),
         http.get(`${BASE}/notifications`, () => HttpResponse.json([])),
         http.get(`${BASE}/counts`, () => HttpResponse.json({}))
     );

@@ -4,7 +4,7 @@ import type { IItemExternalLink } from '@atlas/shared';
 import { http, HttpResponse } from 'msw';
 import { QueryClient } from '@tanstack/react-query';
 import { server } from '../test-setup.js';
-import { makeAgent, makeProject, makeProjectRepo } from '../test-utils/factories.js';
+import { makeUser, makeAgent, makeProject, makeProjectRepo } from '../test-utils/factories.js';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { DetailsRailCard } from './DetailsRailCard.js';
@@ -216,8 +216,8 @@ describe('DetailsRailCard', () => {
                     makeAgent({ id: 'po', name: 'PoBot', status: 'active', role_id: 'po' }),
                 ])
             ),
-            http.get('http://localhost:3000/api/settings', () =>
-                HttpResponse.json({ id: 1, owner_name: 'Bob', onboarding_complete: 1 })
+            http.get('http://localhost:3000/api/auth/me', () =>
+                HttpResponse.json(makeUser({ display_name: 'Bob' }))
             )
         );
         const user = userEvent.setup();

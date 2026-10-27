@@ -4,7 +4,10 @@ Domain terms used throughout Atlas. One line each. When in doubt, this file wins
 
 | Term | Meaning |
 |---|---|
-| **Owner** | The single human running the app. Implicit — there is no users table. Defaults to the name typed in onboarding. Workflows escalate (park) to the Owner only; agents never route items. |
+| **User** | A person who signs in to this Atlas (`users`, `IUser`): break-glass email + password, or OIDC single sign-on. Has a `display_name`, `accent_color` and an org role. Personal surfaces (Settings → Profile / Notifications, reminders) are first person: "you". |
+| **Org admin** | A user with `org_role = 'admin'` (the other role is `member`). The first one is created by `/setup`; with SSO, members of the configured admin group are admins. Only org admins see/change org settings (workspace path), the Environment tab, and Reset. Project roles and per-user filtering arrive in P2. |
+| **Owner** | Legacy term from the single-owner era. In code and docs it now means the signed-in user (owner chips show `useCurrentUser().display_name`). Workflows still escalate (park) to a human, never to an agent; agents never route items. |
+| **Session** | The `atlas_session` cookie set by `/setup`, `/auth/login` or the OIDC callback. Every `/api` route requires it; a 401 sends the browser to `/login`. |
 | **Agent** | An AI worker profile: a CLI choice (`claude` / `copilot` / `ollama`), model, effort, prompt (`prompt_md`), memory and checklists. Carries no schedule, routing or git flags (ADR 0014) — it runs only as a workflow step or an ad-hoc run. Installed from the marketplace catalog; none are seeded. |
 | **Agent category** | One of `software-dev | marketing | content | design`. Drives card grouping on the Agents page. |
 | **CLI** | The command-line tool an agent invokes â€” `claude` (Anthropic), `copilot` (GitHub), or `ollama`. Mapped in `agent-runner.ts`. `ollama` is not a separate binary: it runs Claude Code against Ollama's Anthropic-compatible API on `ATLAS_OLLAMA_BASE_URL` (default `http://localhost:11434`), so it shares Claude's argv, transcripts, and resume behaviour and costs $0. See **CLI dialect**. |
@@ -36,9 +39,9 @@ Domain terms used throughout Atlas. One line each. When in doubt, this file wins
 | **Auto-fetch** | A scheduled `git fetch` per **repo** (ADR 0018). Configured from Project Detail's Repos tab via the AutoFetchScheduleModal; jobs registered per repo id in `services/schedule-registry.ts`. |
 | **Conflict policy / dirty guard / idle guard / agents guard** | Per-schedule rules that decide whether to skip a fire if the worktree is dirty / an agent is running / etc. |
 | **Reclone** | Internal name (route, runner, SSE events) for the Repos tab's **Pull from remote**: stash local changes if dirty, `git fetch --prune`, `git pull --ff-only`. It does not wipe or re-clone. |
-| **Workspace** | The root folder selected during onboarding. Holds the SQLite DB (`atlas.db`) and every project's worktree. |
+| **Workspace** | The org's root folder for cloned repos and worktrees (`org_settings.workspace_path`, set by an org admin in Settings → Profile). Interim until P3 moves it onto each runner. |
 | **ATL-12** (and similar) | Item ids: `<project issue_key_prefix>-<seq>`, one counter per project shared by Tasks and sub-tasks (`services/items.ts::createItem`). Used as-is in headers, tables and URLs (`/tasks/ATL-12`). |
-| **AppShell** | The post-onboarding layout: Sidenav (left) + Topbar (top) + Outlet for the routed page. Lives in `App.tsx`. |
+| **AppShell** | The signed-in layout (behind `AuthGate`): Sidenav (left) + Topbar (top) + Outlet for the routed page. Lives in `App.tsx`. |
 | **In-app feed** | Notifications surfaced inside the app (`/notifications` â†’ In-App tab). Separate stream from external notification deliveries. |
 | **`waiting_for_info`** | Status of an item whose workflow run parked with the Owner (or that the Owner set by hand). Reachable from any non-`done` status. |
 | **`ATLAS_AI_ENABLED`** | Env flag. When not `true`, `agent-runner.ts` emits canned output instead of spawning a real CLI â€” used for dev without CLI cost. |

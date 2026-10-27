@@ -17,7 +17,7 @@ import { useProjects } from '../hooks/useProjects.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useWorkflows } from '../hooks/useWorkflows.js';
 import { useAgents } from '../hooks/useAgents.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { useToast } from '../hooks/useToast.js';
 import { useDraftGuard } from '../hooks/useDraftGuard.js';
 import { MOBILE_SHELL, ATLAS_PALETTE } from '../theme/tokens.js';
@@ -60,7 +60,7 @@ export function TaskNew() {
 
     const { data: projects = [] } = useProjects();
     const { data: agents = [] } = useAgents();
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
     const { data: workflows = [] } = useWorkflows();
     const createTask = useCreateTask();
     const transitionTask = useTransitionTask();
@@ -117,7 +117,9 @@ export function TaskNew() {
 
     useDraftGuard(Boolean(title.trim() || description.trim()));
 
-    const ownerName = settings?.owner_name ?? 'Owner';
+    // AgentSelect drops its Owner option (and becomes clearable) for an empty
+    // name; flipping that mid-mount while /auth/me loads broke the picker.
+    const ownerName = currentUser?.display_name || 'Owner';
     const projectMissing = projects.length === 0;
     // ADR 0018 — a Task always names at least one repo. Only gate once a
     // project is chosen: before that the form's own "X is required" validation

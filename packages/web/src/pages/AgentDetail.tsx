@@ -27,7 +27,6 @@ import { AgentSidebar } from './agents/AgentSidebar.js';
 import { OverviewTab } from './agents/OverviewTab.js';
 import { MarketplaceUpgradeBanner } from './agents/MarketplaceUpgradeBanner.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { TeamManagedAlert } from '../components/TeamManagedAlert.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 
 // Only the default tab (Overview) loads with the page; the other tabs and
@@ -202,7 +201,6 @@ export function AgentDetail() {
                 />
             </Box>
 
-            <TeamManagedAlert managed={agent.team_managed} noun="agent" sx={{ mb: 2 }} />
             <AgentHero
                 agent={agent}
                 view={view}

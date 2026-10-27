@@ -15,7 +15,7 @@ import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { useProjects, useProjectsPaged, useProjectTaskSummary } from '../hooks/useProjects.js';
 import { useAllRepos } from '../hooks/useProjectRepos.js';
 import { useAgents } from '../hooks/useAgents.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { ViewToggle, type ProjectsView } from './projects/ViewToggle.js';
 import { ProjectFilterChips, type FilterKey } from './projects/ProjectFilterChips.js';
 import { ProjectCard, repoNames } from './projects/ProjectCard.js';
@@ -82,7 +82,7 @@ export function Projects() {
     // with every Task in the workspace.
     const { data: taskSummary = [] } = useProjectTaskSummary();
     const { data: agents = [] } = useAgents();
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
 
     const [view, setView] = useState<ProjectsView>('cards');
     const [filter, setFilter] = useState<FilterKey>('all');
@@ -255,7 +255,7 @@ export function Projects() {
         );
     }
 
-    const ownerName = settings?.owner_name ?? 'Owner';
+    const ownerName = currentUser?.display_name ?? '';
 
     function handleDelete(p: IProject) {
         setActiveProject(p);

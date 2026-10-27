@@ -30,8 +30,11 @@ import type {
     IJiraSource,
     IJiraSyncResult,
     IJiraTestResult,
-    ITeamConfig,
-    ISettings,
+    IOrgSettings,
+    IUser,
+    IUserPreferences,
+    ISetupStatus,
+    IAuthConfig,
     IComment,
     INotification,
     IssueType,
@@ -136,6 +139,15 @@ export class AtlasApiError extends Error {
     }
 }
 
+// /auth and /setup 401s are expected answers (no session yet, bad setup token),
+// not an expired session.
+function redirectToLogin(path: string): void {
+    if (path.startsWith('/auth/') || path.startsWith('/setup')) return;
+    const here = window.location.pathname;
+    if (here === '/login' || here === '/setup') return;
+    window.location.assign('/login');
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const headers: Record<string, string> = {
         ...(init?.headers as Record<string, string> | undefined),
@@ -148,6 +160,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         headers['Content-Type'] = 'application/json';
     }
     const res = await fetch(`${BASE}${path}`, { ...init, headers });
+    if (res.status === 401) redirectToLogin(path);
     if (!res.ok) {
         // `?? {}`: a JSON `null` body must still surface as an AtlasApiError with its status.
         const body = ((await res.json().catch(() => null)) ?? {}) as Partial<ApiErrorBody> & {
@@ -201,9 +214,45 @@ export type JiraConfigUpdate = Partial<
     Pick<IJiraConfig, 'enabled' | 'site_url' | 'email' | 'poll_interval_minutes' | 'extra_fields'>
 > & { api_token?: string };
 
-/** PUT /team-config body: any editable field; the last_sync_* fields are the server's. */
-export type TeamConfigUpdate = Partial<
-    Pick<ITeamConfig, 'role' | 'repo_url' | 'credential_id' | 'branch' | 'interval_minutes'>
+/** POST /setup body — mirrors `SetupSchema` in @atlas/shared. */
+export interface SetupInput {
+    setup_token: string;
+    admin: { email: string; display_name: string; password: string };
+    org_name: string;
+    scheduling_timezone: string;
+    oidc?: {
+        issuer: string;
+        client_id: string;
+        client_secret: string;
+        allowed_domains: string[];
+        admin_group: string;
+    };
+}
+
+export interface LoginInput {
+    email: string;
+    password: string;
+}
+
+/** PATCH /settings body — mirrors `UpdateOrgSettingsSchema`. */
+export type UpdateOrgSettingsInput = Partial<
+    Pick<IOrgSettings, 'org_name' | 'scheduling_timezone' | 'workspace_path'>
+>;
+
+/** PATCH /me/preferences body — mirrors `UpdatePreferencesSchema`; null clears a secret. */
+export type UpdatePreferencesInput = Partial<
+    Pick<IUser, 'display_name' | 'accent_color'> &
+        Pick<
+            IUserPreferences,
+            | 'notify_provider'
+            | 'notify_chat_id'
+            | 'notify_event_toggles'
+            | 'quiet_hours_from'
+            | 'quiet_hours_to'
+            | 'quiet_hours_enabled'
+            | 'timezone'
+            | 'terminal_idle_notify_seconds'
+        > & { notify_token: string | null; notify_webhook: string | null }
 >;
 
 /** A source's editable fields; it belongs to a project, so `project_id` and `id` are the route. */
@@ -342,11 +391,6 @@ export const api = {
         revealToken: () => post<{ value: string }>('/integrations/jira/reveal-token', {}),
         disconnect: () => request<IJiraConfig>('/integrations/jira', { method: 'DELETE' }),
     },
-    teamConfig: {
-        get: () => get<ITeamConfig>('/team-config'),
-        update: (data: TeamConfigUpdate) => put<ITeamConfig>('/team-config', data),
-        sync: () => post<{ message: string; config: ITeamConfig }>('/team-config/sync', {}),
-    },
     // Every secret but git credentials, sealed with a passphrase for another machine.
     secretsBundle: {
         export: (passphrase: string) =>
@@ -369,44 +413,33 @@ export const api = {
         listAll: () => get<IProjectRepo[]>('/repos'),
     },
 
-    settings: {
-        get: () => get<ISettings>('/settings'),
-        onboard: (data: { owner_name: string; workspace_path: string }) =>
-            post<ISettings>('/settings/onboard', data),
-        updateProfile: (data: {
-            owner_name?: string;
-            accent_color?: string;
-            workspace_path?: string;
-        }) => patch<ISettings>('/settings/profile', data),
-        updateConstitution: (constitution_md: string) =>
-            patch<ISettings>('/settings/constitution', { constitution_md }),
-        updateExternalNotification: (data: {
-            external_notification_provider?: 'telegram' | 'teams';
-            external_notification_token?: string | null;
-            external_notification_chat_id?: string | null;
-            external_notification_webhook_url?: string | null;
-        }) => patch<ISettings>('/settings/external-notification', data),
-        testExternalNotification: () =>
+    setup: {
+        status: () => get<ISetupStatus>('/setup/status'),
+        complete: (data: SetupInput) => post<IUser>('/setup', data),
+    },
+
+    auth: {
+        config: () => get<IAuthConfig>('/auth/config'),
+        login: (data: LoginInput) => post<IUser>('/auth/login', data),
+        logout: () => post<void>('/auth/logout', {}),
+        me: () => get<IUser>('/auth/me'),
+    },
+
+    preferences: {
+        get: () => get<IUserPreferences>('/me/preferences'),
+        update: (data: UpdatePreferencesInput) => patch<IUserPreferences>('/me/preferences', data),
+        notifyTest: () =>
             post<{ ok: boolean; error?: string; endpoint_label?: string | null }>(
-                '/settings/external-notification/test',
+                '/me/preferences/notify-test',
                 {}
             ),
-        // Batch-9 enterprise-secrets read model: on-demand reveal of the
-        // token / webhook URL. The GET /api/settings response never
-        // includes the plaintext value; the UI checks `_set` booleans
-        // and only calls these when the Owner clicks Reveal.
-        revealExternalNotificationToken: () =>
-            post<{ value: string }>('/settings/external-notification/reveal-token', {}),
-        revealExternalNotificationWebhookUrl: () =>
-            post<{ value: string }>('/settings/external-notification/reveal-webhook-url', {}),
-        updateNotifications: (data: {
-            external_notification_event_toggles?: Record<string, boolean>;
-            quiet_hours_from?: string | null;
-            quiet_hours_to?: string | null;
-            quiet_hours_timezone?: string | null;
-            quiet_hours_enabled?: number;
-            terminal_idle_notify_seconds?: number;
-        }) => patch<ISettings>('/settings/notifications', data),
+        revealToken: () => post<{ value: string }>('/me/preferences/reveal-token', {}),
+        revealWebhook: () => post<{ value: string }>('/me/preferences/reveal-webhook', {}),
+    },
+
+    settings: {
+        get: () => get<IOrgSettings>('/settings'),
+        updateOrg: (data: UpdateOrgSettingsInput) => patch<IOrgSettings>('/settings', data),
         getEnv: () => get<{ vars: IEnvVar[] }>('/settings/env'),
         updateEnv: (updates: Array<{ key: string; value: string }>) =>
             patch<{ vars: IEnvVar[] }>('/settings/env', { updates }),

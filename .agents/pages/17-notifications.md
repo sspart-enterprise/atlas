@@ -23,7 +23,7 @@ Two-tab notifications hub. The **Notification Log** tab is the delivery queue (s
 ### Notification Log tab (`NotificationLogTab`)
 - Lists every row with an outward send (`external_status != 'none'`, plus skipped / cancelled rows — `none` with a reason), including log-only rows (`in_app=false`: external-only reminders, MCP sends) that the feed hides.
 - Filter pills: All / Sent / Failed / Pending / Skipped (with counts; Skipped holds skipped and cancelled rows, so the four add up to All), in one row that scrolls sideways instead of wrapping (`PillRow`, `role="group"` "Filter deliveries"). Pending counts held rows too.
-- **Empty state**: "External Channel Is Configured but Quiet" (channel connected) or "No External Channel Yet", + **Send a Test Message** (enabled whenever the active provider is connected — it used to need an endpoint label and a chat id, so it was always disabled for Teams and before the first test) → `POST /api/settings/external-notification/test` → toast "Test message sent" / "Test failed" + reason (a network error toasts too) and refreshes settings so the subtitle and topbar update
+- **Empty state**: "External Channel Is Configured but Quiet" (channel connected) or "No External Channel Yet", + **Send a Test Message** (enabled whenever the active provider is connected — it used to need an endpoint label and a chat id, so it was always disabled for Teams and before the first test) → `POST /api/me/preferences/notify-test` → toast "Test message sent" / "Test failed" + reason (a network error toasts too) and refreshes settings so the subtitle and topbar update
 - Table columns:
   - Timestamp (time + relative day)
   - Event Type (icon + label + `event_type` code)
@@ -71,7 +71,8 @@ None.
 - `POST /api/notifications/:id/resend`
 - `POST /api/notifications/:id/cancel`
 - `POST /api/notifications/mark-all-read`
-- `POST /api/settings/external-notification/test` (test message button)
+- `GET /api/me/preferences` (channel, endpoint label, quiet hours)
+- `POST /api/me/preferences/notify-test` (test message button)
 - `GET /api/agents`
 
 ## Permissions / guards
@@ -81,8 +82,8 @@ None.
 ## Notification dispatch model
 - **In-app notifications are always created** for every run completion (item-attached or freedom-mode, success or error). They appear in the In-App Feed regardless of any toggle. The "always published" invariant. The two log-only producers (external-only reminders, MCP `send-external`) are the exception by design: an outward message, not an inbox item.
 - **Outward delivery (Telegram / Teams) and web push follow one rule** (`outwardGate`, `services/external-notifications.ts`):
-  1. Per-event toggle in `settings.external_notification_event_toggles` (Settings → Notifications). Off → the row is `none` with reason `Skipped: "<toggle title>" is turned off in Settings`, so the Log shows it **Skipped** with **Send now** (before 2026-10-17 it was a bare `none` and the row vanished). Web push for that row is not sent.
-  2. Quiet hours (`quiet_hours_enabled = 1`, Owner zone `quiet_hours_timezone`): a send inside the window is **held** (`pending` + `external_deferred_at`), and its web push too (`push_deferred_at`, migration 015). The minute tick sends both once the window ends; the outward text is prefixed `Held during quiet hours · HH:MM`. Nothing is dropped. `from == to` = no window. The flush re-checks the toggle: turned off while held → **Skipped**. An in-app-only event (no key) is held by quiet hours only.
+  1. Per-event toggle in the recipient's `notify_event_toggles` (preferences) (Settings → Notifications). Off → the row is `none` with reason `Skipped: "<toggle title>" is turned off in Settings`, so the Log shows it **Skipped** with **Send now** (before 2026-10-17 it was a bare `none` and the row vanished). Web push for that row is not sent.
+  2. Quiet hours (`quiet_hours_enabled`, zone `preferences.timezone`): a send inside the window is **held** (`pending` + `external_deferred_at`), and its web push too (`push_deferred_at`, migration 015). The minute tick sends both once the window ends; the outward text is prefixed `Held during quiet hours · HH:MM`. Nothing is dropped. `from == to` = no window. The flush re-checks the toggle: turned off while held → **Skipped**. An in-app-only event (no key) is held by quiet hours only.
 - **Which events go outward** (Owner decision 2026-10-17: needs-you, failures and every Task finish):
 
   | Event | event_type | Toggle key |
@@ -103,7 +104,7 @@ None.
 
   In-app only (no outward send): Jira imports / moves, sub-task done, auto-fetch success / skipped.
 - **Telegram is sent as plain text** (no `parse_mode`), capped at 4096 characters. With `parse_mode: 'Markdown'` Telegram rejected every message carrying an unbalanced `_` / `*` / `[` (paths, check names, error text) with 400 "can't parse entities" — most workflow parks never arrived (fixed 2026-10-17). Both transports time out after 15 s, so a hung send cannot stall the minute tick.
-- **Test Message** (`POST /api/settings/external-notification/test`) deliberately bypasses both checks â€” the Owner pressed Send Test, so a silent success would be indistinguishable from misconfiguration.
+- **Test Message** (`POST /api/me/preferences/notify-test`) deliberately bypasses both checks â€” the Owner pressed Send Test, so a silent success would be indistinguishable from misconfiguration.
 
 ## Edge cases / quirks
 - The header "last delivery" age uses `useNow` to tick every minute â€” UI updates without refetch.

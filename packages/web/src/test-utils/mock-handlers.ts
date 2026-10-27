@@ -10,7 +10,7 @@ import type {
     IWorkflowQueue,
 } from '@atlas/shared';
 import type { ProjectHealth } from '../api/types.js';
-import { makeProjectRepo } from './factories.js';
+import { makeOrgSettings, makePreferences, makeProjectRepo, makeUser } from './factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -29,7 +29,10 @@ export const defaultHandlers = [
     http.get(`${BASE}/tasks`, ok<ITaskListItem[]>([])),
     http.get(`${BASE}/sub-tasks`, ok<ISubTask[]>([])),
     http.get(`${BASE}/notifications`, ok<INotification[]>([])),
-    http.get(`${BASE}/settings`, ok({ id: 1, owner_name: 'Owner', onboarding_complete: 1 })),
+    http.get(`${BASE}/settings`, ok(makeOrgSettings())),
+    http.get(`${BASE}/setup/status`, ok({ needs_setup: false })),
+    http.get(`${BASE}/auth/me`, ok(makeUser())),
+    http.get(`${BASE}/me/preferences`, ok(makePreferences())),
     http.get(`${BASE}/counts`, ok({})),
     http.get(`${BASE}/counts/queue-by-agent`, ok({})),
     http.get(`${BASE}/dashboard`, ok({})),

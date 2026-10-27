@@ -20,10 +20,6 @@ Single-project workspace. 7 tabs (Overview, Tasks, Guard-rails, Repos, Jira, Set
 - **Guard-rails active** pill — shown when the project has at least one enabled rule (`useProjectGuardrails`, the Guard-rails tab's own query). The legacy `guardrails_md` column is no longer read by the UI
 - **Actions** menu button → `ProjectActionsMenu`
 
-**Team config (`ProjectTeamCard`)** — under the header; hidden while the team config role is Off.
-- Publisher: an **Include in team config** switch → `PATCH /api/projects/:id { team_managed }`. Included projects are published with their repos, guardrails, scripts, Jira queries, workflows and those workflows' agents — never secrets.
-- Subscriber: a warning (`TeamManagedAlert`) on a team-managed project: local edits are overwritten on the next sync.
-
 **Project actions menu (`ProjectActionsMenu`)** — two groups (EDIT / WORKSPACE `ListSubheader`s, a `Divider` between). Items are direct children of the menu list, so ArrowUp/ArrowDown move between them:
 - **Rename project…** → `RenameProjectModal`
 - **Edit guard-rails** → switches the active tab to `guardrails`

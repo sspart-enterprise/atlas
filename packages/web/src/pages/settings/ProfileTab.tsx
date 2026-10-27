@@ -10,7 +10,9 @@ import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import RestartAltRounded from '@mui/icons-material/RestartAltRounded';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined';
-import { useSettings, useUpdateProfile } from '../../hooks/useSettings.js';
+import { useSettings, useUpdateOrgSettings } from '../../hooks/useSettings.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
+import { useUpdatePreferences } from '../../hooks/usePreferences.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
 import { useProjects } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -33,25 +35,30 @@ const MONO = '"JetBrains Mono", monospace';
 export function ProfileTab() {
     const navigate = useNavigate();
     const toast = useToast();
+    const user = useCurrentUser();
+    const isAdmin = user?.org_role === 'admin';
     const { data: settings } = useSettings();
     const { data: credentials = [] } = useCredentials();
     const { data: projects = [] } = useProjects();
-    const updateProfile = useUpdateProfile();
+    const updatePrefs = useUpdatePreferences();
+    const updateOrg = useUpdateOrgSettings();
 
-    const [ownerName, setOwnerName] = useState(settings?.owner_name ?? '');
+    const [displayName, setDisplayName] = useState(user?.display_name ?? '');
     const [workspacePath, setWorkspacePath] = useState(settings?.workspace_path ?? '');
     const [resetOpen, setResetOpen] = useState(false);
     const [bundleMode, setBundleMode] = useState<'export' | 'import' | null>(null);
 
     // Accent color is click-driven (no typing buffer needed), so it reads
-    // straight off the query cache. Combined with the optimistic update in
-    // useUpdateProfile this makes the ring update instantly on mobile.
-    const accentColor = settings?.accent_color ?? '#2E2E2E';
+    // straight off the query cache, which useUpdatePreferences patches
+    // optimistically so the ring updates instantly on mobile.
+    const accentColor = user?.accent_color ?? '#2E2E2E';
 
     useEffect(() => {
-        if (!settings) return;
-        setOwnerName(settings.owner_name);
-        setWorkspacePath(settings.workspace_path);
+        if (user) setDisplayName(user.display_name);
+    }, [user]);
+
+    useEffect(() => {
+        if (settings) setWorkspacePath(settings.workspace_path);
     }, [settings]);
 
     const credentialsSummary = useMemo(() => {
@@ -64,18 +71,18 @@ export function ProfileTab() {
     }, [credentials]);
 
     function commitName() {
-        if (!ownerName.trim()) {
+        if (!displayName.trim()) {
             // A blank name is never saved; don't leave it looking saved.
-            setOwnerName(settings?.owner_name ?? '');
+            setDisplayName(user?.display_name ?? '');
             return;
         }
-        if (ownerName.trim() !== settings?.owner_name) {
-            updateProfile.mutate(
-                { owner_name: ownerName.trim() },
+        if (displayName.trim() !== user?.display_name) {
+            updatePrefs.mutate(
+                { display_name: displayName.trim() },
                 {
                     onSuccess: () => toast.show({ message: 'Display name updated' }),
                     onError: (err) => {
-                        setOwnerName(settings?.owner_name ?? '');
+                        setDisplayName(user?.display_name ?? '');
                         toast.show({ message: 'Could not save', detail: err.message });
                     },
                 }
@@ -84,15 +91,15 @@ export function ProfileTab() {
     }
 
     function commitAccent(next: string) {
-        updateProfile.mutate(
+        updatePrefs.mutate(
             { accent_color: next },
             { onSuccess: () => toast.show({ message: 'Accent color updated' }) }
         );
     }
 
     function commitWorkspace(next: string) {
-        if (next.trim() && next.trim() !== settings?.workspace_path) {
-            updateProfile.mutate(
+        if (isAdmin && next.trim() && next.trim() !== settings?.workspace_path) {
+            updateOrg.mutate(
                 { workspace_path: next.trim() },
                 {
                     onSuccess: () => toast.show({ message: 'Workspace folder updated' }),
@@ -126,10 +133,7 @@ export function ProfileTab() {
                 }}
             >
                 <Box>
-                    <SettingsSection
-                        title="Owner Profile"
-                        subtitle="Atlas is single-user. This is you."
-                    >
+                    <SettingsSection title="Your profile" subtitle="How you appear across Atlas.">
                         <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                             <Row label="Display Name">
                                 <Box sx={{ width: '100%' }}>
@@ -145,8 +149,8 @@ export function ProfileTab() {
                                                 maxLength: 100,
                                             },
                                         }}
-                                        value={ownerName}
-                                        onChange={(e) => setOwnerName(e.target.value)}
+                                        value={displayName}
+                                        onChange={(e) => setDisplayName(e.target.value)}
                                         onBlur={commitName}
                                         onKeyDown={(e) =>
                                             e.key === 'Enter' &&
@@ -175,44 +179,46 @@ export function ProfileTab() {
                                 </Typography>
                             </Row>
 
-                            <Row label="Workspace Folder">
-                                <Box sx={{ width: '100%' }}>
-                                    <FolderPicker
-                                        ariaLabel="Workspace Folder"
-                                        value={workspacePath}
-                                        onChange={setWorkspacePath}
-                                        placeholder="C:\Users\…\atlas-workspace"
-                                        size="small"
-                                    />
-                                    {projectsCount > 0 && (
-                                        <Alert
-                                            icon={
-                                                <WarningAmberRounded
-                                                    sx={{
-                                                        color: ATLAS_PALETTE.warning,
-                                                        fontSize: 18,
-                                                    }}
-                                                />
-                                            }
-                                            sx={{
-                                                mt: 2,
-                                                fontSize: 12,
-                                                bgcolor: 'rgba(199,83,47,.06)',
-                                                border: `1px solid rgba(199,83,47,.18)`,
-                                                color: ATLAS_PALETTE.slate,
-                                                '& .MuiAlert-message': { fontSize: 12 },
-                                            }}
-                                        >
-                                            <strong>
-                                                Existing projects won&apos;t auto-migrate.
-                                            </strong>{' '}
-                                            Move or symlink the {projectsCount} project
-                                            {projectsCount === 1 ? '' : 's'} in this folder before
-                                            changing the path.
-                                        </Alert>
-                                    )}
-                                </Box>
-                            </Row>
+                            {isAdmin && (
+                                <Row label="Workspace Folder">
+                                    <Box sx={{ width: '100%' }}>
+                                        <FolderPicker
+                                            ariaLabel="Workspace Folder"
+                                            value={workspacePath}
+                                            onChange={setWorkspacePath}
+                                            placeholder="C:\Users\…\atlas-workspace"
+                                            size="small"
+                                        />
+                                        {projectsCount > 0 && (
+                                            <Alert
+                                                icon={
+                                                    <WarningAmberRounded
+                                                        sx={{
+                                                            color: ATLAS_PALETTE.warning,
+                                                            fontSize: 18,
+                                                        }}
+                                                    />
+                                                }
+                                                sx={{
+                                                    mt: 2,
+                                                    fontSize: 12,
+                                                    bgcolor: 'rgba(199,83,47,.06)',
+                                                    border: `1px solid rgba(199,83,47,.18)`,
+                                                    color: ATLAS_PALETTE.slate,
+                                                    '& .MuiAlert-message': { fontSize: 12 },
+                                                }}
+                                            >
+                                                <strong>
+                                                    Existing projects won&apos;t auto-migrate.
+                                                </strong>{' '}
+                                                Move or symlink the {projectsCount} project
+                                                {projectsCount === 1 ? '' : 's'} in this folder
+                                                before changing the path.
+                                            </Alert>
+                                        )}
+                                    </Box>
+                                </Row>
+                            )}
                         </Box>
                     </SettingsSection>
                 </Box>
@@ -285,27 +291,29 @@ export function ProfileTab() {
                         </Box>
                     </SettingsSection>
 
-                    <SettingsSection
-                        title="Reset"
-                        subtitle="Wipes all projects, tasks, sub-tasks, agents, runs, notifications, saved credentials and shared secrets from the local database, clears the external notification channel, and returns to onboarding. Git repositories on disk are not touched."
-                    >
-                        <Button
-                            variant="outlined"
-                            startIcon={<RestartAltRounded sx={{ fontSize: 16 }} />}
-                            onClick={() => setResetOpen(true)}
-                            sx={{
-                                textTransform: 'none',
-                                borderColor: ATLAS_PALETTE.error,
-                                color: ATLAS_PALETTE.error,
-                                '&:hover': {
-                                    borderColor: ATLAS_PALETTE.error,
-                                    background: 'rgba(199,83,47,.06)',
-                                },
-                            }}
+                    {isAdmin && (
+                        <SettingsSection
+                            title="Reset"
+                            subtitle="Wipes the org's projects, tasks, sub-tasks, agents, runs, notifications, saved credentials and shared secrets. People and their sign-ins stay. Git repositories on disk are not touched."
                         >
-                            Reset Workspace
-                        </Button>
-                    </SettingsSection>
+                            <Button
+                                variant="outlined"
+                                startIcon={<RestartAltRounded sx={{ fontSize: 16 }} />}
+                                onClick={() => setResetOpen(true)}
+                                sx={{
+                                    textTransform: 'none',
+                                    borderColor: ATLAS_PALETTE.error,
+                                    color: ATLAS_PALETTE.error,
+                                    '&:hover': {
+                                        borderColor: ATLAS_PALETTE.error,
+                                        background: 'rgba(199,83,47,.06)',
+                                    },
+                                }}
+                            >
+                                Reset Workspace
+                            </Button>
+                        </SettingsSection>
+                    )}
                 </Box>
             </Box>
 

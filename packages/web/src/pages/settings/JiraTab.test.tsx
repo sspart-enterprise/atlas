@@ -135,6 +135,8 @@ describe('JiraTab', () => {
         expect(screen.getByText('Disconnect Jira?')).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Cancel' }));
         expect(deleted).toBe(false);
+        // Reopening while the cancelled dialog is still exiting leaves it aria-hidden.
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
         await user.click(screen.getByRole('button', { name: 'Disconnect' }));
         const dialog = await screen.findByRole('dialog');
@@ -143,7 +145,10 @@ describe('JiraTab', () => {
         expect(await screen.findByText('Disconnected from Jira')).toBeInTheDocument();
         expect(screen.queryByDisplayValue('https://acme.atlassian.net')).not.toBeInTheDocument();
         expect(screen.getByPlaceholderText('Paste your Jira API token')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
+        // The confirm dialog's own Disconnect button lingers through its exit transition.
+        await waitFor(() =>
+            expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument()
+        );
     });
 
     // Sources moved to each project's Jira tab (migration 010); their tests

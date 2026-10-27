@@ -22,7 +22,7 @@ import {
     useDeleteIssueExternalLink,
 } from '../hooks/useIssueExternalLinks.js';
 import { useAgents } from '../hooks/useAgents.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { useToast } from '../hooks/useToast.js';
 import { WorkItemTable, type WorkItemTableRow } from './WorkItemTable.js';
 import { AddPrLinkDialog } from './AddPrLinkDialog.js';
@@ -122,10 +122,10 @@ export function RelatedItemsCard({
     const [addPrOpen, setAddPrOpen] = useState(false);
     const [unlinkingPr, setUnlinkingPr] = useState<IItemExternalLink | null>(null);
 
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
 
-    const ownerName = settings?.owner_name ?? 'Owner';
-    const ownerAccent = settings?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerName = currentUser?.display_name ?? '';
+    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
 
     const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w] as const)), [agents]);
 

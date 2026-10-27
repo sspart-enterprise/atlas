@@ -1262,8 +1262,8 @@ describe('ActivityLogCard — EventRow branch coverage', () => {
             <ActivityLogCard issueType="task" issueId="S1" activity={activity} agents={[]} />
         );
         await screen.findByText(/created the item/i);
-        // When actor_agent_id agent is not found, actorName = ownerName = 'Owner'
-        expect(screen.getByText('Owner')).toBeInTheDocument();
+        // When actor_agent_id agent is not found, actorName = ownerName = current user's display_name ('Ada')
+        expect(await screen.findByText('Ada')).toBeInTheDocument();
     });
 });
 
@@ -1638,7 +1638,7 @@ describe('ActivityLogCard — actor NOT in agentsById (null ?? fallback paths)',
             />
         );
         // Falls back to ownerName from useSettings → default 'Owner'
-        await waitFor(() => expect(screen.getByText('Owner')).toBeInTheDocument(), {
+        await waitFor(() => expect(screen.getByText('Ada')).toBeInTheDocument(), {
             timeout: 3000,
         });
     });
@@ -1815,7 +1815,7 @@ describe('ActivityLogCard — actor resolved from agentsById', () => {
             />
         );
         // Falls back to ownerName from useSettings → 'Owner'
-        await waitFor(() => expect(screen.getByText('Owner')).toBeInTheDocument(), {
+        await waitFor(() => expect(screen.getByText('Ada')).toBeInTheDocument(), {
             timeout: 3000,
         });
     });

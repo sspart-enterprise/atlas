@@ -8,7 +8,8 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 
 | Route | Page component | Key hooks | Main API endpoints | Modals / drawers | Coming-soon items |
 |---|---|---|---|---|---|
-| `/onboarding` | `Onboarding` | `useSettings`, `useNavigate` | `POST /settings/onboard` | FolderPicker (native dialog) | â€” |
+| `/setup` | `Setup` (outside the shell; 5-step Stepper) | `useCompleteSetup`, `useNavigate` | `POST /setup` | — | License step is a stub (P1) — see [`pages/37-setup.md`](pages/37-setup.md) |
+| `/login` | `Login` (outside the shell) | `useSetupStatus`, `useAuthConfig`, `useLogin`, `useSearchParams` | `GET /setup/status`, `GET /auth/config`, `POST /auth/login`, link to `GET /auth/oidc/start` | — | — Doc: [`pages/38-login.md`](pages/38-login.md) |
 | `/` | `Dashboard` | `useSettings`, `useProjects`, `useDashboard`, `useAgentSummaries`, `useActiveRuns` | `GET /projects`, `GET /dashboard`, `GET /agents?view=summary`, `GET /run?status=queued,in_progress` | `NewProjectModal` (from empty state) | â€” |
 | `/projects` | `Projects` | `useProjects`, `useProjectsPaged`, `useAllRepos`, `useTasks`, `useAgents`, `useSettings`, `useEnabledSchedules` | `GET /projects`, `GET /projects/paged`, `GET /repos`, `GET /tasks`, `GET /agents?view=summary` | `NewProjectModal`, `DeleteProjectModal` | Reclone / auto-fetch / reveal moved to Project Detail's Repos tab (ADR 0018) |
 | `/projects/:id` | `ProjectDetail` (6 tabs: Overview, Tasks, Guard-rails, Repos, Setup, History) | `useProject`, `useIssues({projectId})`, `useProjectCounts`, `useAgents`, `useSettings`, `useProjectEnv`, `useSaveProjectEnv`, `useProjectRepos`, `useCloneProjectRepo`, `useConnectProjectRepo`, `useUpdateProjectRepo`, `useRemoveProjectRepo`, `useCloneJob`, `useCredentials`, `useWorkflows` + `useUpdateProject` (Setup tab `DefaultWorkflowCard`) | `GET /projects/:id`, `PATCH /projects/:id` (`default_workflow_id`), `GET /workflows`, `GET /issues/tree?project_id=…`, `GET /counts/project/:id`, `GET /run?project_id=…`, `GET/PUT /projects/:id/env`, `GET/POST /projects/:id/repos`, `PATCH/DELETE /projects/:id/repos/:repoId` | `DeleteProjectModal`, `ProjectEnvSecretsModal`, `AddRepoDialog`, `EditRepoDialog`, remove-repo `ConfirmActionModal` | Rename, Edit repo URL, Change default branch, Notification routing, Archive — `stubMessage` toasts in `ProjectActionsMenu.tsx` |
@@ -34,9 +35,9 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 | `/analytics?tab&window` | `Analytics` (+ lazy `analytics/{Overview,Delivery,Workflows,Spend}Tab`) | `useAnalyticsSpend` / `useAnalyticsDelivery` / `useAnalyticsWorkflows` (`hooks/useAnalytics.ts`; each tab calls only its own) | `GET /analytics?tz&window`, `GET /analytics/delivery?tz&window`, `GET /analytics/workflows?tz&window` (via `api.analytics.get` / `.delivery` / `.workflows`) | — | Doc: [`pages/30-analytics.md`](pages/30-analytics.md) |
 | `/analytics/project/:projectId` | `AnalyticsProject` | `useQuery(['analytics-project', projectId])`, `useQuery(['analytics-project-tasks', …])` | `GET /analytics/project/:projectId`, `GET /analytics/project/:projectId/tasks?page&limit` (via `api.analytics.project` / `api.analytics.projectTasks`) | — | Doc: [`pages/31-analytics-project.md`](pages/31-analytics-project.md) |
 | `/analytics/task/:taskId` | `AnalyticsTask` | `useQuery(['analytics-task', taskId])`, `useQuery(['analytics-task-children', …])` | `GET /analytics/task/:taskId`, `GET /analytics/task/:taskId/children?page&limit&type` (via `api.analytics.task` / `api.analytics.taskChildren`) | — | Doc: [`pages/32-analytics-task.md`](pages/32-analytics-task.md) |
-| `/notifications` | `Notifications` (2 tabs: external notification, InApp) | `useNotifications`, `useMarkAllRead`, `useResendNotification`, `useCancelNotification`, `useAgents`, `useNow` | `GET /notifications`, `POST /notifications/:id/{resend,cancel}`, `POST /notifications/mark-all-read`, `POST /settings/external-notification/test` | â€” | â€” |
+| `/notifications` | `Notifications` (2 tabs: external notification, InApp) | `useNotifications`, `useMarkAllRead`, `useResendNotification`, `useCancelNotification`, `useAgents`, `useNow` | `GET /notifications`, `POST /notifications/:id/{resend,cancel}`, `POST /notifications/mark-all-read`, `GET /me/preferences`, `POST /me/preferences/notify-test` | â€” | â€” |
 | `/guardrails` | `Guardrails` | `useGuardrails`, `useCreateGuardrail`, `useUpdateGuardrail`, `useDeleteGuardrail`, `useSaveGuardrails`, `useNow` | `GET/POST/PATCH/DELETE /guardrails`, `POST /guardrails/save` | `GuardrailModal` | Discard button only clears session dirty counter, doesn't roll back edits |
-| `/settings` | `Settings` (7 tabs: Profile, Environment, **Shared Secrets**, Model Registry, Notifications, **Jira**, Help & About) | `useSettings`, `useJiraConfig`, `useUpdateJiraConfig`, `useTestJira`, `useSyncJira`, `useAllRepos`, `useWorkflows`, `useUpdateProfile`, `useEnv`, `useUpdateEnv`, `useEnvironmentSecrets`, `useSaveEnvironmentSecrets`, `useRestartServer`, `useCliModels`, `useCreateCliModel`, `useRemoveCliModel`, `useUpdateExternalNotification`, `useUpdateNotifications`, `useCredentials`, `useProjects` | `GET /settings`, `PATCH /settings/profile`, `PATCH /settings/constitution`, `GET/PATCH /settings/env`, `GET/PUT /environment-secrets`, `POST /server/restart`, `GET/POST/DELETE /cli-models`, `PATCH /settings/external-notification`, `POST /settings/external-notification/test`, `PATCH /settings/notifications`, `GET/PUT /integrations/jira`, `POST /integrations/jira/{test,sync}`, `GET /repos`, `GET /workflows`, `POST /settings/reset` | `ResetWorkspaceModal`, Restart Server confirm dialog | Chat-ID Detect button (`NotificationsTab.tsx:209-214`) shows "Detection not yet wired" toast |
+| `/settings` | `Settings` (7 tabs for an org admin: Profile, Environment, **Shared Secrets**, Model Registry, Notifications, **Jira**, Help & About; members don't see Environment) | `useSettings`, `useUpdateOrgSettings`, `useCurrentUser`, `usePreferences`, `useUpdatePreferences`, `useJiraConfig`, `useUpdateJiraConfig`, `useTestJira`, `useSyncJira`, `useAllRepos`, `useWorkflows`, `useEnv`, `useUpdateEnv`, `useEnvironmentSecrets`, `useSaveEnvironmentSecrets`, `useRestartServer`, `useCliModels`, `useCreateCliModel`, `useRemoveCliModel`, `useCredentials`, `useProjects` | `GET /settings`, `PATCH /settings` (workspace path, admin), `GET/PATCH /me/preferences`, `POST /me/preferences/{notify-test,reveal-token,reveal-webhook}`, `GET/PATCH /settings/env` (admin), `GET/PUT /environment-secrets`, `POST /server/restart`, `GET/POST/DELETE /cli-models`, `GET/PUT /integrations/jira`, `POST /integrations/jira/{test,sync}`, `GET /repos`, `GET /workflows`, `POST /settings/reset` (admin) | `ResetWorkspaceModal`, Restart Server confirm dialog | Chat-ID Detect button (`NotificationsTab.tsx:209-214`) shows "Detection not yet wired" toast |
 | `/settings/credentials` | `Credentials` | `useCredentials`, `useMutation(deleteCredential)` | `GET/POST/PATCH/DELETE /credentials` | `CredentialModal` (3-view: kind picker â†’ form â†’ saved), Delete confirm dialog, `CredentialRowMenu` | SSH radio option disabled in the kind picker (`CredentialModal.tsx:415-432`); GitHub App is a working kind. *(corrected 2026-09-22 — "Check expiries", "Verify now" and the App password radio do not exist.)* |
 | `/reminders` | `Reminders` | `useReminders`, `useCreateReminder`, `useCancelReminder`, `useToast` | `GET /reminders`, `POST /reminders`, `DELETE /reminders/:id` | `NewReminderModal`, cancel-confirm `Dialog` | â€” |
 | `/scratch-pad` | `ScratchPad` | `useScratchPadList`, `useCreateScratchPad`, `useUpdateScratchPad`, `useDeleteScratchPad`, `useToast` | `GET /scratch-pad`, `POST /scratch-pad`, `PATCH /scratch-pad/:id`, `DELETE /scratch-pad/:id` | `ScratchPadEditor` (markdown editor modal) | â€” |
@@ -54,7 +55,9 @@ These fire from `AppShell` / `Sidenav` / `Topbar` / `ReportBugLink` regardless o
 
 | Endpoint | Origin | Caching |
 |---|---|---|
-| `GET /api/settings` | `useSettings()` â€” Topbar / Sidenav / RouteGuard / every page | `staleTime: Infinity`, `refetchOnMount: false`, `refetchOnWindowFocus: true` |
+| `GET /api/setup/status`, `GET /api/auth/me` | `AuthGate` — every shell route; `useCurrentUser()` (Sidenav `UserMenu`, owner/assignee chips, Settings) | `staleTime: Infinity`; a 401 from `/auth/me` redirects to `/login` |
+| `GET /api/me/preferences` | `usePreferences()` — Topbar notifications pill, Notifications page, Reminders (timezone) | default (30 s) |
+| `GET /api/settings` | `useSettings()` — org settings (`ai_enabled`, `org_name`, `workspace_path`) for Topbar / Settings | `staleTime: Infinity`, `refetchOnMount: false`, `refetchOnWindowFocus: true` |
 | `GET /api/settings/env` | `useEnv()` via `ReportBugLink` (sidenav footer) | `staleTime: Infinity`, `refetchOnMount: false` (post-2026-06-09 B2 fix) |
 | `GET /api/counts` | `useSidenavCounts()` â€” Sidenav badges Counts ALL agents since 2026-09-12 (was `status='active'`, which disagreed with both `/agents` and `/queue`). | `staleTime: Infinity`, `refetchOnMount: false`, SSE-invalidated |
 | `GET /api/run?limit=500` | `useActiveRuns()` via `HeaderMascot` (Topbar) | `staleTime: 30_000`, `refetchOnMount: false` (post-2026-06-09 B2 fix), SSE-invalidated |
@@ -88,6 +91,10 @@ ALERTS & ADMIN
   Reminders           /reminders
   Guard-rails         /guardrails
   Settings            /settings
+
+FOOTER
+  UserMenu            avatar (accent_color) + display name + Admin/Member
+                      menu: Preferences → /settings · Sign out → POST /auth/logout, then /login
 ```
 
 The shell's scrolling content area is the page's `main` landmark (`App.tsx`). Sidenav entries are real links (`<a href>`; Tab reaches them, Enter follows, a modified click opens a new tab — they were `Box onClick` rows the keyboard could not reach). The Topbar (`packages/web/src/components/Topbar.tsx`) holds the Notifications status indicator (popover: active provider, unread count, links to Notifications and Settings — see [17-notifications.md](pages/17-notifications.md)) and the shortcuts (`?`) icon that opens `ShortcutsDialog` (Cmd/Ctrl+?).
@@ -113,9 +120,10 @@ Below the MUI `md` breakpoint (`<900px`, via `useIsMobile()` in `packages/web/sr
 
 ## Route guard
 
-`packages/web/src/App.tsx:61-88`:
+`/setup` and `/login` render outside the app shell (no sidenav, no topbar). Every other route sits under `AuthGate` (`packages/web/src/components/AuthGate.tsx`):
 
-- If `!settings.onboarding_complete` AND `pathname !== '/onboarding'` â†’ redirect to `/onboarding`.
-- If `settings.onboarding_complete` AND `pathname === '/onboarding'` â†’ redirect to `/`.
+- `GET /setup/status` says `needs_setup` → redirect to `/setup`.
+- `GET /auth/me` returns 401 → redirect to `/login`.
+- Otherwise the shell renders. During both checks the route mounts hidden behind the branded fallback, so its chunk and data load in parallel (ADR 0030).
 
-All other authenticated routes always render once onboarding is complete. There are no env-var feature flags hiding routes.
+Any other API call that returns 401 (session expired mid-use) sends the browser to `/login` (`api/api.ts`, skipped for `/auth/*`, `/setup*`, and when already on `/login` or `/setup`). `/login` itself redirects to `/setup` on a fresh install. There are no env-var feature flags hiding routes.

@@ -147,17 +147,13 @@ describe('Sidenav', () => {
         expect(row).toBeInTheDocument();
     });
 
-    it('navigates to /settings when the owner row at the bottom is clicked', async () => {
+    it('footer user menu: Preferences navigates to /settings through the guard', async () => {
         countsMock.mockReturnValue({});
         navigateSpy.mockClear();
         server.use(...defaultHandlers);
         renderWithProviders(<Sidenav />);
-        // The footer owner row renders ownerName ("Owner" from mock settings) and
-        // a hardcoded "Owner" role label. Both are inside the Box with
-        // onClick={() => go('/settings')}. Clicking either bubbles up and fires.
-        await waitFor(() => expect(screen.getAllByText('Owner').length).toBeGreaterThan(0));
-        // Click the first "Owner" occurrence — it bubbles to the owner-row Box.
-        fireEvent.click(screen.getAllByText('Owner')[0]!);
+        fireEvent.click(await screen.findByRole('button', { name: /Ada/ }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Preferences' }));
         expect(navigateSpy).toHaveBeenCalledWith('/settings');
     });
 });

@@ -1,7 +1,7 @@
 // Snooze choices shared by the Reminders row menu and the feed's reminder card.
-// "Tomorrow 9:00" is 9:00 in the Owner's zone (settings.quiet_hours_timezone,
+// "Tomorrow 9:00" is 9:00 in your zone (preferences.timezone,
 // the same zone the server schedules daily/weekly reminders in), not the
-// browser's, so a phone abroad still snoozes to the Owner's morning.
+// browser's, so a phone abroad still snoozes to your morning.
 
 export interface SnoozeOption {
     label: string;

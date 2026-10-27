@@ -5,11 +5,10 @@ import Typography from '@mui/material/Typography';
 import Divider from '@mui/material/Divider';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { useSidenavCounts } from '../hooks/useSidenavCounts.js';
-import { useSettings } from '../hooks/useSettings.js';
 import { prefetchRoute } from '../utils/prefetchRoute.js';
 import { useConfirmLeave } from '../hooks/useDraftGuard.js';
 import type { SidenavCounts } from '../api/types.js';
-import { InitialAvatar } from './InitialAvatar.js';
+import { UserMenu } from './UserMenu.js';
 import { AtlasLogo } from './AtlasLogo.js';
 
 interface NavItem {
@@ -113,10 +112,6 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
     const navigate = useNavigate();
     const location = useLocation();
     const counts = useSidenavCounts();
-    const { data: settings } = useSettings();
-
-    const ownerName = settings?.owner_name ?? 'Owner';
-
     const confirmLeave = useConfirmLeave();
 
     const go = (path: string) =>
@@ -409,51 +404,8 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
 
             <Divider sx={{ borderColor: ATLAS_PALETTE.sideBorder }} />
 
-            {/* Footer: Owner */}
-            <Box sx={{ p: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                {/* Owner row */}
-                <Box
-                    onClick={() => go('/settings')}
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '10px',
-                        px: 2,
-                        py: 1.5,
-                        borderRadius: '8px',
-                        cursor: 'pointer',
-                        transition: 'all 150ms ease',
-                        '&:hover': { background: ATLAS_PALETTE.slate08 },
-                    }}
-                >
-                    <InitialAvatar
-                        name={ownerName}
-                        color={settings?.accent_color || ATLAS_PALETTE.sideTextStrong}
-                        size={28}
-                        fontSize={13}
-                        fontWeight={600}
-                    />
-                    <Box sx={{ flex: 1, lineHeight: 1.2, minWidth: 0 }}>
-                        <Typography
-                            sx={{
-                                fontSize: 13,
-                                fontWeight: 500,
-                                color: ATLAS_PALETTE.sideTextStrong,
-                                display: 'block',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
-                            {ownerName}
-                        </Typography>
-                        <Typography
-                            sx={{ fontSize: 11, color: ATLAS_PALETTE.sideMuted, display: 'block' }}
-                        >
-                            Owner
-                        </Typography>
-                    </Box>
-                </Box>
+            <Box sx={{ p: 4 }}>
+                <UserMenu onNavigate={go} />
             </Box>
         </Box>
     );

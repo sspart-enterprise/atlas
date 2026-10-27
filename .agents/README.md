@@ -49,7 +49,6 @@ This folder is the **single source of truth for application behavior** — what 
 - [`testing-mcp.md`](testing-mcp.md) — MCP smoke test + Inspector walkthrough
 
 ### Pages (one file per route)
-- [`pages/00-onboarding.md`](pages/00-onboarding.md) — `/onboarding`
 - [`pages/01-dashboard.md`](pages/01-dashboard.md) — `/`
 - [`pages/02-projects.md`](pages/02-projects.md) — `/projects`
 - [`pages/03-project-detail.md`](pages/03-project-detail.md) — `/projects/:id`
@@ -85,6 +84,8 @@ This folder is the **single source of truth for application behavior** — what 
 - [`pages/34-workflow-detail.md`](pages/34-workflow-detail.md) — `/workflows/:id`
 - [`pages/35-workflow-run.md`](pages/35-workflow-run.md) — `/workflows/:id/runs/:runId`
 - [`pages/36-fleet-performance.md`](pages/36-fleet-performance.md) — `/agents/performance`
+- [`pages/37-setup.md`](pages/37-setup.md) — `/setup`
+- [`pages/38-login.md`](pages/38-login.md) — `/login`
 
 ---
 

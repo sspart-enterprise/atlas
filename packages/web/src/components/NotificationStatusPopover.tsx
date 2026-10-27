@@ -4,7 +4,7 @@ import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import Send from '@mui/icons-material/Send';
 import { Link as RouterLink } from 'react-router-dom';
-import { useSettings, isExternalChannelConnected } from '../hooks/useSettings.js';
+import { usePreferences, isExternalChannelConnected } from '../hooks/usePreferences.js';
 import { useSidenavCounts } from '../hooks/useSidenavCounts.js';
 import { ATLAS_PALETTE, ELEVATION } from '../theme/tokens.js';
 
@@ -18,11 +18,11 @@ const PROVIDER_LABEL = { telegram: 'Telegram', teams: 'Microsoft Teams' } as con
 
 /** The topbar Notifications pill: which channel sends, how many are unread, and the way to both pages. */
 export function NotificationStatusPopover({ anchorEl, open, onClose }: INotificationStatusPopoverProps) {
-    const { data: settings } = useSettings();
+    const { data: prefs } = usePreferences();
     const unread = useSidenavCounts().notifications;
-    const connected = isExternalChannelConnected(settings);
-    const provider = PROVIDER_LABEL[settings?.external_notification_provider ?? 'telegram'];
-    const endpoint = settings?.external_notification_endpoint_label ?? null;
+    const connected = isExternalChannelConnected(prefs);
+    const provider = PROVIDER_LABEL[prefs?.notify_provider ?? 'telegram'];
+    const endpoint = prefs?.notify_endpoint_label ?? null;
 
     return (
         <Popover

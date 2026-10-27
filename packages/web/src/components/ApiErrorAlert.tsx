@@ -95,8 +95,13 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
         }
         case 'unauthorized':
             return {
-                title: 'MCP token mismatch',
-                detail: "The X-Atlas-Token header didn't match ATLAS_MCP_TOKEN. Check the value in your `.env` and restart the API.",
+                title: 'Signed out',
+                detail: 'Your session has ended. Sign in again to continue.',
+            };
+        case 'forbidden':
+            return {
+                title: 'Not allowed',
+                detail: message || 'Only an org admin can do this.',
             };
         case 'not_found':
             return { title: 'Not found', detail: message || 'The resource is gone.' };

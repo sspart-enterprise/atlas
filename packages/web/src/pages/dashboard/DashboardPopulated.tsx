@@ -1,5 +1,5 @@
 import Box from '@mui/material/Box';
-import { useSettings } from '../../hooks/useSettings.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useAgents } from '../../hooks/useAgents.js';
 import type { DashboardResponse } from '../../api/types.js';
 import { GreetingBlock } from './GreetingBlock.js';
@@ -15,10 +15,10 @@ interface IDashboardPopulatedProps {
 }
 
 export function DashboardPopulated({ data }: IDashboardPopulatedProps) {
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
     const { data: agents = [] } = useAgents();
 
-    const ownerFullName = settings?.owner_name ?? '';
+    const ownerFullName = currentUser?.display_name ?? '';
     const ownerFirstName = ownerFullName.trim().split(/\s+/)[0] || 'there';
     const awaiting = data.awaiting ?? [];
     const queue = data.queue ?? [];

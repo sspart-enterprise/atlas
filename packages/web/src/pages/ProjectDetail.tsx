@@ -12,7 +12,7 @@ import Button from '@mui/material/Button';
 import { useProject } from '../hooks/useProjects.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useAgents } from '../hooks/useAgents.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { useProjectCounts } from '../hooks/useProjectCounts.js';
 import { useProjectGuardrails } from '../hooks/useProjectGuardrails.js';
 import { flattenIssueTree, useIssues } from '../hooks/useIssues.js';
@@ -32,7 +32,6 @@ import { JiraStatusMapCard } from './project/JiraStatusMapCard.js';
 import { ProjectJiraCard } from './project/ProjectJiraCard.js';
 import { AddRepoDialog } from './project/AddRepoDialog.js';
 import { ProjectReposCard } from './project/ProjectReposCard.js';
-import { ProjectTeamCard } from './project/ProjectTeamCard.js';
 const DeleteProjectModal = lazyNamed(
     () => import('./projects/DeleteProjectModal.js'),
     'DeleteProjectModal'
@@ -96,7 +95,7 @@ export function ProjectDetail() {
         if (noRepos) setAddRepoOpen(true);
     }, [setTab, noRepos]);
     const { data: agents = [] } = useAgents();
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
     // Lifted from per-tab containers so tab swaps are pure-render. The fetches
     // happen once on page mount, the tab containers gate on `data === undefined`
     // and otherwise pass the data straight through.
@@ -153,8 +152,8 @@ export function ProjectDetail() {
         void queryClient.invalidateQueries({ queryKey: ['issues'] });
     }, [queryClient, id]);
 
-    const ownerName = settings?.owner_name ?? 'Owner';
-    const ownerAccent = settings?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerName = currentUser?.display_name ?? '';
+    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
 
     useSetPageTitle(project?.name ?? 'Project', project ? 'Project' : undefined);
 
@@ -256,7 +255,6 @@ export function ProjectDetail() {
                 // ADR 0018 — the scaffold reads a checkout: it needs at least one.
                 aiScaffoldEnabled={repos.some((r) => r.clone_status === 'ready')}
             />
-            <ProjectTeamCard project={project} />
 
             <Tabs
                 value={currentTab}

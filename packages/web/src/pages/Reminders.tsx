@@ -41,7 +41,7 @@ import {
     useSetReminderPaused,
     useSnoozeReminder,
 } from '../hooks/useReminders.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { usePreferences } from '../hooks/usePreferences.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useToast } from '../hooks/useToast.js';
 import { useNow } from '../hooks/useNow.js';
@@ -81,7 +81,7 @@ export function Reminders() {
     useNow();
     const historyQuery = useReminderHistory(showHistory);
     const history = historyQuery.data?.pages.flat() ?? [];
-    const timeZone = useSettings().data?.quiet_hours_timezone ?? null;
+    const timeZone = usePreferences().data?.timezone ?? null;
     const cancelReminder = useCancelReminder();
     const deleteReminder = useDeleteReminder();
     const setPaused = useSetReminderPaused();

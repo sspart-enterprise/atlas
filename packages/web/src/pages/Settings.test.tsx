@@ -4,23 +4,14 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { makeOrgSettings, makePreferences, makeUser } from '../test-utils/factories.js';
 import { Settings } from './Settings.js';
 
 const BASE = 'http://localhost:3000/api';
 
 function baseHandlers() {
     return [
-        // Override default /api/settings to include workspace_path='' so FolderPicker doesn't crash
-        http.get(`${BASE}/settings`, () =>
-            HttpResponse.json({
-                id: 1,
-                owner_name: 'Owner',
-                onboarding_complete: 1,
-                workspace_path: '',
-                server_root: '',
-                accent_color: null,
-            })
-        ),
+        http.get(`${BASE}/settings`, () => HttpResponse.json(makeOrgSettings({ workspace_path: '' }))),
         ...defaultHandlers,
         http.get(`${BASE}/cli-models`, () => HttpResponse.json([])),
         http.get(`${BASE}/tool-catalog`, () => HttpResponse.json({ groups: [] })),
@@ -28,7 +19,7 @@ function baseHandlers() {
         http.get(`${BASE}/settings/env`, () => HttpResponse.json({ vars: [] })),
         // Sub-tab queries — silence MSW unhandled-request errors for tab content components
         http.get(`${BASE}/credentials`, () => HttpResponse.json([])),
-        http.patch(`${BASE}/settings/notifications`, () => HttpResponse.json({})),
+        http.patch(`${BASE}/me/preferences`, () => HttpResponse.json(makePreferences())),
     ];
 }
 
@@ -141,32 +132,20 @@ describe('Settings page', () => {
         });
     });
 
-    it('falls back to "Owner" label when owner_name is null (settings?.owner_name || branch)', async () => {
-        // Covers the `settings?.owner_name || 'Owner'` falsy branch
+    it('shows the Environment tab to an org admin only', async () => {
+        server.use(...baseHandlers());
+        const { unmount } = renderWithProviders(<Settings />, { initialEntries: ['/settings'] });
+        expect(await screen.findByRole('tab', { name: /Environment/ })).toBeInTheDocument();
+        expect(screen.queryByRole('tab', { name: /Team config/ })).not.toBeInTheDocument();
+        unmount();
+
         server.use(
-            ...baseHandlers(),
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    id: 1,
-                    owner_name: null,
-                    onboarding_complete: 1,
-                    workspace_path: '',
-                    server_root: '',
-                    accent_color: null,
-                })
-            )
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ org_role: 'member' })))
         );
-        renderWithProviders(<Settings />, { initialEntries: ['/settings'] });
-        // When owner_name is null → ownerName = 'Owner' (the fallback)
-        await waitFor(
-            () => {
-                expect(screen.queryAllByRole('tab').length).toBeGreaterThan(0);
-            },
-            { timeout: 8000 }
-        );
-        // The subtitle "Owner · local app · ..." should render with the fallback
-        const ownerText = document.body.textContent ?? '';
-        expect(ownerText).toMatch(/Owner/);
+        renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=environment'] });
+        expect(await screen.findByText(/Ada · member · Acme/)).toBeInTheDocument();
+        expect(screen.queryByRole('tab', { name: /Environment/ })).not.toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: /Profile/ })).toHaveAttribute('aria-selected', 'true');
     });
 
     it('navigates back to profile tab from another tab (setTab profile branch — params.delete)', async () => {

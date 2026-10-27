@@ -31,7 +31,7 @@ import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import { useActivity } from '../hooks/useActivity.js';
 import { useAgents } from '../hooks/useAgents.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { useCreateComment, useUpdateComment } from '../hooks/useComments.js';
 import { useDeleteComment } from '../hooks/useDeleteComment.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
@@ -680,10 +680,10 @@ function useActivityData(
     const { data: fetchedAgents = [] } = useAgents({ enabled: !propAgents });
     const items: IActivityItem[] = propActivity ?? fetchedActivity;
     const agents: AgentSummary[] = propAgents ?? fetchedAgents;
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
     const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w])), [agents]);
-    const ownerName = settings?.owner_name ?? 'Owner';
-    const ownerAccent = settings?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerName = currentUser?.display_name ?? '';
+    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
     return { items, agentsById, ownerName, ownerAccent };
 }
 

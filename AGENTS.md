@@ -101,9 +101,12 @@ For full MUI/data-fetching/status-display patterns, see `packages/web/AGENTS.md`
 ## Atlas Domain Rules
 
 ### Single-owner, no multi-user
-- No auth screens, no login flows, no user tables, no session tokens
-- The Owner is always assumed to be the logged-in user
-- All UI is in first-person singular ("Your projects", not "Team projects")
+*(Superseded by Atlas Enterprise P0 — the heading is kept so old links resolve.)*
+- Users sign in: a break-glass email + password account, or OIDC single sign-on. A fresh install runs `/setup` (setup token → first org admin) before anything else; `/login` is the only other public page
+- Sessions exist: the `atlas_session` cookie gates every `/api` route; the web client sends a 401 to `/login`
+- Org roles are `admin | member`. Admin-only controls (org settings, Environment, Reset) are hidden from members, never greyed out
+- Project roles and per-user filtering arrive in P2 — until then every signed-in user sees every project, item and agent
+- Personal surfaces stay first person ("Your profile", your notifications, your reminders). "Owner" in older code and docs means the signed-in user
 
 ### Workflows own routing
 - Two item kinds: a **Task** (top level) and its **Sub-tasks**. There are no epics, stories or bugs

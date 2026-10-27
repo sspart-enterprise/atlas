@@ -7,12 +7,9 @@ import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
-import Checkbox from '@mui/material/Checkbox';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
-import { useTeamConfig } from '../../hooks/useTeamConfig.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 
 const MONO = '"JetBrains Mono", monospace';
@@ -42,14 +39,8 @@ export function NewProjectModal({ open, onClose }: Props) {
     const [description, setDescription] = useState('');
     const [issueKeyPrefix, setIssueKeyPrefix] = useState('');
     const [prefixTouched, setPrefixTouched] = useState(false);
-    const [teamManaged, setTeamManaged] = useState(true);
     const [submitting, setSubmitting] = useState(false);
-    const { data: teamConfig } = useTeamConfig();
-    const isPublisher = teamConfig?.role === 'publisher';
     const [submitError, setSubmitError] = useState<string | null>(null);
-    // Set once the POST succeeds, so a retry after a failed team-config PATCH
-    // doesn't create the project again (and 409 on its own prefix).
-    const [createdId, setCreatedId] = useState<string | null>(null);
     const [prefixStatus, setPrefixStatus] = useState<
         | { kind: 'idle' }
         | { kind: 'invalid' }
@@ -67,10 +58,8 @@ export function NewProjectModal({ open, onClose }: Props) {
             setDescription('');
             setIssueKeyPrefix('');
             setPrefixTouched(false);
-            setTeamManaged(true);
             setSubmitting(false);
             setSubmitError(null);
-            setCreatedId(null);
             setPrefixStatus({ kind: 'idle' });
         }
     }, [open]);
@@ -129,25 +118,18 @@ export function NewProjectModal({ open, onClose }: Props) {
 
     const canSubmit =
         name.trim().length > 0 &&
-        (prefixStatus.kind === 'ok' || prefixStatus.kind === 'unverified' || createdId !== null) &&
+        (prefixStatus.kind === 'ok' || prefixStatus.kind === 'unverified') &&
         !submitting;
 
     async function handleCreate() {
         setSubmitting(true);
         setSubmitError(null);
-        let id = createdId;
         try {
-            if (id === null) {
-                const project = await api.projects.create({
-                    name: name.trim(),
-                    issue_key_prefix: issueKeyPrefix,
-                    ...(description.trim() ? { description: description.trim() } : {}),
-                });
-                id = project.id;
-                setCreatedId(id);
-            }
-            // Create doesn't take team_managed; the publisher-only flag goes through update.
-            if (isPublisher && teamManaged) await api.projects.update(id, { team_managed: true });
+            const { id } = await api.projects.create({
+                name: name.trim(),
+                issue_key_prefix: issueKeyPrefix,
+                ...(description.trim() ? { description: description.trim() } : {}),
+            });
             await qc.invalidateQueries({ queryKey: ['projects'] });
             onClose();
             // Straight to Repos: a project with no repo can't run a workflow,
@@ -155,12 +137,6 @@ export function NewProjectModal({ open, onClose }: Props) {
             navigate(`/projects/${id}?tab=repos`);
         } catch (e) {
             const msg = e instanceof Error ? e.message : 'Could not create the project';
-            if (id !== null) {
-                void qc.invalidateQueries({ queryKey: ['projects'] });
-                setSubmitError(`The project was created, but adding it to the team config failed: ${msg}`);
-                setSubmitting(false);
-                return;
-            }
             if (/prefix/i.test(msg)) {
                 // Another tab claimed the prefix between our probe and this POST.
                 setPrefixStatus({ kind: 'collision', conflict: null });
@@ -284,24 +260,6 @@ export function NewProjectModal({ open, onClose }: Props) {
                         multiline
                         minRows={2}
                     />
-                    {isPublisher && (
-                        <FormControlLabel
-                            control={
-                                <Checkbox
-                                    size="small"
-                                    checked={teamManaged}
-                                    onChange={(e) => setTeamManaged(e.target.checked)}
-                                />
-                            }
-                            label={
-                                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                                    Include in team config — publishes this project&apos;s repos, guard-rails,
-                                    scripts, Jira queries, workflows and their agents to the team repo. Never
-                                    its secrets. You can change this later on the project page.
-                                </Typography>
-                            }
-                        />
-                    )}
                     {submitError && <Alert severity="error">{submitError}</Alert>}
                 </Box>
 

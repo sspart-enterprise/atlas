@@ -7,6 +7,7 @@ import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeAgent, makeSubTask, makeTask } from '../test-utils/factories.js';
 import { TaskDetail } from './TaskDetail.js';
+import { makeUser } from '../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -650,9 +651,7 @@ describe('TaskDetail page', () => {
             task: makeTask({ id: 'E_OWN_NULL' }),
         });
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({ id: 1, owner_name: null, onboarding_complete: 1 })
-            )
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: '' })))
         );
         renderTask('E_OWN_NULL');
         expect(await screen.findByText('Task One')).toBeInTheDocument();

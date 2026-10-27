@@ -7,7 +7,7 @@ import { NotificationStatusPopover } from './NotificationStatusPopover.js';
 
 function serve(settings: Record<string, unknown>, unread: number) {
     server.use(
-        http.get('*/api/settings', () => HttpResponse.json({ external_notification_provider: 'telegram', ...settings })),
+        http.get('*/api/me/preferences', () => HttpResponse.json({ notify_provider: 'telegram', ...settings })),
         http.get('*/api/counts', () =>
             HttpResponse.json({ projects: 0, tasks: 0, queue: 0, agents: 0, notifications: unread })
         )
@@ -19,7 +19,7 @@ const open = () => renderWithProviders(<NotificationStatusPopover anchorEl={docu
 describe('NotificationStatusPopover', () => {
     it('names the sending provider, its endpoint and the unread count', async () => {
         serve(
-            { external_notification_token_set: true, external_notification_chat_id: '42', external_notification_endpoint_label: '@atlas_bot' },
+            { notify_token_set: true, notify_chat_id: '42', notify_endpoint_label: '@atlas_bot' },
             3
         );
         open();
@@ -31,7 +31,7 @@ describe('NotificationStatusPopover', () => {
     });
 
     it('Teams set up but untested; one unread', async () => {
-        serve({ external_notification_provider: 'teams', external_notification_webhook_url_set: true }, 1);
+        serve({ notify_provider: 'teams', notify_webhook_set: true }, 1);
         open();
         expect(await screen.findByText('Sending via Microsoft Teams')).toBeInTheDocument();
         expect(screen.getByText('Set up, not tested yet.')).toBeInTheDocument();
@@ -39,7 +39,7 @@ describe('NotificationStatusPopover', () => {
     });
 
     it('a Telegram token left behind after switching to Teams is not a channel', async () => {
-        serve({ external_notification_provider: 'teams', external_notification_token_set: true, external_notification_chat_id: '42' }, 0);
+        serve({ notify_provider: 'teams', notify_token_set: true, notify_chat_id: '42' }, 0);
         open();
         expect(await screen.findByText('No external channel')).toBeInTheDocument();
         expect(screen.getByText('No unread notifications')).toBeInTheDocument();

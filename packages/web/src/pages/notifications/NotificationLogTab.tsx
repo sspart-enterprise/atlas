@@ -1,9 +1,9 @@
-import type { INotification, ISettings } from '@atlas/shared';
+import type { INotification, IUserPreferences } from '@atlas/shared';
 import { useDeferredMount } from '../../hooks/useDeferredMount.js';
 import { NotificationLogTabContent } from './NotificationLogTabContent.js';
 
 interface Props {
-    settings: ISettings | undefined;
+    prefs: IUserPreferences | undefined;
     allRows: INotification[];
 }
 

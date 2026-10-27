@@ -10,8 +10,8 @@ import HubOutlined from '@mui/icons-material/HubOutlined';
 import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
 import HelpOutlineRounded from '@mui/icons-material/HelpOutlineRounded';
 import SyncRounded from '@mui/icons-material/SyncRounded';
-import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { ProfileTab } from './settings/ProfileTab.js';
 import { EnvironmentTab } from './settings/EnvironmentTab.js';
@@ -20,7 +20,6 @@ import { ModelRegistryTab } from './settings/ModelRegistryTab.js';
 import { NotificationsTab } from './settings/NotificationsTab.js';
 import { HelpAboutTab } from './settings/HelpAboutTab.js';
 import { JiraTab } from './settings/JiraTab.js';
-import { TeamConfigTab } from './settings/TeamConfigTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 
@@ -31,7 +30,6 @@ const TAB_KEYS = [
     'models',
     'notifications',
     'jira',
-    'team',
     'help',
 ] as const;
 type TabKey = (typeof TAB_KEYS)[number];
@@ -42,17 +40,20 @@ function isTabKey(value: string | null): value is TabKey {
 
 // Legacy `?tab=telegram` URLs from before the settings-tab rename still
 // redirect to the current Notifications tab so any old bookmarks keep working.
-function coerceTab(raw: string | null): TabKey {
+function coerceTab(raw: string | null, isAdmin: boolean): TabKey {
     if (raw === 'telegram') return 'notifications';
+    if (raw === 'environment' && !isAdmin) return 'profile';
     return isTabKey(raw) ? raw : 'profile';
 }
 
 export function Settings() {
     useSetPageTitle('Settings');
     const { data: settings, isLoading } = useSettings();
+    const user = useCurrentUser();
+    const isAdmin = user?.org_role === 'admin';
     const [searchParams, setSearchParams] = useSearchParams();
     const rawTab = searchParams.get('tab');
-    const tab: TabKey = coerceTab(rawTab);
+    const tab: TabKey = coerceTab(rawTab, isAdmin);
 
     function setTab(next: TabKey) {
         const params = new URLSearchParams(searchParams);
@@ -72,14 +73,12 @@ export function Settings() {
         );
     }
 
-    const ownerName = settings?.owner_name || 'Owner';
-
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
             <PageHeader
                 icon="settings"
                 title="Settings"
-                subtitle={`${ownerName} · local app · no auth · settings live in the Atlas server directory`}
+                subtitle={`${user?.display_name ?? ''} · ${isAdmin ? 'org admin' : 'member'} · ${settings?.org_name ?? ''}`}
             />
 
             {/* Tab bar */}
@@ -113,12 +112,14 @@ export function Settings() {
                         iconPosition="start"
                         icon={<PersonOutlineRounded sx={{ fontSize: 18 }} />}
                     />
-                    <Tab
-                        value="environment"
-                        label="Environment"
-                        iconPosition="start"
-                        icon={<DnsRounded sx={{ fontSize: 18 }} />}
-                    />
+                    {isAdmin && (
+                        <Tab
+                            value="environment"
+                            label="Environment"
+                            iconPosition="start"
+                            icon={<DnsRounded sx={{ fontSize: 18 }} />}
+                        />
+                    )}
                     <Tab
                         value="secrets"
                         label="Shared Secrets"
@@ -144,12 +145,6 @@ export function Settings() {
                         icon={<SyncRounded sx={{ fontSize: 18 }} />}
                     />
                     <Tab
-                        value="team"
-                        label="Team config"
-                        iconPosition="start"
-                        icon={<GroupsOutlined sx={{ fontSize: 18 }} />}
-                    />
-                    <Tab
                         value="help"
                         label="Help & About"
                         iconPosition="start"
@@ -165,7 +160,6 @@ export function Settings() {
             {tab === 'models' && <ModelRegistryTab />}
             {tab === 'notifications' && <NotificationsTab />}
             {tab === 'jira' && <JiraTab />}
-            {tab === 'team' && <TeamConfigTab />}
             {tab === 'help' && <HelpAboutTab />}
         </Box>
     );

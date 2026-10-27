@@ -30,7 +30,7 @@ import {
 import { useToast } from '../hooks/useToast.js';
 import { IssueDeleteAction } from '../components/ConfirmDeleteModal.js';
 import { useProjectLabels } from '../hooks/useProjectLabels.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { useItemAgentRuns } from '../hooks/useAgents.js';
 import { api } from '../api/api.js';
 import type { ISubTask } from '@atlas/shared';
@@ -44,7 +44,7 @@ export function SubTaskDetail() {
     useSetPageTitle(subTaskId, 'Sub-task');
 
     const { data: full, isLoading } = useSubTaskFull(subTaskId);
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
     const deleteSubTask = useDeleteSubTask();
     const createSubTask = useCreateSubTask();
     const updateSubTask = useUpdateSubTask();
@@ -110,8 +110,8 @@ export function SubTaskDetail() {
         );
     }
 
-    const ownerName = settings?.owner_name ?? 'Owner';
-    const ownerAccent = settings?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerName = currentUser?.display_name ?? '';
+    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
 
     const parents: ParentLink[] = parentTask
         ? [{ label: 'Task', text: parentTask.id, href: `/tasks/${parentTask.id}` }]

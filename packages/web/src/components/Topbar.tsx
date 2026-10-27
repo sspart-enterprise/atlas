@@ -4,7 +4,7 @@ import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
-import { useSettings, isExternalChannelConnected } from '../hooks/useSettings.js';
+import { usePreferences, isExternalChannelConnected } from '../hooks/usePreferences.js';
 import { useAiEnabled } from '../hooks/useAiEnabled.js';
 import { useSSEStatus } from '../hooks/useSSE.js';
 import { NotificationStatusPopover } from './NotificationStatusPopover.js';
@@ -17,10 +17,10 @@ interface Props {
 }
 
 export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
-    const { data: settings } = useSettings();
+    const { data: prefs } = usePreferences();
     const { aiEnabled } = useAiEnabled();
     const sseState = useSSEStatus();
-    const notificationsConnected = isExternalChannelConnected(settings);
+    const notificationsConnected = isExternalChannelConnected(prefs);
     const [notificationsAnchor, setNotificationsAnchor] = useState<HTMLElement | null>(null);
 
     // Use semantic tokens (which Mercury preserves) rather than the brand-hue

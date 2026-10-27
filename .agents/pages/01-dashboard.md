@@ -57,7 +57,7 @@ The panels are read-only listings; clicking a row navigates to `/tasks/:id` or `
 
 ## Edge cases / quirks
 - Empty state takes over when `(data.kpis?.projectCount ?? 0) === 0`. The loading branch beats both — `isPending || data === undefined` always renders `<BrandedFallback />` first, even if `useSettings` has data ready.
-- The "Greeting" pulls just the first word of `owner_name` (`Dashboard.tsx:23-24`).
+- The "Greeting" pulls just the first word of the signed-in user's `display_name` (`useCurrentUser()`, `Dashboard.tsx`).
 
 ## Connectivity
 - **Pages**: [Projects](02-projects.md) — empty-state CTA opens its New Project modal; [Queue](13-queue.md) — "In motion" rows are the same underlying runs Queue lists; issue detail pages — every awaiting/in-motion row deep-links straight to its entity.

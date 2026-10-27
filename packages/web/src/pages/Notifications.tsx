@@ -14,7 +14,7 @@ import TuneRounded from '@mui/icons-material/TuneRounded';
 import DoneAllRounded from '@mui/icons-material/DoneAllRounded';
 import SendRounded from '@mui/icons-material/SendRounded';
 import InboxOutlined from '@mui/icons-material/InboxOutlined';
-import { useSettings, isExternalChannelConnected } from '../hooks/useSettings.js';
+import { usePreferences, isExternalChannelConnected } from '../hooks/usePreferences.js';
 import { useNotifications, useNotificationFeed, useMarkAllRead } from '../hooks/useNotifications.js';
 import { useAgents } from '../hooks/useAgents.js';
 import { useToast } from '../hooks/useToast.js';
@@ -70,7 +70,7 @@ export function Notifications() {
     const [tab, setTab] = useTabParam<TabKey>(TAB_KEYS, 'external');
     const isMobile = useIsMobile();
 
-    const { data: settings } = useSettings();
+    const { data: prefs } = usePreferences();
     const markAllRead = useMarkAllRead();
     const toast = useToast();
 
@@ -88,13 +88,13 @@ export function Notifications() {
         predicate: (q) => {
             const k = q.queryKey;
             if (!Array.isArray(k)) return false;
-            return k[0] === 'notifications' || k[0] === 'agents' || k[0] === 'settings';
+            return k[0] === 'notifications' || k[0] === 'agents' || k[0] === 'preferences';
         },
     });
     const handleRefresh = useCallback(() => {
         void queryClient.invalidateQueries({ queryKey: ['notifications'] });
         void queryClient.invalidateQueries({ queryKey: ['agents'] });
-        void queryClient.invalidateQueries({ queryKey: ['settings'] });
+        void queryClient.invalidateQueries({ queryKey: ['preferences'] });
     }, [queryClient]);
     // useNow ticks every 60s so the relative label ages forward even when no new
     // delivery arrives (otherwise "5h ago" would stay "5h ago" until the next send).
@@ -112,8 +112,8 @@ export function Notifications() {
     }
 
     const openSettings = () => navigate('/settings?tab=notifications');
-    const externalConnected = isExternalChannelConnected(settings);
-    const endpointLabel = settings?.external_notification_endpoint_label ?? null;
+    const externalConnected = isExternalChannelConnected(prefs);
+    const endpointLabel = prefs?.notify_endpoint_label ?? null;
 
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
@@ -138,7 +138,7 @@ export function Notifications() {
                                     </>
                                 ) : (
                                     // Credentials saved but never tested: not "not connected".
-                                    ` · ${settings?.external_notification_provider === 'teams' ? 'Teams' : 'Telegram'} set up, not tested yet`
+                                    ` · ${prefs?.notify_provider === 'teams' ? 'Teams' : 'Telegram'} set up, not tested yet`
                                 )}
                                 {' · last delivery '}
                                 <Box
@@ -290,7 +290,7 @@ export function Notifications() {
                 </Box>
             ) : (
                 <>
-                    {tab === 'external' && <NotificationLogTab settings={settings} allRows={allRows} />}
+                    {tab === 'external' && <NotificationLogTab prefs={prefs} allRows={allRows} />}
                     {tab === 'in-app' && <InAppFeedTab allRows={allRows} agents={agents} />}
                 </>
             )}

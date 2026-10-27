@@ -7,6 +7,7 @@ import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeAgent, makeProject, makeSubTask, makeTask } from '../test-utils/factories.js';
 import { SubTaskDetail } from './SubTaskDetail.js';
+import { makeUser } from '../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -921,9 +922,7 @@ describe('SubTaskDetail page', () => {
                 activity: [],
                 agents: [],
             }),
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({ id: 1, owner_name: null, onboarding_complete: 1 })
-            )
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: '' })))
         );
         renderPage('T90');
         expect(await screen.findByText('Sub-task One')).toBeInTheDocument();

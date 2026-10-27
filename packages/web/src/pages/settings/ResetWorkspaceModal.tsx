@@ -107,7 +107,7 @@ export function ResetWorkspaceModal({ open, onClose }: Props) {
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <FormHeading>Reset all workspace data?</FormHeading>
                     <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
-                        This wipes Atlas and returns to onboarding. It cannot be undone.
+                        This wipes the org's work. People and their sign-ins stay. It cannot be undone.
                     </Typography>
                 </Box>
                 <IconButton onClick={handleClose} size="small" disabled={resetting}>

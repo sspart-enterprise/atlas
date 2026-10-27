@@ -19,7 +19,7 @@ import {
 import { useTasks, useTransitionTask } from '../hooks/useTasks.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useAgents } from '../hooks/useAgents.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import type { IssueStatus, ITaskListItem } from '@atlas/shared';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
@@ -53,7 +53,7 @@ export function Tasks() {
 
     const { data: projects = [], error: projectsError, refetch: refetchProjects } = useProjects();
     const { data: agents = [] } = useAgents();
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
 
     // `?project=` holds the name (links from Project Detail); an id works too.
     const project = projectSlug
@@ -68,8 +68,8 @@ export function Tasks() {
         refetch: refetchTasks,
     } = useTasks(projectId);
 
-    const ownerName = settings?.owner_name ?? 'Owner';
-    const ownerAccent = settings?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerName = currentUser?.display_name ?? '';
+    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
 
     const filtered = useMemo(() => {
         return scopedTasks.filter((e) => {

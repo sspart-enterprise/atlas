@@ -33,7 +33,7 @@ import {
 import { useCreateSubTask } from '../hooks/useSubTasks.js';
 import { IssueDeleteAction } from '../components/ConfirmDeleteModal.js';
 import { useProjectLabels } from '../hooks/useProjectLabels.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { useItemAgentRuns } from '../hooks/useAgents.js';
 import { useDraftGuard } from '../hooks/useDraftGuard.js';
 import { IssueDetailShell, IssueDetailLoading } from './issues/IssueDetailShell.js';
@@ -161,7 +161,7 @@ export function TaskDetail() {
     useSetPageTitle(id ?? '', 'Task');
 
     const { data: full, isLoading } = useTaskFull(id ?? '');
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
     const transitionTask = useTransitionTask();
     const assignTask = useAssignTask();
     const updateTask = useUpdateTask();
@@ -216,8 +216,8 @@ export function TaskDetail() {
     const assignee = task.assignee_agent_id
         ? (agentsById.get(task.assignee_agent_id) ?? null)
         : null;
-    const ownerName = settings?.owner_name ?? 'Owner';
-    const ownerAccent = settings?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerName = currentUser?.display_name ?? '';
+    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
     const labelSuggestions = projectLabels?.labels ?? [];
 
     const addOptions: AddRelatedMenuOption[] = [
