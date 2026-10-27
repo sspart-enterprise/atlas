@@ -55,3 +55,28 @@ export function createWorkflow(
 export function createTask(request: APIRequestContext, title: string) {
     return apiPost<{ id: string; status: string }>(request, '/api/tasks', { project_id: PROJECT_ID, title });
 }
+
+// Atlas Enterprise P0: name/accent live on the signed-in user, the
+// notification channel, toggles and quiet hours on their preferences.
+export type Me = { id: string; display_name: string; accent_color: string; org_role: string };
+export type Prefs = {
+    notify_provider: 'telegram' | 'teams';
+    notify_token_set: boolean;
+    notify_chat_id: string | null;
+    notify_webhook_set: boolean;
+    notify_event_toggles: Record<string, boolean>;
+    notify_last_test_ok: number | null;
+    quiet_hours_from: string | null;
+    quiet_hours_to: string | null;
+    quiet_hours_enabled: boolean;
+    timezone: string | null;
+    terminal_idle_notify_seconds: number;
+};
+export const getMe = (request: APIRequestContext) => apiGet<Me>(request, '/api/auth/me');
+export const getPrefs = (request: APIRequestContext) => apiGet<Prefs>(request, '/api/me/preferences');
+
+export async function setPrefs(request: APIRequestContext, data: Record<string, unknown>): Promise<Prefs> {
+    const res = await request.patch(`${API}/api/me/preferences`, { data });
+    expect(res.status(), `PATCH /api/me/preferences: ${await res.text()}`).toBe(200);
+    return (await res.json()) as Prefs;
+}

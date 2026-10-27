@@ -784,6 +784,17 @@ describe('web push follows the outward rules (toggles + quiet hours)', () => {
         expect((await notificationsService.get(n.id))?.push_status).toBe('none');
     });
 
+    it('turning quiet hours off while a push is held still delivers it on the next flush', async () => {
+        await quietHours();
+        const n = await silentCreate('ci.failed');
+        await sendWebPushForNotification(n.id, 'ci.failed', new Date('2026-10-16T23:30:00Z'));
+        expect(sendNotification).not.toHaveBeenCalled();
+        await testDb.updateTable('users').set({ quiet_hours_enabled: 0 }).where('id', '=', PUSH_USER).execute();
+        await flushDeferredPush(new Date('2026-10-16T23:31:00Z'));
+        expect(sendNotification).toHaveBeenCalledTimes(1);
+        expect((await notificationsService.get(n.id))?.push_status).toBe('sent');
+    });
+
     it('an in-app-only event (no key) is held only by quiet hours', async () => {
         const n = await silentCreate(null);
         await sendWebPushForNotification(n.id, null, new Date('2026-10-16T12:00:00Z'));

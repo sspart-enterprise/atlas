@@ -23,10 +23,10 @@ import { setThemeMode } from '../helpers/theme.js';
 // is the whole window — sidebar, top bar and all of the page — and the
 // virtualised lists render every row because they are all "on screen".
 //
-// ORDER IS LOAD-BEARING. Onboarding is captured last: clearing it makes
-// RouteGuard redirect every route to /onboarding, and `assertNotOnboarding`
-// fails any capture that lands there anyway, because the failure mode is a
-// plausible-looking wrong image rather than an error.
+// SIGNED IN. Every page needs a session (Atlas Enterprise P0); a capture that
+// lands on /login or /setup fails `assertSignedIn`, because the failure mode is
+// a plausible-looking wrong image rather than an error. The sign-in page itself
+// is captured from a fresh, cookie-less context.
 
 const OUT = join(process.cwd(), 'docs', 'guide', 'images');
 const WIDTH = 1440;
@@ -116,13 +116,13 @@ async function settle(page: Page): Promise<void> {
     await page.waitForTimeout(1200);
 }
 
-async function assertNotOnboarding(page: Page, name: string): Promise<void> {
-    expect(page.url(), `${name} captured the onboarding redirect, not its page`).not.toContain('/onboarding');
+async function assertSignedIn(page: Page, name: string): Promise<void> {
+    expect(new URL(page.url()).pathname, `${name} captured the sign-in redirect, not its page`).not.toMatch(/^\/(login|setup)/);
 }
 
 async function open(page: Page, path: string, name: string, ready?: (p: Page) => Promise<void>): Promise<void> {
     await goto(page, path, { allow: [/ERR_ABORTED/, /Failed to load resource/] });
-    await assertNotOnboarding(page, name);
+    await assertSignedIn(page, name);
     if (ready) await ready(page);
     await settle(page);
 }
@@ -348,17 +348,14 @@ test.describe('@guide capture the user-guide screenshots', () => {
         await capture(page, '/agents', 'doc-58-agents-dark', text('Code Reviewer'));
     });
 
-    // LAST, and it must stay last — see the header.
-    test('onboarding', async ({ page }) => {
-        await page.request.post(`${API}/api/settings/test/clear-onboarding`);
-        await goto(page, '/onboarding');
-        await expect(page.getByText(/welcome to atlas/i).first()).toBeVisible();
+    // First-run onboarding is gone: the first screen is now sign-in.
+    test('sign in', async ({ browser }) => {
+        const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL ?? 'http://127.0.0.1:6010', storageState: { cookies: [], origins: [] }, viewport: { width: WIDTH, height: BASE_HEIGHT } });
+        const page = await ctx.newPage();
+        await page.goto('/login');
+        await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
         await settle(page);
-        await shoot(page, 'doc-01-onboarding', 'window');
-        await page.getByLabel(/display name/i).fill('Alex Rivera');
-        await page.getByRole('button', { name: /next/i }).click();
-        await expect(page.getByText(/step 2 of 2/i).first()).toBeVisible();
-        await settle(page);
-        await shoot(page, 'doc-02-onboarding-workspace', 'window');
+        await shoot(page, 'doc-01-sign-in', 'window');
+        await ctx.close();
     });
 });

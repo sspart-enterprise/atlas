@@ -1,14 +1,14 @@
 import { createServer, type Server } from 'node:http';
 import { test, expect } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
-import { API, apiGet, FAKE_TELEGRAM_PORT } from '../helpers/api.js';
+import { FAKE_TELEGRAM_PORT, getPrefs, setPrefs } from '../helpers/api.js';
 import { EXTERNAL_NOTIFICATION_EVENT_KEYS, EXTERNAL_NOTIFICATION_EVENT_LABELS } from '../../packages/shared/src/types/index.js';
 
 // Settings → Notifications without sending anything: event toggles persist,
-// quiet hours save and refuse a bad time visibly, idle threshold bounds.
+// quiet hours save and refuse a bad time visibly, idle threshold bounds. All of
+// it is the signed-in user's own preferences (GET/PATCH /api/me/preferences).
 
-type S = { quiet_hours_enabled: number; quiet_hours_from: string | null; terminal_idle_notify_seconds: number; external_notification_event_toggles: string };
-const settings = (request: import('@playwright/test').APIRequestContext) => apiGet<S>(request, '/api/settings');
+const settings = getPrefs;
 
 // A fake Telegram Bot API (ATLAS_TELEGRAM_API_BASE points here) plus two
 // Teams webhooks, one that accepts and one that fails.
@@ -40,11 +40,17 @@ test.beforeAll(async () => {
 
 test.afterAll(async ({ request }) => {
     fake.close();
-    await request.patch(`${API}/api/settings/external-notification`, {
-        data: { external_notification_provider: 'telegram', external_notification_chat_id: null, external_notification_token: null, external_notification_webhook_url: null },
-    });
-    await request.patch(`${API}/api/settings/notifications`, {
-        data: { quiet_hours_enabled: 0, quiet_hours_from: '22:00', quiet_hours_to: '08:00', quiet_hours_timezone: 'UTC', terminal_idle_notify_seconds: 300, external_notification_event_toggles: {} },
+    await setPrefs(request, {
+        notify_provider: 'telegram',
+        notify_chat_id: null,
+        notify_token: null,
+        notify_webhook: null,
+        quiet_hours_enabled: false,
+        quiet_hours_from: '22:00',
+        quiet_hours_to: '08:00',
+        timezone: 'UTC',
+        terminal_idle_notify_seconds: 300,
+        notify_event_toggles: {},
     });
 });
 
@@ -54,11 +60,11 @@ test('event toggle, quiet hours and idle threshold persist; a bad time is refuse
     const first = page.locator('input[type="checkbox"]').first();
     const was = await first.isChecked();
     await first.click();
-    await expect.poll(async () => (await settings(request)).external_notification_event_toggles).not.toBe('{}');
+    await expect.poll(async () => (await settings(request)).notify_event_toggles).not.toEqual({});
     await page.reload();
     await expect(page.locator('input[type="checkbox"]').first()).toBeChecked({ checked: !was });
 
-    const quiet = page.getByText(/Off — external notifications|External notifications are muted/).locator('..').locator('input[type=checkbox]');
+    const quiet = page.getByRole('switch', { name: 'Quiet hours' });
     if (!(await quiet.isChecked())) await quiet.click();
     const from = page.getByLabel('Quiet hours from');
     await expect(from).toBeEnabled();
@@ -90,7 +96,7 @@ test('Telegram: save, Send Test, a bad token, the eye, reveal and a Chat ID edit
     await tokenField(page).fill('good-token');
     await page.getByPlaceholder(/-100/).fill('42');
     await page.getByPlaceholder(/-100/).blur();
-    await expect.poll(async () => (await apiGet<{ external_notification_token_set: boolean }>(request, '/api/settings')).external_notification_token_set).toBe(true);
+    await expect.poll(async () => (await settings(request)).notify_token_set).toBe(true);
     await page.getByRole('button', { name: 'Send Test Message' }).click();
     await expect(page.getByText('Test message sent')).toBeVisible();
     await expect(pill(page)).toHaveText('Connected · @e2e_fake_bot');
@@ -99,7 +105,7 @@ test('Telegram: save, Send Test, a bad token, the eye, reveal and a Chat ID edit
 
     // Clicking the eye after typing shows the value and saves nothing.
     const patches: string[] = [];
-    page.on('request', (r) => { if (r.method() === 'PATCH' && r.url().includes('external-notification')) patches.push(r.url()); });
+    page.on('request', (r) => { if (r.method() === 'PATCH' && r.url().includes('/api/me/preferences')) patches.push(r.url()); });
     await tokenField(page).fill('bad');
     await page.getByRole('button', { name: 'Reveal token' }).first().click();
     await expect(tokenField(page)).toHaveAttribute('type', 'text');
@@ -163,17 +169,19 @@ test('Teams: a good webhook connects, a failing one says why; Telegram settings 
 
     await page.getByRole('combobox').first().click();
     await page.getByRole('option', { name: /Telegram/ }).click();
-    await expect.poll(async () => (await apiGet<{ external_notification_provider: string; external_notification_token_set: boolean }>(request, '/api/settings'))).toMatchObject({
-        external_notification_provider: 'telegram',
-        external_notification_token_set: true,
+    await expect.poll(async () => await settings(request)).toMatchObject({
+        notify_provider: 'telegram',
+        notify_token_set: true,
     });
 });
 
 
 test('every event toggle persists both ways; quiet hours To, the same-time copy and the time zone persist', async ({ page, request }) => {
-    await request.patch(`${API}/api/settings/notifications`, { data: { external_notification_event_toggles: {}, quiet_hours_enabled: 1, quiet_hours_from: '22:00', quiet_hours_to: '08:00', quiet_hours_timezone: 'Pacific/Chatham' } });
+    // One reload per event key: ~55s on a dev box, too close to the 60s default.
+    test.slow();
+    await setPrefs(request, { notify_event_toggles: {}, quiet_hours_enabled: true, quiet_hours_from: '22:00', quiet_hours_to: '08:00', timezone: 'Pacific/Chatham' });
     await goto(page, '/settings?tab=notifications');
-    const toggles = async () => JSON.parse((await settings(request)).external_notification_event_toggles || '{}') as Record<string, boolean>;
+    const toggles = async () => (await settings(request)).notify_event_toggles;
     for (const key of EXTERNAL_NOTIFICATION_EVENT_KEYS) {
         const sw = page.getByRole('switch', { name: EXTERNAL_NOTIFICATION_EVENT_LABELS[key].title, exact: true });
         const was = await sw.isChecked();
@@ -189,14 +197,14 @@ test('every event toggle persists both ways; quiet hours To, the same-time copy 
     await to.fill('06:45');
     await to.blur();
     await expect(page.getByText('Quiet hours saved')).toBeVisible();
-    await expect.poll(async () => (await apiGet<{ quiet_hours_to: string }>(request, '/api/settings')).quiet_hours_to).toBe('06:45');
+    await expect.poll(async () => (await settings(request)).quiet_hours_to).toBe('06:45');
     await page.reload();
     await expect(page.getByLabel('Quiet hours to')).toHaveValue('06:45');
 
     await page.getByLabel('Quiet hours from').fill('06:45');
     await expect(page.getByText('From and To are the same, so there is no quiet window.')).toBeVisible();
     await page.getByLabel('Quiet hours from').blur();
-    await expect.poll(async () => (await apiGet<{ quiet_hours_from: string }>(request, '/api/settings')).quiet_hours_from).toBe('06:45');
+    await expect.poll(async () => (await settings(request)).quiet_hours_from).toBe('06:45');
 
     // The saved zone is not this browser's: say so, and offer to switch.
     const device = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -204,7 +212,7 @@ test('every event toggle persists both ways; quiet hours To, the same-time copy 
     await expect(page.getByText(`(this device is in ${device})`)).toBeVisible();
     await page.getByRole('button', { name: `Use ${device}` }).click();
     await expect(page.getByText(`Time zone set to ${device}`)).toBeVisible();
-    await expect.poll(async () => (await apiGet<{ quiet_hours_timezone: string }>(request, '/api/settings')).quiet_hours_timezone).toBe(device);
+    await expect.poll(async () => (await settings(request)).timezone).toBe(device);
     await page.reload();
     await expect(page.getByText("(this device's zone)")).toBeVisible();
 
@@ -212,5 +220,5 @@ test('every event toggle persists both ways; quiet hours To, the same-time copy 
     await page.getByRole('switch', { name: 'Quiet hours' }).click();
     await expect(page.getByText('Off — external notifications deliver at any hour.')).toBeVisible();
     await expect(page.getByLabel('Quiet hours from')).toBeDisabled();
-    await expect.poll(async () => (await apiGet<{ quiet_hours_enabled: number }>(request, '/api/settings')).quiet_hours_enabled).toBe(0);
+    await expect.poll(async () => (await settings(request)).quiet_hours_enabled).toBe(false);
 });

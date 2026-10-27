@@ -189,9 +189,13 @@ export async function sendWebPushForNotification(
             const g = sub.user_id ? gating.get(sub.user_id) : undefined;
             return g ? outwardGate(eventKey, g, at) : 'off';
         };
-        const subs = heldSince
-            ? all.filter((sub) => gate(sub, heldSince) === 'hold' && gate(sub, now) === 'send')
-            : all.filter((sub) => gate(sub, now) === 'send');
+        const sendable = all.filter((sub) => gate(sub, now) === 'send');
+        const wasHeld = heldSince ? sendable.filter((sub) => gate(sub, heldSince) === 'hold') : [];
+        // Judged with today's prefs: if the user since turned quiet hours off
+        // (or moved them) nobody matches as held — send to everyone eligible
+        // now rather than dropping the push (same rule as heldFor in
+        // external-notifications.ts).
+        const subs = heldSince ? (wasHeld.length > 0 ? wasHeld : sendable) : sendable;
         const held = heldSince ? [] : all.filter((sub) => gate(sub, now) === 'hold');
         if (held.length > 0) {
             await db
@@ -307,17 +311,19 @@ export async function sendTestPush(userId: string): Promise<{
 export async function flushDeferredPush(now: Date = new Date()): Promise<number> {
     const pending = await db
         .selectFrom('notifications')
-        .select(['id', 'external_event_key', 'created_at'])
+        .select(['id', 'external_event_key', 'created_at', 'push_deferred_at'])
         .where('push_deferred_at', 'is not', null)
         .execute();
     if (pending.length === 0) return 0;
+    // Judge "held" at the moment it was held, not when the row was created.
+    const heldAt = new Map(pending.map((r) => [Number(r.id), new Date(r.push_deferred_at as string)]));
     const subs = (await db.selectFrom('push_subscriptions').select(['user_id']).execute()) as Array<{ user_id: string }>;
     const gating = await gatingByUser();
     const ready = pending.filter((r) => {
-        const createdAt = new Date(r.created_at);
+        const at = heldAt.get(Number(r.id)) as Date;
         return subs.every((s) => {
             const g = gating.get(s.user_id);
-            return !g || outwardGate(r.external_event_key, g, createdAt) !== 'hold' || outwardGate(null, g, now) !== 'hold';
+            return !g || outwardGate(r.external_event_key, g, at) !== 'hold' || outwardGate(null, g, now) !== 'hold';
         });
     });
     if (ready.length === 0) return 0;
@@ -334,7 +340,7 @@ export async function flushDeferredPush(now: Date = new Date()): Promise<number>
         .execute();
     rows.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
     for (const r of rows) {
-        await sendWebPushForNotification(Number(r.id), r.external_event_key, now, new Date(r.created_at)).catch(() => {});
+        await sendWebPushForNotification(Number(r.id), r.external_event_key, now, heldAt.get(Number(r.id)) ?? new Date(r.created_at)).catch(() => {});
     }
     return rows.length;
 }

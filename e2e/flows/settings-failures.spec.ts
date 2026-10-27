@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
-import { API, apiGet } from '../helpers/api.js';
+import { API, apiGet, getMe, setPrefs } from '../helpers/api.js';
 
 // What the Settings pages do when the API errors, the network drops, or two
 // tabs edit the same thing. Saves must never look successful when they weren't.
@@ -8,9 +8,9 @@ import { API, apiGet } from '../helpers/api.js';
 const allow = { allow: [/500|Failed to fetch|ERR_|net::/] };
 
 test('a 500 on a profile save says so and puts the old value back', async ({ page, request }) => {
-    const before = (await apiGet<{ owner_name: string }>(request, '/api/settings')).owner_name;
+    const before = (await getMe(request)).display_name;
     await goto(page, '/settings', allow);
-    await page.route('**/api/settings/profile', (r) => r.fulfill({ status: 500, json: { error: 'disk full', kind: 'internal_error' } }));
+    await page.route('**/api/me/preferences', (r) => r.fulfill({ status: 500, json: { error: 'disk full', kind: 'internal_error' } }));
     await page.getByLabel('Display Name').fill('Should not stick');
     await page.getByLabel('Display Name').blur();
     await expect(page.getByText('Could not save')).toBeVisible();
@@ -53,7 +53,7 @@ test('a failed credential delete leaves the row and says why', async ({ page, re
 });
 
 test('two tabs editing the display name: the last save wins and both see it after reload', async ({ browser, request }) => {
-    const before = (await apiGet<{ owner_name: string }>(request, '/api/settings')).owner_name;
+    const before = (await getMe(request)).display_name;
     const ctx = await browser.newContext();
     const a = await ctx.newPage();
     const b = await ctx.newPage();
@@ -61,12 +61,12 @@ test('two tabs editing the display name: the last save wins and both see it afte
     await goto(b, '/settings');
     await a.getByLabel('Display Name').fill('From tab A');
     await a.getByLabel('Display Name').blur();
-    await expect.poll(async () => (await apiGet<{ owner_name: string }>(request, '/api/settings')).owner_name).toBe('From tab A');
+    await expect.poll(async () => (await getMe(request)).display_name).toBe('From tab A');
     await b.getByLabel('Display Name').fill('From tab B');
     await b.getByLabel('Display Name').blur();
-    await expect.poll(async () => (await apiGet<{ owner_name: string }>(request, '/api/settings')).owner_name).toBe('From tab B');
+    await expect.poll(async () => (await getMe(request)).display_name).toBe('From tab B');
     await a.reload();
     await expect(a.getByLabel('Display Name')).toHaveValue('From tab B');
     await ctx.close();
-    await request.patch(`${API}/api/settings/profile`, { data: { owner_name: before } });
+    await setPrefs(request, { display_name: before });
 });

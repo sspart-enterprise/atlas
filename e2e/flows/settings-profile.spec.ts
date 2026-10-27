@@ -1,21 +1,26 @@
 import { tmpdir } from 'node:os';
 import { test, expect, type APIRequestContext } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
-import { API, apiGet } from '../helpers/api.js';
+import { API, apiGet, getMe, setPrefs } from '../helpers/api.js';
 
-// Settings → Profile: every field, edited twice, checked after reload.
+// Settings → Profile: every field, edited twice, checked after reload. Name
+// and accent are the signed-in user's preferences; the workspace folder is an
+// org setting only an org admin (the e2e session) can change.
 
-type S = { owner_name: string; accent_color: string; workspace_path: string };
-const settings = (r: APIRequestContext) => apiGet<S>(r, '/api/settings');
+type S = { display_name: string; accent_color: string; workspace_path: string };
+const settings = async (r: APIRequestContext): Promise<S> => {
+    const me = await getMe(r);
+    const org = await apiGet<{ workspace_path: string }>(r, '/api/settings');
+    return { display_name: me.display_name, accent_color: me.accent_color, workspace_path: org.workspace_path };
+};
 let orig: S;
 
 test.beforeAll(async ({ request }) => {
     orig = await settings(request);
 });
 test.afterAll(async ({ request }) => {
-    await request.patch(`${API}/api/settings/profile`, {
-        data: { owner_name: orig.owner_name, accent_color: orig.accent_color, workspace_path: orig.workspace_path },
-    });
+    await setPrefs(request, { display_name: orig.display_name, accent_color: orig.accent_color });
+    await request.patch(`${API}/api/settings`, { data: { workspace_path: orig.workspace_path } });
 });
 
 test('display name: Enter and blur save, blank reverts, capped at 100, unicode kept', async ({ page, request }) => {
@@ -23,11 +28,11 @@ test('display name: Enter and blur save, blank reverts, capped at 100, unicode k
     const name = page.getByLabel('Display Name');
     await name.fill('E2E Owner');
     await name.press('Enter');
-    await expect.poll(async () => (await settings(request)).owner_name).toBe('E2E Owner');
+    await expect.poll(async () => (await settings(request)).display_name).toBe('E2E Owner');
     await page.reload();
     await page.getByLabel('Display Name').fill('Ünïcødé 名前 👋');
     await page.getByLabel('Display Name').blur();
-    await expect.poll(async () => (await settings(request)).owner_name).toBe('Ünïcødé 名前 👋');
+    await expect.poll(async () => (await settings(request)).display_name).toBe('Ünïcødé 名前 👋');
 
     await page.getByLabel('Display Name').fill('   ');
     await page.getByLabel('Display Name').blur();
@@ -66,7 +71,7 @@ test('workspace folder: typing saves once with the exact value; Browse picks a f
     await goto(page, '/settings', { allow: [/404/] });
     const patches: string[] = [];
     page.on('request', (r) => {
-        if (r.method() === 'PATCH' && r.url().includes('/settings/profile')) patches.push(r.postData() ?? '');
+        if (r.method() === 'PATCH' && new URL(r.url()).pathname === '/api/settings') patches.push(r.postData() ?? '');
     });
     const field = page.getByLabel('Workspace Folder');
     await field.click();

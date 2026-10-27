@@ -16,7 +16,7 @@ and the whole page — taken from real agent runs against a small sample project
 ## Contents
 
 1. [Install and first boot](#1-install-and-first-boot)
-2. [Onboarding](#2-onboarding)
+2. [First boot and signing in](#2-first-boot-and-signing-in)
 3. [Dashboard](#3-dashboard)
 4. [Credentials](#4-credentials)
 5. [Projects and repos](#5-projects-and-repos)
@@ -73,21 +73,20 @@ Code. Every marketplace agent defaults to the `claude` CLI.
 
 ---
 
-## 2. Onboarding
+## 2. First boot and signing in
 
-On first boot every route redirects to `/onboarding` until it is complete.
+A fresh install has no users. The server prints a one-time **setup token** to its log; open `/setup`,
+enter it, and create the break-glass admin account (email + password), skip or fill in single sign-on
+(OIDC), and set the organisation name and scheduling time zone. The licence step is a placeholder until
+licensing ships.
 
-![Onboarding step 1 — display name and owner-chip colour](images/doc-01-onboarding.png)
+![Sign in](images/doc-01-sign-in.png)
 
-Step 1 is your display name and an accent colour for your owner chip. Your display name is the only
-identity Atlas has. There is no users table — every comment, reporter chip and commit trailer is signed
-with this string.
-
-![Onboarding step 2 — workspace folder](images/doc-02-onboarding-workspace.png)
-
-Step 2 is the **workspace folder**: where Atlas clones every repo and creates every agent worktree — pick
-somewhere with disk space. The path must be absolute; Atlas creates it if it does not exist, and you can
-change it later in `Settings → Profile`.
+After that every visit without a session lands on `/login`: sign in with the break-glass account, or with
+**Sign in with SSO** once an admin has configured it. Your name, accent colour and notification settings
+are personal (`Settings → Profile` / `Notifications`). The **workspace folder** — where the server clones
+repos and creates agent worktrees until runners arrive — is an org setting an org admin sets in
+`Settings → Profile`; the path must be absolute and Atlas creates it if it does not exist.
 
 ---
 
@@ -604,10 +603,10 @@ is a **Script** step in the workflow, where you type the command and Atlas runs 
 
 ![Settings — Profile](images/doc-50-settings-profile.png)
 
-- **Profile** — display name, accent colour, workspace folder, the light/dark **Appearance** toggle, a
-  link to **Git Credentials**, and **Reset Workspace**, which wipes projects, Tasks, sub-tasks, agents,
-  runs, notifications and saved credentials, clears the external notification channel, and returns you to
-  onboarding. It does **not** touch anything on disk. Changing the workspace folder does not move existing
+- **Profile** — your display name and accent colour, the light/dark **Appearance** toggle, a link to
+  **Git Credentials**, and for org admins the workspace folder and **Reset Workspace**, which wipes
+  projects, Tasks, sub-tasks, agents, runs, notifications, shared secrets and saved credentials. People,
+  their sign-ins and preferences, and the audit log are kept. It does **not** touch anything on disk. Changing the workspace folder does not move existing
   projects — move or symlink them first.
 
 ![Settings — Environment](images/doc-51-settings-environment.png)

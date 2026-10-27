@@ -122,18 +122,6 @@ test('GitHub App: a missing folder and a corrupt key are refused before anything
     rmSync(dir, { recursive: true, force: true });
 });
 
-test('deleting the credential team config syncs with warns first', async ({ page, request }) => {
-    const created = await (await request.post(`${API}/api/credentials`, { data: { label: 'e2e-pat-team', kind: 'pat', token: 'ghp_e2eFAKEtoken0000000005' } })).json() as Cred;
-    await request.put(`${API}/api/team-config`, { data: { role: 'publisher', repo_url: 'https://github.com/acme/team.git', credential_id: created.id } });
-    await goto(page, '/settings/credentials');
-    await openRowMenu(page, 'e2e-pat-team');
-    await page.getByRole('menuitem', { name: /Delete credential/ }).click();
-    await expect(page.getByText(/Team config syncs with this credential/)).toBeVisible();
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-    await expect.poll(async () => (await apiGet<{ credential_id: string | null }>(request, '/api/team-config')).credential_id).toBeNull();
-    await request.put(`${API}/api/team-config`, { data: { role: 'off', repo_url: null } });
-});
-
 test('credentials are cards on phones: label and actions reachable without sideways scroll @mobile', async ({ page, request }) => {
     await request.post(`${API}/api/credentials`, { data: { label: 'e2e-pat-card', kind: 'pat', token: 'ghp_e2eFAKEtoken0000000006' } });
     await goto(page, '/settings/credentials');

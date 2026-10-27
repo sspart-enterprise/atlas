@@ -141,7 +141,10 @@ async function bootstrapAdmin(apiLog: string): Promise<void> {
                     path: '/',
                     expires: Math.floor(Date.now() / 1000) + 7 * 86_400,
                     httpOnly: true,
-                    secure: true,
+                    // Not Secure: Playwright's request fixture only sends a
+                    // Secure cookie over https or to *.localhost, never to
+                    // http://127.0.0.1, so every API call would be a 401.
+                    secure: false,
                     sameSite: 'Lax',
                 },
             ],

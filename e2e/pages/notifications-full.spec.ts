@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
-import { API, FAKE_TELEGRAM_PORT, apiGet, apiPost, chainGraph, createTask, createWorkflow } from '../helpers/api.js';
+import { API, FAKE_TELEGRAM_PORT, apiGet, apiPost, chainGraph, createTask, createWorkflow, setPrefs } from '../helpers/api.js';
 import { insertNotifications, sql, type NotificationRow } from '../helpers/db.js';
 
 // /notifications against the REAL API: every event type's icon, label and click
@@ -42,22 +42,22 @@ function unparseable(body: string): boolean {
     return odd('_') || odd('*') || odd('`') || text.split('[').length !== text.split(']').length;
 }
 
+// The channel is the signed-in admin's own: they are the only user, so every
+// system event and every Resend goes to it.
 async function telegram(request: APIRequestContext, token: string | null): Promise<void> {
-    const res = await request.patch(`${API}/api/settings/external-notification`, {
-        data: { external_notification_provider: 'telegram', external_notification_token: token, external_notification_chat_id: token ? '42' : null },
-    });
-    expect(res.status(), await res.text()).toBeLessThan(300);
+    await setPrefs(request, { notify_provider: 'telegram', notify_token: token, notify_chat_id: token ? '42' : null });
 }
 
 /** Quiet hours around now (UTC), so the minute tick never sends a held row mid-test. */
 async function quietNow(request: APIRequestContext, on: boolean): Promise<void> {
     const h = new Date().getUTCHours();
     const hh = (n: number) => `${String((n + 24) % 24).padStart(2, '0')}:00`;
-    await request.patch(`${API}/api/settings/notifications`, {
-        data: on
-            ? { quiet_hours_enabled: 1, quiet_hours_from: hh(h - 1), quiet_hours_to: hh(h + 2), quiet_hours_timezone: 'UTC' }
-            : { quiet_hours_enabled: 0, quiet_hours_from: '22:00', quiet_hours_to: '08:00' },
-    });
+    await setPrefs(
+        request,
+        on
+            ? { quiet_hours_enabled: true, quiet_hours_from: hh(h - 1), quiet_hours_to: hh(h + 2), timezone: 'UTC' }
+            : { quiet_hours_enabled: false, quiet_hours_from: '22:00', quiet_hours_to: '08:00' },
+    );
 }
 
 test.beforeEach(() => {
@@ -466,10 +466,10 @@ test.describe('/notifications — outward delivery from real producers', () => {
     test.beforeEach(async ({ request }) => {
         await telegram(request, 'good-token');
         await quietNow(request, false);
-        await request.patch(`${API}/api/settings/notifications`, { data: { external_notification_event_toggles: {} } });
+        await setPrefs(request, { notify_event_toggles: {} });
     });
     test.afterEach(async ({ request }) => {
-        await request.patch(`${API}/api/settings/notifications`, { data: { external_notification_event_toggles: {} } });
+        await setPrefs(request, { notify_event_toggles: {} });
     });
 
     async function parkThenReply(request: APIRequestContext, name: string) {
@@ -500,7 +500,7 @@ test.describe('/notifications — outward delivery from real producers', () => {
     });
 
     test('a finish whose toggle is off stays in the log as Skipped, naming the toggle, and Send now sends it', async ({ page, request }) => {
-        await request.patch(`${API}/api/settings/notifications`, { data: { external_notification_event_toggles: { 'workflow.finished': false } } });
+        await setPrefs(request, { notify_event_toggles: { 'workflow.finished': false } });
         const name = `E2E skip ${Date.now()}`;
         await parkThenReply(request, name);
         await goto(page, '/notifications');

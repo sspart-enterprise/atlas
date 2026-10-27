@@ -1,9 +1,10 @@
 import { createECDH, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createServer, type Server } from 'node:https';
 import { test, expect, type APIRequestContext } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
-import { API, apiGet, apiPost, chainGraph, createTask, createWorkflow } from '../helpers/api.js';
+import { API, apiGet, apiPost, chainGraph, createTask, createWorkflow, setPrefs } from '../helpers/api.js';
 import { sql } from '../helpers/db.js';
 
 // Web push end to end, short of Google's push service: the API's real
@@ -16,7 +17,7 @@ import { sql } from '../helpers/db.js';
 const PUSH_PORT = 6094;
 const ENDPOINT = `https://127.0.0.1:${PUSH_PORT}/push/e2e-device`;
 // Written by global-setup, which also makes the API trust it.
-const TLS = new URL('../../e2e-logs/push-tls/', import.meta.url).pathname;
+const TLS = fileURLToPath(new URL('../../e2e-logs/push-tls/', import.meta.url));
 
 interface Received {
     headers: Record<string, string | string[] | undefined>;
@@ -77,18 +78,19 @@ test.beforeAll(async ({ request }) => {
 test.beforeEach(async ({ request }) => {
     received = [];
     sql('DELETE FROM notifications');
-    await settings(request, { external_notification_event_toggles: {}, quiet_hours_enabled: 0, quiet_hours_from: '22:00', quiet_hours_to: '08:00' });
+    await settings(request, { notify_event_toggles: {}, quiet_hours_enabled: false, quiet_hours_from: '22:00', quiet_hours_to: '08:00' });
 });
 
 test.afterAll(async ({ request }) => {
     await request.post(`${API}/api/push-subscriptions/unsubscribe`, { data: { endpoint: ENDPOINT } });
-    await settings(request, { external_notification_event_toggles: {}, quiet_hours_enabled: 0, quiet_hours_from: '22:00', quiet_hours_to: '08:00' });
+    await settings(request, { notify_event_toggles: {}, quiet_hours_enabled: false, quiet_hours_from: '22:00', quiet_hours_to: '08:00' });
     server.close();
 });
 
+// The subscription belongs to the signed-in admin, so their own toggles and
+// quiet hours gate it.
 async function settings(request: APIRequestContext, data: Record<string, unknown>): Promise<void> {
-    const res = await request.patch(`${API}/api/settings/notifications`, { data });
-    expect(res.status(), await res.text()).toBeLessThan(300);
+    await setPrefs(request, data);
 }
 
 /** A real producer: a workflow whose only step is the Owner parks its Task. */
@@ -177,7 +179,7 @@ test.describe('in the browser', () => {
 });
 
 test('a switched-off event is not pushed', async ({ request }) => {
-    await settings(request, { external_notification_event_toggles: { 'item.status_changed:waiting_for_info': false } });
+    await settings(request, { notify_event_toggles: { 'item.status_changed:waiting_for_info': false } });
     const taskId = await park(request, `E2E push off ${Date.now()}`);
     await expect.poll(async () => (await pushRow(request, taskId)) !== undefined, { timeout: 30_000 }).toBe(true);
     await new Promise((r) => setTimeout(r, 3_000));
@@ -188,14 +190,14 @@ test('a switched-off event is not pushed', async ({ request }) => {
 test('inside quiet hours the push is held, then sent once by the minute tick after the window ends', async ({ request }) => {
     const h = new Date().getUTCHours();
     const hh = (n: number) => `${String((n + 24) % 24).padStart(2, '0')}:00`;
-    await settings(request, { quiet_hours_enabled: 1, quiet_hours_from: hh(h - 1), quiet_hours_to: hh(h + 2), quiet_hours_timezone: 'UTC' });
+    await settings(request, { quiet_hours_enabled: true, quiet_hours_from: hh(h - 1), quiet_hours_to: hh(h + 2), timezone: 'UTC' });
     const taskId = await park(request, `E2E push quiet ${Date.now()}`);
     await expect.poll(async () => (await pushRow(request, taskId))?.push_status, { timeout: 30_000 }).toBe('pending');
     await new Promise((r) => setTimeout(r, 3_000));
     expect(received).toHaveLength(0);
 
     // Window over: the next minute tick flushes the held push exactly once.
-    await settings(request, { quiet_hours_enabled: 0 });
+    await settings(request, { quiet_hours_enabled: false });
     await expect.poll(() => received.length, { timeout: 75_000, intervals: [2_000] }).toBe(1);
     expect(received[0]!.payload.body).toContain(taskId);
     await expect.poll(async () => (await pushRow(request, taskId))?.push_status).toBe('sent');
