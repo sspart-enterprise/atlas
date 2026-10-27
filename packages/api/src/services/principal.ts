@@ -17,7 +17,7 @@ export interface IRunClaims {
 
 // Spec §3.3: one global onRequest hook resolves exactly one principal per
 // request, or answers 401. Reads are no longer open.
-export type Principal = { kind: 'user'; user: UserRow } | { kind: 'run'; run: IRunClaims };
+type Principal = { kind: 'user'; user: UserRow } | { kind: 'run'; run: IRunClaims };
 
 declare module 'fastify' {
     interface FastifyRequest {
@@ -40,6 +40,16 @@ const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 const UNAUTHORIZED: ApiErrorBody = { error: 'Sign in required', kind: 'unauthorized' };
 const CROSS_ORIGIN: ApiErrorBody = { error: 'Cross-origin request rejected', kind: 'forbidden' };
+
+function decodedPath(url: string): string {
+    const path = url.split('?')[0] ?? '';
+    try {
+        return decodeURIComponent(path);
+    } catch {
+        // Malformed escapes: treat as API so it gets the 401, not a pass.
+        return '/api/';
+    }
+}
 
 export function publicOrigin(): string {
     return new URL(process.env['ATLAS_PUBLIC_URL'] ?? 'http://localhost:4000').origin;
@@ -74,8 +84,10 @@ export function registerPrincipalHook(app: FastifyInstance): void {
 
     app.addHook('onRequest', async (req, reply) => {
         req.principal = null;
-        if (!req.url.startsWith('/api/')) return;
+        // Decide on what the router matched, never the raw URL: find-my-way
+        // decodes the path, so `/%61pi/tasks` reaches the `/api/tasks` handler.
         const route = req.routeOptions.url;
+        if (!(route ?? decodedPath(req.url)).startsWith('/api/')) return;
         const isPublic = route !== undefined && PUBLIC_ROUTES.has(`${req.method} ${route}`);
         req.principal = await resolve(req);
         if (!req.principal && !isPublic) return reply.status(401).send(UNAUTHORIZED);

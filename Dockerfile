@@ -21,7 +21,10 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 RUN npm install -g pnpm@11.5.1
 WORKDIR /app
-COPY --from=build /app /app
+# Not root: the server runs agent CLIs, git and terminals that execute
+# model-directed commands. Mount the workspace folder writable by uid 1000.
+COPY --from=build --chown=node:node /app /app
+USER node
 ENV NODE_ENV=production \
     ATLAS_BIND_HOST=0.0.0.0 \
     API_PORT=8080

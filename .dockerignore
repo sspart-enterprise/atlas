@@ -1,8 +1,9 @@
 **/node_modules
 **/dist
 .git
-.env
-.env.prod
+**/.env*
+!.env.example
+!.env.prod.example
 .superpowers
 .claude
 e2e-logs

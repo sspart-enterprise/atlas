@@ -334,6 +334,8 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
 
     // CREATE -- the hot path.
     app.post('/api/cli/sessions', async (req: FastifyRequest, reply: FastifyReply) => {
+        // Users only, checked before any worktree is created.
+        const user = requireUser(req);
         const body = CliSessionCreateSchema.parse(req.body);
         const project = await projectsService.get(body.project_id);
         if (!project) return reply.status(404).send({ error: 'project not found', kind: 'not_found' });
@@ -535,7 +537,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 .insertInto('cli_sessions')
                 .values({
                     id: sessionId,
-                    user_id: requireUser(req).id,
+                    user_id: user.id,
                     project_id: project.id,
                     repo_id: repo.id,
                     title,
@@ -637,6 +639,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     app.post(
         '/api/cli/sessions/standalone',
         async (req: FastifyRequest, reply: FastifyReply) => {
+            const user = requireUser(req);
             const body = CliSessionStandaloneCreateSchema.parse(req.body);
 
             // Trust boundary. `resolve()` alone is not enough — it would
@@ -699,7 +702,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                     .insertInto('cli_sessions')
                     .values({
                         id: sessionId,
-                        user_id: requireUser(req).id,
+                        user_id: user.id,
                         project_id: null,
                         title,
                         status: 'active',

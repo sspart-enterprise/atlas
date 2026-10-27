@@ -28,7 +28,7 @@ interface IFlow {
     exp: number;
 }
 
-export function callbackUrl(): string {
+function callbackUrl(): string {
     return `${publicOrigin()}/api/auth/oidc/callback`;
 }
 
@@ -87,7 +87,7 @@ function openFlow(value: string | null): IFlow | null {
     }
 }
 
-export function flowCookie(value: string): string {
+function flowCookie(value: string): string {
     return `${OIDC_FLOW_COOKIE}=${value}; Path=/api/auth/oidc; HttpOnly; Secure; SameSite=Lax; Max-Age=${FLOW_TTL_S}`;
 }
 
@@ -116,10 +116,9 @@ export async function startOidcLogin(): Promise<{ redirect: string; cookie: stri
 }
 
 /**
- * JIT provisioning (spec §3.2): only for an allowed email domain; match by
- * subject, else by email only when the IdP vouches for it (never link an
- * unverified email to an existing account, or anyone who can set their IdP
- * email could take over the break-glass admin); else create. The admin group
+ * JIT provisioning (spec §3.2): only for an IdP-verified email in an allowed
+ * domain (an unverified one could claim the domain, or take over the
+ * break-glass admin by linking); match by subject, else by email, else create. The admin group
  * is re-evaluated on every login, except break-glass accounts stay admin.
  */
 async function provision(claims: client.IDToken, adminGroup: string | null, allowed: string[]): Promise<UserRow> {
@@ -127,6 +126,12 @@ async function provision(claims: client.IDToken, adminGroup: string | null, allo
     const domain = email.split('@')[1] ?? '';
     if (!email || !allowed.map((d) => d.toLowerCase()).includes(domain)) {
         throw new OidcLoginError('domain_not_allowed', `email domain not allowed: ${domain || '(none)'}`);
+    }
+    // The allowed-domain rule is only as good as the email: an IdP that lets
+    // users set their own (Keycloak profiles, social connections, multi-tenant
+    // Entra) would otherwise let an outsider claim an allowed domain.
+    if (claims['email_verified'] !== true) {
+        throw new OidcLoginError('oidc_failed', 'the identity provider did not verify this email');
     }
     const groups = Array.isArray(claims['groups']) ? (claims['groups'] as unknown[]).map(String) : [];
     const isAdmin = !!adminGroup && groups.includes(adminGroup);
@@ -136,9 +141,7 @@ async function provision(claims: client.IDToken, adminGroup: string | null, allo
     if (!user) {
         const byEmail = await findUserByEmail(email);
         if (byEmail) {
-            if (claims['email_verified'] !== true) {
-                throw new OidcLoginError('oidc_failed', 'unverified email matches an existing account');
-            }
+            if (byEmail.status !== 'active') throw new OidcLoginError('deactivated', 'user is deactivated');
             if (byEmail.oidc_subject) throw new OidcLoginError('oidc_failed', 'account is linked to another identity');
             user = await db
                 .updateTable('users')

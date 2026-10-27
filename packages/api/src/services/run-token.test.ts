@@ -73,4 +73,14 @@ describe('run tokens', () => {
         });
         expect([401, 403]).not.toContain(res.statusCode);
     });
+
+    it('cannot start a terminal session (users only), and is refused before any work', async () => {
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/cli/sessions',
+            headers: { authorization: `Bearer ${mintRunToken(claims, 60_000)}` },
+            payload: {},
+        });
+        expect(res.statusCode).toBe(403);
+    });
 });

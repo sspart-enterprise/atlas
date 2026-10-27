@@ -49,6 +49,20 @@ describe('auth matrix', () => {
         expect(leaks).toEqual([]);
     });
 
+    it.each(['/%61pi/projects', '/%61%70%69/projects', '/api%2Fprojects', '/%61pi/credentials/x/token'])(
+        '401s a percent-encoded /api path the router decodes (%s)',
+        async (url) => {
+            const res = await app.inject({ method: 'GET', url });
+            expect(res.statusCode).not.toBe(200);
+            expect([401, 404]).toContain(res.statusCode);
+        },
+    );
+
+    it('rejects an encoded-path write without a session or Origin', async () => {
+        const res = await app.inject({ method: 'POST', url: '/%61pi/projects', payload: { name: 'P', issue_key_prefix: 'PRJ' } });
+        expect(res.statusCode).toBe(401);
+    });
+
     it('401s an unknown /api path too (no route oracle)', async () => {
         const res = await app.inject({ method: 'GET', url: '/api/definitely-not-a-route' });
         expect(res.statusCode).toBe(401);

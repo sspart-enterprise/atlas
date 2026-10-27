@@ -1,3 +1,4 @@
+import { db } from '../db/kysely-client.js';
 import { notificationsService, SKIPPED_NO_CHANNEL, SKIPPED_WHILE_HELD } from './notifications.js';
 import { telegramTransport } from './transports/telegram.js';
 import { teamsTransport } from './transports/teams.js';
@@ -73,7 +74,7 @@ export function isInQuietHours(
 // quiet until requested.
 const DEFAULT_OFF_EVENT_KEYS = new Set<ExternalNotificationEventKey>(['terminal.waiting_for_input']);
 
-export function isEventEnabled(eventKey: string, g: Pick<IGatingPrefs, 'notify_event_toggles'>): boolean {
+function isEventEnabled(eventKey: string, g: Pick<IGatingPrefs, 'notify_event_toggles'>): boolean {
     const toggles = g.notify_event_toggles ?? {};
     if (toggles[eventKey] === false) return false;
     if (toggles[eventKey] !== true && DEFAULT_OFF_EVENT_KEYS.has(eventKey as ExternalNotificationEventKey)) return false;
@@ -131,8 +132,19 @@ async function sendTo(recipients: INotifyRecipient[], message: string): Promise<
     return delivered;
 }
 
-export async function channelConfigured(): Promise<boolean> {
-    return (await listNotifyRecipients()).length > 0;
+/** Recipients for one row: its addressee only, or (system events) everyone with a channel. */
+function addressed(recipients: INotifyRecipient[], userId: string | null): INotifyRecipient[] {
+    return userId ? recipients.filter((r) => r.user_id === userId) : recipients;
+}
+
+async function rowUserId(notificationId: number): Promise<string | null> {
+    const row = await db.selectFrom('notifications').select('user_id').where('id', '=', notificationId).executeTakeFirst();
+    return row?.user_id ?? null;
+}
+
+/** One user's channel as a recipient list ([] when they have none) — Resend and Send Test act for the caller. */
+export async function userRecipients(userId: string): Promise<INotifyRecipient[]> {
+    return addressed(await listNotifyRecipients(), userId);
 }
 
 /**
@@ -153,7 +165,7 @@ export async function deliverExternalNow(
     try {
         // An unconfigured skip is not a delivery — revert to 'none' so the
         // Notification Log never claims "Sent" with no channel connected.
-        const delivered = await sendTo(recipients ?? (await listNotifyRecipients()), message);
+        const delivered = await sendTo(recipients ?? addressed(await listNotifyRecipients(), await rowUserId(notificationId)), message);
         await notificationsService.updateExternalStatus(
             notificationId,
             delivered ? 'sent' : 'none',
@@ -183,7 +195,7 @@ export async function sendExternalForNotification(
     eventKey?: ExternalNotificationEventKey | string,
     now: Date = new Date(),
 ): Promise<void> {
-    const recipients = await listNotifyRecipients();
+    const recipients = addressed(await listNotifyRecipients(), await rowUserId(notificationId));
     const key = eventKey ?? null;
     const sendNow = recipients.filter((r) => outwardGate(key, r.gating, now) === 'send');
     const held = recipients.filter((r) => outwardGate(key, r.gating, now) === 'hold');
@@ -221,8 +233,11 @@ export async function flushDeferredExternal(now: Date = new Date()): Promise<num
     const recipients = await listNotifyRecipients();
     const deferred = await notificationsService.listDeferred();
     const heldAt = new Map(deferred.map((d) => [d.id, new Date(d.held_at)]));
+    const owner = new Map(deferred.map((d) => [d.id, d.user_id]));
     const ready = deferred.filter((row) =>
-        heldFor(recipients, row.external_event_key, new Date(row.held_at), now).every((r) => !isInQuietHours(r.gating, now)),
+        heldFor(addressed(recipients, row.user_id), row.external_event_key, new Date(row.held_at), now).every(
+            (r) => !isInQuietHours(r.gating, now),
+        ),
     );
     const held = await notificationsService.claimDeferred(
         now,
@@ -234,7 +249,12 @@ export async function flushDeferredExternal(now: Date = new Date()): Promise<num
     let claimed = 0;
     for (const row of held) {
         claimed += 1;
-        const targets = heldFor(recipients, row.external_event_key, heldAt.get(row.id) ?? new Date(row.created_at), now);
+        const targets = heldFor(
+            addressed(recipients, owner.get(row.id) ?? row.user_id),
+            row.external_event_key,
+            heldAt.get(row.id) ?? new Date(row.created_at),
+            now,
+        );
         if (targets.length === 0) {
             await notificationsService.updateExternalStatus(
                 row.id,
@@ -263,7 +283,11 @@ export async function flushDeferredExternal(now: Date = new Date()): Promise<num
     for (const row of stuck) {
         claimed += 1;
         try {
-            await deliverExternalNow(row.id, row.message, SKIPPED_NO_CHANNEL, recipients);
+            // Re-gate: a retry must not reach someone who turned the event off.
+            const eligible = addressed(recipients, row.user_id).filter(
+                (r) => outwardGate(row.external_event_key, r.gating, now) !== 'off',
+            );
+            await deliverExternalNow(row.id, row.message, SKIPPED_NO_CHANNEL, eligible);
         } catch {
             /* row is marked failed; keep flushing the rest */
         }
@@ -279,10 +303,13 @@ export async function flushDeferredExternal(now: Date = new Date()): Promise<num
  */
 export async function sendOwnerExternalMessage(
     message: string,
-    eventKey?: string,
+    eventKey: string | undefined,
+    // Only the user the caller acts for: a run's user, or the signed-in one.
+    userId: string,
 ): Promise<{ notification_id: number; external_status: string; held: boolean }> {
     const n = await notificationsService.create({
         event_type: 'mcp_external',
+        user_id: userId,
         message,
         kind: 'system',
         agent_id: null,

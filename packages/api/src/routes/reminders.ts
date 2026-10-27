@@ -28,6 +28,16 @@ const ListQuerySchema = z.object({
 });
 
 export async function remindersRoutes(app: FastifyInstance): Promise<void> {
+    // Reminders are personal (spec §6.2): another user's reminder is a 404 on
+    // every /:id route. Scoped to this plugin's routes only.
+    app.addHook('preHandler', async (req, reply) => {
+        const raw = (req.params as { id?: string }).id;
+        if (raw === undefined || !Number.isFinite(Number(raw))) return;
+        if (!(await remindersService.isOwnedBy(Number(raw), await actingUserId(req)))) {
+            return reply.status(404).send({ error: 'reminder not found', kind: 'not_found' });
+        }
+    });
+
     // `status` takes a comma list (`active,paused`); `limit` / `offset` page it.
     // With no filter the list returns every row sorted by next_fire_at.
     app.get('/api/reminders', async (req) => {
@@ -38,6 +48,7 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
             since: q.since,
             limit: q.limit,
             offset: q.offset,
+            userId: await actingUserId(req),
         });
     });
 

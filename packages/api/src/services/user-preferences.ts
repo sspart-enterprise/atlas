@@ -62,11 +62,11 @@ async function row(userId: string): Promise<UserRow> {
     return r;
 }
 
-export function channelConfigured(c: INotifyChannel): boolean {
+function channelConfigured(c: INotifyChannel): boolean {
     return c.provider === 'teams' ? !!c.webhook_url : !!c.token && !!c.chat_id;
 }
 
-export function channelOf(r: UserRow): INotifyChannel {
+function channelOf(r: UserRow): INotifyChannel {
     return {
         provider: r.notify_provider,
         token: open(r.notify_token_enc),

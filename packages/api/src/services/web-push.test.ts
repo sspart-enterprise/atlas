@@ -234,21 +234,21 @@ describe('sendTestPush', () => {
         webpushMock.setVapidDetails.mockImplementationOnce(() => {
             throw new Error('invalid VAPID keys');
         });
-        const result = await sendTestPush();
+        const result = await sendTestPush(PUSH_USER);
         expect(result.ok).toBe(false);
         expect(result.error).toContain('VAPID');
         _resetVapidCacheForTest();
     });
 
     it('returns error when no subscriptions are registered', async () => {
-        const result = await sendTestPush();
+        const result = await sendTestPush(PUSH_USER);
         expect(result.ok).toBe(false);
         expect(result.error).toContain('No subscriptions');
     });
 
     it('returns ok=true and delivered=1 when subscription accepts the push', async () => {
         await insertSub(SUB_A);
-        const result = await sendTestPush();
+        const result = await sendTestPush(PUSH_USER);
         expect(result.ok).toBe(true);
         expect(result.subscriptions).toBe(1);
         expect(result.delivered).toBe(1);
@@ -260,7 +260,7 @@ describe('sendTestPush', () => {
         sendNotification.mockRejectedValue(
             Object.assign(new Error('server error'), { statusCode: 500 }),
         );
-        const result = await sendTestPush();
+        const result = await sendTestPush(PUSH_USER);
         expect(result.ok).toBe(false);
         expect(result.delivered).toBe(0);
     });
@@ -788,5 +788,34 @@ describe('web push follows the outward rules (toggles + quiet hours)', () => {
         const n = await silentCreate(null);
         await sendWebPushForNotification(n.id, null, new Date('2026-10-16T12:00:00Z'));
         expect(sendNotification).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('web push is addressed when the row is (Atlas Enterprise P0)', () => {
+    async function otherUserSub() {
+        await testDb.insertInto('users').values({ id: 'push-other', email: 'other@example.com', display_name: 'Other', org_role: 'member' }).execute();
+        await testDb
+            .insertInto('push_subscriptions')
+            .values({ user_id: 'push-other', endpoint: 'https://push.example/other', p256dh: 'p', auth: 'a', user_agent: null })
+            .execute();
+    }
+
+    it("a row addressed to a user is pushed only to that user's browsers", async () => {
+        await otherUserSub();
+        await insertSub(SUB_A);
+        const n = await notificationsService.create({ event_type: 'reminder', message: 'mine', kind: 'system', user_id: PUSH_USER });
+        await new Promise((r) => setTimeout(r, 150));
+        sendNotification.mockClear();
+        await sendWebPushForNotification(n.id, null);
+        const endpoints = sendNotification.mock.calls.map((c) => (c[0] as { endpoint: string }).endpoint);
+        expect(endpoints).toEqual([SUB_A.endpoint]);
+    });
+
+    it("the test push goes only to the caller's browsers", async () => {
+        await otherUserSub();
+        await insertSub(SUB_A);
+        const result = await sendTestPush(PUSH_USER);
+        expect(result).toMatchObject({ ok: true, subscriptions: 1, delivered: 1 });
+        expect(sendNotification.mock.calls.map((c) => (c[0] as { endpoint: string }).endpoint)).toEqual([SUB_A.endpoint]);
     });
 });

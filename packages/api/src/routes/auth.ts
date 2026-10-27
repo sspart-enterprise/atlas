@@ -16,7 +16,7 @@ import { publicOrigin } from '../services/principal.js';
 import { SESSION_COOKIE, clearSessionCookie, deleteSession, readCookie, sessionCookie } from '../services/sessions.js';
 import { toPublicUser } from '../services/users.js';
 
-export function requestMeta(req: FastifyRequest): { ip: string | null; user_agent: string | null } {
+function requestMeta(req: FastifyRequest): { ip: string | null; user_agent: string | null } {
     const ua = req.headers['user-agent'];
     return { ip: req.ip ?? null, user_agent: typeof ua === 'string' ? ua : null };
 }

@@ -14,7 +14,13 @@ export async function registerStaticWeb(app: FastifyInstance, distDir: string = 
     await app.register(fastifyStatic, { root: distDir, wildcard: false });
     app.setNotFoundHandler((req, reply) => {
         // Client-side routes get the app shell; /api paths never get HTML.
-        if (req.method === 'GET' && !req.url.startsWith('/api/')) return reply.sendFile('index.html');
+        let path = req.url.split('?')[0] ?? '';
+        try {
+            path = decodeURIComponent(path);
+        } catch {
+            path = '/api/';
+        }
+        if (req.method === 'GET' && !path.startsWith('/api/')) return reply.sendFile('index.html');
         return reply.status(404).send({ error: 'Not found', kind: 'not_found' });
     });
     return true;

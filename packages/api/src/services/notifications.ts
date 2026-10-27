@@ -33,6 +33,9 @@ interface CreateInput {
     /** The Settings toggle this event is gated by (the outward send passes the
      *  same key). Web push follows it; null = only quiet hours hold the push. */
     event_key?: string | null;
+    /** The one user this is for (a reminder, an MCP send for a run's user).
+     *  Null = a system event, which reaches every user until P2. */
+    user_id?: string | null;
 }
 
 interface ListFilter {
@@ -61,12 +64,20 @@ interface ClaimedRow {
     message: string;
     created_at: string;
     external_event_key: string | null;
+    user_id: string | null;
 }
 
-function toClaimed(r: { id: number; message: string; created_at: unknown; external_event_key: string | null }): ClaimedRow {
+function toClaimed(r: {
+    id: number;
+    message: string;
+    created_at: unknown;
+    external_event_key: string | null;
+    user_id: string | null;
+}): ClaimedRow {
     return {
         id: Number(r.id),
         message: r.message,
+        user_id: r.user_id,
         // timestamptz arrives as a Date from node-postgres whatever the column type says.
         created_at: new Date(r.created_at as string | Date).toISOString(),
         external_event_key: r.external_event_key,
@@ -245,6 +256,7 @@ export const notificationsService = {
                 reminder_id: data.reminder_id ?? null,
                 in_app: data.in_app ?? true,
                 external_event_key: data.event_key ?? null,
+                user_id: data.user_id ?? null,
             })
             .returning('id')
             .executeTakeFirstOrThrow();
@@ -323,10 +335,12 @@ export const notificationsService = {
      * reaching it leaves a claim the stuck-send sweep can see.
      */
     /** Rows held for quiet hours, oldest first (not claimed). */
-    async listDeferred(): Promise<Array<{ id: number; held_at: string; external_event_key: string | null }>> {
+    async listDeferred(): Promise<
+        Array<{ id: number; held_at: string; external_event_key: string | null; user_id: string | null }>
+    > {
         const rows = await db
             .selectFrom('notifications')
-            .select(['id', 'external_deferred_at', 'external_event_key'])
+            .select(['id', 'external_deferred_at', 'external_event_key', 'user_id'])
             .where('external_deferred_at', 'is not', null)
             .where('external_status', '=', 'pending')
             .orderBy('created_at')
@@ -336,6 +350,7 @@ export const notificationsService = {
             id: Number(r.id),
             held_at: new Date(r.external_deferred_at as string).toISOString(),
             external_event_key: r.external_event_key,
+            user_id: r.user_id,
         }));
     },
 
@@ -348,7 +363,7 @@ export const notificationsService = {
             .where('external_status', '=', 'pending');
         if (ids) q = q.where('id', 'in', ids);
         const rows = await q
-            .returning(['id', 'message', 'created_at', 'external_event_key'])
+            .returning(['id', 'message', 'created_at', 'external_event_key', 'user_id'])
             .execute();
         return rows
             .map(toClaimed)
@@ -386,7 +401,7 @@ export const notificationsService = {
             .set({ external_claimed_at: now.toISOString(), external_reclaimed: true })
             .where(stuck)
             .where('external_reclaimed', '=', false)
-            .returning(['id', 'message', 'created_at', 'external_event_key'])
+            .returning(['id', 'message', 'created_at', 'external_event_key', 'user_id'])
             .execute();
         return rows.map(toClaimed).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id);
     },

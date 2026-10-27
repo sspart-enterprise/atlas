@@ -11,7 +11,7 @@ vi.mock('../routes/events.js', () => ({
 // Mock external notification delivery so tests don't hit real services
 vi.mock('../services/external-notifications.js', () => ({
     deliverExternalNow: vi.fn().mockResolvedValue(undefined),
-    channelConfigured: vi.fn().mockResolvedValue(true),
+    userRecipients: vi.fn().mockResolvedValue([{ user_id: 'test-user-admin' }]),
     sendOwnerExternalMessage: vi.fn().mockResolvedValue({ notification_id: 1, external_status: 'none', held: false }),
 }));
 
@@ -20,7 +20,7 @@ vi.mock('../services/web-push.js', () => ({
     sendWebPushForNotification: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { TEST_USER_ID, buildTestApp } from '../../tests/_auth.js';
 import { sendOwnerExternalMessage } from '../services/external-notifications.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 
@@ -172,11 +172,15 @@ describe('POST /api/notifications/:id/resend', () => {
         });
         // External delivery is mocked; should succeed
         expect(res.statusCode).toBe(200);
+        // Only the caller's own channel, never every colleague's.
+        const { deliverExternalNow, userRecipients } = await import('../services/external-notifications.js');
+        expect(userRecipients).toHaveBeenLastCalledWith(TEST_USER_ID.admin);
+        expect(deliverExternalNow).toHaveBeenLastCalledWith(id, 'Resend me', null, [{ user_id: 'test-user-admin' }]);
     });
 
-    it('returns 409 and leaves the row alone when no channel is connected', async () => {
-        const { channelConfigured, deliverExternalNow } = await import('../services/external-notifications.js');
-        vi.mocked(channelConfigured).mockResolvedValueOnce(false);
+    it('returns 409 and leaves the row alone when the caller has no channel', async () => {
+        const { userRecipients, deliverExternalNow } = await import('../services/external-notifications.js');
+        vi.mocked(userRecipients).mockResolvedValueOnce([]);
         vi.mocked(deliverExternalNow).mockClear();
         const id = await insertNotification({ message: 'No channel' });
         const res = await app.inject({ method: 'POST', url: `/api/notifications/${id}/resend` });
@@ -255,7 +259,8 @@ describe('POST /api/notifications/send-external', () => {
             payload: { message: 'delivered', event_key: 'agent.daily-digest' },
         });
         expect(JSON.parse(sent.body)).toEqual({ ok: true, sent: true, notification_id: 7, external_status: 'sent', held: false });
-        expect(sendOwnerExternalMessage).toHaveBeenLastCalledWith('delivered', 'agent.daily-digest');
+        // Addressed to the user the caller acts for, not broadcast.
+        expect(sendOwnerExternalMessage).toHaveBeenLastCalledWith('delivered', 'agent.daily-digest', TEST_USER_ID.admin);
 
         // Quiet hours hold it: not sent yet, but not dropped either.
         vi.mocked(sendOwnerExternalMessage).mockResolvedValueOnce({ notification_id: 8, external_status: 'pending', held: true });

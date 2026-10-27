@@ -4,8 +4,8 @@ import type { UserRow } from './users.js';
 
 // Spec §3.2: server-side sessions, 12 h idle timeout, 7 d max.
 export const SESSION_COOKIE = 'atlas_session';
-export const SESSION_IDLE_MS = 12 * 3600_000;
-export const SESSION_MAX_MS = 7 * 86_400_000;
+const SESSION_IDLE_MS = 12 * 3600_000;
+const SESSION_MAX_MS = 7 * 86_400_000;
 // Writing last_seen_at on every request would turn each GET into a write.
 const TOUCH_EVERY_MS = 60_000;
 

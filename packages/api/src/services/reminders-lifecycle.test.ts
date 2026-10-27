@@ -406,3 +406,21 @@ describe('status filter + paging', () => {
         expect(await remindersService.list()).toHaveLength(4);
     });
 });
+
+describe('reminders are personal (Atlas Enterprise P0)', () => {
+    it("a fired reminder's notification is addressed to its owner only", async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-10-16T09:00:00Z'));
+        await remindersService.create({
+            user_id: OWNER,
+            label: 'Mine',
+            body: '',
+            schedule: { kind: 'once', at: '2026-10-16T09:01:00Z' },
+            channel: 'both',
+        });
+        vi.setSystemTime(new Date('2026-10-16T09:01:30Z'));
+        expect(await remindersService.fireDueReminders()).toBe(1);
+        const row = await testDb.selectFrom('notifications').select('user_id').where('event_type', '=', 'reminder').executeTakeFirstOrThrow();
+        expect(row.user_id).toBe(OWNER);
+    });
+});

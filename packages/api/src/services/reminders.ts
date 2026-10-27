@@ -261,9 +261,12 @@ export const remindersService = {
         since?: string | undefined;
         limit?: number | undefined;
         offset?: number | undefined;
+        /** Only this user's reminders (spec §6.2). */
+        userId?: string | undefined;
     }): Promise<IReminder[]> {
         const statuses = filter?.status === undefined ? [] : [filter.status].flat();
         let q = selectReminders();
+        if (filter?.userId) q = q.where('reminders.user_id', '=', filter.userId);
         if (statuses.length > 0) q = q.where('reminders.status', 'in', statuses);
         if (filter?.channel) q = q.where('reminders.channel', '=', filter.channel);
         if (filter?.since) q = q.where('reminders.next_fire_at', '>=', filter.since);
@@ -275,6 +278,11 @@ export const remindersService = {
         if (filter?.offset !== undefined) q = q.offset(filter.offset);
         const rows = await q.execute();
         return rows.map((r) => rowToReminder(r as never));
+    },
+
+    async isOwnedBy(id: number, userId: string): Promise<boolean> {
+        const row = await db.selectFrom('reminders').select('id').where('id', '=', id).where('user_id', '=', userId).executeTakeFirst();
+        return !!row;
     },
 
     async get(id: number): Promise<IReminder | undefined> {
@@ -332,7 +340,7 @@ export const remindersService = {
             const r = rowToReminder(row as never);
             const claimed = await claimReminder(r, now, await ownerTimezone(row.user_id));
             if (!claimed) continue; // another tick beat us to it
-            await fireOne(r);
+            await fireOne(r, row.user_id);
             fired += 1;
         }
         return fired;
@@ -370,7 +378,7 @@ async function claimReminder(r: IReminder, now: Date, tz: string | undefined): P
     return updated !== undefined;
 }
 
-async function fireOne(r: IReminder): Promise<void> {
+async function fireOne(r: IReminder, userId: string): Promise<void> {
     // Side-effects only — the row has already been advanced by
     // `claimReminder`. Never call this without a successful claim; doing
     // so re-introduces the double-fire race the claim was written to
@@ -390,6 +398,8 @@ async function fireOne(r: IReminder): Promise<void> {
         project_id: null,
         link_url: '/reminders',
         reminder_id: r.id,
+        // A reminder is personal: only its owner is notified (spec §8).
+        user_id: userId,
         in_app: r.channel !== 'external',
         // An in-app-only reminder is the Owner's explicit ask: its push is
         // held only by quiet hours, never by the External toggle.

@@ -164,15 +164,19 @@ export async function sendWebPushForNotification(
                 'n.project_id as project_id',
                 'n.link_url as link_url',
                 'n.event_type as event_type',
+                'n.user_id as user_id',
                 'i.type as item_type',
             ])
             .where('n.id', '=', notificationId)
             .executeTakeFirst();
         if (!notification) return;
 
+        const owner = (notification.user_id as string | null) ?? null;
         const all = (await db
             .selectFrom('push_subscriptions')
             .select(['endpoint', 'p256dh', 'auth', 'user_id'])
+            // An addressed row (a reminder) reaches only its user's browsers.
+            .$if(owner !== null, (q) => q.where('user_id', '=', owner as string))
             .execute()) as SubscriptionRow[];
 
         if (all.length === 0) {
@@ -264,11 +268,11 @@ function titleForKind(kind: string): string {
 }
 
 /**
- * Send a one-shot test notification to every registered subscription.
+ * Send a one-shot test notification to the caller's registered browsers.
  * Used by the "Send test" link in ProfileTab to confirm the SW + VAPID
  * + browser permission chain end-to-end without waiting for a real event.
  */
-export async function sendTestPush(): Promise<{
+export async function sendTestPush(userId: string): Promise<{
     ok: boolean;
     subscriptions: number;
     delivered: number;
@@ -280,6 +284,7 @@ export async function sendTestPush(): Promise<{
     const subs = (await db
         .selectFrom('push_subscriptions')
         .select(['endpoint', 'p256dh', 'auth'])
+        .where('user_id', '=', userId)
         .execute()) as SubscriptionRow[];
     if (subs.length === 0) {
         return { ok: false, subscriptions: 0, delivered: 0, error: 'No subscriptions registered' };

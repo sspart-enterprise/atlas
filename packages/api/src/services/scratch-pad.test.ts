@@ -164,7 +164,7 @@ describe('scratchPadService CRUD', () => {
             .where('id', 'in', ['old-blank', 'old-untitled', 'old-titled'])
             .execute();
 
-        const ids = (await scratchPadService.list()).map((t) => t.id).sort();
+        const ids = (await scratchPadService.list(OWNER)).map((t) => t.id).sort();
         expect(ids).toEqual(['fresh-blank', 'old-titled']);
     });
 
@@ -174,7 +174,7 @@ describe('scratchPadService CRUD', () => {
         await new Promise((r) => setTimeout(r, 5));
         const second = await scratchPadService.create({ title: 'second' }, OWNER);
 
-        const rows = await scratchPadService.list();
+        const rows = await scratchPadService.list(OWNER);
         expect(rows.length).toBeGreaterThanOrEqual(2);
         const idx1 = rows.findIndex((r) => r.id === first.id);
         const idx2 = rows.findIndex((r) => r.id === second.id);

@@ -61,8 +61,8 @@ export async function pushSubscriptionsRoutes(app: FastifyInstance) {
         return reply.status(204).send();
     });
 
-    app.post('/api/push-subscriptions/test', async (_req, reply) => {
-        const result = await sendTestPush();
+    app.post('/api/push-subscriptions/test', async (req, reply) => {
+        const result = await sendTestPush(requireUser(req).id);
         return reply.send(result);
     });
 }

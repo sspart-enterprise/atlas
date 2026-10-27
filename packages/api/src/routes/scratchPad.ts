@@ -9,7 +9,16 @@ import { scratchPadService } from '../services/scratch-pad.js';
 // path; a SQL UPDATE with a `RETURNING *` keeps the round-trip honest.
 
 export async function scratchPadRoutes(app: FastifyInstance): Promise<void> {
-    app.get('/api/scratch-pad', async () => scratchPadService.list());
+    // Tiles are personal (spec §6.2): another user's tile is a 404.
+    app.addHook('preHandler', async (req, reply) => {
+        const id = (req.params as { id?: string }).id;
+        if (id === undefined) return;
+        if (!(await scratchPadService.isOwnedBy(id, await actingUserId(req)))) {
+            return reply.status(404).send({ error: 'scratch pad tile not found', kind: 'not_found' });
+        }
+    });
+
+    app.get('/api/scratch-pad', async (req) => scratchPadService.list(await actingUserId(req)));
 
     app.get('/api/scratch-pad/:id', async (req, reply) => {
         const { id } = req.params as { id: string };

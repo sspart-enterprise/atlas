@@ -125,6 +125,27 @@ describe('OIDC login', () => {
         expect(row).toEqual({ oidc_subject: 'sub-ada', org_role: 'admin' });
     });
 
+    it('never JIT-provisions an unverified email, even in an allowed domain', async () => {
+        const res = await signIn({ ...base, sub: 'outsider', email: 'someone@example.com', email_verified: false });
+        expect(res.headers['location']).toBe('/login?error=oidc_failed');
+        expect(await testDb.selectFrom('users').select('id').execute()).toEqual([]);
+    });
+
+    it('treats a missing email_verified claim as unverified', async () => {
+        const { email_verified: _v, ...noClaim } = base;
+        const res = await signIn({ ...noClaim, sub: 'no-claim' });
+        expect(res.headers['location']).toBe('/login?error=oidc_failed');
+        expect(await testDb.selectFrom('users').select('id').execute()).toEqual([]);
+    });
+
+    it('a deactivated user is turned away without touching their row', async () => {
+        await createUser({ email: 'ada@example.com', display_name: 'Ada', org_role: 'member' });
+        await testDb.updateTable('users').set({ status: 'deactivated' }).execute();
+        const res = await signIn(base);
+        expect(res.headers['location']).toBe('/login?error=deactivated');
+        expect((await testDb.selectFrom('users').select('oidc_subject').executeTakeFirstOrThrow()).oidc_subject).toBeNull();
+    });
+
     it('a deactivated user is turned away', async () => {
         await signIn(base);
         await testDb.updateTable('users').set({ status: 'deactivated' }).execute();

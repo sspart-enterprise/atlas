@@ -52,6 +52,7 @@ import {
     flushDeferredExternal,
     testExternalNotification,
     outwardGate,
+    userRecipients,
 } from './external-notifications.js';
 import { EXTERNAL_NOTIFICATION_EVENT_KEYS } from '@atlas/shared';
 import { createUser } from './users.js';
@@ -221,7 +222,7 @@ describe('sendOwnerExternalMessage (MCP send-external) — dispatch', () => {
     // the transport's own. Assert it arrives, or a regression that drops it
     // would pass here and only surface as a double-fetch in production.
     it('routes to Telegram when provider is telegram (default)', async () => {
-        await sendOwnerExternalMessage('msg');
+        await sendOwnerExternalMessage('msg', undefined, ownerId);
         expect(mocks.telegramSend).toHaveBeenCalledWith(
             'msg',
             expect.objectContaining({ provider: 'telegram' }),
@@ -231,7 +232,7 @@ describe('sendOwnerExternalMessage (MCP send-external) — dispatch', () => {
 
     it('routes to Teams when provider is teams', async () => {
         await updatePreferences(ownerId, { notify_provider: 'teams', notify_webhook: 'https://hook.invalid' });
-        await sendOwnerExternalMessage('msg');
+        await sendOwnerExternalMessage('msg', undefined, ownerId);
         expect(mocks.teamsSend).toHaveBeenCalledWith(
             'msg',
             expect.objectContaining({ provider: 'teams' }),
@@ -240,7 +241,7 @@ describe('sendOwnerExternalMessage (MCP send-external) — dispatch', () => {
     });
 
     it('logs a tracked, log-only row: in the Notification Log, never in the feed or the unread count', async () => {
-        const r = await sendOwnerExternalMessage('digest');
+        const r = await sendOwnerExternalMessage('digest', undefined, ownerId);
         expect(r).toMatchObject({ external_status: 'sent', held: false });
         const row = (await notificationsService.get(r.notification_id))!;
         expect(row).toMatchObject({
@@ -264,7 +265,7 @@ describe('sendOwnerExternalMessage (MCP send-external) — dispatch', () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date('2026-10-16T23:30:00Z'));
         try {
-            const r = await sendOwnerExternalMessage('night digest', 'agent.daily-digest');
+            const r = await sendOwnerExternalMessage('night digest', 'agent.daily-digest', ownerId);
             expect(r).toMatchObject({ external_status: 'pending', held: true });
             expect(mocks.telegramSend).not.toHaveBeenCalled();
             await flushDeferredExternal(new Date('2026-10-17T08:00:00Z'));
@@ -279,7 +280,7 @@ describe('sendOwnerExternalMessage (MCP send-external) — dispatch', () => {
         await updatePreferences(ownerId, {
             notify_event_toggles: { 'agent.daily-digest': false },
         });
-        await expect(sendOwnerExternalMessage('msg', 'agent.daily-digest')).resolves.toMatchObject({
+        await expect(sendOwnerExternalMessage('msg', 'agent.daily-digest', ownerId)).resolves.toMatchObject({
             external_status: 'none',
             held: false,
         });
@@ -288,13 +289,13 @@ describe('sendOwnerExternalMessage (MCP send-external) — dispatch', () => {
 
     it('skips when active transport is not configured', async () => {
         await updatePreferences(ownerId, { notify_token: null });
-        await expect(sendOwnerExternalMessage('msg')).resolves.toMatchObject({ external_status: 'none' });
+        await expect(sendOwnerExternalMessage('msg', undefined, ownerId)).resolves.toMatchObject({ external_status: 'none' });
         expect(mocks.telegramSend).not.toHaveBeenCalled();
     });
 
     it('a transport failure is reported on the row, not thrown', async () => {
         mocks.telegramSend.mockRejectedValueOnce(new Error('429'));
-        const r = await sendOwnerExternalMessage('msg');
+        const r = await sendOwnerExternalMessage('msg', undefined, ownerId);
         expect(r.external_status).toBe('failed');
         expect((await notificationsService.get(r.notification_id))!.failure_reason).toBe('429');
     });
@@ -751,6 +752,42 @@ describe('P0 interim: every active user with a channel is a recipient, gated by 
         await testDb.updateTable('users').set({ status: 'deactivated' }).where('id', '=', second).execute();
         const n = await notificationsService.create({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(n.id, 'm');
+        expect(sentTo()).toEqual(['-100']);
+    });
+
+    it('a row addressed to a user goes only to that user, now and after a hold', async () => {
+        const n = await notificationsService.create({ event_type: 'reminder', message: 'mine', user_id: second });
+        await sendExternalForNotification(n.id, 'mine');
+        expect(sentTo()).toEqual(['-200']);
+        await updatePreferences(second, { quiet_hours_enabled: true, quiet_hours_from: '22:00', quiet_hours_to: '08:00', timezone: 'UTC' });
+        const held = await notificationsService.create({ event_type: 'reminder', message: 'later', user_id: second });
+        await sendExternalForNotification(held.id, 'later', undefined, at('2026-10-16T23:30:00Z'));
+        expect(sentTo()).toEqual(['-200']);
+        await flushDeferredExternal(at('2026-10-17T08:00:00Z'));
+        expect(sentTo()).toEqual(['-200', '-200']);
+    });
+
+    it('an MCP send-external goes only to the user it acts for', async () => {
+        const r = await sendOwnerExternalMessage('digest', undefined, second);
+        expect(r.external_status).toBe('sent');
+        expect(sentTo()).toEqual(['-200']);
+    });
+
+    it('userRecipients is just that user, and empty without a channel', async () => {
+        expect((await userRecipients(second)).map((x) => x.user_id)).toEqual([second]);
+        await updatePreferences(second, { notify_token: null });
+        expect(await userRecipients(second)).toEqual([]);
+    });
+
+    it('a stuck-send retry skips users who turned the event off', async () => {
+        await updatePreferences(second, { notify_event_toggles: { 'ci.failed': false } });
+        const n = await notificationsService.create({ event_type: 'ci_failed', message: 'lost' });
+        await testDb
+            .updateTable('notifications')
+            .set({ external_status: 'pending', external_deferred_at: null, external_claimed_at: '2026-10-17T08:00:00Z', external_event_key: 'ci.failed' })
+            .where('id', '=', n.id)
+            .execute();
+        await flushDeferredExternal(at('2026-10-17T08:11:00Z'));
         expect(sentTo()).toEqual(['-100']);
     });
 

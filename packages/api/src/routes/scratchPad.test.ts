@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { TEST_USER_ID, buildTestApp } from '../../tests/_auth.js';
+import { TEST_USER_ID, buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import type { IScratchPad } from '@atlas/shared';
 
@@ -192,5 +192,20 @@ describe('scratch pad tiles are personal (Atlas Enterprise P0)', () => {
         expect(res.statusCode).toBe(201);
         const row = await testDb.selectFrom('scratch_pad').select('user_id').where('id', '=', JSON.parse(res.body).id).executeTakeFirstOrThrow();
         expect(row.user_id).toBe(TEST_USER_ID.admin);
+    });
+});
+
+describe("another user's scratch pad is invisible (spec §6.2: scoped to the user)", () => {
+    it('is left out of the list and 404s on read, edit and delete', async () => {
+        const created = await app.inject({ method: 'POST', url: '/api/scratch-pad', payload: { title: 'private', body_md: 'mine' } });
+        const id = JSON.parse(created.body).id as string;
+        const { cookie } = await createTestUser();
+        const as = (method: 'GET' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
+            app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
+        expect(JSON.parse((await as('GET', '/api/scratch-pad')).body)).toEqual([]);
+        expect((await as('GET', `/api/scratch-pad/${id}`)).statusCode).toBe(404);
+        expect((await as('PATCH', `/api/scratch-pad/${id}`, { body_md: 'stolen' })).statusCode).toBe(404);
+        expect((await as('DELETE', `/api/scratch-pad/${id}`)).statusCode).toBe(404);
+        expect(JSON.parse((await app.inject({ method: 'GET', url: `/api/scratch-pad/${id}` })).body).body_md).toBe('mine');
     });
 });

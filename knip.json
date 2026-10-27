@@ -34,8 +34,6 @@
         "duplicates": "off"
     },
     "ignoreBinaries": [
-        "where.exe",
-        "reg",
-        "icacls"
+        "where.exe"
     ]
 }
