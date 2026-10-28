@@ -109,6 +109,29 @@ function awaitingOwner(eb: ExpressionBuilder<DB & { x: DB['items_live'] }, 'x'>)
     ]);
 }
 
+/**
+ * Spec §8: "Needs you" is the caller's — Tasks they own, and sub-tasks whose
+ * Task they own (a sub-task's own owner, when set, wins, as in authz-routes).
+ */
+function ownedBy(userId: string | null) {
+    return (eb: ExpressionBuilder<DB & { x: DB['items_live'] }, 'x'>) =>
+        userId === null
+            ? eb.lit(true)
+            : eb.or([
+                  eb('x.owner_user_id', '=', userId),
+                  eb.and([
+                      eb('x.owner_user_id', 'is', null),
+                      eb.exists(
+                          eb
+                              .selectFrom('items as own')
+                              .select('own.id')
+                              .whereRef('own.id', '=', 'x.parent_id')
+                              .where('own.owner_user_id', '=', userId),
+                      ),
+                  ]),
+              ]);
+}
+
 export const countsService = {
     /**
      * Ready + in-progress Tasks and sub-tasks per assignee — the agent page's
@@ -284,6 +307,7 @@ export const countsService = {
                 .selectFrom('items_live as x')
                 .select(({ fn }) => fn.countAll<string>().as('n'))
                 .where(awaitingOwner)
+                .where(ownedBy(userId))
                 .$call((q) => scopeProjects(q, 'x.project_id', visible))
                 .executeTakeFirst(),
             db
@@ -570,11 +594,13 @@ export const countsService = {
         /* v8 ignore stop */
     },
 
-    async getAwaitingItems(visible: readonly string[] | null = null) {
+    /** `userId` = whose "Needs you" (null = everyone's). */
+    async getAwaitingItems(visible: readonly string[] | null = null, userId: string | null = null) {
         const rows = await db
             .selectFrom('items_live as x')
             .select(['x.type as issue_type', 'x.id as id', 'x.title as title', 'x.status as status', 'x.updated_at as updated_at'])
             .where(awaitingOwner)
+            .where(ownedBy(userId))
             .$call((q) => scopeProjects(q, 'x.project_id', visible))
             .orderBy('x.updated_at', 'asc')
             .limit(20)

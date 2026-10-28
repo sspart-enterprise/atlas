@@ -219,6 +219,18 @@ describe('countsService', () => {
             expect(ids).toEqual(['ATL-2', 'st2']);
             expect((await countsService.getDashboardKpis()).awaitingTotal).toBe(2);
         });
+
+        it('with an owner, keeps only Tasks they own and sub-tasks of those Tasks (spec §8 "Needs you")', async () => {
+            await testDb.insertInto('users').values({ id: 'other', email: 'other@test.atlas', display_name: 'Other', org_role: 'member' }).execute();
+            await testDb.updateTable('items').set({ owner_user_id: READER }).where('id', 'in', ['s1', 'ATL-2']).execute();
+            await testDb.updateTable('items').set({ owner_user_id: 'other' }).where('id', '=', 's2').execute();
+            // sb1 belongs to s1 (READER's) but names its own owner; its own owner wins.
+            await testDb.updateTable('items').set({ owner_user_id: 'other' }).where('id', '=', 'sb1').execute();
+            const ids = (await countsService.getAwaitingItems(null, READER)).map((r) => r.id).sort();
+            expect(ids).toEqual(['ATL-2', 'st2']);
+            expect((await countsService.getDashboardKpis(undefined, null, READER)).awaitingTotal).toBe(2);
+            expect((await countsService.getAwaitingItems(null, 'other')).map((r) => r.id).sort()).toEqual(['s2', 'sb1']);
+        });
     });
 
     describe('getQueueItems', () => {

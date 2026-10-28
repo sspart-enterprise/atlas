@@ -25,7 +25,7 @@ export async function countsRoutes(app: FastifyInstance) {
         const me = await actingUserId(req);
         const [kpis, awaiting, queue, pipelines] = await Promise.all([
             countsService.getDashboardKpis(raw === undefined ? undefined : normalizeTz(raw), visible, me),
-            countsService.getAwaitingItems(visible),
+            countsService.getAwaitingItems(visible, me),
             countsService.getQueueItems(visible),
             workflowQueueService.dashboardSummary(visible),
         ]);
