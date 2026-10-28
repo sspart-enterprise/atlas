@@ -1,7 +1,9 @@
 # Atlas — User Guide
 
-**Atlas** is a local-first, single-owner workspace for orchestrating AI coding agents against your own
-repositories. It runs entirely on your machine — **no cloud, no auth, no telemetry**. You point Atlas at
+**Atlas** is a workspace for orchestrating AI coding agents against your team's repositories. Atlas
+Enterprise runs as one server per organisation (people sign in with SSO or a break-glass account, and
+share projects with roles), while the agents and git run on each person's own machine through
+`atlas-runner`. You point Atlas at
 one or more git repos, describe work as **Tasks**, and a **workflow** — a graph of specialised agents
 (PO writer, architect, coder, reviewers, QA) plus checks Atlas runs itself — picks each Task up, runs a
 real CLI agent (**Claude Code** / **GitHub Copilot** / **Ollama**) inside a dedicated git worktree, and
@@ -37,6 +39,11 @@ and the whole page — taken from real agent runs against a small sample project
 ---
 
 ## 1. Install and first boot
+
+> **Deploying Atlas Enterprise for a team?** Use the server image and the on-prem kit instead:
+> **[Installing Atlas Enterprise](install.md)** (Docker Compose, first boot setup token, SSO,
+> licence, connecting runners, upgrades and backups). The steps below run Atlas from a source
+> checkout for development.
 
 Atlas is a pnpm monorepo. The quickest start is the one-command bootstrap, which installs whatever is
 missing (Git, Node.js ≥ 20, pnpm ≥ 9, Docker, and optionally the Claude Code, GitHub and Copilot CLIs),

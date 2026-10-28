@@ -1,7 +1,8 @@
 # Atlas Enterprise server image (spec §10): the API serves the built web
 # bundle on one origin. TLS terminates at the customer's ingress / load
 # balancer. Required at run time: DATABASE_URL, ATLAS_PUBLIC_URL,
-# ATLAS_MASTER_KEY. Migrations run at container start.
+# ATLAS_MASTER_KEY. Migrations run at container start. On-prem kit:
+# deploy/docker-compose.yml, guide: docs/guide/install.md.
 
 FROM node:22-bookworm-slim AS build
 # node-pty compiles from source when no prebuild matches the platform.
@@ -15,7 +16,8 @@ RUN pnpm install --frozen-lockfile
 RUN pnpm -F @atlas/web exec vite build
 
 FROM node:22-bookworm-slim
-# git: the server still clones and pushes until P3 moves that onto runners.
+# git: the server's own clones (repos without a remote, agent-test samples,
+# ATLAS_EXECUTION=local). tar: builds GET /runner/atlas-runner.tgz (spec §7.1).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*

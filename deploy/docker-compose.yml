@@ -1,0 +1,65 @@
+# Atlas Enterprise on-prem kit (spec §10): Postgres + the Atlas server image.
+#
+#   cp deploy/.env.example deploy/.env      # then fill in the blanks
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+#   docker compose -f deploy/docker-compose.yml logs atlas | grep "setup token"
+#
+# Install guide: docs/guide/install.md. TLS terminates at your ingress or load
+# balancer in front of port ATLAS_HTTP_PORT; Atlas itself speaks plain HTTP.
+name: atlas
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: atlas
+      POSTGRES_USER: atlas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    # The baseline schema creates pg_stat_statements; its views need the preload.
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    volumes:
+      - atlas-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas -d atlas"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  atlas:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: ${ATLAS_IMAGE:-atlas:latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://atlas:${POSTGRES_PASSWORD}@postgres:5432/atlas
+      ATLAS_PUBLIC_URL: ${ATLAS_PUBLIC_URL:?set ATLAS_PUBLIC_URL in deploy/.env}
+      ATLAS_MASTER_KEY: ${ATLAS_MASTER_KEY:?set ATLAS_MASTER_KEY in deploy/.env}
+      ATLAS_LICENSE: ${ATLAS_LICENSE:-}
+      ATLAS_LICENSE_PORTAL_URL: ${ATLAS_LICENSE_PORTAL_URL:-}
+      ATLAS_TRUST_PROXY: ${ATLAS_TRUST_PROXY:-}
+      ATLAS_LOG_LEVEL: ${ATLAS_LOG_LEVEL:-info}
+      # Logs go to stdout (`docker compose logs`), not a file in the image.
+      ATLAS_LOG_FILE: "off"
+      # Show real (not simulated) runs in the UI; the agent CLIs run on runners.
+      ATLAS_AI_ENABLED: "true"
+    ports:
+      - "${ATLAS_HTTP_PORT:-8080}:8080"
+    volumes:
+      # The server's own clones (repos without a remote, agent-test samples).
+      - atlas-data:/home/node/.atlas
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  atlas-pg:
+  atlas-data:
