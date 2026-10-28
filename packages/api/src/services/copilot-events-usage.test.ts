@@ -235,3 +235,56 @@ describe('extractCopilotSubagentInvocations', () => {
         expect(rows[0]!.agentName).toBe('atlas-a');
     });
 });
+
+describe('parseCopilotEventsUsage — sparse and malformed shutdown data', () => {
+    it('reads a shutdown with no token details, no AIU and no model metrics as all-unknown', () => {
+        const jsonl = JSON.stringify({ type: 'session.shutdown', data: { shutdownType: 'error' } });
+        expect(parseCopilotEventsUsage(jsonl)).toEqual({
+            input_tokens: null,
+            output_tokens: null,
+            cache_creation_tokens: null,
+            cache_read_tokens: null,
+            total_cost_usd: null,
+            credits: null,
+        });
+    });
+
+    it('treats non-numeric counts as unknown and sums only numeric cache writes', () => {
+        const jsonl = JSON.stringify({
+            type: 'session.shutdown',
+            data: {
+                totalNanoAiu: 'lots',
+                tokenDetails: { input: { tokenCount: '12' }, output: { tokenCount: Infinity }, cache_read: { tokenCount: 3 } },
+                modelMetrics: { a: { usage: { cacheWriteTokens: 'x' } }, b: {}, c: { usage: { cacheWriteTokens: 4 } } },
+            },
+        });
+        const r = parseCopilotEventsUsage(jsonl);
+        expect(r).toMatchObject({ input_tokens: null, output_tokens: null, cache_read_tokens: 3, cache_creation_tokens: 4, total_cost_usd: null });
+    });
+});
+
+describe('extractCopilotSubagentInvocations — sparse events', () => {
+    it('skips blank, non-JSON-object and data-less lines', () => {
+        const jsonl = ['', '   ', 'plain text', '{not json', JSON.stringify({ type: 'subagent.selected' })].join('\n');
+        expect(extractCopilotSubagentInvocations(jsonl)).toEqual([]);
+    });
+
+    it('keeps the first timestamp, moves the last one, and takes the first non-empty tools list', () => {
+        const ev = (data: Record<string, unknown>, timestamp?: string) =>
+            JSON.stringify({ type: 'subagent.selected', ...(timestamp ? { timestamp } : {}), data });
+        const jsonl = [
+            ev({ agentName: 'rev', agentDisplayName: 42, tools: [] }, '2026-10-01T00:00:00Z'),
+            ev({ agentName: 'rev', tools: ['read', 7, 'grep'] }),
+            ev({ agentName: 'rev', tools: ['write'] }, '2026-10-01T00:05:00Z'),
+        ].join('\n');
+        expect(extractCopilotSubagentInvocations(jsonl)).toEqual([
+            {
+                agentName: 'rev',
+                agentDisplayName: null,
+                tools: ['read', 'grep'],
+                firstSelectedAt: '2026-10-01T00:00:00Z',
+                lastSelectedAt: '2026-10-01T00:05:00Z',
+            },
+        ]);
+    });
+});

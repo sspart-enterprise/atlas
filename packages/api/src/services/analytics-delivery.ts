@@ -57,8 +57,8 @@ export function percentileCont(sorted: number[], p: number): number | null {
     const i = (sorted.length - 1) * p;
     const lo = Math.floor(i);
     const hi = Math.ceil(i);
-    const a = sorted[lo] ?? 0;
-    const b = sorted[hi] ?? 0;
+    const a = sorted[lo]!;
+    const b = sorted[hi]!;
     return a + (b - a) * (i - lo);
 }
 
@@ -67,7 +67,6 @@ function spread(values: Array<number | null>): IAnalyticsSpread {
     return { count: v.length, p50_s: percentileCont(v, 0.5), p90_s: percentileCont(v, 0.9) };
 }
 
-const num = (v: unknown): number => Number(v ?? 0);
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
 
@@ -106,7 +105,7 @@ export async function countShippedTasks(start: string, end: string): Promise<num
           FROM (${firstDoneIn(start, end)}) f
           JOIN items i ON i.id = f.item_id AND NOT i.is_test AND i.type = 'task'
     `.execute(db);
-    return num(r.rows[0]?.n);
+    return Number(r.rows[0]!.n);
 }
 
 interface ShippedRow {
@@ -114,7 +113,7 @@ interface ShippedRow {
     type: 'task' | 'sub_task';
     priority: IssuePriority | null;
     project_id: string;
-    project_name: string | null;
+    project_name: string;
     jira: boolean;
     bucket: string;
     /** Monday of the Done's week, whatever the window's bucket. */
@@ -139,7 +138,7 @@ async function shippedRows(start: string, end: string, tz: string, unit: 'day' |
                           AND r.created_at > f.done_at AND r.created_at < ${end}::timestamptz) AS reworked
           FROM (${firstDoneIn(start, end)}) f
           JOIN items i ON i.id = f.item_id AND NOT i.is_test
-          LEFT JOIN projects p ON p.id = i.project_id
+          JOIN projects p ON p.id = i.project_id
     `.execute(db);
     return r.rows;
 }
@@ -274,7 +273,8 @@ async function windowFacts(start: string, end: string, tz: string, unit: 'day' |
     return {
         shipped,
         status: status.rows.map((r) => ({
-            bucket: bucketOfItem.get(r.item_id) ?? '',
+            // Status rows are the shipped Tasks' own, so each has a bucket.
+            bucket: bucketOfItem.get(r.item_id)!,
             item_id: r.item_id,
             status: r.status,
             total_s: Number(r.total_s),
@@ -284,7 +284,7 @@ async function windowFacts(start: string, end: string, tz: string, unit: 'day' |
         parks: parks.rows.map((r) => ({ bucket: r.bucket, response_s: numOrNull(r.response_s) })),
         runs: perRun.map((r) => ({
             ...r,
-            bucket: r.started_at ? bucketKey(r.started_at, tz, unit) : '',
+            bucket: bucketKey(r.started_at!, tz, unit),
             clean: !dirty.has(r.run_id),
         })),
     };
@@ -436,7 +436,7 @@ export async function deliveryAnalytics(opts: {
 
     const byProject = new Map<string, { name: string; rows: ShippedRow[] }>();
     for (const r of tasks) {
-        const e = byProject.get(r.project_id) ?? { name: r.project_name ?? r.project_id, rows: [] };
+        const e = byProject.get(r.project_id) ?? { name: r.project_name, rows: [] };
         e.rows.push(r);
         byProject.set(r.project_id, e);
     }
@@ -447,7 +447,7 @@ export async function deliveryAnalytics(opts: {
     // Tasks shipped per Monday week across the window; the tile is their mean per week of window.
     const weeks = [...new Set(buckets.map((b) => bucketKey(`${b}T12:00:00Z`, 'UTC', 'week')))];
     const perWeek = new Map(weeks.map((w) => [w, 0]));
-    for (const r of tasks) if (perWeek.has(r.week)) perWeek.set(r.week, (perWeek.get(r.week) ?? 0) + 1);
+    for (const r of tasks) if (perWeek.has(r.week)) perWeek.set(r.week, perWeek.get(r.week)! + 1);
     const weeklyOf = (n: number, from: string, to: string) => ratio(n * WEEK_S, spanS(from, to));
 
     const trends = Object.fromEntries(
@@ -455,13 +455,13 @@ export async function deliveryAnalytics(opts: {
     ) as Record<AnalyticsDeliveryTrendKey, IAnalyticsTrend>;
     trends.wip = {
         cur: wip.rows.length,
-        prev: wipAt.get('previous') ?? 0,
-        series: buckets.map((b) => wipAt.get(b) ?? 0),
+        prev: wipAt.get('previous')!,
+        series: buckets.map((b) => wipAt.get(b)!),
     };
     trends.weekly_throughput = {
         cur: weeklyOf(tasks.length, start, end),
         prev: weeklyOf(tasksOf(prev).length, pStart, pEnd),
-        series: buckets.map((b) => perWeek.get(bucketKey(`${b}T12:00:00Z`, 'UTC', 'week')) ?? 0),
+        series: buckets.map((b) => perWeek.get(bucketKey(`${b}T12:00:00Z`, 'UTC', 'week'))!),
     };
 
     const flow = flowTotals(cur);
@@ -483,7 +483,7 @@ export async function deliveryAnalytics(opts: {
                 p90_s: percentileCont(replies, 0.9),
             },
             weekly_throughput: trends.weekly_throughput.cur,
-            weekly: weeks.map((bucket) => ({ bucket, tasks: perWeek.get(bucket) ?? 0 })),
+            weekly: weeks.map((bucket) => ({ bucket, tasks: perWeek.get(bucket)! })),
         },
         rework: {
             shipped: tasks.length,

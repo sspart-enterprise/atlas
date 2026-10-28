@@ -412,4 +412,22 @@ describe('deliveryAnalytics', () => {
         await seed();
         expect(await countShippedTasks('2026-10-09T18:30:00Z', NOW.toISOString())).toBe(4);
     });
+
+    it('orders projects that shipped the same number of Tasks by name', async () => {
+        await insertProject('p1', 'ATL');
+        await insertProject('p2', 'JRA');
+        await testDb.updateTable('projects').set({ name: 'Zeta' }).where('id', '=', 'p1').execute();
+        await testDb.updateTable('projects').set({ name: 'Alpha' }).where('id', '=', 'p2').execute();
+        await item('X', { project: 'p1', status: 'done', created: '2026-10-11T00:00:00Z' });
+        await moves('X', [['draft', 'done', '2026-10-11T01:00:00Z']]);
+        await item('Y', { project: 'p2', status: 'done', created: '2026-10-11T00:00:00Z' });
+        await moves('Y', [['draft', 'done', '2026-10-11T01:00:00Z']]);
+
+        const d = await deliveryAnalytics({ tz: TZ, window: '7d', now: NOW });
+
+        expect(d.by_project.map((p) => [p.project_name, p.shipped])).toEqual([
+            ['Alpha', 1],
+            ['Zeta', 1],
+        ]);
+    });
 });

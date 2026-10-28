@@ -89,7 +89,7 @@ const METRICS: Record<AnalyticsSpendTrendKey, (f: Facts) => number | null> = {
 interface TreeRow {
     run_id: string;
     workflow_id: string;
-    workflow_name: string | null;
+    workflow_name: string;
     item_id: string | null;
     prs: number;
     model: string | null;
@@ -127,7 +127,7 @@ async function costEfficiency(start: string, end: string, shippedIds: Set<string
         SELECT runs.id AS run_id, runs.workflow_id, w.name AS workflow_name, runs.item_id, runs.prs,
                steps.model, steps.cli, steps.usd::text AS usd
           FROM runs
-          LEFT JOIN workflows w ON w.id = runs.workflow_id
+          JOIN workflows w ON w.id = runs.workflow_id
           LEFT JOIN steps ON steps.root = runs.id
     `.execute(db);
 
@@ -138,7 +138,7 @@ async function costEfficiency(start: string, end: string, shippedIds: Set<string
         itemOf.set(x.run_id, x.item_id);
     }
     const totals = (runIds: Set<string>) => ({
-        prs: [...runIds].reduce((a, id) => a + (prsOf.get(id) ?? 0), 0),
+        prs: [...runIds].reduce((a, id) => a + prsOf.get(id)!, 0),
         shipped: new Set([...runIds].map((id) => itemOf.get(id)).filter((i): i is string => !!i && shippedIds.has(i))).size,
     });
 
@@ -146,7 +146,7 @@ async function costEfficiency(start: string, end: string, shippedIds: Set<string
     const byModel = new Map<string, { model: string | null; cli: string | null; runs: Set<string>; cost: number }>();
     for (const x of r.rows) {
         const usd = Number(x.usd ?? 0);
-        const w = byWorkflow.get(x.workflow_id) ?? { name: x.workflow_name ?? x.workflow_id, runs: new Set<string>(), cost: 0 };
+        const w = byWorkflow.get(x.workflow_id) ?? { name: x.workflow_name, runs: new Set<string>(), cost: 0 };
         w.runs.add(x.run_id);
         w.cost += usd;
         byWorkflow.set(x.workflow_id, w);

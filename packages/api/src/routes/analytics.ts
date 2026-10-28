@@ -179,10 +179,7 @@ async function projectTaskRollup(projectId: string, limit: number, offset: numbe
             run_count: Number(r.run_count ?? 0),
         },
     }));
-    const total =
-        /* v8 ignore next */
-        result.rows.length > 0 ? Number(result.rows[0]?.total_rows ?? 0) : 0;
-    return { rows, total };
+    return { rows, total: Number(result.rows[0]?.total_rows ?? 0) };
 }
 
 /** Keep the per-workflow rows of workflows the caller can see (org workflows included). */
@@ -196,18 +193,18 @@ async function visibleWorkflowRows<T extends { workflow_id: string }>(rows: T[],
 export async function analyticsRoutes(app: FastifyInstance) {
     app.get('/api/analytics/delivery', async (req, reply) => {
         reply.header('Cache-Control', ANALYTICS_CACHE_CONTROL);
-        return reply.send(await deliveryAnalytics(AnalyticsQuerySchema.parse(req.query ?? {})));
+        return reply.send(await deliveryAnalytics(AnalyticsQuerySchema.parse(req.query)));
     });
 
     app.get('/api/analytics/workflows', async (req, reply) => {
         reply.header('Cache-Control', ANALYTICS_CACHE_CONTROL);
-        return reply.send(await workflowAnalytics(AnalyticsQuerySchema.parse(req.query ?? {})));
+        return reply.send(await workflowAnalytics(AnalyticsQuerySchema.parse(req.query)));
     });
 
     app.get('/api/analytics', async (req, reply) => {
         reply.header('Cache-Control', ANALYTICS_CACHE_CONTROL);
-        const tz = normalizeTz((req.query as { tz?: string } | undefined)?.tz);
-        const { window } = SummaryWindowSchema.parse(req.query ?? {});
+        const tz = normalizeTz((req.query as { tz?: string }).tz);
+        const { window } = SummaryWindowSchema.parse(req.query);
         const win = await resolveWindow(tz, window);
         const visible = await visibleProjectIds(req);
         const me = await actingUserId(req);
@@ -564,8 +561,8 @@ export async function analyticsRoutes(app: FastifyInstance) {
                 source,
                 cli: asAgentCli(r.cli),
                 model: (r.model as string | null) ?? null,
-                total_cost_usd: Number(r.total_cost_usd ?? 0),
-                cache_read_tokens: Number(r.cache_read_tokens ?? 0),
+                total_cost_usd: Number(r.total_cost_usd),
+                cache_read_tokens: Number(r.cache_read_tokens),
                 count: Number(r.count),
             }))
             .sort((a, b) => b.total_cost_usd - a.total_cost_usd);
