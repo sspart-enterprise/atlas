@@ -198,7 +198,12 @@ function ensureSweeper(): void {
     sweeper.unref?.();
 }
 
-async function onHello(socket: ISocket, runner: RunnerRow, msg: Extract<RunnerToServer, { type: 'hello' }>): Promise<IConnection | null> {
+async function onHello(
+    socket: ISocket,
+    runner: RunnerRow,
+    msg: Extract<RunnerToServer, { type: 'hello' }>,
+    accepted: (conn: IConnection) => void,
+): Promise<void> {
     if (msg.protocol !== RUNNER_PROTOCOL_VERSION) {
         send(socket, {
             type: 'refused',
@@ -206,14 +211,14 @@ async function onHello(socket: ISocket, runner: RunnerRow, msg: Extract<RunnerTo
             message: `Update your runner: this server speaks runner protocol ${RUNNER_PROTOCOL_VERSION}, yours speaks ${msg.protocol}. Reinstall it: npm i -g ${publicOrigin()}/runner/atlas-runner.tgz`,
         });
         socket.close(RUNNER_CLOSE.refused, 'version');
-        return null;
+        return;
     }
     const existing = connections.get(runner.id);
     if (existing && existing.instance !== msg.instance) {
         // Spec §7.2: one configured name is one runner; its workspace and locks are single-owner.
         send(socket, { type: 'refused', reason: 'already_connected', message: `Runner "${runner.name}" is already connected from another process.` });
         socket.close(RUNNER_CLOSE.refused, 'already connected');
-        return null;
+        return;
     }
     if (existing) {
         // The same process reconnecting before its old socket was noticed dead.
@@ -230,6 +235,10 @@ async function onHello(socket: ISocket, runner: RunnerRow, msg: Extract<RunnerTo
         liveJobs: new Set(msg.live_jobs),
     };
     connections.set(runner.id, conn);
+    // Accept traffic (and a close) from here on, not after the awaits below:
+    // a result or PTY frame the runner sends right after `welcome` would
+    // otherwise be dropped, and a socket closing mid-hello never deregistered.
+    accepted(conn);
     onlinePeak = Math.max(onlinePeak, connections.size);
     ensureSweeper();
     await db
@@ -245,8 +254,11 @@ async function onHello(socket: ISocket, runner: RunnerRow, msg: Extract<RunnerTo
         })
         .where('id', '=', runner.id)
         .execute();
+    // The socket closed while the row was written: its jobs are in their grace period now.
+    if (connections.get(runner.id) !== conn) return;
     send(socket, { type: 'welcome', runner_id: runner.id, name: runner.name });
     await (terminalHooks.hello?.(runner.id, msg.live_sessions) ?? Promise.resolve()).catch((err: unknown) => appLog().warn({ err }, '[runner] session reconcile failed'));
+    if (connections.get(runner.id) !== conn) return;
     // Reattach: every job this runner owes us is either still running there
     // (it keeps going), answered while we were apart (it resends the result),
     // or never arrived (the resent start runs it). `job.start` is idempotent
@@ -259,7 +271,6 @@ async function onHello(socket: ISocket, runner: RunnerRow, msg: Extract<RunnerTo
         }
         if (!conn.liveJobs.has(job.id)) send(socket, { type: 'job.start', job_id: job.id, job_type: job.type, payload: job.payload });
     }
-    return conn;
 }
 
 async function onResult(socket: ISocket, msg: Extract<RunnerToServer, { type: 'job.result' }>): Promise<void> {
@@ -291,10 +302,9 @@ export function attachRunnerSocket(socket: ISocket, runner: RunnerRow): void {
         }
         if (msg.type === 'hello') {
             clearTimeout(helloTimer);
-            void onHello(socket, runner, msg)
-                .then((c) => {
-                    conn = c;
-                })
+            void onHello(socket, runner, msg, (c) => {
+                conn = c;
+            })
                 .catch((err: unknown) => appLog().error({ err }, '[runner] hello failed'));
             return;
         }
