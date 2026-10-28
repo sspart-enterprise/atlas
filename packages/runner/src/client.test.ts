@@ -378,6 +378,70 @@ describe('runner client', () => {
         srv.server.close();
     });
 
+    it('reports a refusal that comes after it was online (revoked while connected)', async () => {
+        const srv = await wsServer();
+        const { opts } = base(srv.url);
+        const runner = await startRunner(opts);
+        const peer = await srv.next();
+        peer.send({ type: 'welcome', runner_id: 'r-1', name: 'laptop' });
+        await runner.ready;
+        peer.send({ type: 'refused', reason: 'revoked', message: 'This runner was revoked.' });
+        peer.close(RUNNER_CLOSE.refused, 'revoked');
+        expect((await runner.refused).message).toBe('This runner was revoked.');
+        await runner.stop();
+        srv.server.close();
+    });
+
+    it('ends on a revoked token refused at the upgrade (HTTP 401), but keeps retrying a server that is merely down', async () => {
+        let status = 503;
+        const server = createServer((_req, res) => {
+            res.statusCode = status;
+            res.end('{}');
+        });
+        let upgrades = 0;
+        server.on('upgrade', (_req, socket: Duplex) => {
+            upgrades++;
+            socket.end(`HTTP/1.1 ${status} Nope\r\nContent-Length: 0\r\n\r\n`);
+        });
+        await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+        const { opts, lines } = base(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+        const runner = await startRunner(opts);
+        // 503: not a verdict on the token; the runner retries with backoff.
+        await until(() => upgrades >= 2, 10_000);
+        status = 401;
+        const err = await runner.refused;
+        expect(err.message).toMatch(/no longer accepts this runner's token .*atlas-runner configure --url .* --name laptop/);
+        await expect(runner.ready).rejects.toThrow(/no longer accepts/);
+        expect(lines.some((l) => l.startsWith('[runner] refused: The server no longer accepts'))).toBe(true);
+        const seen = upgrades;
+        await new Promise((r) => setTimeout(r, 2_500));
+        expect(upgrades).toBe(seen);
+        await runner.stop();
+        server.close();
+    });
+
+    it('keeps waiting for a server that is not listening at all', async () => {
+        const closed = createServer();
+        await new Promise<void>((r) => closed.listen(0, '127.0.0.1', () => r()));
+        const { port } = closed.address() as AddressInfo;
+        await new Promise<void>((r) => closed.close(() => r()));
+        const runner = await startRunner(base(`http://127.0.0.1:${port}`).opts);
+        const outcome = await Promise.race([runner.refused.then(() => 'refused'), new Promise((r) => setTimeout(() => r('still trying'), 1_500))]);
+        expect(outcome).toBe('still trying');
+        await runner.stop();
+    });
+
+    it('says which runner holds its proxy port when that port is taken', async () => {
+        const blocker = createServer();
+        await new Promise<void>((r) => blocker.listen(0, '127.0.0.1', () => r()));
+        const { port } = blocker.address() as AddressInfo;
+        const { opts } = base('http://127.0.0.1:1', { proxyPort: port });
+        await expect(startRunner(opts)).rejects.toThrow(`Port ${port} (this runner's local MCP proxy) is in use. Is runner "laptop" already running?`);
+        // Any other failure is passed through as it is.
+        await expect(startRunner(base('http://127.0.0.1:1', { proxyPort: -1 }).opts)).rejects.toThrow(/port/i);
+        blocker.close();
+    });
+
     it('kill aborts running jobs without keeping their results', async () => {
         const srv = await wsServer();
         const { opts, stateDir } = base(srv.url);

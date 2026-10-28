@@ -52,8 +52,10 @@ export interface IStartRunnerOptions {
 }
 
 export interface IRunnerHandle {
-    /** Resolves on the server's welcome; rejects when the server refuses this runner. */
+    /** Resolves on the server's welcome; rejects when the server refuses this runner before that. */
     ready: Promise<string>;
+    /** Resolves with the reason whenever the server refuses this runner for good (revoked, version, a second process), also after it was online. */
+    refused: Promise<Error>;
     /** Number of jobs running right now. */
     liveJobs: () => string[];
     /** A network blip: the socket drops, jobs keep running, the runner reconnects after `afterMs`. */
@@ -76,7 +78,14 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
     const resultsDir = join(opts.stateDir ?? runnerDir(opts.name), 'results');
     mkdirSync(resultsDir, { recursive: true });
     mkdirSync(opts.workspace, { recursive: true });
-    const proxy: IMcpProxy = await startMcpProxy(opts.url, opts.proxyPort ?? 4500);
+    const proxyPort = opts.proxyPort ?? 4500;
+    const proxy: IMcpProxy = await startMcpProxy(opts.url, proxyPort).catch((err: NodeJS.ErrnoException) => {
+        // The proxy port is per configured name, so this is nearly always the same runner started twice.
+        if (err.code === 'EADDRINUSE') {
+            throw new Error(`Port ${proxyPort} (this runner's local MCP proxy) is in use. Is runner "${opts.name}" already running? Otherwise configure it with another --proxy-port.`);
+        }
+        throw err;
+    });
     const wsUrl = `${opts.url.replace(/\/+$/, '').replace(/^http/, 'ws')}/api/runners/connect`;
     const jobs = new Map<string, ILiveJob>();
     // Tells the server a reconnect of this process from a second process using the same name.
@@ -93,6 +102,14 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         rejectReady = rej;
     });
     ready.catch(() => undefined);
+    let resolveRefused: (err: Error) => void = () => undefined;
+    const refusedP = new Promise<Error>((res) => (resolveRefused = res));
+    const refuse = (message: string) => {
+        refused = true;
+        const err = new Error(message);
+        rejectReady(err);
+        resolveRefused(err);
+    };
 
     const send = (msg: RunnerToServer): boolean => {
         if (ws?.readyState !== WebSocket.OPEN) return false;
@@ -202,9 +219,8 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         else if (msg.type === 'pty.input') terminals.input(msg.session_id, msg.data);
         else if (msg.type === 'ack') rmSync(resultFile(msg.job_id), { force: true });
         else if (msg.type === 'refused') {
-            refused = true;
             log(`[runner] refused: ${msg.message}`);
-            rejectReady(new Error(msg.message));
+            refuse(msg.message);
         }
     };
 
@@ -212,9 +228,11 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         if (stopped) return;
         const socket = new WebSocket(wsUrl, { headers: { Authorization: `Bearer ${opts.token}` } } as unknown as string[]);
         ws = socket;
+        let opened = false;
         // Node's WebSocket defaults to 'blob', which Buffer.from cannot read: a binary frame threw out of onmessage.
         socket.binaryType = 'arraybuffer';
         socket.onopen = () => {
+            opened = true;
             send({
                 type: 'hello',
                 version: RUNNER_VERSION,
@@ -233,13 +251,28 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         socket.onclose = (ev) => {
             if (ws === socket) ws = null;
             terminals.dropViewers();
-            if (ev.code === RUNNER_CLOSE.refused || ev.code === 1008) {
-                refused = true;
-                rejectReady(new Error(ev.reason || 'The server refused this runner'));
-            }
+            if (ev.code === RUNNER_CLOSE.refused || ev.code === 1008) refuse(ev.reason || 'The server refused this runner');
             if (stopped || refused) return;
-            reconnectTimer = setTimeout(connect, backoff);
-            backoff = Math.min(backoff * 2, 30_000);
+            const retry = () => {
+                if (stopped || refused) return;
+                reconnectTimer = setTimeout(connect, backoff);
+                backoff = Math.min(backoff * 2, 30_000);
+            };
+            if (opened) return retry();
+            // The upgrade itself was refused, and WebSocket does not say why. A
+            // revoked token (or a deactivated user) is an HTTP 401 there: ask
+            // once over plain HTTP, so a dead token ends the runner instead of
+            // retrying silently forever. Anything else (server down) retries.
+            void fetch(`${opts.url.replace(/\/+$/, '')}/api/runners/connect`, { headers: { Authorization: `Bearer ${opts.token}` } })
+                .then((res) => {
+                    if (res.status === 401) {
+                        const message = `The server no longer accepts this runner's token (revoked, or its user was deactivated). Run: atlas-runner configure --url ${opts.url} --name ${opts.name} --workspace <folder>`;
+                        log(`[runner] refused: ${message}`);
+                        refuse(message);
+                    }
+                })
+                .catch(() => undefined)
+                .finally(retry);
         };
     };
 
@@ -260,6 +293,7 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
 
     return {
         ready,
+        refused: refusedP,
         liveJobs: () => [...jobs.keys()],
         disconnect: (afterMs) => {
             const socket = ws;

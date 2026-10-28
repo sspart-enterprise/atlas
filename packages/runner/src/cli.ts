@@ -43,11 +43,11 @@ async function main(): Promise<void> {
         const stop = () => void runner.stop().then(() => process.exit(0));
         process.on('SIGINT', stop);
         process.on('SIGTERM', stop);
-        await runner.ready.catch((err: Error) => {
-            process.stderr.write(`${err.message}\n`);
-            process.exit(1);
-        });
-        return;
+        // Not only before the first welcome: a runner revoked while online must exit too, not idle forever.
+        const err = await runner.refused;
+        process.stderr.write(`${err.message}\n`);
+        await runner.stop();
+        process.exit(1);
     }
     process.stdout.write(USAGE);
 }
