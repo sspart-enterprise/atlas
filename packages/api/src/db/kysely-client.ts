@@ -8,11 +8,19 @@ const { Pool } = pg;
 
 function createPool(): pg.Pool {
     const config = loadConfig();
-    return new Pool({
+    const p = new Pool({
         connectionString: config.databaseUrl,
         max: 10,
         idleTimeoutMillis: 30_000,
     });
+    // A Postgres restart or failover kills idle pooled connections; pg-pool
+    // reports that as an 'error' event, which crashes the process unless
+    // something listens. The pool already drops the dead client and opens a
+    // new one on the next query, so logging is all that is needed.
+    p.on('error', (err) => {
+        process.stderr.write(`[db] idle connection lost: ${err.message}\n`);
+    });
+    return p;
 }
 
 let pool: pg.Pool | null = null;
