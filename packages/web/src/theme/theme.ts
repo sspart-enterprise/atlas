@@ -306,6 +306,11 @@ export function createAtlasTheme(mode: ThemeMode): Theme {
                 },
             },
 
+            // A progressbar needs an accessible name (axe aria-progressbar-name); callers name the specific wait.
+            MuiCircularProgress: {
+                defaultProps: { 'aria-label': 'Loading' },
+            },
+
             MuiLinearProgress: {
                 styleOverrides: {
                     root: { borderRadius: 4, background: ATLAS_PALETTE.slate08 },
