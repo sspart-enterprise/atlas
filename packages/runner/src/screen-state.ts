@@ -3,7 +3,7 @@ import type { ITerminalAddon, Terminal as TerminalClass } from '@xterm/headless'
 import { SerializeAddon } from '@xterm/addon-serialize';
 
 // The headless xterm mirror a viewer's attach replays (copied from the
-// server's `terminal-screen-state.ts`, which P5 deletes). A serialized
+// server's `terminal-screen-state.ts`, which the local executor keeps). A serialized
 // snapshot never starts mid-escape-sequence and carries no DSR queries the
 // browser would answer back into the PTY; `feed` and `whenFlushed` callbacks
 // fire FIFO, so a viewer sees each byte exactly once — in its snapshot or live.

@@ -103,9 +103,8 @@ Configures the Jira bridge. Every field saves on blur (or on change for selects 
 The same feedback URL powers the **Report a bug** link in the sidenav footer (`packages/web/src/components/ReportBugLink.tsx`), so this tab and the sidenav share one env var.
 
 ## Why these affordances exist
-- **Preferences vs org settings** — Notification channels, quiet hours and how you look are yours; the workspace path and reset change the install for everyone, so only org admins see them.
+- **Preferences vs org settings** — Notification channels, quiet hours and how you look are yours; reset changes the install for everyone, so only org admins see them.
 - **`onBlur` save on Profile** — Per-field commit feels instantaneous and removes the "remember to click Save" tax common in settings pages.
-- **Workspace folder warning when `projectsCount > 0`** — Moving the workspace abandons cloned repos; the warning forces the Owner to acknowledge the migration cost before submitting.
 - **Restart Server** — Several env vars are read once at boot (DB path, port); without a one-button restart the Owner has to remember a shell command to apply the new value.
 - **Model Registry editable** — Models change faster than the app releases; pre-validating here means agent pickers never offer an unsupported value.
 - **Send Test Message (external notification)** — External notification silently fails (token revoked, chat-id changed); the test turns "is it working?" into a deterministic check.
@@ -138,7 +137,7 @@ The same feedback URL powers the **Report a bug** link in the sidenav footer (`p
 
 ## Permissions / guards
 - Signed-in users only (`AuthGate`).
-- Environment tab, Workspace Folder and Reset render only for `org_role === 'admin'` — hidden, not disabled.
+- Environment tab and Reset render only for `org_role === 'admin'` — hidden, not disabled.
 - **Reset Workspace** is destructive and requires explicit confirmation phrase.
 
 ## Edge cases / quirks

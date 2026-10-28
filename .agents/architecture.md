@@ -1,6 +1,31 @@
 # Architecture
 
-Atlas is a single-owner desktop-style web app for managing AI agents that operate on git repos. It runs entirely on the owner's machine. There is no auth, no multi-user, no cloud database.
+Atlas Enterprise is a multi-user web app for running AI-agent workflows against an organisation's git repos (spec `docs/superpowers/specs/2026-10-27-atlas-enterprise.md`, ADR 0032). One **server** per customer (cloud-hosted or on-prem) holds the database, the workflow engine, the web app and every secret; people sign in (OIDC or a break-glass account) and share projects by role. The agent CLIs and git run on each person's machine in **`atlas-runner`** (see *Runners* below).
+
+## Deployment (Atlas Enterprise, spec §10)
+
+```
+ browser ──HTTPS──▶ customer ingress / LB (TLS ends here)
+                         │ HTTP :8080
+                         ▼
+          ┌──────── atlas container (root Dockerfile, non-root `node`) ────────┐
+          │  Fastify API + static web bundle on ONE origin (plugins/static-web)│
+          │  engine · dispatch · SSE · runner gateway (WS /api/runners/connect)│
+          │  GET /runner/atlas-runner.tgz (the runner package, its version)    │
+          └───────────────┬────────────────────────────────▲──────────────────┘
+                          │ DATABASE_URL                   │ outbound WSS, one per runner
+                          ▼                                │
+                  Postgres 16 (volume)           atlas-runner on each laptop
+                                                 (own git / gh / claude / copilot)
+```
+
+- **Image.** One `Dockerfile`: builds the web bundle and runs the API with `tsx` (no compile step); `ATLAS_BIND_HOST=0.0.0.0`, port 8080; migrations (`db:migrate`) run at container start. Config is env only: `DATABASE_URL`, `ATLAS_PUBLIC_URL`, `ATLAS_MASTER_KEY`, optional `ATLAS_LICENSE`, `ATLAS_LICENSE_PORTAL_URL`, `ATLAS_TRUST_PROXY`.
+- **On-prem kit.** `deploy/docker-compose.yml` (Postgres 16 + the image, volumes `atlas-pg` / `atlas-data`, healthchecks) with `deploy/.env.example`; the install guide is `docs/guide/install.md` (install, first-boot setup token, SSO, licence, runners, upgrades, backups). Rollback = restore the `pg_dump` backup (migrations only go forward, ADR 0019).
+- **Runner distribution.** `GET /runner/atlas-runner.tgz` (public) serves `packages/runner` with `@atlas/shared` / `@atlas/mcp` bundled, at the server's `ATLAS_VERSION`; users run `npm i -g --allow-scripts=node-pty,esbuild <server>/runner/atlas-runner.tgz`. A runner speaking another protocol version is refused with an "Update your runner" message carrying that URL.
+- **Execution modes.** `ATLAS_EXECUTION=runner` (default, production): every run, terminal, Run-now, agent test and memory regeneration goes to a runner. `ATLAS_EXECUTION=local`: the server executes in-process (the pre-runner executor, kept for vitest, the e2e stack and single-machine development); it is the only reason the server image still carries git and the server keeps `project_repos.git_path` clones.
+- **Single replica** (spec §1 default 6): SSE subscribers, the dispatch chain and runner sockets are in memory.
+
+The sections below on dev stacks and the process model describe a **source checkout** used for development (`pnpm dev`), where the server, web and Postgres run on one machine.
 
 ---
 
@@ -28,7 +53,7 @@ Atlas is a single-owner desktop-style web app for managing AI agents that operat
 
 ---
 
-## Dev vs prod local stacks
+## Dev vs prod local stacks (development only)
 
 Atlas runs two isolated local stacks side-by-side. The `ATLAS_ENV` env var
 (default `dev`) routes `load-env.ts` (api) and `vite.config.ts` (web) to the
@@ -49,7 +74,7 @@ Web reads `WEB_PORT`; API reads `API_PORT` (each with a `PORT` fallback for
 E2E). Process diagram below shows the dev stack; prod is the same shape with
 the ports / container swapped.
 
-## Process model
+## Process model (development, `ATLAS_EXECUTION=local`)
 
 ```
 â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
@@ -127,7 +152,7 @@ The API has exactly one auth gate: `registerPrincipalHook` (`services/principal.
 | `run` | `Authorization: Bearer atr_…` → `services/run-token.ts::verifyRunToken` | agent MCP calls and `.atlas/scripts` validators (Task-scoped, expires when the run ends) |
 | `runner` | `Authorization: Bearer atrn_…` → `services/runners.ts::runnerByToken` (sha256 lookup, not revoked, user active) | the runner gateway WebSocket `/api/runners/connect` only; authz refuses a runner token on every other route |
 
-- **No principal → 401** `{ error: 'Sign in required', kind: 'unauthorized' }`, on GETs too — including SSE `/api/events`, the terminal WebSocket, `/api/docs`, and unknown `/api/*` paths (no route oracle). The only exceptions are `PUBLIC_ROUTES`: `GET /api/health`, `GET /api/setup/status`, `POST /api/setup`, `GET /api/auth/config`, `POST /api/auth/login`, `GET /api/auth/oidc/start`, `GET /api/auth/oidc/callback`, `POST /api/runners/device-code`, `POST /api/runners/device-code/token` (the two device-code routes also skip the Origin check: `atlas-runner configure` has no browser origin). Non-`/api` paths (the static web bundle) are public. The API test is made on the route the router matched (`req.routeOptions.url`), or the percent-decoded path when nothing matched — never the raw URL, because find-my-way decodes `/%61pi/tasks` to `/api/tasks` (the 2026-10-27 review found that bypass; `auth-matrix.test.ts` pins encoded paths).
+- **No principal → 401** `{ error: 'Sign in required', kind: 'unauthorized' }`, on GETs too — including SSE `/api/events`, the terminal WebSocket, `/api/docs`, and unknown `/api/*` paths (no route oracle). The only exceptions are `PUBLIC_ROUTES`: `GET /api/health`, `GET /api/setup/status`, `POST /api/setup`, `GET /api/auth/config`, `POST /api/auth/login`, `GET /api/auth/oidc/start`, `GET /api/auth/oidc/callback`, `POST /api/runners/device-code`, `POST /api/runners/device-code/token` (the two device-code routes also skip the Origin check: `atlas-runner configure` has no browser origin), and `GET /runner/atlas-runner.tgz` (P5). The hooks guard `/api/` and `/runner/` (`isGatedPath`), so any other `/runner/*` path 401s; other non-`/api` paths (the static web bundle) are public. The API test is made on the route the router matched (`req.routeOptions.url`), or the percent-decoded path when nothing matched — never the raw URL, because find-my-way decodes `/%61pi/tasks` to `/api/tasks` (the 2026-10-27 review found that bypass; `auth-matrix.test.ts` pins encoded paths).
 - **CSRF**: cookie principals and the public writes need `Origin === new URL(ATLAS_PUBLIC_URL).origin` on `POST/PUT/PATCH/DELETE` and on WebSocket upgrades, else **403** `{ error: 'Cross-origin request rejected', kind: 'forbidden' }`. Bearer (run) principals skip it: a browser never sends one ambiently. Together with `SameSite=Lax` cookies this is the whole CSRF story; `@fastify/cors` allows only that one origin.
 - **Terminal WebSocket** additionally requires session ownership (`cli_sessions.user_id`), checked in the route's `preValidation`, so a refusal is a plain 403/404 before the upgrade.
 - Helpers: `requireUser(req)`, `requireOrgAdmin(req)` (403 `forbidden`), `principalAgentId(req)` (the run token's agent; replaces the self-declared `x-atlas-agent-id` of the deleted `services/request-actor.ts`), `actingUserId(req)` (user, or the run's user, else the run's Task owner, else the oldest active org admin).

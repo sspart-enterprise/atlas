@@ -40,3 +40,11 @@ src/
   files, which are deleted when the job ends.
 - Every job handler must be idempotent on a resent `job.start` (`client.ts` already dedupes by id).
 - `ATLAS_AI_ENABLED` (default off) decides real CLI runs vs simulated ones.
+
+## Distribution
+
+Users install the runner from their server: `GET /runner/atlas-runner.tgz` (API `services/runner-package.ts`)
+packs `bin/` + `src/` (no tests) with `@atlas/shared` and `@atlas/mcp` copied into `node_modules/` as
+`bundleDependencies`, their third-party deps hoisted into one `package.json`, version = the server's
+`ATLAS_VERSION`. So: a new third-party import here (or in shared/mcp) must be a `dependencies` entry,
+and a new workspace dependency must be added to that bundle list.

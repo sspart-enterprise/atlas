@@ -9,6 +9,7 @@ import {
 } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { appLog } from './app-log.js';
+import { publicOrigin } from './principal.js';
 import type { RunnerRow } from './runners.js';
 
 // Spec §7.3 / §7.5 — the runner gateway and `callRunner`. Each connected
@@ -202,7 +203,7 @@ async function onHello(socket: ISocket, runner: RunnerRow, msg: Extract<RunnerTo
         send(socket, {
             type: 'refused',
             reason: 'version',
-            message: `Update your runner: this server speaks runner protocol ${RUNNER_PROTOCOL_VERSION}, yours speaks ${msg.protocol}.`,
+            message: `Update your runner: this server speaks runner protocol ${RUNNER_PROTOCOL_VERSION}, yours speaks ${msg.protocol}. Reinstall it: npm i -g ${publicOrigin()}/runner/atlas-runner.tgz`,
         });
         socket.close(RUNNER_CLOSE.refused, 'version');
         return null;

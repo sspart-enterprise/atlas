@@ -2,13 +2,16 @@
 
 > AI Agent Orchestration Platform
 
-A single-owner workbench for running, reviewing, and steering AI coding agents
-across software-development projects. Atlas is the UI + API + MCP server that
-ties together the projects you're working on, the agents that act on them, and
-the conversation history that keeps everyone aligned.
+A multi-user workbench for running, reviewing, and steering AI coding agents
+across software-development projects. Atlas Enterprise is one server per
+organisation (UI + API + MCP, Postgres) with SSO, licensed seats and shared
+projects; the agents and git run on each person's machine in `atlas-runner`.
 
-This README gets a teammate from a fresh clone to a running app in 10–15
-minutes on Windows, macOS, or Linux — one command on each (see below).
+- **Deploying for a team:** see [Installing Atlas Enterprise](docs/guide/install.md)
+  (`deploy/docker-compose.yml`, first boot, SSO, licence, runners, backups).
+- **Developing Atlas:** this README gets a contributor from a fresh clone to a
+  running dev stack in 10–15 minutes on Windows, macOS, or Linux — one command
+  on each (see below).
 
 ---
 
