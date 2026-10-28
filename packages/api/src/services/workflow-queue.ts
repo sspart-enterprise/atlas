@@ -2,7 +2,7 @@ import { scopeProjects, scopeProjectsOrNull } from './authz.js';
 // What each workflow is working on and has lined up (ADR 0015). Read-only;
 // dispatch itself lives in `workflow-engine.ts` (`tickWorkflowDispatch`).
 
-import type { IWorkflowQueue, IWorkflowRunSummary } from '@atlas/shared';
+import type { IWorkflow, IWorkflowQueue, IWorkflowRunSummary } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { rowToTask } from './items.js';
 import { executionMode } from './runner-exec.js';
@@ -126,14 +126,15 @@ export const workflowQueueService = {
                 .execute(),
         ]);
         return {
-            runs: runs.map((r) => ({ ...r, workflow_name: byId.get(r.workflow_id)?.name ?? '' })),
+            // liveRuns and the counts below only ever carry ids from `workflows`.
+            runs: runs.map((r) => ({ ...r, workflow_name: (byId.get(r.workflow_id) as IWorkflow).name })),
             queued: counts
                 .filter(
                     (c) => c.status === 'ready' && c.workflow_id !== null && byId.has(c.workflow_id)
                 )
                 .map((c) => ({
                     workflow_id: c.workflow_id as string,
-                    workflow_name: byId.get(c.workflow_id as string)?.name ?? '',
+                    workflow_name: (byId.get(c.workflow_id as string) as IWorkflow).name,
                     count: Number(c.n),
                 })),
             unassigned: counts

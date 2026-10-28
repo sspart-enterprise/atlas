@@ -84,6 +84,8 @@ import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import {
     cancelWorkflowRun,
+    computeNextWorkflowFire,
+    continueResumedRun,
     kickWorkflowDispatch,
     onStepFinished,
     reconcileWorkflowRuns,
@@ -292,9 +294,11 @@ describe('workflow engine — loops and parking', () => {
         expect(await parkComments()).toHaveLength(0);
 
         await commentsService.create({ author: 'owner', issue_type: 'task', issue_id: 'ATL-2', body: 'Use v2.' });
-        await vi.waitFor(async () => expect(spawned.at(-1)?.nodeId).toBe('coder'));
-        await vi.waitFor(async () => expect(await runOf(runId)).toMatchObject({ status: 'running', loop_count: 0, current_node_id: 'coder' }));
-        expect(spawned).toHaveLength(4);
+        // The reply resumes the run in the background. Wait for the respawn
+        // itself: the run reads running at `coder` a moment before it lands.
+        await vi.waitFor(() => expect(spawned).toHaveLength(4));
+        expect(spawned.at(-1)?.nodeId).toBe('coder');
+        expect(await runOf(runId)).toMatchObject({ status: 'running', loop_count: 0, current_node_id: 'coder' });
         // The resumed step runs on a branch refreshed onto the latest default branch.
         expect(git.ensureWorktree).toHaveBeenCalledTimes(2);
         expect(await itemOf('ATL-2')).toMatchObject({ status: 'in_progress' });
@@ -742,6 +746,27 @@ describe('workflow engine — multi-repo Tasks (ADR 0017/0018)', () => {
         expect(git.openPullRequest).toHaveBeenCalledTimes(1);
         expect(await linksOf()).toEqual(['https://github.com/o/core/pull/1']);
         expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+    });
+
+    it('a Script step runs in each repo, logs each under its repo name, and stops at the first red one', async () => {
+        await testDb
+            .updateTable('workflows')
+            .set({
+                graph: JSON.stringify({
+                    nodes: [node('start', 'start'), { ...node('check', 'script'), command: 'make test', label: 'Tests' }, node('end', 'end')],
+                    edges: [edge('start', 'check'), edge('check', 'end')],
+                }),
+            })
+            .where('id', '=', 'wf-dev')
+            .execute();
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'fail', output: 'red', exitCode: 1, log: 'red' } as never);
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+
+        expect(gate.runNamedCommand).toHaveBeenCalledTimes(1);
+        expect(scriptLog.writeScriptStepLog).toHaveBeenCalledWith(ws, expect.objectContaining({ repoName: 'core', verdict: 'fail' }));
+        const run = await runOf(runId);
+        expect(run.status).toBe('waiting_for_owner');
+        expect(run.park_reason).toMatch(/^core: red/);
     });
 });
 
@@ -1383,5 +1408,462 @@ describe('workflow engine — Owner notifications', () => {
         expect(rows[0]).toMatchObject({ link_url: '/workflows/wf-dev', kind: 'needs_you' });
         expect(sendExternal).toHaveBeenCalledTimes(1);
         expect(sendExternal.mock.calls[0]?.[2]).toBe('workflow.failed');
+    });
+});
+
+describe('workflow engine — start refusals', () => {
+    it('refuses an unknown workflow or item, a done item, one from another project, and an item on a project workflow', async () => {
+        await expect(startWorkflowRun('no-such', 'ATL-2')).rejects.toMatchObject({ code: 'not_found', message: 'Workflow not found' });
+        await expect(startWorkflowRun('wf-dev', 'ATL-404')).rejects.toMatchObject({ code: 'not_found', message: 'Item not found' });
+
+        await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1', title: 'Done', status: 'done' });
+        await expect(startWorkflowRun('wf-dev', 'ATL-3')).rejects.toMatchObject({ code: 'invalid', message: 'Item is already done' });
+
+        await insertProject('p2', 'OTH', { git_path: '/tmp/repo2' });
+        await insertItem({ id: 'OTH-1', type: 'task', project_id: 'p2', title: 'Elsewhere', status: 'ready' });
+        await expect(startWorkflowRun('wf-dev', 'OTH-1')).rejects.toMatchObject({
+            code: 'invalid',
+            message: 'Item belongs to a different project than the workflow',
+        });
+
+        await insertWorkflow('wf-project', { input_kind: 'none', use_worktree: false });
+        await expect(startWorkflowRun('wf-project', 'ATL-2')).rejects.toMatchObject({
+            code: 'invalid',
+            message: 'This workflow runs on the project, not on an item',
+        });
+    });
+
+    it('a sub-task workflow refuses a Task even from a Sub-tasks step', async () => {
+        await insertWorkflow('wf-sub', { input_kind: 'sub_task' });
+        const parentId = await startWorkflowRun('wf-dev', 'ATL-2');
+        const parent = await runOf(parentId);
+        await expect(startWorkflowRun('wf-sub', 'ATL-2', { run: parent as never, nodeId: 'coder' })).rejects.toMatchObject({
+            code: 'invalid',
+            message: 'Only sub-tasks run through a sub-task workflow',
+        });
+    });
+});
+
+describe('workflow engine — a project-level run (no item, no worktree)', () => {
+    beforeEach(async () => {
+        await insertWorkflow('wf-project', { input_kind: 'none', use_worktree: false, name: 'Nightly' });
+    });
+    const projectNotes = () =>
+        testDb.selectFrom('notifications').select(['message', 'kind']).where('event_type', '=', 'workflow_run').orderBy('id').execute();
+
+    it('runs its steps, delivers nothing, and says it finished', async () => {
+        const runId = await startWorkflowRun('wf-project', null);
+        expect(git.ensureWorktree).not.toHaveBeenCalled();
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+
+        expect(git.pushWorktree).not.toHaveBeenCalled();
+        expect(await runOf(runId)).toMatchObject({ status: 'completed', item_id: null, pr_url: null });
+        expect((await projectNotes()).at(-1)).toEqual({ message: 'Nightly finished.', kind: 'update' });
+    });
+
+    it('parks at an Owner step with a notice that names no item, and resumes', async () => {
+        const runId = await startWorkflowRun('wf-project', null);
+        await finishStep('completed', 'rejected'); // coder fails to the Owner, with no reason given
+        const parked = await runOf(runId);
+        expect(parked).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'owner' });
+        expect(parked.park_reason).toBe('Sent back to you: rejected');
+        expect((await projectNotes()).at(-1)).toEqual({ message: 'Nightly needs you: Sent back to you: rejected', kind: 'needs_you' });
+
+        await resumeWorkflowRun(runId);
+        expect(await runOf(runId)).toMatchObject({ status: 'running', current_node_id: 'coder' });
+        expect(spawned.map((s) => s.nodeId)).toEqual(['coder', 'coder']);
+    });
+
+    it('a failure park goes outward as workflow.failed', async () => {
+        vi.mocked(spawnAgentRun).mockRejectedValueOnce(new Error('cli missing'));
+        const runId = await startWorkflowRun('wf-project', null);
+        const run = await runOf(runId);
+        expect(run.status).toBe('waiting_for_owner');
+        expect(run.park_reason).toMatch(/^Could not start .*: cli missing$/);
+        expect(sendExternal.mock.calls.at(-1)?.[2]).toBe('workflow.failed');
+    });
+
+    it('stopping it touches no item', async () => {
+        const runId = await startWorkflowRun('wf-project', null);
+        await cancelWorkflowRun(runId);
+        expect(await runOf(runId)).toMatchObject({ status: 'cancelled' });
+        expect(await itemOf('ATL-2')).toMatchObject({ status: 'ready' });
+    });
+
+    it('a resumed run whose workflow was switched to a worktree since does not try to prepare one', async () => {
+        const runId = await startWorkflowRun('wf-project', null);
+        await finishStep('completed', 'rejected', 'look at this');
+        await testDb.updateTable('workflows').set({ use_worktree: true }).where('id', '=', 'wf-project').execute();
+        await resumeWorkflowRun(runId);
+        expect(git.ensureWorktree).not.toHaveBeenCalled();
+        expect(await runOf(runId)).toMatchObject({ status: 'running', current_node_id: 'coder' });
+    });
+
+    it('a Script step in a run with no checkout parks: there is nowhere to run the check', async () => {
+        await testDb
+            .updateTable('workflows')
+            .set({
+                graph: JSON.stringify({
+                    nodes: [node('start', 'start'), { ...node('lint', 'script'), command: 'npm run lint' }, node('end', 'end')],
+                    edges: [edge('start', 'lint'), edge('lint', 'end')],
+                }),
+            })
+            .where('id', '=', 'wf-project')
+            .execute();
+        const runId = await startWorkflowRun('wf-project', null);
+        expect(gate.runNamedCommand).not.toHaveBeenCalled();
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', park_reason: 'The check `npm run lint` had no repo to run in' });
+        expect(await parkKind(runId)).toBe('check_unavailable');
+    });
+});
+
+describe('workflow engine — step reports', () => {
+    it('ignores a report for an agent run that is not part of a workflow, or not finished yet', async () => {
+        const loose = randomUUID();
+        await testDb.insertInto('agent_runs').values({ id: loose, agent_id: 'agent-coder', status: 'completed' }).execute();
+        await onStepFinished(loose);
+
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await onStepFinished(spawned[0]!.runId); // reason: startWorkflowRun spawned the coder; it is still in_progress
+        expect(await runOf(runId)).toMatchObject({ status: 'running', current_node_id: 'coder' });
+        expect(spawned).toHaveLength(1);
+    });
+
+    it('a permanent error with no tagged line parks with the bare reason', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await testDb.updateTable('agent_runs').set({ output_text: 'Invalid API key' }).where('id', '=', spawned[0]!.runId).execute(); // reason: spawned above
+        await finishStep('error', null);
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', park_reason: 'The agent step errored' });
+    });
+
+    it('a done step that also reports a summary and a checklist passes on', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await testDb
+            .updateTable('agent_runs')
+            .set({ outcome_summary: 'wrote it', outcome_checklist: JSON.stringify([{ id: 1, checked: true }]) as never })
+            .where('id', '=', spawned[0]!.runId) // reason: spawned above
+            .execute();
+        await finishStep('completed', 'done');
+        expect(spawned.map((s) => s.nodeId)).toEqual(['coder', 'review']);
+        expect(await runOf(runId)).toMatchObject({ status: 'running' });
+    });
+
+    it('a rejection with no fail connection parks as rejected', async () => {
+        await insertWorkflow('wf-line', {
+            graph: JSON.stringify({
+                nodes: [node('start', 'start'), node('coder', 'agent', { agent_id: 'agent-coder' }), node('end', 'end')],
+                edges: [edge('start', 'coder'), edge('coder', 'end')],
+            }),
+        });
+        const runId = await startWorkflowRun('wf-line', 'ATL-2');
+        await finishStep('completed', 'rejected', 'not my job');
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', park_reason: 'rejected: not my job' });
+        expect(await parkKind(runId)).toBe('rejected');
+    });
+});
+
+describe('workflow engine — resume and stop edges', () => {
+    it('a run parked before its first step resumes from the beginning', async () => {
+        // The API restarted while the worktree was being prepared: the run is
+        // running with no step and no current node, and reconcile parks it there.
+        await testDb
+            .insertInto('workflow_runs')
+            .values({ id: 'wr-early', workflow_id: 'wf-dev', item_id: 'ATL-2', project_id: 'p1', graph_snapshot: JSON.stringify(devGraph()), branch: 'atlas/wf/ATL-2', updated_at: new Date(Date.now() - 3_600_000).toISOString() })
+            .execute();
+        expect(await reconcileWorkflowRuns()).toBe(1);
+        expect(await runOf('wr-early')).toMatchObject({ status: 'waiting_for_owner', parked_node_id: null });
+
+        await resumeWorkflowRun('wr-early');
+        expect(spawned.map((s) => s.nodeId)).toEqual(['coder']);
+        expect(await runOf('wr-early')).toMatchObject({ status: 'running', current_node_id: 'coder' });
+    });
+
+    it('continueResumedRun leaves a run alone unless it is running', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await finishStep('completed', 'asked_question', 'which API?');
+        await continueResumedRun(runId);
+        await continueResumedRun('no-such-run');
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner' });
+        expect(spawned).toHaveLength(1);
+    });
+
+    it('stopping a finished run changes nothing', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+        vi.mocked(git.pushWorktree).mockClear();
+        await cancelWorkflowRun(runId);
+        expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+        expect(git.pushWorktree).not.toHaveBeenCalled();
+    });
+});
+
+describe('workflow engine — delivery edges', () => {
+    it('falls back to main when the repo has no default branch, and keeps a PR link that is not GitHub', async () => {
+        await testDb.updateTable('project_repos').set({ default_branch: '  ' }).where('id', '=', 'p1').execute();
+        git.openPullRequest.mockResolvedValueOnce({ opened: true, url: 'https://gitlab.example/o/r/-/merge_requests/3', alreadyExists: false } as never);
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+
+        expect(git.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({ base: 'main' }));
+        expect(await runOf(runId)).toMatchObject({ status: 'completed', pr_url: 'https://gitlab.example/o/r/-/merge_requests/3' });
+        const link = await testDb.selectFrom('item_external_links').select(['url', 'external_ref']).where('item_id', '=', 'ATL-2').executeTakeFirstOrThrow();
+        expect(link).toEqual({ url: 'https://gitlab.example/o/r/-/merge_requests/3', external_ref: null });
+    });
+
+    it('a push or a PR that fails without saying why still parks, as an unknown error', async () => {
+        git.pushWorktree.mockResolvedValueOnce({ pushed: false, alreadyUpToDate: false } as never);
+        const pushRun = await startWorkflowRun('wf-dev', 'ATL-2');
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+        expect((await runOf(pushRun)).park_reason).toBe('Push failed: unknown error. Resume the run to retry delivery.');
+        await cancelWorkflowRun(pushRun);
+
+        await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1', title: 'Another', status: 'ready' });
+        git.openPullRequest.mockResolvedValueOnce({ opened: false, url: null, alreadyExists: false } as never);
+        const prRun = await startWorkflowRun('wf-dev', 'ATL-3');
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+        expect((await runOf(prRun)).park_reason).toBe('Pull request failed: unknown error. Resume the run to retry delivery.');
+    });
+});
+
+describe('workflow engine — schedule edges', () => {
+    it('computeNextWorkflowFire answers null for a cron it cannot read or that never fires', () => {
+        expect(computeNextWorkflowFire('not a cron', new Date())).toBeNull();
+        expect(computeNextWorkflowFire('0 9 * * *', new Date('2026-01-01T00:00:00Z'))?.toISOString()).toBe('2026-01-01T09:00:00.000Z');
+    });
+
+    it('a scheduled workflow with no next fire time gets one from its cron, and a due one with no cron stops firing', async () => {
+        await insertWorkflow('wf-cron', { trigger: 'schedule', input_kind: 'none', use_worktree: false, cron_expr: '0 9 * * *', next_run_at: null });
+        await insertWorkflow('wf-nocron', { trigger: 'schedule', input_kind: 'none', use_worktree: false, cron_expr: null, next_run_at: new Date(Date.now() - 60_000).toISOString() });
+        await tickWorkflowDispatch();
+
+        const rows = await testDb.selectFrom('workflows').select(['id', 'next_run_at', 'last_run_at']).where('id', 'in', ['wf-cron', 'wf-nocron']).orderBy('id').execute();
+        expect(rows[0]!.next_run_at).not.toBeNull(); // reason: wf-cron sorts first
+        expect(rows[1]).toMatchObject({ id: 'wf-nocron', next_run_at: null });
+        expect(rows[1]!.last_run_at).not.toBeNull(); // reason: two rows selected
+    });
+
+    it('an item_ready workflow that takes no Tasks is never dispatched', async () => {
+        await insertWorkflow('wf-ready-project', { trigger: 'item_ready', input_kind: 'none', use_worktree: false });
+        await testDb.updateTable('items').set({ workflow_id: 'wf-ready-project' }).where('id', '=', 'ATL-2').execute();
+        expect(await tickWorkflowDispatch()).toBe(0);
+    });
+});
+
+describe('workflow engine — script step edges', () => {
+    // Start -> [check] -> End, failing to a fixer that loops back.
+    function checkGraph(step: Record<string, string>): string {
+        return JSON.stringify({
+            nodes: [node('start', 'start'), { ...node('check', 'script'), ...step }, node('fixer', 'agent', { agent_id: 'agent-coder' }), node('end', 'end')],
+            edges: [edge('start', 'check'), edge('check', 'end'), edge('check', 'fixer', 'fail'), edge('fixer', 'check')],
+        });
+    }
+    const gateRows = (runId: string) =>
+        testDb
+            .selectFrom('run_gate_results')
+            .select(['verdict', 'output_tail', 'exit_code', 'log_path'])
+            .where('workflow_run_id', '=', runId)
+            .orderBy('created_at', 'asc')
+            .execute();
+
+    it('an unlabelled step with no command names itself by id when it parks', async () => {
+        await insertWorkflow('wf-check', { graph: checkGraph({}) });
+        const runId = await startWorkflowRun('wf-check', 'ATL-2');
+        expect((await runOf(runId)).park_reason).toBe('The Script step "check" has no command. Type one in the workflow builder, then resume the run.');
+    });
+
+    it('records what a passing command said', async () => {
+        await insertWorkflow('wf-check', { graph: checkGraph({ command: 'make check', label: '  ' }) });
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass', output: 'all good', log: 'all good' } as never);
+        const runId = await startWorkflowRun('wf-check', 'ATL-2');
+        expect(await gateRows(runId)).toMatchObject([{ verdict: 'pass', output_tail: 'all good' }]);
+        // A blank label falls back to the step id for the log entry.
+        expect(scriptLog.writeScriptStepLog).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ stepLabel: 'check' }));
+        expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+    });
+
+    it('a skip takes the pass edge but is recorded as a skip, with what it said', async () => {
+        await insertWorkflow('wf-check', { graph: checkGraph({ command: 'make visual' }) });
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'skipped', output: 'visual: skipped - no UI', log: 'visual: skipped - no UI' } as never);
+        const runId = await startWorkflowRun('wf-check', 'ATL-2');
+        expect(await gateRows(runId)).toMatchObject([{ verdict: 'skipped', output_tail: 'visual: skipped - no UI' }]);
+        expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+    });
+
+    it('a red command whose log could not be written points the fixer at the step’s own log path', async () => {
+        await insertWorkflow('wf-check', { graph: checkGraph({ command: 'make test', label: 'Tests' }) });
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'fail', output: 'red', log: 'red' } as never);
+        scriptLog.writeScriptStepLog.mockRejectedValue(new Error('disk full'));
+        try {
+            const runId = await startWorkflowRun('wf-check', 'ATL-2');
+            expect(await gateRows(runId)).toMatchObject([{ verdict: 'fail', exit_code: null, log_path: null }]);
+            expect(spawned.at(-1)?.nodeId).toBe('fixer');
+            const [comment] = (await commentsService.list('task', 'ATL-2')).filter((c) => c.body.includes('did not pass'));
+            expect(comment?.body).toContain('Full output: `.atlas/checks/');
+        } finally {
+            scriptLog.writeScriptStepLog.mockResolvedValue('.atlas/checks/build.log');
+        }
+    });
+
+    it('a red command in a project-level run goes to the fixer with no item to comment on', async () => {
+        await insertWorkflow('wf-check', { input_kind: 'none', graph: checkGraph({ command: 'make test' }) });
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'fail', output: 'red', exitCode: 2, log: 'red' } as never);
+        const runId = await startWorkflowRun('wf-check', null);
+        expect(await gateRows(runId)).toMatchObject([{ verdict: 'fail', exit_code: 2 }]);
+        expect(spawned.at(-1)?.nodeId).toBe('fixer');
+        expect(await testDb.selectFrom('comments').select('id').execute()).toEqual([]);
+    });
+});
+
+describe('workflow engine — parks that name their cause', () => {
+    it('a step lost with its runner parks as runner_offline, without a retry', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await testDb.updateTable('agent_runs').set({ output_text: '[ERROR] [runner-lost] laptop went away' }).where('id', '=', spawned[0]!.runId).execute(); // reason: spawned above
+        await finishStep('error', null);
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', park_reason: 'The runner went offline during this step. Start it again, then resume the run.' });
+        expect(await parkKind(runId)).toBe('runner_offline');
+        expect(spawned).toHaveLength(1);
+    });
+
+    it('the next step’s agent being paused parks the run as missing_agent', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await testDb.updateTable('agents').set({ status: 'inactive' }).where('id', '=', 'agent-reviewer').execute();
+        await finishStep('completed', 'done');
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', park_reason: 'Agent agent-reviewer is missing or inactive' });
+        expect(await parkKind(runId)).toBe('missing_agent');
+    });
+
+    it('a done step that left a required checklist item unticked, with no fail connection, parks as checklist_failed', async () => {
+        await insertWorkflow('wf-line', {
+            graph: JSON.stringify({
+                nodes: [node('start', 'start'), node('coder', 'agent', { agent_id: 'agent-coder' }), node('end', 'end')],
+                edges: [edge('start', 'coder'), edge('coder', 'end')],
+            }),
+        });
+        await testDb.insertInto('agent_checklists').values({ agent_id: 'agent-coder', label: 'Tests pass', sort_order: 0, required: true }).execute();
+        const runId = await startWorkflowRun('wf-line', 'ATL-2');
+        await finishStep('completed', 'done');
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', park_reason: 'checklist_failed: Tests pass' });
+        expect(await parkKind(runId)).toBe('checklist_failed');
+    });
+
+    it('a repo with no clone on disk parks the run before its first step', async () => {
+        await testDb.updateTable('project_repos').set({ git_path: '' }).where('id', '=', 'p1').execute();
+        const single = await startWorkflowRun('wf-dev', 'ATL-2');
+        expect(await runOf(single)).toMatchObject({ status: 'waiting_for_owner', park_reason: 'Could not prepare the worktree: Project has no cloned repository on disk' });
+        expect(await parkKind(single)).toBe('setup_failed');
+        await cancelWorkflowRun(single);
+
+        await testDb.insertInto('project_repos').values({ id: 'repo-web', project_id: 'p1', name: 'web', git_url: 'https://github.com/o/web', git_path: '/tmp/web', position: 1 }).execute();
+        await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1', title: 'Both repos', status: 'ready' });
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['repo-web', 'p1']) }).where('id', '=', 'ATL-3').execute();
+        const multi = await startWorkflowRun('wf-dev', 'ATL-3');
+        expect((await runOf(multi)).park_reason).toMatch(/^Could not prepare the worktree: Repo .+ has no cloned repository on disk$/);
+        expect(spawned).toHaveLength(0);
+    });
+});
+
+describe('workflow engine — sub-task edges', () => {
+    beforeEach(async () => {
+        await insertWorkflow('wf-build', { input_kind: 'sub_task' });
+        await insertWorkflow('wf-task', {
+            max_loops: 1,
+            graph: JSON.stringify({
+                nodes: [
+                    node('start', 'start'),
+                    node('build', 'subtasks', { sub_workflow_id: 'wf-build' }),
+                    node('final', 'agent', { agent_id: 'agent-reviewer' }),
+                    node('end', 'end'),
+                ],
+                edges: [edge('start', 'build'), edge('build', 'final'), edge('final', 'end')],
+            }),
+        });
+    });
+    const subTask = (id: string) => insertItem({ id, type: 'sub_task', project_id: 'p1', parent_id: 'ATL-2', parent_type: 'task', title: id, status: 'ready' });
+
+    it('End parks once late sub-tasks have sent the run back max_loops times', async () => {
+        await subTask('ATL-11');
+        const runId = await startWorkflowRun('wf-task', 'ATL-2');
+        await finishStep('completed', 'done'); // ATL-11 coder
+        await finishStep('completed', 'done'); // ATL-11 reviewer → build passes → final
+        await testDb.updateTable('workflow_runs').set({ gate_rounds: 1 }).where('id', '=', runId).execute();
+        await subTask('ATL-15');
+        await finishStep('completed', 'done'); // final → End gate: a second send-back is over the budget of 1
+        const run = await runOf(runId);
+        expect(run).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'end' });
+        expect(run.park_reason).toBe('Sent back for late sub-tasks 1 times: sub-task ATL-15 is still open');
+        expect(await parkKind(runId)).toBe('loop_limit');
+    });
+
+    it('lists what each finished sub-task did in the PR body', async () => {
+        await subTask('ATL-11');
+        await startWorkflowRun('wf-task', 'ATL-2');
+        await finishStep('completed', 'done');
+        await testDb.updateTable('agent_runs').set({ outcome_summary: 'added   the\nlogin form' }).where('id', '=', spawned.at(-1)!.runId).execute(); // reason: the sub-task's reviewer is live
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done'); // final → End
+        const body = (git.openPullRequest.mock.calls[0] as unknown as [{ body: string }])[0].body;
+        expect(body).toContain('- **ATL-11** ATL-11 — added the login form');
+    });
+
+    it('stopping a sub-task whose Task run already finished stops only the sub-task, delivering nothing', async () => {
+        await subTask('ATL-11');
+        await testDb.insertInto('workflow_runs').values({ id: 'wr-parent', workflow_id: 'wf-task', item_id: 'ATL-2', project_id: 'p1', graph_snapshot: JSON.stringify(devGraph()), status: 'completed' }).execute();
+        await testDb
+            .insertInto('workflow_runs')
+            .values({ id: 'wr-child', workflow_id: 'wf-build', item_id: 'ATL-11', project_id: 'p1', graph_snapshot: JSON.stringify(devGraph()), parent_workflow_run_id: 'wr-parent', parent_node_id: 'build', branch: 'atlas/wf/ATL-2', worktree_path: '/tmp/atlas-wf-test' })
+            .execute();
+        await cancelWorkflowRun('wr-child');
+        expect(await runOf('wr-child')).toMatchObject({ status: 'cancelled' });
+        expect(await runOf('wr-parent')).toMatchObject({ status: 'completed' });
+        expect(git.pushWorktree).not.toHaveBeenCalled();
+    });
+});
+
+describe('workflow engine — schedule edges, part 2', () => {
+    it('a cron that never fires has no next fire time, and the dispatch tick leaves it unset', async () => {
+        expect(computeNextWorkflowFire('0 0 30 2 *', new Date())).toBeNull();
+        await insertWorkflow('wf-feb30', { trigger: 'schedule', input_kind: 'none', use_worktree: false, cron_expr: '0 0 30 2 *', next_run_at: null });
+        await tickWorkflowDispatch();
+        expect((await testDb.selectFrom('workflows').select('next_run_at').where('id', '=', 'wf-feb30').executeTakeFirstOrThrow()).next_run_at).toBeNull();
+    });
+
+    it('a scheduled Task workflow that has never fired starts nothing', async () => {
+        await insertWorkflow('wf-later', { trigger: 'schedule', cron_expr: '0 9 * * *', next_run_at: new Date(Date.now() + 3_600_000).toISOString() });
+        await testDb.updateTable('items').set({ workflow_id: 'wf-later' }).where('id', '=', 'ATL-2').execute();
+        expect(await tickWorkflowDispatch()).toBe(0);
+        expect(await testDb.selectFrom('workflow_runs').select('id').execute()).toEqual([]);
+    });
+});
+
+describe('workflow engine — start and park edges', () => {
+    it('a project-level run started on chosen repos keeps them on the run', async () => {
+        await insertWorkflow('wf-project', { input_kind: 'none', use_worktree: false });
+        const runId = await startWorkflowRun('wf-project', null, undefined, { repoIds: ['p1'] });
+        expect((await runOf(runId)).repo_ids).toEqual(['p1']);
+    });
+
+    it('a failed insert that is not the one-live-run conflict surfaces as itself', async () => {
+        await expect(startWorkflowRun('wf-dev', 'ATL-2', undefined, { startedByUserId: 'no-such-user' })).rejects.toMatchObject({ code: '23503' });
+    });
+
+    it('a sub-task that parks while its Task run is already waiting leaves the Task as it is', async () => {
+        await insertWorkflow('wf-build', { input_kind: 'sub_task' });
+        await insertItem({ id: 'ATL-11', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-2', parent_type: 'task', title: 'Sub', status: 'in_progress' });
+        await testDb
+            .insertInto('workflow_runs')
+            .values({ id: 'wr-parent', workflow_id: 'wf-dev', item_id: 'ATL-2', project_id: 'p1', graph_snapshot: JSON.stringify(devGraph()), status: 'waiting_for_owner', park_reason: 'asked first', current_node_id: 'coder', parked_node_id: 'coder' })
+            .execute();
+        await testDb
+            .insertInto('workflow_runs')
+            .values({ id: 'wr-child', workflow_id: 'wf-build', item_id: 'ATL-11', project_id: 'p1', graph_snapshot: JSON.stringify(devGraph()), parent_workflow_run_id: 'wr-parent', parent_node_id: 'coder', current_node_id: 'coder', updated_at: new Date(Date.now() - 3_600_000).toISOString() })
+            .execute();
+        expect(await reconcileWorkflowRuns()).toBe(1);
+        expect(await runOf('wr-child')).toMatchObject({ status: 'waiting_for_owner' });
+        expect(await runOf('wr-parent')).toMatchObject({ status: 'waiting_for_owner', park_reason: 'asked first' });
     });
 });

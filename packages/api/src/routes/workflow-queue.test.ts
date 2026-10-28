@@ -7,7 +7,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertItem, insertProject } from '../../tests/_items.js';
 
@@ -260,6 +260,25 @@ describe('GET /api/dashboard pipelines', () => {
         ]);
         // ATL-6 (ready) and ATL-7 (draft) have no workflow.
         expect(pipelines.unassigned).toBe(2);
+    });
+
+    // Spec §7.5: in runner mode a queued Task only starts on its owner's runner.
+    it('in runner mode, names the owners of queued Tasks who have no runner online', async () => {
+        const prev = process.env['ATLAS_EXECUTION'];
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        try {
+            await workflow('wf-dev', 'p1');
+            await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'Ownerless', status: 'ready' });
+            await queueFor('wf-dev', 'ATL-1');
+            expect((await getQueue()).owners_without_runner).toEqual([]);
+
+            const { user } = await createTestUser({ org_role: 'member' });
+            await testDb.insertInto('runners').values({ id: 'runner-off', user_id: user.id, name: 'laptop', token_hash: 'h-off' }).execute();
+            await testDb.updateTable('items').set({ owner_user_id: user.id }).where('id', '=', 'ATL-1').execute();
+            expect((await getQueue()).owners_without_runner).toEqual([user.id]);
+        } finally {
+            process.env['ATLAS_EXECUTION'] = prev;
+        }
     });
 
     it('is empty with nothing set up', async () => {
