@@ -46,6 +46,7 @@ dashboard_customize
 delete
 description
 developer_board
+dns
 docs
 done
 download
@@ -80,6 +81,7 @@ host
 hourglass_empty
 info
 input
+join
 key
 label
 light
