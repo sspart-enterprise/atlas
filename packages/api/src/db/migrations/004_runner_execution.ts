@@ -18,6 +18,7 @@ export async function up(knex: Knex): Promise<void> {
     await knex.raw(`ALTER TABLE cli_sessions ADD COLUMN runner_id text REFERENCES runners(id) ON DELETE SET NULL`);
     await knex.raw(`CREATE INDEX cli_sessions_runner_id_idx ON cli_sessions (runner_id)`);
     await knex.raw(`ALTER TABLE agent_test_runs ADD COLUMN runner_id text REFERENCES runners(id) ON DELETE SET NULL`);
+    await knex.raw(`CREATE INDEX agent_test_runs_runner_id_idx ON agent_test_runs (runner_id)`);
     await knex.raw(`ALTER TABLE runner_jobs DROP CONSTRAINT runner_jobs_type_check`);
     await knex.raw(typeCheck(P4_TYPES));
 }
