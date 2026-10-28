@@ -146,7 +146,7 @@ export async function credentialsRoutes(app: FastifyInstance) {
                 // Strip GitHub's raw response body from the caller-facing
                 // message; keep only the prefix + status so we don't echo
                 // installation topology or rate-limit correlation ids.
-                const safeMsg = msg.split(/:\s+/)[0] ?? msg;
+                const safeMsg = msg.split(/:\s+/)[0]!;
                 if (ghStatus === 401 || ghStatus === 403) {
                     throw new ApiError(
                         'validation_error',

@@ -13,7 +13,12 @@ vi.mock('../routes/events.js', () => ({
 const tokens = vi.hoisted(() => ({ refreshCredential: vi.fn(async () => undefined) }));
 vi.mock('../services/github-app-tokens.js', () => tokens);
 
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { generateKeyPairSync } from 'node:crypto';
 import { buildTestApp } from '../../tests/_auth.js';
+import { credentialsService } from '../services/credentials.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 
 let app: FastifyInstance;
@@ -456,5 +461,75 @@ describe('service credentials are audited (spec §3.4), never with the token', (
         expect(rows.map((r) => r.action)).toEqual(['credential.create', 'credential.reveal', 'credential.update', 'credential.delete']);
         expect(rows.every((r) => r.target_id === id && r.user_id === 'test-user-admin')).toBe(true);
         expect(JSON.stringify(rows)).not.toContain(VALID_CREDENTIAL.token);
+    });
+});
+
+
+describe('POST/PATCH /api/credentials — github_app create and error mapping', () => {
+    function botFolder(): string {
+        const dir = mkdtempSync(join(tmpdir(), 'atlas-route-bot-'));
+        writeFileSync(join(dir, 'app-config.json'), JSON.stringify({ id: 4242, slug: 'route-bot' }));
+        const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs1', format: 'pem' }) as string;
+        writeFileSync(join(dir, 'k.pem'), pem);
+        return dir;
+    }
+
+    it('creates a github_app credential, with and without the human identity', async () => {
+        const dir = botFolder();
+        const withHuman = await app.inject({
+            method: 'POST',
+            url: '/api/credentials',
+            payload: {
+                label: 'Bot', kind: 'github_app', bot_info_path: dir, app_installation_owner: 'acme',
+                human_name: 'Ada', human_email: 'ada@example.com', human_gh_login: 'ada',
+            },
+        });
+        expect(withHuman.statusCode).toBe(201);
+        expect(withHuman.json()).toMatchObject({ kind: 'github_app', app_id: 4242, app_slug: 'route-bot', human_gh_login: 'ada', token_encrypted: null });
+
+        const bare = await app.inject({
+            method: 'POST',
+            url: '/api/credentials',
+            payload: { label: 'Bot 2', kind: 'github_app', bot_info_path: dir, app_installation_owner: 'acme' },
+        });
+        expect(bare.statusCode).toBe(201);
+        expect(bare.json()).toMatchObject({ human_name: null, human_email: null, human_gh_login: null });
+    });
+
+    it('answers a bad bot folder with 400', async () => {
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/credentials',
+            payload: { label: 'Bot', kind: 'github_app', bot_info_path: join(tmpdir(), 'atlas-no-such-bot-dir'), app_installation_owner: 'acme' },
+        });
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toMatch(/bot info folder not found/);
+    });
+
+    it('answers a field that does not fit the kind with 400 on PATCH', async () => {
+        const id = JSON.parse((await app.inject({ method: 'POST', url: '/api/credentials', payload: VALID_CREDENTIAL })).body).id;
+        const res = await app.inject({ method: 'PATCH', url: `/api/credentials/${id}`, payload: { human_gh_login: 'ada' } });
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toMatch(/human_gh_login/);
+    });
+
+    it('lets any other service failure through as a 500', async () => {
+        const id = JSON.parse((await app.inject({ method: 'POST', url: '/api/credentials', payload: VALID_CREDENTIAL })).body).id;
+        const create = vi.spyOn(credentialsService, 'create').mockRejectedValueOnce(new Error('db down'));
+        const update = vi.spyOn(credentialsService, 'update').mockRejectedValueOnce(new Error('db down'));
+        try {
+            expect((await app.inject({ method: 'POST', url: '/api/credentials', payload: VALID_CREDENTIAL })).statusCode).toBe(500);
+            expect((await app.inject({ method: 'PATCH', url: `/api/credentials/${id}`, payload: { label: 'x' } })).statusCode).toBe(500);
+        } finally {
+            create.mockRestore();
+            update.mockRestore();
+        }
+    });
+
+    it('re-throws a refresh failure that is not even an Error', async () => {
+        const id = await insertApp();
+        tokens.refreshCredential.mockRejectedValueOnce('boom' as never);
+        const res = await app.inject({ method: 'POST', url: `/api/credentials/${id}/refresh` });
+        expect(res.statusCode).toBe(500);
     });
 });
