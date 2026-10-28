@@ -39,4 +39,27 @@ describe('ReorderSubTasksDialog', () => {
         await waitFor(() => expect(sent).toEqual({ ids: ['ATL-3', 'ATL-2'] }));
         await waitFor(() => expect(onClose).toHaveBeenCalled());
     });
+
+    it('moves a sub-task down; the last one cannot move further', async () => {
+        const user = userEvent.setup();
+        let sent: unknown = null;
+        server.use(
+            http.put(`${BASE}/tasks/ATL-1/sub-tasks/order`, async ({ request }) => {
+                sent = await request.json();
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+        renderWithProviders(
+            <ReorderSubTasksDialog
+                taskId="ATL-1"
+                subTasks={[makeSubTask({ id: 'ATL-2', title: 'First' }), makeSubTask({ id: 'ATL-3', title: 'Second' })]}
+                onClose={vi.fn()}
+            />
+        );
+        expect(screen.getByRole('button', { name: 'Move ATL-3 down' })).toBeDisabled();
+        await user.click(screen.getByRole('button', { name: 'Move ATL-2 down' }));
+        expect(screen.getByRole('button', { name: 'Move ATL-2 down' })).toBeDisabled();
+        await user.click(screen.getByRole('button', { name: 'Save order' }));
+        await waitFor(() => expect(sent).toEqual({ ids: ['ATL-3', 'ATL-2'] }));
+    });
 });

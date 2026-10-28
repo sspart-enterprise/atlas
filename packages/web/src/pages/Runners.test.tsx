@@ -69,6 +69,62 @@ describe('My runners', () => {
         expect(within(screen.getByTestId('runner-row-laptop')).getByText('Idle')).toBeInTheDocument();
     });
 
+    it('All runners shows every person’s runners to an admin, revoked and unconnected ones included', async () => {
+        const admin = makeUser({ id: 'u-a', org_role: 'admin', display_name: 'Ada Admin' });
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(admin)),
+            http.get(`${BASE}/admin/runners`, () =>
+                HttpResponse.json([
+                    runner({
+                        id: 'r-2',
+                        name: 'ci-box',
+                        user_display_name: 'Bob',
+                        hostname: null,
+                        os: null,
+                        status: 'offline',
+                        revoked_at: '2026-10-27T00:00:00.000Z',
+                        last_seen_at: null,
+                        capabilities: null,
+                        live_jobs: [],
+                    }),
+                    runner({
+                        id: 'r-3',
+                        name: 'sim',
+                        capabilities: { claude: false, copilot: true, ollama: false, gh: false, git: true, versions: {}, logged_in: { gh: false }, simulated: true },
+                        live_jobs: [],
+                    }),
+                ]),
+            ),
+        );
+        renderWithProviders(<Runners scope="all" />, { initialEntries: ['/admin/runners'] });
+        const revoked = await screen.findByTestId('runner-row-ci-box');
+        expect(screen.getByText('All runners')).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Person' })).toBeInTheDocument();
+        expect(within(revoked).getByText('Bob')).toBeInTheDocument();
+        expect(within(revoked).getByText('Revoked')).toBeInTheDocument();
+        expect(within(revoked).getByText('Not connected yet')).toBeInTheDocument();
+        expect(within(revoked).getByText('Never')).toBeInTheDocument();
+        expect(within(revoked).getAllByText('—')).toHaveLength(2);
+        expect(within(revoked).queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();
+        const sim = screen.getByTestId('runner-row-sim');
+        expect(within(sim).getByText('simulated')).toBeInTheDocument();
+        expect(within(sim).getByText('copilot')).toBeInTheDocument();
+        // gh not installed, so no "not logged into GitHub" nag.
+        expect(within(sim).queryByText(/isn’t logged into GitHub/)).not.toBeInTheDocument();
+        // The admin view has no Add runner card and no "none online" nag.
+        expect(screen.queryByText('Add runner')).not.toBeInTheDocument();
+        expect(screen.queryByText(/No runner online/)).not.toBeInTheDocument();
+    });
+
+    it('shows the error when the runner list fails to load', async () => {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/runners`, () => HttpResponse.json({ error: 'Runners are down' }, { status: 500 })),
+        );
+        renderWithProviders(<Runners />, { initialEntries: ['/runners'] });
+        expect(await screen.findByRole('alert')).toHaveTextContent('Runners are down');
+    });
+
     it('All runners is Not found for a member', async () => {
         server.use(http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)), http.get(`${BASE}/admin/runners`, () => HttpResponse.json([])));
         renderWithProviders(<Runners scope="all" />, { initialEntries: ['/admin/runners'] });
@@ -94,6 +150,43 @@ describe('Connect runner', () => {
         expect(await screen.findByText(/“laptop”/)).toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
         await waitFor(() => expect(body).toEqual({ user_code: 'KQ7M-2XPD', approve: true }));
+    });
+
+    it('denies a runner without a hostname and says it will not connect', async () => {
+        let body: unknown = null;
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/runners/connect-requests/:code`, () =>
+                HttpResponse.json({ user_code: 'KQ7M-2XPD', name: 'box', hostname: null, os: null }),
+            ),
+            http.post(`${BASE}/runners/approve`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json({ approved: false });
+            }),
+        );
+        renderWithProviders(<RunnerConnect />, { initialEntries: ['/runners/connect'] });
+        // No code in the link: type it (lower case is upper-cased for the user).
+        await userEvent.type(screen.getByRole('textbox', { name: 'Code' }), 'kq7m-2xpd');
+        expect(screen.getByRole('textbox', { name: 'Code' })).toHaveValue('KQ7M-2XPD');
+        expect((await screen.findByText(/to Mia Member\?/)).textContent).toBe('Connect runner “box” to Mia Member?');
+        expect(screen.getByText('KQ7M-2XPD · unknown OS')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Deny' }));
+        expect(await screen.findByText(/Denied. The runner will not connect./)).toBeInTheDocument();
+        expect(body).toEqual({ user_code: 'KQ7M-2XPD', approve: false });
+        expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument();
+    });
+
+    it('shows why an approval failed', async () => {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/runners/connect-requests/:code`, () =>
+                HttpResponse.json({ user_code: 'KQ7M-2XPD', name: 'laptop', hostname: 'mia-mbp', os: 'linux' }),
+            ),
+            http.post(`${BASE}/runners/approve`, () => HttpResponse.json({ error: 'Code already used' }, { status: 409 })),
+        );
+        renderWithProviders(<RunnerConnect />, { initialEntries: ['/runners/connect?code=KQ7M-2XPD'] });
+        await userEvent.click(await screen.findByRole('button', { name: 'Connect' }));
+        expect(await screen.findByText('Code already used')).toBeInTheDocument();
     });
 
     it('explains an unknown code', async () => {

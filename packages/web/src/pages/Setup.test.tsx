@@ -22,12 +22,19 @@ function renderSetup() {
     );
 }
 
+// Paste instead of typing key by key: a dozen typed fields blew the 30s test
+// timeout under v8 coverage on a loaded machine. Paste fires the same change event.
+async function fill(user: UserEvent, field: HTMLElement, text: string) {
+    await user.click(field);
+    await user.paste(text);
+}
+
 async function throughAdmin(user: UserEvent, password = 'a-long-password') {
-    await user.type(screen.getByLabelText(/setup token/i), 'tok-123');
+    await fill(user, screen.getByLabelText(/setup token/i), 'tok-123');
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await user.type(screen.getByLabelText(/email/i), 'ada@example.com');
-    await user.type(screen.getByLabelText(/your name/i), 'Ada');
-    await user.type(screen.getByLabelText(/password/i), password);
+    await fill(user, screen.getByLabelText(/email/i), 'ada@example.com');
+    await fill(user, screen.getByLabelText(/your name/i), 'Ada');
+    await fill(user, screen.getByLabelText(/password/i), password);
 }
 
 describe('Setup', () => {
@@ -48,7 +55,7 @@ describe('Setup', () => {
         expect(screen.getByText(/only your admin account can sign in/i)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
         expect(screen.getByRole('button', { name: 'Skip' })).toBeInTheDocument();
-        await user.type(screen.getByLabelText(/license key/i), 'abc.def');
+        await fill(user, screen.getByLabelText(/license key/i), 'abc.def');
         expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     });
 
@@ -74,7 +81,7 @@ describe('Setup', () => {
         expect(await screen.findByDisplayValue('file.token')).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Next' }));
         await user.click(screen.getByRole('button', { name: 'Skip' }));
-        await user.type(screen.getByLabelText(/organisation name/i), 'Acme');
+        await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
         expect(await screen.findByText(/License is not valid/)).toBeInTheDocument();
         expect(body.license).toBe('file.token');
@@ -94,7 +101,7 @@ describe('Setup', () => {
         await user.click(screen.getByRole('button', { name: 'Next' }));
         await user.click(screen.getByRole('button', { name: 'Skip' }));
         await user.click(screen.getByRole('button', { name: 'Skip' }));
-        await user.type(screen.getByLabelText(/organisation name/i), 'Acme');
+        await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
         expect(await screen.findByText('home')).toBeInTheDocument();
         expect(body).toEqual({
@@ -103,6 +110,31 @@ describe('Setup', () => {
             org_name: 'Acme',
             scheduling_timezone: ZONE,
         });
+    });
+
+    it('schedules on the timezone the admin picks', async () => {
+        let body: { scheduling_timezone?: string } = {};
+        server.use(
+            http.post(`${BASE}/setup`, async ({ request }) => {
+                body = (await request.json()) as typeof body;
+                return HttpResponse.json(makeUser(), { status: 201 });
+            })
+        );
+        const pick = ZONE === 'Pacific/Auckland' ? 'Pacific/Chatham' : 'Pacific/Auckland';
+        renderSetup();
+        const user = userEvent.setup();
+        await throughAdmin(user);
+        await user.click(screen.getByRole('button', { name: 'Next' }));
+        await user.click(screen.getByRole('button', { name: 'Skip' }));
+        await user.click(screen.getByRole('button', { name: 'Skip' }));
+        await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
+        const zone = screen.getByRole('combobox', { name: 'Timezone' });
+        await user.clear(zone);
+        await fill(user, zone, pick);
+        await user.click(await screen.findByRole('option', { name: pick }));
+        await user.click(screen.getByRole('button', { name: 'Finish setup' }));
+        await screen.findByText('home');
+        expect(body.scheduling_timezone).toBe(pick);
     });
 
     it('sends SSO with allowed domains split into a list', async () => {
@@ -118,13 +150,13 @@ describe('Setup', () => {
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
         await user.click(screen.getByRole('button', { name: 'Skip' }));
-        await user.type(screen.getByLabelText(/issuer/i), 'https://idp.example.com');
-        await user.type(screen.getByLabelText(/client id/i), 'cid');
-        await user.type(screen.getByLabelText(/client secret/i), 'shh');
-        await user.type(screen.getByLabelText(/allowed domains/i), 'acme.com, acme.io');
-        await user.type(screen.getByLabelText(/admin group/i), 'atlas-admins');
+        await fill(user, screen.getByLabelText(/issuer/i), 'https://idp.example.com');
+        await fill(user, screen.getByLabelText(/client id/i), 'cid');
+        await fill(user, screen.getByLabelText(/client secret/i), 'shh');
+        await fill(user, screen.getByLabelText(/allowed domains/i), 'acme.com, acme.io');
+        await fill(user, screen.getByLabelText(/admin group/i), 'atlas-admins');
         await user.click(screen.getByRole('button', { name: 'Next' }));
-        await user.type(screen.getByLabelText(/organisation name/i), 'Acme');
+        await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
         await screen.findByText('home');
         expect(captured.oidc).toEqual({
@@ -151,7 +183,7 @@ describe('Setup', () => {
         await user.click(screen.getByRole('button', { name: 'Next' }));
         await user.click(screen.getByRole('button', { name: 'Skip' }));
         await user.click(screen.getByRole('button', { name: 'Skip' }));
-        await user.type(screen.getByLabelText(/organisation name/i), 'Acme');
+        await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
         expect(await screen.findByText(new RegExp(copy))).toBeInTheDocument();
         if (status === 409) {

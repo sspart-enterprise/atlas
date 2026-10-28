@@ -77,6 +77,34 @@ describe('AdminLicense', () => {
         expect(screen.getByRole('heading', { name: 'Replace license' })).toBeInTheDocument();
     });
 
+    it('explains a stored licence that is not valid', async () => {
+        renderPage(status({ state: 'invalid', error: 'signature does not match' }));
+        expect(await screen.findByText(/The stored license is not valid \(signature does not match\)/)).toBeInTheDocument();
+        expect(screen.getByText('License not valid')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Upload license' })).toBeInTheDocument();
+    });
+
+    it('shows an offline licence with blank optional fields and no check-in row', async () => {
+        renderPage(
+            status({ state: 'grace', license_id: 'lic-off', customer_name: null, tier: null, mode: 'offline', install_id: null })
+        );
+        expect(await screen.findByText('lic-off')).toBeInTheDocument();
+        expect(screen.getByText('Offline')).toBeInTheDocument();
+        expect(screen.getByText('Expired, in grace period')).toBeInTheDocument();
+        expect(screen.queryByText('Last check-in')).not.toBeInTheDocument();
+    });
+
+    it.each([
+        [{ last_check_in_at: null }, 'Not yet'],
+        [{ last_check_in_at: '2026-10-01T00:00:00.000Z' }, /2026/],
+    ] as const)('shows the last online check-in (%o)', async (over, copy) => {
+        renderPage(status({ state: 'expiring', license_id: 'lic-on', mode: 'online', ...over }));
+        expect(await screen.findByText('Last check-in')).toBeInTheDocument();
+        expect(screen.getByText('Expiring soon')).toBeInTheDocument();
+        const row = screen.getByText('Last check-in').parentElement as HTMLElement;
+        expect(row).toHaveTextContent(copy);
+    });
+
     it('uploads a pasted key and shows the server error for a bad one', async () => {
         const sent: string[] = [];
         server.use(

@@ -48,6 +48,15 @@ describe('Login', () => {
         expect(screen.queryByLabelText(/email/i)).toBeNull();
     });
 
+    it('offers SSO first and the password form second, divided by "or", when both are on', async () => {
+        renderLogin({ oidc_enabled: true, local_login_enabled: true });
+        expect(await screen.findByRole('link', { name: 'Sign in with SSO' })).toBeInTheDocument();
+        expect(screen.getByText('or')).toBeInTheDocument();
+        expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
+        // SSO is the primary action; the password button steps back to outlined.
+        expect(screen.getByRole('button', { name: /sign in/i })).toHaveClass('MuiButton-outlined');
+    });
+
     it.each([
         ['domain_not_allowed', "Your email domain isn't allowed to sign in to this Atlas."],
         ['deactivated', 'Your account is deactivated. Contact your Atlas admin.'],
