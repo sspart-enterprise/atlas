@@ -5,6 +5,7 @@ import { spawn as ptySpawn, type IPty } from 'node-pty';
 import { TERMINAL_COLS, TERMINAL_ROWS, type ITerminalJobPayload, type ITerminalJobResult, type RunnerToServer } from '@atlas/shared';
 import { runSetup, writeFiles } from './agent-run.js';
 import { checkoutLayout } from './layout.js';
+import { cliBinary } from './probe.js';
 import { createScreenState, type IScreenState, type IWindowsPtyInfo } from './screen-state.js';
 
 // Spec §7.4 `terminal`: the PTY runs here, on the user's machine, and its
@@ -29,11 +30,6 @@ function windowsPtyInfo(): IWindowsPtyInfo | undefined {
 
 const PTY_WINDOWS = windowsPtyInfo();
 const PTY_INFO_FRAME = JSON.stringify({ cmd: 'ptyInfo', ...(PTY_WINDOWS ? { windowsPty: PTY_WINDOWS } : {}) });
-
-function binaryFor(cli: Cli): string {
-    if (cli === 'copilot') return process.env['ATLAS_COPILOT_BINARY'] ?? 'copilot';
-    return process.env['ATLAS_CLAUDE_BINARY'] ?? 'claude';
-}
 
 /** npm@7 `.cmd` shims need cmd.exe to parse them; a concrete path or .exe spawns directly. */
 function windowsSpawn(binary: string, args: string[]): { binary: string; args: string[] } {
@@ -179,7 +175,7 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
         } else args.push('--model', p.model, '--allow-all-tools');
 
         ctx.allowToken(p.session_token);
-        const spec = windowsSpawn(binaryFor(p.cli), args);
+        const spec = windowsSpawn(cliBinary(p.cli), args);
         let pty: IPty;
         try {
             pty = ptySpawn(spec.binary, spec.args, {

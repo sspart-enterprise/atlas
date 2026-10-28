@@ -31,8 +31,11 @@ vi.mock('node:child_process', async (importOriginal) => {
     const { PassThrough: PT } = await import('node:stream');
     return {
         ...real,
-        spawn: (cmd: string, args: string[], opts: { env: NodeJS.ProcessEnv; shell: boolean; cwd: string }) => {
-            if (cmd !== 'claude' && cmd !== 'copilot') return real.spawn(cmd, args, opts);
+        spawn: (file: string, fileArgs: string[], opts: { env: NodeJS.ProcessEnv; shell: boolean; cwd: string }) => {
+            // Shell + an args array is deprecated (DEP0190): a shell call gets one command line, split here quote-aware.
+            if (opts.shell && fileArgs.length) throw new Error('shell with an args array');
+            const [cmd = '', ...args] = opts.shell ? (file.match(/"(?:\\"|[^"])*"|\S+/g) ?? []) : [file, ...fileArgs];
+            if (!/claude|copilot/.test(cmd)) return real.spawn(file, fileArgs, opts);
             h.calls.push({ cmd, args, opts });
             const c = new EE() as IFakeChild;
             c.stdout = new PT();
@@ -215,6 +218,16 @@ describe('agent.run with the real CLI', () => {
         expect(ollama?.opts.shell).toBe(false);
         expect(claude?.args).toEqual(expect.arrayContaining(['--effort', 'medium']));
         expect(claude?.opts.env['ANTHROPIC_BASE_URL']).toBeUndefined();
+    });
+
+    it('spawns the configured CLI binaries, as terminals and one-shots do', async () => {
+        process.env['ATLAS_CLAUDE_BINARY'] = join(root, 'tools', 'claude.cmd');
+        process.env['ATLAS_COPILOT_BINARY'] = join(root, 'tools', 'copilot.cmd');
+        h.script = (c) => c.emit('exit', 0);
+        const { ctx: context } = ctx();
+        await runAgent(context, payload({ agent: { id: 'a', slug: 'coder', cli: 'ollama', model: 'qwen', effort: null } }));
+        await runAgent(context, payload({ agent: { id: 'a', slug: 'coder', cli: 'copilot', model: 'gpt-5', effort: null } }));
+        expect(h.calls.map((c) => c.cmd)).toEqual([join(root, 'tools', 'claude.cmd'), join(root, 'tools', 'copilot.cmd')]);
     });
 
     it('reports a missing CLI and other spawn errors', async () => {

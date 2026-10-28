@@ -7,7 +7,10 @@ vi.mock('node:child_process', async (importOriginal) => {
     const real = await importOriginal<typeof ChildProcess>();
     const { promisify } = await import('node:util');
     const execFile = Object.assign(() => undefined, {
-        [promisify.custom]: async (bin: string, args: string[], opts: { shell: boolean }) => {
+        [promisify.custom]: async (file: string, fileArgs: string[], opts: { shell: boolean }) => {
+            // Shell + an args array is deprecated (DEP0190): a shell call gets one command line and no args.
+            if (opts.shell && fileArgs.length) throw new Error('shell with an args array');
+            const [bin = '', ...args] = opts.shell ? file.split(' ') : [file, ...fileArgs];
             h.calls.push({ bin, shell: opts.shell });
             if (!h.present.has(bin)) throw new Error(`${bin}: not found`);
             if (args[0] === 'auth') {
@@ -22,7 +25,9 @@ vi.mock('node:child_process', async (importOriginal) => {
 
 const { probeCapabilities } = await import('./probe.js');
 const realPlatform = process.platform;
+const saved = { ...process.env };
 afterEach(() => {
+    process.env = { ...saved };
     Object.defineProperty(process, 'platform', { value: realPlatform });
     h.calls.length = 0;
 });
@@ -51,5 +56,12 @@ describe('probeCapabilities', () => {
         expect(await probeCapabilities(false)).toMatchObject({ gh: true, claude: false, ollama: false, logged_in: { gh: false }, simulated: true, versions: { git: 'git version 1.2.3', gh: 'gh version 1.2.3' } });
         h.present = new Set();
         expect(await probeCapabilities(false)).toMatchObject({ git: false, gh: false, logged_in: { gh: null }, versions: {} });
+    });
+
+    it('probes the CLI binaries the runner is configured to spawn', async () => {
+        process.env['ATLAS_CLAUDE_BINARY'] = 'C:/tools/claude.cmd';
+        process.env['ATLAS_COPILOT_BINARY'] = 'C:/tools/copilot.cmd';
+        h.present = new Set(['C:/tools/claude.cmd', 'C:/tools/copilot.cmd']);
+        expect(await probeCapabilities(true)).toMatchObject({ claude: true, copilot: true, ollama: true });
     });
 });

@@ -4,8 +4,9 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { IAgentRunPayload, IAgentRunResult } from '@atlas/shared';
-import { redact } from './command.js';
+import { killTree, redact } from './command.js';
 import { checkoutLayout } from './layout.js';
+import { cliBinary, shellSpawn } from './probe.js';
 
 const exec = promisify(execFile);
 
@@ -22,20 +23,6 @@ export interface IAgentRunContext {
 // The CLI prints its result line, then normally exits; this is how long the
 // runner waits for the exit before killing the tree.
 const RESULT_EXIT_GRACE_MS = 15_000;
-
-async function killTree(pid: number | undefined): Promise<void> {
-    if (pid === undefined) return;
-    try {
-        if (process.platform === 'win32') await exec('taskkill', ['/T', '/F', '/PID', String(pid)], { timeout: 10_000 });
-        else {
-            try { process.kill(pid, 'SIGTERM'); } catch { /* gone */ }
-            await new Promise((r) => setTimeout(r, 2_000));
-            try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
-        }
-    } catch {
-        /* already gone */
-    }
-}
 
 export function writeFiles(root: string, files: Record<string, string>): string[] {
     const written: string[] = [];
@@ -124,10 +111,6 @@ function copilotDenyArgs(itemAttached: boolean): string[] {
     return [...servers].flatMap((s) => ['--deny-tool', s]);
 }
 
-function quoteForCmd(arg: string): string {
-    return /[\s"&|<>^]/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg;
-}
-
 function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext, scratch: string): Promise<IAgentRunResult> {
     const { agent } = payload;
     const dialect = agent.cli === 'copilot' ? 'copilot' : 'claude';
@@ -192,11 +175,11 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
               }
             : {}),
     };
-    const isWin = process.platform === 'win32';
-    const child = spawn(dialect, isWin ? args.map(quoteForCmd) : args, {
+    const s = shellSpawn(cliBinary(agent.cli), args);
+    const child = spawn(s.file, s.args, {
         cwd,
         env,
-        shell: isWin,
+        shell: s.shell,
         windowsHide: true,
         stdio: ['pipe', 'pipe', 'pipe'],
     });

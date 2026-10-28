@@ -4,9 +4,29 @@ import type { IRunnerCapabilities } from '@atlas/shared';
 
 const exec = promisify(execFile);
 
+/** The AI CLI every spawn (agent runs, terminals, one-shots, this probe) uses. Ollama runs Claude Code. */
+export function cliBinary(cli: 'claude' | 'copilot' | 'ollama'): string {
+    return cli === 'copilot' ? (process.env['ATLAS_COPILOT_BINARY'] ?? 'copilot') : (process.env['ATLAS_CLAUDE_BINARY'] ?? 'claude');
+}
+
+function quoteForCmd(arg: string): string {
+    return /[\s"&|<>^]/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg;
+}
+
+/**
+ * npm's `.cmd` shims need cmd.exe on Windows. The shell gets one quoted
+ * command line: shell + an args array is deprecated (DEP0190) and Node only
+ * joined them with spaces anyway.
+ */
+export function shellSpawn(bin: string, args: readonly string[]): { file: string; args: string[]; shell: boolean } {
+    if (process.platform !== 'win32') return { file: bin, args: [...args], shell: false };
+    return { file: [bin, ...args].map(quoteForCmd).join(' '), args: [], shell: true };
+}
+
 async function version(bin: string, args: string[] = ['--version']): Promise<string | null> {
     try {
-        const { stdout } = await exec(bin, args, { timeout: 15_000, windowsHide: true, shell: process.platform === 'win32' });
+        const s = shellSpawn(bin, args);
+        const { stdout } = await exec(s.file, s.args, { timeout: 15_000, windowsHide: true, shell: s.shell });
         return stdout.toString().trim().split(/\r?\n/)[0] ?? '';
     } catch {
         return null;
@@ -15,11 +35,12 @@ async function version(bin: string, args: string[] = ['--version']): Promise<str
 
 /** What this machine can run (spec §7.3 `hello.capabilities`), so dispatch only sends what it can do. */
 export async function probeCapabilities(aiEnabled: boolean): Promise<IRunnerCapabilities> {
-    const [gitV, ghV, claudeV, copilotV] = await Promise.all([version('git'), version('gh'), version('claude'), version('copilot')]);
+    const [gitV, ghV, claudeV, copilotV] = await Promise.all([version('git'), version('gh'), version(cliBinary('claude')), version(cliBinary('copilot'))]);
     let ghLoggedIn: boolean | null = null;
     if (ghV !== null) {
         try {
-            await exec('gh', ['auth', 'status'], { timeout: 15_000, windowsHide: true, shell: process.platform === 'win32' });
+            const s = shellSpawn('gh', ['auth', 'status']);
+            await exec(s.file, s.args, { timeout: 15_000, windowsHide: true, shell: s.shell });
             ghLoggedIn = true;
         } catch {
             ghLoggedIn = false;

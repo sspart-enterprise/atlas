@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import type { IPromptOneshotPayload, IPromptOneshotResult } from '@atlas/shared';
+import { cliBinary, shellSpawn } from './probe.js';
 
 const TIMEOUT_MS = 300_000;
 
@@ -24,25 +25,24 @@ export function promptOneshot(p: IPromptOneshotPayload, aiEnabled: boolean, sign
             : {}),
     };
     return new Promise((resolve, reject) => {
-        const child = spawn(process.env['ATLAS_CLAUDE_BINARY'] ?? 'claude', args, {
+        const s = shellSpawn(cliBinary(p.cli), args);
+        const child = spawn(s.file, s.args, {
             cwd: tmpdir(),
             env,
-            shell: process.platform === 'win32',
+            shell: s.shell,
             windowsHide: true,
             stdio: ['pipe', 'pipe', 'pipe'],
             signal,
+            timeout: TIMEOUT_MS,
         });
         let stdout = '';
         let stderr = '';
-        const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
         child.stdout.on('data', (c: Buffer) => (stdout += c.toString()));
         child.stderr.on('data', (c: Buffer) => (stderr += c.toString()));
         child.on('error', (err) => {
-            clearTimeout(timer);
             reject(new Error(`could not spawn claude: ${err.message}`));
         });
         child.on('close', (code) => {
-            clearTimeout(timer);
             if (code === 0 && stdout.trim()) resolve({ simulated: false, text: stdout });
             else reject(new Error(`claude exited ${code ?? 'without a code'}${stderr.trim() ? `: ${stderr.trim().slice(-400)}` : ''}`));
         });
