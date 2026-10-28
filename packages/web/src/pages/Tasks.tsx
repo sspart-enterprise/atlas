@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
@@ -98,10 +98,18 @@ export function Tasks() {
         };
     }, [scopedTasks, statusFilter, searchQuery]);
 
+    // The router commits URL changes in a transition, so a click handled before
+    // it commits (open the Status menu, pick Ready) still sees the old `params`
+    // and would put back a filter just cleared. Build on the last URL we asked for.
+    const pendingParams = useRef<URLSearchParams | null>(null);
+    useEffect(() => {
+        pendingParams.current = null;
+    }, [params]);
     function setParam(key: string, value: string | null) {
-        const next = new URLSearchParams(params);
+        const next = new URLSearchParams(pendingParams.current ?? params);
         if (value === null || value === '') next.delete(key);
         else next.set(key, value);
+        pendingParams.current = next;
         setParams(next, { replace: true });
     }
 
