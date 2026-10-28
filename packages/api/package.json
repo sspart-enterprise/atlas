@@ -25,7 +25,8 @@
     "db:seed": "tsx src/scripts/seed-cli.ts",
     "db:reset": "pnpm db:down:purge && pnpm db:up && pnpm db:wait && pnpm db:migrate",
     "doctor": "tsx src/scripts/check-prereqs.ts",
-    "catalog:lock": "tsx src/scripts/write-catalog-lock.ts"
+    "catalog:lock": "tsx src/scripts/write-catalog-lock.ts",
+    "test:runner-e2e": "vitest run -c vitest.runner-e2e.config.ts"
   },
   "dependencies": {
     "@atlas/mcp": "workspace:*",
