@@ -384,6 +384,19 @@ export const SsoConfigSchema = z.object({
     admin_group: z.string().min(1),
 });
 
+// Not `Intl.supportedValuesOf('timeZone')`: that list is canonical names only
+// and (Node 24 / V8) omits `UTC` and `Asia/Kolkata`, which browsers report.
+// The formatter accepts exactly the zones the quiet-hours math can use.
+function isValidTimeZone(tz: string): boolean {
+    try {
+        new Intl.DateTimeFormat('en-GB', { timeZone: tz });
+        return true;
+    } catch {
+        return false;
+    }
+}
+const TimeZoneSchema = z.string().refine(isValidTimeZone, 'Unknown IANA time zone');
+
 export const SetupSchema = z.object({
     setup_token: z.string().min(1),
     admin: z.object({
@@ -392,7 +405,7 @@ export const SetupSchema = z.object({
         password: z.string().min(12).max(256),
     }),
     org_name: z.string().trim().min(1).max(200),
-    scheduling_timezone: z.string().min(1),
+    scheduling_timezone: TimeZoneSchema,
     oidc: SsoConfigSchema.optional(),
     license: z.string().trim().min(1).max(20_000).optional(),
 });
@@ -444,7 +457,7 @@ export const UpdateSsoSchema = SsoConfigSchema.extend({
 export const UpdateOrgSettingsSchema = z
     .object({
         org_name: z.string().trim().min(1).max(200),
-        scheduling_timezone: z.string().min(1),
+        scheduling_timezone: TimeZoneSchema,
     })
     .partial()
     .strict();
@@ -729,19 +742,6 @@ export const UpdateProjectRepoSchema = z
 
 const HexColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Expected hex color like #2E2E2E');
 const HHMMSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM 24-hour required');
-
-// Not `Intl.supportedValuesOf('timeZone')`: that list is canonical names only
-// and (Node 24 / V8) omits `UTC` and `Asia/Kolkata`, which browsers report.
-// The formatter accepts exactly the zones the quiet-hours math can use.
-function isValidTimeZone(tz: string): boolean {
-    try {
-        new Intl.DateTimeFormat('en-GB', { timeZone: tz });
-        return true;
-    } catch {
-        return false;
-    }
-}
-const TimeZoneSchema = z.string().refine(isValidTimeZone, 'Unknown IANA time zone');
 
 export const UpdateProfileSchema = z.object({
     owner_name: z.string().min(1).max(100).optional(),

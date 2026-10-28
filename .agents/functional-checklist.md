@@ -108,6 +108,7 @@ Wave letters match the sweep order (entity graph first, readers after).
 
 | Route | Route-specific checks |
 |---|---|
+| `/admin/org` | Admins only (members: Not found, no sidenav/More-sheet Admin group; `PATCH /api/settings` 403 and nothing changes). Org name + scheduling timezone round-trip and survive a reload; Save is disabled until something changed; only changed fields are sent and audited as `org.update` with from/to; an unknown zone is 400; a new zone re-times scheduled workflows' `next_run_at`. No licence or SSO fields. |
 | `/admin/license` | Admins only (members: Not found, no UserMenu entry). Seats `used of total`, expiry, install id; a bad key shows `License is not valid: …`; a good one shows "License installed." and updates the banner; Export usage report downloads `atlas-usage-<date>.json`. |
 | `/settings` (Preferences) | Only Profile, Notifications, Help & About. Profile round-trips. No Environment tab and no Reset Workspace (spec §9; `/api/settings/env`, `/api/settings/reset`, `/api/server/restart` 404). `?tab=secrets\|models\|jira` lands on the Admin page. External notification: token/webhook reveal + test send. |
 | `/admin/secrets`, `/admin/models`, `/admin/jira` | Admins only (members: Not found, no sidenav Admin group). **Shared secrets**: reveal returns the stored value (X1); save with untouched rows preserves them. **Model registry**: removing a model still referenced by an agent or a catalog entry is refused with 409 and the reason is shown (X2). |

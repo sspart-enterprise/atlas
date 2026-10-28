@@ -5,7 +5,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { server } from './test-setup.js';
+import { makeUser } from './test-utils/factories.js';
 import { defaultHandlers } from './test-utils/mock-handlers.js';
 import { ThemeModeProvider } from './components/ThemeModeProvider.js';
 import { App, queryClient } from './App.js';
@@ -26,6 +28,7 @@ vi.mock('./pages/Setup.js', () => stub('Setup'));
 vi.mock('./pages/Login.js', () => stub('Login'));
 vi.mock('./pages/AdminLicense.js', () => stub('AdminLicense'));
 vi.mock('./pages/AdminSso.js', () => stub('AdminSso'));
+vi.mock('./pages/AdminOrg.js', () => stub('AdminOrg'));
 vi.mock('./pages/AdminUsers.js', () => stub('AdminUsers'));
 vi.mock('./pages/AdminAudit.js', () => stub('AdminAudit'));
 vi.mock('./pages/AdminSettings.js', () => stub('AdminSettings'));
@@ -129,6 +132,7 @@ describe('App routes', () => {
         ['/admin/jira', 'AdminSettings:jira'],
         ['/admin/license', 'AdminLicense'],
         ['/admin/sso', 'AdminSso'],
+        ['/admin/org', 'AdminOrg'],
         ['/admin/users', 'AdminUsers'],
         ['/runners', 'Runners'],
         ['/runners/connect', 'RunnerConnect'],
@@ -144,6 +148,35 @@ describe('App routes', () => {
             expect(await screen.findByText(`page:${page}`), path).toBeInTheDocument();
             if (path === '/settings/credentials') expect(window.location.pathname).toBe('/admin/credentials');
         }
+    });
+
+    it('gives an org member Not found on every Admin route, before the page mounts', async () => {
+        server.use(http.get('http://localhost:3000/api/auth/me', () => HttpResponse.json(makeUser({ org_role: 'member' }))));
+        render(
+            <ThemeModeProvider>
+                <App />
+            </ThemeModeProvider>
+        );
+        expect(await screen.findByText('page:Dashboard')).toBeInTheDocument();
+        for (const path of [
+            '/admin/org',
+            '/admin/users',
+            '/admin/sso',
+            '/admin/runners',
+            '/admin/credentials',
+            '/admin/secrets',
+            '/admin/models',
+            '/admin/jira',
+            '/admin/audit',
+            '/admin/license',
+        ]) {
+            go(path);
+            expect(await screen.findByText('page:NotFound'), path).toBeInTheDocument();
+            expect(screen.queryByText(/^page:(Admin|Credentials|Runners)/), path).toBeNull();
+        }
+        // Personal pages stay open to members.
+        go('/runners');
+        expect(await screen.findByText('page:Runners')).toBeInTheDocument();
     });
 
     it.each([

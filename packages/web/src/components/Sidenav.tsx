@@ -108,6 +108,7 @@ const NAV_GROUPS: NavGroup[] = [
 
 // Spec §9 `/admin/*`: org admins only; members never see the group.
 export const ADMIN_NAV_ITEMS: NavItem[] = [
+    { key: 'admin-org', icon: 'enterprise', label: 'Org settings', path: '/admin/org' },
     { key: 'admin-users', icon: 'group', label: 'Users', path: '/admin/users' },
     { key: 'admin-sso', icon: 'security', label: 'SSO', path: '/admin/sso' },
     { key: 'admin-runners', icon: 'dns', label: 'Runners', path: '/admin/runners' },

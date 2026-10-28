@@ -1,12 +1,21 @@
-# Admin → Shared secrets, Model registry, Jira
+# Admin → Org settings, Shared secrets, Model registry, Jira
 
-**Routes:** `/admin/secrets`, `/admin/models`, `/admin/jira` • **Component:** `packages/web/src/pages/AdminSettings.tsx` (`section` prop) • **Slug:** `admin-org-settings`
+**Routes:** `/admin/org` (`packages/web/src/pages/AdminOrg.tsx`), `/admin/secrets`, `/admin/models`, `/admin/jira` (`packages/web/src/pages/AdminSettings.tsx`, `section` prop) • **Slug:** `admin-org-settings`
 
 ## Purpose
+Spec §9 lists "Org settings" under `/admin/*`: `/admin/org` edits the org-wide values that used to be settable only in `/setup` (and over `PATCH /api/settings`).
 Spec §9: the org-level tabs that used to live in Settings (Shared Secrets, Model Registry, Jira) are Admin pages. Each page is a `PageHeader` (icon `token` / `memory` / `sync`, title, one-line subtitle) above the same tab component Settings used to render. Sidenav → Admin (and the mobile More sheet, for org admins). The old `/settings?tab=secrets|models|jira` links redirect here, and Jira sync notifications link to `/admin/jira` (`notificationLinkUrl` in `@atlas/shared`).
 
 ## Permissions / guards
-- Org admins only. A member gets the Not found page (hidden, never greyed out); the sidenav and More sheet never show the Admin group to members. The API already refused member writes (org-library writes are org admin, P2).
+- Org admins only. A member gets the Not found page (hidden, never greyed out); the sidenav and More sheet never show the Admin group to members. Every `/admin/*` route sits under one `AdminOnly` layout route in `App.tsx`, which renders Not found for a member before the page mounts — so a member's browser never fires an admin-only request (it used to: `/admin/users` and `/admin/audit` asked for `GET /api/admin/users` and got a 403 in the console). The API already refused member writes (org-library writes are org admin, P2).
+
+## `/admin/org` — Org settings (`AdminOrg`)
+`PageHeader` (icon `enterprise`, "Org settings", "Organisation-wide values. Changes are audited.") above one form:
+- **Organisation name** (required, ≤ 200; trimmed on save). Shown on the sign-in page and the Preferences header.
+- **Scheduling timezone**: an Autocomplete over `Intl.supportedValuesOf('timeZone')`, plus the saved zone when V8's canonical list lacks it (`UTC`, `Asia/Kolkata`). Scheduled workflows fire on this clock; saving a new zone re-times every schedule's next run on the server.
+- **Save** is disabled until a field differs from the saved value (and while the name is blank or a save is pending). Only the changed fields are sent (`PATCH /api/settings`); the reply replaces the `['settings']` cache, so the form is clean again and "Org settings saved." shows. A refusal (e.g. 400 `Unknown IANA time zone`) shows in an error alert and keeps the edit.
+- Deliberately absent: licence (Admin → License), SSO and local login (Admin → SSO), `public_url` (nothing reads or writes it yet).
+- The API audits a real change as `org.update` with `{ field: { from, to } }`; a no-op save writes nothing.
 
 ## `/admin/secrets` — Shared secrets (`SharedSecretsTab`)
 Org-wide `${variable.KEY}` values project setup scripts reference (`GET/PUT /api/environment-secrets`, reveal via `GET /api/environment-secrets/:key/value`). Rows: UPPER_SNAKE_CASE key + masked value; **Add secret**, delete, **Save** (untouched rows keep their stored value). A failed save says "Could not save shared secrets" and keeps the edit.
@@ -30,11 +39,13 @@ Configures the Jira bridge. Every field saves on blur (or on change for selects 
 
 ## Hooks used
 - `useCurrentUser`
+- `useSettings`, `useUpdateOrgSettings` (Org settings)
 - `useEnvironmentSecrets`, `useSaveEnvironmentSecrets`
 - `useCliModels`, `useCreateCliModel`, `useRemoveCliModel`
 - `useJiraConfig`, `useUpdateJiraConfig`, `useTestJira`, `useSyncJira`
 
 ## API endpoints touched
+- `GET/PATCH /api/settings` (Org settings)
 - `GET/PUT /api/environment-secrets`, `GET /api/environment-secrets/:key/value`
 - `GET/POST/DELETE /api/cli-models`
 - `GET/PUT /api/integrations/jira`, `POST /api/integrations/jira/{test,sync,reveal-token}`

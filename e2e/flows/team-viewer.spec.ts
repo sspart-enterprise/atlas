@@ -1,36 +1,12 @@
-import { randomBytes, createHash } from 'node:crypto';
-import { test, expect, type APIRequestContext, type Browser } from '@playwright/test';
+import { test, expect, type APIRequestContext } from '@playwright/test';
 import { API, apiPost } from '../helpers/api.js';
-import { one, sql } from '../helpers/db.js';
+import { one } from '../helpers/db.js';
+import { retire, seedPerson, signedInAs } from '../helpers/team.js';
 
 // Atlas Enterprise P2 (spec §5.1, §12): two people, one shared project. User A
 // (the e2e admin) creates a Task; user B is a viewer and cannot queue it: the
 // Workflow control is read-only for B and the API refuses B's write with 403.
-// The e2e install is unlicensed (one seat), so B is seeded straight into the
-// DB with a live session rather than through Admin → Users.
-
-async function seedPerson(name: string): Promise<{ id: string; token: string }> {
-    const id = `e2e-${name.toLowerCase()}-${randomBytes(4).toString('hex')}`;
-    const token = randomBytes(24).toString('base64url');
-    const hash = createHash('sha256').update(token).digest('hex');
-    sql(
-        `INSERT INTO users (id, email, display_name, org_role) VALUES ('${id}', '${id}@e2e.atlas', '${name}', 'member');` +
-            `INSERT INTO sessions (id_hash, user_id, expires_at) VALUES ('${hash}', '${id}', now() + interval '1 day')`,
-    );
-    return { id, token };
-}
-
-async function signedInAs(browser: Browser, token: string) {
-    return browser.newContext({
-        storageState: {
-            cookies: [
-                { name: 'atlas_session', value: token, domain: '127.0.0.1', path: '/', expires: -1, httpOnly: true, secure: false, sameSite: 'Lax' },
-            ],
-            origins: [],
-        },
-        extraHTTPHeaders: { Origin: 'http://127.0.0.1:6010' },
-    });
-}
+// B is seeded with a live session (helpers/team.ts says why).
 
 async function privateProject(request: APIRequestContext): Promise<string> {
     const prefix = `V${String.fromCharCode(65 + Math.floor(Math.random() * 26))}${String.fromCharCode(65 + Math.floor(Math.random() * 26))}`;
@@ -66,10 +42,10 @@ test.describe('Team model: a viewer on a shared project', () => {
         const me = await (await request.get(`${API}/api/auth/me`)).json();
         expect(task.owner_user_id).toBe(me.id);
 
-        const b = await seedPerson('Bea');
+        const b = seedPerson('Bea');
         await apiPost(request, `/api/projects/${projectId}/members`, { user_id: b.id, role: 'viewer' });
 
-        const ctx = await signedInAs(browser, b.token);
+        const ctx = await signedInAs(browser, b);
         const page = await ctx.newPage();
         await page.goto(`/tasks/${task.id}`, { waitUntil: 'load' });
         await expect(page.getByText('Shared Task from A').first()).toBeVisible();
@@ -90,7 +66,6 @@ test.describe('Team model: a viewer on a shared project', () => {
         const list = (await (await ctx.request.get(`${API}/api/projects`)).json()) as Array<{ id: string }>;
         expect(list.map((p) => p.id)).toEqual([projectId]);
         await ctx.close();
-        // Hand the seat back: later specs read the install's seat count.
-        sql(`UPDATE users SET status = 'deactivated' WHERE id = '${b.id}'`);
+        retire(b);
     });
 });

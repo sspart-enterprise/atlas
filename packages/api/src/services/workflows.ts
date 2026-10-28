@@ -174,6 +174,21 @@ async function resolveSchedule(s: ScheduleFields): Promise<{ cron_expr: string |
     return { cron_expr: cron, next_run_at: next?.toISOString() ?? null };
 }
 
+/** The org scheduling timezone changed: re-time every scheduled workflow on the new clock. */
+export async function rescheduleWorkflows(timezone: string): Promise<void> {
+    const rows = await db
+        .selectFrom('workflows')
+        .select(['id', 'cron_expr'])
+        .where('trigger', '=', 'schedule')
+        .where('cron_expr', 'is not', null)
+        .execute();
+    const now = new Date();
+    for (const row of rows) {
+        const next = computeNextWorkflowFire(row.cron_expr as string, now, timezone);
+        await db.updateTable('workflows').set({ next_run_at: next?.toISOString() ?? null }).where('id', '=', row.id).execute();
+    }
+}
+
 function assertProjectRule(w: Pick<IWorkflow, 'project_id' | 'input_kind' | 'use_worktree'>): void {
     if (!w.project_id && (w.input_kind === 'item' || w.use_worktree)) {
         throw new ApiError('validation_error', 'Pick a project — this workflow works on items or a repository', 400);
@@ -646,8 +661,11 @@ export const workflowsService = {
             .selectFrom('workflow_runs as wr')
             .innerJoin('workflows as w', 'w.id', 'wr.workflow_id')
             .leftJoin('items as i', 'i.id', 'wr.item_id')
+            .leftJoin('items as pi', 'pi.id', 'i.parent_id')
             .selectAll('wr')
             .select(['i.title as item_title', 'w.name as workflow_name'])
+            // authz-routes `ownerOf`: a sub-task's own owner, else its Task's.
+            .select((eb) => eb.fn.coalesce('i.owner_user_id', 'pi.owner_user_id').as('item_owner_user_id'))
             .where('wr.id', '=', runId)
             .executeTakeFirst();
         if (!row) return null;
@@ -684,6 +702,7 @@ export const workflowsService = {
         return {
             ...asRunSummary(row as never),
             workflow_name: row.workflow_name,
+            item_owner_user_id: row.item_owner_user_id ?? null,
             children: children.map((c) => asRunSummary(c as never)),
             total_cost_usd: await runCost([runId, ...children.map((c) => c.id)]),
             steps: steps.map((s) => ({

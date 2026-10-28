@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { LicenseUploadSchema, LoginSchema, SetupSchema, SsoConfigSchema, UpdatePreferencesSchema } from './index.js';
+import {
+    LicenseUploadSchema,
+    LoginSchema,
+    SetupSchema,
+    SsoConfigSchema,
+    UpdateOrgSettingsSchema,
+    UpdatePreferencesSchema,
+} from './index.js';
 
 const sso = {
     issuer: 'https://login.example.com',
@@ -29,6 +36,15 @@ describe('auth schemas', () => {
         expect(SetupSchema.safeParse({ ...setup('a'.repeat(12)), license: '' }).success).toBe(false);
         expect(LicenseUploadSchema.safeParse({ license: '  ' }).success).toBe(false);
         expect(LicenseUploadSchema.safeParse({ license: 'abc.def' }).success).toBe(true);
+    });
+
+    it('SetupSchema and UpdateOrgSettingsSchema refuse an unknown time zone (schedules would never fire)', () => {
+        expect(SetupSchema.safeParse({ ...setup('a'.repeat(12)), scheduling_timezone: 'Mars/Base' }).success).toBe(false);
+        expect(UpdateOrgSettingsSchema.safeParse({ scheduling_timezone: 'Mars/Base' }).success).toBe(false);
+        for (const tz of ['UTC', 'Asia/Kolkata', 'America/New_York']) {
+            expect(UpdateOrgSettingsSchema.safeParse({ scheduling_timezone: tz }).success).toBe(true);
+        }
+        expect(UpdateOrgSettingsSchema.safeParse({ org_name: '   ' }).success).toBe(false);
     });
 
     it('SetupSchema accepts an optional OIDC block', () => {

@@ -10,6 +10,8 @@ import {
     updatePreferences,
 } from '../services/user-preferences.js';
 import { requireOrgAdmin, requireUser } from '../services/principal.js';
+import { auditFrom } from '../services/audit.js';
+import { rescheduleWorkflows } from '../services/workflows.js';
 
 export async function settingsRoutes(app: FastifyInstance) {
     // Org settings (spec §8): everyone reads them, org admins change them.
@@ -19,7 +21,18 @@ export async function settingsRoutes(app: FastifyInstance) {
 
     app.patch('/api/settings', async (req, reply) => {
         requireOrgAdmin(req);
-        return reply.send(await updateOrgSettings(UpdateOrgSettingsSchema.parse(req.body)));
+        const patch = UpdateOrgSettingsSchema.parse(req.body);
+        const before = await getOrgSettings();
+        const after = await updateOrgSettings(patch);
+        const changed: Record<string, { from: string; to: string }> = {};
+        for (const key of ['org_name', 'scheduling_timezone'] as const) {
+            if (before[key] !== after[key]) changed[key] = { from: before[key], to: after[key] };
+        }
+        if (Object.keys(changed).length > 0) await auditFrom(req, 'org.update', { type: 'org_settings', id: '1' }, changed);
+        // A stored next_run_at was computed on the old clock; re-time it now
+        // rather than letting each schedule fire once at the stale hour.
+        if (changed['scheduling_timezone']) await rescheduleWorkflows(after.scheduling_timezone);
+        return reply.send(after);
     });
 
     // Personal preferences: always the caller's own row.

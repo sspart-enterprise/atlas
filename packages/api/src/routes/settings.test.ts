@@ -75,6 +75,54 @@ describe('org settings: GET / PATCH /api/settings', () => {
         expect(ok.json()).toMatchObject({ org_name: 'Acme', scheduling_timezone: 'Europe/London' });
     });
 
+    it('audits a change with before and after, and writes nothing for a no-op', async () => {
+        await testDb.updateTable('org_settings').set({ org_name: 'Old', scheduling_timezone: 'UTC' }).execute();
+        const res = await app.inject({ method: 'PATCH', url: '/api/settings', payload: { org_name: 'New', scheduling_timezone: 'UTC' } });
+        expect(res.statusCode).toBe(200);
+        const rows = await testDb.selectFrom('audit_log').selectAll().where('action', '=', 'org.update').execute();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({ user_id: TEST_USER_ID.admin, target_type: 'org_settings' });
+        expect(rows[0]!.detail).toEqual({ org_name: { from: 'Old', to: 'New' } });
+
+        await app.inject({ method: 'PATCH', url: '/api/settings', payload: { org_name: 'New' } });
+        expect(await testDb.selectFrom('audit_log').selectAll().where('action', '=', 'org.update').execute()).toHaveLength(1);
+    });
+
+    it('a refused member write changes nothing and is not audited', async () => {
+        await testDb.updateTable('org_settings').set({ org_name: 'Keep' }).execute();
+        expect((await asMember('PATCH', '/api/settings', { org_name: 'Nope' })).statusCode).toBe(403);
+        expect((await testDb.selectFrom('org_settings').select('org_name').executeTakeFirstOrThrow()).org_name).toBe('Keep');
+        expect(await testDb.selectFrom('audit_log').selectAll().where('action', '=', 'org.update').execute()).toHaveLength(0);
+    });
+
+    it('refuses an unknown time zone and a blank org name', async () => {
+        const tz = await app.inject({ method: 'PATCH', url: '/api/settings', payload: { scheduling_timezone: 'Mars/Base' } });
+        expect(tz.statusCode).toBe(400);
+        const name = await app.inject({ method: 'PATCH', url: '/api/settings', payload: { org_name: '  ' } });
+        expect(name.statusCode).toBe(400);
+    });
+
+    it('a new scheduling timezone re-times every scheduled workflow on the new clock', async () => {
+        await testDb.updateTable('org_settings').set({ scheduling_timezone: 'UTC' }).execute();
+        const stale = '2000-01-01T00:00:00.000Z';
+        await testDb
+            .insertInto('workflows')
+            .values([
+                { id: 'wf-sched', project_id: null, name: 'Nightly', input_kind: 'none', use_worktree: false, trigger: 'schedule', cron_expr: '0 9 * * *', next_run_at: stale, graph: '{}' },
+                { id: 'wf-manual', project_id: null, name: 'Manual', input_kind: 'none', use_worktree: false, trigger: 'manual', cron_expr: null, next_run_at: null, graph: '{}' },
+            ] as never)
+            .execute();
+        const res = await app.inject({ method: 'PATCH', url: '/api/settings', payload: { scheduling_timezone: 'Asia/Kolkata' } });
+        expect(res.statusCode).toBe(200);
+        const sched = await testDb.selectFrom('workflows').select('next_run_at').where('id', '=', 'wf-sched').executeTakeFirstOrThrow();
+        const next = new Date(sched.next_run_at as unknown as string);
+        expect(next.getTime()).toBeGreaterThan(Date.now());
+        // 09:00 in Kolkata is 03:30 UTC.
+        expect(next.toISOString()).toMatch(/T03:30:00/);
+        const manual = await testDb.selectFrom('workflows').select('next_run_at').where('id', '=', 'wf-manual').executeTakeFirstOrThrow();
+        expect(manual.next_run_at).toBeNull();
+    });
+
     it('rejects unknown keys (strict)', async () => {
         const res = await app.inject({ method: 'PATCH', url: '/api/settings', payload: { owner_name: 'x' } });
         expect(res.statusCode).toBe(400);

@@ -791,6 +791,7 @@ export type AuditAction =
     | 'auth.logout'
     | 'setup.complete'
     | 'sso.update'
+    | 'org.update'
     | 'secret.update'
     | 'secret.reveal'
     | 'credential.create'

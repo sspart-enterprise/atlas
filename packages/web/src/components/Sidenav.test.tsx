@@ -33,6 +33,7 @@ describe('Sidenav', () => {
         const { unmount } = renderWithProviders(<Sidenav />);
         expect(screen.getByTestId('nav-item-settings')).toHaveTextContent('Preferences');
         for (const [key, path] of [
+            ['admin-org', '/admin/org'],
             ['admin-credentials', '/admin/credentials'],
             ['admin-secrets', '/admin/secrets'],
             ['admin-models', '/admin/models'],
@@ -49,6 +50,7 @@ describe('Sidenav', () => {
         await waitFor(() => expect(screen.getByTestId('nav-item-settings')).toBeInTheDocument());
         await new Promise((r) => setTimeout(r, 50));
         expect(screen.queryByTestId('nav-item-admin-secrets')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('nav-item-admin-org')).not.toBeInTheDocument();
     });
 
     it('asks before navigating away from a dirty draft', async () => {

@@ -34,7 +34,7 @@ vi.mock('../services/worktree-orchestrator.js', async (importOriginal) => ({
     cleanupWorktreeAfterPush: vi.fn(async () => ({ worktreeRemoved: true, branchDeleted: true, dbCleared: false, warnings: [] })),
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { workflowsService } from '../services/workflows.js';
@@ -624,6 +624,23 @@ describe('queueing and run cost', () => {
 
         const detail = (await app.inject({ method: 'GET', url: `/api/workflow-runs/${runId}` })).json();
         expect(detail.total_cost_usd).toBeCloseTo(1.75);
+    });
+
+    it('a run carries its Task owner (a sub-task run inherits the Task’s), so the UI can hide Stop (spec §5.1, §9)', async () => {
+        const { user: owner } = await createTestUser({ org_role: 'member' });
+        await testDb.updateTable('items').set({ owner_user_id: owner.id }).where('id', '=', 'ATL-1').execute();
+        const wf = (await createWorkflow()).json();
+        const runId = (await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } })).json().run_id as string;
+        await insertItem({ id: 'ATL-9', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-1', parent_type: 'task', title: 'Sub' });
+        await testDb
+            .insertInto('workflow_runs')
+            .values({ id: 'child-1', workflow_id: wf.id, item_id: 'ATL-9', project_id: 'p1', graph_snapshot: JSON.stringify(graph), parent_workflow_run_id: runId, parent_node_id: 'coder', status: 'running' })
+            .execute();
+
+        expect((await app.inject({ method: 'GET', url: `/api/workflow-runs/${runId}` })).json().item_owner_user_id).toBe(owner.id);
+        expect((await app.inject({ method: 'GET', url: '/api/workflow-runs/child-1' })).json().item_owner_user_id).toBe(owner.id);
+        await testDb.updateTable('items').set({ owner_user_id: null }).where('id', '=', 'ATL-1').execute();
+        expect((await app.inject({ method: 'GET', url: `/api/workflow-runs/${runId}` })).json().item_owner_user_id).toBeNull();
     });
 });
 

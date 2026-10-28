@@ -29,6 +29,7 @@ const ACTIONS: AuditAction[] = [
     'member.update',
     'member.remove',
     'sso.update',
+    'org.update',
     'license.update',
     'secret.update',
     'secret.reveal',

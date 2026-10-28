@@ -93,6 +93,7 @@ export function makeRunDetail(overrides: Partial<IWorkflowRunDetail> = {}): IWor
         finished_at: null,
         item_title: 'Add login',
         workflow_name: wf.name,
+        item_owner_user_id: null,
         children: [],
         total_cost_usd: 0.42,
         steps: [makeRunStep()],

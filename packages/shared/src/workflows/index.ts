@@ -188,6 +188,8 @@ export interface IWorkflowRunStep {
 
 export interface IWorkflowRunDetail extends IWorkflowRunSummary {
     workflow_name: string;
+    /** Who owns the run's Task (a sub-task run: its own owner, else its Task's); null = nobody. */
+    item_owner_user_id: string | null;
     steps: IWorkflowRunStep[];
     /** The sub-task runs a Task run's Sub-tasks steps started, oldest first. */
     children: IWorkflowRunSummary[];
