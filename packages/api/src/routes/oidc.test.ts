@@ -5,7 +5,8 @@ import { startMockIssuer, type IMockIssuer } from '../../tests/_mock-oidc.js';
 import { testLicense } from '../../tests/_license.js';
 import { installLicense, loadLicense } from '../services/license.js';
 import { buildApp } from '../server.js';
-import { encrypt } from '../services/crypto.js';
+import { createHmac } from 'node:crypto';
+import { deriveSubkey, encrypt } from '../services/crypto.js';
 import { hashPassword } from '../services/passwords.js';
 import { createUser } from '../services/users.js';
 
@@ -212,5 +213,49 @@ describe('OIDC seats (spec §4.2)', () => {
         await signIn(base);
         await testDb.updateTable('users').set({ status: 'deactivated' }).execute();
         expect((await signIn({ ...base, sub: 'sub-bob', email: 'bob@example.com' })).headers['location']).toBe('/');
+    });
+});
+
+describe('OIDC edges', () => {
+    const callbackWith = (cookieValue: string) =>
+        app.inject({ method: 'GET', url: '/api/auth/oidc/callback?code=x&state=y', headers: { cookie: `atlas_oidc=${cookieValue}` } });
+    const signed = (payload: string) => `${payload}.${createHmac('sha256', deriveSubkey('oidc-flow')).update(payload).digest('base64url')}`;
+
+    it('a flow cookie that is malformed, forged, expired or unreadable fails the flow', async () => {
+        const flow = (exp: number) => Buffer.from(JSON.stringify({ v: 'v', s: 's', n: 'n', exp })).toString('base64url');
+        for (const value of ['no-dot', `${flow(Date.now() + 60_000)}.forged`, signed(flow(Date.now() - 1)), signed(Buffer.from('{not json').toString('base64url'))]) {
+            expect((await callbackWith(value)).headers['location']).toBe('/login?error=oidc_failed');
+        }
+    });
+
+    it('an ID token without an email is refused as an unknown domain', async () => {
+        const res = await signIn({ sub: 'sub-x', email_verified: true });
+        expect(res.headers['location']).toBe('/login?error=domain_not_allowed');
+    });
+
+    it('names a person after their email when the IdP sends no name, and ignores a non-list groups claim', async () => {
+        expect((await signIn({ ...base, name: '  ', groups: 'atlas-admins' })).headers['location']).toBe('/');
+        expect(await testDb.selectFrom('users').select(['display_name', 'org_role']).executeTakeFirstOrThrow()).toEqual({ display_name: 'ada@example.com', org_role: 'member' });
+    });
+
+    it('with no admin group configured, the role set in Admin → Users stands', async () => {
+        await testDb.updateTable('org_settings').set({ oidc_admin_group: null }).execute();
+        await signIn(base);
+        await testDb.updateTable('users').set({ org_role: 'admin' }).execute();
+        await signIn({ ...base, groups: [] });
+        expect((await testDb.selectFrom('users').select('org_role').executeTakeFirstOrThrow()).org_role).toBe('admin');
+    });
+
+    it('refuses an email already linked to another identity', async () => {
+        await createUser({ email: 'ada@example.com', display_name: 'Ada', org_role: 'member', oidc_subject: 'sub-other' });
+        const res = await signIn(base);
+        expect(res.headers['location']).toBe('/login?error=oidc_failed');
+    });
+
+    it('accepts an IPv6 loopback issuer over plain http', async () => {
+        await testDb.updateTable('org_settings').set({ oidc_issuer: idp.issuer.replace('127.0.0.1', '[::1]').replace('localhost', '[::1]') }).execute();
+        const res = await app.inject({ method: 'GET', url: '/api/auth/oidc/start' });
+        // Discovery against [::1] either works or fails; it must not be refused as insecure http.
+        expect(res.statusCode).toBe(302);
     });
 });

@@ -253,6 +253,24 @@ describe('check-in (spec §4.3)', () => {
         expect((await storedLicense()).license).toBe(before);
     });
 
+    it('a portal error status, or a reply without a licence, is a failure; a garbled status record reads as empty', async () => {
+        await install();
+        process.env['ATLAS_LICENSE_PORTAL_URL'] = PORTAL;
+        await testDb.updateTable('org_settings').set({ license_status: '{garbled' }).execute();
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('nope', { status: 503 })));
+        expect(await checkInIfDue()).toBe('failed');
+        let status = JSON.parse((await storedLicense()).license_status ?? '{}') as Record<string, unknown>;
+        expect(status['last_check_in_error']).toBe('portal answered 503');
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({}), { status: 200 })));
+        expect(await checkInIfDue(daysFrom(new Date(), 1.01))).toBe('failed');
+        status = JSON.parse((await storedLicense()).license_status ?? '{}') as Record<string, unknown>;
+        expect(status['last_check_in_error']).toBe('portal answered without a license');
+    });
+
+    it('a public key that cannot be parsed verifies nothing', () => {
+        expect(() => verifyLicenseToken(testLicense(), 'not a pem', null)).toThrow('signature does not match');
+    });
+
     it('offline licences, no portal URL and no licence skip check-in', async () => {
         const fetchMock = vi.fn();
         vi.stubGlobal('fetch', fetchMock);
