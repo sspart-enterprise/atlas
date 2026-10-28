@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, act } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import * as apiModule from '../../api/api.js';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeProject, makeProjectRepo } from '../../test-utils/factories.js';
@@ -773,5 +774,90 @@ describe('RecloneProjectModal — confirm view', () => {
             />
         );
         await waitFor(() => expect(screen.getByText('Pull from remote?')).toBeInTheDocument());
+    });
+});
+
+describe('RecloneProjectModal — more outcomes', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    const push = (e: object) =>
+        act(() => {
+            (window as Window & { __pushSse?: PushSse }).__pushSse?.(e);
+        });
+
+    async function startPull(onClose = vi.fn()) {
+        server.use(
+            http.post(`${BASE}/projects/p1/repos/r1/reclone`, () => HttpResponse.json({ reclone_id: JOB_ID }))
+        );
+        renderWithProviders(
+            <RecloneProjectModal open project={project} repo={repo} displayId="ACM" onClose={onClose} />
+        );
+        await waitFor(() => screen.getByText('clean'));
+        await userEvent.click(screen.getByRole('button', { name: /^Pull$/ }));
+        await waitFor(() => expect(screen.getByText(/Pulling from remote/i)).toBeInTheDocument());
+        return onClose;
+    }
+
+    it('clicking outside while pulling does not close the dialog', async () => {
+        const onClose = await startPull();
+        const container = document.querySelector('.MuiDialog-container') as HTMLElement;
+        fireEvent.mouseDown(container);
+        fireEvent.click(container);
+        expect(onClose).not.toHaveBeenCalled();
+        expect(screen.getByText(/Pulling from remote/i)).toBeInTheDocument();
+    });
+
+    it('without a commit count says "Pull complete", with a singular file count', async () => {
+        await startPull();
+        push({ type: 'reclone_output', recloneId: JOB_ID, output: 'Fast-forwarding main... ok' });
+        push({ type: 'reclone_output', recloneId: JOB_ID, output: ' 1 file changed, 1 insertion(+)' });
+        push({ type: 'reclone_completed', recloneId: JOB_ID, stashPath: null });
+        await waitFor(() =>
+            expect(
+                screen.getByText(
+                    (_, el) =>
+                        el?.tagName === 'STRONG' &&
+                        /^Pull complete · 1 file changed · \d+s$/.test(el?.textContent ?? '')
+                )
+            ).toBeInTheDocument()
+        );
+    });
+
+    it('a one-commit pull is singular', async () => {
+        await startPull();
+        push({ type: 'reclone_completed', recloneId: JOB_ID, stashPath: null, commitsPulled: 1 });
+        expect(await screen.findByText(/^Fast-forwarded 1 commit · \d+s$/)).toBeInTheDocument();
+    });
+
+    it('an error with no detail and no output says no stderr was captured', async () => {
+        await startPull();
+        push({ type: 'reclone_error', recloneId: JOB_ID, errorDetail: '' });
+        expect(await screen.findByText('No stderr captured.')).toBeInTheDocument();
+    });
+
+    it('a non-Error failure to start shows a generic message back on the confirm view', async () => {
+        vi.spyOn(apiModule.api.projects, 'reclone').mockRejectedValueOnce('nope');
+        renderWithProviders(
+            <RecloneProjectModal open project={project} repo={repo} displayId="ACM" onClose={vi.fn()} />
+        );
+        await waitFor(() => screen.getByText('clean'));
+        await userEvent.click(screen.getByRole('button', { name: /^Pull$/ }));
+        expect(await screen.findByText('Could not start the pull')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Pull$/ })).toBeInTheDocument();
+    });
+
+    it('a status without heads or a behind count shows dashes and 0 commits', async () => {
+        server.use(
+            http.get(`${BASE}/projects/p1/repos/r1/status`, () =>
+                HttpResponse.json({ local_head: null, remote_head: null, uncommitted: 0 })
+            )
+        );
+        renderWithProviders(
+            <RecloneProjectModal open project={project} repo={repo} displayId="ACM" onClose={vi.fn()} />
+        );
+        expect(await screen.findByText('0 commits')).toBeInTheDocument();
+        expect(screen.getAllByText('—')).toHaveLength(2);
     });
 });

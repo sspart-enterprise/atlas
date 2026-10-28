@@ -1,10 +1,11 @@
-import { describe, expect, it, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { IJiraSource } from '@atlas/shared';
 import { makeProject, makeProjectRepo } from '../../test-utils/factories.js';
 import { makeWorkflow } from '../../test-utils/workflowFixtures.js';
+import * as apiModule from '../../api/api.js';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { Toast } from '../../components/Toast.js';
@@ -74,6 +75,9 @@ function renderCard() {
 
 beforeEach(() => {
     posted = [];
+});
+afterEach(() => {
+    vi.restoreAllMocks();
 });
 
 describe('ProjectJiraCard', () => {
@@ -209,5 +213,153 @@ describe('ProjectJiraCard', () => {
         expect(await screen.findByText(/Import is switched off/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Sync now/i })).toBeDisabled();
         expect(screen.queryByText(/Connect your Jira site in/)).not.toBeInTheDocument();
+    });
+
+    it('shows why the sources could not load', async () => {
+        mockSources([]);
+        server.use(
+            http.get(`${BASE}/projects/p1/jira-sources`, () =>
+                HttpResponse.json({ error: 'Sources unavailable' }, { status: 500 })
+            )
+        );
+        renderCard();
+        expect(await screen.findByText('Sources unavailable')).toBeInTheDocument();
+        expect(screen.queryByText('No Jira sources yet')).not.toBeInTheDocument();
+    });
+
+    it('names unknown workflows and repos by id, and a source with no workflow as such', async () => {
+        mockSources([
+            { ...SOURCE, id: 1, workflow_id: 'wf-gone', repo_ids: ['r-gone'] },
+            { ...SOURCE, id: 2, jql: 'labels = ops', workflow_id: null },
+        ]);
+        renderCard();
+        expect(await screen.findByText('wf-gone')).toBeInTheDocument();
+        expect(screen.getByText('r-gone')).toBeInTheDocument();
+        expect(
+            within(screen.getByTestId('jira-source-2')).getByText('No workflow — you pick one')
+        ).toBeInTheDocument();
+    });
+
+    it('keeps the source and toasts the error when removing fails', async () => {
+        mockSources([SOURCE]);
+        server.use(
+            http.delete(`${BASE}/projects/p1/jira-sources/:id`, () =>
+                HttpResponse.json({ error: 'Source is locked' }, { status: 409 })
+            )
+        );
+        renderCard();
+        await userEvent.click(await screen.findByRole('button', { name: /Actions for source 1/i }));
+        await userEvent.click(await screen.findByText('Remove'));
+        await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+        expect(await screen.findByText('Source is locked')).toBeInTheDocument();
+        expect(screen.getByText('project = ATL AND labels = api')).toBeInTheDocument();
+    });
+
+    it('falls back to a generic message when removing rejects with a non-Error', async () => {
+        mockSources([SOURCE]);
+        vi.spyOn(apiModule.api.jiraSources, 'remove').mockRejectedValueOnce('nope');
+        renderCard();
+        await userEvent.click(await screen.findByRole('button', { name: /Actions for source 1/i }));
+        await userEvent.click(await screen.findByText('Remove'));
+        await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+        expect(await screen.findByText('Could not remove the source')).toBeInTheDocument();
+    });
+
+    it('cancelling the remove confirmation keeps the source', async () => {
+        mockSources([SOURCE]);
+        renderCard();
+        await userEvent.click(await screen.findByRole('button', { name: /Actions for source 1/i }));
+        await userEvent.click(await screen.findByText('Remove'));
+        await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+        await waitFor(() =>
+            expect(screen.queryByText('Remove this source?')).not.toBeInTheDocument()
+        );
+        expect(screen.getByText('project = ATL AND labels = api')).toBeInTheDocument();
+    });
+
+    it('toasts a failed sync, with a generic fallback for a non-Error', async () => {
+        mockSources([SOURCE]);
+        server.use(
+            http.post(`${BASE}/projects/p1/jira-sync`, () =>
+                HttpResponse.json({ error: 'Jira is down' }, { status: 502 })
+            )
+        );
+        renderCard();
+        const btn = await screen.findByRole('button', { name: /Sync now/i });
+        await waitFor(() => expect(btn).toBeEnabled());
+        await userEvent.click(btn);
+        expect(await screen.findByText('Jira is down')).toBeInTheDocument();
+
+        vi.spyOn(apiModule.api.jira, 'syncProject').mockRejectedValueOnce('nope');
+        await waitFor(() => expect(btn).toBeEnabled());
+        await userEvent.click(btn);
+        expect(await screen.findByText('Sync failed')).toBeInTheDocument();
+    });
+
+    it('keeps the dialog open with the error when saving fails', async () => {
+        mockSources([]);
+        server.use(
+            http.post(`${BASE}/projects/p1/jira-sources`, () =>
+                HttpResponse.json({ error: 'Invalid JQL' }, { status: 400 })
+            )
+        );
+        renderCard();
+        await userEvent.click(await screen.findByRole('button', { name: /Add source/i }));
+        await userEvent.type(screen.getByLabelText(/JQL/i), 'bad (');
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        expect(await screen.findByText('Invalid JQL')).toBeInTheDocument();
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+        vi.spyOn(apiModule.api.jiraSources, 'create').mockRejectedValueOnce('nope');
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        expect(await screen.findByText('Could not save the source')).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('a new source starts with every repo; clearing them all blocks Save', async () => {
+        mockSources([SOURCE]);
+        renderCard();
+        // The repo chip means the repos have loaded, so the dialog seeds its selection from them.
+        expect(await screen.findByText('api')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: /Add source/i }));
+        await userEvent.type(screen.getByLabelText(/JQL/i), 'labels = web');
+        const save = screen.getByRole('button', { name: 'Save' });
+        expect(save).toBeEnabled();
+
+        await userEvent.click(screen.getByLabelText(/Repos/i));
+        const listbox = await screen.findByRole('listbox');
+        await userEvent.click(within(listbox).getByText('api'));
+        await userEvent.click(within(listbox).getByText('web'));
+        expect(save).toBeDisabled();
+    });
+
+    it('falls back to a generic message when loading rejects with a non-Error', async () => {
+        mockSources([]);
+        vi.spyOn(apiModule.api.jiraSources, 'list').mockRejectedValue('nope');
+        renderCard();
+        expect(await screen.findByText('Could not load the sources')).toBeInTheDocument();
+    });
+
+    it('shows Syncing… while a sync is in flight', async () => {
+        mockSources([SOURCE]);
+        let release!: () => void;
+        const gate = new Promise<void>((r) => (release = r));
+        server.use(
+            http.post(`${BASE}/projects/p1/jira-sync`, async () => {
+                await gate;
+                return HttpResponse.json({ imported: 0, comments_posted: 0 });
+            })
+        );
+        renderCard();
+        const btn = await screen.findByRole('button', { name: /Sync now/i });
+        await waitFor(() => expect(btn).toBeEnabled());
+        await userEvent.click(btn);
+        expect(await screen.findByRole('button', { name: /Syncing…/ })).toBeDisabled();
+        release();
+        expect(
+            await screen.findByText('Jira sync for Acme: 0 imported, 0 comment(s) posted')
+        ).toBeInTheDocument();
     });
 });

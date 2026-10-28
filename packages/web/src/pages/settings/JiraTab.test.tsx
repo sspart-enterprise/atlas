@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { IJiraConfig, IProjectRepo, IWorkflow } from '@atlas/shared';
@@ -450,5 +450,83 @@ describe('JiraTab', () => {
         await userEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
         expect(await screen.findByText('Jira sync failed')).toBeInTheDocument();
         expect(await screen.findByText('JQL is invalid')).toBeInTheDocument();
+    });
+
+    it('sends a blank site and email as null alongside a new token', async () => {
+        const puts: unknown[] = [];
+        mount((b) => puts.push(b), { config: { site_url: null, email: null, api_token_set: false } });
+        const token = await screen.findByLabelText('Jira API token');
+        await userEvent.type(token, 'tok');
+        await userEvent.tab();
+        await waitFor(() => expect(puts).toEqual([{ api_token: 'tok', site_url: null, email: null }]));
+    });
+
+    it('shows when the last sync ran and what it said', async () => {
+        mount(() => undefined, {
+            config: {
+                last_sync_at: '2026-10-01T10:00:00.000Z',
+                last_sync_ok: false,
+                last_sync_message: 'JQL is invalid',
+            },
+        });
+        expect(await screen.findByText(/^Last sync/)).toHaveTextContent(
+            `Last sync ${new Date('2026-10-01T10:00:00.000Z').toLocaleString()} · JQL is invalid`
+        );
+    });
+
+    it('shows the last sync time alone when it left no message', async () => {
+        mount(() => undefined, {
+            config: { last_sync_at: '2026-10-01T10:00:00.000Z', last_sync_ok: true },
+        });
+        expect(await screen.findByText(/^Last sync/)).toHaveTextContent(
+            `Last sync ${new Date('2026-10-01T10:00:00.000Z').toLocaleString()}`
+        );
+        expect(screen.queryByText('Not synced yet')).not.toBeInTheDocument();
+    });
+
+    it('labels the buttons while a test and a sync are in flight', async () => {
+        mount();
+        let release!: () => void;
+        const gate = new Promise<void>((r) => (release = r));
+        server.use(
+            http.post(`${apiBase}/integrations/jira/test`, async () => {
+                await gate;
+                return HttpResponse.json({ ok: true, display_name: 'Me' });
+            }),
+            http.post(`${apiBase}/integrations/jira/sync`, async () => {
+                await gate;
+                return HttpResponse.json({ imported: 0, comments_posted: 0 });
+            })
+        );
+        await userEvent.click(await screen.findByRole('button', { name: 'Test connection' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+        expect(await screen.findByRole('button', { name: 'Testing…' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Syncing…' })).toBeDisabled();
+        release();
+        expect(await screen.findByText('Connected to Jira as Me')).toBeInTheDocument();
+    });
+
+    it('says why a disconnect failed and keeps the connection', async () => {
+        mount();
+        server.use(
+            http.delete(`${apiBase}/integrations/jira`, () =>
+                HttpResponse.json({ error: 'Database is read-only' }, { status: 503 })
+            )
+        );
+        await screen.findByDisplayValue('https://acme.atlassian.net');
+        await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+        const dialog = await screen.findByRole('dialog');
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+        expect(await screen.findByText('Could not disconnect')).toBeInTheDocument();
+        expect(screen.getByText('Database is read-only')).toBeInTheDocument();
+        expect(screen.getByDisplayValue('https://acme.atlassian.net')).toBeInTheDocument();
+    });
+
+    it('Escape dismisses the disconnect confirmation', async () => {
+        mount();
+        await screen.findByDisplayValue('https://acme.atlassian.net');
+        await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+        fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
 });

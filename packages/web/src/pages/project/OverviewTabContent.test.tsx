@@ -561,4 +561,51 @@ describe('OverviewTabContent', () => {
         const skeletons = container.querySelectorAll('.MuiSkeleton-root');
         expect(skeletons.length).toBeGreaterThan(0);
     });
+
+    it('Retry reloads recent activity after a failed load', async () => {
+        let fail = true;
+        server.use(
+            http.get(`${BASE}/run`, () =>
+                fail
+                    ? HttpResponse.json({ error: 'boom', kind: 'internal_error' }, { status: 500 })
+                    : HttpResponse.json([])
+            )
+        );
+        renderWithProviders(
+            <OverviewTabContent counts={emptyCounts} projectId="proj-1" onJumpToHistory={vi.fn()} />
+        );
+        const retry = await screen.findByRole('button', { name: 'Retry' });
+        fail = false;
+        fireEvent.click(retry);
+        expect(await screen.findByText('No recent activity yet')).toBeInTheDocument();
+    });
+
+    it('counts a missing cache-write token figure as zero in both summaries', async () => {
+        renderWithProviders(
+            <OverviewTabContent
+                counts={{
+                    ...emptyCounts,
+                    costSummary: {
+                        total_cost_usd: 1,
+                        run_count: 2,
+                        input_tokens: 1000,
+                        output_tokens: 0,
+                        cache_read_tokens: 0,
+                        cache_creation_tokens: null as unknown as number,
+                    },
+                    terminalCostSummary: {
+                        total_cost_usd: 1,
+                        session_count: 2,
+                        input_tokens: 500,
+                        output_tokens: 0,
+                        cache_read_tokens: 0,
+                        cache_creation_tokens: null as unknown as number,
+                    },
+                }}
+                projectId="proj-1"
+                onJumpToHistory={vi.fn()}
+            />
+        );
+        expect(await screen.findByText('1.5K')).toBeInTheDocument();
+    });
 });

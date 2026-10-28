@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient } from '@tanstack/react-query';
+import * as apiModule from '../../api/api.js';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeProject, makeProjectRepo } from '../../test-utils/factories.js';
@@ -677,5 +678,70 @@ describe('DeleteProjectModal — "No stderr captured." fallback (L840)', () => {
             expect(screen.getAllByText(/Delete failed/i).length).toBeGreaterThan(0)
         );
         expect(screen.getByText('No stderr captured.')).toBeInTheDocument();
+    });
+});
+
+describe('DeleteProjectModal — more paths', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    async function startUnregister(onClose = vi.fn()) {
+        server.use(
+            http.post(`${BASE}/projects/p1/delete`, () => HttpResponse.json({ delete_id: JOB_ID }))
+        );
+        renderWithProviders(
+            <DeleteProjectModal open project={project} displayId="ACM" onClose={onClose} />
+        );
+        await userEvent.click(screen.getByRole('button', { name: /Remove from Atlas/i }));
+        await screen.findByText(/Deleting project/i);
+        return onClose;
+    }
+
+    it('clicking outside while deleting does not close the dialog', async () => {
+        const onClose = await startUnregister();
+        const container = document.querySelector('.MuiDialog-container') as HTMLElement;
+        fireEvent.mouseDown(container);
+        fireEvent.click(container);
+        expect(onClose).not.toHaveBeenCalled();
+        expect(screen.getByText(/Deleting project/i)).toBeInTheDocument();
+    });
+
+    it('fills the progress bar once the unregister step reports ok', async () => {
+        await startUnregister();
+        const es = StubEventSource.instances[0]!;
+        act(() =>
+            es.fire({
+                type: 'delete_output',
+                deleteId: JOB_ID,
+                output: 'Unregistering project from Atlas... ok',
+            })
+        );
+        await waitFor(() =>
+            expect(
+                screen.getAllByRole('progressbar').map((p) => p.getAttribute('aria-valuenow'))
+            ).toContain('100')
+        );
+    });
+
+    it('the unregister radio itself switches back from purge', () => {
+        renderWithProviders(
+            <DeleteProjectModal open project={project} displayId="ACM" onClose={vi.fn()} />
+        );
+        fireEvent.click(screen.getByRole('radio', { name: 'Delete project and content' }));
+        expect(screen.getByPlaceholderText('Acme')).toBeInTheDocument();
+        const unregister = screen.getByRole('radio', { name: 'Remove from Atlas only' });
+        fireEvent.click(unregister);
+        expect(unregister).toBeChecked();
+        expect(screen.queryByPlaceholderText('Acme')).toBeNull();
+    });
+
+    it('a non-Error failure to start shows a generic message', async () => {
+        vi.spyOn(apiModule.api.projects, 'deleteJob').mockRejectedValueOnce('nope');
+        renderWithProviders(
+            <DeleteProjectModal open project={project} displayId="ACM" onClose={vi.fn()} />
+        );
+        await userEvent.click(screen.getByRole('button', { name: /Remove from Atlas/i }));
+        expect(await screen.findByText('Could not start delete')).toBeInTheDocument();
     });
 });

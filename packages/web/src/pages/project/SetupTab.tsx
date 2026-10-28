@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -200,11 +200,16 @@ function SetupScriptsDialog({
     const dirty = sh !== (repo.setup_sh_body ?? '') || ps1 !== (repo.setup_ps1_body ?? '');
 
     // A clean dialog follows the stored scripts if they change underneath it
-    // (another tab saved); a dirty one keeps the Owner's edits.
+    // (another tab saved); a dirty one keeps the Owner's edits. "Clean" is
+    // measured against the scripts as they were BEFORE this change: against
+    // the new ones, every incoming change would look like an edit.
+    const seen = useRef({ sh, ps1 });
     useEffect(() => {
-        if (!dirty) {
-            setSh(repo.setup_sh_body ?? '');
-            setPs1(repo.setup_ps1_body ?? '');
+        const prev = seen.current;
+        seen.current = { sh: repo.setup_sh_body ?? '', ps1: repo.setup_ps1_body ?? '' };
+        if (sh === prev.sh && ps1 === prev.ps1) {
+            setSh(seen.current.sh);
+            setPs1(seen.current.ps1);
         }
     }, [repo.setup_sh_body, repo.setup_ps1_body]);
 

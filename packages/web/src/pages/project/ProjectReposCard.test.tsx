@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import type { IProjectRepo } from '@atlas/shared';
-import { makeProject, makeProjectRepo } from '../../test-utils/factories.js';
+import { makeProject, makeProjectRepo, makeUser } from '../../test-utils/factories.js';
+import * as apiModule from '../../api/api.js';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { Toast } from '../../components/Toast.js';
@@ -84,6 +85,10 @@ async function fillConnectForm() {
     await waitFor(() => expect(within(dialog).getByLabelText(/^name/i)).toHaveValue('web'));
     return dialog;
 }
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
 
 describe('ProjectReposCard', () => {
     it('a failed repo load says so with Retry, and Retry recovers', async () => {
@@ -520,5 +525,112 @@ describe('ProjectReposCard', () => {
 
         fireEvent.click(within(dialog).getByText('manage in Settings'));
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('keeps the repo and toasts the reason when removing fails, generic for a non-Error', async () => {
+        mockRepos([API, WEB]);
+        server.use(
+            http.delete(`${BASE}/projects/p1/repos/r-web`, () =>
+                HttpResponse.json({ error: 'A running Task uses web' }, { status: 409 })
+            )
+        );
+        renderCard();
+
+        await clickRowAction('web', 'Remove');
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
+        expect(await screen.findByText('A running Task uses web')).toBeInTheDocument();
+        expect(screen.getByTestId('repo-row-web')).toBeInTheDocument();
+
+        vi.spyOn(apiModule.api.projects, 'removeRepo').mockRejectedValueOnce('nope');
+        await clickRowAction('web', 'Remove');
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
+        expect(await screen.findByText('Could not remove the repo')).toBeInTheDocument();
+    });
+
+    it('a non-Error failure to open the folder says "Unknown error"', async () => {
+        mockRepos([API, WEB]);
+        vi.spyOn(apiModule.api.projects, 'reveal').mockRejectedValueOnce('nope');
+        renderCard();
+
+        await clickRowAction('web', 'Open folder');
+        expect(await screen.findByText('Could not open folder')).toBeInTheDocument();
+        expect(screen.getByText('Unknown error')).toBeInTheDocument();
+    });
+
+    it('the edit dialog shows Saving… while saving, then closes with a toast', async () => {
+        mockRepos([API, WEB]);
+        let release!: () => void;
+        const gate = new Promise<void>((r) => (release = r));
+        server.use(
+            http.patch(`${BASE}/projects/p1/repos/r-web`, async () => {
+                await gate;
+                return HttpResponse.json({ ...WEB, default_branch: 'main' });
+            })
+        );
+        renderCard();
+
+        await clickRowAction('web', 'Edit');
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.change(within(dialog).getByLabelText(/default branch/i), { target: { value: 'main' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+        expect(await within(dialog).findByRole('button', { name: 'Saving…' })).toBeDisabled();
+        expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+        release();
+        expect(await screen.findByText('Saved web')).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('a non-Error save failure says "Could not save"', async () => {
+        mockRepos([API, WEB]);
+        vi.spyOn(apiModule.api.projects, 'updateRepo').mockRejectedValueOnce('nope');
+        renderCard();
+
+        await clickRowAction('web', 'Edit');
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+        expect(await within(dialog).findByText('Could not save')).toBeInTheDocument();
+    });
+
+    it('the edit dialog leaves for Settings → Credentials when asked to manage them', async () => {
+        mockRepos([API, WEB]);
+        renderCard();
+
+        await clickRowAction('web', 'Edit');
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(await within(dialog).findByRole('button', { name: 'manage in Settings' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('a project member may only open a checkout; a viewer gets no row actions', async () => {
+        mockRepos([API, WEB]);
+        let role: 'member' | 'viewer' = 'member';
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ id: 'u1', org_role: 'member' }))),
+            http.get(`${BASE}/projects/p1/members`, () =>
+                HttpResponse.json([
+                    {
+                        project_id: 'p1',
+                        user_id: 'u1',
+                        role,
+                        display_name: 'Me',
+                        email: 'me@x.io',
+                        accent_color: '#000',
+                        status: 'active',
+                    },
+                ])
+            )
+        );
+        const { unmount } = renderCard();
+        // Until the role loads nothing is hidden; wait for the admin-only button to go.
+        await screen.findByTestId('repo-row-web');
+        await waitFor(() => expect(screen.queryByRole('button', { name: /add repo/i })).toBeNull());
+        const menu = await openRowMenu('web');
+        expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Open folder']);
+        unmount();
+
+        role = 'viewer';
+        renderCard();
+        expect(await screen.findByTestId('repo-row-web')).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Actions for web' })).toBeNull());
     });
 });
