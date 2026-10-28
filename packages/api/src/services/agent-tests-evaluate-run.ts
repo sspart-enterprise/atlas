@@ -84,21 +84,31 @@ export interface AgentTestRunRow {
     runner_id: string | null;
 }
 
+/** pg hands timestamps back as Dates; a string reads the same way. */
 function iso(v: unknown): string {
-    return v instanceof Date ? v.toISOString() : String(v ?? '');
+    return new Date(v as string | Date).toISOString();
+}
+
+/** A column a narrower select left out reads as null, the same as a stored null. */
+function opt<T>(v: unknown): T | null {
+    return (v ?? null) as T | null;
+}
+
+function num(v: unknown): number | null {
+    return v == null ? null : Number(v);
 }
 
 export function asTest(r: Record<string, unknown>): AgentTestRow {
     return {
         id: r['id'] as string,
-        agent_id: (r['agent_id'] as string) ?? null,
-        project_id: (r['project_id'] as string | null) ?? null,
-        repo_id: (r['repo_id'] as string) ?? null,
+        agent_id: opt(r['agent_id']),
+        project_id: opt(r['project_id']),
+        repo_id: opt(r['repo_id']),
         name: r['name'] as string,
         item_template: r['item_template'] as AgentTestItemTemplate,
-        expectations: (r['expectations'] as AgentTestExpectations) ?? {},
-        workflow_id: (r['workflow_id'] as string) ?? null,
-        suite: (r['suite'] as string) ?? null,
+        expectations: r['expectations'] as AgentTestExpectations,
+        workflow_id: opt(r['workflow_id']),
+        suite: opt(r['suite']),
         created_at: iso(r['created_at']),
         updated_at: iso(r['updated_at']),
     };
@@ -108,23 +118,23 @@ export function asRun(r: Record<string, unknown>): AgentTestRunRow {
     return {
         id: r['id'] as string,
         agent_test_id: r['agent_test_id'] as string,
-        agent_run_id: (r['agent_run_id'] as string) ?? null,
-        item_id: (r['item_id'] as string) ?? null,
+        agent_run_id: opt(r['agent_run_id']),
+        item_id: opt(r['item_id']),
         verdict: r['verdict'] as AgentTestVerdict,
-        failures: (r['failures'] as string[]) ?? [],
-        cost_usd: r['cost_usd'] == null ? null : Number(r['cost_usd']),
-        duration_s: r['duration_s'] == null ? null : Number(r['duration_s']),
+        failures: r['failures'] as string[],
+        cost_usd: num(r['cost_usd']),
+        duration_s: num(r['duration_s']),
         created_at: iso(r['created_at']),
-        // `batch_id` is NOT NULL from migration 018 on; the fallback covers a
-        // row read mid-migration rather than a shape that can persist.
-        batch_id: (r['batch_id'] as string) ?? (r['id'] as string),
-        sample_index: Number(r['sample_index'] ?? 0),
-        label: (r['label'] as string) ?? null,
-        judge_verdict: (r['judge_verdict'] as JudgeVerdict) ?? null,
-        judge_reason: (r['judge_reason'] as string) ?? null,
-        judge_cost_usd: r['judge_cost_usd'] == null ? null : Number(r['judge_cost_usd']),
-        workflow_run_id: (r['workflow_run_id'] as string) ?? null,
-        runner_id: (r['runner_id'] as string) ?? null,
+        // NOT NULL columns (expectations, failures, batch_id, sample_index),
+        // and every select that feeds these reads them.
+        batch_id: r['batch_id'] as string,
+        sample_index: Number(r['sample_index']),
+        label: opt(r['label']),
+        judge_verdict: opt(r['judge_verdict']),
+        judge_reason: opt(r['judge_reason']),
+        judge_cost_usd: num(r['judge_cost_usd']),
+        workflow_run_id: opt(r['workflow_run_id']),
+        runner_id: opt(r['runner_id']),
     };
 }
 
@@ -178,7 +188,7 @@ async function observeWorkflowRun(workflowRunId: string): Promise<WorkflowRunObs
     return {
         status: run.status as string,
         sub_task_count: subTasks.length,
-        pr_count: Array.isArray(run.pr_urls) ? run.pr_urls.length : 0,
+        pr_count: run.pr_urls.length,
         gate_verdicts: gates.map((g) => g.verdict as string),
     };
 }
@@ -189,9 +199,8 @@ async function observeWorkflowRun(workflowRunId: string): Promise<WorkflowRunObs
  * A parked run is NOT finished — ATL-173: every fixture parks once at PO
  * Writer's brainstorm by design, and the verdict has to wait for the answer.
  */
-async function judgeWorkflowEval(run: AgentTestRunRow, test: AgentTestRow): Promise<AgentTestRunRow> {
-    if (!run.workflow_run_id) return run;
-    const wf = await observeWorkflowRun(run.workflow_run_id);
+async function judgeWorkflowEval(run: AgentTestRunRow, test: AgentTestRow, workflowRunId: string): Promise<AgentTestRunRow> {
+    const wf = await observeWorkflowRun(workflowRunId);
     if (!wf) return run;
 
     // The delivery's whole cost, not one dispatch's: an eval is judged on the
@@ -200,12 +209,12 @@ async function judgeWorkflowEval(run: AgentTestRunRow, test: AgentTestRow): Prom
         .selectFrom('agent_runs')
         .select(({ fn }) => [fn.sum<string>('total_cost_usd').as('cost')])
         .where('workflow_run_id', 'in', [
-            run.workflow_run_id,
+            workflowRunId,
             ...(
                 await db
                     .selectFrom('workflow_runs')
                     .select('id')
-                    .where('parent_workflow_run_id', '=', run.workflow_run_id)
+                    .where('parent_workflow_run_id', '=', workflowRunId)
                     .execute()
             ).map((c) => c.id),
         ])
@@ -215,11 +224,12 @@ async function judgeWorkflowEval(run: AgentTestRunRow, test: AgentTestRow): Prom
     const timing = await db
         .selectFrom('workflow_runs')
         .select(['started_at', 'finished_at'])
-        .where('id', '=', run.workflow_run_id)
-        .executeTakeFirst();
-    const from = timing?.started_at ? new Date(iso(timing.started_at)).getTime() : null;
-    const to = timing?.finished_at ? new Date(iso(timing.finished_at)).getTime() : null;
-    const duration = from && to ? Math.round((to - from) / 1000) : null;
+        .where('id', '=', workflowRunId)
+        // observeWorkflowRun just read it; started_at is NOT NULL.
+        .executeTakeFirstOrThrow();
+    const from = new Date(iso(timing.started_at)).getTime();
+    const to = timing.finished_at ? new Date(iso(timing.finished_at)).getTime() : null;
+    const duration = to ? Math.round((to - from) / 1000) : null;
 
     const evaluation = evaluateAgentTest(test.expectations, {
         // A workflow eval asserts on the delivery, not on any one dispatch's
@@ -248,7 +258,7 @@ async function judgeWorkflowEval(run: AgentTestRunRow, test: AgentTestRow): Prom
 }
 
 async function judgePendingRun(run: AgentTestRunRow, test: AgentTestRow): Promise<AgentTestRunRow> {
-    if (run.workflow_run_id) return judgeWorkflowEval(run, test);
+    if (run.workflow_run_id) return judgeWorkflowEval(run, test, run.workflow_run_id);
     if (!run.agent_run_id) return run;
     // Status first: a still-running dispatch is the common case on every poll,
     // and the transcript below can be megabytes.
@@ -272,8 +282,8 @@ async function judgePendingRun(run: AgentTestRunRow, test: AgentTestRow): Promis
             'cli',
         ])
         .where('id', '=', run.agent_run_id)
-        .executeTakeFirst();
-    if (!ar) return run;
+        // The row the status read above just found.
+        .executeTakeFirstOrThrow();
 
     const evidence = await collectEvidence(run.id);
     const transcript = extractRunTranscript(ar.output_text, ar.cli as never);
@@ -287,14 +297,13 @@ async function judgePendingRun(run: AgentTestRunRow, test: AgentTestRow): Promis
           } as IRunOutcome)
         : null;
 
-    const requiredChecklist = test.agent_id
-        ? await db
-              .selectFrom('agent_checklists')
-              .select(['id', 'label'])
-              .where('agent_id', '=', test.agent_id)
-              .where('required', '=', true)
-              .execute()
-        : [];
+    // A dispatch-judged test is an agent test: workflow evals returned above.
+    const requiredChecklist = await db
+        .selectFrom('agent_checklists')
+        .select(['id', 'label'])
+        .where('agent_id', '=', test.agent_id!)
+        .where('required', '=', true)
+        .execute();
 
     const startedAt = ar.started_at ? new Date(iso(ar.started_at)).getTime() : null;
     const completedAt = ar.completed_at ? new Date(iso(ar.completed_at)).getTime() : null;
@@ -539,11 +548,11 @@ export async function evaluateAgentTestRun(agentRunId: string): Promise<void> {
         .where('verdict', '=', 'running')
         .executeTakeFirst();
     if (!row) return;
+    // agent_test_runs cascades from its test, so the row is there.
     const test = await db
         .selectFrom('agent_tests')
         .selectAll()
         .where('id', '=', row.agent_test_id)
-        .executeTakeFirst();
-    if (!test) return;
+        .executeTakeFirstOrThrow();
     await judgeOnce(asRun(row as never), asTest(test as never));
 }

@@ -70,6 +70,9 @@ const RUN_COLUMNS = [
     'judge_reason',
     'judge_cost_usd',
     'workflow_run_id',
+    // Without it a read-side judge of a runner-pinned sample ran its script and
+    // judge on this server instead of the runner.
+    'runner_id',
 ] as const;
 
 export interface RunTestOptions {
@@ -365,8 +368,8 @@ export const agentTestsService = {
         ).map((r) => asRun(r as never));
         judgePendingInBackground(rows, new Map(tests.map((t) => [t.id, t])));
         for (const b of toBatches(rows)) {
-            const testId = b.runs[0]?.agent_test_id;
-            if (testId) out.set(testId, b);
+            // A batch is made of its runs, so it always has one.
+            out.set(b.runs[0]!.agent_test_id, b);
         }
         return out;
     },
@@ -421,7 +424,8 @@ export const agentTestsService = {
             .where('agent_test_id', 'in', testIds)
             .where('workflow_run_id', 'is not', null)
             .execute();
-        const runIds = runs.flatMap((r) => (r.workflow_run_id ? [r.workflow_run_id] : []));
+        // The select above filtered out the null ones.
+        const runIds = runs.map((r) => r.workflow_run_id!);
         if (runIds.length === 0) return [];
 
         // Two reads rather than one join: `workflow_run_id` is nullable, and
@@ -440,19 +444,20 @@ export const agentTestsService = {
 
         return runs
             .flatMap((r) => {
-                const wf = r.workflow_run_id ? byWorkflowRun.get(r.workflow_run_id) : undefined;
+                const wf = byWorkflowRun.get(r.workflow_run_id!);
                 if (!wf) return [];
                 return [
                     {
                         run_id: r.id,
                         agent_test_id: r.agent_test_id,
-                        test_name: nameOf.get(r.agent_test_id) ?? r.agent_test_id,
+                        // Both rows are this test's: the run's FK cascades from it.
+                        test_name: nameOf.get(r.agent_test_id)!,
                         workflow_run_id: wf.id,
-                        item_id: wf.item_id ?? null,
-                        parked_node_id: wf.parked_node_id ?? null,
-                        park_reason: wf.park_reason ?? null,
+                        item_id: wf.item_id,
+                        parked_node_id: wf.parked_node_id,
+                        park_reason: wf.park_reason,
                         // `timestamptz` arrives as a Date whatever Kysely says.
-                        started_at: String(wf.started_at ?? ''),
+                        started_at: String(wf.started_at),
                     },
                 ];
             })
