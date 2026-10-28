@@ -6,6 +6,7 @@ import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { Toast } from '../../components/Toast.js';
 import { NotificationsTab } from './NotificationsTab.js';
+import { api } from '../../api/api.js';
 import { makePreferences } from '../../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -1547,5 +1548,151 @@ describe('NotificationsTab — the Owner time zone', () => {
         expect(screen.getByText(`(this device is in ${device})`)).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: `Use ${device}` }));
         await waitFor(() => expect(patched).toEqual({ timezone: device }));
+    });
+});
+
+describe('NotificationsTab — outcomes the user sees', () => {
+    /** Mounts with a PATCH recorder; `prefs` overrides the default settings. */
+    function mountWith(prefs: Record<string, unknown> = {}, patchStatus = 200) {
+        const patches: Array<Record<string, unknown>> = [];
+        server.use(
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings(prefs))),
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
+                patches.push((await request.json()) as Record<string, unknown>);
+                return patchStatus === 200
+                    ? HttpResponse.json(settings(prefs))
+                    : HttpResponse.json({ error: 'nope' }, { status: patchStatus });
+            }),
+            ...defaultHandlers
+        );
+        renderWithProviders(
+            <>
+                <NotificationsTab />
+                <Toast />
+            </>
+        );
+        return patches;
+    }
+
+    it('says the test failed even when the provider gives no reason', async () => {
+        server.use(http.post(`${BASE}/me/preferences/notify-test`, () => HttpResponse.json({ ok: false })));
+        mountWith();
+        await screen.findByDisplayValue('chat-1');
+        fireEvent.click(screen.getByRole('button', { name: /Send Test Message/i }));
+        expect(await screen.findByText('Test failed')).toBeInTheDocument();
+    });
+
+    it('shows a non-Error rejection as text in each failure toast', async () => {
+        const reveal = vi.spyOn(api.preferences, 'revealToken').mockRejectedValueOnce('vault sealed');
+        const send = vi.spyOn(api.preferences, 'notifyTest').mockRejectedValueOnce('offline');
+        try {
+            mountWith();
+            await screen.findByDisplayValue('chat-1');
+            fireEvent.click(screen.getByLabelText('Reveal token'));
+            expect(await screen.findByText('Could not reveal token')).toBeInTheDocument();
+            expect(screen.getByText('vault sealed')).toBeInTheDocument();
+            fireEvent.click(screen.getByRole('button', { name: /Send Test Message/i }));
+            expect(await screen.findByText('offline')).toBeInTheDocument();
+        } finally {
+            reveal.mockRestore();
+            send.mockRestore();
+        }
+    });
+
+    it('shows a non-Error webhook reveal rejection as text', async () => {
+        const reveal = vi.spyOn(api.preferences, 'revealWebhook').mockRejectedValueOnce('vault sealed');
+        try {
+            mountWith({ notify_provider: 'teams', notify_webhook_set: true });
+            fireEvent.click(await screen.findByLabelText('Reveal webhook URL'));
+            expect(await screen.findByText('Could not reveal webhook URL')).toBeInTheDocument();
+            expect(screen.getByText('vault sealed')).toBeInTheDocument();
+        } finally {
+            reveal.mockRestore();
+        }
+    });
+
+    it('hides a revealed token on the second click without waiting 30s', async () => {
+        server.use(
+            http.post(`${BASE}/me/preferences/reveal-token`, () => HttpResponse.json({ value: '42:secret' }))
+        );
+        mountWith();
+        await screen.findByDisplayValue('chat-1');
+        fireEvent.click(screen.getByLabelText('Reveal token'));
+        expect(await screen.findByDisplayValue('42:secret')).toBeInTheDocument();
+        fireEvent.click(screen.getByLabelText('Hide token'));
+        await waitFor(() => expect(screen.queryByDisplayValue('42:secret')).not.toBeInTheDocument());
+    });
+
+    it('hides a revealed webhook URL on the second click, keeping focus in the field', async () => {
+        server.use(
+            http.post(`${BASE}/me/preferences/reveal-webhook`, () =>
+                HttpResponse.json({ value: 'https://hook.example/x' })
+            )
+        );
+        mountWith({ notify_provider: 'teams', notify_webhook_set: true });
+        const eye = await screen.findByLabelText('Reveal webhook URL');
+        // mousedown is cancelled so the field does not blur-save.
+        expect(fireEvent.mouseDown(eye)).toBe(false);
+        fireEvent.click(eye);
+        expect(await screen.findByDisplayValue('https://hook.example/x')).toBeInTheDocument();
+        fireEvent.click(screen.getByLabelText('Hide webhook URL'));
+        await waitFor(() =>
+            expect(screen.queryByDisplayValue('https://hook.example/x')).not.toBeInTheDocument()
+        );
+    });
+
+    it('does not re-save the provider when switching back to the saved one after a failed save', async () => {
+        const patches = mountWith({ notify_provider: 'telegram' }, 500);
+        await screen.findByDisplayValue('chat-1');
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Notification provider' }));
+        fireEvent.click(await screen.findByRole('option', { name: /Microsoft Teams/i }));
+        await waitFor(() => expect(patches).toEqual([{ notify_provider: 'teams' }]));
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Notification provider' }));
+        fireEvent.click(await screen.findByRole('option', { name: /Telegram/i }));
+        expect(await screen.findByLabelText('Telegram chat ID')).toBeInTheDocument();
+        expect(patches).toHaveLength(1);
+    });
+
+    it('clears the stored chat ID when the field is emptied', async () => {
+        const patches = mountWith();
+        const chat = await screen.findByDisplayValue('chat-1');
+        fireEvent.change(chat, { target: { value: '  ' } });
+        fireEvent.blur(chat);
+        await waitFor(() => expect(patches).toEqual([{ notify_chat_id: null }]));
+    });
+
+    it('falls back to UTC when the device reports no time zone', async () => {
+        const spy = vi
+            .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+            .mockReturnValue({ timeZone: '' } as Intl.ResolvedDateTimeFormatOptions);
+        try {
+            const patches = mountWith({ timezone: null });
+            await waitFor(() => expect(patches).toContainEqual({ timezone: 'UTC' }));
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('snaps an invalid quiet-hours edit back to the defaults when none are saved', async () => {
+        const patches = mountWith({ quiet_hours_from: null, quiet_hours_to: null });
+        const to = await screen.findByLabelText('Quiet hours to');
+        fireEvent.change(to, { target: { value: '9am' } });
+        fireEvent.blur(to);
+        expect(await screen.findByText('Quiet hours not saved')).toBeInTheDocument();
+        expect(to).toHaveValue('08:00');
+        expect(screen.getByLabelText('Quiet hours from')).toHaveValue('22:00');
+        expect(patches).toEqual([]);
+    });
+
+    it('saves quiet hours in the device zone when none is saved yet', async () => {
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const patches = mountWith({ timezone: null });
+        const from = await screen.findByLabelText('Quiet hours from');
+        await waitFor(() => expect(from).toHaveValue('22:00'));
+        fireEvent.change(from, { target: { value: '21:30' } });
+        fireEvent.blur(from);
+        await waitFor(() =>
+            expect(patches).toContainEqual({ quiet_hours_from: '21:30', quiet_hours_to: '08:00', timezone: zone })
+        );
     });
 });

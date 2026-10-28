@@ -8,6 +8,7 @@ import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeAgent } from '../test-utils/factories.js';
 import { defaultHandlers, handlers } from '../test-utils/mock-handlers.js';
 import { Agents } from './Agents.js';
+import { api } from '../api/api.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -1532,5 +1533,159 @@ describe('Agents page — list interactions', () => {
         const fab = screen.getAllByRole('button', { name: /^Add Agent$/i }).at(-1)!;
         await userEvent.click(fab);
         expect(await screen.findByRole('heading', { name: /add agent/i })).toBeInTheDocument();
+    });
+});
+
+// ─── Sorting, fleet badges and guards ───────────────────────────────────────
+
+describe('Agents page — sorting, badges and guards', () => {
+    /** Names of the rendered agent cards, top to bottom. */
+    function order(names: string[]): string[] {
+        return names
+            .map((n) => ({ n, el: screen.getByText(n) }))
+            .sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+            .map((x) => x.n);
+    }
+
+    async function chooseSort(label: string) {
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Sort agents' }));
+        fireEvent.click(await screen.findByRole('option', { name: label }));
+    }
+
+    const run = (id: string, agentId: string, at: string) => ({
+        id,
+        agent_id: agentId,
+        issue_type: 'sub_task',
+        issue_id: id,
+        status: 'completed',
+        created_at: at,
+        started_at: at,
+        completed_at: at,
+    });
+
+    it('sorts by role name and by queue depth (ties by name)', async () => {
+        server.use(
+            handlers.listAgents([
+                makeAgent({ id: 'a1', name: 'Zeta', category: 'software-dev' }),
+                makeAgent({ id: 'a2', name: 'Alpha', category: 'marketing' }),
+            ])
+        );
+        renderWithProviders(<Agents />);
+        await screen.findByText('Zeta');
+        // Default: category first, so software-dev's Zeta leads.
+        expect(order(['Zeta', 'Alpha'])).toEqual(['Zeta', 'Alpha']);
+        await chooseSort('Role A → Z');
+        await waitFor(() => expect(order(['Zeta', 'Alpha'])).toEqual(['Alpha', 'Zeta']));
+        await chooseSort('Category, then role');
+        await waitFor(() => expect(order(['Zeta', 'Alpha'])).toEqual(['Zeta', 'Alpha']));
+        // Neither has a queue: the tie falls back to the name.
+        await chooseSort('Queue depth');
+        await waitFor(() => expect(order(['Zeta', 'Alpha'])).toEqual(['Alpha', 'Zeta']));
+    });
+
+    it('sorts by last run, newest first, with never-run agents last', async () => {
+        server.use(
+            handlers.listAgents([
+                makeAgent({ id: 'a1', name: 'Recent' }),
+                makeAgent({ id: 'a2', name: 'Never' }),
+                makeAgent({ id: 'a3', name: 'Older' }),
+            ]),
+            http.get(`${BASE}/run`, () =>
+                HttpResponse.json([
+                    run('r1', 'a1', '2026-06-22T10:00:00Z'),
+                    run('r3', 'a3', '2026-06-01T10:00:00Z'),
+                ])
+            )
+        );
+        renderWithProviders(<Agents />);
+        await screen.findByText('Never');
+        await chooseSort('Last run');
+        await waitFor(() => expect(order(['Recent', 'Never', 'Older'])).toEqual(['Recent', 'Older', 'Never']));
+    });
+
+    it('marks only the agents whose catalog version moved on, with their test verdict and missing CLI', async () => {
+        server.use(
+            handlers.listAgents([
+                makeAgent({ id: 'a1', name: 'Behind', marketplace_source_id: 'm1', marketplace_pulled_version: 1 }),
+                makeAgent({
+                    id: 'a2',
+                    name: 'Current',
+                    cli: 'copilot',
+                    marketplace_source_id: 'm2',
+                    marketplace_pulled_version: 3,
+                }),
+            ]),
+            http.get(`${BASE}/marketplace/agents`, () =>
+                HttpResponse.json([
+                    { id: 'm1', version: 2 },
+                    { id: 'm2', version: 3 },
+                ])
+            ),
+            http.get(`${BASE}/agent-qualification`, () =>
+                HttpResponse.json([{ agent_id: 'a1', verdict: 'failing' }])
+            ),
+            http.get(`${BASE}/cli/availability`, () =>
+                HttpResponse.json([
+                    { cli: 'claude', binary: 'claude', available: true },
+                    { cli: 'copilot', binary: 'copilot', available: false },
+                ])
+            )
+        );
+        renderWithProviders(<Agents />);
+        await screen.findByText('Current');
+        expect(await screen.findAllByText('Upgrade')).toHaveLength(1);
+        expect(await screen.findByText('Failing')).toBeInTheDocument();
+        expect(
+            screen.getByLabelText(/copilot is not installed on this machine.*switch the agent to claude/)
+        ).toBeInTheDocument();
+    });
+
+    it('opens the Add Agent dialog from the empty state', async () => {
+        server.use(handlers.listAgents([]));
+        renderWithProviders(<Agents />);
+        await screen.findByText(/no agents installed/i);
+        const createButtons = screen.getAllByRole('button', { name: /create|add agent/i });
+        fireEvent.click(createButtons.at(-1)!);
+        expect(await screen.findByLabelText(/agent name/i)).toBeInTheDocument();
+    });
+
+    it('says the agent could not be added when the failure carries no message', async () => {
+        const shown: string[] = [];
+        toastSpy = (m) => shown.push(m);
+        server.use(handlers.listAgents([]));
+        const spy = vi.spyOn(api.agents, 'create').mockRejectedValueOnce('nope');
+        try {
+            renderWithProviders(<Agents />);
+            fireEvent.click(await screen.findByRole('button', { name: /^add agent$/i }));
+            fireEvent.change(await screen.findByLabelText(/agent name/i), { target: { value: 'Probe' } });
+            fireEvent.click(screen.getAllByRole('button', { name: /^add agent$/i }).at(-1)!);
+            await waitFor(() => expect(shown).toContain('Could not add the agent.'));
+        } finally {
+            spy.mockRestore();
+            toastSpy = null;
+        }
+    });
+
+    it('keeps the delete dialog open while the delete is in flight', async () => {
+        let release: () => void = () => {};
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        server.use(
+            handlers.listAgents([makeAgent({ id: 'a1', name: 'Coder' })]),
+            http.delete(`${BASE}/agents/a1`, async () => {
+                await gate;
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+        renderWithProviders(<Agents />);
+        await userEvent.click(await screen.findByText('more_vert'));
+        await userEvent.click(await screen.findByRole('menuitem', { name: /Delete/ }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Delete agent' }));
+        expect(await screen.findByRole('button', { name: 'Deleting…' })).toBeDisabled();
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+        expect(screen.getByText('Delete Coder?')).toBeInTheDocument();
+        release();
+        await waitFor(() => expect(screen.queryByText('Delete Coder?')).not.toBeInTheDocument());
     });
 });

@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { SharedSecretsTab } from './SharedSecretsTab.js';
+import { Toast } from '../../components/Toast.js';
+import { api } from '../../api/api.js';
 
 const apiBase = 'http://localhost:3000/api';
 
@@ -456,5 +458,185 @@ describe('SharedSecretsTab', () => {
         await waitFor(() =>
             expect(screen.queryByDisplayValue('secret-value')).not.toBeInTheDocument()
         );
+    });
+});
+
+describe('SharedSecretsTab — reveal and save outcomes', () => {
+    function mountWithToast(vars: Array<{ key: string; value: string }>) {
+        mountInitial(vars);
+        renderWithProviders(
+            <>
+                <SharedSecretsTab />
+                <Toast />
+            </>
+        );
+    }
+    const newValueInput = () => screen.getAllByPlaceholderText('value').at(-1) as HTMLElement;
+    const newKeyInput = () => screen.getAllByPlaceholderText('UPPER_SNAKE_CASE').at(-1) as HTMLElement;
+
+    it('reveals and hides one secret without touching the others', async () => {
+        server.use(
+            http.get(`${apiBase}/environment-secrets/A/value`, () => HttpResponse.json({ key: 'A', value: 'aaa' }))
+        );
+        mountWithToast([
+            { key: 'A', value: '' },
+            { key: 'B', value: '' },
+        ]);
+        await screen.findByDisplayValue('B');
+        const [revealA] = screen.getAllByRole('button', { name: 'Reveal stored value' });
+        await userEvent.click(revealA!);
+        expect(await screen.findByDisplayValue('aaa')).toBeInTheDocument();
+        // B is still masked and still offers its own reveal.
+        expect(screen.getAllByRole('button', { name: 'Reveal stored value' })).toHaveLength(1);
+        await userEvent.click(screen.getByRole('button', { name: 'Hide value' }));
+        await waitFor(() => expect(screen.queryByDisplayValue('aaa')).not.toBeInTheDocument());
+        expect(screen.getAllByRole('button', { name: 'Reveal stored value' })).toHaveLength(2);
+    });
+
+    it('says why a reveal failed', async () => {
+        server.use(
+            http.get(`${apiBase}/environment-secrets/A/value`, () =>
+                HttpResponse.json({ error: 'vault sealed' }, { status: 500 })
+            )
+        );
+        mountWithToast([{ key: 'A', value: '' }]);
+        await userEvent.click(await screen.findByRole('button', { name: 'Reveal stored value' }));
+        expect(await screen.findByText('Could not reveal secret')).toBeInTheDocument();
+        expect(screen.getByText('vault sealed')).toBeInTheDocument();
+    });
+
+    it('shows a non-Error reveal rejection as text', async () => {
+        const spy = vi.spyOn(api.environmentSecrets, 'reveal').mockRejectedValueOnce('offline');
+        try {
+            mountWithToast([{ key: 'A', value: '' }]);
+            await userEvent.click(await screen.findByRole('button', { name: 'Reveal stored value' }));
+            expect(await screen.findByText('offline')).toBeInTheDocument();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('hides and shows a value typed into a new row', async () => {
+        mountWithToast([]);
+        await userEvent.click(await screen.findByRole('button', { name: /add secret/i }));
+        await userEvent.type(newValueInput(), 'v');
+        expect(newValueInput()).toHaveAttribute('type', 'text');
+        await userEvent.click(screen.getByRole('button', { name: 'Hide value' }));
+        expect(newValueInput()).toHaveAttribute('type', 'password');
+        await userEvent.click(screen.getByRole('button', { name: 'Show value' }));
+        expect(newValueInput()).toHaveAttribute('type', 'text');
+    });
+
+    it('blocks a value that has no key', async () => {
+        mountWithToast([]);
+        await userEvent.click(await screen.findByRole('button', { name: /add secret/i }));
+        await userEvent.type(newValueInput(), 'orphan');
+        expect(await screen.findByText(/A value needs a key/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+    });
+
+    it('keeps an already-revealed secret by its revealed value, without fetching it again', async () => {
+        let reveals = 0;
+        let put: unknown = null;
+        server.use(
+            http.get(`${apiBase}/environment-secrets/A/value`, () => {
+                reveals += 1;
+                return HttpResponse.json({ key: 'A', value: 'aaa' });
+            }),
+            http.put(`${apiBase}/environment-secrets`, async ({ request }) => {
+                put = await request.json();
+                return HttpResponse.json({ vars: [] });
+            })
+        );
+        mountWithToast([{ key: 'A', value: '' }]);
+        await userEvent.click(await screen.findByRole('button', { name: 'Reveal stored value' }));
+        await screen.findByDisplayValue('aaa');
+        await userEvent.click(screen.getByRole('button', { name: /add secret/i }));
+        await userEvent.type(newKeyInput(), 'B');
+        await userEvent.type(newValueInput(), 'bbb');
+        await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+        expect(await screen.findByText('Shared secrets saved')).toBeInTheDocument();
+        expect(reveals).toBe(1);
+        expect(put).toEqual({
+            vars: [
+                { key: 'A', value: 'aaa' },
+                { key: 'B', value: 'bbb' },
+            ],
+        });
+    });
+
+    it('preserves a secret added earlier this session on the next save', async () => {
+        const puts: unknown[] = [];
+        server.use(
+            http.get(`${apiBase}/environment-secrets/NEW/value`, () =>
+                HttpResponse.json({ key: 'NEW', value: 'first' })
+            ),
+            http.put(`${apiBase}/environment-secrets`, async ({ request }) => {
+                puts.push(await request.json());
+                return HttpResponse.json({ vars: [] });
+            })
+        );
+        mountWithToast([]);
+        const save = await screen.findByRole('button', { name: /^save$/i });
+        await userEvent.click(screen.getByRole('button', { name: /add secret/i }));
+        await userEvent.type(newKeyInput(), 'NEW');
+        await userEvent.type(newValueInput(), 'first');
+        await userEvent.click(save);
+        await waitFor(() => expect(puts).toHaveLength(1));
+        // A second row: NEW has no server key it was loaded with, so its
+        // stored value is looked up by its own key.
+        await userEvent.click(screen.getByRole('button', { name: /add secret/i }));
+        await userEvent.type(newKeyInput(), 'SECOND');
+        await userEvent.type(newValueInput(), 'two');
+        await userEvent.click(save);
+        await waitFor(() => expect(puts).toHaveLength(2));
+        expect(puts[1]).toEqual({
+            vars: [
+                { key: 'NEW', value: 'first' },
+                { key: 'SECOND', value: 'two' },
+            ],
+        });
+    });
+
+    it('does not save when an existing value cannot be read back', async () => {
+        let putCalled = false;
+        server.use(
+            http.get(`${apiBase}/environment-secrets/A/value`, () =>
+                HttpResponse.json({ error: 'vault sealed' }, { status: 500 })
+            ),
+            http.put(`${apiBase}/environment-secrets`, () => {
+                putCalled = true;
+                return HttpResponse.json({ vars: [] });
+            })
+        );
+        mountWithToast([{ key: 'A', value: '' }]);
+        await screen.findByDisplayValue('A');
+        await userEvent.click(screen.getByRole('button', { name: /add secret/i }));
+        await userEvent.type(newKeyInput(), 'B');
+        await userEvent.type(newValueInput(), 'bbb');
+        await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+        expect(await screen.findByText(/Failed to read existing values.*vault sealed/)).toBeInTheDocument();
+        expect(putCalled).toBe(false);
+    });
+
+    it('shows non-Error failures as text when composing and when saving', async () => {
+        const revealSpy = vi.spyOn(api.environmentSecrets, 'reveal').mockRejectedValueOnce('locked');
+        const saveSpy = vi.spyOn(api.environmentSecrets, 'save').mockRejectedValueOnce('disk full');
+        try {
+            mountWithToast([{ key: 'A', value: '' }]);
+            await screen.findByDisplayValue('A');
+            await userEvent.click(screen.getByRole('button', { name: /add secret/i }));
+            await userEvent.type(newKeyInput(), 'B');
+            await userEvent.type(newValueInput(), 'bbb');
+            await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+            expect(await screen.findByText(/Failed to read existing values.*locked/)).toBeInTheDocument();
+            // Replace A instead, so nothing needs reading back: the save itself fails.
+            await userEvent.type(screen.getByPlaceholderText(/click Reveal/i), 'new-a');
+            await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+            expect(await screen.findByText('disk full')).toBeInTheDocument();
+        } finally {
+            revealSpy.mockRestore();
+            saveSpy.mockRestore();
+        }
     });
 });

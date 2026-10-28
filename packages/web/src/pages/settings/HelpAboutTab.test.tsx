@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -6,6 +6,8 @@ import type { IEnvVar } from '@atlas/shared';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { HelpAboutTab } from './HelpAboutTab.js';
+import { Toast } from '../../components/Toast.js';
+import { api } from '../../api/api.js';
 
 const apiBase = 'http://localhost:3000/api';
 const DEFAULT_URL = 'https://github.com/sspartorg/atlas/issues';
@@ -89,5 +91,48 @@ describe('HelpAboutTab', () => {
         await userEvent.click(restore);
         await waitFor(() => expect(captured).not.toBeNull());
         expect(captured!.updates).toEqual([{ key: 'ATLAS_FEEDBACK_URL', value: DEFAULT_URL }]);
+    });
+});
+
+describe('HelpAboutTab — missing variable and failed restore', () => {
+    function mount() {
+        renderWithProviders(
+            <>
+                <HelpAboutTab />
+                <Toast />
+            </>
+        );
+    }
+
+    it('falls back to the recommended URL when the variable is absent from .env', async () => {
+        mountEnv([]);
+        mount();
+        const btn = await screen.findByRole('link', { name: /Open GitHub Issues/i });
+        expect(btn).toHaveAttribute('href', DEFAULT_URL);
+    });
+
+    it('says why restoring the URL failed', async () => {
+        mountEnv([feedbackVar('')]);
+        server.use(
+            http.patch(`${apiBase}/settings/env`, () =>
+                HttpResponse.json({ error: '.env is read-only' }, { status: 500 })
+            )
+        );
+        mount();
+        await userEvent.click(await screen.findByRole('button', { name: /Restore recommended URL/i }));
+        expect(await screen.findByText('Could not update .env')).toBeInTheDocument();
+        expect(screen.getByText('.env is read-only')).toBeInTheDocument();
+    });
+
+    it('shows a non-Error restore rejection as text', async () => {
+        mountEnv([feedbackVar('')]);
+        const spy = vi.spyOn(api.settings, 'updateEnv').mockRejectedValueOnce('locked');
+        try {
+            mount();
+            await userEvent.click(await screen.findByRole('button', { name: /Restore recommended URL/i }));
+            expect(await screen.findByText('locked')).toBeInTheDocument();
+        } finally {
+            spy.mockRestore();
+        }
     });
 });

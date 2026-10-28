@@ -97,4 +97,21 @@ describe('runBulkInstall', () => {
             },
         ]);
     });
+    it('reports a rejection that is not an Error, including a bare null', async () => {
+        const install = async (id: string) => {
+            if (id === 'a') throw 'socket hang up';
+            if (id === 'b') throw null;
+            if (id === 'd') throw new Error('');
+            throw { message: 'conflict', status: 409 };
+        };
+
+        const result = await runBulkInstall(['a', 'b', 'c', 'd'], install);
+
+        expect(result.failed).toEqual([
+            { id: 'a', status: null, reason: 'socket hang up' },
+            { id: 'b', status: null, reason: 'null' },
+            { id: 'c', status: 409, reason: 'conflict' },
+            { id: 'd', status: null, reason: '' },
+        ]);
+    });
 });

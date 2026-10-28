@@ -49,10 +49,12 @@ export function EnvironmentTab() {
     }
 
     async function handleSave() {
+        /* v8 ignore next -- unreachable: Save renders only after the `!data` early return above; the guard narrows `data` inside this closure */
         if (!data) return;
         const updates = data.vars
             .filter((v) => (draft[v.key] ?? '') !== v.value)
             .map((v) => ({ key: v.key, value: draft[v.key] ?? '' }));
+        /* v8 ignore next -- unreachable: Save is disabled unless `dirty`, which is the same predicate as this filter */
         if (updates.length === 0) return;
         try {
             await updateEnv.mutateAsync(updates);

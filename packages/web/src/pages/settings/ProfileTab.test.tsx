@@ -345,3 +345,47 @@ describe('ProfileTab', () => {
         await waitFor(() => expect(patchedAccent).not.toBeNull());
     });
 });
+
+describe('ProfileTab — unchanged names, no session and the reset dialog', () => {
+    it('does not save a name that did not change', async () => {
+        const bodies: Array<Record<string, unknown>> = [];
+        server.use(meHandler(), prefsPatch((b) => bodies.push(b)), ...settingsHandlers());
+        renderWithProviders(<ProfileTab />);
+        const name = await screen.findByDisplayValue('Owner');
+        fireEvent.change(name, { target: { value: ' Owner ' } });
+        fireEvent.blur(name);
+        await new Promise((r) => setTimeout(r, 50));
+        expect(bodies).toEqual([]);
+    });
+
+    it('reverts to an empty name when there is no signed-in user to fall back to', async () => {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json({ error: 'no session' }, { status: 500 })),
+            http.patch(`${BASE}/me/preferences`, () => HttpResponse.json({ error: 'nope' }, { status: 400 })),
+            ...settingsHandlers()
+        );
+        renderWithProviders(
+            <>
+                <ProfileTab />
+                <Toast />
+            </>
+        );
+        const name = await screen.findByRole('textbox', { name: /display name/i });
+        fireEvent.change(name, { target: { value: '  ' } });
+        fireEvent.blur(name);
+        expect(name).toHaveValue('');
+        fireEvent.change(name, { target: { value: 'Zed' } });
+        fireEvent.blur(name);
+        expect(await screen.findByText('Could not save')).toBeInTheDocument();
+        await waitFor(() => expect(name).toHaveValue(''));
+    });
+
+    it('opens the reset dialog and closes it on Cancel', async () => {
+        server.use(meHandler(), ...settingsHandlers());
+        renderWithProviders(<ProfileTab />);
+        fireEvent.click(await screen.findByRole('button', { name: /Reset Workspace/i }));
+        const cancel = await screen.findByRole('button', { name: 'Cancel' });
+        fireEvent.click(cancel);
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+});

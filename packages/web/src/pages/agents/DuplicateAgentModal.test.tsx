@@ -7,6 +7,7 @@ import { makeAgent } from '../../test-utils/factories.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { server } from '../../test-setup.js';
 import { DuplicateAgentModal } from './DuplicateAgentModal.js';
+import { api } from '../../api/api.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -271,4 +272,40 @@ describe('DuplicateAgentModal', () => {
             timeout: 5000,
         });
     }, 15000);
+});
+
+describe('DuplicateAgentModal — fallback message and reopen', () => {
+    beforeEach(() => {
+        server.use(...defaultHandlers);
+    });
+
+    it('says the duplicate failed in its own words when the rejection is not an Error', async () => {
+        const spy = vi.spyOn(api.agents, 'create').mockRejectedValueOnce({ status: 500 });
+        try {
+            renderWithProviders(
+                <DuplicateAgentModal open agent={makeAgent()} existingIds={[]} onClose={vi.fn()} />
+            );
+            await userEvent.click(screen.getByRole('button', { name: /duplicate agent/i }));
+            expect(await screen.findByText('Could not duplicate agent')).toBeInTheDocument();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('starts over at the confirm step when reopened after a success', async () => {
+        server.use(
+            http.post(`${BASE}/agents`, () =>
+                HttpResponse.json(makeAgent({ id: 'agent-coder-copy', name: 'Coder (copy)' }))
+            )
+        );
+        const agent = makeAgent();
+        const { rerender } = renderWithProviders(
+            <DuplicateAgentModal open agent={agent} existingIds={[]} onClose={vi.fn()} />
+        );
+        await userEvent.click(screen.getByRole('button', { name: /duplicate agent/i }));
+        expect(await screen.findByText('Agent duplicated')).toBeInTheDocument();
+        rerender(<DuplicateAgentModal open={false} agent={agent} existingIds={[]} onClose={vi.fn()} />);
+        rerender(<DuplicateAgentModal open agent={agent} existingIds={[]} onClose={vi.fn()} />);
+        expect(await screen.findByText('Duplicate agent?')).toBeInTheDocument();
+    });
 });

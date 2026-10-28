@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -6,6 +6,8 @@ import type { IEnvVar } from '@atlas/shared';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { EnvironmentTab } from './EnvironmentTab.js';
+import { Toast } from '../../components/Toast.js';
+import { api } from '../../api/api.js';
 
 const apiBase = 'http://localhost:3000/api';
 
@@ -281,5 +283,27 @@ describe('EnvironmentTab', () => {
             { timeout: 3000 }
         );
         resolvePatch();
+    });
+});
+
+describe('EnvironmentTab — non-Error failures', () => {
+    it('shows a non-Error save rejection as text', async () => {
+        mountEnv([FOO_VAR]);
+        const spy = vi.spyOn(api.settings, 'updateEnv').mockRejectedValueOnce('disk full');
+        try {
+            renderWithProviders(
+                <>
+                    <EnvironmentTab />
+                    <Toast />
+                </>
+            );
+            const input = await screen.findByDisplayValue('foo-val');
+            await userEvent.type(input, 'X');
+            await userEvent.click(screen.getByRole('button', { name: /save changes/i }));
+            expect(await screen.findByText('Could not save .env')).toBeInTheDocument();
+            expect(screen.getByText('disk full')).toBeInTheDocument();
+        } finally {
+            spy.mockRestore();
+        }
     });
 });

@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { AcceptUpgradeModal } from './AcceptUpgradeModal.js';
+import { api } from '../../api/api.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -241,5 +242,57 @@ describe('AcceptUpgradeModal', () => {
             expect(screen.getByText('Apply Prompt')).toBeInTheDocument();
         });
         expect(screen.getByText('Apply Settings')).toBeInTheDocument();
+    });
+});
+
+describe('AcceptUpgradeModal — fallbacks and backing out', () => {
+    const DIFF_URL = `${BASE}/marketplace/agents/agent-coder/diff/agent-coder`;
+    function mount(onAccepted = vi.fn(), onDismissed = vi.fn()) {
+        renderWithProviders(
+            <AcceptUpgradeModal
+                open
+                onClose={() => {}}
+                agentId="agent-coder"
+                marketplaceId="agent-coder"
+                onAccepted={onAccepted}
+                onDismissed={onDismissed}
+            />
+        );
+    }
+
+    it('says the diff failed to load when the rejection is not an Error', async () => {
+        const spy = vi.spyOn(api.marketplace, 'diff').mockRejectedValueOnce('offline');
+        try {
+            mount();
+            expect(await screen.findByText('Failed to load diff')).toBeInTheDocument();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('shows "?" for a local copy with no recorded version', async () => {
+        server.use(http.get(DIFF_URL, () => HttpResponse.json({ ...diff, local_pulled_version: null })));
+        mount();
+        expect(await screen.findByText(/your version v\s*\?/)).toBeInTheDocument();
+    });
+
+    it('backs out of both confirmations without changing anything', async () => {
+        const onAccepted = vi.fn();
+        const onDismissed = vi.fn();
+        server.use(http.get(DIFF_URL, () => HttpResponse.json(diff)));
+        mount(onAccepted, onDismissed);
+
+        fireEvent.click(await screen.findByRole('button', { name: /Accept selected/i }));
+        expect(await screen.findByRole('button', { name: /Apply selected/i })).toBeInTheDocument();
+        fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' }).at(-1)!);
+        await waitFor(() => expect(screen.queryByRole('button', { name: /Apply selected/i })).not.toBeInTheDocument());
+
+        fireEvent.click(screen.getByRole('button', { name: /Dismiss upgrade/i }));
+        expect(await screen.findByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
+        fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' }).at(-1)!);
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument());
+
+        expect(onAccepted).not.toHaveBeenCalled();
+        expect(onDismissed).not.toHaveBeenCalled();
     });
 });

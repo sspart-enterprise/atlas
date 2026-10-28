@@ -112,8 +112,11 @@ export function NotificationsTab() {
     }, [savedChatId]);
 
     function commitProvider(next: ExternalNotificationProvider) {
-        if (next === savedProvider) return;
+        // Follow the pick even when it needs no write: after a failed save the
+        // select shows the unsaved provider, and choosing the saved one again
+        // has to bring its fields back.
         setProvider(next);
+        if (next === savedProvider) return;
         update.mutate(
             { notify_provider: next },
             { onSuccess: () => toast.show({ message: `Provider set to ${providerLabel(next)}` }) }

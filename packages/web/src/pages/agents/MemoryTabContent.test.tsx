@@ -416,3 +416,49 @@ describe('MemoryTabContent', () => {
         expect(screen.getByText('+20')).toBeInTheDocument();
     });
 });
+
+describe('MemoryTabContent — save confirmation and regenerate in flight', () => {
+    beforeEach(() => {
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/agents/agent-coder/memory/history`, () => HttpResponse.json([]))
+        );
+    });
+
+    it('confirms the saved version after an edit', async () => {
+        server.use(
+            http.put(`${BASE}/agents/agent-coder/memory`, () =>
+                HttpResponse.json(makeMemory({ version: 4, source: 'manual-edit' }))
+            )
+        );
+        renderWithProviders(
+            <>
+                <MemoryTabContent agent={makeAgent()} memory={makeMemory({ body_md: 'Old content.' })} />
+                <Toast />
+            </>
+        );
+        await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
+        const textarea = document.querySelector('textarea') as HTMLTextAreaElement;
+        fireEvent.change(textarea, { target: { value: 'New content.' } });
+        await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
+        expect(await screen.findByText('Saved as v4')).toBeInTheDocument();
+    });
+
+    it('says it is regenerating while the request is in flight', async () => {
+        let release: () => void = () => {};
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        server.use(
+            http.post(`${BASE}/agents/agent-coder/memory/regenerate`, async () => {
+                await gate;
+                return HttpResponse.json(makeMemory({ version: 4 }));
+            })
+        );
+        renderWithProviders(<MemoryTabContent agent={makeAgent()} memory={makeMemory()} />);
+        fireEvent.click(await screen.findByRole('button', { name: /Regenerate from runs/i }));
+        expect(await screen.findByRole('button', { name: /Regenerating…/ })).toBeDisabled();
+        release();
+        expect(await screen.findByRole('button', { name: /Regenerate from runs/i })).toBeEnabled();
+    });
+});
