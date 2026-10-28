@@ -212,6 +212,8 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         if (stopped) return;
         const socket = new WebSocket(wsUrl, { headers: { Authorization: `Bearer ${opts.token}` } } as unknown as string[]);
         ws = socket;
+        // Node's WebSocket defaults to 'blob', which Buffer.from cannot read: a binary frame threw out of onmessage.
+        socket.binaryType = 'arraybuffer';
         socket.onopen = () => {
             send({
                 type: 'hello',

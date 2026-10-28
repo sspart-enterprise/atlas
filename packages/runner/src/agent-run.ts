@@ -252,7 +252,8 @@ export async function runAgent(ctx: IAgentRunContext, payload: IAgentRunPayload)
     const scratch = mkdtempSync(join(tmpdir(), `atlas-run-${payload.run_id.slice(0, 8)}-`));
     const layout = payload.checkout ? checkoutLayout(ctx.workspace, payload.checkout) : null;
     const cwd = layout?.cwd ?? payload.cwd ?? join(scratch, 'work');
-    if (!payload.cwd) mkdirSync(cwd, { recursive: true });
+    // Only the throwaway folder is created: a missing checkout must fail below, not run in an empty folder.
+    if (!layout && !payload.cwd) mkdirSync(cwd, { recursive: true });
     const homeFiles: string[] = [];
     try {
         if ((layout || payload.cwd) && !existsSync(cwd)) throw new Error(`The run's checkout is not on this runner (${cwd})`);

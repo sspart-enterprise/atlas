@@ -1,0 +1,269 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { IRunnerCheckoutRef, ITerminalJobPayload, RunnerToServer } from '@atlas/shared';
+import { prepareCheckout } from './git.js';
+import { createScreenState } from './screen-state.js';
+import { createTerminalHost, readTranscript, type ITerminalHost } from './terminal.js';
+
+// Real PTYs (node-pty) running a stand-in CLI: a node script that prints its
+// argv, echoes what is typed and exits 7 on "q".
+
+const root = mkdtempSync(join(tmpdir(), 'atlas-runner-term-'));
+const bin = join(root, 'bin');
+const home = join(root, 'home');
+const origin = join(root, 'origin');
+const workspace = join(root, 'ws');
+const saved = { ...process.env };
+const isWin = process.platform === 'win32';
+const ok = isWin ? 'exit 0' : 'true';
+const fail = isWin ? 'Write-Output "boom"; exit 3' : 'echo boom; exit 3';
+
+beforeAll(() => {
+    mkdirSync(bin, { recursive: true });
+    mkdirSync(home, { recursive: true });
+    writeFileSync(
+        join(bin, 'fake-cli.mjs'),
+        [
+            "process.stdout.write('READY ' + process.argv.slice(2).join(' ') + ' base=' + (process.env.ANTHROPIC_BASE_URL ?? '-') + ' tok=' + (process.env.ATLAS_RUN_TOKEN ?? '-') + '\\r\\n');",
+            'process.stdin.setRawMode?.(true);',
+            "process.stdin.on('data', (d) => { const s = d.toString(); process.stdout.write('GOT:' + JSON.stringify(s) + '\\r\\n'); if (s.includes('q')) process.exit(7); });",
+        ].join('\n'),
+    );
+    for (const name of ['fake-claude', 'fake-copilot']) {
+        if (isWin) writeFileSync(join(bin, `${name}.cmd`), '@node "%~dp0fake-cli.mjs" %*\r\n');
+        else {
+            writeFileSync(join(bin, name), `#!/bin/sh\nexec node "${join(bin, 'fake-cli.mjs')}" "$@"\n`, { mode: 0o755 });
+        }
+    }
+    process.env['ATLAS_CLAUDE_BINARY'] = join(bin, isWin ? 'fake-claude.cmd' : 'fake-claude');
+    process.env['ATLAS_COPILOT_BINARY'] = 'fake-copilot';
+    process.env['PATH'] = `${bin}${delimiter}${process.env['PATH'] ?? ''}`;
+    process.env['USERPROFILE'] = home;
+    process.env['HOME'] = home;
+
+    mkdirSync(origin, { recursive: true });
+    const g = (...args: string[]) => execFileSync('git', ['-C', origin, ...args]);
+    g('init', '-q', '-b', 'main');
+    writeFileSync(join(origin, 'README.md'), '# sample\n');
+    g('add', '-A');
+    g('-c', 'user.name=T', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'init');
+});
+
+afterAll(() => {
+    process.env = saved;
+    // A killed PTY's cmd.exe can hold its cwd for a moment after it exits.
+    try {
+        rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    } catch {
+        /* the OS temp cleaner gets it */
+    }
+}, 30_000);
+
+async function until<T>(fn: () => T | undefined | null | false, timeoutMs = 15_000): Promise<T> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+        const v = fn();
+        if (v) return v;
+        if (Date.now() > deadline) throw new Error('timed out waiting');
+        await new Promise((r) => setTimeout(r, 20));
+    }
+}
+
+function host() {
+    const sent: RunnerToServer[] = [];
+    const allowed: string[] = [];
+    const revoked: string[] = [];
+    const h: ITerminalHost = createTerminalHost({
+        workspace,
+        proxyUrl: 'http://127.0.0.1:1',
+        allowToken: (t) => allowed.push(t),
+        revokeToken: (t) => revoked.push(t),
+        send: (m) => sent.push(m),
+    });
+    /** Everything a viewer was sent, decoded. */
+    const seen = (viewer: string) =>
+        sent
+            .filter((m): m is Extract<RunnerToServer, { type: 'pty.data' }> => m.type === 'pty.data' && m.viewers.includes(viewer))
+            .map((m) => (m.text ? m.data : Buffer.from(m.data, 'base64').toString('utf8')))
+            .join('');
+    const status = (id: string, s: string) => sent.find((m) => m.type === 'session.status' && m.session_id === id && m.status === s);
+    return { h, sent, allowed, revoked, seen, status };
+}
+
+type StartPayload = Extract<ITerminalJobPayload, { action: 'start' | 'resume' }>;
+const start = (over: Partial<StartPayload>): StartPayload => ({
+    action: 'start',
+    session_id: 'sess-0000',
+    cli: 'claude',
+    model: 'sonnet',
+    cli_session_id: 'cli-0',
+    checkout: null,
+    folder: root,
+    bundle: {},
+    setup: [],
+    redact: [],
+    initial_prompt: null,
+    session_token: 'ats_0',
+    idle_ms: 60_000,
+    ...over,
+});
+
+describe('terminal host', () => {
+    it('runs a CLI in a PTY: attach snapshot, auto-prompt, queued input, idle, exit and transcript', async () => {
+        const { h, allowed, revoked, seen, status, sent } = host();
+        const id = 'sess-1-abcdef';
+        const result = await h.run(start({ session_id: id, cli_session_id: 'cli-1', initial_prompt: 'hello there', session_token: 'ats_1', idle_ms: 50 }));
+        expect(result).toEqual({ cwd: root });
+        expect(allowed).toEqual(['ats_1']);
+        expect(h.live()).toEqual([id]);
+        await expect(h.run(start({ session_id: id }))).rejects.toThrow(/already running/);
+
+        h.attach(id, 'v1');
+        expect(seen('v1')).toContain('"cmd":"ptyInfo"');
+        // A viewer that leaves before its snapshot gets nothing more.
+        h.attach(id, 'gone');
+        h.detach(id, 'gone');
+        h.input(id, 'early');
+        h.input(id, '{"cmd":"resize","cols":10,"rows":5}');
+        await until(() => seen('v1').includes('READY --session-id cli-1 --mcp-config'));
+        expect(seen('v1')).toContain('tok=ats_1');
+        // A viewer arriving now gets the screen so far as its snapshot.
+        h.attach(id, 'v2');
+        await until(() => seen('v2').includes('READY --session-id cli-1'));
+        h.detach(id, 'v2');
+        // The prompt goes in after the welcome screen, Enter separately, then what was typed meanwhile.
+        // Under load the CLI may read several writes as one chunk, so only their order is checked.
+        await until(() => seen('v1').includes('early"'));
+        const out = seen('v1');
+        expect(out.indexOf('hello there')).toBeLessThan(out.indexOf('\\r'));
+        expect(out.indexOf('\\r')).toBeLessThan(out.indexOf('early"'));
+        expect(out).not.toContain('resize');
+        expect(seen('gone')).not.toContain('READY');
+
+        h.input(id, '{typed');
+        await until(() => seen('v1').includes('GOT:"{typed"'));
+        await until(() => status(id, 'idle'), 12_000);
+        h.input(id, 'x');
+
+        const transcriptDir = join(home, '.claude', 'projects', root.replace(/[^a-zA-Z0-9-]/g, '-'));
+        mkdirSync(transcriptDir, { recursive: true });
+        writeFileSync(join(transcriptDir, 'cli-1.jsonl'), '{"type":"user"}\n');
+
+        h.detach(id, 'v1');
+        h.input(id, 'q');
+        await until(() => status(id, 'exited'));
+        expect(sent.find((m) => m.type === 'session.status' && m.status === 'exited')).toMatchObject({ exit_code: 7 });
+        expect(revoked).toEqual(['ats_1']);
+        expect(h.live()).toEqual([]);
+        // Gone already: kill just reads the transcript.
+        expect(await h.run({ action: 'kill', session_id: id, cli: 'claude', cli_session_id: 'cli-1', cwd: root })).toEqual({ transcript: '{"type":"user"}\n' });
+        h.input(id, 'ignored');
+        h.attach(id, 'late');
+        expect(status(id, 'not_live')).toMatchObject({ viewer: 'late' });
+    });
+
+    it('resumes Copilot through cmd.exe, runs Ollama against its base URL, and pause / killAll end PTYs', async () => {
+        const { h, seen, status } = host();
+        await h.run(start({ action: 'resume', session_id: 'cop-1', cli: 'copilot', model: 'gpt-5', cli_session_id: 'cli-2', initial_prompt: 'ignored on resume' }));
+        h.attach('cop-1', 'v');
+        await until(() => seen('v').includes('READY --resume cli-2 --model gpt-5 --allow-all-tools'));
+        h.dropViewers();
+        h.input('cop-1', 'after-drop');
+        await new Promise((r) => setTimeout(r, 300));
+        expect(seen('v')).not.toContain('after-drop');
+        expect(await h.run({ action: 'pause', session_id: 'cop-1' })).toEqual({});
+        expect(status('cop-1', 'exited')).toBeTruthy();
+
+        await h.run(start({ session_id: 'oll-1', cli: 'ollama', model: 'qwen' }));
+        process.env['ATLAS_OLLAMA_BASE_URL'] = 'http://ollama.local:1';
+        await h.run(start({ session_id: 'oll-2', cli: 'ollama', model: 'qwen' }));
+        delete process.env['ATLAS_OLLAMA_BASE_URL'];
+        h.attach('oll-1', 'a');
+        h.attach('oll-2', 'b');
+        await until(() => seen('a').includes('base=http://localhost:11434') && seen('b').includes('base=http://ollama.local:1'));
+        h.killAll();
+        await until(() => status('oll-1', 'exited') && status('oll-2', 'exited'));
+        h.killAll();
+    });
+
+    it('refuses bad folders, a missing CLI and a missing checkout', async () => {
+        const { h, revoked } = host();
+        await expect(h.run(start({ folder: 'relative/dir' }))).rejects.toThrow('folder_path must be an absolute path');
+        await expect(h.run(start({ folder: join(root, 'missing') }))).rejects.toThrow('folder not found');
+        writeFileSync(join(root, 'a-file'), 'x');
+        await expect(h.run(start({ folder: join(root, 'a-file') }))).rejects.toThrow('folder_path is not a directory');
+        await expect(h.run(start({ folder: null }))).rejects.toThrow('A terminal needs a checkout or a folder');
+        const ref: IRunnerCheckoutRef = { run_id: 'r', repos: [{ id: 'repo-x', name: 'x', url: origin, default_branch: 'main' }], branch: 'never' };
+        await expect(h.run(start({ checkout: ref }))).rejects.toThrow(/checkout is not on this runner/);
+
+        process.env['ATLAS_CLAUDE_BINARY'] = join(bin, isWin ? 'missing.exe' : 'missing');
+        try {
+            await expect(h.run(start({ session_id: 'miss-1', session_token: 'ats_miss' }))).rejects.toThrow(/claude CLI not on PATH|PTY spawn failed/);
+            expect(revoked).toEqual(['ats_miss']);
+        } finally {
+            process.env['ATLAS_CLAUDE_BINARY'] = join(bin, isWin ? 'fake-claude.cmd' : 'fake-claude');
+        }
+    });
+
+    it("starts in a run's checkout: stages the bundle and runs setup on start only", async () => {
+        const { h, status } = host();
+        const repo = { id: 'repo-1', name: 'sample', url: origin, default_branch: 'main' };
+        const ref: IRunnerCheckoutRef = { run_id: 'r', repos: [repo], branch: 'term-co' };
+        const { cwd } = await prepareCheckout(workspace, { ...ref, push_upstream: false, commit_message: null }, () => undefined);
+
+        await expect(h.run(start({ session_id: 'co-0', checkout: ref, setup: [{ repo_id: repo.id, script: fail }] }))).rejects.toThrow(/project setup script failed: boom/);
+
+        const res = await h.run(
+            start({ session_id: 'co-1', checkout: ref, bundle: { '.atlas/current-task.md': '# T\n' }, setup: [{ repo_id: 'other', script: fail }, { repo_id: repo.id, script: ok }] }),
+        );
+        expect(res).toEqual({ cwd });
+        expect(readFileSync(join(cwd, '.atlas', 'current-task.md'), 'utf8')).toBe('# T\n');
+        // Resume skips setup, so a failing script does not matter.
+        await h.run(start({ action: 'resume', session_id: 'co-2', checkout: ref, setup: [{ repo_id: repo.id, script: fail }] }));
+        await h.run({ action: 'kill', session_id: 'co-1', cli: 'claude', cli_session_id: null, cwd: null });
+        await h.run({ action: 'kill', session_id: 'co-2', cli: 'claude', cli_session_id: null, cwd: null });
+        expect(status('co-1', 'exited') && status('co-2', 'exited')).toBeTruthy();
+    });
+});
+
+describe('readTranscript', () => {
+    it('reads Copilot and Claude transcripts, skips huge ones, and tolerates folders that are gone', () => {
+        const copilot = join(home, '.copilot', 'session-state', 'cop-s', 'events.jsonl');
+        mkdirSync(join(copilot, '..'), { recursive: true });
+        writeFileSync(copilot, 'events');
+        expect(readTranscript('copilot', 'cop-s', null)).toBe('events');
+
+        const big = join(home, '.copilot', 'session-state', 'big', 'events.jsonl');
+        mkdirSync(join(big, '..'), { recursive: true });
+        writeFileSync(big, Buffer.alloc(10 * 1024 * 1024 + 1));
+        expect(readTranscript('copilot', 'big', null)).toBeNull();
+
+        // A cwd that no longer exists is resolved through its nearest existing parent.
+        const goneCwd = join(root, 'deleted', 'deeper');
+        const dir = join(home, '.claude', 'projects', goneCwd.replace(/[^a-zA-Z0-9-]/g, '-'));
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, 'c-1.jsonl'), 'claude');
+        expect(readTranscript('claude', 'c-1', goneCwd)).toBe('claude');
+        expect(readTranscript('ollama', 'c-2', isWin ? 'Q:\\nowhere\\at\\all' : '/nowhere/at/all')).toBeNull();
+    });
+});
+
+describe('screen state', () => {
+    it('mirrors output and goes quiet once disposed', async () => {
+        const screen = createScreenState(40, 5);
+        await new Promise<void>((r) => screen.feed('hello', r));
+        await new Promise<void>((r) => screen.whenFlushed(r));
+        expect(screen.snapshot()).toContain('hello');
+        screen.dispose();
+        screen.dispose();
+        let called = false;
+        screen.feed('more', () => (called = true));
+        screen.whenFlushed(() => (called = true));
+        expect(screen.snapshot()).toBe('');
+        await new Promise((r) => setTimeout(r, 50));
+        expect(called).toBe(false);
+    });
+});

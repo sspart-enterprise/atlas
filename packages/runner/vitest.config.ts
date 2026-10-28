@@ -15,6 +15,17 @@ export default defineConfig({
             reporter: ['text', 'json-summary'],
             include: ['src/**/*.ts'],
             exclude: ['src/**/*.test.ts', 'src/cli.ts'],
+            // 2026-10-28 (runner coverage push) — measured on a clean run of
+            // 15 files / 82 tests (Windows 11, real git + node-pty):
+            //   lines 100 / stmts 99.37 / funcs 97.42 / branches 95.69
+            // Thresholds are measured-minus-0.5pp (v8 jitter allowance), floor 95.
+            // cli.ts stays excluded: cli.test.ts drives it as a real process.
+            thresholds: {
+                lines: 99.5,
+                statements: 98.8,
+                functions: 96.9,
+                branches: 95.1,
+            },
         },
     },
 });

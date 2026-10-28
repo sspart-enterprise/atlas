@@ -60,7 +60,14 @@ function runScript(bodySh: string, evidence: Record<string, string>): Promise<IR
             const output = out.trim().slice(0, SCRIPT_OUTPUT_CAP);
             resolve(code === 0 ? { kind: 'passed' } : { kind: 'failed', output: output || `exited ${code}` });
         });
-    }).finally(() => rmSync(dir, { recursive: true, force: true }));
+    }).finally(() => {
+        // A just-killed script can still hold its cwd on Windows (EPERM): cleanup must not turn the verdict into a failure.
+        try {
+            rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+        } catch {
+            /* left for the OS temp cleaner */
+        }
+    });
 }
 
 export async function repoOp(workspace: string, p: IRepoOpPayload, log: (line: string) => void): Promise<IRepoOpResult> {
