@@ -8,7 +8,7 @@ import type * as ReactRouter from 'react-router-dom';
 import type { IWorkflow, UpdateWorkflowInput } from '@atlas/shared';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { makeAgent, makeProject } from '../../test-utils/factories.js';
+import { makeAgent, makeProject, makeUser } from '../../test-utils/factories.js';
 import { makeWorkflow, stubReactFlowDom } from '../../test-utils/workflowFixtures.js';
 import { WorkflowBuilder } from './WorkflowBuilder.js';
 
@@ -636,5 +636,66 @@ describe('Tidy up', () => {
         mount(messyWorkflow());
         await screen.findByRole('button', { name: 'Tidy up' });
         expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+    });
+});
+
+describe('WorkflowBuilder — Evals tab', () => {
+    beforeEach(() => server.resetHandlers());
+
+    it('swaps the canvas for the evals on the Evals tab', async () => {
+        const user = userEvent.setup();
+        const wf = makeWorkflow();
+        mount(wf);
+        server.use(
+            http.get(`${BASE}/workflows/${wf.id}/tests`, () => HttpResponse.json([])),
+            http.get(`${BASE}/workflows/${wf.id}/evals/parked`, () => HttpResponse.json([]))
+        );
+        await screen.findByTestId('workflow-canvas');
+        await user.click(screen.getByRole('tab', { name: 'Evals' }));
+        expect(await screen.findByText(/No fixtures point at this workflow yet/)).toBeInTheDocument();
+        expect(screen.queryByTestId('workflow-canvas')).not.toBeInTheDocument();
+    });
+});
+
+// Spec §5.1: a project's members run its workflows but only its admins edit
+// them; an org workflow (no project) is the org admins' alone.
+describe('WorkflowBuilder — who may edit', () => {
+    beforeEach(() => server.resetHandlers());
+
+    function asMember() {
+        server.use(
+            http.get(`${BASE}/auth/me`, () =>
+                HttpResponse.json(makeUser({ id: 'u-m', org_role: 'member' }))
+            ),
+            http.get(`${BASE}/projects/p1/members`, () =>
+                HttpResponse.json([
+                    { project_id: 'p1', user_id: 'u-m', role: 'member', display_name: 'M', email: 'm@x.io', accent_color: '#000', status: 'active' },
+                ])
+            )
+        );
+    }
+
+    it('shows a project member the graph read-only, with Run but no edit controls', async () => {
+        asMember();
+        mount(makeWorkflow());
+        await screen.findByTestId('workflow-canvas');
+        // Once the role has loaded: Run stays, Save goes.
+        await waitFor(() => {
+            expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
+            expect(screen.getByRole('button', { name: /run now/i })).toBeInTheDocument();
+        });
+        expect(screen.queryByRole('button', { name: /publish/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /tidy up/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /on item ready/i })).not.toBeInTheDocument();
+    });
+
+    it('gives an org workflow nobody below org admin to edit it', async () => {
+        asMember();
+        mount(makeWorkflow({ project_id: null }));
+        await screen.findByTestId('workflow-canvas');
+        await waitFor(() =>
+            expect(screen.queryByRole('button', { name: /run now/i })).not.toBeInTheDocument()
+        );
+        expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
     });
 });

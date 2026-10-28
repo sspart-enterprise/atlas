@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { RunEventViewer, type RunEventViewerProps } from './RunEventViewer.js';
@@ -574,5 +574,142 @@ describe('RunEventViewer — long runs', () => {
         ).join('\n');
         renderViewer(lines, 'agent-stream-json');
         expect(screen.queryAllByText(/^system\/step-/).length).toBeLessThan(300);
+    });
+});
+
+// ------------------------------------------------------------------
+// Preview fallbacks — shapes that carry nothing worth previewing
+// ------------------------------------------------------------------
+
+/** The index row (a button) for event #n, 1-based as the index shows it. */
+function row(n: number): HTMLElement {
+    const rows = screen.getAllByRole('button').filter((b) => b.hasAttribute('data-index'));
+    return rows[n - 1] as HTMLElement;
+}
+
+describe('RunEventViewer — preview fallbacks', () => {
+    it('stream-json: skips blocks with nothing to show and previews an odd tool_result as empty', () => {
+        const lines = [
+            JSON.stringify({
+                type: 'assistant',
+                message: { content: [{ type: 'thinking', thinking: '  ' }, { type: 'image' }] },
+            }),
+            JSON.stringify({
+                type: 'user',
+                message: { content: [{ type: 'tool_result', content: { odd: true } }] },
+            }),
+            JSON.stringify({ type: 7 }),
+        ].join('\n');
+        renderViewer(lines, 'agent-stream-json');
+        expect(row(1)).toHaveTextContent(/^1assistant$/);
+        expect(row(2)).toHaveTextContent(/^2usertool_result ·$/);
+        // A non-string type has no header of its own.
+        expect(row(3)).toHaveTextContent(/^3event$/);
+    });
+
+    it('claude-pty: falls back to an empty preview for shapes it does not know', () => {
+        const lines = [
+            JSON.stringify({ message: { content: 'no type' } }),
+            JSON.stringify({ type: 'user', message: { content: { odd: true } } }),
+            JSON.stringify({ type: 'user', message: { content: [{ type: 'image' }] } }),
+            JSON.stringify({
+                type: 'user',
+                message: { content: [{ type: 'tool_result', content: 42 }] },
+            }),
+            JSON.stringify({ type: 'assistant', message: { content: 'flat' } }),
+            JSON.stringify({ type: 'assistant', message: { content: [{ type: 'image' }] } }),
+            JSON.stringify({ type: 'queue-operation', content: 'queued prompt' }),
+        ].join('\n');
+        renderViewer(lines, 'claude-pty');
+        expect(row(1)).toHaveTextContent(/^1event$/);
+        expect(row(2)).toHaveTextContent(/^2user$/);
+        expect(row(3)).toHaveTextContent(/^3user$/);
+        expect(row(4)).toHaveTextContent(/^4usertool_result ·$/);
+        expect(row(5)).toHaveTextContent(/^5assistant$/);
+        expect(row(6)).toHaveTextContent(/^6assistant$/);
+        expect(row(7)).toHaveTextContent(/^7queue-operation· queued prompt$/);
+    });
+
+    it('copilot: falls back to an empty preview for shapes it does not know', () => {
+        const lines = [
+            JSON.stringify({ type: 3, data: {} }),
+            JSON.stringify({ type: 'session.mcp_server_status', data: { serverName: 'atlas' } }),
+            JSON.stringify({ type: 'something.else', data: {} }),
+            JSON.stringify({ type: 'tick' }),
+            JSON.stringify({ type: 'result', usage: {} }),
+            JSON.stringify({ type: 'result', usage: { premiumRequests: 2 } }),
+        ].join('\n');
+        renderViewer(lines, 'copilot');
+        fireEvent.click(screen.getByText('Timeline'));
+        expect(row(1)).toHaveTextContent(/^1event$/);
+        expect(row(2)).toHaveTextContent(/^2session\.mcp_server_statusatlas ·$/);
+        expect(row(3)).toHaveTextContent(/^3something\.else$/);
+        expect(row(4)).toHaveTextContent(/^4tick$/);
+        expect(row(5)).toHaveTextContent(/^5result$/);
+        expect(row(6)).toHaveTextContent(/^6result2 premium req$/);
+    });
+});
+
+describe('RunEventViewer — very long runs', () => {
+    it('keeps only the newest lines past the cap and mounts the rows in view', () => {
+        // The virtualizer measures its scroll element; give it a viewport.
+        const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+        const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(260);
+        try {
+            const lines = Array.from({ length: 5_010 }, (_, i) => `line ${i}`).join('\n');
+            renderViewer(lines, 'agent-stream-json');
+            // The oldest lines are dropped; the first kept one is the 11th.
+            expect(screen.getAllByText('line 10').length).toBeGreaterThan(0);
+            expect(screen.queryByText('line 9')).not.toBeInTheDocument();
+            const mounted = screen.getAllByRole('button').filter((b) => b.hasAttribute('data-index'));
+            expect(mounted.length).toBeGreaterThan(0);
+            expect(mounted.length).toBeLessThan(100);
+            expect(mounted[0]).toHaveStyle({ position: 'absolute' });
+        } finally {
+            height.mockRestore();
+            width.mockRestore();
+        }
+    });
+});
+
+describe('RunEventViewer — keeps the selected row in view', () => {
+    it('scrolls down to a row below the fold and back up to one above it', () => {
+        const ROW = 40;
+        const top = vi
+            .spyOn(HTMLElement.prototype, 'offsetTop', 'get')
+            .mockImplementation(function (this: HTMLElement) {
+                const i = this.getAttribute('data-index');
+                return i === null ? 0 : Number(i) * ROW;
+            });
+        const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(ROW);
+        const client = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100);
+        try {
+            const lines = Array.from({ length: 10 }, (_, i) => `entry ${i}`).join('\n');
+            renderViewer(lines, 'agent-stream-json');
+            const container = row(1).parentElement?.parentElement as HTMLElement;
+            const scrollTo = vi.fn();
+            container.scrollTo = scrollTo as unknown as typeof container.scrollTo;
+            let scrollTop = 0;
+            Object.defineProperty(container, 'scrollTop', { configurable: true, get: () => scrollTop });
+
+            // Row 8 (index 7) spans 280–320, below a 0–100 viewport.
+            fireEvent.click(row(8));
+            expect(scrollTo).toHaveBeenLastCalledWith({ top: 320 - 100 + 8, behavior: 'smooth' });
+
+            // Scrolled far down, row 2 (index 1, top 40) is above the viewport.
+            scrollTop = 500;
+            fireEvent.click(row(2));
+            expect(scrollTo).toHaveBeenLastCalledWith({ top: 40 - 8, behavior: 'smooth' });
+
+            // A row already in view does not scroll.
+            scrollTop = 0;
+            scrollTo.mockClear();
+            fireEvent.click(row(1));
+            expect(scrollTo).not.toHaveBeenCalled();
+        } finally {
+            top.mockRestore();
+            height.mockRestore();
+            client.mockRestore();
+        }
     });
 });

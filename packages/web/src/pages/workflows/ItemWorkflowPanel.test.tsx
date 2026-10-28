@@ -7,6 +7,7 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeRunDetail, makeWorkflow } from '../../test-utils/workflowFixtures.js';
 import { makeUser } from '../../test-utils/factories.js';
+import { Toast } from '../../components/Toast.js';
 import { ItemWorkflowPanel } from './ItemWorkflowPanel.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -233,5 +234,70 @@ describe('ItemWorkflowPanel role gating', () => {
         as('u-member', 'member');
         mount({ workflowId: 'wf-1', runs: [summary({ status: 'completed' })], ownerUserId: 'u-member' });
         expect(await screen.findByRole('button', { name: 'Start now' })).toBeInTheDocument();
+    });
+});
+
+describe('ItemWorkflowPanel edges', () => {
+    function asViewer() {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ id: 'u-v', org_role: 'member' }))),
+            http.get(`${BASE}/projects/p1/members`, () =>
+                HttpResponse.json([
+                    { project_id: 'p1', user_id: 'u-v', role: 'viewer', display_name: 'V', email: 'v@x.io', accent_color: '#000', status: 'active' },
+                ])
+            )
+        );
+    }
+
+    /** `mount`, plus the toast host so failures can be read. */
+    function mountWithToasts(opts: Parameters<typeof mount>[0]) {
+        const view = mount(opts);
+        view.rerender(
+            <>
+                <Toast />
+                <ItemWorkflowPanel itemId="ATL-7" projectId="p1" />
+            </>
+        );
+        return view;
+    }
+
+    it('shows a viewer "Current workflow" for one outside the list, and "None" for none', async () => {
+        asViewer();
+        const view = mount({ workflowId: 'wf-gone', runs: [] });
+        expect(await screen.findByText('Current workflow')).toBeInTheDocument();
+        view.unmount();
+        asViewer();
+        mount({ workflowId: null, runs: [] });
+        expect(await screen.findByText('None')).toBeInTheDocument();
+    });
+
+    it('offers the current non-item workflow, unassigns with None, and toasts a failure', async () => {
+        const user = userEvent.setup();
+        let sent: unknown = null;
+        mountWithToasts({ workflowId: 'wf-scan', runs: [] });
+        server.use(
+            http.put(`${BASE}/items/ATL-7/workflow`, async ({ request }) => {
+                sent = await request.json();
+                return HttpResponse.json({ error: 'Task is locked' }, { status: 409 });
+            })
+        );
+        await user.click(await screen.findByRole('combobox', { name: 'Workflow' }));
+        expect(await screen.findByRole('option', { name: 'Current workflow' })).toBeInTheDocument();
+        await user.click(screen.getByRole('option', { name: 'None' }));
+        await waitFor(() => expect(sent).toEqual({ workflow_id: null }));
+        expect(await screen.findByText('Could not change workflow')).toBeInTheDocument();
+        expect(screen.getByText('Task is locked')).toBeInTheDocument();
+    });
+
+    it('toasts when a run cannot start', async () => {
+        const user = userEvent.setup();
+        mountWithToasts({ workflowId: 'wf-1', runs: [] });
+        server.use(
+            http.post(`${BASE}/workflows/wf-1/runs`, () =>
+                HttpResponse.json({ error: 'Runner offline' }, { status: 503 })
+            )
+        );
+        await user.click(await screen.findByRole('button', { name: 'Start now' }));
+        expect(await screen.findByText('Could not start workflow')).toBeInTheDocument();
     });
 });

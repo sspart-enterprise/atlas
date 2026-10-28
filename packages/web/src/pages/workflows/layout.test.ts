@@ -299,3 +299,26 @@ describe('tidyGraph', () => {
         expect(g.nodes).toHaveLength(3);
     }, 1000);
 });
+
+describe('tidyGraph — a detour that closes a cycle', () => {
+    // gate passes to `a`, `a` fails out to `fix`, and `fix` passes back into the
+    // gate. The detour rule says "whatever the gate passes to must clear fix",
+    // i.e. a → … → fix → a: a cycle the longest-path walk cannot order. It has to
+    // terminate and still give every node its own cell rather than recurse forever.
+    it('lays the cycle out flat instead of recursing forever', () => {
+        const g = tidyGraph({
+            nodes: [node('start', 'start'), node('gate', 'script'), node('a'), node('fix')],
+            edges: [
+                { id: 'e1', source: 'start', target: 'gate', kind: 'pass' },
+                { id: 'e2', source: 'gate', target: 'a', kind: 'pass' },
+                { id: 'e3', source: 'a', target: 'fix', kind: 'fail' },
+                { id: 'e4', source: 'fix', target: 'gate', kind: 'pass' },
+            ],
+        });
+        const cells = g.nodes.map((n) => `${n.position.x}:${n.position.y}`);
+        expect(new Set(cells).size).toBe(4);
+        expect(at(g, 'start').y).toBe(0);
+        expect(at(g, 'gate').y).toBe(ROW_H);
+        expect(at(g, 'fix').x).toBe(COL_W);
+    });
+});

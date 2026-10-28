@@ -263,3 +263,51 @@ describe('Queue page', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the queue");
     });
 });
+
+describe('Queue page — workflow card edges', () => {
+    it('names the step of odd runs, shows the next scheduled fire, and explains a manual queue', async () => {
+        const bareAgentGraph = {
+            nodes: [
+                { id: 'start', type: 'start' as const, position: { x: 0, y: 0 } },
+                { id: 'anon', type: 'agent' as const, position: { x: 0, y: 1 } },
+            ],
+            edges: [],
+        };
+        setup({
+            workflows: [
+                entry({
+                    workflow: makeWorkflow({
+                        trigger: 'schedule',
+                        schedule_preset: 'daily',
+                        next_run_at: '2026-09-15T09:00:00.000Z',
+                        max_parallel_runs: 3,
+                    }),
+                    running: [
+                        run({ id: 'wfr-a', item_id: 'ATL-1', item_title: 'One', current_node_id: 'gone' }),
+                        run({
+                            id: 'wfr-b',
+                            item_id: null,
+                            item_title: null,
+                            current_node_id: 'anon',
+                            graph_snapshot: bareAgentGraph,
+                        }),
+                    ],
+                }),
+                entry({
+                    workflow: makeWorkflow({ id: 'wf-m', name: 'Hand run', trigger: 'manual' }),
+                    queued: [makeTask({ id: 'ATL-9', title: 'Later', status: 'ready', workflow_id: 'wf-m' })],
+                }),
+            ],
+            unassigned: [],
+        });
+        const scheduled = await screen.findByRole('region', { name: 'Development' });
+        expect(within(scheduled).getByText(/Scheduled · next/)).toBeInTheDocument();
+        expect(within(scheduled).getByText('Starting')).toBeInTheDocument();
+        expect(within(scheduled).getByText('Project run')).toBeInTheDocument();
+        expect(within(scheduled).getByText('Agent')).toBeInTheDocument();
+        const manual = screen.getByRole('region', { name: 'Hand run' });
+        expect(
+            within(manual).getByText('Manual: these wait until you start them.')
+        ).toBeInTheDocument();
+    });
+});

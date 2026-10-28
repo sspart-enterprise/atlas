@@ -8,13 +8,14 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeAgent } from '../../test-utils/factories.js';
 import { makeRunDetail, makeRunStep, stubReactFlowDom } from '../../test-utils/workflowFixtures.js';
+import { Toast } from '../../components/Toast.js';
 import { WorkflowRunDetail } from './WorkflowRunDetail.js';
 
 const BASE = 'http://localhost:3000/api';
 
 beforeAll(stubReactFlowDom);
 
-function mount(run: IWorkflowRunDetail, gates: unknown[] = []) {
+function mount(run: IWorkflowRunDetail, gates: unknown[] = [], tasks: Array<{ id: string }> = []) {
     server.use(
         http.get(`${BASE}/workflow-runs/${run.id}`, () => HttpResponse.json(run)),
         http.get(`${BASE}/workflow-runs/${run.id}/gate-results`, () => HttpResponse.json(gates)),
@@ -30,15 +31,18 @@ function mount(run: IWorkflowRunDetail, gates: unknown[] = []) {
                 projects: [],
                 agents: [],
                 tree: [],
-                tasks: [],
+                tasks,
             })
         )
     );
     return renderWithProviders(
-        <Routes>
-            <Route path="/workflows/:id/runs/:runId" element={<WorkflowRunDetail />} />
-            <Route path="/agents/:id/runs/:runId" element={<div>agent run page</div>} />
-        </Routes>,
+        <>
+            <Toast />
+            <Routes>
+                <Route path="/workflows/:id/runs/:runId" element={<WorkflowRunDetail />} />
+                <Route path="/agents/:id/runs/:runId" element={<div>agent run page</div>} />
+            </Routes>
+        </>,
         { initialEntries: [`/workflows/${run.workflow_id}/runs/${run.id}`] }
     );
 }
@@ -213,6 +217,225 @@ describe('WorkflowRunDetail', () => {
             mount(makeRunDetail({ id: 'r1', workflow_id: 'w1' }), []);
             await screen.findByText(/Steps/);
             expect(screen.queryByText(/Checks ·/)).not.toBeInTheDocument();
+        });
+
+        it('names a gate by its step label, else its node id, else "Script"', async () => {
+            const run = makeRunDetail({ id: 'r1', workflow_id: 'w1' });
+            run.graph_snapshot = {
+                ...run.graph_snapshot,
+                nodes: run.graph_snapshot.nodes.map((n) =>
+                    n.id === 'coder' ? { ...n, label: '  Lint  ' } : n
+                ),
+            };
+            mount(run, [
+                { id: 'a', node_id: 'coder', repo_id: null, repo_name: null, script_id: 's', verdict: 'unavailable', exit_code: 0, output_tail: null, created_at: '2026-09-24T00:00:01' },
+                { id: 'b', node_id: 'gone', repo_id: null, repo_name: null, script_id: 's', verdict: 'needs_review', exit_code: null, output_tail: null, created_at: '2026-09-24T00:00:02' },
+                { id: 'c', node_id: null, repo_id: null, repo_name: null, script_id: 's', verdict: 'fail', exit_code: null, output_tail: null, created_at: '2026-09-24T00:00:03' },
+            ]);
+            expect(await screen.findByText('could not run')).toBeInTheDocument();
+            expect(screen.getAllByText('Lint').length).toBeGreaterThan(0);
+            expect(screen.getByText('exit 0')).toBeInTheDocument();
+            expect(screen.getByText('gone')).toBeInTheDocument();
+            expect(screen.getByText('needs review')).toBeInTheDocument();
+            expect(screen.getByText('Script')).toBeInTheDocument();
+            expect(screen.getByText('Checks · 3')).toBeInTheDocument();
+        });
+    });
+
+    describe('header, banners and edge states', () => {
+        it('shows a spinner while loading, then says when the run does not exist', async () => {
+            server.use(
+                http.get(`${BASE}/workflow-runs/missing`, () =>
+                    HttpResponse.json({ error: 'Workflow run not found' }, { status: 404 })
+                )
+            );
+            renderWithProviders(
+                <Routes>
+                    <Route path="/workflows/:id/runs/:runId" element={<WorkflowRunDetail />} />
+                </Routes>,
+                { initialEntries: ['/workflows/wf-1/runs/missing'] }
+            );
+            expect(screen.getByRole('progressbar')).toBeInTheDocument();
+            expect(await screen.findByText('Workflow run not found.')).toBeInTheDocument();
+        });
+
+        it('links the item, counts loops, and offers the pull request on a delivered run', async () => {
+            mount(
+                makeRunDetail({
+                    status: 'completed',
+                    loop_count: 2,
+                    pr_url: 'https://github.com/o/r/pull/9',
+                    finished_at: '2026-09-14T10:10:00.000Z',
+                }),
+                [],
+                [{ id: 'ATL-7' }]
+            );
+            expect(await screen.findByRole('link', { name: 'ATL-7' })).toHaveAttribute(
+                'href',
+                '/tasks/ATL-7'
+            );
+            expect(screen.getByText(/· 2 loops/)).toBeInTheDocument();
+            expect(screen.getByText(/Delivered/)).toBeInTheDocument();
+            expect(screen.getByRole('link', { name: 'open the pull request' })).toHaveAttribute(
+                'href',
+                'https://github.com/o/r/pull/9'
+            );
+            expect(screen.getByRole('link', { name: 'Pull request' })).toHaveAttribute(
+                'href',
+                'https://github.com/o/r/pull/9'
+            );
+            expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument();
+        });
+
+        it('says "1 loop" in the singular', async () => {
+            mount(makeRunDetail({ loop_count: 1 }));
+            expect(await screen.findByText(/· 1 loop$/)).toBeInTheDocument();
+        });
+
+        it('names a project run by its id, shows no branch, and flags an error', async () => {
+            mount(
+                makeRunDetail({
+                    id: 'abcdef0123456789',
+                    project_id: null,
+                    item_id: null,
+                    item_title: null,
+                    branch: null,
+                    status: 'error',
+                    steps: [],
+                })
+            );
+            expect(await screen.findByRole('heading', { name: 'Project run' })).toBeInTheDocument();
+            expect(screen.getByText('abcdef01')).toBeInTheDocument();
+            expect(screen.queryByText('atlas/wf/ATL-7')).not.toBeInTheDocument();
+            expect(screen.getByText(/The run stopped on an error/)).toBeInTheDocument();
+            expect(screen.getByText('No steps have started yet.')).toBeInTheDocument();
+        });
+
+        it('explains a parked project run with its reason', async () => {
+            mount(
+                makeRunDetail({
+                    status: 'waiting_for_owner',
+                    park_reason: 'Needs your sign-off',
+                    item_id: null,
+                })
+            );
+            expect(await screen.findByText('Needs your sign-off')).toBeInTheDocument();
+            expect(screen.getByText(/Resume it when you are ready\./)).toBeInTheDocument();
+        });
+
+        it('links the item from a parked banner when the item is in the tree', async () => {
+            mount(makeRunDetail({ status: 'waiting_for_owner' }), [], [{ id: 'ATL-7' }]);
+            expect(await screen.findByRole('link', { name: 'open ATL-7' })).toHaveAttribute(
+                'href',
+                '/tasks/ATL-7'
+            );
+        });
+
+        it('toasts when stopping the run fails', async () => {
+            const user = userEvent.setup();
+            const run = makeRunDetail({ status: 'running' });
+            mount(run);
+            server.use(
+                http.post(`${BASE}/workflow-runs/${run.id}/stop`, () =>
+                    HttpResponse.json({ error: 'Runner offline' }, { status: 500 })
+                )
+            );
+            await user.click(await screen.findByRole('button', { name: 'Stop' }));
+            expect(await screen.findByText('Could not stop run')).toBeInTheDocument();
+        });
+    });
+
+    it('draws a cancelled Sub-tasks step with its progress, and bare script and agent steps', async () => {
+        const p = { x: 0, y: 0 };
+        const child = {
+            ...makeRunDetail({ id: 'wfr-k', workflow_id: 'wf-build', status: 'cancelled' }),
+            parent_node_id: 'build',
+        };
+        mount(
+            makeRunDetail({
+                status: 'cancelled',
+                current_node_id: null,
+                steps: [],
+                children: [child],
+                graph_snapshot: {
+                    nodes: [
+                        { id: 'start', type: 'start', position: p },
+                        { id: 'blank', type: 'agent', position: { x: 0, y: 130 } },
+                        { id: 'chk', type: 'script', position: { x: 0, y: 260 } },
+                        { id: 'build', type: 'subtasks', sub_workflow_id: 'wf-gone', position: { x: 0, y: 390 } },
+                        { id: 'subs', type: 'subtasks', position: { x: 300, y: 390 } },
+                        { id: 'ask', type: 'owner', position: { x: 300, y: 260 } },
+                        { id: 'end', type: 'end', position: { x: 0, y: 520 } },
+                    ],
+                    edges: [],
+                },
+            })
+        );
+        const build = await screen.findByTestId('wf-node-build');
+        expect(build).toHaveAttribute('data-run-state', 'cancelled');
+        expect(build).toHaveTextContent('0 of 1 sub-tasks done');
+        expect(build).toHaveTextContent('block');
+        expect(screen.getByTestId('wf-node-chk')).toHaveTextContent('Needs a command');
+        expect(screen.getByTestId('wf-node-blank')).toHaveTextContent('Choose an agent');
+        expect(screen.getByTestId('wf-node-subs')).toHaveTextContent('Sub-tasks');
+        expect(screen.getByTestId('wf-node-ask')).toHaveTextContent('Sent back to the Task owner');
+    });
+
+    describe('step and sub-task rows', () => {
+        it('shows a bare step by agent id and opens it with Enter (other keys do nothing)', async () => {
+            const user = userEvent.setup();
+            mount(
+                makeRunDetail({
+                    steps: [
+                        makeRunStep({
+                            id: 'bare',
+                            agent_name: null,
+                            outcome_kind: null,
+                            outcome_summary: null,
+                            outcome_reason: null,
+                            cli: null,
+                            model: null,
+                            effort: null,
+                        }),
+                    ],
+                })
+            );
+            const row = await screen.findByTestId('wf-step-bare');
+            expect(row).toHaveTextContent('agent-coder');
+            expect(row).not.toHaveTextContent('outcome:');
+            row.focus();
+            await user.keyboard('a');
+            expect(screen.queryByText('agent run page')).not.toBeInTheDocument();
+            await user.keyboard('{Enter}');
+            expect(await screen.findByText('agent run page')).toBeInTheDocument();
+        });
+
+        it('hides the Steps heading when all work is in sub-tasks, and opens a child with Enter', async () => {
+            const user = userEvent.setup();
+            const child = {
+                ...makeRunDetail({ id: 'wfr-c', workflow_id: 'wf-build', status: 'running' }),
+                item_title: null,
+            };
+            mount(makeRunDetail({ steps: [], children: [child] }));
+            const row = await screen.findByTestId('wf-child-wfr-c');
+            expect(row).toHaveTextContent('Sub-task');
+            expect(screen.getByText('Sub-tasks · 0 of 1 done')).toBeInTheDocument();
+            expect(screen.queryByText(/Steps ·/)).not.toBeInTheDocument();
+            expect(screen.queryByText('No steps have started yet.')).not.toBeInTheDocument();
+            server.use(
+                http.get(`${BASE}/workflow-runs/wfr-c`, () =>
+                    HttpResponse.json({ ...child, item_title: 'Child run', children: [] })
+                ),
+                http.get(`${BASE}/workflow-runs/wfr-c/gate-results`, () => HttpResponse.json([])),
+                http.get(`${BASE}/workflow-runs/wfr-c/diff`, () =>
+                    HttpResponse.json({ run_id: 'wfr-c', branch: null, repos: [] })
+                )
+            );
+            row.focus();
+            await user.keyboard('a');
+            expect(screen.getByTestId('wf-child-wfr-c')).toBeInTheDocument();
+            await user.keyboard('{Enter}');
+            expect(await screen.findByRole('heading', { name: 'Child run' })).toBeInTheDocument();
         });
     });
 });

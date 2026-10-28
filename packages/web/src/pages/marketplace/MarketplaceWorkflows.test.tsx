@@ -114,3 +114,34 @@ describe('Marketplace — Published by you', () => {
         ).toBeInTheDocument();
     });
 });
+
+describe('Marketplace — Workflows tab edges', () => {
+    it('opens a template from the keyboard with Enter, and ignores other keys', async () => {
+        mount('/agents/marketplace?tab=workflows');
+        const delivery = await screen.findByRole('button', { name: 'Delivery' });
+        delivery.focus();
+        await userEvent.keyboard('a');
+        expect(screen.queryByText('Template detail')).not.toBeInTheDocument();
+        await userEvent.keyboard('{Enter}');
+        expect(await screen.findByText('Template detail')).toBeInTheDocument();
+    });
+
+    it('says when the starter and published workflows fail to load', async () => {
+        server.use(
+            http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([])),
+            http.get(`${BASE}/workflows/templates`, () =>
+                HttpResponse.json({ error: 'boom' }, { status: 500 })
+            ),
+            http.get(`${BASE}/marketplace/workflows`, () =>
+                HttpResponse.json({ error: 'boom' }, { status: 500 })
+            )
+        );
+        renderWithProviders(<Marketplace />, {
+            initialEntries: ['/agents/marketplace?tab=workflows'],
+        });
+        expect(await screen.findByText('Failed to load workflows.')).toBeInTheDocument();
+        expect(
+            await screen.findByText('Failed to load your published workflows.')
+        ).toBeInTheDocument();
+    });
+});

@@ -8,6 +8,7 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeProject } from '../../test-utils/factories.js';
 import { makeWorkflow } from '../../test-utils/workflowFixtures.js';
+import { Toast } from '../../components/Toast.js';
 import { ImportWorkflowDialog, importDetail } from './ImportWorkflowDialog.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -19,10 +20,13 @@ function mount(onClose = vi.fn()) {
         )
     );
     renderWithProviders(
-        <Routes>
-            <Route path="/workflows" element={<ImportWorkflowDialog open onClose={onClose} />} />
-            <Route path="/workflows/:id" element={<p>Builder page</p>} />
-        </Routes>,
+        <>
+            <Toast />
+            <Routes>
+                <Route path="/workflows" element={<ImportWorkflowDialog open onClose={onClose} />} />
+                <Route path="/workflows/:id" element={<p>Builder page</p>} />
+            </Routes>
+        </>,
         { initialEntries: ['/workflows'] }
     );
     return onClose;
@@ -127,6 +131,64 @@ describe('ImportWorkflowDialog', () => {
             workflows: { created: [], upgraded: [], reused: [], skipped_edited: [] },
         });
         expect(detail).toContain('Sub-workflows Build sub-task, Test sub-task');
+    });
+
+    it('names installed, reused and paused agents, singular and plural', () => {
+        const base: IWorkflowImportResult = {
+            workflow: makeWorkflow({ id: 'wf-1', name: 'Delivery' }),
+            sub_workflows: [],
+            installed_agents: ['agent-a'],
+            reused_agents: ['agent-b'],
+            agents: { installed: [], upgraded: [], skipped_edited: [], unchanged: [], paused: ['agent-b'] },
+            workflows: { created: [], upgraded: [], reused: [], skipped_edited: [] },
+        };
+        expect(importDetail(base)).toBe(
+            'Installed agent-a · Reused agent-b · agent-b is paused — runs will wait there until you enable it'
+        );
+        expect(
+            importDetail({ ...base, installed_agents: [], reused_agents: [], agents: { ...base.agents, paused: ['x', 'y'] } })
+        ).toBe('x, y are paused — runs will wait there until you enable them');
+        expect(
+            importDetail({ ...base, installed_agents: [], reused_agents: [], agents: { ...base.agents, paused: [] } })
+        ).toBe('');
+    });
+
+    it('imports without a detail line, shows Importing… while pending, and clears a deselected file', async () => {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        server.use(
+            http.post(`${BASE}/workflows/import`, async () => {
+                await gate;
+                return HttpResponse.json(
+                    {
+                        workflow: makeWorkflow({ id: 'wf-new', name: 'Delivery' }),
+                        sub_workflows: [],
+                        installed_agents: [],
+                        reused_agents: [],
+                        agents: { installed: [], upgraded: [], skipped_edited: [], unchanged: [], paused: [] },
+                        workflows: { created: [], upgraded: [], reused: [], skipped_edited: [] },
+                    },
+                    { status: 201 }
+                );
+            })
+        );
+        mount();
+        await fill();
+        const input = screen.getByTestId('workflow-zip-input');
+        fireEvent.change(input, { target: { files: [] } });
+        expect(screen.getByText('Click to choose a .zip file')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
+
+        fireEvent.change(input, {
+            target: { files: [new File(['zip'], 'delivery.zip', { type: 'application/zip' })] },
+        });
+        await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+        expect(await screen.findByRole('button', { name: 'Importing…' })).toBeDisabled();
+        release();
+        expect(await screen.findByText('Builder page')).toBeInTheDocument();
+        expect(await screen.findByText('Imported Delivery')).toBeInTheDocument();
     });
 
     // The drop zone is a div with role="button", so the keyboard path is hand
