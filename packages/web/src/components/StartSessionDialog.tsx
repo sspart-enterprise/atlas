@@ -18,6 +18,7 @@ import { DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
 import { useCreateCliSession } from '../hooks/useCliSessions.js';
 import { useProjects } from '../hooks/useProjects.js';
+import { useProjectRoles } from '../hooks/useTeam.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useCliModels } from '../hooks/useCliModels.js';
 import { flattenIssueTree, useIssues } from '../hooks/useIssues.js';
@@ -55,7 +56,10 @@ export function StartSessionDialog({
     onCreated,
     defaultProjectId,
 }: StartSessionDialogProps) {
-    const { data: projects = [] } = useProjects();
+    const { data: allProjects = [] } = useProjects();
+    // Terminal sessions on a project need a member (spec §5.1); viewers can't start one.
+    const roleOf = useProjectRoles(allProjects.map((p) => p.id));
+    const projects = allProjects.filter((p) => roleOf(p.id).canWrite);
     const { data: cliModels = [] } = useCliModels();
     const createMutation = useCreateCliSession();
     const toast = useToast();
@@ -221,7 +225,9 @@ export function StartSessionDialog({
             </Box>
 
             <Box sx={{ px: 4, pt: 1, pb: 3, maxHeight: '62vh', overflow: 'auto' }}>
-                {runnerMode && <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />}
+                {runnerMode && (
+                    <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />
+                )}
 
                 <Box sx={{ mb: 3 }}>
                     <Typography

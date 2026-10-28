@@ -55,6 +55,7 @@ None.
 - `GET /api/projects`, `GET /api/agents`, `GET /api/settings`
 
 ## Permissions / guards
+- **New task** (header, FAB, empty-table CTA) is hidden when the caller can write in none of their projects (viewer everywhere); Kanban cards of projects where the caller is a viewer don't drag (`KanbanItem.locked`) — `useProjectRoles(projectIds)`.
 - Post-onboarding only.
 
 ## Edge cases / quirks

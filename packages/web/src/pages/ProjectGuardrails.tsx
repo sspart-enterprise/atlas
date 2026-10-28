@@ -25,15 +25,18 @@ import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { ProjectGuardrailScriptsTab } from './projectGuardrails/ProjectGuardrailScriptsTab.js';
 import { RetryAlert } from '../components/ApiErrorAlert.js';
 import { iconOr } from '../theme/icons.js';
+import { useProjectRole } from '../hooks/useTeam.js';
 
 function RuleCard({
     rule,
     projectId,
     onEdit,
+    canEdit,
 }: {
     rule: IProjectGuardrail;
     projectId: string;
     onEdit: (rule: IProjectGuardrail) => void;
+    canEdit: boolean;
 }) {
     const toggle = useToggleProjectGuardrail(projectId);
     const remove = useDeleteProjectGuardrail(projectId);
@@ -116,47 +119,61 @@ function RuleCard({
                 >
                     {enabled ? 'Active' : 'Paused'}
                 </Box>
-                <Switch
-                    checked={enabled}
-                    onChange={(e) =>
-                        toggle.mutate(
-                            { id: rule.id, enabled: e.target.checked ? 1 : 0 },
-                            {
-                                onError: (err) =>
-                                    toast.show({
-                                        message: 'Could not update guard-rail',
-                                        detail: err.message,
-                                    }),
-                            }
-                        )
-                    }
-                    size="small"
-                    slotProps={{ input: { 'aria-label': `${enabled ? 'Pause' : 'Resume'} ${rule.title}` } }}
-                />
-                <IconButton size="small" aria-label={`Edit ${rule.title}`} onClick={() => onEdit(rule)}>
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
+                {canEdit && (
+                    <Switch
+                        checked={enabled}
+                        onChange={(e) =>
+                            toggle.mutate(
+                                { id: rule.id, enabled: e.target.checked ? 1 : 0 },
+                                {
+                                    onError: (err) =>
+                                        toast.show({
+                                            message: 'Could not update guard-rail',
+                                            detail: err.message,
+                                        }),
+                                }
+                            )
+                        }
+                        size="small"
+                        slotProps={{
+                            input: {
+                                'aria-label': `${enabled ? 'Pause' : 'Resume'} ${rule.title}`,
+                            },
+                        }}
+                    />
+                )}
+                {canEdit && (
+                    <IconButton
+                        size="small"
+                        aria-label={`Edit ${rule.title}`}
+                        onClick={() => onEdit(rule)}
                     >
-                        edit
-                    </Box>
-                </IconButton>
-                <IconButton
-                    size="small"
-                    aria-label={`Delete ${rule.title}`}
-                    onClick={() => setConfirmOpen(true)}
-                >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 18, color: ATLAS_PALETTE.error }}
+                        <Box
+                            component="span"
+                            className="material-symbols-rounded"
+                            aria-hidden="true"
+                            sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
+                        >
+                            edit
+                        </Box>
+                    </IconButton>
+                )}
+                {canEdit && (
+                    <IconButton
+                        size="small"
+                        aria-label={`Delete ${rule.title}`}
+                        onClick={() => setConfirmOpen(true)}
                     >
-                        delete
-                    </Box>
-                </IconButton>
+                        <Box
+                            component="span"
+                            className="material-symbols-rounded"
+                            aria-hidden="true"
+                            sx={{ fontSize: 18, color: ATLAS_PALETTE.error }}
+                        >
+                            delete
+                        </Box>
+                    </IconButton>
+                )}
             </Box>
             <ConfirmActionModal
                 open={confirmOpen}
@@ -232,7 +249,10 @@ function RuleDialog({
                         mb: 3,
                     }}
                 >
-                    <Typography id="project-rule-dialog-title" sx={{ fontSize: 16, fontWeight: 600 }}>
+                    <Typography
+                        id="project-rule-dialog-title"
+                        sx={{ fontSize: 16, fontWeight: 600 }}
+                    >
                         {editing ? 'Edit guard-rail' : 'Add guard-rail'}
                     </Typography>
                     <IconButton onClick={onClose} size="small" aria-label="Close">
@@ -289,7 +309,13 @@ export function ProjectGuardrailsBody({
     projectId: string;
     projectName?: string | undefined;
 }) {
-    const { data: rules = [], isLoading, isError, error, refetch } = useProjectGuardrails(projectId);
+    const {
+        data: rules = [],
+        isLoading,
+        isError,
+        error,
+        refetch,
+    } = useProjectGuardrails(projectId);
     const { data: scripts = [] } = useProjectGuardrailScripts(projectId);
     const [addOpen, setAddOpen] = useState(false);
     const [editing, setEditing] = useState<IProjectGuardrail | null>(null);
@@ -299,6 +325,8 @@ export function ProjectGuardrailsBody({
     };
     const [tab, setTab] = useState<'rules' | 'scripts'>('rules');
     const active = rules.filter((r) => r.enabled === 1);
+    // Project guard-rails are project settings: admins edit, everyone reads (spec §5.1).
+    const { canAdmin } = useProjectRole(projectId);
 
     return (
         <Box>
@@ -344,31 +372,33 @@ export function ProjectGuardrailsBody({
                             </Box>{' '}
                             active
                         </Typography>
-                        <Button
-                            variant="contained"
-                            onClick={openAdd}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 16 }}
-                                >
-                                    add
-                                </Box>
-                            }
-                            sx={{
-                                height: 32,
-                                textTransform: 'none',
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                                fontSize: 12.5,
-                                whiteSpace: 'nowrap',
-                                flexShrink: 0,
-                                alignSelf: { xs: 'flex-end', sm: 'auto' },
-                            }}
-                        >
-                            Add rule
-                        </Button>
+                        {canAdmin && (
+                            <Button
+                                variant="contained"
+                                onClick={openAdd}
+                                startIcon={
+                                    <Box
+                                        component="span"
+                                        className="material-symbols-rounded"
+                                        aria-hidden="true"
+                                        sx={{ fontSize: 16 }}
+                                    >
+                                        add
+                                    </Box>
+                                }
+                                sx={{
+                                    height: 32,
+                                    textTransform: 'none',
+                                    fontFamily: '"Inter", system-ui, sans-serif',
+                                    fontSize: 12.5,
+                                    whiteSpace: 'nowrap',
+                                    flexShrink: 0,
+                                    alignSelf: { xs: 'flex-end', sm: 'auto' },
+                                }}
+                            >
+                                Add rule
+                            </Button>
+                        )}
                     </Box>
 
                     <Box
@@ -494,12 +524,21 @@ export function ProjectGuardrailsBody({
                             >
                                 Enabled
                             </Typography>
-                            <Switch checked readOnly size="small" slotProps={{ input: { 'aria-label': 'Guard-rails enabled' } }} />
+                            <Switch
+                                checked
+                                readOnly
+                                size="small"
+                                slotProps={{ input: { 'aria-label': 'Guard-rails enabled' } }}
+                            />
                         </Box>
                     </Box>
 
                     {isError ? (
-                        <RetryAlert error={error} label="Could not load this project's rules" onRetry={() => void refetch()} />
+                        <RetryAlert
+                            error={error}
+                            label="Could not load this project's rules"
+                            onRetry={() => void refetch()}
+                        />
                     ) : isLoading ? (
                         <Box
                             sx={{
@@ -556,9 +595,11 @@ export function ProjectGuardrailsBody({
                                 Workspace rules still apply. Add a rule to enforce something
                                 project-specific.
                             </Typography>
-                            <Button variant="contained" onClick={openAdd}>
-                                Add first rule
-                            </Button>
+                            {canAdmin && (
+                                <Button variant="contained" onClick={openAdd}>
+                                    Add first rule
+                                </Button>
+                            )}
                         </Box>
                     ) : (
                         <Box
@@ -573,6 +614,7 @@ export function ProjectGuardrailsBody({
                                     key={r.id}
                                     rule={r}
                                     projectId={projectId}
+                                    canEdit={canAdmin}
                                     onEdit={(rule) => {
                                         setEditing(rule);
                                         setAddOpen(true);

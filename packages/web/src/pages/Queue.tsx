@@ -11,7 +11,9 @@ import Skeleton from '@mui/material/Skeleton';
 import { useAgents } from '../hooks/useAgents.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useToast } from '../hooks/useToast.js';
-import { useUserNames } from '../hooks/useTeam.js';
+import { useProjectRoles, useUserNames } from '../hooks/useTeam.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
+import type { ITask } from '@atlas/shared';
 import { useWorkflowQueue } from '../hooks/useWorkflowQueue.js';
 import {
     useSetItemWorkflow,
@@ -41,6 +43,14 @@ export function Queue() {
     const updateWorkflow = useUpdateWorkflow();
     const startRun = useStartWorkflowRun();
     const setItemWorkflow = useSetItemWorkflow();
+    const me = useCurrentUser();
+    const roleOf = useProjectRoles(projects.map((p) => p.id));
+    // Mirrors the API (authz-routes ownTask): admins start any Task, members their own or an unowned one.
+    const mayStart = (t: ITask) => {
+        const r = roleOf(t.project_id);
+        const owner = t.owner_user_id ?? null;
+        return r.canAdmin || (r.canWrite && (owner === null || !me || owner === me.id));
+    };
 
     const agentsById = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
     const projectName = useMemo(() => {
@@ -97,8 +107,12 @@ export function Queue() {
 
             {waitingOwners.length > 0 && (
                 <Alert severity="info" sx={{ mb: 3 }}>
-                    {waitingOwners.map((n) => `Waiting for ${n}’s runner`).join(' · ')}. Their queued Tasks start when a runner is online
-                    (<Link component={RouterLink} to="/runners">My runners</Link>).
+                    {waitingOwners.map((n) => `Waiting for ${n}’s runner`).join(' · ')}. Their
+                    queued Tasks start when a runner is online (
+                    <Link component={RouterLink} to="/runners">
+                        My runners
+                    </Link>
+                    ).
                 </Alert>
             )}
             {error ? (
@@ -144,14 +158,18 @@ export function Queue() {
                             projectName={projectName(entry.workflow.project_id)}
                             agentsById={agentsById}
                             starting={startRun.isPending}
-                            onToggleActive={(active) =>
-                                updateWorkflow.mutate(
-                                    {
-                                        id: entry.workflow.id,
-                                        input: { status: active ? 'active' : 'inactive' },
-                                    },
-                                    mutateOpts('Could not change the workflow')
-                                )
+                            mayStart={mayStart}
+                            onToggleActive={
+                                roleOf(entry.workflow.project_id).canAdmin
+                                    ? (active) =>
+                                          updateWorkflow.mutate(
+                                              {
+                                                  id: entry.workflow.id,
+                                                  input: { status: active ? 'active' : 'inactive' },
+                                              },
+                                              mutateOpts('Could not change the workflow')
+                                          )
+                                    : undefined
                             }
                             onStart={(taskId) =>
                                 startRun.mutate(
@@ -168,6 +186,7 @@ export function Queue() {
                 tasks={unassigned}
                 workflows={entries.map((e) => e.workflow).filter((w) => w.input_kind === 'item')}
                 projectName={projectName}
+                mayPick={(t) => roleOf(t.project_id).canWrite}
                 onPick={(itemId, workflowId) =>
                     setItemWorkflow.mutate(
                         { itemId, workflowId },

@@ -13,7 +13,8 @@ interface Props {
     emptyHint?: string | undefined;
     minRows?: number | undefined;
     saving?: boolean | undefined;
-    onSave: (next: string) => Promise<unknown> | unknown;
+    /** Omit for a read-only card (viewers). */
+    onSave?: ((next: string) => Promise<unknown> | unknown) | undefined;
     /** Optional metadata rendered between the title bar and the body
      *  (e.g. "Written by · author · timestamp"). */
     meta?: ReactNode | undefined;
@@ -46,7 +47,7 @@ export function EditableMarkdownCard({
     };
     const save = async () => {
         try {
-            await onSave(draft);
+            await onSave?.(draft);
         } catch {
             // The caller's mutation toasts the reason; keep the draft open.
             return;
@@ -85,7 +86,7 @@ export function EditableMarkdownCard({
                 >
                     {title}
                 </Typography>
-                {!editing && (
+                {!editing && onSave && (
                     <Button
                         variant="text"
                         onClick={startEdit}
@@ -172,6 +173,8 @@ export function EditableMarkdownCard({
                 </Box>
             ) : body ? (
                 <MarkdownPreview source={body} />
+            ) : !onSave ? (
+                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}>—</Typography>
             ) : (
                 <Typography
                     onClick={startEdit}

@@ -70,6 +70,7 @@ Both modals are rendered outside the empty/populated branches so they don't unmo
 - `POST /api/projects/:id/delete` (via `DeleteProjectModal`)
 
 ## Permissions / guards
+- The row / card kebab (**Delete project…**) shows only to that project's admins (`ProjectRowMenu` checks `useProjectRole`).
 - Post-onboarding only.
 - Filter `mine` == `all` because the app is single-owner; "My queue" is provided for UI parity.
 

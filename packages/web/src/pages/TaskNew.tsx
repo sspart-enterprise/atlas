@@ -14,6 +14,7 @@ import { AgentSelect } from '../components/AgentSelect.js';
 import { RepoSelect } from '../components/RepoSelect.js';
 import { useCreateTask, useTransitionTask } from '../hooks/useTasks.js';
 import { useProjects } from '../hooks/useProjects.js';
+import { useProjectRoles } from '../hooks/useTeam.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useWorkflows } from '../hooks/useWorkflows.js';
 import { useAgents } from '../hooks/useAgents.js';
@@ -58,7 +59,10 @@ export function TaskNew() {
     const [params] = useSearchParams();
     const defaultProjectName = params.get('project');
 
-    const { data: projects = [] } = useProjects();
+    const { data: allProjects = [] } = useProjects();
+    // Only projects the caller may create Tasks in (members and admins, spec §5.1).
+    const roleOf = useProjectRoles(allProjects.map((p) => p.id));
+    const projects = allProjects.filter((p) => roleOf(p.id).canWrite);
     const { data: agents = [] } = useAgents();
     const currentUser = useCurrentUser();
     const { data: workflows = [] } = useWorkflows();
@@ -70,7 +74,8 @@ export function TaskNew() {
     // on a fresh load the projects arrive after the first render, and a value
     // copied into useState then stayed '' for good.
     const defaultProjectId = defaultProjectName
-        ? (projects.find((p) => p.id === defaultProjectName || p.name === defaultProjectName)?.id ?? '')
+        ? (projects.find((p) => p.id === defaultProjectName || p.name === defaultProjectName)?.id ??
+          '')
         : '';
 
     const activeAgents = useMemo(() => agents.filter((w) => w.status === 'active'), [agents]);
@@ -280,8 +285,8 @@ export function TaskNew() {
                             component="span"
                             sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}
                         >
-                            — what you're trying to do, why it matters, anything the work needs
-                            to know
+                            — what you're trying to do, why it matters, anything the work needs to
+                            know
                         </Box>
                     </Typography>
                     <TextField

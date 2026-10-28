@@ -17,7 +17,8 @@ interface Props {
     projectId: string;
     /** The Task's repos in order; `[]` only on a pre-ADR-0018 Task. */
     repoIds: string[];
-    onChange: (next: string[]) => Promise<unknown>;
+    /** Omit for a read-only row (viewers). */
+    onChange?: ((next: string[]) => Promise<unknown>) | undefined;
 }
 
 /** Task Details rail row (ADR 0018). Editable when the project has another repo to pick. */
@@ -28,12 +29,12 @@ export function TaskReposRow({ projectId, repoIds, onChange }: Props) {
 
     const current = repoIds.length > 0 ? repoIds : repos.slice(0, 1).map((r) => r.id);
     const nameOf = (id: string) => repos.find((r) => r.id === id)?.name ?? id;
-    const editable = repos.length > 1;
+    const editable = repos.length > 1 && Boolean(onChange);
 
     async function save(next: string[]) {
         setSaving(true);
         try {
-            await onChange(next);
+            await onChange?.(next);
         } catch {
             // useUpdateTask toasts the API's reason (a live run: "Stop the
             // workflow run on this Task before changing its repos").

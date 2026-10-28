@@ -99,11 +99,13 @@ function CommentRow({
     agentsById,
     ownerName,
     ownerAccent,
+    canChange,
 }: {
     comment: IComment;
     agentsById: Map<string, AgentSummary>;
     ownerName: string;
     ownerAccent: string;
+    canChange: boolean;
 }) {
     const agent = comment.agent_id ? agentsById.get(comment.agent_id) : null;
     const personName = useUserNames();
@@ -232,7 +234,7 @@ function CommentRow({
                             </Typography>
                         </Tooltip>
                     ) : null}
-                    {!editing ? (
+                    {!editing && canChange ? (
                         <Box
                             className="comment-edit-affordance"
                             sx={{
@@ -716,6 +718,10 @@ interface ConversationProps extends Props {
     status?: IssueStatus;
     assigneeAgentId?: string | null;
     runs?: IAgentRun[] | undefined;
+    /** Viewers read only: no composer (spec §9). */
+    canComment?: boolean | undefined;
+    /** Project admins edit or delete anyone's comment; others only their own. */
+    canModerate?: boolean | undefined;
 }
 
 /**
@@ -751,7 +757,10 @@ export function ConversationCard({
     status,
     assigneeAgentId,
     runs,
+    canComment = true,
+    canModerate = true,
 }: ConversationProps) {
+    const me = useCurrentUser();
     const { items, agentsById, ownerName, ownerAccent } = useActivityData(
         issueType,
         issueId,
@@ -810,7 +819,9 @@ export function ConversationCard({
                     mb: 3,
                 }}
             >
-                <Typography component="h2" sx={{ ...headerSx, mb: 0 }}>Conversation</Typography>
+                <Typography component="h2" sx={{ ...headerSx, mb: 0 }}>
+                    Conversation
+                </Typography>
                 <Typography
                     sx={{
                         fontSize: 11.5,
@@ -843,47 +854,55 @@ export function ConversationCard({
                             agentsById={agentsById}
                             ownerName={ownerName}
                             ownerAccent={ownerAccent}
+                            canChange={
+                                canModerate ||
+                                (canComment && Boolean(me) && it.data.author_user_id === me?.id)
+                            }
                         />
                     ))}
                 </Box>
             )}
 
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                <TextField
-                    multiline
-                    minRows={2}
-                    fullWidth
-                    placeholder="Comment on this item…"
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    helperText={
-                        resumesWorkflow ? 'Replying continues the waiting workflow run.' : undefined
-                    }
-                    slotProps={{
-                        input: {
-                            sx: {
-                                fontSize: 13,
-                                color: ATLAS_PALETTE.slate80,
-                                fontFamily: '"Inter", system-ui, sans-serif',
+            {canComment && (
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                    <TextField
+                        multiline
+                        minRows={2}
+                        fullWidth
+                        placeholder="Comment on this item…"
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        helperText={
+                            resumesWorkflow
+                                ? 'Replying continues the waiting workflow run.'
+                                : undefined
+                        }
+                        slotProps={{
+                            input: {
+                                sx: {
+                                    fontSize: 13,
+                                    color: ATLAS_PALETTE.slate80,
+                                    fontFamily: '"Inter", system-ui, sans-serif',
+                                },
                             },
-                        },
-                    }}
-                />
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <Button
-                        variant="contained"
-                        onClick={() => void submit()}
-                        disabled={createComment.isPending || !draft.trim()}
-                        sx={{
-                            height: 32,
-                            textTransform: 'none',
-                            fontSize: 12.5,
                         }}
-                    >
-                        Post
-                    </Button>
+                    />
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <Button
+                            variant="contained"
+                            onClick={() => void submit()}
+                            disabled={createComment.isPending || !draft.trim()}
+                            sx={{
+                                height: 32,
+                                textTransform: 'none',
+                                fontSize: 12.5,
+                            }}
+                        >
+                            Post
+                        </Button>
+                    </Box>
                 </Box>
-            </Box>
+            )}
         </Box>
     );
 }
@@ -918,7 +937,9 @@ export function ActivityLogCard({
     return (
         <Box sx={cardSx}>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 3 }}>
-                <Typography component="h2" sx={{ ...headerSx, mb: 0 }}>Activity log</Typography>
+                <Typography component="h2" sx={{ ...headerSx, mb: 0 }}>
+                    Activity log
+                </Typography>
                 <Typography
                     sx={{
                         fontSize: 11.5,

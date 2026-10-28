@@ -49,9 +49,10 @@ interface Props {
      * mode. Lifted to the parent so the same dialog instance serves both
      * the in-table add buttons here AND the `+` menu options up in the
      * issue title's add-menu row. The parent mounts `<LinkPickerDialog>`
-     * once and toggles its visibility via state.
+     * once and toggles its visibility via state. Omit for a read-only card
+     * (viewers): no add, unlink or PR-link controls.
      */
-    onOpenPicker: (mode: 'relates_to' | 'depends_on' | 'tested_by') => void;
+    onOpenPicker?: ((mode: 'relates_to' | 'depends_on' | 'tested_by') => void) | undefined;
     /**
      * When true, render an "Add test link" affordance on the Tested-by
      * section (header button when populated, inline hint + button when
@@ -189,6 +190,7 @@ export function RelatedItemsCard({
     }, [links]);
 
     function unlinkRow(relation: 'relates_to' | 'depends_on' | 'tested_by') {
+        if (!onOpenPicker) return () => null;
         return (row: WorkItemTableRow) => {
             const linkId = linkIdByKey.get(`${relation}:${row.kind}:${row.id}`);
             // Defensive guard: rows are always derived 1:1 from the same `links`
@@ -231,7 +233,7 @@ export function RelatedItemsCard({
         };
     }
 
-    const addDependencyButton = (
+    const addDependencyButton = onOpenPicker && (
         <Button
             variant="text"
             size="small"
@@ -249,7 +251,7 @@ export function RelatedItemsCard({
         </Button>
     );
 
-    const addRelatedButton = (
+    const addRelatedButton = onOpenPicker && (
         <Button
             variant="text"
             size="small"
@@ -267,7 +269,7 @@ export function RelatedItemsCard({
         </Button>
     );
 
-    const addTestLinkButton = (
+    const addTestLinkButton = onOpenPicker && (
         <Button
             variant="text"
             size="small"
@@ -292,7 +294,7 @@ export function RelatedItemsCard({
     //  - !allowAddTestLink + rows → table (no Add button).
     //  - !allowAddTestLink + empty → render nothing (Task detail).
     let testedBySection: ReactNode = null;
-    if (allowAddTestLink && testedByRows.length === 0) {
+    if (allowAddTestLink && onOpenPicker && testedByRows.length === 0) {
         testedBySection = (
             <Box sx={{ pt: 1 }}>
                 <Box
@@ -382,21 +384,23 @@ export function RelatedItemsCard({
                 >
                     Pull Requests
                 </Typography>
-                <Button
-                    variant="text"
-                    size="small"
-                    onClick={() => setAddPrOpen(true)}
-                    startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                    sx={{
-                        height: 26,
-                        textTransform: 'none',
-                        fontSize: 12,
-                        color: ATLAS_PALETTE.brandBlue,
-                        '&:hover': { background: ATLAS_PALETTE.cloud },
-                    }}
-                >
-                    Add PR link
-                </Button>
+                {onOpenPicker && (
+                    <Button
+                        variant="text"
+                        size="small"
+                        onClick={() => setAddPrOpen(true)}
+                        startIcon={<AddRounded sx={{ fontSize: 16 }} />}
+                        sx={{
+                            height: 26,
+                            textTransform: 'none',
+                            fontSize: 12,
+                            color: ATLAS_PALETTE.brandBlue,
+                            '&:hover': { background: ATLAS_PALETTE.cloud },
+                        }}
+                    >
+                        Add PR link
+                    </Button>
+                )}
             </Box>
             {extLinks.length === 0 ? (
                 <Typography
@@ -494,17 +498,19 @@ export function RelatedItemsCard({
                                     />
                                 </Tooltip>
                             )}
-                            <IconButton
-                                size="small"
-                                aria-label="Remove PR link"
-                                onClick={() => setUnlinkingPr(l)}
-                                sx={{
-                                    color: ATLAS_PALETTE.slate40,
-                                    '&:hover': { color: ATLAS_PALETTE.error },
-                                }}
-                            >
-                                <LinkOffRounded sx={{ fontSize: 16 }} />
-                            </IconButton>
+                            {onOpenPicker && (
+                                <IconButton
+                                    size="small"
+                                    aria-label="Remove PR link"
+                                    onClick={() => setUnlinkingPr(l)}
+                                    sx={{
+                                        color: ATLAS_PALETTE.slate40,
+                                        '&:hover': { color: ATLAS_PALETTE.error },
+                                    }}
+                                >
+                                    <LinkOffRounded sx={{ fontSize: 16 }} />
+                                </IconButton>
+                            )}
                         </Box>
                     ))}
                 </Box>

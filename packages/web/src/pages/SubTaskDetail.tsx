@@ -1,4 +1,4 @@
-import { useUsers } from '../hooks/useTeam.js';
+import { useProjectRole, useUsers } from '../hooks/useTeam.js';
 import { useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
@@ -59,6 +59,8 @@ export function SubTaskDetail() {
     const subTask = full?.sub_task;
     const parentTask = full?.task ?? null;
     const project = full?.project ?? null;
+    // Viewers read; controls they cannot use are hidden (spec §9).
+    const { canWrite, canAdmin } = useProjectRole(project?.id ?? undefined);
     const agents = full?.agents ?? [];
     const { data: projectLabels } = useProjectLabels(project?.id);
     const { data: people } = useUsers();
@@ -187,25 +189,29 @@ export function SubTaskDetail() {
                     { label: subTask.id, mono: true },
                 ]}
                 title={subTask.title}
-                onTitleSave={(next) => patchSubTask({ title: next })}
+                onTitleSave={canWrite ? (next) => patchSubTask({ title: next }) : undefined}
                 titleSaving={updateSubTask.isPending}
                 issueType="sub_task"
                 headerExtras={
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         {subTask.is_test && <TestItemTag />}
-                        <AddRelatedMenu options={addOptions} label="Add related item" />
+                        {canWrite && (
+                            <AddRelatedMenu options={addOptions} label="Add related item" />
+                        )}
                     </Box>
                 }
                 actions={
-                    <IssueDeleteAction
-                        entityKind="sub_task"
-                        entityTitle={subTask.title}
-                        onDelete={async () => {
-                            await deleteSubTask.mutateAsync(subTask.id);
-                        }}
-                        redirectTo={parentTask ? `/tasks/${parentTask.id}` : '/tasks'}
-                        onClone={() => void handleClone()}
-                    />
+                    canWrite && (
+                        <IssueDeleteAction
+                            entityKind="sub_task"
+                            entityTitle={subTask.title}
+                            onDelete={async () => {
+                                await deleteSubTask.mutateAsync(subTask.id);
+                            }}
+                            redirectTo={parentTask ? `/tasks/${parentTask.id}` : '/tasks'}
+                            onClone={() => void handleClone()}
+                        />
+                    )
                 }
                 rightRail={
                     <>
@@ -214,12 +220,21 @@ export function SubTaskDetail() {
                             issueId={subTask.id}
                             externalLinks={full?.external_links}
                             status={subTask.status}
-                            onStatusPick={(next, override) =>
-                                transitionSubTask.mutate({ id: subTask.id, status: next, override })
+                            onStatusPick={
+                                canWrite
+                                    ? (next, override) =>
+                                          transitionSubTask.mutate({
+                                              id: subTask.id,
+                                              status: next,
+                                              override,
+                                          })
+                                    : undefined
                             }
                             assigneeAgentId={subTask.assignee_agent_id}
-                            onAssign={(agentId) =>
-                                assignSubTask.mutate({ id: subTask.id, agentId })
+                            onAssign={
+                                canWrite
+                                    ? (agentId) => assignSubTask.mutate({ id: subTask.id, agentId })
+                                    : undefined
                             }
                             assignee={assignee}
                             project={project}
@@ -228,12 +243,20 @@ export function SubTaskDetail() {
                             ownerName={ownerName}
                             ownerAccent={ownerAccent}
                             priority={subTask.priority}
-                            onPriorityPick={(next) =>
-                                updateSubTask.mutate({ id: subTask.id, data: { priority: next } })
+                            onPriorityPick={
+                                canWrite
+                                    ? (next) =>
+                                          updateSubTask.mutate({
+                                              id: subTask.id,
+                                              data: { priority: next },
+                                          })
+                                    : undefined
                             }
                             labels={subTask.labels ?? []}
                             labelSuggestions={projectLabels?.labels ?? []}
-                            onLabelsChange={(next) => patchSubTask({ labels: next })}
+                            onLabelsChange={
+                                canWrite ? (next) => patchSubTask({ labels: next }) : undefined
+                            }
                             createdAt={subTask.created_at}
                             updatedAt={subTask.updated_at}
                             totalCostUsd={totalCostUsd}
@@ -253,7 +276,7 @@ export function SubTaskDetail() {
                     placeholder="Describe what this sub-task does…"
                     emptyHint="Click to add a description…"
                     saving={updateSubTask.isPending}
-                    onSave={(next) => patchSubTask({ description: next })}
+                    onSave={canWrite ? (next) => patchSubTask({ description: next }) : undefined}
                 />
 
                 <EditableMarkdownCard
@@ -262,7 +285,9 @@ export function SubTaskDetail() {
                     placeholder={'- User can…\n- System ensures…'}
                     emptyHint="Click to add acceptance criteria, one per line…"
                     saving={updateSubTask.isPending}
-                    onSave={(next) => patchSubTask({ acceptance_criteria: next })}
+                    onSave={
+                        canWrite ? (next) => patchSubTask({ acceptance_criteria: next }) : undefined
+                    }
                 />
 
                 <RelatedItemsCard
@@ -271,7 +296,7 @@ export function SubTaskDetail() {
                     relatedLinks={full?.related_links}
                     externalLinks={full?.external_links}
                     agents={agents}
-                    onOpenPicker={setPickerMode}
+                    onOpenPicker={canWrite ? setPickerMode : undefined}
                     allowAddTestLink
                 />
 
@@ -283,6 +308,8 @@ export function SubTaskDetail() {
                     status={subTask.status}
                     assigneeAgentId={subTask.assignee_agent_id}
                     runs={itemRuns}
+                    canComment={canWrite}
+                    canModerate={canAdmin}
                 />
             </IssueDetailShell>
 

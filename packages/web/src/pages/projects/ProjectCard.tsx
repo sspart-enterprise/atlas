@@ -125,7 +125,7 @@ export function ProjectCard({
                             '& .MuiChip-label': { px: 1.5 },
                         }}
                     />
-                    <ProjectRowMenu onDelete={onDelete} />
+                    <ProjectRowMenu projectId={project.id} onDelete={onDelete} />
                 </Box>
             </Box>
 

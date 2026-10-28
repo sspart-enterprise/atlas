@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import Skeleton from '@mui/material/Skeleton';
 import type { IssueType } from '@atlas/shared';
 import { CopyLinkButton } from '../../components/CopyLinkButton.js';
 import { EditableTitle } from '../../components/EditableTitle.js';
 import { KindIcon } from '../../components/KindIcon.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
+import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
 
 export function IssueDetailLoading({ withBreadcrumb = false }: { withBreadcrumb?: boolean }) {
     return (
@@ -26,7 +28,8 @@ interface BreadcrumbStep {
 interface Props {
     breadcrumbs: BreadcrumbStep[];
     title: string;
-    onTitleSave: (next: string) => Promise<unknown> | unknown;
+    /** Omit for a read-only title (viewers). */
+    onTitleSave?: ((next: string) => Promise<unknown> | unknown) | undefined;
     titleSaving?: boolean | undefined;
     /** The work-item type. Drives the kind icon shown beside the last
      *  breadcrumb crumb (which holds the item number). */
@@ -90,7 +93,16 @@ export function IssueDetailShell({
                         flex: 1,
                     }}
                 >
-                    <EditableTitle value={title} onSave={onTitleSave} saving={titleSaving} />
+                    {onTitleSave ? (
+                        <EditableTitle value={title} onSave={onTitleSave} saving={titleSaving} />
+                    ) : (
+                        <Typography
+                            component="h1"
+                            sx={{ ...PAGE_TITLE_SX, minWidth: 0, overflowWrap: 'anywhere' }}
+                        >
+                            {title}
+                        </Typography>
+                    )}
                 </Box>
                 {actions ? (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>

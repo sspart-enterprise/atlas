@@ -39,6 +39,8 @@ import { useProjects } from '../../hooks/useProjects.js';
 import { useTabParam } from '../../hooks/useTabParam.js';
 import { useDraftGuard } from '../../hooks/useDraftGuard.js';
 import { useToast } from '../../hooks/useToast.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
+import { useProjectRole } from '../../hooks/useTeam.js';
 import { useSetPageTitle } from '../../components/shell/index.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
@@ -113,6 +115,11 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
     const toast = useToast();
     const theme = useTheme();
     const phone = useMediaQuery(theme.breakpoints.down('sm'));
+    const me = useCurrentUser();
+    // Spec §5.1: the workflow's project admins edit it (org admins: every one,
+    // and the only editors of an org workflow); members run it; viewers read.
+    const { canWrite, canAdmin } = useProjectRole(initial.project_id ?? undefined);
+    const readOnly = phone || !canAdmin;
     const { screenToFlowPosition, fitView } = useReactFlow<WfNode, WfEdge>();
     const canvasRef = useRef<HTMLDivElement>(null);
     const [tab, setTab] = useTabParam<TabKey>(TAB_KEYS, 'builder');
@@ -334,7 +341,10 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                 saveDisabled={!dirty || clientErrors.length > 0 || !settings.name.trim()}
                 saving={update.isPending}
                 runDisabledReason={runDisabledReason}
-                onScheduleChange={onSettings}
+                onScheduleChange={canAdmin ? onSettings : undefined}
+                canEdit={canAdmin}
+                canPublish={!me || me.org_role === 'admin'}
+                canRun={canWrite}
                 onSave={() => void save()}
                 onRun={() => void runNow()}
                 onDelete={() => setDeleteOpen(true)}
@@ -383,15 +393,18 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                         sx={{
                             display: 'grid',
                             gap: 3,
-                            gridTemplateColumns: {
-                                xs: 'minmax(0, 1fr)',
-                                md: '200px minmax(0, 1fr)',
-                                lg: '220px minmax(0, 1fr) 320px',
-                            },
+                            // Read-only: no palette or inspector, the canvas takes the row.
+                            gridTemplateColumns: readOnly
+                                ? 'minmax(0, 1fr)'
+                                : {
+                                      xs: 'minmax(0, 1fr)',
+                                      md: '200px minmax(0, 1fr)',
+                                      lg: '220px minmax(0, 1fr) 320px',
+                                  },
                             gridTemplateRows: { lg: 'minmax(520px, calc(100vh - 300px))' },
                         }}
                     >
-                        {!phone && (
+                        {!readOnly && (
                             <Box
                                 sx={{
                                     display: 'flex',
@@ -414,14 +427,14 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                                 nodes={nodes}
                                 edges={edges}
                                 context={context}
-                                readOnly={phone}
+                                readOnly={readOnly}
                                 onNodesChange={onNodesChange}
                                 onEdgesChange={onEdgesChange}
                                 onConnect={onConnect}
                                 onSelectionChange={onSelectionChange}
                                 onDrop={onDrop}
                             >
-                                {!phone && (
+                                {!readOnly && (
                                     <Panel position="top-right">
                                         <Button
                                             size="small"
@@ -438,7 +451,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                                 )}
                             </WorkflowCanvas>
                         </Box>
-                        {!phone && (
+                        {!readOnly && (
                             <Box
                                 sx={{
                                     gridColumn: { md: '1 / -1', lg: 'auto' },

@@ -13,6 +13,7 @@ import Alert from '@mui/material/Alert';
 import FileUploadRounded from '@mui/icons-material/FileUploadRounded';
 import type { IWorkflowImportResult } from '@atlas/shared';
 import { useProjects } from '../../hooks/useProjects.js';
+import { useProjectRoles } from '../../hooks/useTeam.js';
 import { useImportWorkflow } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
@@ -47,7 +48,10 @@ export function importDetail(r: IWorkflowImportResult): string {
 export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const navigate = useNavigate();
     const toast = useToast();
-    const { data: projects = [] } = useProjects();
+    const { data: allProjects = [] } = useProjects();
+    // A project's workflows are its admins' to create (spec §5.1).
+    const roleOf = useProjectRoles(allProjects.map((p) => p.id));
+    const projects = allProjects.filter((p) => roleOf(p.id).canAdmin);
     const importWorkflow = useImportWorkflow();
     const fileRef = useRef<HTMLInputElement>(null);
     const [projectId, setProjectId] = useState('');

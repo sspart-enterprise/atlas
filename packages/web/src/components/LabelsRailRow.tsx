@@ -15,7 +15,8 @@ import { useThemeModeContext } from '../hooks/useThemeModeContext.js';
 
 interface Props {
     labels: string[];
-    onChange: (next: string[]) => Promise<unknown> | void;
+    /** Omit for read-only chips (viewers). */
+    onChange?: ((next: string[]) => Promise<unknown> | void) | undefined;
     suggestions: string[];
 }
 
@@ -89,11 +90,41 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
         // `['labels']` on success and toasts a failure; the chips fall back to
         // the saved labels either way.
         try {
-            await onChange(next);
+            await onChange?.(next);
         } catch {
             // Toasted by the caller's mutation.
         }
     }
+
+    const chip = (l: string) => {
+        const c = labelColor(l);
+        return (
+            <Box
+                key={l}
+                sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    height: 22,
+                    px: 1,
+                    borderRadius: '4px',
+                    background: c.bg,
+                    color: c.fg,
+                    border: `1px solid ${c.border}`,
+                    fontFamily: CHIP_FONT,
+                    fontSize: 11,
+                    lineHeight: 1,
+                    // Stays crisp even when the rail compresses.
+                    maxWidth: '100%',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                }}
+                title={l}
+            >
+                {l}
+            </Box>
+        );
+    };
 
     function beginEdit() {
         setStaged([...labels]);
@@ -125,7 +156,15 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                 Labels
             </Typography>
 
-            {editing ? (
+            {!onChange ? (
+                labels.length === 0 ? (
+                    <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate40 }}>—</Typography>
+                ) : (
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                        {labels.map(chip)}
+                    </Box>
+                )
+            ) : editing ? (
                 <Autocomplete
                     multiple
                     freeSolo
@@ -307,35 +346,7 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                         },
                     }}
                 >
-                    {labels.map((l) => {
-                        const c = labelColor(l);
-                        return (
-                            <Box
-                                key={l}
-                                sx={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    height: 22,
-                                    px: 1,
-                                    borderRadius: '4px',
-                                    background: c.bg,
-                                    color: c.fg,
-                                    border: `1px solid ${c.border}`,
-                                    fontFamily: CHIP_FONT,
-                                    fontSize: 11,
-                                    lineHeight: 1,
-                                    // Stays crisp even when the rail compresses.
-                                    maxWidth: '100%',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                                title={l}
-                            >
-                                {l}
-                            </Box>
-                        );
-                    })}
+                    {labels.map(chip)}
                     <Box
                         sx={{
                             display: 'inline-flex',

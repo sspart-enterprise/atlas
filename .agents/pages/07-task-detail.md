@@ -11,7 +11,8 @@ Full view of one Task (ADR 0015): its brief (description, acceptance criteria), 
 - **Populated**: shared `IssueDetailShell` (`pages/issues/IssueDetailShell.tsx`)
 
 ## UI elements
-- **Role gating (P2, spec §5.1/§9)** — `useProjectRole(project.id)`: a viewer sees no `+` add-related menu, no delete, no **Add sub-task** / **Reorder**, and the **Workflow** row is plain text (no select, no **Start now** / **Continue**). **Start now** / **Continue** also need project admin or the Task owner. The rail's owner chip and "unassigned" fallback show the **Task owner** (`owner_user_id`), not the signed-in user. Activity names the person behind a comment (`author_user_id`) or event (`actor_user_id`).
+- **Role gating (P2, spec §5.1/§9)** — `useProjectRole(project.id)`: a viewer sees no `+` add-related menu, no delete, no **Add sub-task** / **Reorder**, and the **Workflow** row is plain text (no select, no **Start now** / **Continue**). A viewer also gets a plain title (no inline edit), Description / Acceptance criteria cards with no **Edit** (an empty one shows `—`), Status / Assignee / Priority rows that don't open a picker, read-only Labels chips and Repos, no Link / dependency / PR-link add or unlink in Related items, and no comment composer. Comment **Edit** / **Delete** show only on your own comments, or on every comment for a project admin (the API's `ownComment` rule).
+- **Task owner** row (rail, under Assignee; `components/TaskOwnerRow.tsx`) — the owner's chip (or "No owner"). For project admins (and org admins) the row opens a people picker: active org admins plus project members/admins (never viewers — the API's `assertOwnerEligible`); picking one sends `PATCH /api/tasks/:id { owner_user_id }` (sub-tasks follow). Others see the row read-only. **Start now** / **Continue** also need project admin or the Task owner. The rail's owner chip and "unassigned" fallback show the **Task owner** (`owner_user_id`), not the signed-in user. Activity names the person behind a comment (`author_user_id`) or event (`actor_user_id`).
 - **Test tag** — a Task made by an agent test run (`is_test`) shows a `TEST` pill beside the `+` add-related menu.
 
 **Shell**
@@ -67,7 +68,7 @@ Full view of one Task (ADR 0015): its brief (description, acceptance criteria), 
 - **Entities**: `task`, `sub_task`, `workflow`, `workflow_run`, `comment`, `issue_event`, `agent`.
 
 ## Coming soon on this page
-- Task owner picker (project admins) — see `coming-soon.md`.
+- None.
 
 **Closing a verified Task.** Choosing **Done** while only `in_review` sub-tasks block it shows a toast "N sub-task(s) in review — Close them with the Task?" with **Close them too** → the same PATCH with `close_sub_tasks: true`. Any sub-task still open keeps the usual "Cannot close — open children" toast. When the Task's PR merges on GitHub, the Task and its reviewed sub-tasks close by themselves (`external-links.ts` `closeMergedTask`; the scheduler re-checks in-review Tasks' PRs every tick, TTL 5 min). **Red CI (migration 023):** the same tick reads CI on each open PR; when it goes red on a new commit the Task gets a "Workflow" comment listing the failing checks, a needs-you notification, and — at most twice per Task, never while a run is live — an automatic fix: a **Fix failing CI: …** sub-task and a continue from the Sub-tasks step (or a restart on the same branch when the workflow has none). Past two attempts it only comments and notifies. **Path** in Details shows the latest workflow run's worktree while that folder exists.
 

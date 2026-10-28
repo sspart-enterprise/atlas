@@ -26,6 +26,12 @@ interface Props {
     onDelete: () => void;
     /** Omitted on surfaces with no draft to edit; the schedule then reads flat. */
     onScheduleChange?: ((patch: Partial<IWorkflow>) => void) | undefined;
+    /** Spec §5.1: editing is the workflow's project admins' (org admins' for an org workflow). */
+    canEdit?: boolean | undefined;
+    /** Marketplace publish is an org-admin move. */
+    canPublish?: boolean | undefined;
+    /** Starting a run needs a member of the workflow's project. */
+    canRun?: boolean | undefined;
 }
 
 function Icon({ name }: { name: string }) {
@@ -52,6 +58,9 @@ export function WorkflowHeader({
     onRun,
     onDelete,
     onScheduleChange,
+    canEdit = true,
+    canPublish = true,
+    canRun = true,
 }: Props) {
     const active = wf.status === 'active';
     const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -174,35 +183,39 @@ export function WorkflowHeader({
                 </Typography>
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-                <Button
-                    variant="contained"
-                    onClick={onSave}
-                    disabled={saveDisabled || saving}
-                    startIcon={<Icon name="save" />}
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        bgcolor: ATLAS_PALETTE.green,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                    }}
-                >
-                    {saving ? 'Saving…' : 'Save'}
-                </Button>
-                <Tooltip title={runDisabledReason ?? ''}>
-                    <Box component="span">
-                        <Button
-                            variant="outlined"
-                            onClick={onRun}
-                            disabled={runDisabledReason !== null}
-                            startIcon={<Icon name="play_arrow" />}
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
-                            Run now
-                        </Button>
-                    </Box>
-                </Tooltip>
-                {wf.upgrade_available && (
+                {canEdit && (
+                    <Button
+                        variant="contained"
+                        onClick={onSave}
+                        disabled={saveDisabled || saving}
+                        startIcon={<Icon name="save" />}
+                        sx={{
+                            textTransform: 'none',
+                            fontWeight: 600,
+                            bgcolor: ATLAS_PALETTE.green,
+                            boxShadow: 'none',
+                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                        }}
+                    >
+                        {saving ? 'Saving…' : 'Save'}
+                    </Button>
+                )}
+                {canRun && (
+                    <Tooltip title={runDisabledReason ?? ''}>
+                        <Box component="span">
+                            <Button
+                                variant="outlined"
+                                onClick={onRun}
+                                disabled={runDisabledReason !== null}
+                                startIcon={<Icon name="play_arrow" />}
+                                sx={{ textTransform: 'none', fontWeight: 600 }}
+                            >
+                                Run now
+                            </Button>
+                        </Box>
+                    </Tooltip>
+                )}
+                {canEdit && wf.upgrade_available && (
                     <Tooltip title="This workflow's marketplace source has a newer version">
                         <Box component="span">
                             <Button
@@ -230,34 +243,38 @@ export function WorkflowHeader({
                         </Button>
                     </Box>
                 </Tooltip>
-                <Tooltip
-                    title={
-                        dirty
-                            ? 'Save your changes before publishing'
-                            : 'Lists it in your own marketplace on this Atlas. Nothing leaves this machine.'
-                    }
-                >
-                    <Box component="span">
-                        <Button
-                            variant="outlined"
-                            onClick={() => void handlePublish()}
-                            disabled={dirty || publish.isPending}
-                            startIcon={<Icon name="storefront" />}
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
-                            {publish.isPending ? 'Publishing…' : 'Publish'}
-                        </Button>
-                    </Box>
-                </Tooltip>
-                <Tooltip title="Delete workflow">
-                    <IconButton
-                        aria-label="Delete workflow"
-                        onClick={onDelete}
-                        sx={{ color: ATLAS_PALETTE.slate60 }}
+                {canEdit && canPublish && (
+                    <Tooltip
+                        title={
+                            dirty
+                                ? 'Save your changes before publishing'
+                                : 'Lists it in your own marketplace on this Atlas. Nothing leaves this machine.'
+                        }
                     >
-                        <Icon name="delete" />
-                    </IconButton>
-                </Tooltip>
+                        <Box component="span">
+                            <Button
+                                variant="outlined"
+                                onClick={() => void handlePublish()}
+                                disabled={dirty || publish.isPending}
+                                startIcon={<Icon name="storefront" />}
+                                sx={{ textTransform: 'none', fontWeight: 600 }}
+                            >
+                                {publish.isPending ? 'Publishing…' : 'Publish'}
+                            </Button>
+                        </Box>
+                    </Tooltip>
+                )}
+                {canEdit && (
+                    <Tooltip title="Delete workflow">
+                        <IconButton
+                            aria-label="Delete workflow"
+                            onClick={onDelete}
+                            sx={{ color: ATLAS_PALETTE.slate60 }}
+                        >
+                            <Icon name="delete" />
+                        </IconButton>
+                    </Tooltip>
+                )}
             </Box>
             {onScheduleChange && (
                 <WorkflowScheduleDialog

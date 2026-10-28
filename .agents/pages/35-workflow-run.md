@@ -59,6 +59,7 @@ Watch one workflow run move node-by-node: the run's `graph_snapshot` on a read-o
 - `GET /api/workflows?project_id=`, `GET /api/agents`, `GET /api/issues/tree?project_id=`
 
 ## Permissions / guards
+- **Resume** / **Stop** are hidden from viewers (`useProjectRole(run.project_id)`); a member's stop/resume on someone else's Task is refused by the API (own-Task rule).
 - Post-onboarding only.
 
 ## Edge cases / quirks

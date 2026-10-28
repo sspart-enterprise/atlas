@@ -74,12 +74,7 @@ function compare(a: ProjectRow, b: ProjectRow, key: SortKey, dir: SortDir): numb
     return 0;
 }
 
-export function ProjectsTable({
-    rows,
-    ownerName,
-    onRowClick,
-    onDelete,
-}: IProjectsTableProps) {
+export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjectsTableProps) {
     const [sortKey, setSortKey] = useState<SortKey>('lastActivity');
     const [sortDir, setSortDir] = useState<SortDir>('desc');
 
@@ -120,7 +115,12 @@ export function ProjectsTable({
                                         key={col.key}
                                         align="left"
                                         {...(isActive
-                                            ? { 'aria-sort': sortDir === 'asc' ? 'ascending' : 'descending' }
+                                            ? {
+                                                  'aria-sort':
+                                                      sortDir === 'asc'
+                                                          ? 'ascending'
+                                                          : 'descending',
+                                              }
                                             : {})}
                                         sx={{
                                             textTransform: 'uppercase',
@@ -250,6 +250,7 @@ export function ProjectsTable({
                                     onClick={(e) => e.stopPropagation()}
                                 >
                                     <ProjectRowMenu
+                                        projectId={row.id}
                                         onDelete={() => onDelete(row.id)}
                                     />
                                 </TableCell>

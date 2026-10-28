@@ -5,6 +5,7 @@ import type { IProject, IProjectRepo } from '@atlas/shared';
 import { Breadcrumb } from '../../components/index.js';
 import { ATLAS_PALETTE, VISUALLY_HIDDEN } from '../../theme/tokens.js';
 import { ProjectActionsMenu } from './ProjectActionsMenu.js';
+import { useProjectRole } from '../../hooks/useTeam.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
 
 interface Props {
@@ -58,6 +59,7 @@ export const ProjectHeader = memo(function ProjectHeader({
     onGenerateAiScaffold,
     aiScaffoldEnabled,
 }: Props) {
+    const { canAdmin } = useProjectRole(project.id);
     return (
         <Box sx={{ mb: 5 }}>
             {/* MobileAppBar already shows the project name + "Project" subtitle;
@@ -156,14 +158,17 @@ export const ProjectHeader = memo(function ProjectHeader({
                     </Box>
                 </Box>
 
-                <ProjectActionsMenu
-                    onRename={onRename}
-                    onEditGuardrails={onEditGuardrails}
-                    onManageSecrets={onManageSecrets}
-                    onDelete={onDelete}
-                    {...(onGenerateAiScaffold ? { onGenerateAiScaffold } : {})}
-                    {...(aiScaffoldEnabled !== undefined ? { aiScaffoldEnabled } : {})}
-                />
+                {/* Every item but "Edit guard-rails" is a project-admin write (spec §5.1). */}
+                {canAdmin && (
+                    <ProjectActionsMenu
+                        onRename={onRename}
+                        onEditGuardrails={onEditGuardrails}
+                        onManageSecrets={onManageSecrets}
+                        onDelete={onDelete}
+                        {...(onGenerateAiScaffold ? { onGenerateAiScaffold } : {})}
+                        {...(aiScaffoldEnabled !== undefined ? { aiScaffoldEnabled } : {})}
+                    />
+                )}
             </Box>
         </Box>
     );

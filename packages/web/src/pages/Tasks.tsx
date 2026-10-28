@@ -20,6 +20,7 @@ import { useTasks, useTransitionTask } from '../hooks/useTasks.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useAgents } from '../hooks/useAgents.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
+import { useProjectRoles } from '../hooks/useTeam.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import type { IssueStatus, ITaskListItem } from '@atlas/shared';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
@@ -54,6 +55,9 @@ export function Tasks() {
     const { data: projects = [], error: projectsError, refetch: refetchProjects } = useProjects();
     const { data: agents = [] } = useAgents();
     const currentUser = useCurrentUser();
+    // Spec §9: a viewer of every project creates nothing and moves no card.
+    const roleOf = useProjectRoles(projects.map((p) => p.id));
+    const canCreate = projects.length === 0 || projects.some((p) => roleOf(p.id).canWrite);
 
     // `?project=` holds the name (links from Project Detail); an id works too.
     const project = projectSlug
@@ -121,7 +125,7 @@ export function Tasks() {
                     <>
                         {/* Phones: no Kanban, and the FAB creates. */}
                         {!isMobile && <ViewModeToggle value={viewMode} onChange={setViewMode} />}
-                        {!isMobile && (
+                        {!isMobile && canCreate && (
                             <Button
                                 variant="contained"
                                 startIcon={
@@ -224,6 +228,7 @@ export function Tasks() {
                             title: e.title,
                             status: e.status,
                             assignee_agent_id: e.assignee_agent_id,
+                            locked: !roleOf(e.project_id).canWrite,
                         })) satisfies KanbanItem[]
                     }
                     agents={agents}
@@ -251,10 +256,10 @@ export function Tasks() {
                     agents={agents}
                     ownerName={ownerName}
                     ownerAccent={ownerAccent}
-                    onCreate={() => navigate('/tasks/new')}
+                    onCreate={canCreate ? () => navigate('/tasks/new') : undefined}
                 />
             )}
-            <PageFab onClick={() => navigate('/tasks/new')} label="New task" />
+            {canCreate && <PageFab onClick={() => navigate('/tasks/new')} label="New task" />}
         </Box>
     );
 }

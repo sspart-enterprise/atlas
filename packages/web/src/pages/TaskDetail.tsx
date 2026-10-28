@@ -23,6 +23,7 @@ import {
 } from '../components/index.js';
 import { TestItemTag } from '../components/TestItemTag.js';
 import { LabelsFormField } from '../components/LabelsFormField.js';
+import { TaskOwnerRow } from '../components/TaskOwnerRow.js';
 import { MarkdownPreview } from '../components/MarkdownPreview.js';
 import {
     useTaskFull,
@@ -62,7 +63,9 @@ const CARD_TITLE_SX = {
 function ReadOnlyCard({ title, children }: { title: string; children: ReactNode }) {
     return (
         <Box sx={CARD_SX}>
-            <Typography component="h2" sx={CARD_TITLE_SX}>{title}</Typography>
+            <Typography component="h2" sx={CARD_TITLE_SX}>
+                {title}
+            </Typography>
             {children}
         </Box>
     );
@@ -108,7 +111,9 @@ function AddSubTaskForm({
             }}
             sx={{ ...CARD_SX, display: 'flex', flexDirection: 'column', gap: 3 }}
         >
-            <Typography component="h2" sx={{ ...CARD_TITLE_SX, mb: 0 }}>New sub-task</Typography>
+            <Typography component="h2" sx={{ ...CARD_TITLE_SX, mb: 0 }}>
+                New sub-task
+            </Typography>
             <TextField
                 size="small"
                 label="Title"
@@ -183,7 +188,7 @@ export function TaskDetail() {
     const { data: projectLabels } = useProjectLabels(project?.id);
     const { data: people } = useUsers();
     // Viewers read; controls they cannot use are hidden (spec §9).
-    const { canWrite } = useProjectRole(project?.id);
+    const { canWrite, canAdmin } = useProjectRole(project?.id);
 
     const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w])), [agents]);
 
@@ -247,15 +252,19 @@ export function TaskDetail() {
                     { label: task.id, mono: true },
                 ]}
                 title={task.title}
-                onTitleSave={(next) =>
-                    updateTask.mutateAsync({ id: task.id, data: { title: next } })
+                onTitleSave={
+                    canWrite
+                        ? (next) => updateTask.mutateAsync({ id: task.id, data: { title: next } })
+                        : undefined
                 }
                 titleSaving={updateTask.isPending}
                 issueType="task"
                 headerExtras={
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         {task.is_test && <TestItemTag />}
-                        {canWrite && <AddRelatedMenu options={addOptions} label="Add related item" />}
+                        {canWrite && (
+                            <AddRelatedMenu options={addOptions} label="Add related item" />
+                        )}
                     </Box>
                 }
                 actions={
@@ -277,28 +286,74 @@ export function TaskDetail() {
                             issueId={task.id}
                             externalLinks={full?.external_links}
                             status={task.status}
-                            onStatusPick={(next, override) =>
-                                transitionTask.mutate({ id: task.id, status: next, override })
+                            onStatusPick={
+                                canWrite
+                                    ? (next, override) =>
+                                          transitionTask.mutate({
+                                              id: task.id,
+                                              status: next,
+                                              override,
+                                          })
+                                    : undefined
                             }
                             assigneeAgentId={task.assignee_agent_id}
-                            onAssign={(agentId) => assignTask.mutate({ id: task.id, agentId })}
+                            onAssign={
+                                canWrite
+                                    ? (agentId) => assignTask.mutate({ id: task.id, agentId })
+                                    : undefined
+                            }
                             assignee={assignee}
+                            ownerSlot={
+                                project && (
+                                    <TaskOwnerRow
+                                        projectId={project.id}
+                                        ownerUserId={task.owner_user_id}
+                                        onChange={
+                                            canAdmin
+                                                ? (userId) =>
+                                                      updateTask.mutateAsync({
+                                                          id: task.id,
+                                                          data: { owner_user_id: userId },
+                                                      })
+                                                : undefined
+                                        }
+                                    />
+                                )
+                            }
                             project={project}
                             reporter={reporter}
                             ownerName={ownerName}
                             ownerAccent={ownerAccent}
                             priority={task.priority}
-                            onPriorityPick={(next) =>
-                                updateTask.mutate({ id: task.id, data: { priority: next } })
+                            onPriorityPick={
+                                canWrite
+                                    ? (next) =>
+                                          updateTask.mutate({
+                                              id: task.id,
+                                              data: { priority: next },
+                                          })
+                                    : undefined
                             }
                             labels={task.labels ?? []}
                             labelSuggestions={labelSuggestions}
-                            onLabelsChange={(next) =>
-                                updateTask.mutateAsync({ id: task.id, data: { labels: next } })
+                            onLabelsChange={
+                                canWrite
+                                    ? (next) =>
+                                          updateTask.mutateAsync({
+                                              id: task.id,
+                                              data: { labels: next },
+                                          })
+                                    : undefined
                             }
                             repoIds={task.repo_ids ?? []}
-                            onRepoIdsChange={(next) =>
-                                updateTask.mutateAsync({ id: task.id, data: { repo_ids: next } })
+                            onRepoIdsChange={
+                                canWrite
+                                    ? (next) =>
+                                          updateTask.mutateAsync({
+                                              id: task.id,
+                                              data: { repo_ids: next },
+                                          })
+                                    : undefined
                             }
                             createdAt={task.created_at}
                             updatedAt={task.updated_at}
@@ -321,8 +376,14 @@ export function TaskDetail() {
                     placeholder="Describe what this task is for…"
                     emptyHint="Click to add a description…"
                     saving={updateTask.isPending}
-                    onSave={(next) =>
-                        updateTask.mutateAsync({ id: task.id, data: { description: next } })
+                    onSave={
+                        canWrite
+                            ? (next) =>
+                                  updateTask.mutateAsync({
+                                      id: task.id,
+                                      data: { description: next },
+                                  })
+                            : undefined
                     }
                 />
 
@@ -332,8 +393,14 @@ export function TaskDetail() {
                     placeholder={'- User can…\n- System ensures…'}
                     emptyHint="Click to add acceptance criteria, one per line…"
                     saving={updateTask.isPending}
-                    onSave={(next) =>
-                        updateTask.mutateAsync({ id: task.id, data: { acceptance_criteria: next } })
+                    onSave={
+                        canWrite
+                            ? (next) =>
+                                  updateTask.mutateAsync({
+                                      id: task.id,
+                                      data: { acceptance_criteria: next },
+                                  })
+                            : undefined
                     }
                 />
 
@@ -422,7 +489,7 @@ export function TaskDetail() {
                     relatedLinks={full?.related_links}
                     externalLinks={full?.external_links}
                     agents={agents}
-                    onOpenPicker={setPickerMode}
+                    onOpenPicker={canWrite ? setPickerMode : undefined}
                 />
 
                 <ConversationCard
@@ -433,6 +500,8 @@ export function TaskDetail() {
                     status={task.status}
                     assigneeAgentId={task.assignee_agent_id}
                     runs={itemRuns}
+                    canComment={canWrite}
+                    canModerate={canAdmin}
                 />
             </IssueDetailShell>
 

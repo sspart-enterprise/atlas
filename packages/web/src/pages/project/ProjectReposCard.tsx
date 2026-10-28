@@ -33,6 +33,7 @@ import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
 import { RecloneProjectModal } from '../projects/RecloneProjectModal.js';
 import { AddRepoDialog } from './AddRepoDialog.js';
+import { useProjectRole } from '../../hooks/useTeam.js';
 import { CredentialSelect } from '../projects/RepoFormParts.js';
 
 const MONO = '"JetBrains Mono", monospace';
@@ -52,6 +53,8 @@ export function ProjectReposCard({ project, displayId }: Props) {
     const { data: repos, isLoading, error, refetch } = useProjectRepos(projectId);
     const remove = useRemoveProjectRepo(projectId);
     const toast = useToast();
+    // Repos are project settings (admins); members may open their checkout.
+    const { canWrite, canAdmin } = useProjectRole(projectId);
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<IProjectRepo | null>(null);
     const [removing, setRemoving] = useState<IProjectRepo | null>(null);
@@ -110,15 +113,17 @@ export function ProjectReposCard({ project, displayId }: Props) {
                         scripts — the scripts live on the Setup tab.
                     </Typography>
                 </Box>
-                <Button
-                    variant="outlined"
-                    size="small"
-                    startIcon={<AddRounded />}
-                    onClick={() => setAdding(true)}
-                    sx={{ textTransform: 'none', flexShrink: 0 }}
-                >
-                    Add repo
-                </Button>
+                {canAdmin && (
+                    <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<AddRounded />}
+                        onClick={() => setAdding(true)}
+                        sx={{ textTransform: 'none', flexShrink: 0 }}
+                    >
+                        Add repo
+                    </Button>
+                )}
             </Box>
 
             {isLoading && (
@@ -195,33 +200,43 @@ export function ProjectReposCard({ project, displayId }: Props) {
                             </Box>
                         )}
                     </Box>
-                    <RowActionMenu
-                        ariaLabel={`Actions for ${repo.name}`}
-                        items={[
-                            {
-                                label: 'Edit',
-                                icon: <EditRounded fontSize="small" />,
-                                onClick: () => setEditing(repo),
-                            },
-                            {
-                                label: 'Pull from remote…',
-                                icon: <RefreshRounded fontSize="small" />,
-                                onClick: () => setRecloning(repo),
-                            },
-                            {
-                                label: 'Open folder',
-                                icon: <FolderOpenRounded fontSize="small" />,
-                                onClick: () => void openFolder(repo),
-                            },
-                            {
-                                label: 'Remove',
-                                icon: <DeleteOutlineRounded fontSize="small" />,
-                                onClick: () => setRemoving(repo),
-                                danger: true,
-                                dividerAbove: true,
-                            },
-                        ]}
-                    />
+                    {canWrite && (
+                        <RowActionMenu
+                            ariaLabel={`Actions for ${repo.name}`}
+                            items={[
+                                ...(canAdmin
+                                    ? [
+                                          {
+                                              label: 'Edit',
+                                              icon: <EditRounded fontSize="small" />,
+                                              onClick: () => setEditing(repo),
+                                          },
+                                          {
+                                              label: 'Pull from remote…',
+                                              icon: <RefreshRounded fontSize="small" />,
+                                              onClick: () => setRecloning(repo),
+                                          },
+                                      ]
+                                    : []),
+                                {
+                                    label: 'Open folder',
+                                    icon: <FolderOpenRounded fontSize="small" />,
+                                    onClick: () => void openFolder(repo),
+                                },
+                                ...(canAdmin
+                                    ? [
+                                          {
+                                              label: 'Remove',
+                                              icon: <DeleteOutlineRounded fontSize="small" />,
+                                              onClick: () => setRemoving(repo),
+                                              danger: true,
+                                              dividerAbove: true,
+                                          },
+                                      ]
+                                    : []),
+                            ]}
+                        />
+                    )}
                 </Box>
             ))}
 

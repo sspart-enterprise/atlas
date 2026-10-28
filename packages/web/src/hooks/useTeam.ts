@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+    useInfiniteQuery,
+    useMutation,
+    useQueries,
+    useQuery,
+    useQueryClient,
+} from '@tanstack/react-query';
 import type { IUser, OrgRole, ProjectRole, UserStatus } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { useCurrentUser } from './useAuth.js';
@@ -11,7 +17,11 @@ const membersKey = (projectId: string) => ['projects', projectId, 'members'] as 
 
 /** Every active person (pickers, activity names). */
 export function useUsers() {
-    return useQuery({ queryKey: USERS_KEY, queryFn: () => api.users.list(), staleTime: 5 * 60_000 });
+    return useQuery({
+        queryKey: USERS_KEY,
+        queryFn: () => api.users.list(),
+        staleTime: 5 * 60_000,
+    });
 }
 
 /** id → display name, for "who did it" in activity and owner chips. */
@@ -37,8 +47,12 @@ function useInvalidateUsers() {
 export function useCreateUser() {
     const invalidate = useInvalidateUsers();
     return useMutation({
-        mutationFn: (data: { email: string; display_name: string; org_role: OrgRole; password?: string }) =>
-            api.admin.createUser(data),
+        mutationFn: (data: {
+            email: string;
+            display_name: string;
+            org_role: OrgRole;
+            password?: string;
+        }) => api.admin.createUser(data),
         onSuccess: invalidate,
     });
 }
@@ -57,7 +71,10 @@ export function useAuditLog(action: string | undefined) {
     return useInfiniteQuery({
         queryKey: ['admin', 'audit', action ?? ''],
         queryFn: ({ pageParam }) =>
-            api.admin.audit({ ...(action ? { action } : {}), ...(pageParam ? { before: pageParam } : {}) }),
+            api.admin.audit({
+                ...(action ? { action } : {}),
+                ...(pageParam ? { before: pageParam } : {}),
+            }),
         initialPageParam: null as string | null,
         getNextPageParam: (last) => last.next_before,
     });
@@ -79,7 +96,8 @@ function useInvalidateMembers(projectId: string) {
 export function useAddMember(projectId: string) {
     const invalidate = useInvalidateMembers(projectId);
     return useMutation({
-        mutationFn: ({ userId, role }: { userId: string; role: ProjectRole }) => api.members.add(projectId, userId, role),
+        mutationFn: ({ userId, role }: { userId: string; role: ProjectRole }) =>
+            api.members.add(projectId, userId, role),
         onSuccess: invalidate,
     });
 }
@@ -101,26 +119,47 @@ export function useRemoveMember(projectId: string) {
     });
 }
 
-/**
- * The caller's role on a project: org admins hold `admin` everywhere. Controls
- * a role lacks are hidden, not greyed (spec §9). `null` while loading.
- */
-export function useProjectRole(projectId: string | undefined): {
+export interface IProjectAccess {
     role: ProjectRole | null;
     canWrite: boolean;
     canAdmin: boolean;
-} {
+}
+
+const access = (role: ProjectRole | null): IProjectAccess => ({
+    role,
+    canWrite: role === 'admin' || role === 'member',
+    canAdmin: role === 'admin',
+});
+
+/**
+ * The caller's role on each of several projects (cross-project lists). Reads
+ * the same members queries as `useProjectRole`, so they share one cache.
+ */
+export function useProjectRoles(
+    projectIds: readonly (string | null | undefined)[]
+): (projectId: string | null | undefined) => IProjectAccess {
     const me = useCurrentUser();
     // AuthGate renders the shell only once `me` is loaded; without it (an
     // isolated component) nothing is hidden. The server enforces either way.
     const isOrgAdmin = !me || me.org_role === 'admin';
-    const { data } = useQuery({
-        queryKey: membersKey(projectId ?? ''),
-        queryFn: () => api.members.list(projectId as string),
-        enabled: Boolean(projectId) && Boolean(me) && !isOrgAdmin,
+    const ids = isOrgAdmin ? [] : [...new Set(projectIds.filter((p): p is string => Boolean(p)))];
+    const results = useQueries({
+        queries: ids.map((id) => ({
+            queryKey: membersKey(id),
+            queryFn: () => api.members.list(id),
+        })),
     });
-    const role: ProjectRole | null = isOrgAdmin
-        ? 'admin'
-        : ((data ?? []).find((m) => m.user_id === me?.id)?.role ?? null);
-    return { role, canWrite: role === 'admin' || role === 'member', canAdmin: role === 'admin' };
+    return (projectId) => {
+        if (isOrgAdmin) return access('admin');
+        const i = projectId ? ids.indexOf(projectId) : -1;
+        return access(results[i]?.data?.find((m) => m.user_id === me?.id)?.role ?? null);
+    };
+}
+
+/**
+ * The caller's role on a project: org admins hold `admin` everywhere. Controls
+ * a role lacks are hidden, not greyed (spec §9). `null` while loading.
+ */
+export function useProjectRole(projectId: string | undefined): IProjectAccess {
+    return useProjectRoles([projectId])(projectId);
 }

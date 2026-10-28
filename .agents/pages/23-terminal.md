@@ -61,6 +61,7 @@ List every PTY-backed Claude Code, GitHub Copilot, or Ollama CLI session scoped 
 - (Indirectly via `StopSessionModal`) `POST /api/cli/sessions/:id/preflight-stop`, `GET /api/cli/sessions/:id/diff`, `GET /api/cli/sessions/:id/diff/file`, `POST /api/cli/sessions/:id/stop`
 
 ## Permissions / guards
+- The Start-session dialog's project list holds only projects where the caller is a member or admin (`useProjectRoles`).
 - Post-onboarding only.
 - The dialog requires a project — Start is disabled until one is picked.
 

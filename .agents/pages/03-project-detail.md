@@ -87,6 +87,7 @@ All three **Edit guard-rails** affordances (header badge, actions menu, right-ra
 - `GET/POST /api/projects/:id/repos`, `PATCH/DELETE /api/projects/:id/repos/:repoId`, `GET /api/credentials`, `GET /api/projects/folder-origin` (Repos tab)
 
 ## Permissions / guards
+- **Role gating (spec §5.1/§9)** — `useProjectRole(id)`: the header kebab (`ProjectActionsMenu`: rename, guard-rails, secrets, AI scaffold, delete) and the **Jira** and **Setup** tabs are project admins' only (a non-admin on `?tab=jira|setup` lands on Overview). Repos tab: **Add repo** and the row's Edit / Pull from remote… / Remove are admins'; members get a row menu with **Open folder** only; viewers get no row menu. Guard-rails tab: add / edit / delete / pause rules and add / open scripts are admins'. The rail's guard-rails link reads **View →** for non-admins.
 - Post-onboarding only.
 - Right rail is hidden when `currentTab === 'guardrails'`.
 
