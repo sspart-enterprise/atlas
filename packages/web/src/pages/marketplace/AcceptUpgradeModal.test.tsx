@@ -195,6 +195,40 @@ describe('AcceptUpgradeModal', () => {
         await waitFor(() => expect(onAccepted).toHaveBeenCalled());
     });
 
+    it.each([
+        ['accept-upgrade', /Accept selected/i, /Apply selected/i],
+        ['dismiss-upgrade', /Dismiss upgrade/i, 'Dismiss'],
+    ] as const)('shows the error when %s fails instead of swallowing it', async (route, open, confirm) => {
+        const onAccepted = vi.fn();
+        const onDismissed = vi.fn();
+        server.use(
+            http.get(`${BASE}/marketplace/agents/agent-coder/diff/agent-coder`, () =>
+                HttpResponse.json(diff)
+            ),
+            http.post(`${BASE}/agents/agent-coder/${route}`, () =>
+                HttpResponse.json({ error: 'Upgrade went stale', kind: 'conflict' }, { status: 409 })
+            )
+        );
+        renderWithProviders(
+            <AcceptUpgradeModal
+                open
+                onClose={() => {}}
+                agentId="agent-coder"
+                marketplaceId="agent-coder"
+                onAccepted={onAccepted}
+                onDismissed={onDismissed}
+            />
+        );
+        fireEvent.click(await screen.findByRole('button', { name: open }));
+        fireEvent.click(await screen.findByRole('button', { name: confirm }));
+        await waitFor(() =>
+            expect(screen.queryByRole('button', { name: confirm })).not.toBeInTheDocument()
+        );
+        expect(await screen.findByText(/Upgrade went stale/)).toBeInTheDocument();
+        expect(onAccepted).not.toHaveBeenCalled();
+        expect(onDismissed).not.toHaveBeenCalled();
+    });
+
     it('opens then confirms the Dismiss flow → fires onDismissed', async () => {
         const onDismissed = vi.fn();
         server.use(
