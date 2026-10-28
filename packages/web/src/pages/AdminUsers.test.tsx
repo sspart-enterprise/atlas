@@ -89,4 +89,31 @@ describe('AdminAudit', () => {
         expect(screen.getByRole('cell', { name: 'Ada Admin' })).toBeInTheDocument();
         expect(screen.getByRole('cell', { name: 'project p1' })).toBeInTheDocument();
     });
+
+    it('pages older entries with Load more until the last page', async () => {
+        const entry = (id: string, action: string, created_at: string) => ({
+            id, user_id: null, runner_id: null, action, target_type: null, target_id: null, detail: {}, ip: null, created_at,
+        });
+        const befores: (string | null)[] = [];
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/admin/users`, () => HttpResponse.json([me])),
+            http.get(`${BASE}/admin/audit`, ({ request }) => {
+                const before = new URL(request.url).searchParams.get('before');
+                befores.push(before);
+                return HttpResponse.json(
+                    before
+                        ? { entries: [entry('1', 'auth.logout', '2026-10-27T09:00:00.000Z')], next_before: null }
+                        : { entries: [entry('2', 'auth.login', '2026-10-27T10:00:00.000Z')], next_before: '2026-10-27T10:00:00.000Z' },
+                );
+            }),
+        );
+        renderWithProviders(<AdminAudit />, { initialEntries: ['/admin/audit'] });
+        expect(await screen.findByRole('cell', { name: 'auth.login' })).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+        expect(await screen.findByRole('cell', { name: 'auth.logout' })).toBeInTheDocument();
+        expect(screen.getByRole('cell', { name: 'auth.login' })).toBeInTheDocument();
+        expect(befores).toEqual([null, '2026-10-27T10:00:00.000Z']);
+        expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    });
 });

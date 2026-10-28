@@ -9,27 +9,28 @@ Org admins read the append-only audit trail (spec §3.4): sign-ins, people and m
 - **Member** — Not found page
 - **Loading** — spinner
 - **Empty** — "No audit entries."
-- **Loaded** — table of the latest 50 entries for the chosen filter, newest first
+- **Loaded** — table of entries for the chosen filter, newest first, 50 at a time
 
 ## UI elements
 - **Action** filter (header select): All actions, or one `AuditAction`
+- **Load more** (outlined, under the table): shown while the last page had a `next_before`; fetches the next 50 older entries (`?before=`) and appends them
 - **Table** (`aria-label="Audit log"`): When (mono, local time) · Who (display name from `GET /admin/users`, the raw id if unknown, `System` when null) · Action (mono) · Target (`<type> <id>`) · Detail (JSON, mono; never a secret value)
 
 ## Why these affordances exist
 - **Read-only** — the table is append-only by trigger; nothing on the page edits or deletes.
 
 ## Hooks used
-- `useCurrentUser()`, `useAuditLog(action)`, `useAdminUsers()` (`hooks/useTeam.ts`)
+- `useCurrentUser()`, `useAuditLog(action)` (infinite query keyed by action, paged by `next_before`), `useAdminUsers()` (`hooks/useTeam.ts`)
 
 ## Permissions / guards
 - Org admins only (`GET /api/admin/audit` is `org_admin`).
 
 ## Edge cases / quirks
-- Only the first page (50) is shown; the API pages with `before` / `next_before` but the page has no "Load more" yet.
+- Changing the Action filter starts again from the newest page.
 
 ## Connectivity
 - **Pages**: [Admin → Users](40-admin-users.md), [Admin → License](39-admin-license.md).
 - **Entities**: `audit_log` (`IAuditEntry`, `IAuditPage`) — see `data-model.md`.
 
 ## Coming soon on this page
-- Load more (older pages) — see `coming-soon.md`.
+- None.

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import MenuItem from '@mui/material/MenuItem';
 import Table from '@mui/material/Table';
@@ -41,12 +42,13 @@ const ACTIONS: AuditAction[] = [
     'status.override',
 ];
 
-/** Admin → Audit log (spec §3.4): append-only, newest first, the latest 50 per filter. */
+/** Admin → Audit log (spec §3.4): append-only, newest first, 50 at a time. */
 export function AdminAudit() {
     useSetPageTitle('Audit log');
     const me = useCurrentUser();
     const [action, setAction] = useState('');
-    const { data, isLoading } = useAuditLog(action || undefined);
+    const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useAuditLog(action || undefined);
+    const entries = data?.pages.flatMap((p) => p.entries) ?? [];
     const { data: users } = useAdminUsers();
     const nameOf = (id: string | null) => (id ? (users?.find((u) => u.id === id)?.display_name ?? id) : 'System');
 
@@ -79,37 +81,46 @@ export function AdminAudit() {
                 <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
                     <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
                 </Box>
-            ) : data.entries.length === 0 ? (
+            ) : entries.length === 0 ? (
                 <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No audit entries.</Typography>
             ) : (
-                <Table size="small" aria-label="Audit log">
-                    <TableHead>
-                        <TableRow>
-                            <TableCell>When</TableCell>
-                            <TableCell>Who</TableCell>
-                            <TableCell>Action</TableCell>
-                            <TableCell>Target</TableCell>
-                            <TableCell>Detail</TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {data.entries.map((e) => (
-                            <TableRow key={e.id}>
-                                <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12, whiteSpace: 'nowrap' }}>
-                                    {new Date(e.created_at).toLocaleString()}
-                                </TableCell>
-                                <TableCell sx={{ fontSize: 13 }}>{nameOf(e.user_id)}</TableCell>
-                                <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 }}>{e.action}</TableCell>
-                                <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 }}>
-                                    {e.target_type ? `${e.target_type} ${e.target_id ?? ''}` : ''}
-                                </TableCell>
-                                <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12, wordBreak: 'break-all' }}>
-                                    {Object.keys(e.detail).length > 0 ? JSON.stringify(e.detail) : ''}
-                                </TableCell>
+                <>
+                    <Table size="small" aria-label="Audit log">
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>When</TableCell>
+                                <TableCell>Who</TableCell>
+                                <TableCell>Action</TableCell>
+                                <TableCell>Target</TableCell>
+                                <TableCell>Detail</TableCell>
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
+                        </TableHead>
+                        <TableBody>
+                            {entries.map((e) => (
+                                <TableRow key={e.id}>
+                                    <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12, whiteSpace: 'nowrap' }}>
+                                        {new Date(e.created_at).toLocaleString()}
+                                    </TableCell>
+                                    <TableCell sx={{ fontSize: 13 }}>{nameOf(e.user_id)}</TableCell>
+                                    <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 }}>{e.action}</TableCell>
+                                    <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 }}>
+                                        {e.target_type ? `${e.target_type} ${e.target_id ?? ''}` : ''}
+                                    </TableCell>
+                                    <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12, wordBreak: 'break-all' }}>
+                                        {Object.keys(e.detail).length > 0 ? JSON.stringify(e.detail) : ''}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                    {hasNextPage && (
+                        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
+                            <Button variant="outlined" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
+                                Load more
+                            </Button>
+                        </Box>
+                    )}
+                </>
             )}
         </Box>
     );

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IUser, OrgRole, ProjectRole, UserStatus } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { useCurrentUser } from './useAuth.js';
@@ -52,10 +52,14 @@ export function useUpdateUser() {
     });
 }
 
+/** Newest first; `fetchNextPage` asks for the entries before the oldest one shown. */
 export function useAuditLog(action: string | undefined) {
-    return useQuery({
+    return useInfiniteQuery({
         queryKey: ['admin', 'audit', action ?? ''],
-        queryFn: () => api.admin.audit(action ? { action } : {}),
+        queryFn: ({ pageParam }) =>
+            api.admin.audit({ ...(action ? { action } : {}), ...(pageParam ? { before: pageParam } : {}) }),
+        initialPageParam: null as string | null,
+        getNextPageParam: (last) => last.next_before,
     });
 }
 
