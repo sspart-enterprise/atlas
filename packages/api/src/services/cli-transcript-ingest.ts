@@ -172,8 +172,9 @@ export async function ingestTranscript(
 
     if (!row) return null;
 
-    const rawCli: AgentCli = (row.cli as AgentCli | undefined) ?? 'claude';
-    const cli: CliKind = CLI_DIALECT[rawCli] ?? 'claude';
+    // NOT NULL (default 'claude'), and CLI_DIALECT covers every AgentCli.
+    const rawCli = row.cli as AgentCli;
+    const cli: CliKind = CLI_DIALECT[rawCli];
     const resolvedWorktreePath =
         overrides?.worktreePath !== undefined
             ? overrides.worktreePath

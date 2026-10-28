@@ -264,7 +264,7 @@ vi.mock('../services/worktree-stage.js', () => ({
 
 // ── Imports under test ─────────────────────────────────────────────────────
 
-import { TEST_USER_ID, buildTestApp, ensureTestSession } from '../../tests/_auth.js';
+import { TEST_ORIGIN, TEST_USER_ID, buildTestApp, ensureTestSession } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertItem } from '../../tests/_items.js';
 import {
@@ -284,11 +284,12 @@ import {
     WorktreeProvisioningError,
 } from '../services/worktree-orchestrator.js';
 import { WorktreeDiffError } from '../services/worktree-diff.js';
+import { GitAuthUnavailableError } from '../services/git-credentials.js';
 import { spawn as ptySpawn } from 'node-pty';
 import { execFile } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, parse } from 'node:path';
 
 // Minimal credentials row. Inserted directly rather than through
 // `credentialsService.create` so the test never touches the encryption key
@@ -467,6 +468,35 @@ describe('POST /api/cli/sessions', () => {
             payload: { project_id: 'does-not-exist' },
         });
         expect(res.statusCode).toBe(404);
+    });
+
+    it('a project with no repos, several repos and no pick, or a foreign repo is a 400 that says which', async () => {
+        const post = (payload: Record<string, unknown>) => app.inject({ method: 'POST', url: '/api/cli/sessions', payload });
+        await insertProject('p-empty', 'EMP');
+        await testDb.deleteFrom('project_repos').where('project_id', '=', 'p-empty').execute();
+        expect((await post({ project_id: 'p-empty' })).json().error).toContain('project has no repos');
+
+        await testDb
+            .insertInto('project_repos')
+            .values({ id: 'p1-b', project_id: 'p1', name: 'second', git_url: 'https://example.test/b.git', git_path: '/tmp/b', position: 2 })
+            .execute();
+        expect((await post({ project_id: 'p1' })).json().error).toContain('repo_id is required');
+        expect((await post({ project_id: 'p1', repo_id: 'nope' })).json().error).toContain('not a repo of this project');
+    });
+
+    it('a credential whose token cannot be minted right now still opens the terminal, without auth', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        buildGitAuthMock.mockRejectedValueOnce(new GitAuthUnavailableError('cred-1', new Error('GitHub 502')));
+        const res = await app.inject({ method: 'POST', url: '/api/cli/sessions', payload: { project_id: 'p1' } });
+        expect(res.statusCode).toBe(201);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('GitHub 502'));
+        warn.mockRestore();
+    });
+
+    it('any other credential failure is a 500, not a silent no-auth session', async () => {
+        buildGitAuthMock.mockRejectedValueOnce(new Error('credential store corrupt'));
+        const res = await app.inject({ method: 'POST', url: '/api/cli/sessions', payload: { project_id: 'p1' } });
+        expect(res.statusCode).toBe(500);
     });
 
     it('honours an explicit branch_name override', async () => {
@@ -745,6 +775,81 @@ describe('lifecycle: pause / resume / preflight-stop / stop', () => {
         });
         expect(res.statusCode).toBe(400);
         expect(res.json().kind).toBe('validation_error');
+    });
+
+    it("stop credits the human behind the credential with a Co-Authored-By trailer", async () => {
+        buildGitAuthMock.mockResolvedValue({
+            configPath: '/tmp/fake-git-config',
+            configDir: '/tmp/fake-git-dir',
+            token: 'ghp_faketoken',
+            humanGhLogin: null,
+            humanName: 'Pat Human',
+            humanEmail: 'pat@example.test',
+        });
+        const session = await createSession();
+        vi.mocked(execFile).mockClear();
+        const res = await app.inject({
+            method: 'POST',
+            url: `/api/cli/sessions/${session.id}/stop`,
+            payload: { files_to_stage: ['src/a.ts'], commit_message: 'feat: x' },
+        });
+        expect(res.statusCode).toBe(200);
+        const commit = vi.mocked(execFile).mock.calls.map((c) => c[1] as string[]).find((a) => a.includes('commit'));
+        expect(commit).toEqual(expect.arrayContaining(['--trailer', 'Co-Authored-By: Pat Human <pat@example.test>']));
+    });
+
+    it('stop on a session that lost its repo closes it without auth and tears down under the project', async () => {
+        const session = await createSession();
+        await testDb.updateTable('cli_sessions').set({ repo_id: null }).where('id', '=', session.id).execute();
+        vi.mocked(mockCleanupWorktreeAfterPush).mockClear();
+        buildGitAuthMock.mockClear();
+        const res = await app.inject({
+            method: 'POST',
+            url: `/api/cli/sessions/${session.id}/stop`,
+            payload: { files_to_stage: [] },
+        });
+        expect(res.statusCode).toBe(200);
+        expect(buildGitAuthMock).not.toHaveBeenCalled();
+        expect(vi.mocked(mockCleanupWorktreeAfterPush)).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1' }));
+    });
+
+    it('GET /diff/file is 409 when the worktree is gone, and 500 on anything unexpected', async () => {
+        const session = await createSession();
+        const url = `/api/cli/sessions/${session.id}/diff/file?scope=uncommitted&path=src%2Fa.ts`;
+        getFilePatchMock.mockRejectedValueOnce(new WorktreeDiffError('worktree is missing', 'worktree_missing'));
+        const gone = await app.inject({ method: 'GET', url });
+        expect(gone.statusCode).toBe(409);
+        expect(gone.json()).toMatchObject({ kind: 'conflict', details: { code: 'worktree_missing' } });
+        getFilePatchMock.mockRejectedValueOnce(new Error('git exploded'));
+        expect((await app.inject({ method: 'GET', url })).statusCode).toBe(500);
+        getSummaryMock.mockRejectedValueOnce(new Error('git exploded'));
+        expect((await app.inject({ method: 'GET', url: `/api/cli/sessions/${session.id}/diff` })).statusCode).toBe(500);
+    });
+
+    it('the review routes 404 an unknown session and 409 one with no worktree; a session with no repo diffs against no default branch', async () => {
+        expect((await app.inject({ method: 'GET', url: '/api/cli/sessions/nope/diff/file?scope=uncommitted&path=a' })).statusCode).toBe(404);
+        const session = await createSession();
+        await testDb.updateTable('cli_sessions').set({ repo_id: null }).where('id', '=', session.id).execute();
+        await app.inject({ method: 'GET', url: `/api/cli/sessions/${session.id}/diff` });
+        expect(getSummaryMock).toHaveBeenLastCalledWith({ worktreePath: '/tmp/fake-worktree', defaultBranch: null });
+        await app.inject({ method: 'GET', url: `/api/cli/sessions/${session.id}/diff/file?scope=uncommitted&path=src%2Fa.ts` });
+        expect(getFilePatchMock).toHaveBeenLastCalledWith(expect.objectContaining({ defaultBranch: null }));
+
+        await testDb.updateTable('cli_sessions').set({ worktree_path: null }).where('id', '=', session.id).execute();
+        for (const url of [`/api/cli/sessions/${session.id}/diff`, `/api/cli/sessions/${session.id}/diff/file?scope=uncommitted&path=a`]) {
+            expect((await app.inject({ method: 'GET', url })).statusCode).toBe(409);
+        }
+    });
+
+    it('returns cost and token columns as numbers, whichever shape the driver hands back', async () => {
+        const session = await createSession();
+        await testDb
+            .updateTable('cli_sessions')
+            .set({ total_cost_usd: 0.42, input_tokens: 1200 } as never)
+            .where('id', '=', session.id)
+            .execute();
+        const res = await app.inject({ method: 'GET', url: `/api/cli/sessions/${session.id}` });
+        expect(res.json()).toMatchObject({ total_cost_usd: 0.42, input_tokens: 1200, output_tokens: null });
     });
 
     it.each([
@@ -2566,6 +2671,13 @@ describe('CS-EXTRA — branch coverage gaps', () => {
 // ── CS9: WebSocket stream — not-attached path ─────────────────────────────
 
 describe('CS9 — WebSocket stream not-attached path', () => {
+    it('refuses the upgrade for a session that does not exist with 404', async () => {
+        const cookie = await ensureTestSession('admin');
+        await expect(
+            app.injectWS('/api/cli/sessions/no-such-session/stream', { headers: { cookie, origin: TEST_ORIGIN } }),
+        ).rejects.toThrow(/404/);
+    });
+
     it('CS9-1 attachWebSocket returns false for an unknown session id', async () => {
         // The route handler checks !attached and then sends + closes the socket.
         // We exercise that same logic here via the host helper, covering the
@@ -2652,6 +2764,20 @@ describe('POST /api/cli/sessions/standalone', () => {
         expect(vi.mocked(mockEnsureWorktree)).not.toHaveBeenCalled();
         expect(stageCliWorktreeMock).not.toHaveBeenCalled();
         expect(runProjectSetupMock).not.toHaveBeenCalled();
+    });
+
+    it('keeps a title and model it is given', async () => {
+        const res = await createStandalone({ title: 'My shell', model: 'claude-sonnet-4-6' });
+        expect(res.statusCode).toBe(201);
+        expect(res.json()).toMatchObject({ title: 'My shell', model: 'claude-sonnet-4-6' });
+    });
+
+    it('names a session on a filesystem root after its id', async () => {
+        const res = await createStandalone({ folder_path: parse(folder).root });
+        expect(res.statusCode).toBe(201);
+        const body = res.json() as { id: string; title: string };
+        expect(body.title).not.toBe('');
+        expect(body.title).toContain(body.id.slice(0, 4));
     });
 
     it('defaults the title to the folder basename', async () => {

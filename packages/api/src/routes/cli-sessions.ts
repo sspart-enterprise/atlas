@@ -175,16 +175,10 @@ function replyStandaloneConflict(reply: FastifyReply): FastifyReply {
 
 function rowToSession(row: Record<string, unknown>): ICliSession {
     const cli = asAgentCli(row['cli']);
-    const num = (v: unknown): number | null =>
-        /* v8 ignore next */
-        typeof v === 'number' && Number.isFinite(v)
-            /* v8 ignore next */
-            ? v
-            /* v8 ignore next */
-            : typeof v === 'string' && v.length > 0 && Number.isFinite(Number(v))
-                /* v8 ignore next */
-                ? Number(v)
-                : null;
+    const num = (v: unknown): number | null => {
+        const n = v === null || v === '' ? NaN : Number(v);
+        return Number.isFinite(n) ? n : null;
+    };
     return {
         id: String(row['id']),
         // Null on standalone sessions (migration 030) — do NOT String() it,
@@ -272,7 +266,7 @@ async function porcelainUnstaged(worktreePath: string): Promise<CliSessionUnstag
         const fields = res.stdout.toString('utf8').split('\0');
         const entries: CliSessionUnstagedFile[] = [];
         for (let i = 0; i < fields.length; i++) {
-            const raw = fields[i] ?? '';
+            const raw = fields[i]!;
             if (raw.length < 4) continue;
             const code = raw.slice(0, 2);
             const path = raw.slice(3);
@@ -649,12 +643,8 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             });
         }
 
-        const created = await loadSession(sessionId);
-        if (!created) {
-            return reply
-                .status(500)
-                .send({ error: 'session inserted but lookup failed', kind: 'internal_error' });
-        }
+        // Inserted above, in this request.
+        const created = (await loadSession(sessionId))!;
         emitStatus(created);
         return reply.status(201).send(created);
     });
@@ -815,13 +805,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 });
             }
 
-            const created = await loadSession(sessionId);
-            /* v8 ignore next 5 */
-            if (!created) {
-                return reply
-                    .status(500)
-                    .send({ error: 'session inserted but lookup failed', kind: 'internal_error' });
-            }
+            const created = (await loadSession(sessionId))!;
             emitStatus(created);
             return reply.status(201).send(created);
         },
@@ -842,8 +826,9 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             .set({ status: 'paused', updated_at: new Date().toISOString(), last_active_at: new Date().toISOString() })
             .where('id', '=', id)
             .execute();
-        const updated = await loadSession(id);
-        if (updated) emitStatus(updated);
+        // The row was just updated in place.
+        const updated = (await loadSession(id))!;
+        emitStatus(updated);
         return updated;
     });
 
@@ -945,8 +930,9 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             .set({ status: 'active', updated_at: new Date().toISOString(), last_active_at: new Date().toISOString() })
             .where('id', '=', id)
             .execute();
-        const updated = await loadSession(id);
-        if (updated) emitStatus(updated);
+        // The row was just updated in place.
+        const updated = (await loadSession(id))!;
+        emitStatus(updated);
         return updated;
     });
 
@@ -1076,15 +1062,13 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 .set({ status: 'closed', closed_at: closedAt, updated_at: closedAt })
                 .where('id', '=', id)
                 .execute();
-            const closed = await loadSession(id);
-            if (closed) {
-                emitStatus(closed);
-                broadcastSSE({
-                    type: 'cli_session_closed',
-                    cliSessionId: closed.id,
-                    cliSessionFinalizePrUrl: null,
-                }, cliSessionScope(closed.id));
-            }
+            const closed = (await loadSession(id))!;
+            emitStatus(closed);
+            broadcastSSE({
+                type: 'cli_session_closed',
+                cliSessionId: closed.id,
+                cliSessionFinalizePrUrl: null,
+            }, cliSessionScope(closed.id));
             // Awaited for the same reason as the project path: the history
             // page is opened straight after Stop and reads this column.
             try {
@@ -1168,8 +1152,8 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                         worktreePath,
                         'commit',
                         '-m',
-                        /* v8 ignore next */
-                        body.commit_message ?? 'Terminal session changes',
+                        // Checked non-empty above whenever there are files to stage.
+                        body.commit_message!,
                     ];
                     if (finalizeAuth?.humanName && finalizeAuth.humanEmail) {
                         commitArgs.push(
@@ -1301,15 +1285,13 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             })
             .where('id', '=', id)
             .execute();
-        const updated = await loadSession(id);
-        if (updated) {
-            emitStatus(updated);
-            broadcastSSE({
-                type: 'cli_session_closed',
-                cliSessionId: updated.id,
-                cliSessionFinalizePrUrl: updated.finalize_pr_url,
-            }, cliSessionScope(updated.id));
-        }
+        const updated = (await loadSession(id))!;
+        emitStatus(updated);
+        broadcastSSE({
+            type: 'cli_session_closed',
+            cliSessionId: updated.id,
+            cliSessionFinalizePrUrl: updated.finalize_pr_url,
+        }, cliSessionScope(updated.id));
 
         // Fire-and-forget worktree cleanup so the HTTP response returns
         // immediately. The cleanup can take up to ~10 min on Windows when

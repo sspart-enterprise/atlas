@@ -337,7 +337,8 @@ export async function stopOnRunner(
     let committed = false;
     if (body.files_to_stage.length > 0) {
         const add = await git(['add', '--', ...body.files_to_stage]);
-        const commit = add.code === 0 ? await git(['commit', '-m', body.commit_message ?? 'Terminal session changes']) : add;
+        // Checked non-empty above whenever there are files to stage.
+        const commit = add.code === 0 ? await git(['commit', '-m', body.commit_message!]) : add;
         if (commit.code !== 0) return reply.status(500).send({ error: `git add/commit failed: ${commit.stderr}`, kind: 'internal_error' });
         committed = true;
     }
