@@ -232,7 +232,11 @@ export function startApi(
             : fakeCopilotPath;
     const child = spawn(
         'pnpm',
-        ['--filter', '@atlas/api', 'dev'],
+        // ATLAS_E2E_NO_WATCH=1: run without `tsx watch`, so edits to packages/api
+        // while the suite runs (parallel work) don't restart the API mid-test.
+        process.env['ATLAS_E2E_NO_WATCH'] === '1'
+            ? ['--filter', '@atlas/api', 'exec', 'tsx', 'src/main.ts']
+            : ['--filter', '@atlas/api', 'dev'],
         {
             cwd: REPO_ROOT,
             env: {
