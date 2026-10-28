@@ -564,7 +564,7 @@ reset-rounds banner and A05 Freedom-run pill on the Runs tab.
 - **Database**: Postgres 16 (`DATABASE_URL`). One install = one org = one database (no `org_id`). Schema: the single `001_baseline` migration (see `api-surface.md`).
 - **Repos**: a runner-pinned run's clones and worktrees live in that runner's workspace folder (`runner_checkouts`); server-side clones (project repo setup, terminals, agent tests — P4 scope — and `ATLAS_EXECUTION=local` runs) go under `ATLAS_WORKSPACE_PATH` (default `~/.atlas/workspace`).
 - **Secrets at rest** (OIDC client secret, VAPID private key, users' notification tokens, git credentials, env secrets): AES-256-GCM under **`ATLAS_MASTER_KEY`**, a deployment secret (env var / k8s secret, base64 of 32 bytes) — `services/crypto.ts`. The API refuses to boot without a valid key (`assertMasterKey` in `main.ts`). `deriveSubkey(label)` (HKDF-SHA256) gives purpose-bound keys from it: `run-token` (agent run tokens), `oidc-flow` (the signed PKCE/state cookie). The old machine-id-derived `workspace.key` is gone, so a server image moves between hosts without orphaning its data.
-- **`.env`**: the Environment tab writes `ATLAS_LOG_LEVEL` / `ATLAS_FEEDBACK_URL` to the root env file (`services/env-file.ts`); deployment config (`DATABASE_URL`, `ATLAS_MASTER_KEY`, `ATLAS_PUBLIC_URL`, `ATLAS_BIND_HOST`) is never writable from the UI.
+- **`.env`**: read at boot only; nothing in the UI writes it (the Environment tab and `services/env-file.ts` were removed, spec §9: deployment env lives in the container). An operator flips the live log level with `POST /api/settings/log-level`.
 
 ---
 

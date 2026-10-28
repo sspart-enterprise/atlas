@@ -68,7 +68,6 @@ test.beforeAll(async ({ request }) => {
         dbName: DB,
         aiEnabled: true,
         dataDir: join(LOGS, 'data-ai'),
-        envFile: join(LOGS, 'e2e-ai.env'),
         extraPath: join(ROOT, 'e2e', 'fixtures', 'fake-claude-print'),
         logName: 'api-ai.log',
     });

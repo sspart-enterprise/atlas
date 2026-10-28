@@ -182,7 +182,6 @@ test.describe('@guide capture the user-guide screenshots', () => {
 
     test('settings', async ({ page }) => {
         await capture(page, '/settings?tab=profile', 'doc-50-settings-profile', text('Alex Rivera'));
-        await capture(page, '/settings?tab=environment', 'doc-51-settings-environment');
         await capture(page, '/settings?tab=secrets', 'doc-11-settings-secrets', text('2 secrets'));
         await capture(page, '/settings?tab=models', 'doc-52-settings-models');
         await capture(page, '/settings?tab=notifications', 'doc-53-settings-notifications');

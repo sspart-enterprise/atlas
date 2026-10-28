@@ -6,7 +6,6 @@ import { goto } from '../helpers/nav.js';
 
 const pages: [string, RegExp][] = [
     ['/settings', /Owner Profile/],
-    ['/settings?tab=environment', /Environment/],
     ['/settings?tab=secrets', /secret/i],
     ['/settings?tab=models', /Claude CLI/],
     ['/settings?tab=notifications', /External Notification Channel/],

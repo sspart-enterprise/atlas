@@ -101,19 +101,6 @@ describe('api.settings', () => {
         await api.settings.updateOrg({ org_name: 'Acme' });
         expect(cap.body).toEqual({ org_name: 'Acme' });
     });
-    it('GET /settings/env', async () => {
-        captureGet('/settings/env', { vars: [] });
-        await api.settings.getEnv();
-    });
-    it('PATCH /settings/env wraps updates', async () => {
-        const cap = captureMethod('patch', '/settings/env', { vars: [] });
-        await api.settings.updateEnv([{ key: 'A', value: 'B' }]);
-        expect(cap.body).toEqual({ updates: [{ key: 'A', value: 'B' }] });
-    });
-    it('POST /settings/reset', async () => {
-        captureMethod('post', '/settings/reset', { ok: true });
-        await api.settings.reset();
-    });
 });
 
 describe('api.auth / setup / preferences', () => {
@@ -175,13 +162,6 @@ describe('401 handling', () => {
     });
 });
 
-describe('api.server', () => {
-    it('POST /server/restart', async () => {
-        captureMethod('post', '/server/restart', { ok: true, supervised: false });
-        const r = await api.server.restart();
-        expect(r.ok).toBe(true);
-    });
-});
 
 describe('api.cliModels', () => {
     it('list/create/update/remove', async () => {

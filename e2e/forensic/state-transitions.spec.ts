@@ -102,18 +102,17 @@ test.describe('state transitions — non-destructive', () => {
 
     // 2. Settings tabs — assert each TabKey click updates URL.
     test('settings tabs: each tab updates URL ?tab=<key>', async ({ page }) => {
-        const tabs = ['profile', 'environment', 'secrets', 'models', 'notifications'] as const;
+        const tabs = ['profile', 'secrets', 'models', 'notifications'] as const;
         await page.goto('/settings');
         await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
 
         for (const tab of tabs) {
             // Tabs may render as <button role="tab"> with the text label —
             // best-effort fuzzy match on the tab name (capitalised).
-            // Settings labels: profile→Profile, environment→Environment,
+            // Settings labels: profile→Profile,
             // secrets→Shared Secrets, models→Model Registry, notifications→Notifications.
             const SETTINGS_LABELS: Record<string, RegExp> = {
                 profile: /^Profile$/i,
-                environment: /^Environment$/i,
                 secrets: /Shared Secrets/i,
                 models: /Model Registry/i,
                 notifications: /^Notifications$/i,

@@ -47,7 +47,6 @@ import {
     TransitionStatusSchema,
     UpdateCliModelSchema,
     UpdateCredentialSchema,
-    UpdateEnvSchema,
     UpdateGuardrailRuleSchema,
     UpdateGuardrailScriptSchema,
     UpdateNotificationsSchema,
@@ -556,18 +555,6 @@ describe('settings schemas', () => {
         const out = UpdateProfileSchema.parse({ accent_color: '#2E2E2E' });
         expect(out.accent_color).toBe('#2E2E2E');
         expect(UpdateProfileSchema.safeParse({ accent_color: '2E2E2E' }).success).toBe(false);
-    });
-
-    it('UpdateEnvSchema requires non-empty UPPER_SNAKE keys', () => {
-        const out = UpdateEnvSchema.parse({ updates: [{ key: 'API_KEY', value: 'x' }] });
-        expect(out.updates).toHaveLength(1);
-        expect(
-            UpdateEnvSchema.safeParse({ updates: [{ key: 'api_key', value: 'x' }] }).success
-        ).toBe(false);
-    });
-
-    it('UpdateEnvSchema rejects empty updates array', () => {
-        expect(UpdateEnvSchema.safeParse({ updates: [] }).success).toBe(false);
     });
 
     it('UpdateNotificationsSchema validates HH:MM quiet hours', () => {

@@ -584,11 +584,6 @@ Fields: `id, label, body, schedule_kind, schedule_value, channel, next_fire_at, 
 ### IReminderFire (view, not a table)
 One logged fire: `notification_id, fired_at, push_status, external_status, failure_reason`, read from `notifications` by `reminder_id` (`GET /api/reminders/:id/fires`).
 
-### IEnvVar (settings row helper, not a table)
-**Why this shape exists**: Env vars need richer per-row metadata than a flat key/value map can carry â€” `secret` controls UI masking, `restart_required` triggers the restart-confirm dialog, `description` is the on-screen help. Modeling them as structured rows lets the Environment tab render them as a typed list rather than a textarea, which is what would happen with a raw `.env` file.
-
-Each row has: `key, value, secret, restart_required, description`. The full set is mirrored to a `.env` file on save (services/env-file.ts).
-
 ---
 
 ## Relationships

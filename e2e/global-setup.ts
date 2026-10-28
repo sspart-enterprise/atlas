@@ -32,12 +32,9 @@ const API_PORT = 6001;
 // navigation would otherwise fail before any spec runs.
 const WEB_PORT = 6010;
 const REPO_ROOT = resolve(__dirname, '..');
-// The API under test gets its own data dir and env file: Reset Workspace
-// clears <dataDir> and the Environment tab rewrites the env
-// file, and neither may touch the developer's real ~/.config/Atlas or .env.
-// Specs import the same paths from helpers/api.ts.
+// The API under test gets its own data dir, so it never touches the
+// developer's real ~/.config/Atlas.
 const E2E_DATA_DIR = join(REPO_ROOT, 'e2e-logs', 'data');
-const E2E_ENV_FILE = join(REPO_ROOT, 'e2e-logs', 'e2e.env');
 // settings-notifications.spec.ts runs a fake Telegram Bot API here.
 const FAKE_TELEGRAM_PORT = 6091;
 const LOG_DIR = join(REPO_ROOT, 'e2e-logs');
@@ -193,13 +190,12 @@ export interface ApiOptions {
     dbName: string;
     aiEnabled: boolean;
     dataDir: string;
-    envFile: string;
     extraPath?: string;
     logName: string;
 }
 
 export function startApi(
-    o: ApiOptions = { port: API_PORT, dbName: E2E_DB, aiEnabled: false, dataDir: E2E_DATA_DIR, envFile: E2E_ENV_FILE, logName: 'api.log' },
+    o: ApiOptions = { port: API_PORT, dbName: E2E_DB, aiEnabled: false, dataDir: E2E_DATA_DIR, logName: 'api.log' },
 ): ChildProcess {
     const logPath = join(LOG_DIR, o.logName);
     const out = createWriteStream(logPath, { flags: 'w' });
@@ -258,7 +254,6 @@ export function startApi(
                 ATLAS_CLAUDE_BINARY: claudeBinary,
                 ATLAS_COPILOT_BINARY: copilotBinary,
                 ATLAS_DATA_DIR: o.dataDir,
-                ATLAS_ENV_FILE: o.envFile,
                 ATLAS_TELEGRAM_API_BASE: `http://127.0.0.1:${FAKE_TELEGRAM_PORT}`,
                 ...(existsSync(join(PUSH_TLS_DIR, 'cert.pem')) ? { NODE_EXTRA_CA_CERTS: join(PUSH_TLS_DIR, 'cert.pem') } : {}),
                 // Add repo specs clone / connect github.com/atlas-e2e/* from
@@ -340,7 +335,6 @@ export default async function globalSetup(): Promise<void> {
     rmSync(E2E_DATA_DIR, { recursive: true, force: true });
     mkdirSync(E2E_DATA_DIR, { recursive: true });
     await pushTls();
-    writeFileSync(E2E_ENV_FILE, 'ATLAS_LOG_LEVEL=error\n');
 
     // eslint-disable-next-line no-console
     console.log('[e2e] dropping + creating atlas_e2e...');

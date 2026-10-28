@@ -3,7 +3,6 @@ import { goto } from '../helpers/nav.js';
 
 const TABS = [
     { label: 'Profile',        key: 'profile'       },
-    { label: 'Environment',    key: 'environment'   },
     { label: 'Shared Secrets', key: 'secrets'       },
     { label: 'Model Registry', key: 'models'        },
     { label: 'Notifications',  key: 'notifications' },
@@ -23,11 +22,13 @@ test.describe('/settings tabs', () => {
         }
     });
 
-    test('deep-link via ?tab=environment activates Environment tab', async ({ page }) => {
+    // Spec §9: Settings → Environment is gone; an old link lands on Profile.
+    test('the removed ?tab=environment lands on Profile', async ({ page }) => {
         await goto(page, '/settings?tab=environment');
         await expect(
-            page.getByRole('tab').filter({ hasText: 'Environment' }).first(),
+            page.getByRole('tab').filter({ hasText: 'Profile' }).first(),
         ).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByRole('tab').filter({ hasText: 'Environment' })).toHaveCount(0);
     });
 
     test('default route selects Profile tab', async ({ page }) => {

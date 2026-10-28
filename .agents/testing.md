@@ -35,7 +35,6 @@ A `.husky/pre-push.optional` template lives in the repo for owners who want the 
 The api package lands at lines/statements/functions â‰ˆ 96% and branches â‰ˆ 86.85% across the non-excluded surface. The gap below pre-migration 98/93 is concentrated in:
 
 - `crypto.ts` — since 2026-10-27 keyed from `ATLAS_MASTER_KEY` (vitest pins a fake 32-byte key in `vitest.config.ts`); only `dataDir()`'s non-win32 branch is unreachable on Windows CI.
-- `env-file.ts` (85.45% branches) â€” `envFileService.write` mutates the api package's own `.env` at the project root. Testing it would clobber the developer's working file. Read path is fully covered.
 - `issue-full.ts` (75.6% branches) and `issue-tree.ts` (84.84% branches) â€” defensive `if (!task || !project)` guards and `task ? ... : null` ternaries for FK-protected lookups (the parent-Task lookup since ADR 0015; percentages predate it). The orphan path was SQLite-only; PG's `items_check_parent` trigger makes the false side unreachable. The most direct ones in `issue-tree.ts` carry `/* v8 ignore next */` annotations.
 - `prompt-builder.ts` (78.57% branches) â€” null-coalesce on optional issue fields (`description`, `spec_md`, etc.) where seed fixtures don't cover every null/non-null combination.
 - `counts.ts` (60.86% branches) â€” per-kind branches (five issue types when measured; two — `task` / `sub_task` — since ADR 0015); seed fixtures use a subset of priority/severity values.

@@ -28,16 +28,6 @@ test('the network dropping mid-save on Shared Secrets reports it and keeps the e
     await expect(page.getByPlaceholder('UPPER_SNAKE_CASE').last()).toHaveValue('E2E_OFFLINE');
 });
 
-test('Environment save failing keeps the draft and the Save button', async ({ page }) => {
-    await goto(page, '/settings?tab=environment', allow);
-    await page.route('**/api/settings/env', (r) => (r.request().method() === 'PATCH' ? r.fulfill({ status: 500, json: { error: 'nope' } }) : r.continue()));
-    await page.getByRole('combobox').first().click();
-    await page.getByRole('option', { name: 'debug', exact: true }).click();
-    await page.getByRole('button', { name: /Save Changes/ }).click();
-    await expect(page.getByText('unsaved changes', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Save Changes/ })).toBeEnabled();
-});
-
 test('a failed credential delete leaves the row and says why', async ({ page, request }) => {
     await request.post(`${API}/api/credentials`, { data: { label: 'e2e-fail-delete', kind: 'pat', token: 'ghp_e2eFAKEtoken0000000003' } });
     await goto(page, '/settings/credentials', allow);

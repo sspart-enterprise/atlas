@@ -48,7 +48,7 @@ const TOP_LEVEL_ROUTES = [
 
 const TABS: Record<string, readonly string[]> = {
     '/notifications': ['external', 'in-app'],
-    '/settings': ['profile', 'environment', 'secrets', 'models', 'notifications'],
+    '/settings': ['profile', 'secrets', 'models', 'notifications'],
 };
 
 // Detail pages: (list path → tabs to walk after entering first row)

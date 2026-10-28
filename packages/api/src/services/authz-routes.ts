@@ -288,11 +288,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/admin/audit': 'org_admin',
     'GET /api/settings': 'org_read',
     'PATCH /api/settings': 'org_admin',
-    'GET /api/settings/env': 'org_admin',
-    'PATCH /api/settings/env': 'org_admin',
     'POST /api/settings/log-level': 'org_admin',
-    'POST /api/settings/reset': 'org_admin',
-    'POST /api/server/restart': 'org_admin',
     'GET /api/_perf/routes': 'org_admin',
 
     // Personal (spec §8).

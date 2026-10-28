@@ -1,11 +1,10 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
-import RestartAltRounded from '@mui/icons-material/RestartAltRounded';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useUpdatePreferences } from '../../hooks/usePreferences.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
@@ -14,13 +13,6 @@ import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { SettingsSection } from './SettingsSection.js';
 import { AccentColorPicker } from './AccentColorPicker.js';
 import { ThemeModeToggle } from '../../components/ThemeModeToggle.js';
-import { lazyNamed } from '../../utils/lazyNamed.js';
-// Lazy: pulls in entity-list hooks (projects/tasks/agents) that
-// otherwise fire on every Settings cold-load even when the modal is closed.
-const ResetWorkspaceModal = lazyNamed(
-    () => import('./ResetWorkspaceModal.js'),
-    'ResetWorkspaceModal'
-);
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -28,12 +20,10 @@ export function ProfileTab() {
     const navigate = useNavigate();
     const toast = useToast();
     const user = useCurrentUser();
-    const isAdmin = user?.org_role === 'admin';
     const { data: credentials = [] } = useCredentials();
     const updatePrefs = useUpdatePreferences();
 
     const [displayName, setDisplayName] = useState(user?.display_name ?? '');
-    const [resetOpen, setResetOpen] = useState(false);
 
     // Accent color is click-driven (no typing buffer needed), so it reads
     // straight off the query cache, which useUpdatePreferences patches
@@ -184,38 +174,8 @@ export function ProfileTab() {
                             Manage credentials →
                         </Button>
                     </SettingsSection>
-
-                    {isAdmin && (
-                        <SettingsSection
-                            title="Reset"
-                            subtitle="Wipes the org's projects, tasks, sub-tasks, agents, runs, notifications, saved credentials and shared secrets. People and their sign-ins stay. Git repositories on disk are not touched."
-                        >
-                            <Button
-                                variant="outlined"
-                                startIcon={<RestartAltRounded sx={{ fontSize: 16 }} />}
-                                onClick={() => setResetOpen(true)}
-                                sx={{
-                                    textTransform: 'none',
-                                    borderColor: ATLAS_PALETTE.error,
-                                    color: ATLAS_PALETTE.error,
-                                    '&:hover': {
-                                        borderColor: ATLAS_PALETTE.error,
-                                        background: 'rgba(199,83,47,.06)',
-                                    },
-                                }}
-                            >
-                                Reset Workspace
-                            </Button>
-                        </SettingsSection>
-                    )}
                 </Box>
             </Box>
-
-            {resetOpen && (
-                <Suspense fallback={null}>
-                    <ResetWorkspaceModal open onClose={() => setResetOpen(false)} />
-                </Suspense>
-            )}
         </Box>
     );
 }

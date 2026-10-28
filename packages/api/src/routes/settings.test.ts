@@ -17,7 +17,6 @@ vi.mock('../services/external-notifications.js', () => ({
 import { isValidLogLevel } from '../server.js';
 import { TEST_ORIGIN, TEST_USER_ID, buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
-import { insertProject } from '../../tests/_items.js';
 import { testExternalNotification } from '../services/external-notifications.js';
 
 let app: FastifyInstance;
@@ -207,91 +206,5 @@ describe('isValidLogLevel', () => {
     it('accepts the six canonical levels and rejects anything else', () => {
         for (const l of ['trace', 'debug', 'info', 'warn', 'error', 'fatal']) expect(isValidLogLevel(l)).toBe(true);
         for (const l of ['verbose', '', 'INFO']) expect(isValidLogLevel(l)).toBe(false);
-    });
-});
-
-describe('/api/settings/env (deployment config, org admins only)', () => {
-    it('GET and PATCH work for an admin', async () => {
-        expect(Array.isArray((await app.inject({ method: 'GET', url: '/api/settings/env' })).json().vars)).toBe(true);
-        const res = await app.inject({
-            method: 'PATCH',
-            url: '/api/settings/env',
-            payload: { updates: [{ key: 'MY_TEST_KEY', value: 'my_val' }] },
-        });
-        expect(res.statusCode).toBe(200);
-    });
-
-    it('members get 403 on both', async () => {
-        expect((await asMember('GET', '/api/settings/env')).statusCode).toBe(403);
-        expect((await asMember('PATCH', '/api/settings/env', { updates: [{ key: 'X_KEY', value: '1' }] })).statusCode).toBe(403);
-    });
-
-    it('refuses the deployment secrets even for an admin', async () => {
-        for (const key of ['ATLAS_MASTER_KEY', 'ATLAS_PUBLIC_URL', 'ATLAS_BIND_HOST', 'DATABASE_URL']) {
-            const res = await app.inject({ method: 'PATCH', url: '/api/settings/env', payload: { updates: [{ key, value: 'x' }] } });
-            expect(res.statusCode, key).toBe(400);
-        }
-    });
-
-    it('rejects a malformed body', async () => {
-        const res = await app.inject({ method: 'PATCH', url: '/api/settings/env', payload: { updates: 'not-an-array' } });
-        expect(res.statusCode).toBe(400);
-    });
-
-    it('applies ATLAS_LOG_LEVEL live when it is the edited key', async () => {
-        const prev = process.env['ATLAS_LOG_LEVEL'];
-        try {
-            const res = await app.inject({
-                method: 'PATCH',
-                url: '/api/settings/env',
-                payload: { updates: [{ key: 'ATLAS_LOG_LEVEL', value: 'info' }] },
-            });
-            expect(res.statusCode).toBe(200);
-        } finally {
-            if (prev === undefined) delete process.env['ATLAS_LOG_LEVEL'];
-            else process.env['ATLAS_LOG_LEVEL'] = prev;
-        }
-    });
-});
-
-describe('POST /api/settings/reset (destructive, org admins only)', () => {
-    it('members get 403 and nothing is wiped', async () => {
-        await insertProject('keep-proj', 'KEP');
-        expect((await asMember('POST', '/api/settings/reset')).statusCode).toBe(403);
-        expect(await testDb.selectFrom('projects').select('id').execute()).toHaveLength(1);
-    });
-
-    it("wipes the org's work, but keeps users, sessions and the audit log", async () => {
-        await insertProject('reset-proj', 'RST', { name: 'Reset Project' });
-        await testDb
-            .insertInto('environment_secrets')
-            .values({ id: 'es-1', key: 'API_KEY', value_encrypted: 'x', updated_at: new Date().toISOString() } as never)
-            .execute();
-        await testDb.insertInto('audit_log').values({ action: 'auth.login' }).execute();
-
-        const res = await app.inject({ method: 'POST', url: '/api/settings/reset' });
-        expect(res.statusCode).toBe(200);
-        expect(res.json()).toEqual({ ok: true });
-
-        expect(await testDb.selectFrom('projects').select('id').execute()).toHaveLength(0);
-        expect(await testDb.selectFrom('environment_secrets').selectAll().execute()).toHaveLength(0);
-        expect(await testDb.selectFrom('users').select('id').where('id', '=', TEST_USER_ID.admin).execute()).toHaveLength(1);
-        expect(await testDb.selectFrom('audit_log').select('id').execute()).toHaveLength(1);
-    });
-
-    it('also clears copied Jira attachments and their files', async () => {
-        const { mkdirSync, writeFileSync, existsSync } = await import('node:fs');
-        const { join } = await import('node:path');
-        const { jiraAttachmentsDir } = await import('../services/jira-sync.js');
-        const dir = join(jiraAttachmentsDir(), 'K-1');
-        mkdirSync(dir, { recursive: true });
-        writeFileSync(join(dir, 'f'), 'x');
-        await testDb
-            .insertInto('jira_attachments')
-            .values({ id: 'a1', jira_key: 'K-1', filename: 'f', mime_type: 'text/plain', size: 1, path: join(dir, 'f') } as never)
-            .execute();
-        expect((await app.inject({ method: 'POST', url: '/api/settings/reset' })).statusCode).toBe(200);
-        expect(await testDb.selectFrom('jira_attachments').selectAll().execute()).toHaveLength(0);
-        expect(existsSync(jiraAttachmentsDir())).toBe(false);
     });
 });

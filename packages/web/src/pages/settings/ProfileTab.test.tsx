@@ -56,7 +56,7 @@ describe('ProfileTab', () => {
         expect(container.firstChild).toBeInTheDocument();
     });
 
-    it('renders the profile and Reset sections for an org admin', async () => {
+    it('renders the profile section, and no Reset Workspace even for an org admin (spec §9)', async () => {
         server.use(...settingsHandlers());
         renderWithProviders(<ProfileTab />);
         await waitFor(() => {
@@ -66,22 +66,7 @@ describe('ProfileTab', () => {
         expect(screen.getByText('Accent Color')).toBeInTheDocument();
         // Spec §7.2: the workspace folder is each runner's own setting now.
         expect(screen.queryByText('Workspace Folder')).not.toBeInTheDocument();
-        expect(await screen.findByRole('button', { name: /Reset Workspace/i })).toBeInTheDocument();
-    });
-
-    it('hides Reset from a member', async () => {
-        server.use(...settingsHandlers(), meHandler({ org_role: 'member' }));
-        renderWithProviders(<ProfileTab />);
-        await screen.findByDisplayValue('Owner');
-        expect(screen.queryByText('Workspace Folder')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Reset Workspace/i })).not.toBeInTheDocument();
-    });
-
-    it('Reset copy names credentials and says people stay — POST /settings/reset keeps users', async () => {
-        server.use(...settingsHandlers());
-        renderWithProviders(<ProfileTab />);
-        expect(await screen.findByText(/saved credentials/i)).toBeInTheDocument();
-        expect(screen.getByText(/People and their sign-ins stay/i)).toBeInTheDocument();
     });
 
     it('renders the credentials summary line when credentials exist', async () => {
@@ -157,16 +142,6 @@ describe('ProfileTab', () => {
         fireEvent.keyDown(nameInput, { key: 'Enter' });
         // Just confirms the handler path executes without errors.
         expect(nameInput).toBeInTheDocument();
-    });
-
-    it('opens the reset confirmation when Reset Workspace is clicked', async () => {
-        server.use(...settingsHandlers());
-        renderWithProviders(<ProfileTab />);
-        const btn = await screen.findByRole('button', { name: /Reset Workspace/i });
-        fireEvent.click(btn);
-        // ResetWorkspaceModal is lazy-loaded; we just verify the click handler
-        // fires and setResetOpen(true) is exercised.
-        expect(btn).toBeInTheDocument();
     });
 
     it('navigates to /settings/credentials when "Manage credentials" is clicked', async () => {
@@ -346,7 +321,7 @@ describe('ProfileTab', () => {
     });
 });
 
-describe('ProfileTab — unchanged names, no session and the reset dialog', () => {
+describe('ProfileTab — unchanged names and no session', () => {
     it('does not save a name that did not change', async () => {
         const bodies: Array<Record<string, unknown>> = [];
         server.use(meHandler(), prefsPatch((b) => bodies.push(b)), ...settingsHandlers());
@@ -378,14 +353,5 @@ describe('ProfileTab — unchanged names, no session and the reset dialog', () =
         fireEvent.blur(name);
         expect(await screen.findByText('Could not save')).toBeInTheDocument();
         await waitFor(() => expect(name).toHaveValue(''));
-    });
-
-    it('opens the reset dialog and closes it on Cancel', async () => {
-        server.use(meHandler(), ...settingsHandlers());
-        renderWithProviders(<ProfileTab />);
-        fireEvent.click(await screen.findByRole('button', { name: /Reset Workspace/i }));
-        const cancel = await screen.findByRole('button', { name: 'Cancel' });
-        fireEvent.click(cancel);
-        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
 });

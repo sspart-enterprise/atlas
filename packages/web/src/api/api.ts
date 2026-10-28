@@ -52,7 +52,6 @@ import type {
     ICredential,
     ICliModel,
     ICliAvailability,
-    IEnvVar,
     IToolCatalogGroup,
     AgentCli,
     IGuardrailRule,
@@ -486,14 +485,6 @@ export const api = {
     settings: {
         get: () => get<IOrgSettings>('/settings'),
         updateOrg: (data: UpdateOrgSettingsInput) => patch<IOrgSettings>('/settings', data),
-        getEnv: () => get<{ vars: IEnvVar[] }>('/settings/env'),
-        updateEnv: (updates: Array<{ key: string; value: string }>) =>
-            patch<{ vars: IEnvVar[] }>('/settings/env', { updates }),
-        reset: () => post<{ ok: boolean }>('/settings/reset', {}),
-    },
-
-    server: {
-        restart: () => post<{ ok: true; supervised: boolean }>('/server/restart', {}),
     },
 
     // Task 1 — project-scoped label suggestions for the LabelsRailRow /

@@ -11,9 +11,9 @@ test('tabs: reachable by Tab, switch with the arrow keys and Enter', async ({ pa
     await profile.focus();
     await expect(profile).toBeFocused();
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByRole('tab', { name: 'Environment' })).toBeFocused();
+    await expect(page.getByRole('tab', { name: 'Shared Secrets' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/tab=environment/);
+    await expect(page).toHaveURL(/tab=secrets/);
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/tab=help/);

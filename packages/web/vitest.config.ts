@@ -64,8 +64,6 @@ export default defineConfig({
                 // 'src/pages/credentials/CredentialModal.tsx',
                 // 2026-06-25 (W1 chunk 22) — covered by GuardrailModal.test.tsx
                 // 'src/pages/guardrails/GuardrailModal.tsx',
-                // 2026-06-25 (W1 chunk 3) — covered by ResetWorkspaceModal.test.tsx
-                // 'src/pages/settings/ResetWorkspaceModal.tsx',
                 // 2026-06-25 (W1 chunk 4) — covered by ModelEditModal.test.tsx
                 // 'src/pages/settings/ModelEditModal.tsx',
                 // 2026-06-25 (W1 chunk 3) — NotificationLogTab +

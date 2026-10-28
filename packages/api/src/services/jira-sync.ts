@@ -701,7 +701,7 @@ function distinctRepos(matches: Match[], keep: (m: Match) => boolean): IProjectR
 /** Files larger than this are listed with a link to Jira instead of copied. */
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 
-export function jiraAttachmentsDir(): string {
+function jiraAttachmentsDir(): string {
     return join(dataDir(), 'jira-attachments');
 }
 

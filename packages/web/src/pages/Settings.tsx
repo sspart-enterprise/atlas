@@ -4,7 +4,6 @@ import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import CircularProgress from '@mui/material/CircularProgress';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
-import DnsRounded from '@mui/icons-material/DnsRounded';
 import KeyRounded from '@mui/icons-material/KeyRounded';
 import HubOutlined from '@mui/icons-material/HubOutlined';
 import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
@@ -14,7 +13,6 @@ import { useSettings } from '../hooks/useSettings.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { ProfileTab } from './settings/ProfileTab.js';
-import { EnvironmentTab } from './settings/EnvironmentTab.js';
 import { SharedSecretsTab } from './settings/SharedSecretsTab.js';
 import { ModelRegistryTab } from './settings/ModelRegistryTab.js';
 import { NotificationsTab } from './settings/NotificationsTab.js';
@@ -25,7 +23,6 @@ import { PageHeader } from '../components/PageHeader.js';
 
 const TAB_KEYS = [
     'profile',
-    'environment',
     'secrets',
     'models',
     'notifications',
@@ -40,9 +37,8 @@ function isTabKey(value: string | null): value is TabKey {
 
 // Legacy `?tab=telegram` URLs from before the settings-tab rename still
 // redirect to the current Notifications tab so any old bookmarks keep working.
-function coerceTab(raw: string | null, isAdmin: boolean): TabKey {
+function coerceTab(raw: string | null): TabKey {
     if (raw === 'telegram') return 'notifications';
-    if (raw === 'environment' && !isAdmin) return 'profile';
     return isTabKey(raw) ? raw : 'profile';
 }
 
@@ -53,7 +49,7 @@ export function Settings() {
     const isAdmin = user?.org_role === 'admin';
     const [searchParams, setSearchParams] = useSearchParams();
     const rawTab = searchParams.get('tab');
-    const tab: TabKey = coerceTab(rawTab, isAdmin);
+    const tab: TabKey = coerceTab(rawTab);
 
     function setTab(next: TabKey) {
         const params = new URLSearchParams(searchParams);
@@ -112,14 +108,6 @@ export function Settings() {
                         iconPosition="start"
                         icon={<PersonOutlineRounded sx={{ fontSize: 18 }} />}
                     />
-                    {isAdmin && (
-                        <Tab
-                            value="environment"
-                            label="Environment"
-                            iconPosition="start"
-                            icon={<DnsRounded sx={{ fontSize: 18 }} />}
-                        />
-                    )}
                     <Tab
                         value="secrets"
                         label="Shared Secrets"
@@ -155,7 +143,6 @@ export function Settings() {
 
             {/* Tab body */}
             {tab === 'profile' && <ProfileTab />}
-            {tab === 'environment' && <EnvironmentTab />}
             {tab === 'secrets' && <SharedSecretsTab />}
             {tab === 'models' && <ModelRegistryTab />}
             {tab === 'notifications' && <NotificationsTab />}

@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
-import { makeOrgSettings, makePreferences, makeUser } from '../test-utils/factories.js';
+import { makeOrgSettings, makePreferences } from '../test-utils/factories.js';
 import { Settings } from './Settings.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -16,7 +16,6 @@ function baseHandlers() {
         http.get(`${BASE}/cli-models`, () => HttpResponse.json([])),
         http.get(`${BASE}/tool-catalog`, () => HttpResponse.json({ groups: [] })),
         http.get(`${BASE}/tools/matrix`, () => HttpResponse.json({})),
-        http.get(`${BASE}/settings/env`, () => HttpResponse.json({ vars: [] })),
         // Sub-tab queries — silence MSW unhandled-request errors for tab content components
         http.get(`${BASE}/credentials`, () => HttpResponse.json([])),
         http.patch(`${BASE}/me/preferences`, () => HttpResponse.json(makePreferences())),
@@ -65,7 +64,7 @@ describe('Settings page', () => {
             { timeout: 8000 }
         );
         const tabs = screen.queryAllByRole('tab');
-        // Click the second tab (index 1 = Environment) to exercise setTab(non-profile)
+        // Click the second tab to exercise setTab(non-profile)
         if (tabs[1]) fireEvent.click(tabs[1]);
         expect(document.body).toBeTruthy();
     });
@@ -132,26 +131,17 @@ describe('Settings page', () => {
         });
     });
 
-    it('shows the Environment tab to an org admin only', async () => {
+    it('has no Environment tab, even for an org admin (spec §9: deployment env lives in the container)', async () => {
         server.use(...baseHandlers());
-        const { unmount } = renderWithProviders(<Settings />, { initialEntries: ['/settings'] });
-        expect(await screen.findByRole('tab', { name: /Environment/ })).toBeInTheDocument();
-        expect(screen.queryByRole('tab', { name: /Team config/ })).not.toBeInTheDocument();
-        unmount();
-
-        server.use(
-            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ org_role: 'member' })))
-        );
         renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=environment'] });
-        expect(await screen.findByText(/Ada · member · Acme/)).toBeInTheDocument();
+        expect(await screen.findByRole('tab', { name: /Profile/ })).toHaveAttribute('aria-selected', 'true');
         expect(screen.queryByRole('tab', { name: /Environment/ })).not.toBeInTheDocument();
-        expect(screen.getByRole('tab', { name: /Profile/ })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.queryByRole('tab', { name: /Team config/ })).not.toBeInTheDocument();
     });
 
     it('navigates back to profile tab from another tab (setTab profile branch — params.delete)', async () => {
         server.use(...baseHandlers());
-        // Start on environment tab
-        renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=environment'] });
+        renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=notifications'] });
         await waitFor(
             () => {
                 expect(screen.queryAllByRole('tab').length).toBeGreaterThan(0);
@@ -159,7 +149,7 @@ describe('Settings page', () => {
             { timeout: 8000 }
         );
         const tabs = screen.queryAllByRole('tab');
-        // Click the Profile tab (index 0) while already on environment → exercises params.delete branch
+        // Click the Profile tab (index 0) while already on notifications → exercises params.delete branch
         if (tabs[0]) fireEvent.click(tabs[0]);
         expect(document.body).toBeTruthy();
     });

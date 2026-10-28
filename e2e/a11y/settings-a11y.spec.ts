@@ -7,7 +7,6 @@ import { goto } from '../helpers/nav.js';
 
 const pages = [
     '/settings',
-    '/settings?tab=environment',
     '/settings?tab=secrets',
     '/settings?tab=models',
     '/settings?tab=notifications',

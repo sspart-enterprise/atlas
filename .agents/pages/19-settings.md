@@ -8,11 +8,18 @@
 > /api/settings/profile`, `/constitution`, `/external-notification*` and
 > `/notifications` are gone, and so is the Team config tab. Admin-only controls
 > are hidden from members, never greyed out.
+>
+> **Spec §9 gaps (2026-10-28).** The **Environment** tab (`EnvironmentTab`,
+> `EnvVarRow`, `useEnv`, `GET/PATCH /api/settings/env`, `services/env-file.ts`)
+> and **Reset Workspace** (`ResetWorkspaceModal`, `POST /api/settings/reset`)
+> are gone: deployment env lives in the container, and a reset is a database
+> restore. `POST /api/server/restart` (only that tab ever wanted it) went with
+> them. `?tab=environment` lands on Profile.
 
 **Route:** `/settings` • **Component:** `packages/web/src/pages/Settings.tsx` • **Slug:** `settings`
 
 ## Purpose
-7-tab configuration (6 for a member — Environment is admin-only). Tab is URL-controlled via `?tab=profile|environment|secrets|models|notifications|jira|help` (default `profile`; a member's `?tab=environment` falls back to `profile`). Subtitle: `{display_name} · org admin|member · {org_name}`. The legacy "Allowed Tools" tab was removed by B14 (`d3cc9bf`) — spawned CLIs now inherit Owner's user-level MCP config wholesale. Legacy `?tab=telegram` URLs redirect to `notifications` so old bookmarks still work.
+6-tab configuration. Tab is URL-controlled via `?tab=profile|secrets|models|notifications|jira|help` (default `profile`; an unknown key, including the removed `environment`, falls back to `profile`). Subtitle: `{display_name} · org admin|member · {org_name}`. The legacy "Allowed Tools" tab was removed by B14 (`d3cc9bf`) — spawned CLIs now inherit Owner's user-level MCP config wholesale. Legacy `?tab=telegram` URLs redirect to `notifications` so old bookmarks still work.
 
 ## States
 - **Loading**: page-level spinner while `useSettings().isLoading`
@@ -27,15 +34,6 @@
 **Git credentials**
 - **Manage Credentials →** link → `/settings/credentials`
 - Status box: count + first 3 hosts (or "No credentials yet")
-
-**Reset** — *org admins only.*
-- Subtitle lists everything `POST /api/settings/reset` wipes — projects, tasks, sub-tasks, agents, runs, notifications, **saved credentials** and shared secrets — and says people and their sign-ins stay; git repos on disk are untouched.
-- **Reset Workspace** button → opens `ResetWorkspaceModal`
-
-## Tab 2 — Environment (`EnvironmentTab`) — org admins only
-Hidden from members (the API answers 403 for `/settings/env`, `/settings/log-level`, `/settings/reset`). This includes the `ATLAS_LOG_LEVEL` select.
-
-Info alert explains `.env` mirroring. Variable rows (`EnvVarRow`) show key + "RESTART" badge (if `restart_required`) + description + value field (masked when `secret`, Reveal/Copy toggles otherwise). **Save Changes** → `useUpdateEnv`. **There is no Restart Server button** — `EnvironmentTab.tsx:149-181` is a static Alert telling the Owner to Ctrl+C and re-run `pnpm dev`. `POST /api/server/restart` exists on the API and `api.ts:342` wraps it, but nothing in the UI calls either. *(corrected 2026-09-20 — campaign task-21.)*
 
 ## Tab 3 — Model Registry (`ModelRegistryTab`)
 Three `CliCard` sections (Claude / Copilot / Ollama), rendered from `AGENT_CLIS`. Each model row: `model_name` + optional note + Remove button. Add row commits via `useCreateCliModel` (Enter key in either input triggers Add). Remove opens a confirmation dialog (`ConfirmRemoveModelDialog`); only the confirm button fires `useRemoveCliModel`. Cancel/X close without mutation.
@@ -98,27 +96,20 @@ Configures the Jira bridge. Every field saves on blur (or on change for selects 
 - ~~**Sources**~~ — **moved to the project** (migration 010). A source is one JQL + workflow + repos combo and now lives on Project Detail's **Jira** tab (`ProjectJiraCard`, see [`03-project-detail`](03-project-detail.md)). The Import subtitle points there. Only the connection, the poll interval, the extra fields and **Sync now** remain here, because there is one self-hosted site and one poller. `PUT /api/integrations/jira` no longer accepts `sources` at all — the schema is `.strict()`, so a stale caller gets a 400.
 
 ## Tab 6 — Help & About (`HelpAboutTab`)
-**About Atlas** — app version + repository link. **Report a bug** — surfaces the current `ATLAS_FEEDBACK_URL` (from `useEnv()`), an **Open GitHub Issues** button (falls back to the hardcoded upstream URL if the env var is blank), and a **Restore recommended URL** button that PATCHes `/api/settings/env` with the default `https://github.com/sspartorg/atlas/issues`.
-
-The same feedback URL powers the **Report a bug** link in the sidenav footer (`packages/web/src/components/ReportBugLink.tsx`), so this tab and the sidenav share one env var.
+**About Atlas** — app version + repository link. **Report a bug** — one **Open GitHub Issues** button to `https://github.com/sspartorg/atlas/issues` (new tab). The `ATLAS_FEEDBACK_URL` override went with the Environment tab (no fetch, nothing to configure).
 
 ## Why these affordances exist
-- **Preferences vs org settings** — Notification channels, quiet hours and how you look are yours; reset changes the install for everyone, so only org admins see them.
+- **Preferences vs org settings** — Notification channels, quiet hours and how you look are yours; org settings change the install for everyone, so only org admins change them.
 - **`onBlur` save on Profile** — Per-field commit feels instantaneous and removes the "remember to click Save" tax common in settings pages.
-- **Restart Server** — Several env vars are read once at boot (DB path, port); without a one-button restart the Owner has to remember a shell command to apply the new value.
 - **Model Registry editable** — Models change faster than the app releases; pre-validating here means agent pickers never offer an unsupported value.
 - **Send Test Message (external notification)** — External notification silently fails (token revoked, chat-id changed); the test turns "is it working?" into a deterministic check.
-- **Reset Workspace** — Hard recovery for "everything is wrong"; gated behind a typed phrase because it's destructive and irreversible.
 
 ## Modals / drawers
-- `ResetWorkspaceModal` — requires typing "RESET"; on confirm → `POST /api/settings/reset` → redirects to `/`. Reset wipes user data (projects, items, agents, credentials, retired prefixes, comments, notifications, runs) and clears the org's workspace path; users, sessions and the audit log survive. Reference seed data (`cli_models`, `tool_catalog`, `guardrail_rules`) is preserved.
-- **Restart Server** confirm dialog (Environment tab).
 - `ConfirmRemoveModelDialog` — Model Registry remove-button companion; busy state disables Cancel/X while `useRemoveCliModel` is pending.
 
 ## Hooks used
 - `useSettings`, `useUpdateOrgSettings` (org settings), `useCurrentUser` (role + name)
 - `usePreferences`, `useUpdatePreferences` (Profile name/accent, Notifications tab)
-- `useEnv`, `useUpdateEnv`, `useRestartServer`
 - `useCliModels`, `useCreateCliModel`, `useRemoveCliModel`
 - `useCredentials` (Profile tab)
 - `useProjects` (for the workspace-change warning and the Jira source labels)
@@ -129,16 +120,11 @@ The same feedback URL powers the **Report a bug** link in the sidenav footer (`p
 - `GET /api/settings`; (the Profile tab no longer writes org settings: the workspace folder moved to each runner, P3)
 - `GET /api/auth/me`
 - `GET/PATCH /api/me/preferences`, `POST /api/me/preferences/{notify-test,reveal-token,reveal-webhook}`
-- `GET/PATCH /api/settings/env` (org admins only)
-- `POST /api/server/restart`
 - `GET/POST/DELETE /api/cli-models`
 - `GET/PUT /api/integrations/jira`, `POST /api/integrations/jira/test`, `POST /api/integrations/jira/sync`, `GET /api/repos`, `GET /api/workflows`
-- `POST /api/settings/reset` (org admins only; also wipes the Jira config and sync state)
 
 ## Permissions / guards
 - Signed-in users only (`AuthGate`).
-- Environment tab and Reset render only for `org_role === 'admin'` — hidden, not disabled.
-- **Reset Workspace** is destructive and requires explicit confirmation phrase.
 
 ## Edge cases / quirks
 - Quiet hours support cross-midnight ranges (e.g., 22:00 → 08:00).
@@ -147,7 +133,6 @@ The same feedback URL powers the **Report a bug** link in the sidenav footer (`p
 
 ## Connectivity
 - **Pages**: [Credentials](20-credentials.md) — Profile tab links here; [Notifications](17-notifications.md) — Notifications tab edits what that page consumes; [Agents](15-agents.md) — Model Registry feeds its dropdowns.
-- **Routes**: `POST /api/settings/reset` — destructive workspace nuke, gated behind a typed phrase; `POST /api/server/restart` — exits the process expecting a supervisor (nodemon/PM2) to relaunch, the only mechanism to apply restart-required env changes.
 - **Entities**: `org_settings` (single row), `user_preferences` (per user), `users`, `cli_model`.
 
 ## Coming soon on this page

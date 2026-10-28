@@ -904,14 +904,6 @@ export interface IToolCatalogEntry {
     sort_order: number;
 }
 
-export interface IEnvVar {
-    key: string;
-    value: string;
-    secret: boolean;
-    restart_required: boolean;
-    description: string;
-}
-
 export interface IToolCatalogGroup {
     group_name: string;
     tools: Array<{ tool_name: string; description: string }>;

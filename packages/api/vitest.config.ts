@@ -136,11 +136,9 @@ export default defineConfig({
                 'src/db/types.ts',
                 'src/db/run-migrations.ts',
                 // W6 — route integration tests now cover all REST routes.
-                // Only the two non-REST infrastructure files remain excluded:
+                // Only the non-REST infrastructure file remains excluded:
                 //   events.ts  — SSE streaming; mocked in every test
-                //   server.ts  — process.exit(0) — untestable safely
                 'src/routes/events.ts',
-                'src/routes/server.ts',
                 // W2 — mcp-auth covered by mcp-auth.test.ts (chunk N).
                 // 'src/plugins/mcp-auth.ts',
                 // MCP HTTP host — bootstrap surface that binds a node:http

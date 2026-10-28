@@ -749,20 +749,6 @@ export const UpdateProfileSchema = z.object({
     workspace_path: z.string().min(1).optional(),
 });
 
-export const UpdateEnvSchema = z.object({
-    updates: z
-        .array(
-            z.object({
-                key: z
-                    .string()
-                    .min(1)
-                    .regex(/^[A-Z][A-Z0-9_]*$/, 'Env var keys must be UPPER_SNAKE_CASE'),
-                value: z.string(),
-            })
-        )
-        .min(1),
-});
-
 export const CreateCliModelSchema = z.object({
     cli: AgentCliSchema,
     model_name: z.string().min(1).max(80),

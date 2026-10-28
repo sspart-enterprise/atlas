@@ -5,7 +5,7 @@ Domain terms used throughout Atlas. One line each. When in doubt, this file wins
 | Term | Meaning |
 |---|---|
 | **User** | A person who signs in to this Atlas (`users`, `IUser`): break-glass email + password, or OIDC single sign-on. Has a `display_name`, `accent_color` and an org role. Personal surfaces (Settings → Profile / Notifications, reminders) are first person: "you". |
-| **Org admin** | A user with `org_role = 'admin'` (the other role is `member`). The first one is created by `/setup`; with SSO, members of the configured admin group are admins. Only org admins see/change org settings (workspace path), the Environment tab, and Reset. Org admins hold `admin` on every project. |
+| **Org admin** | A user with `org_role = 'admin'` (the other role is `member`). The first one is created by `/setup`; with SSO, members of the configured admin group are admins. Only org admins see/change org settings and the Admin pages. Org admins hold `admin` on every project. |
 | **Owner** | Legacy term from the single-owner era. **Task owner** (P2): the person in `items.owner_user_id` — the Task's creator by default, reassigned by project admins; sub-tasks inherit it. Workflows escalate (park) to the Task owner, and its notifications go to them; any project member with write access may reply. Elsewhere in older code and docs "Owner" means the signed-in user. Agents never route items. |
 | **Project role** | `admin \| member \| viewer` on one project (`project_members`). Viewers read; members work Tasks; admins manage the project and its members. Org admins are implicitly `admin` everywhere. |
 | **Session** | The `atlas_session` cookie set by `/setup`, `/auth/login` or the OIDC callback. Every `/api` route requires it; a 401 sends the browser to `/login`. |

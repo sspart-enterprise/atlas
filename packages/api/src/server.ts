@@ -35,7 +35,6 @@ import { scratchPadRoutes } from './routes/scratchPad.js';
 import { cliModelsRoutes } from './routes/cli-models.js';
 import { cliAvailabilityRoutes } from './routes/cli-availability.js';
 import { toolCatalogRoutes } from './routes/tool-catalog.js';
-import { serverRoutes } from './routes/server.js';
 import { guardrailsRoutes } from './routes/guardrails.js';
 import { projectGuardrailsRoutes } from './routes/project-guardrails.js';
 import { guardrailScriptsRoutes } from './routes/guardrail-scripts.js';
@@ -399,7 +398,6 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     await server.register(cliModelsRoutes);
     await server.register(cliAvailabilityRoutes);
     await server.register(toolCatalogRoutes);
-    await server.register(serverRoutes);
     await server.register(guardrailsRoutes);
     await server.register(projectGuardrailsRoutes);
     await server.register(guardrailScriptsRoutes);
