@@ -313,6 +313,12 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     registerPrincipalHook(server);
     // Spec §5.2: every route's access rule (services/authz-routes.ts).
     registerAuthz(server);
+    // An upgrade those hooks refuse is answered on the raw upgrade socket, which
+    // @fastify/websocket destroys only when its own (later) onRequest hook ran:
+    // without this every refused upgrade left a socket open (ws-upgrade-refused.test.ts).
+    server.addHook('onResponse', async (req) => {
+        if (req.headers.upgrade) req.raw.socket?.destroy();
+    });
 
     await server.register(cors, {
         origin: [publicOrigin()],
