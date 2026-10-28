@@ -235,6 +235,15 @@ export type UpdateOrgSettingsInput = Partial<
     Pick<IOrgSettings, 'org_name' | 'scheduling_timezone'>
 >;
 
+/** PUT /admin/sso body — mirrors `UpdateSsoSchema`; omit `client_secret` to keep the saved one. */
+export interface UpdateSsoInput {
+    issuer: string;
+    client_id: string;
+    client_secret?: string;
+    allowed_domains: string[];
+    admin_group: string;
+}
+
 /** PATCH /me/preferences body — mirrors `UpdatePreferencesSchema`; null clears a secret. */
 export type UpdatePreferencesInput = Partial<
     Pick<IUser, 'display_name' | 'accent_color'> &
@@ -419,6 +428,7 @@ export const api = {
             const s = qs.toString();
             return get<IAuditPage>(`/admin/audit${s ? `?${s}` : ''}`);
         },
+        updateSso: (data: UpdateSsoInput) => put<IOrgSettings>('/admin/sso', data),
     },
 
     // Spec §7.2: My runners, Admin → Runners, and the device-code approval page.

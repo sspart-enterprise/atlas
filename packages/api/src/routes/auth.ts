@@ -59,7 +59,7 @@ export async function authRoutes(app: FastifyInstance) {
         return reply.send(toPublicUser(requireUser(req)));
     });
 
-    // Admin → SSO lands with the P2 admin pages; the endpoint (and its audit
+    // Admin → SSO (/admin/sso); the endpoint (and its audit
     // trail) exists from P0 so SSO can be changed after /setup.
     app.put('/api/admin/sso', async (req, reply) => {
         const admin = requireOrgAdmin(req);

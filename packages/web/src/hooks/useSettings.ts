@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, type UpdateOrgSettingsInput } from '../api/api.js';
+import { api, type UpdateOrgSettingsInput, type UpdateSsoInput } from '../api/api.js';
 
 // Org settings are session-stable in MOST fields — they only change via
 // useUpdateOrgSettings below, which writes the cache in place.
@@ -40,6 +40,17 @@ export function useUpdateOrgSettings() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: (data: UpdateOrgSettingsInput) => api.settings.updateOrg(data),
+        onSuccess: (settings) => {
+            qc.setQueryData(['settings'], settings);
+        },
+    });
+}
+
+/** Admin → SSO: PUT /admin/sso returns the org settings, so the cache stays exact. */
+export function useUpdateSso() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (data: UpdateSsoInput) => api.admin.updateSso(data),
         onSuccess: (settings) => {
             qc.setQueryData(['settings'], settings);
         },
