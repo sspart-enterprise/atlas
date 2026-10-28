@@ -25,6 +25,7 @@ import { useAgents } from '../../hooks/useAgents.js';
 import { useIssues } from '../../hooks/useIssues.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useSetPageTitle } from '../../components/shell/index.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
@@ -357,9 +358,12 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
     );
     const itemPath = run.item_id ? itemPathIn(tree, run.item_id) : null;
     const live = run.status === 'running' || run.status === 'waiting_for_owner';
-    // Viewers read the run (spec §9). A member's stop/resume on someone else's
-    // Task is refused by the API (own-Task rule); the run carries no owner to hide it.
-    const { canWrite } = useProjectRole(run.project_id ?? undefined);
+    // Spec §5.1 (authz-routes ownTask): viewers only read; a member stops or
+    // resumes runs on Tasks they own or nobody owns; project admins on any.
+    const { canWrite, canAdmin } = useProjectRole(run.project_id ?? undefined);
+    const me = useCurrentUser();
+    const owner = run.item_owner_user_id;
+    const mayAct = canAdmin || (canWrite && (owner === null || !me || owner === me.id));
 
     const act = (m: typeof stop, verb: string) =>
         m.mutate(run.id, {
@@ -448,7 +452,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                     </Typography>
                 </Box>
                 <Box sx={{ display: 'flex', gap: 2 }}>
-                    {canWrite && run.status === 'waiting_for_owner' && (
+                    {mayAct && run.status === 'waiting_for_owner' && (
                         <Button
                             variant="contained"
                             onClick={() => act(resume, 'resume')}
@@ -464,7 +468,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                             Resume
                         </Button>
                     )}
-                    {canWrite && live && (
+                    {mayAct && live && (
                         <Button
                             variant="outlined"
                             color="error"

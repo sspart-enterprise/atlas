@@ -6,7 +6,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
-import { makeAgent } from '../test-utils/factories.js';
+import { makeAgent, makeUser } from '../test-utils/factories.js';
 import { AgentRunDetail } from './AgentRunDetail.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -29,6 +29,7 @@ function makeRun(
         output_tokens: number | null;
         cache_read_tokens: number | null;
         cache_creation_tokens: number | null;
+        project_id: string | null;
     }> = {}
 ) {
     return {
@@ -325,6 +326,32 @@ describe('AgentRunDetail page', () => {
         expect(confirmBtn).toBeDefined();
         fireEvent.click(confirmBtn!);
         await waitFor(() => expect(stopped).toBe(true), { timeout: 10_000 });
+    }, 60_000);
+
+    it('offers a project viewer no Stop on a live run (spec §9: hidden, not greyed)', async () => {
+        const me = makeUser({ id: 'u-viewer', org_role: 'member' });
+        let rolesServed = false;
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/projects/p1/members`, () => {
+                rolesServed = true;
+                return HttpResponse.json([
+                    { project_id: 'p1', user_id: me.id, role: 'viewer', display_name: me.display_name, email: me.email, accent_color: me.accent_color, status: 'active' },
+                ]);
+            }),
+            ...defaultHandlers,
+            http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent())),
+            http.get(`${BASE}/run/${RUN_ID}`, () =>
+                HttpResponse.json(makeRun({ status: 'in_progress', output_text: null, completed_at: null, project_id: 'p1' }))
+            )
+        );
+        renderPage();
+        await screen.findByRole('tab', { name: 'Timeline' }, { timeout: 10_000 });
+        await waitFor(() => expect(rolesServed).toBe(true), { timeout: 10_000 });
+        await waitFor(() => expect(screen.queryByRole('button', { name: /Stop run/i })).toBeNull());
+        await new Promise((r) => setTimeout(r, 50));
+        expect(screen.queryByRole('button', { name: /Stop run/i })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Stop$/ })).toBeNull();
     }, 60_000);
 
     it('renders the AI usage panel when total_cost_usd is non-null', async () => {

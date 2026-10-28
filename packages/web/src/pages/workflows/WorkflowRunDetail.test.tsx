@@ -6,7 +6,7 @@ import { Route, Routes } from 'react-router-dom';
 import type { IWorkflowRunDetail } from '@atlas/shared';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { makeAgent } from '../../test-utils/factories.js';
+import { makeAgent, makeUser } from '../../test-utils/factories.js';
 import { makeRunDetail, makeRunStep, stubReactFlowDom } from '../../test-utils/workflowFixtures.js';
 import { Toast } from '../../components/Toast.js';
 import { WorkflowRunDetail } from './WorkflowRunDetail.js';
@@ -128,6 +128,62 @@ describe('WorkflowRunDetail', () => {
         await waitFor(() =>
             expect(screen.queryByRole('button', { name: 'Resume' })).not.toBeInTheDocument()
         );
+    });
+
+    describe('Stop and Resume follow the own-Task rule (spec §5.1; hidden, not greyed, §9)', () => {
+        const me = makeUser({ id: 'u-me', org_role: 'member' });
+        // The members list is asked for only once `me` is known, so once it is
+        // served the controls change at most once more: to their final state.
+        let rolesServed = false;
+        function asProjectRole(role: 'admin' | 'member' | 'viewer') {
+            rolesServed = false;
+            server.use(
+                http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+                http.get(`${BASE}/projects/p1/members`, () => {
+                    rolesServed = true;
+                    return HttpResponse.json([
+                        {
+                            project_id: 'p1',
+                            user_id: me.id,
+                            role,
+                            display_name: me.display_name,
+                            email: me.email,
+                            accent_color: me.accent_color,
+                            status: 'active',
+                        },
+                    ]);
+                })
+            );
+        }
+        const parked = (owner: string | null) =>
+            makeRunDetail({
+                status: 'waiting_for_owner',
+                current_node_id: null,
+                parked_node_id: 'review',
+                item_owner_user_id: owner,
+            });
+
+        it.each([
+            ['a member sees them on their own Task', 'member', 'u-me', true],
+            ['a member sees them on an unowned Task', 'member', null, true],
+            ['a member does not see them on someone else’s Task', 'member', 'u-other', false],
+            ['a project admin sees them on someone else’s Task', 'admin', 'u-other', true],
+            ['a viewer does not see them, even on their own Task', 'viewer', 'u-me', false],
+        ] as const)('%s', async (_label, role, owner, shown) => {
+            asProjectRole(role);
+            mount(parked(owner));
+            expect(await screen.findByText(/Reply on the item to continue/)).toBeInTheDocument();
+            await waitFor(() => expect(rolesServed).toBe(true));
+            if (shown) {
+                await waitFor(() => expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument());
+                expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+            } else {
+                await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull());
+                await new Promise((r) => setTimeout(r, 50));
+                expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+                expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
+            }
+        });
     });
 
     it('opens the agent run page when a step is clicked', async () => {

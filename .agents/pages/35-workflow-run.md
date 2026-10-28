@@ -59,7 +59,7 @@ Watch one workflow run move node-by-node: the run's `graph_snapshot` on a read-o
 - `GET /api/workflows?project_id=`, `GET /api/agents`, `GET /api/issues/tree?project_id=`
 
 ## Permissions / guards
-- **Resume** / **Stop** are hidden from viewers (`useProjectRole(run.project_id)`); a member's stop/resume on someone else's Task is refused by the API (own-Task rule).
+- **Resume** / **Stop** follow the own-Task rule (spec §5.1, authz-routes `ownTask`) and are hidden, not greyed: project admins (and org admins) on any run; members on runs whose Task they own or nobody owns (`run.item_owner_user_id`, a sub-task run inheriting its Task's owner); viewers never. The API refuses the same writes with 403.
 - Post-onboarding only.
 
 ## Edge cases / quirks
