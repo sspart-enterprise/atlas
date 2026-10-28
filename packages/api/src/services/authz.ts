@@ -4,7 +4,7 @@ import { sql, type RawBuilder, type SelectQueryBuilder } from 'kysely';
 import type { ProjectRole } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
-import { PUBLIC_ROUTES, type IRunClaims } from './principal.js';
+import { PUBLIC_ROUTES, isGatedPath, type IRunClaims } from './principal.js';
 import { ROUTE_RULES, type IProjectRule, type RouteRule } from './authz-routes.js';
 
 // Spec §5: one helper decides who may touch what. Org admins hold `admin` on
@@ -175,7 +175,7 @@ export function registerAuthz(app: FastifyInstance): void {
     });
     app.addHook('preHandler', async (req) => {
         const route = req.routeOptions.url;
-        if (!route?.startsWith('/api/') || !req.principal) return;
+        if (!route || !isGatedPath(route) || !req.principal) return;
         const store = context.getStore();
         if (store) {
             const p = req.principal;

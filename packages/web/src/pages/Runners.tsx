@@ -84,6 +84,8 @@ function RunnerRow({ r, showUser }: { r: IRunner; showUser: boolean }) {
 function AddRunner() {
     const origin = window.location.origin;
     const lines = [
+        // npm 11 skips install scripts unless allowed; node-pty and esbuild need theirs.
+        `npm i -g --allow-scripts=node-pty,esbuild ${origin}/runner/atlas-runner.tgz`,
         `atlas-runner configure --url ${origin} --name laptop --workspace <folder for clones and worktrees>`,
         'atlas-runner run --name laptop',
     ];
@@ -92,7 +94,7 @@ function AddRunner() {
             <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 1 }}>Add runner</Typography>
             <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 1.5 }}>
                 A runner runs your Tasks on your machine with your own git, GitHub and Claude/Copilot logins. Configure it once, then
-                start it whenever you want Atlas to work for you. Each name is one runner.
+                start it whenever you want Atlas to work for you. Each name is one runner. Needs Node 22 or newer.
             </Typography>
             <Box
                 component="pre"

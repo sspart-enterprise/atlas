@@ -37,6 +37,8 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
     'GET /api/auth/oidc/callback',
     // `atlas-runner configure` (spec §7.2): no account on that machine yet.
     'POST /api/runners/device-code',
+    // `npm i -g <server>/runner/atlas-runner.tgz` (spec §7.1).
+    'GET /runner/atlas-runner.tgz',
     'POST /api/runners/device-code/token',
 ]);
 
@@ -56,6 +58,11 @@ function decodedPath(url: string): string {
         // Malformed escapes: treat as API so it gets the 401, not a pass.
         return '/api/';
     }
+}
+
+/** Paths the principal and authz hooks guard: the API and the runner download area. */
+export function isGatedPath(path: string): boolean {
+    return path.startsWith('/api/') || path.startsWith('/runner/');
 }
 
 export function publicOrigin(): string {
@@ -99,7 +106,7 @@ export function registerPrincipalHook(app: FastifyInstance): void {
         // Decide on what the router matched, never the raw URL: find-my-way
         // decodes the path, so `/%61pi/tasks` reaches the `/api/tasks` handler.
         const route = req.routeOptions.url;
-        if (!(route ?? decodedPath(req.url)).startsWith('/api/')) return;
+        if (!isGatedPath(route ?? decodedPath(req.url))) return;
         const isPublic = route !== undefined && PUBLIC_ROUTES.has(`${req.method} ${route}`);
         req.principal = await resolve(req);
         if (!req.principal && !isPublic) return reply.status(401).send(UNAUTHORIZED);

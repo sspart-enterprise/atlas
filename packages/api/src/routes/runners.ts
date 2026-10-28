@@ -13,10 +13,22 @@ import {
 } from '../services/runners.js';
 import { ApiError } from '../utils/errors.js';
 import { runnerFs } from '../services/runner-local.js';
+import { runnerTarball } from '../services/runner-package.js';
+import { ATLAS_VERSION } from '../config.js';
 
 // Spec §7.2 (registration, My runners, Admin → Runners) and §7.3 (gateway).
 // Access rules live in services/authz-routes.ts.
 export async function runnersRoutes(app: FastifyInstance) {
+    // Spec §7.1: `npm i -g <server>/runner/atlas-runner.tgz`. Public — npm sends
+    // no session cookie, and the package carries no secrets.
+    app.get('/runner/atlas-runner.tgz', async (_req, reply) => {
+        const body = await runnerTarball();
+        return reply
+            .type('application/gzip')
+            .header('content-disposition', `attachment; filename="atlas-runner-${ATLAS_VERSION}.tgz"`)
+            .send(body);
+    });
+
     // Spec §9: the standalone terminal's folder picker lists the runner's machine (own runners only).
     app.get('/api/runners/:id/fs', async (req, reply) => {
         const { id } = req.params as { id: string };

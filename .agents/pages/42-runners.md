@@ -12,7 +12,7 @@ A runner (`atlas-runner`, spec §7) runs the Tasks you own on your machine with 
 - **Member on `/admin/runners`** — Not found page
 
 ## UI elements
-- **Add runner** card (mine): the two commands, prefilled with this server's origin — `atlas-runner configure --url <origin> --name laptop --workspace <folder>` then `atlas-runner run --name laptop` — and a note that configure prints a code to approve at `/runners/connect`.
+- **Add runner** card (mine): three commands, prefilled with this server's origin — `npm i -g --allow-scripts=node-pty,esbuild <origin>/runner/atlas-runner.tgz` (P5; npm 11 skips install scripts unless allowed, Node 22+), `atlas-runner configure --url <origin> --name laptop --workspace <folder>` then `atlas-runner run --name laptop` — and a note that configure prints a code to approve at `/runners/connect`.
 - **Table** (`aria-label="Runners"`, rows `data-testid="runner-row-<name>"`): Person (admins only) · Runner (name + hostname) · Status chip (Online / Offline / Revoked) · OS · CLIs found (chips for claude, copilot, gh, git; `simulated` when the runner runs with AI disabled; amber "Your runner isn’t logged into GitHub" when `gh` is installed but logged out) · Current jobs (job types of sent/running `runner_jobs`, else "Idle") · Last seen (mono) · **Revoke** (hidden once revoked) → `DELETE /api/runners/:id`.
 
 ## Why these affordances exist
@@ -30,4 +30,4 @@ A runner (`atlas-runner`, spec §7) runs the Tasks you own on your machine with 
 - **Entities**: `runners`, `runner_jobs` (`IRunner`, `IRunnerJob`) — see `data-model.md`.
 
 ## Coming soon on this page
-- Installing the runner from this server (`GET /runner/atlas-runner.tgz`) — P5, see `coming-soon.md`.
+- Nothing.

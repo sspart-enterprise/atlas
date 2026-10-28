@@ -271,6 +271,7 @@ In-memory stream registry in `routes/events.ts`; each stream keeps its user, org
 
 | Method | Path | Purpose |
 |---|---|---|
+| GET | `/runner/atlas-runner.tgz` | **P5, public** (spec §7.1; `npm i -g <url>` sends no cookie, the package holds no secrets). The runner package at the server's version (`ATLAS_VERSION`), built once per process by `services/runner-package.ts`: `packages/runner` (bin + src, no tests) with `@atlas/shared` and `@atlas/mcp` copied in as `bundleDependencies` and their third-party deps hoisted into one `package.json` (no `workspace:` specifiers), tarred with the system `tar`. `application/gzip`, `attachment; filename="atlas-runner-<version>.tgz"`. Outside `/api` but inside the principal/authz gate (`isGatedPath`: `/api/` and `/runner/`), listed in `PUBLIC_ROUTES`; any other `/runner/*` path 401s. |
 | POST | `/api/runners/device-code` | **Public**, no Origin check (the CLI has none). `RunnerDeviceCodeSchema { name, hostname?, os? }` → 201 `IRunnerDeviceCode { device_code, user_code (XXXX-XXXX), verification_url (/runners/connect?code=…), expires_in (600), interval (3) }`. Pending codes live in memory (10 min). |
 | POST | `/api/runners/device-code/token` | **Public**. `{ device_code }` → `IRunnerDeviceToken`: `pending`, `approved { runner_id, token, name }` (handed out once, then the code is gone), `denied`, `expired`. |
 | GET | `/api/runners/connect-requests/:code` | Signed-in person. The pending runner behind a user code (`IRunnerConnectRequest`) or 404. |

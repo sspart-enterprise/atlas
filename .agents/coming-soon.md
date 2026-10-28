@@ -16,7 +16,6 @@ When a stub is shipped (or removed), delete its row here AND update the page doc
 | **Audit log "Load more"** | `pages/AdminAudit.tsx` | [`41-admin-audit`](pages/41-admin-audit.md) | Only the latest 50 entries per filter show | Page older entries with `before` / `next_before` (the API already pages) | — |
 | **Task owner picker** | `pages/TaskDetail.tsx` (rail) | [`07-task-detail`](pages/07-task-detail.md) | Owner shows the Task owner's name; no control to change it | People picker for project admins (`PATCH /api/tasks/:id { owner_user_id }` exists) | — |
 | **Atlas MCP from Copilot runs and Copilot terminals** | `packages/runner/src/agent-run.ts`, `packages/runner/src/terminal.ts` | [`23-terminal`](pages/23-terminal.md) | Copilot agent runs and Copilot terminal sessions get no Atlas MCP entry (claude-dialect terminals on a runner get one with a session token since P4; in-process local-mode terminals still answer 401) | A Copilot MCP config pointing at the runner proxy | Later |
-| **Install the runner from the server** | `pages/Runners.tsx` (Add runner card) | [`42-runners`](pages/42-runners.md) | The card shows `configure`/`run` only | `GET /runner/atlas-runner.tgz` + `npm i -g <url>` line | Atlas Enterprise P5 |
 
 ---
 
