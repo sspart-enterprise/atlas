@@ -77,30 +77,6 @@ describe('api.health', () => {
     });
 });
 
-describe('api.fs', () => {
-    it('encodes list query', async () => {
-        const cap = captureGet('/fs/list', { path: '/', parent: null, entries: [] });
-        await api.fs.list('/tmp');
-        expect(cap.url).toContain('/fs/list?path=%2Ftmp');
-    });
-    it('encodes stat query', async () => {
-        const cap = captureGet('/fs/stat', { path: '/', exists: true, is_directory: true });
-        await api.fs.stat('/x');
-        expect(cap.url).toContain('/fs/stat?path=%2Fx');
-    });
-    it('encodes join query', async () => {
-        const cap = captureGet('/fs/join', { path: '/a/b' });
-        await api.fs.join('/a', 'b');
-        expect(cap.url).toContain('base=%2Fa');
-        expect(cap.url).toContain('name=b');
-    });
-    it('GETs home', async () => {
-        const cap = captureGet('/fs/home', { path: '/home' });
-        await api.fs.home();
-        expect(cap.url).toMatch(/\/fs\/home$/);
-    });
-});
-
 describe('api.counts', () => {
     it('GET /counts for sidenav', async () => {
         const cap = captureGet('/counts', { projects: 1 });
@@ -280,30 +256,6 @@ describe('api.projects', () => {
         await api.projects.saveEnv('p1', []);
     });
 
-});
-
-describe('api.schedules', () => {
-    it('list/get/save/delete/fire', async () => {
-        captureGet('/schedules', []);
-        await api.schedules.listEnabled();
-        captureGet('/projects/p1/repos/r1/schedule', {});
-        await api.schedules.get('p1', 'r1');
-        captureMethod('put', '/projects/p1/repos/r1/schedule', {});
-        await api.schedules.save('p1', 'r1', {
-            enabled: true,
-            preset: 'daily',
-            time_of_day: '09:00',
-            weekday: null,
-            cron_expression: '',
-            skip_if_dirty: false,
-            pause_while_agents_active: false,
-            conflict_policy: 'skip',
-        });
-        captureMethod('delete', '/projects/p1/repos/r1/schedule', {});
-        await api.schedules.delete('p1', 'r1');
-        captureMethod('post', '/projects/p1/repos/r1/schedule/fire', { autofetch_id: 'a' });
-        await api.schedules.fire('p1', 'r1');
-    });
 });
 
 describe('api.credentials', () => {

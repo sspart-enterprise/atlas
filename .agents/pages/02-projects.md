@@ -20,7 +20,7 @@ List all projects with cards or table view; create new ones (name + key + descri
 **Filter chips (`ProjectFilterChips`)** — All / My queue / Software dev queue / Marketing queue / Content queue / Design queue. Every chip's count is over the **full** project list (`useProjects()`), so "All N" matches the subtitle's server total. A category chip filters the full list too and hides the pagination footer; All / My queue show the current page.
 
 **Card grid (`ProjectCard`)** — for each project:
-- Folder icon + name + schedule indicator (`ProjectCard:120-133` shows when auto-fetch is configured)
+- Folder icon + name
 - Display ID chip (e.g., `ATL`) — taken straight from `p.issue_key_prefix`, the prefix picked at project-create time, NOT derived from creation order. This is what keeps the project tag aligned with the issue ids it produces (ATL-1, ATL-2, …).
 - **Repos** — every repo the project holds, by name (`repoNames`, ProjectCard). A project holds 0..N equal repos (ADR 0018), so the card names them all instead of printing repos[0]'s remote as if it were the project's one repo. `No repos` when it has none.
 - Counters: tasks, sub-tasks
@@ -28,7 +28,7 @@ List all projects with cards or table view; create new ones (name + key + descri
 - **Open →** link → `RouterLink` to `/projects/:id`
 - **Menu** button → opens `ProjectRowMenu`
 
-**Project row menu (`ProjectRowMenu`)** — **ADR 0018:** reveal, re-clone and auto-fetch are per repo and moved to Project Detail's **Repos** tab.
+**Project row menu (`ProjectRowMenu`)** — **ADR 0018:** reveal and re-clone are per repo and moved to Project Detail's **Repos** tab.
 - ~~**Copy repo URL**~~ — **removed.** It copied repos[0]'s `git_url`, which is wrong for every project with more than one repo. Per-repo copy belongs on Project Detail's **Repos** tab, which owns every repo action. The menu now holds only **Delete project…**.
 - **Delete** → opens `DeleteProjectModal` (its chip lists every repo folder, or "No repos")
 
@@ -47,7 +47,7 @@ List all projects with cards or table view; create new ones (name + key + descri
 ## Why these affordances exist
 - **New Project** — Projects are the only top-level container; header-pinned create-path.
 - **View toggle (Cards/Table)** — Cards for small sets, table for keyboard scanning past ~10 projects; same data both sides.
-- **Project row menu** — Delete is destructive; a menu (not an inline button) prevents fat-finger deletes. Repo actions (reveal, re-clone, auto-fetch) live on Project Detail's Repos tab.
+- **Project row menu** — Delete is destructive; a menu (not an inline button) prevents fat-finger deletes. Repo actions (reveal, re-clone) live on Project Detail's Repos tab.
 
 ## Modals / drawers
 - `NewProjectModal` — **Name**, **Issue key prefix**, **Description**. Nothing about repos: a project is a wrapper, and repos are added afterwards from Project Detail's **Repos** tab. Calls `POST /api/projects`, then navigates to `/projects/:id?tab=repos`. The prefix follows the name until the Owner types their own (it can't be changed later — item ids are `{PREFIX}-N`) and is probed against `GET /api/projects/prefix-available` on a 350 ms debounce; **Create project** stays disabled until it comes back available. If the probe fails or takes over 8 s the helper says "Couldn't check availability. Create still refuses a prefix that's taken." and Create is allowed (the POST is the real check). A 409 mentioning the prefix re-marks it as taken (another tab claimed it mid-flight).
@@ -55,18 +55,17 @@ List all projects with cards or table view; create new ones (name + key + descri
   Previously this modal was 1479 lines: a Clone-fresh / Use-existing-folder toggle, a repo URL, a credential picker, a folder picker, a default branch, a clone-destination preview and a live clone terminal, posting to `POST /api/projects/clone` or `/connect`. Both endpoints are **gone** — `POST /api/projects/:id/repos` (`mode: 'clone' | 'connect'`, driving `AddRepoDialog`) already did exactly that job per repo.
 - `DeleteProjectModal` — `POST /api/projects/:id/delete` (delete-runner)
 
-Both modals are rendered outside the empty/populated branches so they don't unmount during state changes. (Re-clone and auto-fetch moved to Project Detail's Repos tab.)
+Both modals are rendered outside the empty/populated branches so they don't unmount during state changes. (Re-clone moved to Project Detail's Repos tab.)
 
 ## Hooks used
 - `useProjectsPaged({ page, limit })` — paged project fetch; `rows` populates the visible grid/table and `total` drives the footer + empty-vs-populated branch.
 - `useProjects()` — full unpaged list: the empty-state fallback, the chip counts and the category filters.
 - `useTasks`, `useAgents`, `useSettings`
 - `useAllRepos()` — every repo of every project in ONE `GET /api/repos`, grouped by `project_id` (ADR 0018). A per-card fetch would be an N+1 and trips `e2e/no-dup-fetches.spec.ts`. Cards show `No repos` / `1 repo` / `N repos` plus every repo's name; the table's Repos column lists the same names.
-- `useEnabledSchedules()` — map of **repoId** → schedule info; the card's calendar indicator lights when any repo of the project is scheduled
 - `useIsMobile()` — flips the layout to single-column cards + the `PageFab`.
 
 ## API endpoints touched
-- `GET /api/projects/paged`, `GET /api/projects`, `GET /api/repos`, `GET /api/tasks`, `GET /api/agents`, `GET /api/settings`, `GET /api/schedules`, `GET /api/credentials` (empty state)
+- `GET /api/projects/paged`, `GET /api/projects`, `GET /api/repos`, `GET /api/tasks`, `GET /api/agents`, `GET /api/settings`, `GET /api/credentials` (empty state)
 - `POST /api/projects` + `PATCH /api/projects/:id` (via `NewProjectModal`), `GET /api/projects/prefix-available`
 - `POST /api/projects/:id/delete` (via `DeleteProjectModal`)
 
@@ -83,7 +82,7 @@ Both modals are rendered outside the empty/populated branches so they don't unmo
 ## Connectivity
 - **Pages**: [Project Detail](03-project-detail.md) — card/row click target; [Credentials](20-credentials.md) — empty-state alert links here so a private repo's clone can pick a credential; [Dashboard](01-dashboard.md) — its empty state opens this page's NewProjectModal.
 - **Routes**: `POST /api/projects` is a plain create — no clone, so it returns immediately (it broadcasts `counts_changed`). Cloning happens per repo from the Repos tab (`POST /api/projects/:id/repos`), which emits `clone_status` / `clone_output`; reveal lives there too (ADR 0018) because a project has no folder of its own — its repos do.
-- **Entities**: `project`, `credential` (for the picker), `project_schedule` (auto-fetch indicator).
+- **Entities**: `project`, `credential` (for the picker). (The auto-fetch indicator went with auto-fetch in Enterprise P5.)
 
 ## Coming soon on this page
 - (none)

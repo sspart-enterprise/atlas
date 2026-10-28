@@ -117,7 +117,7 @@ describe('Projects page', () => {
         fireEvent.click(rowName);
     });
 
-    it('exercises the row action menu in table view (open/copy/reclone/delete/schedule)', async () => {
+    it('exercises the row action menu in table view (open/copy/reclone/delete)', async () => {
         server.use(...baseHandlers());
         const { container } = renderWithProviders(<Projects />, {
             initialEntries: ['/projects'],

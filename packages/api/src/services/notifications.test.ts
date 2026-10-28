@@ -379,7 +379,7 @@ describe('create stamps link_url', () => {
         await insertProject('p9', 'PNN');
         expect((await createOne({ event_type: 'reminder', message: 'm' })).link_url).toBe('/reminders');
         expect((await createOne({ event_type: 'jira_sync', message: 'm' })).link_url).toBe('/settings?tab=jira');
-        expect((await createOne({ event_type: 'autofetch_failed', message: 'm', project_id: 'p9' })).link_url).toBe('/projects/p9');
+        expect((await createOne({ event_type: 'reclone_failed', message: 'm', project_id: 'p9' })).link_url).toBe('/projects/p9');
         expect((await createOne({ event_type: 'terminal.waiting_for_input', message: 'm', project_id: 'p9', link_url: '/terminal/s1' })).link_url).toBe('/terminal/s1');
         expect((await createOne({ event_type: 'boot', message: 'm' })).link_url).toBeNull();
     });

@@ -17,8 +17,7 @@ import Home from '@mui/icons-material/Home';
 import Check from '@mui/icons-material/Check';
 import ErrorOutline from '@mui/icons-material/ErrorOutline';
 import StorageOutlined from '@mui/icons-material/StorageOutlined';
-import { api } from '../api/api.js';
-import type { FsListResponse } from '../api/api.js';
+import type { api, FsListResponse } from '../api/api.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 
 type StatStatus = 'idle' | 'checking' | 'exists' | 'missing' | 'not_a_directory';
@@ -38,11 +37,12 @@ interface Props {
     textFieldSx?: object;
     inputStyle?: CSSProperties;
     onEnterCommit?: () => void;
-    /** Whose folders to browse: the server's by default, a runner's in runner mode (spec §9). */
-    fs?: FsSource;
+    /** Whose folders to browse — a runner's (`api.runners.fs(id)`, spec §7.4 `local.rpc`).
+     *  Without one the picker is a plain path field: the server lists no folders. */
+    fs?: FsSource | undefined;
 }
 
-type FsSource = Pick<typeof api.fs, 'list' | 'stat' | 'join' | 'home'>;
+type FsSource = ReturnType<typeof api.runners.fs>;
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -58,9 +58,11 @@ export function FolderPicker(props: Props) {
         size = 'medium',
         textFieldSx,
         onEnterCommit,
-        fs = api.fs,
+        fs,
     } = props;
 
+    // The Browse button and its popover render only with a source.
+    const browse = fs as FsSource;
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
     const [listing, setListing] = useState<FsListResponse | null>(null);
     const [listLoading, setListLoading] = useState(false);
@@ -72,7 +74,7 @@ export function FolderPicker(props: Props) {
     useEffect(() => {
         if (statTimer.current !== null) window.clearTimeout(statTimer.current);
         const trimmed = value.trim();
-        if (trimmed === '') {
+        if (trimmed === '' || !fs) {
             setStat('idle');
             return;
         }
@@ -96,7 +98,7 @@ export function FolderPicker(props: Props) {
         setListLoading(true);
         setListError(null);
         try {
-            const r = await fs.list(path);
+            const r = await browse.list(path);
             setListing(r);
         } catch (err) {
             setListError(err instanceof Error ? err.message : 'Could not list folder');
@@ -111,7 +113,7 @@ export function FolderPicker(props: Props) {
         const trimmed = value.trim();
         if (trimmed === '') {
             try {
-                const home = await fs.home();
+                const home = await browse.home();
                 await loadListing(home.path);
             } catch {
                 await loadListing('');
@@ -125,7 +127,7 @@ export function FolderPicker(props: Props) {
              * implementation; kept defensively in case that invariant ever changes. */
         } catch {
             try {
-                const home = await fs.home();
+                const home = await browse.home();
                 await loadListing(home.path);
             } catch {
                 await loadListing('');
@@ -148,7 +150,7 @@ export function FolderPicker(props: Props) {
             return;
         }
         try {
-            const r = await fs.join(listing.path, name);
+            const r = await browse.join(listing.path, name);
             await loadListing(r.path);
         } catch {
             setListError('Could not enter folder');
@@ -170,7 +172,7 @@ export function FolderPicker(props: Props) {
 
     async function goHome() {
         try {
-            const r = await fs.home();
+            const r = await browse.home();
             await loadListing(r.path);
         } catch {
             setListError('Could not resolve home');
@@ -254,204 +256,211 @@ export function FolderPicker(props: Props) {
                     ...(ariaLabel !== undefined ? { htmlInput: { 'aria-label': ariaLabel } } : {}),
                 }}
             />
-            <Button
-                ref={buttonRef}
-                variant="outlined"
-                startIcon={<FolderOutlined />}
-                onClick={() => void handleOpen()}
-                sx={{
-                    textTransform: 'none',
-                    fontWeight: 500,
-                    color: ATLAS_PALETTE.brandBlue,
-                    borderColor: ATLAS_PALETTE.brandBlue,
-                    whiteSpace: 'nowrap',
-                    '&:hover': {
-                        bgcolor: 'rgba(0,122,201,.06)',
+            {fs && (
+                <Button
+                    ref={buttonRef}
+                    variant="outlined"
+                    startIcon={<FolderOutlined />}
+                    onClick={() => void handleOpen()}
+                    sx={{
+                        textTransform: 'none',
+                        fontWeight: 500,
+                        color: ATLAS_PALETTE.brandBlue,
                         borderColor: ATLAS_PALETTE.brandBlue,
-                    },
-                }}
-            >
-                Browse…
-            </Button>
-            <Popover
-                open={open}
-                anchorEl={anchorEl}
-                onClose={handleClose}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                PaperProps={{
-                    sx: {
-                        width: 460,
-                        maxHeight: 480,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        mt: 1,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                    },
-                }}
-            >
-                <Box
-                    sx={{
-                        px: 2,
-                        py: 1.5,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
-                        bgcolor: ATLAS_PALETTE.slate06,
+                        whiteSpace: 'nowrap',
+                        '&:hover': {
+                            bgcolor: 'rgba(0,122,201,.06)',
+                            borderColor: ATLAS_PALETTE.brandBlue,
+                        },
                     }}
                 >
-                    <Tooltip title="Up">
-                        <span>
-                            <IconButton
-                                size="small"
-                                onClick={() => void goUp()}
-                                disabled={
-                                    !listing ||
-                                    listing.path === '' ||
-                                    (listing.parent === null &&
-                                        !listing.path.match(/^[A-Za-z]:\\?$/))
-                                }
-                            >
-                                <ArrowUpward sx={{ fontSize: 18 }} />
-                            </IconButton>
-                        </span>
-                    </Tooltip>
-                    <Tooltip title="Home">
-                        <IconButton size="small" onClick={() => void goHome()}>
-                            <Home sx={{ fontSize: 18 }} />
-                        </IconButton>
-                    </Tooltip>
-                    <Typography
+                    Browse…
+                </Button>
+            )}
+            {fs && (
+                <Popover
+                    open={open}
+                    anchorEl={anchorEl}
+                    onClose={handleClose}
+                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                    transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                    PaperProps={{
+                        sx: {
+                            width: 460,
+                            maxHeight: 480,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            mt: 1,
+                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        },
+                    }}
+                >
+                    <Box
                         sx={{
-                            flex: 1,
-                            fontFamily: MONO,
-                            fontSize: 12,
-                            color: ATLAS_PALETTE.slate70,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
+                            px: 2,
+                            py: 1.5,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1,
+                            borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
+                            bgcolor: ATLAS_PALETTE.slate06,
                         }}
-                        title={listing?.path ?? ''}
                     >
-                        {listing?.path === '' ? 'Drives' : (listing?.path ?? '—')}
-                    </Typography>
-                </Box>
-
-                <Box sx={{ flex: 1, overflow: 'auto', minHeight: 200 }}>
-                    {listLoading ? (
-                        <Box
-                            sx={{
-                                display: 'flex',
-                                justifyContent: 'center',
-                                alignItems: 'center',
-                                height: 200,
-                            }}
-                        >
-                            <CircularProgress size={20} aria-label="Loading folders" />
-                        </Box>
-                    ) : listError ? (
-                        <Box
-                            sx={{
-                                p: 3,
-                                color: ATLAS_PALETTE.orange,
-                                fontSize: 13,
-                                display: 'flex',
-                                gap: 1,
-                                alignItems: 'center',
-                            }}
-                        >
-                            <ErrorOutline sx={{ fontSize: 18 }} />
-                            {listError}
-                        </Box>
-                    ) : listing && listing.entries.length === 0 ? (
-                        <Box
-                            sx={{
-                                p: 3,
-                                color: ATLAS_PALETTE.slate60,
-                                fontSize: 13,
-                                textAlign: 'center',
-                            }}
-                        >
-                            No subfolders here.
-                        </Box>
-                    ) : (
-                        <List dense disablePadding>
-                            {listing?.entries.map((entry) => (
-                                <ListItemButton
-                                    key={entry.name}
-                                    onClick={() => void descendInto(entry.name)}
-                                    sx={{
-                                        py: 0.75,
-                                        '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
-                                    }}
+                        <Tooltip title="Up">
+                            <span>
+                                <IconButton
+                                    size="small"
+                                    onClick={() => void goUp()}
+                                    disabled={
+                                        !listing ||
+                                        listing.path === '' ||
+                                        (listing.parent === null &&
+                                            !listing.path.match(/^[A-Za-z]:\\?$/))
+                                    }
                                 >
-                                    <ListItemIcon sx={{ minWidth: 32 }}>
-                                        {listing.path === '' ? (
-                                            <StorageOutlined
-                                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
-                                            />
-                                        ) : (
-                                            <FolderOutlined
-                                                sx={{
-                                                    fontSize: 18,
-                                                    color: ATLAS_PALETTE.brandBlue,
-                                                }}
-                                            />
-                                        )}
-                                    </ListItemIcon>
-                                    <ListItemText
-                                        primary={entry.name}
-                                        primaryTypographyProps={{
-                                            sx: {
-                                                fontFamily: MONO,
-                                                fontSize: 13,
-                                                color: ATLAS_PALETTE.slate,
-                                            },
-                                        }}
-                                    />
-                                </ListItemButton>
-                            ))}
-                        </List>
-                    )}
-                </Box>
+                                    <ArrowUpward sx={{ fontSize: 18 }} />
+                                </IconButton>
+                            </span>
+                        </Tooltip>
+                        <Tooltip title="Home">
+                            <IconButton size="small" onClick={() => void goHome()}>
+                                <Home sx={{ fontSize: 18 }} />
+                            </IconButton>
+                        </Tooltip>
+                        <Typography
+                            sx={{
+                                flex: 1,
+                                fontFamily: MONO,
+                                fontSize: 12,
+                                color: ATLAS_PALETTE.slate70,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                            }}
+                            title={listing?.path ?? ''}
+                        >
+                            {listing?.path === '' ? 'Drives' : (listing?.path ?? '—')}
+                        </Typography>
+                    </Box>
 
-                <Box
-                    sx={{
-                        px: 2,
-                        py: 1.5,
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        gap: 1,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate08}`,
-                        bgcolor: ATLAS_PALETTE.slate06,
-                    }}
-                >
-                    <Button
-                        size="small"
-                        onClick={handleClose}
-                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate70 }}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        size="small"
-                        variant="contained"
-                        disabled={!listing || listing.path === ''}
-                        onClick={useThisFolder}
+                    <Box sx={{ flex: 1, overflow: 'auto', minHeight: 200 }}>
+                        {listLoading ? (
+                            <Box
+                                sx={{
+                                    display: 'flex',
+                                    justifyContent: 'center',
+                                    alignItems: 'center',
+                                    height: 200,
+                                }}
+                            >
+                                <CircularProgress size={20} aria-label="Loading folders" />
+                            </Box>
+                        ) : listError ? (
+                            <Box
+                                sx={{
+                                    p: 3,
+                                    color: ATLAS_PALETTE.orange,
+                                    fontSize: 13,
+                                    display: 'flex',
+                                    gap: 1,
+                                    alignItems: 'center',
+                                }}
+                            >
+                                <ErrorOutline sx={{ fontSize: 18 }} />
+                                {listError}
+                            </Box>
+                        ) : listing && listing.entries.length === 0 ? (
+                            <Box
+                                sx={{
+                                    p: 3,
+                                    color: ATLAS_PALETTE.slate60,
+                                    fontSize: 13,
+                                    textAlign: 'center',
+                                }}
+                            >
+                                No subfolders here.
+                            </Box>
+                        ) : (
+                            <List dense disablePadding>
+                                {listing?.entries.map((entry) => (
+                                    <ListItemButton
+                                        key={entry.name}
+                                        onClick={() => void descendInto(entry.name)}
+                                        sx={{
+                                            py: 0.75,
+                                            '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
+                                        }}
+                                    >
+                                        <ListItemIcon sx={{ minWidth: 32 }}>
+                                            {listing.path === '' ? (
+                                                <StorageOutlined
+                                                    sx={{
+                                                        fontSize: 18,
+                                                        color: ATLAS_PALETTE.slate60,
+                                                    }}
+                                                />
+                                            ) : (
+                                                <FolderOutlined
+                                                    sx={{
+                                                        fontSize: 18,
+                                                        color: ATLAS_PALETTE.brandBlue,
+                                                    }}
+                                                />
+                                            )}
+                                        </ListItemIcon>
+                                        <ListItemText
+                                            primary={entry.name}
+                                            primaryTypographyProps={{
+                                                sx: {
+                                                    fontFamily: MONO,
+                                                    fontSize: 13,
+                                                    color: ATLAS_PALETTE.slate,
+                                                },
+                                            }}
+                                        />
+                                    </ListItemButton>
+                                ))}
+                            </List>
+                        )}
+                    </Box>
+
+                    <Box
                         sx={{
-                            textTransform: 'none',
-                            bgcolor: ATLAS_PALETTE.brandBlue,
-                            '&:hover': {
-                                bgcolor: ATLAS_PALETTE.brandBlue,
-                                filter: 'brightness(.95)',
-                            },
+                            px: 2,
+                            py: 1.5,
+                            display: 'flex',
+                            justifyContent: 'flex-end',
+                            gap: 1,
+                            borderTop: `1px solid ${ATLAS_PALETTE.slate08}`,
+                            bgcolor: ATLAS_PALETTE.slate06,
                         }}
                     >
-                        Use this folder
-                    </Button>
-                </Box>
-            </Popover>
+                        <Button
+                            size="small"
+                            onClick={handleClose}
+                            sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate70 }}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            size="small"
+                            variant="contained"
+                            disabled={!listing || listing.path === ''}
+                            onClick={useThisFolder}
+                            sx={{
+                                textTransform: 'none',
+                                bgcolor: ATLAS_PALETTE.brandBlue,
+                                '&:hover': {
+                                    bgcolor: ATLAS_PALETTE.brandBlue,
+                                    filter: 'brightness(.95)',
+                                },
+                            }}
+                        >
+                            Use this folder
+                        </Button>
+                    </Box>
+                </Popover>
+            )}
         </Box>
     );
 }

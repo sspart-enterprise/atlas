@@ -32,7 +32,7 @@ Spend is still tracked: `ingestTranscript` resolves the CLI's on-disk JSONL from
 - **Left-truncated path** — `/Users/owner/code/…` is noise; the repo name at the end is the signal.
 
 ## Modals / drawers
-- **`StartStandaloneSessionDialog`** (`packages/web/src/components/StartStandaloneSessionDialog.tsx`) — CLI toggle, **Folder** (the shared `FolderPicker`, backed by `GET /api/fs/list|stat|join|home`), **Git credentials** select (default: "This machine's git config"), model select, optional title + initial prompt. Posts `POST /api/cli/sessions/standalone` and emits `onCreated(session)`.
+- **`StartStandaloneSessionDialog`** (`packages/web/src/components/StartStandaloneSessionDialog.tsx`) — CLI toggle, **Folder** (the shared `FolderPicker`; in local mode a plain path field, since the server lists no folders after Enterprise P5), **Git credentials** select (default: "This machine's git config"), model select, optional title + initial prompt. Posts `POST /api/cli/sessions/standalone` and emits `onCreated(session)`.
   - **Runner mode** (`IAuthConfig.execution === 'runner'`, Atlas Enterprise P4): a **Runner** select (`RunnerPicker`: my online runners, first picked) sits above Folder; the `FolderPicker` gets `fs={api.runners.fs(runnerId)}` so it browses the runner's machine (`GET /api/runners/:id/fs`); the credential select is hidden (the runner uses its user's own git/`gh`); the payload carries `runner_id`. With no runner online the picker shows "No runner online. Start `atlas-runner run` on your machine, or add a runner" and Open stays disabled.
   - A credential deleted between renders is cleared from the select on the next effect pass — the server 404s on a dangling id, and failing at submit time is worse than failing silently in the field.
 - **Stop** routes through `TerminalSessionControls`, which branches on `session.project_id === null` and shows `ConfirmActionModal` ("Close terminal?") instead of `StopSessionModal`. The body names the folder and states it is left exactly as it is. Confirm sends `{files_to_stage: [], open_pull_request: false}`; the server short-circuits before any git work.
@@ -46,7 +46,7 @@ Spend is still tracked: `ingestTranscript` resolves the CLI's on-disk JSONL from
 - `GET /api/cli/sessions?standalone=true`
 - `POST /api/cli/sessions/standalone` (via the dialog)
 - `POST /api/cli/sessions/:id/stop` (via the Stop confirm)
-- `GET /api/fs/list|stat|join|home` (via `FolderPicker`)
+- `GET /api/runners/:id/fs` (via `FolderPicker`, runner mode only)
 
 ## Permissions / guards
 - Post-onboarding only.

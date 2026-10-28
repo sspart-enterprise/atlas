@@ -1345,32 +1345,6 @@ describe('project repos (ADR 0018)', () => {
         expect(JSON.parse((await app.inject({ method: 'GET', url: '/api/projects/p1/repos' })).body)).toEqual([]);
     });
 
-    it("removing a repo stops its auto-fetch cron and drops its schedule", async () => {
-        await insertProject('p1', 'ATL', { git_path: '/ws/core' });
-        const { nextRun } = await import('../services/schedule-registry.js');
-        const saved = await app.inject({
-            method: 'PUT',
-            url: '/api/projects/p1/repos/p1/schedule',
-            payload: {
-                enabled: true,
-                preset: 'daily',
-                time_of_day: '06:00',
-                weekday: null,
-                cron_expression: '0 6 * * *',
-                skip_if_dirty: true,
-                pause_while_agents_active: false,
-                conflict_policy: 'skip',
-            },
-        });
-        expect(saved.statusCode).toBe(200);
-        expect(nextRun('p1')).not.toBeNull();
-
-        expect((await app.inject({ method: 'DELETE', url: '/api/projects/p1/repos/p1' })).statusCode).toBe(204);
-
-        expect(nextRun('p1')).toBeNull();
-        expect(JSON.parse((await app.inject({ method: 'GET', url: '/api/schedules' })).body)).toEqual([]);
-    });
-
     it("keeps a Task's repos inside its project and frozen while a run holds it", async () => {
         await insertProject('p1', 'ATL', { git_path: '/ws/core' });
         await insertProject('p2', 'OTH', { git_path: '/ws/other' });

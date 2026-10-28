@@ -29,7 +29,7 @@ interface Props {
  *
  * A project is now just a wrapper: name, key, description. Repos are added
  * afterwards from Project Detail's Repos tab, which already owns every repo
- * action (Add, Edit, Re-clone, Auto-fetch, Remove) and whose `AddRepoDialog`
+ * action (Add, Edit, Pull, Open folder, Remove) and whose `AddRepoDialog`
  * is the same clone/connect form this modal used to inline.
  */
 export function NewProjectModal({ open, onClose }: Props) {

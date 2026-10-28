@@ -19,7 +19,6 @@ test.afterAll(() => {
 
 test('Reset Workspace needs RESET typed exactly, then wipes data and secrets but keeps people', async ({ page, request }) => {
     await request.put(`${API}/api/environment-secrets`, { data: { vars: [{ key: 'E2E_RESET', value: 'x' }] } });
-    await request.patch(`${API}/api/settings`, { data: { workspace_path: '/tmp/e2e-reset-ws' } });
     const prefsBefore = await setPrefs(request, { quiet_hours_enabled: true, quiet_hours_from: '22:00', quiet_hours_to: '08:00', terminal_idle_notify_seconds: 900 });
     const meBefore = await getMe(request);
 
@@ -45,7 +44,6 @@ test('Reset Workspace needs RESET typed exactly, then wipes data and secrets but
     expect(await apiGet<unknown[]>(request, '/api/projects')).toHaveLength(0);
     expect(await apiGet<unknown[]>(request, '/api/credentials')).toHaveLength(0);
     expect((await apiGet<{ vars: unknown[] }>(request, '/api/environment-secrets')).vars).toHaveLength(0);
-    expect((await apiGet<{ workspace_path: string }>(request, '/api/settings')).workspace_path).toBe('');
     // People, their sign-ins and their own preferences survive a reset: the
     // same session still works and still sees the same user and settings.
     expect(await getMe(request)).toMatchObject({ id: meBefore.id, display_name: meBefore.display_name });

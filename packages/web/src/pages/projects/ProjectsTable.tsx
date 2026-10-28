@@ -10,8 +10,6 @@ import TableRow from '@mui/material/TableRow';
 import TableSortLabel from '@mui/material/TableSortLabel';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import Tooltip from '@mui/material/Tooltip';
-import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { InitialAvatar } from '../../components/InitialAvatar.js';
 import { ProjectRowMenu } from './ProjectRowMenu.js';
@@ -36,7 +34,6 @@ type SortDir = 'asc' | 'desc';
 interface IProjectsTableProps {
     rows: ProjectRow[];
     ownerName: string;
-    scheduleMap?: Map<string, { preset: string; next_run_at: string | null }>;
     onRowClick: (id: string) => void;
     onDelete: (id: string) => void;
 }
@@ -80,7 +77,6 @@ function compare(a: ProjectRow, b: ProjectRow, key: SortKey, dir: SortDir): numb
 export function ProjectsTable({
     rows,
     ownerName,
-    scheduleMap,
     onRowClick,
     onDelete,
 }: IProjectsTableProps) {
@@ -206,26 +202,6 @@ export function ProjectsTable({
                                         >
                                             {row.name}
                                         </Box>
-                                        {(() => {
-                                            const sched = scheduleMap?.get(row.id);
-                                            if (!sched) return null;
-                                            const nextRun = sched.next_run_at
-                                                ? ` · next ${new Date(sched.next_run_at).toLocaleString()}`
-                                                : '';
-                                            return (
-                                                <Tooltip
-                                                    title={`Auto-fetch: ${sched.preset}${nextRun}`}
-                                                >
-                                                    <ScheduleRounded
-                                                        aria-label="Auto-fetch enabled"
-                                                        sx={{
-                                                            fontSize: 14,
-                                                            color: ATLAS_PALETTE.success,
-                                                        }}
-                                                    />
-                                                </Tooltip>
-                                            );
-                                        })()}
                                     </Stack>
                                 </TableCell>
                                 <TableCell

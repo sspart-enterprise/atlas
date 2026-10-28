@@ -4,7 +4,7 @@
 > **preferences** (`GET/PATCH /api/me/preferences`: display name, accent,
 > notification channel, quiet hours, timezone, terminal idle) and **org
 > settings** (`GET /api/settings` for everyone, `PATCH /api/settings` for org
-> admins: org name, scheduling timezone, workspace path). `PATCH
+> admins: org name, scheduling timezone). `PATCH
 > /api/settings/profile`, `/constitution`, `/external-notification*` and
 > `/notifications` are gone, and so is the Team config tab. Admin-only controls
 > are hidden from members, never greyed out.
@@ -27,9 +27,6 @@
 **Git credentials**
 - **Manage Credentials →** link → `/settings/credentials`
 - Status box: count + first 3 hosts (or "No credentials yet")
-
-**Move to another machine**
-- **Export all secrets** / **Import secrets** → `SecretsBundleDialog`. Export asks for a passphrase (≥ 8 chars, typed twice) and downloads `atlas-secrets-YYYY-MM-DD.json` from `POST /api/secrets-bundle/export`. Import takes that file and the passphrase → `POST /api/secrets-bundle/import`, toasts what it applied and which project prefixes it skipped, and invalidates every query. A wrong passphrase stays in the dialog with the error. Git credentials are never in the file.
 
 **Reset** — *org admins only.*
 - Subtitle lists everything `POST /api/settings/reset` wipes — projects, tasks, sub-tasks, agents, runs, notifications, **saved credentials** and shared secrets — and says people and their sign-ins stay; git repos on disk are untouched.
@@ -73,9 +70,9 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
   "body": [{ "type": "TextBlock", "text": "...", "wrap": true }]
 }
 ```
-`wrap: true` is required so multi-line auto-fetch/agent messages render with line breaks preserved. If the flow run fails with `AdaptiveSerializationException: Property 'type' must be 'AdaptiveCard'`, the Body variable is mapped to a sub-field instead of `string(triggerBody())` — fix step 2 of the recipe.
+`wrap: true` is required so multi-line agent messages render with line breaks preserved. If the flow run fails with `AdaptiveSerializationException: Property 'type' must be 'AdaptiveCard'`, the Body variable is mapped to a sub-field instead of `string(triggerBody())` — fix step 2 of the recipe.
 
-**Per-event notifications** — Switch per key in `EXTERNAL_NOTIFICATION_EVENT_KEYS`; commits → `useUpdatePreferences.mutate({ notify_event_toggles })` (an object, not a JSON string). Default ON (Terminal idle defaults OFF). Includes **Jira Sync Failed** (`jira.sync_failed`) and **Workflow Failed** (`workflow.failed`), added 2026-10-16. Added 2026-10-17: **Task Finished** (`workflow.finished`), **Agent Run Failed (no item)** (`agent.failed_no_item`, split from run-finished), **CI Failed** (`ci.failed`), **Auto-fetch Failed** (`autofetch.failed`), **Reminders** (`reminder.fired`). Each switch gates both the outward send and web push for its events; see `17-notifications.md` § dispatch model for the event → key map.
+**Per-event notifications** — Switch per key in `EXTERNAL_NOTIFICATION_EVENT_KEYS`; commits → `useUpdatePreferences.mutate({ notify_event_toggles })` (an object, not a JSON string). Default ON (Terminal idle defaults OFF). Includes **Jira Sync Failed** (`jira.sync_failed`) and **Workflow Failed** (`workflow.failed`), added 2026-10-16. Added 2026-10-17: **Task Finished** (`workflow.finished`), **Agent Run Failed (no item)** (`agent.failed_no_item`, split from run-finished), **CI Failed** (`ci.failed`), **Reminders** (`reminder.fired`). Each switch gates both the outward send and web push for its events; see `17-notifications.md` § dispatch model for the event → key map.
 
 **Quiet hours**
 - **Time Zone** row: your zone (`preferences.timezone`, auto-saved from the browser the first time). "(this device's zone)" when it matches the browser; otherwise "(this device is in <zone>)" + **Use <zone>** → `PATCH /api/me/preferences { timezone }` → toast "Time zone set to <zone>". Quiet hours, reminder schedules and every time on the Reminders page use it. (It used to read "(detected from system)" even when the saved zone was a different one.)

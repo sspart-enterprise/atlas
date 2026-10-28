@@ -183,7 +183,7 @@ Fields: `id, name, issue_key_prefix, description, status, guardrails_md, default
 ### IProjectRepo (ADR 0017, migrations 043 + 045)
 A git repo of a project. Fields: `id, project_id, name, git_url, git_path, credential_id, default_branch, clone_status, setup_sh_body, setup_ps1_body`. (`verify_command` was dropped by migration 006, ADR 0028.)
 - Every repo is an ordinary `project_repos` row; **there is no primary**. A repo that predates ADR 0018 carries its project's id, which is what kept its worktrees, git-lock key and Jira sources valid through migration 045.
-- `name` is a slug unique within the project and is the repo's folder name in a multi-repo workspace. Each repo has its own credential, default branch, clone status, setup scripts and auto-fetch schedule.
+- `name` is a slug unique within the project and is the repo's folder name in a multi-repo workspace. Each repo has its own credential, default branch, clone status and setup scripts.
 - **Order matters**: `position, created_at`. The *first* repo of a Task holds Task-wide files, hosts the multi-repo workspace folder, and lends its credential to the agents as `GH_TOKEN`.
 - `clone_status` âˆˆ `pending | cloning | ready | error`
 - Verification is no longer a per-repo field. It is the workflow's **Script** steps (`graph` nodes of type `script` with a typed `command`, ADR 0028). Migration 006 dropped `project_repos.verify_command` and rewrote every saved `gate` node (in `workflows.graph` and `workflow_runs.graph_snapshot`) to an empty `script` step.
@@ -582,13 +582,6 @@ Fields: `id, label, body, schedule_kind, schedule_value, channel, next_fire_at, 
 
 ### IReminderFire (view, not a table)
 One logged fire: `notification_id, fired_at, push_status, external_status, failure_reason`, read from `notifications` by `reminder_id` (`GET /api/reminders/:id/fires`).
-
-### IProjectSchedule
-**Why this entity exists**: Different repos have different staleness tolerances (a documentation repo can fetch daily; a hot product repo wants every 15 minutes). Modeling schedules per-project rather than globally lets each repo carry its own cadence. The dirty / idle / agents guards live here because skipping a fetch is more situational than skipping a project â€” the policy needs to read the repo's live state at fire time.
-
-Auto-fetch cron schedule per project.
-
-Fields: `id, project_id, enabled, cron_expr, conflict_policy, dirty_guard, idle_guard, agents_guard, last_run_at, next_run_at, created_at, updated_at`
 
 ### IEnvVar (settings row helper, not a table)
 **Why this shape exists**: Env vars need richer per-row metadata than a flat key/value map can carry â€” `secret` controls UI masking, `restart_required` triggers the restart-confirm dialog, `description` is the on-screen help. Modeling them as structured rows lets the Environment tab render them as a typed list rather than a textarea, which is what would happen with a raw `.env` file.

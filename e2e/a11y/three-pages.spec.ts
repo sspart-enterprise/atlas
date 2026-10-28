@@ -53,7 +53,7 @@ async function seed(request: APIRequestContext): Promise<void> {
         { event_type: 'reminder', message: 'Row held', kind: 'system', external_status: 'pending', deferred: true },
         { event_type: 'mcp_external', message: 'Row skipped', kind: 'system', failure_reason: 'Skipped: event turned off while held', in_app: false },
         { event_type: 'jira_sync', message: 'Jira sync failed: Jira rejected the credentials (401)', kind: 'needs_you', read: true },
-        { event_type: 'autofetch_failed', message: 'Auto-fetch failed: remote hung up', kind: 'system', project_id: 'e2e-terminal-project' },
+        { event_type: 'reclone_failed', message: 'Pull failed: remote hung up', kind: 'system', project_id: 'e2e-terminal-project' },
     ]);
     const all = (await (await request.get(`${API}/api/reminders?limit=500`)).json()) as Array<{ id: number; status: string }>;
     for (const r of all) {

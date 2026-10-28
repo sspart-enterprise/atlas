@@ -37,7 +37,6 @@ import {
     RecloneProjectSchema,
     UpdateProjectSchema,
 } from '@atlas/shared';
-import { unregisterOne } from '../services/schedule-registry.js';
 
 /** The Health card's window; its label says "30 d". */
 const PROJECT_HEALTH_DAYS = 30;
@@ -391,8 +390,6 @@ export async function projectsRoutes(app: FastifyInstance) {
     app.delete('/api/projects/:id/repos/:repoId', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };
         await projectReposService.remove(id, repoId);
-        // The row went with the repo (FK cascade, migration 018); stop its cron too.
-        unregisterOne(repoId);
         return reply.status(204).send();
     });
 

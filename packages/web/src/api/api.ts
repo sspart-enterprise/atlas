@@ -50,9 +50,6 @@ import type {
     IIssueLinkRow,
     IItemExternalLink,
     ICredential,
-    IProjectSchedule,
-    SchedulePreset,
-    ScheduleConflictPolicy,
     ICliModel,
     ICliAvailability,
     IEnvVar,
@@ -206,17 +203,6 @@ async function requestRaw<T>(
     return { ok: res.ok, status: res.status, body };
 }
 
-/** The sealed file `POST /secrets-bundle/export` returns; opaque to the client. */
-export type SecretsBundle = Record<string, unknown>;
-
-export interface SecretsImportReport {
-    shared: number;
-    projects: Array<{ prefix: string; keys: number }>;
-    skipped_projects: string[];
-    jira: boolean;
-    notification: boolean;
-}
-
 /** PUT /integrations/jira body: any config field; `api_token` is write-only (omit or '' keeps the stored one). */
 export type JiraConfigUpdate = Partial<
     Pick<IJiraConfig, 'enabled' | 'site_url' | 'email' | 'poll_interval_minutes' | 'extra_fields'>
@@ -329,19 +315,6 @@ export interface FsListResponse {
 export const api = {
     health: () => get<{ status: string }>('/health'),
 
-    fs: {
-        list: (path: string) => get<FsListResponse>(`/fs/list?path=${encodeURIComponent(path)}`),
-        stat: (path: string) =>
-            get<{ path: string; exists: boolean; is_directory: boolean }>(
-                `/fs/stat?path=${encodeURIComponent(path)}`
-            ),
-        join: (base: string, name: string) =>
-            get<{ path: string }>(
-                `/fs/join?base=${encodeURIComponent(base)}&name=${encodeURIComponent(name)}`
-            ),
-        home: () => get<{ path: string }>('/fs/home'),
-    },
-
     counts: {
         sidenav: () => get<SidenavCounts>('/counts'),
         // Same zone as Analytics, so the month spend starts at the same local month start.
@@ -400,13 +373,6 @@ export const api = {
             post<IJiraSyncResult>(`/projects/${projectId}/jira-sync`, {}),
         revealToken: () => post<{ value: string }>('/integrations/jira/reveal-token', {}),
         disconnect: () => request<IJiraConfig>('/integrations/jira', { method: 'DELETE' }),
-    },
-    // Every secret but git credentials, sealed with a passphrase for another machine.
-    secretsBundle: {
-        export: (passphrase: string) =>
-            post<SecretsBundle>('/secrets-bundle/export', { passphrase }),
-        import: (passphrase: string, bundle: SecretsBundle) =>
-            post<SecretsImportReport>('/secrets-bundle/import', { passphrase, bundle }),
     },
     // Migration 010 — sources are a project's query+workflow+repos combos.
     jiraSources: {
@@ -796,34 +762,6 @@ export const api = {
             put<{
                 vars: Array<{ key: string; updated_at?: string; has_value?: true; value?: string }>;
             }>('/environment-secrets', { vars }),
-    },
-
-    schedules: {
-        listEnabled: () => get<IProjectSchedule[]>('/schedules'),
-        // ADR 0018 — auto-fetch is per repo.
-        get: (projectId: string, repoId: string) =>
-            get<IProjectSchedule>(`/projects/${projectId}/repos/${repoId}/schedule`),
-        save: (
-            projectId: string,
-            repoId: string,
-            data: {
-                enabled: boolean;
-                preset: SchedulePreset;
-                time_of_day: string;
-                weekday: number | null;
-                cron_expression: string;
-                skip_if_dirty: boolean;
-                pause_while_agents_active: boolean;
-                conflict_policy: ScheduleConflictPolicy;
-            }
-        ) => put<IProjectSchedule>(`/projects/${projectId}/repos/${repoId}/schedule`, data),
-        delete: (projectId: string, repoId: string) =>
-            del(`/projects/${projectId}/repos/${repoId}/schedule`),
-        fire: (projectId: string, repoId: string) =>
-            post<{ autofetch_id: string }>(
-                `/projects/${projectId}/repos/${repoId}/schedule/fire`,
-                {}
-            ),
     },
 
     credentials: {

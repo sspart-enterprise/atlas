@@ -124,7 +124,7 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
             .catch(() => undefined);
     };
 
-    // Same clone as worktree provisioning and auto-fetch: serialize on the repo.
+    // Same clone as worktree provisioning: serialize on the repo.
     void withProjectGitLock(repo.id, async () => {
         try {
             // 1. Detect dirty working tree

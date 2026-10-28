@@ -967,19 +967,6 @@ export const NotificationFilterSchema = z.object({
 });
 
 export const SchedulePresetSchema = z.enum(['hourly', 'every_4h', 'daily', 'weekly', 'custom']);
-export const ScheduleConflictPolicySchema = z.enum(['skip', 'stash', 'abort']);
-
-export const ProjectScheduleSchema = z.object({
-    enabled: z.boolean(),
-    preset: SchedulePresetSchema,
-    time_of_day: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM 24-hour required'),
-    weekday: z.number().int().min(0).max(6).nullable(),
-    cron_expression: z.string().min(1).max(120),
-    skip_if_dirty: z.boolean(),
-    pause_while_agents_active: z.boolean(),
-    conflict_policy: ScheduleConflictPolicySchema,
-});
-export type ProjectScheduleInput = z.infer<typeof ProjectScheduleSchema>;
 
 // Theme 07 — reminder schemas. ReminderScheduleSchema is a discriminated
 // union; the runtime serializes to `schedule_value` per the convention

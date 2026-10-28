@@ -1447,8 +1447,8 @@ describe('cleanupWorktreeAfterPush', () => {
     // the main repo must `fetch origin --prune` so its
     // `refs/remotes/origin/*` view stays in sync with the actual remote
     // state (merged + deleted branches disappear from the local view).
-    // Safe with the implicit refspec — the auto-fetch.ts `--prune` ban
-    // applies only to explicit single-branch refspecs.
+    // Safe with the implicit refspec — only explicit single-branch
+    // refspecs must not be pruned.
     it('runs `git fetch origin --prune` on the project clone after the DB clear', async () => {
         const { cleanupWorktreeAfterPush } = await import('./worktree-orchestrator.js');
         const { storyId: itemId } = await setupProjectAndStory({

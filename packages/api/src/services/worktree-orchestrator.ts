@@ -1172,8 +1172,8 @@ async function cleanupWorktreeAfterPushInner(opts: {
     // Build the credentialed git config up front so Step 4's network fetch
     // authenticates without falling through to GCM. Steps 1-2 are local and
     // pass `gitInvokeEnv(null)` (silencers only, no credential). When the
-    // project has no credential row, Step 4 is skipped entirely — the daily
-    // `auto-fetch.ts` job is the safety net for refreshing remote refs.
+    // project has no credential row, Step 4 is skipped entirely — the next
+    // run's fetch refreshes the remote refs.
     const gitConfigPath = opts.credentialId
         ? (await buildGitConfig(opts.credentialId)).configPath
         : null;
@@ -1337,8 +1337,8 @@ async function cleanupWorktreeAfterPushInner(opts: {
     // Step 4 (Workstream #3): `git fetch origin --prune` against the
     // project clone so `refs/remotes/origin/*` reflects the actual remote
     // state — merged-and-deleted branches disappear from the local view.
-    // Implicit refspec, so `--prune` is safe (the auto-fetch.ts ban is
-    // about explicit single-branch refspecs only). Best-effort — a
+    // Implicit refspec, so `--prune` is safe (only explicit
+    // single-branch refspecs must not be pruned). Best-effort — a
     // network blip surfaces as a warning, never as a thrown failure.
     //
     // GCM safety (this is the bug fix): network fetch MUST go through
@@ -1348,7 +1348,7 @@ async function cleanupWorktreeAfterPushInner(opts: {
     // Without these, Git for Windows hands the auth challenge to GCM,
     // which pops a modal right after every run's push — exactly the
     // popup the Owner was seeing. When the project has no credential,
-    // skip the fetch entirely; `auto-fetch.ts` is the safety net.
+    // skip the fetch entirely; the next run's fetch catches up.
     if (gitConfigPath) {
         try {
             await exec(
@@ -1361,7 +1361,7 @@ async function cleanupWorktreeAfterPushInner(opts: {
             warnings.push(`fetch --prune failed: ${msg}`);
         }
     } else {
-        warnings.push('fetch --prune skipped: project has no credential (auto-fetch will catch up on its next cycle)');
+        warnings.push('fetch --prune skipped: project has no credential (the next run fetches again)');
     }
 
     // Always release the temp git config, even if any step above warned.

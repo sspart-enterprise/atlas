@@ -29,7 +29,7 @@ export async function getProjectGitStatus(
 ): Promise<ProjectGitStatus> {
     // When authenticated fetch is required, write the Basic-auth header
     // into a 0o600 tmp git config and point git at it via
-    // `GIT_CONFIG_GLOBAL` — same pattern as `auto-fetch.ts`. Previously
+    // `GIT_CONFIG_GLOBAL` — same pattern as the clone runners. Previously
     // this used `-c http.extraheader=...` on argv, exposing base64(user:
     // token) on the process command line (visible to any local user via
     // `ps -eo args` / `wmic process get commandline`).

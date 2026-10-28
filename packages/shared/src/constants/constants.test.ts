@@ -239,8 +239,8 @@ describe('notificationLinkUrl', () => {
         ['reminder', { event_type: 'reminder' }, '/reminders'],
         ['jira', { event_type: 'jira_sync' }, '/settings?tab=jira'],
         [
-            'project (autofetch)',
-            { event_type: 'autofetch_failed', project_id: 'p1' },
+            'project (reclone)',
+            { event_type: 'reclone_failed', project_id: 'p1' },
             '/projects/p1',
         ],
         ['nothing to open', {}, null],

@@ -133,7 +133,6 @@ const DIALOGS: Dialog[] = [
     },
     { name: 'Add repo', open: async (p) => { await goto(p, `${P()}?tab=repos`); await p.getByRole('button', { name: 'Add repo' }).click(); } },
     { name: 'Edit repo', open: (p) => repoMenu(p, /^Edit$/), trigger: (p) => p.getByRole('button', { name: 'Actions for chips' }) },
-    { name: 'Auto-fetch schedule', open: (p) => repoMenu(p, /Auto-fetch schedule/), trigger: (p) => p.getByRole('button', { name: 'Actions for chips' }) },
     { name: 'Pull from remote', open: (p) => repoMenu(p, /Pull from remote/), trigger: (p) => p.getByRole('button', { name: 'Actions for chips' }) },
     { name: 'Remove repo', open: (p) => repoMenu(p, /^Remove$/), trigger: (p) => p.getByRole('button', { name: 'Actions for chips' }) },
     { name: 'Setup scripts', open: async (p) => { await goto(p, `${P()}?tab=setup`); await p.getByRole('button', { name: 'Edit setup scripts for chips' }).click(); } },

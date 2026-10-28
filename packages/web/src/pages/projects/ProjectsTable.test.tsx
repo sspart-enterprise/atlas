@@ -76,21 +76,6 @@ describe('ProjectsTable', () => {
         fireEvent.click(projectHeader);
     });
 
-    it('renders the schedule chip when scheduleMap has an entry for the row', () => {
-        const scheduleMap = new Map([
-            ['p1', { preset: 'daily', next_run_at: '2030-01-01T00:00:00Z' }],
-        ]);
-        renderTable({ scheduleMap });
-        // The schedule icon has aria-label "Auto-fetch enabled".
-        expect(screen.getByLabelText(/Auto-fetch enabled/i)).toBeInTheDocument();
-    });
-
-    it('renders the schedule chip when scheduleMap entry has no next_run_at', () => {
-        const scheduleMap = new Map([['p1', { preset: 'every_n_hours', next_run_at: null }]]);
-        renderTable({ scheduleMap });
-        expect(screen.getByLabelText(/Auto-fetch enabled/i)).toBeInTheDocument();
-    });
-
     it('renders the empty state when rows is empty', () => {
         renderTable({ rows: [] });
         expect(screen.getByText(/No projects match this filter/i)).toBeInTheDocument();

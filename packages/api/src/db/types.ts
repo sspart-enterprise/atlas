@@ -344,27 +344,6 @@ export interface ProjectIssueCountersTable {
     last_seq: Int;
 }
 
-export interface ProjectSchedulesTable {
-    // Migration 045 — the key: auto-fetch is per repo, not per project.
-    repo_id: string;
-    project_id: string;
-    enabled: Bool0or1;
-    preset: Str;
-    cron_expression: string;
-    time_of_day: Str;
-    weekday: IntN;
-    skip_if_dirty: Bool0or1;
-    pause_while_agents_active: Bool0or1;
-    conflict_policy: 'skip' | 'stash' | 'abort';
-    last_run_at: TSn;
-    last_run_status: 'success' | 'skipped' | 'failure' | 'conflict' | null;
-    last_run_detail: StrN;
-    next_run_at: TSn;
-    auth_failure_count: Int;
-    created_at: CreatedAt;
-    updated_at: UpdatedAt;
-}
-
 export interface ProjectGuardrailsTable {
     id: string;
     project_id: string;
@@ -1037,7 +1016,6 @@ export interface DB {
     projects: ProjectsTable;
     project_repos: ProjectReposTable;
     project_issue_counters: ProjectIssueCountersTable;
-    project_schedules: ProjectSchedulesTable;
     project_guardrails: ProjectGuardrailsTable;
     project_env_vars: ProjectEnvVarsTable;
     environment_secrets: EnvironmentSecretsTable;

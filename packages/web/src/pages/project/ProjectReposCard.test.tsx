@@ -35,7 +35,7 @@ const CREDENTIAL = {
     updated_at: '2026-01-01T00:00:00.000Z',
 };
 
-const ROW_ACTIONS = ['Edit', 'Auto-fetch schedule…', 'Pull from remote…', 'Open folder', 'Remove'];
+const ROW_ACTIONS = ['Edit', 'Pull from remote…', 'Open folder', 'Remove'];
 
 /** Serves the list from a mutable array so a POST / DELETE shows on refetch. */
 function mockRepos(initial: IProjectRepo[]) {
@@ -129,18 +129,6 @@ describe('ProjectReposCard', () => {
             fireEvent.keyDown(menu, { key: 'Escape' });
             await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
         }
-    });
-
-    it('marks the repos that have an auto-fetch schedule', async () => {
-        mockRepos([API, WEB]);
-        server.use(
-            http.get(`${BASE}/schedules`, () =>
-                HttpResponse.json([{ repo_id: API.id, preset: 'daily', next_run_at: null }])
-            )
-        );
-        renderCard();
-        expect(await screen.findByText('Auto-fetch · daily')).toBeInTheDocument();
-        expect(screen.getAllByText(/^Auto-fetch · /)).toHaveLength(1);
     });
 
     it('shows an empty state when the project has no repos', async () => {
@@ -403,39 +391,6 @@ describe('ProjectReposCard', () => {
         expect(await screen.findByText('abc123')).toBeInTheDocument();
     });
 
-    it('opens the auto-fetch schedule for the repo the row menu names', async () => {
-        mockRepos([API, WEB]);
-        server.use(
-            http.get(`${BASE}/projects/p1/repos/r-web/schedule`, () =>
-                HttpResponse.json({
-                    repo_id: 'r-web',
-                    project_id: 'p1',
-                    enabled: false,
-                    preset: 'daily',
-                    cron_expression: '0 6 * * *',
-                    time_of_day: '06:00',
-                    weekday: 1,
-                    skip_if_dirty: true,
-                    pause_while_agents_active: true,
-                    conflict_policy: 'skip',
-                    last_run_at: null,
-                    last_run_status: null,
-                    last_run_detail: null,
-                    next_run_at: null,
-                    auth_failure_count: 0,
-                    created_at: '2026-01-01T00:00:00.000Z',
-                    updated_at: '2026-01-01T00:00:00.000Z',
-                })
-            )
-        );
-        renderCard();
-
-        await clickRowAction('web', 'Auto-fetch schedule…');
-        expect(await screen.findByText('Auto-fetch schedule')).toBeInTheDocument();
-        // The branch it pulls is the repo's, not the project's.
-        expect(await screen.findByText(/origin\/develop/)).toBeInTheDocument();
-    });
-
     // ─── Backing out of a row action ────────────────────────────────────────
     //
     // Every one of these dialogs is opened from the kebab of a specific row.
@@ -487,46 +442,6 @@ describe('ProjectReposCard', () => {
 
         await waitFor(() => expect(screen.queryByText('Pull from remote?')).toBeNull());
         expect(recloned).toBe(false);
-    });
-
-    it('closes the auto-fetch schedule dialog without saving', async () => {
-        mockRepos([API, WEB]);
-        let saved = false;
-        server.use(
-            http.get(`${BASE}/projects/p1/repos/r-web/schedule`, () =>
-                HttpResponse.json({
-                    repo_id: 'r-web',
-                    project_id: 'p1',
-                    enabled: false,
-                    preset: 'daily',
-                    cron_expression: '0 6 * * *',
-                    time_of_day: '06:00',
-                    weekday: 1,
-                    skip_if_dirty: true,
-                    pause_while_agents_active: true,
-                    conflict_policy: 'skip',
-                    last_run_at: null,
-                    last_run_status: null,
-                    last_run_detail: null,
-                    next_run_at: null,
-                    auth_failure_count: 0,
-                    created_at: '2026-01-01T00:00:00.000Z',
-                    updated_at: '2026-01-01T00:00:00.000Z',
-                })
-            ),
-            http.put(`${BASE}/projects/p1/repos/r-web/schedule`, () => {
-                saved = true;
-                return HttpResponse.json({});
-            })
-        );
-        renderCard();
-
-        await clickRowAction('web', 'Auto-fetch schedule…');
-        const dialog = await screen.findByRole('dialog');
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-
-        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-        expect(saved).toBe(false);
     });
 
     it('keeps the edit dialog open and names the error when the branch save fails', async () => {

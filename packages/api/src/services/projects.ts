@@ -27,16 +27,12 @@ export function rejectTraversalPath(p: string | undefined, field = 'git_path'): 
     }
 }
 
-// "Last activity" must move when ANYTHING in the project changes — schedule
-// runs, guardrail edits, item edits. In the unified model that's a single
-// MAX over: project.updated_at, schedule.last_run_at, guardrail.updated_at,
-// and items.updated_at (which covers all five issue types).
+// "Last activity" must move when ANYTHING in the project changes — guardrail
+// edits, item edits: a single MAX over project.updated_at,
+// guardrail.updated_at and items.updated_at.
 const LAST_ACTIVITY_SQL = sql<string>`
     GREATEST(
       p.updated_at,
-      COALESCE((SELECT MAX(ps.last_run_at) FROM project_schedules ps
-                JOIN project_repos pr ON pr.id = ps.repo_id
-                WHERE pr.project_id = p.id), p.updated_at),
       COALESCE((SELECT MAX(updated_at) FROM project_guardrails pg WHERE pg.project_id = p.id), p.updated_at),
       COALESCE((SELECT MAX(updated_at) FROM items_live i WHERE i.project_id = p.id), p.updated_at)
     )

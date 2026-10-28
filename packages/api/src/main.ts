@@ -1,7 +1,6 @@
 import Knex from 'knex';
 import { buildApp } from './server.js';
 import { runSeed } from './db/seed.js';
-import { bootSchedules, catchUpMissedFires } from './services/schedule-registry.js';
 import { startAgentSchedulerPoller } from './services/agent-schedule-registry.js';
 import { syncToolCatalog } from './services/tool-catalog-sync.js';
 import { syncAgentDefaults } from './services/agent-defaults-sync.js';
@@ -221,8 +220,6 @@ async function main(): Promise<void> {
     const server = await buildApp();
     // Spec §10: in the server image the API also serves the built web bundle.
     if (await registerStaticWeb(server)) server.log.info('[web] serving packages/web/dist on the API origin');
-    await bootSchedules();
-    await catchUpMissedFires();
     // One-minute tick: stuck-run watchdog, reminders, token refresh, the
     // workflow reconcile sweep and workflow dispatch. A scheduled workflow
     // whose fire passed while the server was off starts on the first tick.

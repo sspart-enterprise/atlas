@@ -294,8 +294,6 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/settings/reset': 'org_admin',
     'POST /api/server/restart': 'org_admin',
     'GET /api/_perf/routes': 'org_admin',
-    'POST /api/secrets-bundle/export': 'org_admin',
-    'POST /api/secrets-bundle/import': 'org_admin',
 
     // Personal (spec §8).
     'GET /api/me/preferences': 'user',
@@ -435,11 +433,6 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/marketplace/workflows/:id/use': admin(bodyProject('project_id')),
     'DELETE /api/marketplace/workflows/:id': 'org_admin',
     'POST /api/workflows/:id/publish': 'org_admin',
-    // The server folder picker stays until runners list their own folders (P3/P5).
-    'GET /api/fs/list': 'user',
-    'GET /api/fs/stat': 'user',
-    'GET /api/fs/join': 'user',
-    'GET /api/fs/home': 'user',
 
     // Projects.
     'GET /api/projects': 'list',
@@ -449,7 +442,6 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/projects/folder-origin': 'user',
     'POST /api/projects': 'user',
     'GET /api/repos': 'list',
-    'GET /api/schedules': 'list',
     'GET /api/projects/:id': viewer(P),
     'GET /api/projects/:id/health': viewer(P),
     'PATCH /api/projects/:id': admin(P),
@@ -471,10 +463,6 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/projects/:id/env': admin(P),
     'GET /api/projects/:id/env/:key/value': admin(P),
     'PUT /api/projects/:id/env': admin(P),
-    'GET /api/projects/:id/repos/:repoId/schedule': viewer(P),
-    'PUT /api/projects/:id/repos/:repoId/schedule': admin(P),
-    'DELETE /api/projects/:id/repos/:repoId/schedule': admin(P),
-    'POST /api/projects/:id/repos/:repoId/schedule/fire': member(P),
     'POST /api/projects/:projectId/jira-sync': admin(PP),
     'GET /api/projects/:projectId/jira-sources': viewer(PP),
     'POST /api/projects/:projectId/jira-sources': admin(PP),

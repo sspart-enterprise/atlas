@@ -29,9 +29,8 @@ a sub-task, transition a Task, reply with context). The MCP server gives the
 model a tool surface to pull exactly the slice of context it needs and apply
 mutations through the same audited API path the UI uses.
 
-Guardrails and auto-fetch schedules are deliberately **not** on the MCP
-surface â€” both are one-time Owner setup (the workspace constitution and
-project cron cadence), and exposing them to agents risks self-modification
+Guardrails are deliberately **not** on the MCP
+surface â€” they are one-time setup (the workspace constitution), and exposing them to agents risks self-modification
 of the very rules that bind them. Guardrails are still applied to every
 agent run via the constitution baked into the system prompt by
 `buildConstitutionMarkdown()` in `packages/api/src/services/prompt-builder.ts`.
@@ -297,7 +296,7 @@ per-action tool names.
 
 - **Workspace guardrails** (`listGuardrails`, `createGuardrail`, `updateGuardrail`, `deleteGuardrail`) â€” removed. Guardrails are the constitution that binds every agent; exposing CRUD to the same agents lets a hallucination or prompt injection erase the safety rules. Guardrails continue to flow into every agent prompt via `buildConstitutionMarkdown()`; REST routes (`/api/guardrails*`) stay for the web UI.
 - **Project guardrails** (`listProjectGuardrails`, `createProjectGuardrail`, `updateProjectGuardrail`, `toggleProjectGuardrail`, `deleteProjectGuardrail`) â€” removed for the same reason; per-project rules are Owner-curated in the UI.
-- **Auto-fetch schedules** (`listSchedules`, `upsertProjectSchedule`, `deleteProjectSchedule`, `triggerProjectAutoFetch`) â€” removed. Schedules are one-time project setup; agents have no business reshaping their own cron or firing manual auto-fetches. REST routes (`/api/schedules*`, `/api/projects/:id/schedule*`) stay for the web UI.
+- **Auto-fetch schedules** (`listSchedules`, `upsertProjectSchedule`, `deleteProjectSchedule`, `triggerProjectAutoFetch`) â€” removed. Auto-fetch itself was removed in Enterprise P5.
 
 ## What's deferred (C03 scope boundary, 2026-05-27)
 

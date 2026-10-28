@@ -86,8 +86,7 @@ interface Props {
 
 /**
  * Preset cards plus the fields a preset needs (weekday for weekly, a cron
- * expression for custom). Shared by the project auto-fetch schedule and the
- * workflow Start-node inspector so both schedule the same way.
+ * expression for custom). Used by the workflow Start-node inspector.
  */
 export function SchedulePresetFields({ value, onChange, columns = 3 }: Props) {
     return (

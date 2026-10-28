@@ -89,7 +89,6 @@ export default defineConfig({
                 'tests/**/*.test.ts',
                 // Subprocess wrappers — covered by integration smoke, not unit tests.
                 'src/services/agent-runner.ts',
-                'src/services/auto-fetch-runner.ts',
                 // git-credentials.ts — filesystem utility mocked in every test that
                 // uses it (worktree-orchestrator, cli-sessions). Same exclusion
                 // category as worktree-orchestrator.ts.

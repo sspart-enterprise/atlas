@@ -56,7 +56,6 @@ Abbreviations for the files used most:
 | N9 | `jira_sync` | Jira · sync_alt | `/settings?tab=jira` | NF; NM routing | yes |
 | N10 | `mcp_external` (log only) | Sent by Claude · send | log only | NF "a log-only row…"; u:NL | yes (unit) |
 | N11 | `terminal.waiting_for_input` | Terminal Waiting · terminal | `/terminal/:id` | NF | gap |
-| N12–16 | `autofetch_success / _skipped / _failed / _conflict / _disabled` | Auto-fetch … · sync / sync_disabled / cloud_off / merge_type / block | `/projects/:id` | NF | gap (only `_failed` in NM) |
 | N17 | unknown event_type | Title-cased type · notifications | `/notifications` | NF "Some New Event"; u:EventTypeIcon | yes (unit) |
 
 ### 1.2 kind × in_app × read

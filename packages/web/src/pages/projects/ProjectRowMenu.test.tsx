@@ -24,6 +24,5 @@ describe('ProjectRowMenu', () => {
         expect(labels.some((l) => l.includes('Copy repo URL'))).toBe(false);
         expect(labels.some((l) => l.includes('Open project'))).toBe(false);
         expect(labels.some((l) => l.includes('Re-clone from remote'))).toBe(false);
-        expect(labels.some((l) => l.includes('Auto-fetch schedule'))).toBe(false);
     });
 });

@@ -65,6 +65,8 @@ describe('migrations (Knex, via globalSetup)', () => {
         expect(names.length).toBeGreaterThanOrEqual(34);
         // 074 dropped this orphan; the rebased baseline must NOT carry it.
         expect(names).not.toContain('retired_prefixes');
+        // Enterprise P5 (005) dropped auto-fetch: every runner job fetches first.
+        expect(names).not.toContain('project_schedules');
         // Critical tables a /commands runtime depends on:
         expect(names).toContain('agent_templates');
         expect(names).toContain('agent_runs');

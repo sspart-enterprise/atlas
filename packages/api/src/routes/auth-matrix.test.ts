@@ -87,6 +87,18 @@ describe('auth matrix', () => {
         expect(res.statusCode).toBe(200);
     });
 
+    // Spec §6.3 / P5: removed server surfaces stay removed. Folders are listed
+    // by the caller's runner (/api/runners/:id/fs), never by the server.
+    it.each(['GET /api/fs/list?path=/', 'GET /api/fs/home', 'POST /api/secrets-bundle/export', 'GET /api/schedules'])(
+        '404s the removed %s',
+        async (route) => {
+            const cookie = await ensureTestSession('admin');
+            const [method, url] = route.split(' ') as ['GET' | 'POST', string];
+            const res = await app.inject({ method, url, headers: { cookie, origin: TEST_ORIGIN }, ...(method === 'POST' ? { payload: {} } : {}) });
+            expect(res.statusCode).toBe(404);
+        },
+    );
+
     it('requires a session for SSE', async () => {
         const res = await app.inject({ method: 'GET', url: '/api/events' });
         expect(res.statusCode).toBe(401);

@@ -930,7 +930,6 @@ export type ExternalNotificationEventKey =
     | 'workflow.finished'
     | 'agent.failed_no_item'
     | 'ci.failed'
-    | 'autofetch.failed'
     | 'reminder.fired';
 
 export const EXTERNAL_NOTIFICATION_EVENT_KEYS: ExternalNotificationEventKey[] = [
@@ -944,7 +943,6 @@ export const EXTERNAL_NOTIFICATION_EVENT_KEYS: ExternalNotificationEventKey[] = 
     'workflow.finished',
     'agent.failed_no_item',
     'ci.failed',
-    'autofetch.failed',
     'reminder.fired',
 ];
 
@@ -988,10 +986,6 @@ export const EXTERNAL_NOTIFICATION_EVENT_LABELS: Record<ExternalNotificationEven
     'ci.failed': {
         title: 'CI Failed',
         sub: "ci.failed · CI failed on a Task's pull request",
-    },
-    'autofetch.failed': {
-        title: 'Auto-fetch Failed',
-        sub: 'autofetch.failed · a project auto-fetch failed, conflicted or was turned off after repeated failures',
     },
     'reminder.fired': {
         title: 'Reminders',
@@ -1435,10 +1429,6 @@ export interface SSEEvent {
         | 'reclone_output'
         | 'reclone_completed'
         | 'reclone_error'
-        | 'autofetch_status'
-        | 'autofetch_output'
-        | 'autofetch_completed'
-        | 'autofetch_error'
         | 'counts_changed'
         | 'notification_created'
         | 'notification_updated'
@@ -1474,24 +1464,21 @@ export interface SSEEvent {
     commitVerificationResult?: CommitVerificationResult;
     issueType?: IssueType;
     issueId?: string;
-    status?: RunStatus | CloneStatus | 'starting' | 'fetching' | 'merging' | 'skipped';
+    status?: RunStatus | CloneStatus | 'starting';
     output?: string;
     cloneId?: string;
     deleteId?: string;
     recloneId?: string;
-    autofetchId?: string;
     dryRunId?: string;
     stream?: 'stdout' | 'stderr';
     exitCode?: number;
     projectId?: string;
-    /** ADR 0018 — which repo of the project an auto-fetch / reclone event is about. */
+    /** ADR 0018 — which repo of the project a clone / reclone event is about. */
     repoId?: string;
     mode?: 'unregister' | 'purge';
     stashPath?: string | null;
     /** Set on `reclone_completed`: commits the fast-forward brought in (null when HEAD was unreadable). */
     commitsPulled?: number | null;
-    result?: ScheduleRunStatus;
-    detail?: string | null;
     project?: IProject;
     /** Set on `clone_completed`: the repo the clone registered. */
     repo?: IProjectRepo;
@@ -1520,30 +1507,6 @@ export interface SSEEvent {
 }
 
 export type SchedulePreset = 'hourly' | 'every_4h' | 'daily' | 'weekly' | 'custom';
-export type ScheduleConflictPolicy = 'skip' | 'stash' | 'abort';
-export type ScheduleRunStatus = 'success' | 'skipped' | 'failure' | 'conflict';
-
-export interface IProjectSchedule {
-    // ADR 0018 — auto-fetch is per repo; project_id rides along so the
-    // "pause while agents are active" guard resolves without a join.
-    repo_id: string;
-    project_id: string;
-    enabled: boolean;
-    preset: SchedulePreset;
-    cron_expression: string;
-    time_of_day: string;
-    weekday: number | null;
-    skip_if_dirty: boolean;
-    pause_while_agents_active: boolean;
-    conflict_policy: ScheduleConflictPolicy;
-    last_run_at: string | null;
-    last_run_status: ScheduleRunStatus | null;
-    last_run_detail: string | null;
-    next_run_at: string | null;
-    auth_failure_count: number;
-    created_at: string;
-    updated_at: string;
-}
 
 // Theme 07 — reminder runtime. The MCP `setReminder` tool inserts a row;
 // `agent-schedule-registry.tick()` fires due rows as external notifications

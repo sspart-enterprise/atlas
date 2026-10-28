@@ -10,14 +10,12 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import AddRounded from '@mui/icons-material/AddRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import EditRounded from '@mui/icons-material/EditRounded';
 import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
 import RefreshRounded from '@mui/icons-material/RefreshRounded';
-import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
 import SourceRounded from '@mui/icons-material/SourceRounded';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 import { api } from '../../api/api.js';
@@ -28,26 +26,16 @@ import {
 } from '../../hooks/useProjectRepos.js';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { useToast } from '../../hooks/useToast.js';
-import { useEnabledSchedules } from '../../hooks/useProjectSchedule.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { CloneStatusChip } from '../../components/CloneStatusChip.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
 import { RecloneProjectModal } from '../projects/RecloneProjectModal.js';
-import { AutoFetchScheduleModal } from '../projects/AutoFetchScheduleModal.js';
 import { AddRepoDialog } from './AddRepoDialog.js';
 import { CredentialSelect } from '../projects/RepoFormParts.js';
 
 const MONO = '"JetBrains Mono", monospace';
-
-const PRESET_LABEL: Record<string, string> = {
-    hourly: 'hourly',
-    every_4h: 'every 4h',
-    daily: 'daily',
-    weekly: 'weekly',
-    custom: 'custom',
-};
 
 function repoLabel(url: string): string {
     return url.replace(/^https?:\/\//, '').replace(/\.git\/?$/, '');
@@ -64,12 +52,10 @@ export function ProjectReposCard({ project, displayId }: Props) {
     const { data: repos, isLoading, error, refetch } = useProjectRepos(projectId);
     const remove = useRemoveProjectRepo(projectId);
     const toast = useToast();
-    const { map: schedules } = useEnabledSchedules();
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<IProjectRepo | null>(null);
     const [removing, setRemoving] = useState<IProjectRepo | null>(null);
     const [recloning, setRecloning] = useState<IProjectRepo | null>(null);
-    const [scheduling, setScheduling] = useState<IProjectRepo | null>(null);
 
     async function confirmRemove() {
         if (!removing) return;
@@ -120,7 +106,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
                     </Typography>
                     <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
                         A Task works on the repos it picks; each gets its own checkout on the
-                        Task&apos;s branch. Every repo carries its own branch, schedule and setup
+                        Task&apos;s branch. Every repo carries its own branch, credential and setup
                         scripts — the scripts live on the Setup tab.
                     </Typography>
                 </Box>
@@ -190,9 +176,6 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                 sx={{ fontFamily: MONO, fontSize: 11 }}
                             />
                             <CloneStatusChip status={repo.clone_status} />
-                            {schedules.get(repo.id) && (
-                                <ScheduleChip schedule={schedules.get(repo.id)!} />
-                            )}
                         </Box>
                         {repo.git_url && (
                             <Box
@@ -219,11 +202,6 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                 label: 'Edit',
                                 icon: <EditRounded fontSize="small" />,
                                 onClick: () => setEditing(repo),
-                            },
-                            {
-                                label: 'Auto-fetch schedule…',
-                                icon: <ScheduleRounded fontSize="small" />,
-                                onClick: () => setScheduling(repo),
                             },
                             {
                                 label: 'Pull from remote…',
@@ -264,14 +242,6 @@ export function ProjectReposCard({ project, displayId }: Props) {
                     onClose={() => setRecloning(null)}
                 />
             )}
-            {scheduling && (
-                <AutoFetchScheduleModal
-                    open
-                    project={project}
-                    repo={scheduling}
-                    onClose={() => setScheduling(null)}
-                />
-            )}
             <ConfirmActionModal
                 open={removing !== null}
                 title={`Remove ${removing?.name ?? 'repo'}?`}
@@ -283,29 +253,6 @@ export function ProjectReposCard({ project, displayId }: Props) {
                 onConfirm={() => void confirmRemove()}
             />
         </Box>
-    );
-}
-
-function ScheduleChip({ schedule }: { schedule: { preset: string; next_run_at: string | null } }) {
-    return (
-        <Tooltip
-            title={
-                schedule.next_run_at
-                    ? `Next fetch ${new Date(schedule.next_run_at).toLocaleString()}`
-                    : 'Auto-fetch is on'
-            }
-        >
-            <Chip
-                size="small"
-                icon={
-                    <ScheduleRounded
-                        sx={{ fontSize: 14, color: `${ATLAS_PALETTE.success} !important` }}
-                    />
-                }
-                label={`Auto-fetch · ${PRESET_LABEL[schedule.preset] ?? schedule.preset}`}
-                sx={{ fontSize: 11, bgcolor: 'rgba(49,171,70,.08)', color: ATLAS_PALETTE.slate }}
-            />
-        </Tooltip>
     );
 }
 

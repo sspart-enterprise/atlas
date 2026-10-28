@@ -860,50 +860,6 @@ describe('createApiClient — project guardrails (per-project)', () => {
     });
 });
 
-describe('createApiClient — schedules', () => {
-    it('listSchedules GETs /api/schedules', async () => {
-        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(okJson([]));
-        await createApiClient(config).listSchedules();
-        expect(fetchSpy.mock.calls[0]![0]).toBe('http://api.test/api/schedules');
-    });
-
-    it('upsertProjectSchedule PUTs the schedule payload', async () => {
-        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(okJson({}));
-        await createApiClient(config).upsertProjectSchedule('p1', {
-            enabled: true,
-            preset: 'daily',
-            time_of_day: '09:00',
-            weekday: null,
-            cron_expression: '0 9 * * *',
-            skip_if_dirty: false,
-            pause_while_agents_active: false,
-            conflict_policy: 'skip',
-        });
-        const [url, init] = fetchSpy.mock.calls[0]!;
-        expect(url).toBe('http://api.test/api/projects/p1/schedule');
-        expect((init as RequestInit).method).toBe('PUT');
-    });
-
-    it('deleteProjectSchedule DELETEs the schedule', async () => {
-        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(okEmpty());
-        await createApiClient(config).deleteProjectSchedule('p1');
-        const [url, init] = fetchSpy.mock.calls[0]!;
-        expect(url).toBe('http://api.test/api/projects/p1/schedule');
-        expect((init as RequestInit).method).toBe('DELETE');
-    });
-
-    it('triggerProjectAutoFetch POSTs to /schedule/fire', async () => {
-        const fetchSpy = vi
-            .spyOn(globalThis, 'fetch')
-            .mockResolvedValueOnce(okJson({ autofetch_id: 'af1' }));
-        const out = await createApiClient(config).triggerProjectAutoFetch('p1');
-        expect(out.autofetch_id).toBe('af1');
-        const [url, init] = fetchSpy.mock.calls[0]!;
-        expect(url).toBe('http://api.test/api/projects/p1/schedule/fire');
-        expect((init as RequestInit).method).toBe('POST');
-    });
-});
-
 describe('AtlasApiError', () => {
     it('captures status, url, and snippet', () => {
         const e = new AtlasApiError(418, 'http://x/y', 'short');

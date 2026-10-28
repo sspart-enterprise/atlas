@@ -1,17 +1,16 @@
-import { tmpdir } from 'node:os';
 import { test, expect, type APIRequestContext } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
-import { API, apiGet, getMe, setPrefs } from '../helpers/api.js';
+import { getMe, setPrefs } from '../helpers/api.js';
 
 // Settings → Profile: every field, edited twice, checked after reload. Name
-// and accent are the signed-in user's preferences; the workspace folder is an
-// org setting only an org admin (the e2e session) can change.
+// and accent are the signed-in user's preferences. The workspace folder left
+// Profile in Enterprise P3: it is runner configuration (`atlas-runner
+// configure --workspace`) or, for the in-process executor, ATLAS_WORKSPACE_PATH.
 
-type S = { display_name: string; accent_color: string; workspace_path: string };
+type S = { display_name: string; accent_color: string };
 const settings = async (r: APIRequestContext): Promise<S> => {
     const me = await getMe(r);
-    const org = await apiGet<{ workspace_path: string }>(r, '/api/settings');
-    return { display_name: me.display_name, accent_color: me.accent_color, workspace_path: org.workspace_path };
+    return { display_name: me.display_name, accent_color: me.accent_color };
 };
 let orig: S;
 
@@ -20,7 +19,6 @@ test.beforeAll(async ({ request }) => {
 });
 test.afterAll(async ({ request }) => {
     await setPrefs(request, { display_name: orig.display_name, accent_color: orig.accent_color });
-    await request.patch(`${API}/api/settings`, { data: { workspace_path: orig.workspace_path } });
 });
 
 test('display name: Enter and blur save, blank reverts, capped at 100, unicode kept', async ({ page, request }) => {
@@ -67,26 +65,10 @@ test('theme: dark survives a reload, then back to light', async ({ page }) => {
     expect(await page.evaluate(() => localStorage.getItem('atlas.themeMode'))).toBe('light');
 });
 
-test('workspace folder: typing saves once with the exact value; Browse picks a folder', async ({ page, request }) => {
-    await goto(page, '/settings', { allow: [/404/] });
-    const patches: string[] = [];
-    page.on('request', (r) => {
-        if (r.method() === 'PATCH' && new URL(r.url()).pathname === '/api/settings') patches.push(r.postData() ?? '');
-    });
-    const field = page.getByLabel('Workspace Folder');
-    await field.click();
-    await field.press('ControlOrMeta+a');
-    await field.pressSequentially('/tmp/e2e-ws', { delay: 30 });
-    await expect.poll(async () => (await settings(request)).workspace_path).toBe('/tmp/e2e-ws');
-    expect(patches).toHaveLength(1);
-
-    // Browse from a folder that exists, step into nothing, and take it.
-    await field.fill(tmpdir());
-    await expect.poll(async () => (await settings(request)).workspace_path).toBe(tmpdir());
-    await page.getByRole('button', { name: /Browse/ }).click();
-    await page.getByRole('button', { name: 'Use this folder' }).click();
-    await expect(page.getByRole('button', { name: 'Use this folder' })).toHaveCount(0);
-    await expect.poll(async () => (await settings(request)).workspace_path).toContain(tmpdir().split('/').pop()!);
+test('the workspace folder is not a Profile field any more', async ({ page }) => {
+    await goto(page, '/settings');
+    await expect(page.getByLabel('Display Name')).toBeVisible();
+    await expect(page.getByLabel('Workspace Folder')).toHaveCount(0);
 });
 
 test('Manage credentials goes to the credentials page', async ({ page }) => {

@@ -73,10 +73,10 @@ const ROWS = [
     }),
     row({
         id: 14,
-        event_type: 'autofetch_failed',
+        event_type: 'reclone_failed',
         kind: 'system',
         message:
-            'Auto-fetch on "Atlas/web": fetch failed: remote hung up unexpectedly while reading the pack header from origin.',
+            'Pull on "Atlas/web" failed: remote hung up unexpectedly while reading the pack header from origin.',
         project_id: 'p-e2e',
         link_url: '/projects/p-e2e',
         external_status: 'sent',

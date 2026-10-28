@@ -40,10 +40,6 @@ export const defaultHandlers = [
         `${BASE}/issues/tree`,
         ok({ tree: [], projects: [], tasks: [] }),
     ),
-    // The Projects page calls `useEnabledSchedules` which hits this endpoint.
-    // Returning an empty list keeps the page rendering without an unhandled-request
-    // warning in MSW. Tests that need specific schedules override via `server.use(...)`.
-    http.get(`${BASE}/schedules`, ok([])),
     // RelatedItemsCard's PR-link section calls
     // /api/issues/<type>/<id>/external-links when no pre-loaded array was
     // passed via props. Any test that exercises a detail page without

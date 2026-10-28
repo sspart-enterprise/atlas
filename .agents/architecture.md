@@ -75,14 +75,9 @@ the ports / container swapped.
 â”‚                                   â”‚   â€¢ clone-runner    (git)      â”‚   â”‚
 â”‚                                   â”‚   â€¢ reclone-runner  (git)      â”‚   â”‚
 â”‚                                   â”‚   â€¢ delete-runner   (rm -rf)   â”‚   â”‚
-â”‚                                   â”‚   â€¢ auto-fetch-runner (git)    â”‚   â”‚
 â”‚                                   â”‚                                â”‚   â”‚
-â”‚                                   â”‚  Croner schedules (in-memory   â”‚   â”‚
-â”‚                                   â”‚   registry) for project auto-  â”‚   â”‚
-â”‚                                   â”‚   fetch + a 1-min setInterval  â”‚   â”‚
-â”‚                                   â”‚   poller for workflow reconcileâ”‚   â”‚
-â”‚                                   â”‚   + dispatch; both catch up    â”‚   â”‚
-â”‚                                   â”‚   missed fires on boot         â”‚   â”‚
+â”‚                                   â”‚  1-min setInterval poller for  â”‚   â”‚
+â”‚                                   â”‚   workflow reconcile + dispatchâ”‚   â”‚
 â”‚                                   â”‚                                â”‚   â”‚
 â”‚                                   â”‚  external notification delivery (HTTPS to   â”‚   â”‚
 â”‚                                   â”‚   api.external notification.org)            â”‚   â”‚
@@ -97,14 +92,12 @@ the ports / container swapped.
 Every spawn point in the process model is a cross-platform binary:
 
 - `docker` / `docker compose` â€” invoked by `src/scripts/db-up.ts` and `db-down.ts` (pure Node, no PowerShell).
-- `git` â€” invoked directly by `clone-runner.ts`, `reclone-runner.ts`, `auto-fetch-runner.ts`, `git-status.ts`, `git-verify.ts`. `clone-runner` and `reclone-runner` set `GIT_TERMINAL_PROMPT=0` + the GCM-suppressing env vars so credential helpers never pop UI.
+- `git` â€” invoked directly by `clone-runner.ts`, `reclone-runner.ts`, `git-status.ts`, `git-verify.ts`. `clone-runner` and `reclone-runner` set `GIT_TERMINAL_PROMPT=0` + the GCM-suppressing env vars so credential helpers never pop UI.
 - `rm -rf` is implemented via `fs.rm({ recursive, force })` in `delete-runner.ts`.
 - `explorer.exe` / `open` / `xdg-open` â€” branched per `process.platform` in the `POST /api/projects/:id/repos/:repoId/reveal` handler (ADR 0018: a project has no folder; its repos do).
 - `claude` / `gh` (the agent CLIs) â€” Atlas assumes the user has the right one on `PATH`; the `cli` column on each agent picks which.
 - `cli = 'ollama'` is **not** a third binary. Ollama serves an Anthropic-compatible API, so Atlas spawns the same `claude` binary and repoints it with `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` from `services/ollama-env.ts` (base URL configurable via `ATLAS_OLLAMA_BASE_URL`, default `http://localhost:11434`). Consequences worth knowing: Ollama runs share Claude's argv, stream-json parsing, `--session-id`/`--resume`, and `~/.claude/projects` transcripts; they record `total_cost_usd = 0`; and the env overlay must always be spread **after** `gitInvokeEnv` so a host `ANTHROPIC_API_KEY` can't divert a free local run to Anthropic. Branch on `CLI_DIALECT` from `@atlas/shared`, never on the raw `cli` value.
 - Agent runs on an item (`issueId != null`; `agent-runner.spawnCli`, claude + ollama dialects) are isolated from the Owner's personal Claude Code config. They add `--setting-sources project,local --strict-mcp-config --mcp-config <Atlas MCP only>` (`claudeIsolationArgs`), so no `~/.claude` hooks, plugins, user CLAUDE.md or `~/.claude.json` MCP servers load, while worktree `.claude/commands/atlas-*` still resolve. The prompt stays on stdin because `--mcp-config` is variadic and would swallow a positional prompt. Runs with no item (project-level workflow steps, ad-hoc runs) are exempt because scouts depend on Owner-scoped MCP servers (Playwright plugin, claude.ai Atlassian). Copilot runs are not isolated. Every agent run's child env also carries `ATLAS_API_URL=http://127.0.0.1:<API_PORT>` for `.atlas/scripts` validators. Terminal sessions (`cli-session-host.ts`) and dry runs are unchanged.
-
-Auto-fetch runs in Node on every OS â€” `auto-fetch-runner.ts` calls the typed `performAutoFetch()` in `services/auto-fetch.ts`, which shells out to `git` via `execFile`. The previous PowerShell holdout (`auto-fetch.ps1`) was retired in C01.
 
 ### Sign-in flows (Atlas Enterprise P0, spec §3.1–3.2)
 
@@ -343,12 +336,6 @@ Web client                              API server (single process)
     â”‚                                       â”‚         "run_completed"
     â”‚ data: { "type":"agent_output", ... } â”‚
     â”‚â—€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”‚
-    â”‚                                       â”‚
-    â”‚                                       â”‚   auto-fetch-runner fires
-    â”‚                                       â”‚     via Croner â†’ SSE
-    â”‚                                       â”‚     "autofetch_status"
-    â”‚ data: { "type":"autofetch_status",...}â”‚
-    â”‚â—€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”‚
 ```
 
 **Events emitted today** (full catalogue lives in `api-surface.md`):
@@ -359,7 +346,6 @@ Web client                              API server (single process)
 - Clone: `clone_status`, `clone_output`, `clone_completed`, `clone_error`
 - Reclone: `reclone_status`, `reclone_output`, `reclone_completed`, `reclone_error`
 - Delete: `delete_status`, `delete_output`, `delete_error`
-- Auto-fetch: `autofetch_status`, `autofetch_output`, `autofetch_completed`
 - **Theme 08 â€” Memory regeneration**: `memory_regenerated`
 - Commit discipline: `commit_verification`
 
@@ -434,9 +420,6 @@ All long-running work runs in spawned subprocesses, never inline in the request 
 | `clone-runner.ts` | `git clone` | repo URL, credential (decrypted in-memory), target path | output â†’ `clone_output` SSE; on success, project `clone_status` â†’ cloned |
 | `reclone-runner.ts` | `git stash` + `fetch --prune` + `pull --ff-only` | repo_id | sequence of SSE events |
 | `delete-runner.ts` | `rm -rf` (workspace folder) | project_id | SSE events |
-| `auto-fetch-runner.ts` | `git fetch` | scheduled via Croner from `project_schedules` | SSE events + external notification on auth failure |
-
-Auth-failure escalation: `auto-fetch-runner.ts` detects HTTP 401/403 in git output and queues a external notification through the notifications service (respects quiet hours).
 
 ### Terminal PTY streaming (WebSocket, not SSE)
 

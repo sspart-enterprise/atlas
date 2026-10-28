@@ -6,15 +6,12 @@ import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
 import RestartAltRounded from '@mui/icons-material/RestartAltRounded';
-import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
-import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useUpdatePreferences } from '../../hooks/usePreferences.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
 import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { SettingsSection } from './SettingsSection.js';
-import { SecretsBundleDialog } from './SecretsBundleDialog.js';
 import { AccentColorPicker } from './AccentColorPicker.js';
 import { ThemeModeToggle } from '../../components/ThemeModeToggle.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
@@ -37,7 +34,6 @@ export function ProfileTab() {
 
     const [displayName, setDisplayName] = useState(user?.display_name ?? '');
     const [resetOpen, setResetOpen] = useState(false);
-    const [bundleMode, setBundleMode] = useState<'export' | 'import' | null>(null);
 
     // Accent color is click-driven (no typing buffer needed), so it reads
     // straight off the query cache, which useUpdatePreferences patches
@@ -189,30 +185,6 @@ export function ProfileTab() {
                         </Button>
                     </SettingsSection>
 
-                    <SettingsSection
-                        title="Move to another machine"
-                        subtitle="Export every secret except git credentials — shared secrets, each project's .env secrets, the Jira token and the notification channel — into one passphrase-locked file, then import it on the new machine."
-                    >
-                        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-                            <Button
-                                variant="outlined"
-                                startIcon={<FileDownloadOutlined sx={{ fontSize: 16 }} />}
-                                onClick={() => setBundleMode('export')}
-                                sx={{ textTransform: 'none', fontWeight: 500 }}
-                            >
-                                Export all secrets
-                            </Button>
-                            <Button
-                                variant="outlined"
-                                startIcon={<FileUploadOutlined sx={{ fontSize: 16 }} />}
-                                onClick={() => setBundleMode('import')}
-                                sx={{ textTransform: 'none', fontWeight: 500 }}
-                            >
-                                Import secrets
-                            </Button>
-                        </Box>
-                    </SettingsSection>
-
                     {isAdmin && (
                         <SettingsSection
                             title="Reset"
@@ -239,9 +211,6 @@ export function ProfileTab() {
                 </Box>
             </Box>
 
-            {bundleMode && (
-                <SecretsBundleDialog mode={bundleMode} onClose={() => setBundleMode(null)} />
-            )}
             {resetOpen && (
                 <Suspense fallback={null}>
                     <ResetWorkspaceModal open onClose={() => setResetOpen(false)} />

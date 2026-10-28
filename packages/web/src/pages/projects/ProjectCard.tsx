@@ -7,7 +7,6 @@ import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
 import LinkRounded from '@mui/icons-material/LinkRounded';
-import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { ProjectRowMenu } from './ProjectRowMenu.js';
@@ -21,7 +20,6 @@ interface IProjectCardProps {
     repos: IProjectRepo[];
     taskCount: number;
     subTaskCount: number;
-    scheduleInfo?: { preset: string; next_run_at: string | null } | undefined;
     onDelete: () => void;
 }
 
@@ -58,7 +56,6 @@ export function ProjectCard({
     repos,
     taskCount,
     subTaskCount,
-    scheduleInfo,
     onDelete,
 }: IProjectCardProps) {
     return (
@@ -112,20 +109,6 @@ export function ProjectCard({
                     >
                         {project.name}
                     </Typography>
-                    {scheduleInfo && (
-                        <Tooltip
-                            title={`Auto-fetch: ${scheduleInfo.preset}${
-                                scheduleInfo.next_run_at
-                                    ? ` · next ${new Date(scheduleInfo.next_run_at).toLocaleString()}`
-                                    : ''
-                            }`}
-                        >
-                            <ScheduleRounded
-                                aria-label="Auto-fetch enabled"
-                                sx={{ fontSize: 16, color: ATLAS_PALETTE.success, flexShrink: 0 }}
-                            />
-                        </Tooltip>
-                    )}
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
                     <Chip

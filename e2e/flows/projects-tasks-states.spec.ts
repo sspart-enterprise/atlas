@@ -349,16 +349,6 @@ test.describe('repos', () => {
         }
     });
 
-    test('Auto-fetch: a failed save shows its error in the dialog and keeps it open', async ({ page }) => {
-        await page.route('**/repos/*/schedule', (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 500, json: { error: 'schedule exploded' } }) : r.continue()));
-        await goto(page, `${P()}?tab=repos`);
-        await menu(page, 'stoat', /Auto-fetch schedule/);
-        const dialog = page.getByRole('dialog');
-        await dialog.getByRole('switch', { name: 'Enable scheduled auto-fetch' }).check();
-        await dialog.getByRole('button', { name: 'Save schedule' }).click();
-        await expect(dialog.getByRole('alert')).toContainText('schedule exploded');
-        await expect(dialog).toBeVisible();
-    });
 });
 
 test.describe('Project Secrets', () => {

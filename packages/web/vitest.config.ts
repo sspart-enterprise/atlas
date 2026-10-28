@@ -58,8 +58,6 @@ export default defineConfig({
                 // 'src/pages/projects/RecloneProjectModal.tsx',
                 // 2026-06-25 (W1 chunk 1) — covered by DeleteProjectModal.test.tsx
                 // 'src/pages/projects/DeleteProjectModal.tsx',
-                // 2026-06-25 (W1 chunk 22) — covered by AutoFetchScheduleModal.test.tsx
-                // 'src/pages/projects/AutoFetchScheduleModal.tsx',
                 // 2026-06-25 (W1 chunk 22) — covered by ProjectEnvSecretsModal.test.tsx
                 // 'src/pages/project/ProjectEnvSecretsModal.tsx',
                 // 2026-06-25 (W1 chunk 22) — covered by CredentialModal.test.tsx

@@ -89,11 +89,7 @@ const EVENTS: Array<{ row: NotificationRow; label: string; icon: string; url: Re
     { row: { event_type: 'reminder', message: 'Water the plants (an older reminder row)', kind: 'system' }, label: 'Reminder', icon: 'alarm', url: /\/reminders$/ },
     { row: { event_type: 'jira_sync', message: 'Jira sync failed: 401', kind: 'needs_you' }, label: 'Jira', icon: 'sync_alt', url: /\/settings\?tab=jira$/ },
     { row: { event_type: 'terminal.waiting_for_input', message: 'Terminal "fix" is idle', kind: 'needs_you', link_url: '/terminal/s-1' }, label: 'Terminal Waiting', icon: 'terminal', url: /\/terminal\/s-1$/ },
-    { row: { event_type: 'autofetch_success', message: 'Auto-fetch pulled 3 commits', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Auto-fetch Success', icon: 'sync', url: /\/projects\/e2e-terminal-project$/ },
-    { row: { event_type: 'autofetch_skipped', message: 'Auto-fetch skipped: dirty tree', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Auto-fetch Skipped', icon: 'sync_disabled', url: /\/projects\/e2e-terminal-project$/ },
-    { row: { event_type: 'autofetch_failed', message: 'Auto-fetch failed: remote hung up', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Auto-fetch Failed', icon: 'cloud_off', url: /\/projects\/e2e-terminal-project$/ },
-    { row: { event_type: 'autofetch_conflict', message: 'Auto-fetch hit a conflict', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Auto-fetch Conflict', icon: 'merge_type', url: /\/projects\/e2e-terminal-project$/ },
-    { row: { event_type: 'autofetch_disabled', message: 'Auto-fetch turned off after 3 failures', kind: 'needs_you', project_id: 'e2e-terminal-project' }, label: 'Auto-fetch Disabled', icon: 'block', url: /\/projects\/e2e-terminal-project$/ },
+    { row: { event_type: 'reclone_failed', message: 'Pull failed: remote hung up', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Pull Failed', icon: 'cloud_off', url: /\/projects\/e2e-terminal-project$/ },
     { row: { event_type: 'some_new_event', message: 'A producer this page does not know yet' }, label: 'Some New Event', icon: 'notifications', url: /\/notifications$/ },
 ];
 
@@ -301,7 +297,7 @@ test.describe('/notifications — In-App Feed', () => {
             { event_type: 'workflow_run', message: 'Stale park', kind: 'needs_you', item_id: 'ETM-1' },
             { event_type: 'jira_sync', message: 'Needs two', kind: 'needs_you' },
             { event_type: 'agent_completed_no_item', message: 'An update', kind: 'update' },
-            { event_type: 'autofetch_success', message: 'A system row', kind: 'system', project_id: 'e2e-terminal-project' },
+            { event_type: 'reclone_failed', message: 'A system row', kind: 'system', project_id: 'e2e-terminal-project' },
             { event_type: 'mcp_external', message: 'Log only', kind: 'system', in_app: false, external_status: 'sent' },
         ]);
         await goto(page, '/notifications?tab=in-app');
@@ -515,7 +511,7 @@ test.describe('/notifications — outward delivery from real producers', () => {
 
     test('Settings lists every outward event with its own switch', async ({ page }) => {
         await goto(page, '/settings?tab=notifications');
-        for (const title of ['Task Finished', 'Agent Run Failed (no item)', 'CI Failed', 'Auto-fetch Failed', 'Reminders', 'Workflow Failed', 'Jira Sync Failed']) {
+        for (const title of ['Task Finished', 'Agent Run Failed (no item)', 'CI Failed', 'Reminders', 'Workflow Failed', 'Jira Sync Failed']) {
             await expect(page.getByRole('main').getByText(title, { exact: true })).toBeVisible();
         }
     });

@@ -21,7 +21,6 @@ const SERVICES_DIR = resolve(__dirname);
 
 const RUNNER_FILES = [
     'agent-runner.ts',
-    'auto-fetch-runner.ts',
     'clone-runner.ts',
     'delete-runner.ts',
     'reclone-runner.ts',

@@ -552,7 +552,7 @@ Mac/Linux) or change the host port in `docker-compose.yml`.
 **Writes fail with 403 "Cross-origin request rejected"** — the page's origin
 is not `ATLAS_PUBLIC_URL`. See "Multi-device access" above.
 
-**`PowerShell` no longer used.** Every API script (db, clone, auto-fetch)
+**`PowerShell` no longer used.** Every API script (db, clone)
 runs in Node and spawns `git` / `docker` directly. Atlas's runtime has no
 PowerShell dependency on any OS.
 

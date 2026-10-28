@@ -10,7 +10,7 @@ import { createProject, deleteProject, gitFixture, insertRepo, pushUpstream } fr
 // (prefix XTB) with a real git clone whose origin is a local bare repo:
 // Overview tiles = SQL, Tasks lists the project's Tasks, Guard-rails rules and
 // scripts round-trip (and a rule id 404s under another project), Repos edit /
-// auto-fetch / Pull from remote (clean, behind, dirty, and a failing pull that
+// Pull from remote (clean, behind, dirty, and a failing pull that
 // leaves a `reclone_failed` notification), History pages its runs, and a
 // failed load on each data tab says so with Retry.
 
@@ -252,34 +252,6 @@ test.describe('Repos tab', () => {
         expect(repos.find((r) => r.id === `${projectId}-x`)?.default_branch).toBe('develop');
         // Back to main for the pull tests.
         await request.patch(`${API}${repoUrl()}`, { data: { default_branch: 'main' } });
-    });
-
-    test('auto-fetch: weekly saves its weekday; switching off and saving stores enabled=false', async ({ page, request }) => {
-        const schedule = () => apiGet<{ enabled: boolean | number; preset: string; weekday: number | null }>(request, `${repoUrl()}/schedule`);
-        await openTab(page, 'repos');
-        await menu(page, REPO, /Auto-fetch schedule/);
-        const dialog = page.getByRole('dialog');
-        await expect(dialog.getByText('Auto-fetch schedule', { exact: true })).toBeVisible();
-        await dialog.getByRole('switch').or(dialog.getByRole('checkbox')).first().check();
-        await expect(dialog.getByText('Auto-fetch enabled', { exact: true })).toBeVisible();
-        await dialog.getByRole('button', { name: /^Weekly/ }).click();
-        await expect(dialog.getByRole('button', { name: /^Weekly/ })).toHaveAttribute('aria-pressed', 'true');
-        await dialog.getByLabel('Weekday').click();
-        await page.getByRole('option', { name: 'Fri' }).click();
-        await dialog.getByRole('button', { name: 'Save schedule' }).click();
-        await expect(dialog).toHaveCount(0);
-        expect(await schedule()).toMatchObject({ preset: 'weekly', weekday: 5 });
-        expect(Boolean((await schedule()).enabled)).toBe(true);
-        await expect(page.getByTestId(`repo-row-${REPO}`)).toContainText('Auto-fetch · weekly');
-
-        // Reopened: the switch off + Done saves it off.
-        await menu(page, REPO, /Auto-fetch schedule/);
-        await expect(dialog.getByLabel('Weekday')).toContainText('Fri');
-        await dialog.getByRole('switch').or(dialog.getByRole('checkbox')).first().uncheck();
-        await dialog.getByRole('button', { name: 'Done' }).click();
-        await expect(dialog).toHaveCount(0);
-        expect(Boolean((await schedule()).enabled)).toBe(false);
-        await expect(page.getByTestId(`repo-row-${REPO}`)).not.toContainText('Auto-fetch ·');
     });
 
     test('Pull from remote: behind by one and clean → "Pull" fast-forwards the real clone', async ({ page }) => {

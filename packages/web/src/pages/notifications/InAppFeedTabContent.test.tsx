@@ -336,8 +336,8 @@ describe('InAppFeedTabContent', () => {
             '/terminal/s1',
         ],
         [
-            'autofetch',
-            { event_type: 'autofetch_failed', issue_type: null, issue_id: null, project_id: 'p1' },
+            'reclone',
+            { event_type: 'reclone_failed', issue_type: null, issue_id: null, project_id: 'p1' },
             '/projects/p1',
         ],
     ] as const)('a %s row opens %s', (_name, over, path) => {
