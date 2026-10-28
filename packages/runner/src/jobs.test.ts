@@ -83,17 +83,17 @@ describe('command job', () => {
     it('reports pass and fail with the log under .atlas/checks and masks secrets', async () => {
         await prepareCheckout(workspace, { ...ref, push_upstream: false, commit_message: null }, () => undefined);
         const log = { step_id: 'check-tests', step_label: 'Tests' };
-        const pass = await runCommand(workspace, { ...ref, repo_id: 'repo-1', command: 'echo token-SECRET1', timeout_ms: 60_000, redact: ['token-SECRET1'], log });
+        const pass = await runCommand(workspace, { ...ref, repo_id: 'repo-1', command: 'echo token-SECRET1', timeout_ms: 60_000, redact: ['token-SECRET1'], log }, new AbortController().signal);
         expect(pass.kind).toBe('pass');
         if (pass.kind === 'unavailable') throw new Error('unexpected');
         expect(pass.output).toContain('***');
         expect(pass.output).not.toContain('token-SECRET1');
         expect(pass.log_path && readFileSync(pass.log_path, 'utf8')).toContain('verdict: pass');
-        const fail = await runCommand(workspace, { ...ref, repo_id: 'repo-1', command: 'exit 3', timeout_ms: 60_000, redact: [], log });
+        const fail = await runCommand(workspace, { ...ref, repo_id: 'repo-1', command: 'exit 3', timeout_ms: 60_000, redact: [], log }, new AbortController().signal);
         expect(fail.kind).toBe('fail');
         expect(fail.kind !== 'unavailable' && fail.exit_code).toBe(3);
         expect(existsSync(join(checkoutLayout(workspace, ref).cwd, '.atlas', 'checks', 'tests.log'))).toBe(true);
-        const none = await runCommand(workspace, { ...ref, repo_id: 'repo-1', command: '  ', timeout_ms: 1, redact: [], log });
+        const none = await runCommand(workspace, { ...ref, repo_id: 'repo-1', command: '  ', timeout_ms: 1, redact: [], log }, new AbortController().signal);
         expect(none.kind).toBe('unavailable');
     });
 });

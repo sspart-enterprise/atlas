@@ -147,7 +147,7 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
             case 'git.op':
                 return gitOp(opts.workspace, payload as IGitOpPayload);
             case 'command.run':
-                return runCommand(opts.workspace, payload as ICommandRunPayload);
+                return runCommand(opts.workspace, payload as ICommandRunPayload, signal);
             case 'terminal':
                 return terminals.run(payload as ITerminalJobPayload);
             case 'prompt.oneshot':

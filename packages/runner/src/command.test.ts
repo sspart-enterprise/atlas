@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -31,8 +31,8 @@ afterEach(() => {
 });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const run = (command: string, over: Partial<ICommandRunPayload> = {}) =>
-    runCommand(workspace, { ...ref, repo_id: repo.id, command, timeout_ms: 60_000, redact: [], log: { step_id: 'check-lint', step_label: 'Lint' }, ...over });
+const run = (command: string, over: Partial<ICommandRunPayload> = {}, signal = new AbortController().signal) =>
+    runCommand(workspace, { ...ref, repo_id: repo.id, command, timeout_ms: 60_000, redact: [], log: { step_id: 'check-lint', step_label: 'Lint' }, ...over }, signal);
 
 describe('command.run verdicts', () => {
     it('reads "skipped" and ATLAS_GATE_NEEDS_REVIEW the way the server gate does', async () => {
@@ -64,6 +64,36 @@ describe('command.run verdicts', () => {
         expect(await run('echo "$UNSET_VAR"')).toMatchObject({ kind: 'fail' });
         expect(await run('echo posix')).toMatchObject({ kind: 'pass', output: 'posix' });
     });
+});
+
+describe('command.run cancel and big output', () => {
+    it('kills the whole process tree on job.cancel, not just the shell', async () => {
+        // A grandchild that would leave a mark after 4 s: it must die with the cancel.
+        const marker = join(root, 'grandchild-alive').split('\\').join('/');
+        const controller = new AbortController();
+        const started = Date.now();
+        const pending = run(`node -e "setTimeout(() => require('fs').writeFileSync('${marker}', 'x'), 4000)"`, {}, controller.signal);
+        setTimeout(() => controller.abort(), 1_000);
+        expect(await pending).toEqual({ kind: 'unavailable', reason: 'the check was cancelled' });
+        expect(Date.now() - started).toBeLessThan(3_500);
+        await new Promise((r) => setTimeout(r, 4_500 - (Date.now() - started)));
+        expect(existsSync(marker)).toBe(false);
+        // A cancel that lands before the shell starts still ends it.
+        expect(await run('echo hi', {}, AbortSignal.abort())).toEqual({ kind: 'unavailable', reason: 'the check was cancelled' });
+    }, 20_000);
+
+    it('keeps the tail of output past 8 MB and still reads the exit code', async () => {
+        const huge = isWin ? "Write-Output ('x' * 9000000); Write-Output 'the end'; exit 3" : "head -c 9000000 /dev/zero | tr '\\0' x; echo; echo 'the end'; exit 3";
+        const res = await run(huge, { log: { step_id: 'check-huge', step_label: 'Huge' } });
+        if (res.kind === 'unavailable') throw new Error(res.reason);
+        expect(res).toMatchObject({ kind: 'fail', exit_code: 3 });
+        expect(res.output.endsWith('the end')).toBe(true);
+        expect(res.output).toHaveLength(4000);
+        const log = readFileSync(join(workspace, 'worktrees', repo.id, 'cmd', '.atlas', 'checks', 'huge.log'), 'utf8');
+        const cut = Number(/\[… (\d+) characters cut …\]/.exec(log)?.[1]);
+        // The count is against everything the command printed, not the in-memory cap.
+        expect(cut).toBeGreaterThan(9_000_000 - 1024 * 1024 - 10);
+    }, 60_000);
 });
 
 describe('command.run logs', () => {

@@ -447,10 +447,15 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         ]);
         expect(many.slice(0, 4).map((r) => (r as { output: string }).output)).toEqual(['job 1', 'job 2', 'job 3', 'job 4']);
 
-        // A job the runner does not answer in time fails on the server side and is cancelled.
-        await expect(callRunner(a.runnerId, 'command.run', { ...ref, repo_id: repo.id, command: 'node -e "setTimeout(() => {}, 4000)"', timeout_ms: 60_000, redact: [], log: { step_id: 't', step_label: 'T' } }, { timeoutMs: 800 })).rejects.toThrow(
+        // A job the runner does not answer in time fails on the server side and is cancelled:
+        // the server's job.cancel kills the command's whole tree, so its mark never lands.
+        const mark = join(scratch, 'cancelled-command-ran').split('\\').join('/');
+        const lingering = `node -e "setTimeout(() => require('fs').writeFileSync('${mark}', 'x'), 4000)"`;
+        await expect(callRunner(a.runnerId, 'command.run', { ...ref, repo_id: repo.id, command: lingering, timeout_ms: 60_000, redact: [], log: { step_id: 't', step_label: 'T' } }, { timeoutMs: 800 })).rejects.toThrow(
             /did not answer within 800 ms/,
         );
+        await new Promise((r) => setTimeout(r, 5_000));
+        expect(existsSync(mark)).toBe(false);
     });
 
     it('relays a terminal from the runner process’s PTY: create, attach, type, stop with transcript', async () => {

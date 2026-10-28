@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, unlink, writeFile } from 'node:fs/promises';
@@ -10,6 +10,7 @@ import { checkoutLayout } from './layout.js';
 
 const exec = promisify(execFile);
 
+// Per stream, in memory: past it the head is dropped and the command keeps running to its real exit.
 const MAX_BUFFER = 8 * 1024 * 1024;
 const MAX_REPORTED_OUTPUT = 4000;
 const MAX_LOG = 1024 * 1024;
@@ -18,6 +19,29 @@ const REDACT_MIN_LENGTH = 4;
 // Same verdict contract as the server's verification gate (ADR 0020, ADR 0028).
 const SKIPPED_RE = /^[^\n]*:\s*skipped\b/i;
 const NEEDS_REVIEW_RE = /(^|\n)\s*ATLAS_GATE_NEEDS_REVIEW\b/;
+
+/**
+ * Ends a process and everything it started: taskkill /T on Windows; elsewhere
+ * the process group (a `detached` child leads its own), falling back to the pid.
+ */
+export async function killTree(pid: number | undefined): Promise<void> {
+    if (pid === undefined) return;
+    try {
+        if (process.platform === 'win32') await exec('taskkill', ['/T', '/F', '/PID', String(pid)], { timeout: 10_000 });
+        else {
+            const signal = (sig: NodeJS.Signals) => {
+                try { process.kill(-pid, sig); } catch {
+                    try { process.kill(pid, sig); } catch { /* gone */ }
+                }
+            };
+            signal('SIGTERM');
+            await new Promise((r) => setTimeout(r, 2_000));
+            signal('SIGKILL');
+        }
+    } catch {
+        /* already gone */
+    }
+}
 
 /** Every secret value long enough to be a real token becomes `***`. */
 export function redact(text: string, values: readonly string[]): string {
@@ -46,8 +70,47 @@ function tail(text: string): string {
     return text.length <= MAX_REPORTED_OUTPUT ? text : text.slice(-MAX_REPORTED_OUTPUT);
 }
 
-function capLog(text: string): string {
-    return text.length <= MAX_LOG ? text : `[… ${text.length - MAX_LOG} characters cut …]\n${text.slice(-MAX_LOG)}`;
+/** `dropped`: characters already cut before `text` got here, so the count is against everything printed. */
+function capLog(text: string, dropped: number): string {
+    return text.length + dropped <= MAX_LOG ? text : `[… ${text.length + dropped - MAX_LOG} characters cut …]\n${text.slice(-MAX_LOG)}`;
+}
+
+type Ended =
+    | { how: 'exit'; code: number | null; stdout: string; stderr: string; dropped: number }
+    | { how: 'timeout' }
+    | { how: 'cancel' }
+    | { how: 'error'; message: string };
+
+/** execFile, except over-long output keeps its tail, and a timeout or cancel ends the whole tree. */
+function execCapped(bin: string, args: string[], cwd: string, timeoutMs: number, signal: AbortSignal): Promise<Ended> {
+    return new Promise((resolve) => {
+        const child = spawn(bin, args, { cwd, env: commandEnv(), windowsHide: true, detached: process.platform !== 'win32' });
+        const out = { stdout: '', stderr: '', dropped: 0 };
+        const collect = (key: 'stdout' | 'stderr') => (chunk: string) => {
+            const text = out[key] + chunk;
+            const over = Math.max(0, text.length - MAX_BUFFER);
+            out.dropped += over;
+            out[key] = text.slice(over);
+        };
+        child.stdout.setEncoding('utf8').on('data', collect('stdout'));
+        child.stderr.setEncoding('utf8').on('data', collect('stderr'));
+        let stopped: 'timeout' | 'cancel' | null = null;
+        const stop = (why: 'timeout' | 'cancel') => {
+            stopped ??= why;
+            void killTree(child.pid);
+        };
+        const timer = setTimeout(() => stop('timeout'), timeoutMs);
+        const onAbort = () => stop('cancel');
+        signal.addEventListener('abort', onAbort, { once: true });
+        if (signal.aborted) onAbort();
+        const settle = (ended: Ended) => {
+            clearTimeout(timer);
+            signal.removeEventListener('abort', onAbort);
+            resolve(ended);
+        };
+        child.on('error', (err: NodeJS.ErrnoException) => settle({ how: 'error', message: err.code ?? err.message }));
+        child.on('close', (code) => settle(stopped ? { how: stopped } : { how: 'exit', code, ...out }));
+    });
 }
 
 function slugify(text: string): string {
@@ -73,7 +136,7 @@ async function writeStepLog(root: string, entry: ICommandRunPayload['log'] & { c
 }
 
 /** Spec §7.4 `command.run`: a Script step's command in one repo of the run's checkout. */
-export async function runCommand(workspace: string, payload: ICommandRunPayload): Promise<ICommandRunResult> {
+export async function runCommand(workspace: string, payload: ICommandRunPayload, signal: AbortSignal): Promise<ICommandRunResult> {
     const command = payload.command.trim();
     if (!command) return { kind: 'unavailable', reason: 'no command to run' };
     const layout = checkoutLayout(workspace, payload);
@@ -88,25 +151,25 @@ export async function runCommand(workspace: string, payload: ICommandRunPayload)
     const bin = isWin ? 'powershell.exe' : 'bash';
     const args = isWin ? ['-NoProfile', '-NonInteractive', '-File', scriptPath] : [scriptPath];
 
+    const ended = await execCapped(bin, args, cwd, payload.timeout_ms, signal);
+    await unlink(scriptPath).catch(() => undefined);
+    if (ended.how === 'timeout') return { kind: 'unavailable', reason: `the check timed out after ${payload.timeout_ms}ms` };
+    if (ended.how === 'cancel') return { kind: 'unavailable', reason: 'the check was cancelled' };
+    if (ended.how === 'error') return { kind: 'unavailable', reason: `the check could not start: ${ended.message}` };
+
     let verdict: 'pass' | 'skipped' | 'fail' | 'needs_review';
     let raw: string;
     let exitCode: number | undefined;
-    try {
-        const ok = await exec(bin, args, { cwd, env: commandEnv(), timeout: payload.timeout_ms, maxBuffer: MAX_BUFFER, windowsHide: true });
-        raw = `${ok.stdout ?? ''}`.trim();
+    if (ended.code === 0) {
+        raw = ended.stdout.trim();
         verdict = SKIPPED_RE.test(raw) ? 'skipped' : 'pass';
-    } catch (err) {
-        const e = err as { code?: number | string; signal?: string; killed?: boolean; stdout?: string; stderr?: string };
-        if (e.killed || e.signal) return { kind: 'unavailable', reason: `the check timed out after ${payload.timeout_ms}ms` };
-        if (typeof e.code !== 'number') return { kind: 'unavailable', reason: `the check could not start: ${String(e.code ?? err)}` };
-        exitCode = e.code;
-        raw = `${e.stdout ?? ''}\n${e.stderr ?? ''}`.trim();
+    } else {
+        exitCode = ended.code ?? undefined;
+        raw = `${ended.stdout}\n${ended.stderr}`.trim();
         verdict = NEEDS_REVIEW_RE.test(raw) ? 'needs_review' : 'fail';
-    } finally {
-        await unlink(scriptPath).catch(() => undefined);
     }
     const masked = redact(raw, payload.redact);
-    const log = capLog(masked);
+    const log = capLog(masked, ended.dropped);
     const entry = { ...payload.log, command, verdict, exitCode, log };
     await writeStepLog(layout.workspace ?? cwd, entry).catch(() => null);
     // One folder per attempt, so a red run's log survives the green one after it.
