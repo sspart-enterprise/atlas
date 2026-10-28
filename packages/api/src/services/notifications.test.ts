@@ -384,3 +384,44 @@ describe('create stamps link_url', () => {
         expect((await createOne({ event_type: 'boot', message: 'm' })).link_url).toBeNull();
     });
 });
+
+
+describe('who a system notification is for (spec §1 default 4)', () => {
+    async function user(id: string, status: 'active' | 'deactivated' = 'active') {
+        await testDb.insertInto('users').values({ id, email: `${id}@test.atlas`, display_name: id, org_role: 'member', status } as never).execute();
+    }
+    const recipients = async (data: { issue_id?: string; project_id?: string }) => {
+        const rows = await notificationsService.create({ event_type: 'agent_completed', message: 'm', ...data });
+        const users = await testDb.selectFrom('notifications').select('user_id').where('id', 'in', rows.map((n) => n.id)).execute();
+        return users.map((u) => u.user_id).sort();
+    };
+
+    beforeEach(async () => {
+        await insertProject('p1', 'ATL');
+        await user('owner');
+        await user('gone', 'deactivated');
+        await user('padmin');
+        await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: 'padmin', role: 'admin' }).execute();
+    });
+
+    it("tells the Task's owner, and a sub-task inherits its Task's owner", async () => {
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1' });
+        await insertItem({ id: 'ATL-2', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-1' });
+        await testDb.updateTable('items').set({ owner_user_id: 'owner' } as never).where('id', '=', 'ATL-1').execute();
+        expect(await recipients({ issue_id: 'ATL-1' })).toEqual(['owner']);
+        expect(await recipients({ issue_id: 'ATL-2' })).toEqual(['owner']);
+    });
+
+    it("falls back to the item's project admins when the owner is deactivated or there is none", async () => {
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1' });
+        await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1' });
+        await testDb.updateTable('items').set({ owner_user_id: 'gone' } as never).where('id', '=', 'ATL-1').execute();
+        expect(await recipients({ issue_id: 'ATL-1' })).toEqual(['padmin']);
+        expect(await recipients({ issue_id: 'ATL-3' })).toEqual(['padmin']);
+    });
+
+    it('falls back to the org admins for a project with no admins', async () => {
+        await insertProject('p2', 'OTH');
+        expect(await recipients({ project_id: 'p2' })).toEqual([ADMIN]);
+    });
+});

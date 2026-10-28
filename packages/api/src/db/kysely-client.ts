@@ -51,11 +51,10 @@ function getDb(): Kysely<DB> {
 // Writes structured JSON so it can be grepped + fed back into the
 // baseline ndjson. No pino here — kysely-client is initialized once
 // at boot before the fastify logger exists.
-function buildKyselyLog(): (event: KyselyLogEvent) => void {
+export function buildKyselyLog(): (event: KyselyLogEvent) => void {
     const perfEnabled = process.env['ATLAS_PERF'] === '1';
     const slowThresholdMs = Number(process.env['ATLAS_SLOW_QUERY_MS'] ?? 100);
     return (event) => {
-        if (event.level !== 'query' && event.level !== 'error') return;
         const durationMs = Math.round(event.queryDurationMillis * 100) / 100;
         const slow = durationMs >= slowThresholdMs;
         if (event.level === 'query' && !perfEnabled && !slow) return;

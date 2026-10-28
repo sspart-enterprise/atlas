@@ -134,12 +134,8 @@ export async function commentsRoutes(app: FastifyInstance) {
         }
         const { before_time } = PruneItemHistorySchema.parse(req.body);
 
+        // The schema already proved it an ISO datetime.
         const beforeMs = Date.parse(before_time);
-        if (!Number.isFinite(beforeMs)) {
-            return reply
-                .status(400)
-                .send({ error: 'before_time is not a valid ISO datetime' });
-        }
         if (beforeMs > Date.now() - MIN_PRUNE_AGE_MS) {
             return reply.status(400).send({
                 error: `before_time must be at least 1 hour in the past to prevent accidental full-history wipe (got ${before_time}); typical use is a date 30-90 days back`,

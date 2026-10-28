@@ -1079,3 +1079,60 @@ describe('agent comment attribution', () => {
         expect(comment.agent_id).toBeNull();
     });
 });
+
+
+describe('POST /api/issues/:type/:id/history/prune', () => {
+    const prune = (url: string, before_time: string) => app.inject({ method: 'POST', url, payload: { before_time } });
+    const longAgo = new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+    it('refuses an unknown type, a recent cutoff, a missing item and a type mismatch', async () => {
+        expect((await prune('/api/issues/nope/ATL-1/history/prune', longAgo)).statusCode).toBe(400);
+        const recent = await prune('/api/issues/task/ATL-1/history/prune', new Date(Date.now() - 60_000).toISOString());
+        expect(recent.statusCode).toBe(400);
+        expect(recent.json().error).toMatch(/at least 1 hour in the past/);
+        expect((await prune('/api/issues/task/ATL-404/history/prune', longAgo)).statusCode).toBe(404);
+        const mismatch = await prune('/api/issues/sub_task/ATL-1/history/prune', longAgo);
+        expect(mismatch.statusCode).toBe(400);
+        expect(mismatch.json().error).toBe('Item ATL-1 is a task, not sub_task');
+    });
+
+    it('hard-deletes old agent comments, keeps the owner ones, and reports the counts', async () => {
+        const old = new Date(Date.now() - 60 * 86_400_000).toISOString();
+        const agentNote = await commentsService.create({ author: 'agent', agent_id: 'agent-coder', issue_type: 'task', issue_id: 'ATL-1', body: 'noise' });
+        const ownerNote = await commentsService.create({ author: 'owner', issue_type: 'task', issue_id: 'ATL-1', body: 'keep me' });
+        await testDb.updateTable('comments').set({ created_at: old } as never).where('id', 'in', [agentNote.id, ownerNote.id]).execute();
+
+        const res = await prune('/api/issues/task/ATL-1/history/prune', longAgo);
+
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ comments_deleted: 1, owner_comments_preserved: 1 });
+        const left = (await testDb.selectFrom('comments').select('id').where('item_id', '=', 'ATL-1').execute()).map((r) => Number(r.id));
+        expect(left).toContain(Number(ownerNote.id));
+        expect(left).not.toContain(Number(agentNote.id));
+    });
+});
+
+describe('DELETE /api/comments/:id — lost race', () => {
+    it('answers 404 when the comment is soft-deleted between the read and the delete', async () => {
+        const c = await commentsService.create({ author: 'owner', issue_type: 'task', issue_id: 'ATL-1', body: 'x' });
+        const spy = vi.spyOn(commentsService, 'softDelete').mockResolvedValueOnce(false as never);
+        try {
+            expect((await app.inject({ method: 'DELETE', url: `/api/comments/${c.id}` })).statusCode).toBe(404);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+});
+
+describe('POST /api/issues/:type/:id/reply — as an agent run', () => {
+    it('posts as the run agent, whatever author the body claims', async () => {
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/issues/task/ATL-1/reply',
+            headers: await runAs('agent-coder'),
+            payload: { author: 'owner', body: 'from the run' },
+        });
+        expect(res.statusCode).toBe(201);
+        expect(res.json().comment).toMatchObject({ author: 'agent', agent_id: 'agent-coder' });
+    });
+});

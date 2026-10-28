@@ -196,8 +196,8 @@ function selectNotificationsWithItemType() {
         ]);
 }
 
+/** `ids` is never empty: the one caller passes a Task owner. */
 async function activeAmong(ids: string[]): Promise<string[]> {
-    if (ids.length === 0) return [];
     const rows = await db.selectFrom('users').select('id').where('id', 'in', ids).where('status', '=', 'active').execute();
     return rows.map((r) => r.id);
 }

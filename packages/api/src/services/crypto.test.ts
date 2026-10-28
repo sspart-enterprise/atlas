@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
-import { assertMasterKey, decrypt, deriveSubkey, encrypt, fingerprint } from './crypto.js';
+import { join } from 'node:path';
+import { assertMasterKey, dataDir, decrypt, deriveSubkey, encrypt, fingerprint } from './crypto.js';
 
 const TEST_KEY = process.env['ATLAS_MASTER_KEY'];
 
@@ -88,5 +89,31 @@ describe('crypto', () => {
         it('falls back to tok_ for unknown prefixes', () => {
             expect(fingerprint('abc1234567xxxx')).toBe(`tok_${'•'.repeat(16)}xxxx`);
         });
+    });
+});
+
+describe('dataDir', () => {
+    const saved = { ATLAS_DATA_DIR: process.env['ATLAS_DATA_DIR'], APPDATA: process.env['APPDATA'], USERPROFILE: process.env['USERPROFILE'] };
+    afterEach(() => {
+        for (const [k, v] of Object.entries(saved)) {
+            if (v === undefined) delete process.env[k];
+            else process.env[k] = v;
+        }
+    });
+
+    it('honours ATLAS_DATA_DIR', () => {
+        process.env['ATLAS_DATA_DIR'] = join('x', 'data');
+        expect(dataDir()).toBe(join('x', 'data'));
+    });
+
+    it.runIf(process.platform === 'win32')('uses %APPDATA%, then %USERPROFILE%, then the current folder on Windows', () => {
+        delete process.env['ATLAS_DATA_DIR'];
+        process.env['APPDATA'] = join('C:', 'roam');
+        expect(dataDir()).toBe(join('C:', 'roam', 'Atlas'));
+        delete process.env['APPDATA'];
+        process.env['USERPROFILE'] = join('C:', 'me');
+        expect(dataDir()).toBe(join('C:', 'me', 'AppData', 'Roaming', 'Atlas'));
+        delete process.env['USERPROFILE'];
+        expect(dataDir()).toBe(join('.', 'AppData', 'Roaming', 'Atlas'));
     });
 });

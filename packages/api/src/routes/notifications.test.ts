@@ -344,3 +344,26 @@ describe('POST /api/notifications/send-external', () => {
         expect(res.statusCode).toBe(400);
     });
 });
+
+
+describe('notification :id routes — malformed and unknown ids', () => {
+    const routes: Array<['PATCH' | 'POST', string]> = [
+        ['PATCH', 'sent'],
+        ['POST', 'resend'],
+        ['POST', 'cancel'],
+        ['POST', 'read'],
+    ];
+
+    it.each(routes)('%s /api/notifications/:id/%s 400s an id that is not a positive integer', async (method, action) => {
+        for (const bad of ['abc', '0', '1.5']) {
+            const res = await app.inject({ method, url: `/api/notifications/${bad}/${action}` });
+            expect(res.statusCode, bad).toBe(400);
+            expect(res.json()).toEqual({ error: 'invalid id', kind: 'validation_error' });
+        }
+    });
+
+    it.each(routes.filter(([, a]) => a !== 'read'))('%s /api/notifications/:id/%s 404s an unknown id', async (method, action) => {
+        const res = await app.inject({ method, url: `/api/notifications/999999/${action}` });
+        expect(res.statusCode).toBe(404);
+    });
+});

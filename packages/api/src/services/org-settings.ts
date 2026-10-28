@@ -4,11 +4,6 @@ import { db } from '../db/kysely-client.js';
 // The org singleton (`org_settings`, spec §6.1). Secrets never leave as
 // plaintext: the OIDC client secret surfaces only as `oidc_client_secret_set`.
 
-function iso(v: unknown): string | null {
-    if (v === null || v === undefined) return null;
-    return v instanceof Date ? v.toISOString() : String(v);
-}
-
 export async function getOrgSettings(): Promise<IOrgSettings> {
     const row = await db.selectFrom('org_settings').selectAll().where('id', '=', 1).executeTakeFirstOrThrow();
     return {
@@ -21,7 +16,7 @@ export async function getOrgSettings(): Promise<IOrgSettings> {
         oidc_client_secret_set: !!row.oidc_client_secret_enc,
         oidc_allowed_domains: row.oidc_allowed_domains,
         oidc_admin_group: row.oidc_admin_group,
-        guardrails_published_at: iso(row.guardrails_published_at),
+        guardrails_published_at: row.guardrails_published_at ? new Date(row.guardrails_published_at).toISOString() : null,
         ai_enabled: process.env['ATLAS_AI_ENABLED'] === 'true',
     };
 }
