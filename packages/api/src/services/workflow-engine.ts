@@ -842,7 +842,10 @@ export async function onStepFinished(agentRunId: string): Promise<void> {
     }
     const failTarget = nextNodeId(run.graph_snapshot, step.node_id, 'fail');
     if (!failTarget) {
-        const reasonPosted = Boolean(outcome?.reason) && decision.detail === outcome?.reason;
+        // A rejection's completion comment already carries its reason (the
+        // detail is "rejected: <reason>", so it never equals the reason itself).
+        // A checklist failure's detail is new information: post it.
+        const reasonPosted = outcome?.kind === 'rejected' && Boolean(outcome.reason?.trim());
         // A `done` routed to fail is a required checklist the agent left unticked.
         await park(
             run,

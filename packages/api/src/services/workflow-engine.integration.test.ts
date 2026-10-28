@@ -1560,6 +1560,20 @@ describe('workflow engine — step reports', () => {
         await finishStep('completed', 'rejected', 'not my job');
         expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', park_reason: 'rejected: not my job' });
         expect(await parkKind(runId)).toBe('rejected');
+        // The step's completion comment already carries the reason; the park adds no second one.
+        expect(await testDb.selectFrom('comments').select('id').execute()).toEqual([]);
+    });
+
+    it('a rejection with no reason and no fail connection still tells the Owner why it parked', async () => {
+        await insertWorkflow('wf-line', {
+            graph: JSON.stringify({
+                nodes: [node('start', 'start'), node('coder', 'agent', { agent_id: 'agent-coder' }), node('end', 'end')],
+                edges: [edge('start', 'coder'), edge('coder', 'end')],
+            }),
+        });
+        await startWorkflowRun('wf-line', 'ATL-2');
+        await finishStep('completed', 'rejected');
+        expect((await commentsService.list('task', 'ATL-2')).map((c) => c.body).join('\n')).toContain('rejected');
     });
 });
 
