@@ -186,7 +186,8 @@ export const eventsLog = {
             })
             .returningAll()
             .executeTakeFirstOrThrow();
-        const type = input.item_type ?? (await lookupItemType(input.item_id)) ?? 'task';
+        // The row just passed its item FK, so the lookup finds the item.
+        const type = input.item_type ?? (await lookupItemType(input.item_id))!;
         return asIssueEvent(row as never, type);
     },
 
@@ -233,12 +234,10 @@ export const eventsLog = {
                 data: asComment(c as never, type),
             })),
         ];
-        merged.sort((a, b) => {
-            const ta = a.data.created_at;
-            const tb = b.data.created_at;
-            if (ta === tb) return a.data.id - b.data.id;
-            return ta < tb ? -1 : 1;
-        });
+        // created_at is a Date at runtime (pg), so compare instants, not references.
+        merged.sort(
+            (a, b) => new Date(a.data.created_at).getTime() - new Date(b.data.created_at).getTime() || a.data.id - b.data.id,
+        );
         return merged;
     },
 };
