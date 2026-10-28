@@ -139,8 +139,9 @@ export default defineConfig(({ mode }) => ({
         // Upgrade handshake through to the API process.
         ws: true,
       },
-      // The runner download (spec §7.1) lives on the API origin too.
-      '/runner': { target: API_TARGET, changeOrigin: true },
+      // The runner download (spec §7.1) lives on the API origin too. A regex,
+      // because a '/runner' prefix would also swallow the /runners pages.
+      '^/runner/': { target: API_TARGET, changeOrigin: true },
     },
   },
   // Mirror of `server.proxy` for `vite preview` so the production-style
@@ -155,7 +156,7 @@ export default defineConfig(({ mode }) => ({
         changeOrigin: true,
         ws: true,
       },
-      '/runner': { target: API_TARGET, changeOrigin: true },
+      '^/runner/': { target: API_TARGET, changeOrigin: true },
     },
   },
   build: {
