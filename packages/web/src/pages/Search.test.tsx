@@ -702,4 +702,41 @@ describe('Search page', () => {
         await waitFor(() => expect(textInput.value).toBe(''), { timeout: 500 });
         expect(document.body).toBeTruthy();
     });
+
+    it('query mode: a valid query searches by its filters, an unparseable one searches nothing', async () => {
+        const urls: URL[] = [];
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/labels`, () => HttpResponse.json({ labels: [] })),
+            http.get(`${BASE}/search`, ({ request }) => {
+                urls.push(new URL(request.url));
+                return HttpResponse.json([
+                    {
+                        issue_type: 'task',
+                        issue_id: 'ATL-10',
+                        title: 'Task Result',
+                        description: '',
+                        status: 'ready',
+                        project_id: 'p1',
+                        assignee_agent_id: null,
+                        updated_at: '2026-05-16T00:00:00.000Z',
+                        rank: 1,
+                    },
+                ]);
+            })
+        );
+        renderWithProviders(<Search />, { initialEntries: ['/search'] });
+        fireEvent.click(await screen.findByText('Query'));
+        const input = await screen.findByPlaceholderText('type = "task" AND status = "Ready"');
+
+        fireEvent.change(input, { target: { value: 'type = "task"' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(await screen.findByText('Task Result')).toBeInTheDocument();
+        expect(urls.at(-1)!.searchParams.get('type')).toBe('task');
+
+        // A dangling operator doesn't parse: the page falls back to no filters,
+        // which disables the server search and clears the results.
+        fireEvent.change(input, { target: { value: 'type =' } });
+        await waitFor(() => expect(screen.queryByText('Task Result')).not.toBeInTheDocument());
+    });
 });

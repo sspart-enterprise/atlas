@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { StartSessionDialog } from './StartSessionDialog.js';
 import { Toast } from './Toast.js';
@@ -717,6 +718,65 @@ describe('StartSessionDialog — Autocomplete item selection', () => {
         // (The Autocomplete interaction may or may not find the option in jsdom,
         // so we just verify the submission completes without error)
         expect(document.body).toBeTruthy();
+    });
+
+    it('sends the picked item as item_id', async () => {
+        let body: Record<string, unknown> | null = null;
+        server.use(
+            http.get(`${BASE}/issues/tree`, () =>
+                HttpResponse.json({
+                    tree: [],
+                    projects: [],
+                    tasks: [{ id: 'E-42', title: 'Mega Task', project_id: 'p1' }],
+                })
+            ),
+            http.post(`${BASE}/cli/sessions`, async ({ request }) => {
+                body = (await request.json()) as Record<string, unknown>;
+                return HttpResponse.json(makeCreatedSession({ item_id: 'E-42' }));
+            })
+        );
+        const user = userEvent.setup();
+        renderDialog({ defaultProjectId: 'p1' });
+        await user.click(screen.getByPlaceholderText(/search by id or title/i));
+        await user.click(await screen.findByRole('option', { name: 'E-42 — Mega Task' }));
+        await user.click(screen.getByRole('button', { name: /start session/i }));
+        await waitFor(() => expect(body).toMatchObject({ project_id: 'p1', item_id: 'E-42' }));
+    });
+
+    it('a picked item can be cleared again, and then no item_id is sent', async () => {
+        let body: Record<string, unknown> | null = null;
+        server.use(
+            http.get(`${BASE}/issues/tree`, () =>
+                HttpResponse.json({
+                    tree: [],
+                    projects: [],
+                    tasks: [{ id: 'E-42', title: 'Mega Task', project_id: 'p1' }],
+                })
+            ),
+            http.post(`${BASE}/cli/sessions`, async ({ request }) => {
+                body = (await request.json()) as Record<string, unknown>;
+                return HttpResponse.json(makeCreatedSession());
+            })
+        );
+        const user = userEvent.setup();
+        renderDialog({ defaultProjectId: 'p1' });
+        const itemInput = screen.getByPlaceholderText(/search by id or title/i);
+        await user.click(itemInput);
+        await user.click(await screen.findByRole('option', { name: 'E-42 — Mega Task' }));
+        expect(itemInput).toHaveValue('E-42 — Mega Task');
+
+        // Reopening with a value selected marks it in the list (isOptionEqualToValue).
+        await user.click(screen.getByRole('button', { name: 'Open' }));
+        expect(await screen.findByRole('option', { name: 'E-42 — Mega Task' })).toHaveAttribute(
+            'aria-selected',
+            'true'
+        );
+        await user.click(screen.getByRole('button', { name: 'Clear' }));
+        expect(itemInput).toHaveValue('');
+
+        await user.click(screen.getByRole('button', { name: /start session/i }));
+        await waitFor(() => expect(body).not.toBeNull());
+        expect(body).not.toHaveProperty('item_id');
     });
 
     it('placeholder text changes to "Pick a project first" when no project is selected', () => {

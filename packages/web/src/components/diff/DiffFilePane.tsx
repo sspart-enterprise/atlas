@@ -53,6 +53,8 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     const gated = isLarge && largeConfirmed !== file?.path;
     const fetchable = file !== null && !file.binary && !file.too_large && !gated;
 
+    // contextStep only ever steps up to the last index, so the fallback never applies.
+    /* v8 ignore next */
     const context = CONTEXT_STEPS[contextStep] ?? CONTEXT_STEPS[0];
     // Both hooks always run (rules of hooks); only the one for this pane's
     // source is enabled, so only one request is ever made.

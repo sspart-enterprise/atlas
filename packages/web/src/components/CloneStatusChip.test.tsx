@@ -34,4 +34,15 @@ describe('CloneStatusChip', () => {
         renderWithProviders(<CloneStatusChip status="ready" />);
         expect(getComputedStyle(screen.getByLabelText('Ready')).color).toMatch(/^var\(--atlas-successfg\)$/i);
     });
+
+    it('falls back to Pending for a status this build does not know', () => {
+        // A newer server can send a clone state an older tab has no entry for.
+        renderWithProviders(<CloneStatusChip status={'archived' as CloneStatus} />);
+        expect(screen.getByLabelText('Pending')).toBeInTheDocument();
+    });
+
+    it('is a little larger at md size', () => {
+        renderWithProviders(<CloneStatusChip status="ready" size="md" />);
+        expect(getComputedStyle(screen.getByLabelText('Ready')).height).toBe('22px');
+    });
 });

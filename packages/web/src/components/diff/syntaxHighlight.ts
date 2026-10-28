@@ -150,7 +150,11 @@ function groupToToken(groups: Record<string, string | undefined>): TokenType | n
     if (groups['string'] !== undefined || groups['stringOpen'] !== undefined) return 'string';
     if (groups['number'] !== undefined) return 'number';
     if (groups['keyword'] !== undefined) return 'keyword';
+    // Every alternative in RE_BY_LANG is a named group, so a non-empty match
+    // always sets one of the above.
+    /* v8 ignore else */
     if (groups['punct'] !== undefined) return 'punct';
+    /* v8 ignore next */
     return null;
 }
 
@@ -177,7 +181,11 @@ export function tokenizeLine(line: string, lang: LanguageId): SyntaxSpan[] {
         re.lastIndex = i;
         const m = re.exec(line);
         if (m && m.index === i && m[0].length > 0) {
+            // Unreachable fallbacks: every regex has named groups, and a non-empty
+            // match always lands in one of them (see groupToToken).
+            /* v8 ignore next */
             const token = groupToToken(m.groups ?? {});
+            /* v8 ignore else */
             if (token) {
                 flushPlain(i);
                 spans.push({ start: i, end: i + m[0].length, token });
@@ -193,9 +201,13 @@ export function tokenizeLine(line: string, lang: LanguageId): SyntaxSpan[] {
     flushPlain(line.length);
     // Runaway guard tripped mid-line: dump the remainder as one plain span so
     // the output still tiles.
+    // ponytail: unreachable today — flushPlain(line.length) above already tiles
+    // to the end even after the cap breaks the loop; kept as a cheap invariant.
+    /* v8 ignore start */
     const covered = spans.length > 0 ? spans[spans.length - 1]!.end : 0;
     if (covered < line.length) {
         spans.push({ start: covered, end: line.length, token: 'plain' });
     }
+    /* v8 ignore stop */
     return spans;
 }

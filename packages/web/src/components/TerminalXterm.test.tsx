@@ -26,6 +26,7 @@ let lastKeyEventHandler: ((e: KeyboardEvent) => boolean) | null = null;
 // Track OSC handler registrations so tests can assert the safety
 // filter blocked the dangerous OSC ids.
 const registeredOscBlocks: number[] = [];
+const registeredOscHandlers = new Map<number, () => boolean>();
 
 vi.mock('@xterm/xterm', () => ({
     Terminal: vi.fn().mockImplementation(function () {
@@ -47,8 +48,9 @@ vi.mock('@xterm/xterm', () => ({
             parser: {
                 registerOscHandler: vi
                     .fn()
-                    .mockImplementation((id: number, _handler: () => boolean) => {
+                    .mockImplementation((id: number, handler: () => boolean) => {
                         registeredOscBlocks.push(id);
+                        registeredOscHandlers.set(id, handler);
                         return { dispose: vi.fn() };
                     }),
             },
@@ -958,5 +960,165 @@ describe('TerminalXterm — OSC block-list', () => {
         for (const id of [4, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 52, 104]) {
             expect(registeredOscBlocks).toContain(id);
         }
+    });
+});
+
+// ── Remaining edges: default font size, detached settle, webfont refit,
+//    copy variants, OSC handler result, bad session ids, pending refit ──────
+
+type MockTermInstance = {
+    getSelection: ReturnType<typeof vi.fn>;
+    clearSelection: ReturnType<typeof vi.fn>;
+};
+
+async function latestTerm(): Promise<MockTermInstance> {
+    const term = (await import('@xterm/xterm')).Terminal as unknown as {
+        mock: { results: Array<{ value: MockTermInstance }> };
+    };
+    return term.mock.results[term.mock.results.length - 1]!.value;
+}
+
+describe('fitFontToHost — edges', () => {
+    function term(options: ITerminalOptions, screen: { w: number; connected?: boolean }) {
+        const screenEl = { isConnected: screen.connected ?? true, clientWidth: screen.w, clientHeight: 0 };
+        return {
+            options,
+            element: { querySelector: () => screenEl } as unknown as HTMLElement,
+        };
+    }
+    const host = (w: number) => ({ clientWidth: w, clientHeight: 0 }) as HTMLElement;
+
+    it('starts from the default size when none is set', () => {
+        const t = term({}, { w: 13 * 50 });
+        fitFontToHost(t, host(13 * 50 * 1.5));
+        // 13px default x 1.5 = 19.5 -> 19.
+        expect(t.options.fontSize).toBe(19);
+    });
+
+    it('leaves an unset size alone when the grid already fits', async () => {
+        const t = term({}, { w: 500 });
+        fitFontToHost(t, host(500));
+        await new Promise<void>((r) => requestAnimationFrame(() => r()));
+        expect(t.options.fontSize).toBeUndefined();
+    });
+
+    it('the deferred settle pass does nothing once the terminal is detached', async () => {
+        // Proportional pass lands on 12 (still overflowing at 800 > 780), but
+        // the screen is gone by the time the settle frame runs.
+        const t = term({ fontSize: 13 }, { w: 800, connected: false });
+        fitFontToHost(t, host(780));
+        expect(t.options.fontSize).toBe(12);
+        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        expect(t.options.fontSize).toBe(12);
+    });
+});
+
+describe('TerminalXterm — webfont refit, copy variants, OSC, bad ids', () => {
+    let roCb: (() => void) | null = null;
+    let roDisconnected = false;
+    class RO {
+        constructor(cb: () => void) {
+            roCb = cb;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {
+            roDisconnected = true;
+        }
+        takeRecords() {
+            return [];
+        }
+    }
+
+    beforeEach(() => {
+        lastWs = null;
+        lastKeyEventHandler = null;
+        roCb = null;
+        roDisconnected = false;
+        vi.stubGlobal('WebSocket', MockWs);
+        vi.stubGlobal('ResizeObserver', RO);
+        vi.stubGlobal('IntersectionObserver', NoopObserver);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.stubGlobal('ResizeObserver', NoopObserver);
+        vi.stubGlobal('IntersectionObserver', NoopObserver);
+        delete (document as unknown as { fonts?: unknown }).fonts;
+    });
+
+    it('refits after webfonts load, and skips the refit if the terminal unmounted first', async () => {
+        let release!: () => void;
+        const ready = new Promise<void>((r) => (release = r));
+        Object.defineProperty(document, 'fonts', { configurable: true, value: { ready } });
+
+        const { unmount } = renderWithProviders(<TerminalXterm sessionId="sess-font-1" sessionLive={true} />);
+        await waitFor(() => expect(lastWs).not.toBeNull());
+        unmount();
+        // Resolving after unmount must not touch the disposed terminal.
+        await act(async () => {
+            release();
+            await ready;
+        });
+
+        Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve() } });
+        renderWithProviders(<TerminalXterm sessionId="sess-font-2" sessionLive={true} />);
+        await waitFor(() => expect(lastWs?.url).toContain('sess-font-2'));
+    });
+
+    it('a keyup never triggers copy', async () => {
+        renderWithProviders(<TerminalXterm sessionId="sess-keyup" sessionLive={true} />);
+        await waitFor(() => expect(lastKeyEventHandler).not.toBeNull());
+        (await latestTerm()).getSelection.mockReturnValue('text');
+        expect(lastKeyEventHandler!(new KeyboardEvent('keyup', { key: 'c', ctrlKey: true }))).toBe(true);
+    });
+
+    it('Cmd+C copies the selection; a denied clipboard write is swallowed', async () => {
+        const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+        renderWithProviders(<TerminalXterm sessionId="sess-cmd-c" sessionLive={true} />);
+        await waitFor(() => expect(lastKeyEventHandler).not.toBeNull());
+        const t = await latestTerm();
+        t.getSelection.mockReturnValue('from mac');
+
+        expect(lastKeyEventHandler!(new KeyboardEvent('keydown', { key: 'c', metaKey: true }))).toBe(false);
+        expect(writeText).toHaveBeenCalledWith('from mac');
+        await Promise.resolve();
+        expect(t.clearSelection).toHaveBeenCalled();
+    });
+
+    it('Ctrl+Shift+C with nothing selected writes nothing but is still swallowed', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+        renderWithProviders(<TerminalXterm sessionId="sess-force-empty" sessionLive={true} />);
+        await waitFor(() => expect(lastKeyEventHandler).not.toBeNull());
+        (await latestTerm()).getSelection.mockReturnValue('');
+
+        const evt = new KeyboardEvent('keydown', { key: 'C', ctrlKey: true, shiftKey: true });
+        expect(lastKeyEventHandler!(evt)).toBe(false);
+        expect(writeText).not.toHaveBeenCalled();
+    });
+
+    it('a blocked OSC sequence is reported as handled so xterm drops it', async () => {
+        registeredOscHandlers.clear();
+        renderWithProviders(<TerminalXterm sessionId="sess-osc-2" sessionLive={true} />);
+        await waitFor(() => expect(registeredOscHandlers.get(52)).toBeDefined());
+        expect(registeredOscHandlers.get(52)!()).toBe(true);
+    });
+
+    it('never opens a socket for a session id that is not id-shaped', async () => {
+        renderWithProviders(<TerminalXterm sessionId="../auth/token?x=" sessionLive={true} />);
+        await waitFor(() => expect(lastKeyEventHandler).not.toBeNull());
+        await new Promise((r) => setTimeout(r, 20));
+        expect(lastWs).toBeNull();
+        expect(screen.getByText(/connecting/i)).toBeInTheDocument();
+    });
+
+    it('unmounting with a font refit still pending cancels it and stops observing', async () => {
+        const { unmount } = renderWithProviders(<TerminalXterm sessionId="sess-ro-pending" sessionLive={true} />);
+        await waitFor(() => expect(roCb).not.toBeNull());
+        act(() => roCb!());
+        unmount();
+        expect(roDisconnected).toBe(true);
     });
 });

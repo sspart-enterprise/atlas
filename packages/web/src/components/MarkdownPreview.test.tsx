@@ -268,5 +268,22 @@ describe('MarkdownPreview', () => {
         expect(quote.querySelector('img')).toHaveAttribute('src', '/api/jira-attachments/7');
         expect(screen.getByText('after').closest('blockquote')).toBeNull();
     });
+
+    it('renders ##### as a heading and --- as a rule', () => {
+        const { container } = renderWithProviders(
+            <MarkdownPreview source={'##### Five\n\nabove\n\n---\n\nbelow'} />
+        );
+        expect(screen.getByRole('heading', { level: 6, name: 'Five' })).toBeInTheDocument();
+        expect(container.querySelector('hr')).not.toBeNull();
+    });
+
+    it('an unclosed Jira {code} block in a quote still renders as one code block', () => {
+        const { container } = renderWithProviders(
+            <MarkdownPreview source={['> {noformat}', '> raw *text*', '> still code'].join('\n')} />
+        );
+        const pre = container.querySelector('blockquote pre');
+        expect(pre?.textContent).toContain('raw *text*');
+        expect(pre?.textContent).toContain('still code');
+    });
 });
 

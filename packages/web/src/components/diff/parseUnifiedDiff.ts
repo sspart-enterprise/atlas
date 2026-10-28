@@ -99,6 +99,8 @@ function unquotePath(raw: string): string {
         if (next === undefined) break;
         if (next >= '0' && next <= '7') {
             const oct = next + (body[i + 1] ?? '') + (body[i + 2] ?? '');
+            // `next` is itself an octal digit, so the regex always matches.
+            /* v8 ignore next */
             const m = /^[0-7]{1,3}/.exec(oct)?.[0] ?? next;
             i += m.length - 1;
             bytes.push(parseInt(m, 8));
@@ -185,6 +187,7 @@ export function parseUnifiedDiff(
             if (current) current.truncated = true;
             break;
         }
+        /* v8 ignore next -- i < lines.length, the ?? only satisfies noUncheckedIndexedAccess */
         const raw = lines[i] ?? '';
         const h = header(raw);
 
@@ -219,6 +222,7 @@ export function parseUnifiedDiff(
                 oldCount,
                 newStart,
                 newCount,
+                /* v8 ignore next -- the trailing (.*) group always participates */
                 heading: hunkMatch[5] ?? '',
                 lines: [],
             };
@@ -242,6 +246,8 @@ export function parseUnifiedDiff(
                 continue;
             }
             // A new file header ends the hunk even without a blank separator.
+            // Unreachable: the loop's first check already handles `diff --git`.
+            /* v8 ignore next 5 */
             if (h.startsWith('diff --git ')) {
                 i--;
                 hunk = null;

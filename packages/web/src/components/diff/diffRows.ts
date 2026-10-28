@@ -95,8 +95,11 @@ function isBlock(x: ChangeBlock | DiffLine): x is ChangeBlock {
 
 function separator(file: ParsedFile, index: number): HunkSeparatorRow {
     const hunk = file.hunks[index]!;
+    // Both callers only ask for a separator before hunk 1+, so `prev` always exists.
+    /* v8 ignore start */
     const prev = index > 0 ? file.hunks[index - 1] : null;
     const skipped = prev ? hunk.oldStart - (prev.oldStart + prev.oldCount) : 0;
+    /* v8 ignore stop */
     return {
         kind: 'hunk',
         hunkIndex: index,

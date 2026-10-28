@@ -496,6 +496,8 @@ export function TerminalLayout() {
                 open={newDialogPaneIdx !== null}
                 onClose={() => setNewDialogPaneIdx(null)}
                 onCreated={(created) => {
+                    // The dialog is only open (and can only create) while a pane index is set.
+                    /* v8 ignore else */
                     if (newDialogPaneIdx !== null) setPane(newDialogPaneIdx, created.id);
                     setNewDialogPaneIdx(null);
                     toast.show({ message: `Session "${created.title}" attached to pane` });

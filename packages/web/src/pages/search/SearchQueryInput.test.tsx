@@ -917,4 +917,59 @@ describe('SearchQueryInput', () => {
         const body = document.body.textContent ?? '';
         expect(body).toMatch(/expected value after|invalid/);
     });
+
+    describe('autocomplete after a closed value (no partial word to replace)', () => {
+        // `"x" ` ends in a quote + space: no `field =` in progress and no
+        // trailing word, so a picked field is appended after a space.
+        function renderClosed(setQuery = vi.fn()) {
+            renderWithProviders(
+                <SearchQueryInput
+                    query={'"x" '}
+                    setQuery={setQuery}
+                    projects={[]}
+                    agents={[]}
+                    ownerName="Bob"
+                    onSubmit={vi.fn()}
+                    resultCount={0}
+                    resultTypeCount={0}
+                />
+            );
+            const input = screen.getAllByRole('textbox')[0]!;
+            fireEvent.focus(input);
+            return { setQuery, input };
+        }
+
+        it('Tab appends the first field and an operator', () => {
+            const { setQuery, input } = renderClosed();
+            fireEvent.keyDown(input, { key: 'Tab' });
+            expect(setQuery).toHaveBeenCalledWith('"x" type = ');
+        });
+
+        it('clicking a field suggestion appends it and an operator', () => {
+            const { setQuery } = renderClosed();
+            fireEvent.click(screen.getByText('status').closest('[role="button"]')!);
+            expect(setQuery).toHaveBeenCalledWith('"x" status = ');
+        });
+    });
+
+    it('keys other than Enter on an example query do nothing', () => {
+        const setQuery = vi.fn();
+        renderWithProviders(
+            <SearchQueryInput
+                query=""
+                setQuery={setQuery}
+                projects={[]}
+                agents={[]}
+                ownerName="Bob"
+                onSubmit={vi.fn()}
+                resultCount={0}
+                resultTypeCount={0}
+            />
+        );
+        const example = screen
+            .getAllByRole('button')
+            .find((b) => b.textContent?.includes(' AND ') || b.textContent?.includes(' = '))!;
+        fireEvent.keyDown(example, { key: ' ' });
+        expect(setQuery).not.toHaveBeenCalled();
+    });
 });
