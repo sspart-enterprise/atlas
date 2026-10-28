@@ -144,3 +144,45 @@ describe('repoFolderName (F-009)', () => {
         ).toBe('atlas-sdlc-sandbox-atlas-sdlc-sandboxen');
     });
 });
+
+
+describe('projectReposService — lookups and refusals', () => {
+    it('get finds a repo by id alone, and answers undefined for an unknown one', async () => {
+        await insertProject('p1', 'ATL');
+        expect((await projectReposService.get('p1'))?.project_id).toBe('p1');
+        expect(await projectReposService.get('nope')).toBeUndefined();
+    });
+
+    it('update writes the given fields and returns the repo', async () => {
+        await insertProject('p1', 'ATL');
+        expect((await projectReposService.update('p1', 'p1', { default_branch: 'dev' })).default_branch).toBe('dev');
+    });
+
+    it('slug falls back to main when nothing slug-worthy is left', () => {
+        expect(projectReposService.slug('!!!')).toBe('main');
+        expect(projectReposService.slug('My Repo')).toBe('my-repo');
+    });
+
+    it('update 404s a repo that is not on the project, with or without changes', async () => {
+        await insertProject('p1', 'ATL');
+        await expect(projectReposService.update('p1', 'nope', { default_branch: 'dev' })).rejects.toMatchObject({ status: 404 });
+        await expect(projectReposService.update('p1', 'nope', {})).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('remove 404s a repo that is not on the project', async () => {
+        await insertProject('p1', 'ATL');
+        await expect(projectReposService.remove('p1', 'nope')).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('remove refuses while a workflow run is working a Task on that repo', async () => {
+        await insertProject('p1', 'ATL');
+        await insertItem({ id: 'i1', project_id: 'p1', type: 'task', repo_ids: ['p1'] });
+        await testDb.insertInto('workflows').values({ id: 'wf', project_id: 'p1', name: 'W', graph: '{"nodes":[],"edges":[]}' } as never).execute();
+        await testDb
+            .insertInto('workflow_runs')
+            .values({ id: 'r1', workflow_id: 'wf', project_id: 'p1', item_id: 'i1', status: 'running', graph_snapshot: '{"nodes":[],"edges":[]}' } as never)
+            .execute();
+        await expect(projectReposService.remove('p1', 'p1')).rejects.toMatchObject({ status: 409 });
+        expect((await projectReposService.list('p1')).map((r) => r.id)).toEqual(['p1']);
+    });
+});

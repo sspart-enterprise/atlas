@@ -104,8 +104,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         return reply.send({
             available: false,
             reason: result.reason,
-            /* v8 ignore next */
-            conflict: result.conflict ?? null,
+            conflict: result.conflict,
         });
     });
 
@@ -570,7 +569,8 @@ export async function projectsRoutes(app: FastifyInstance) {
                     error: err instanceof Error ? err.message : 'Could not save project secrets',
                 });
         }
-        const after = next.map((r) => ('keep' in r ? { key: r.key, value: oldValue.get(r.keep) ?? '' } : r));
+        // dbUpsert refused any keep of an unknown key above, so each one has a stored value.
+        const after = next.map((r) => ('keep' in r ? { key: r.key, value: oldValue.get(r.keep)! } : r));
         await auditFrom(req, 'secret.update', { type: 'project', id: project.id }, { scope: 'project', ...keyDiff(before, after) });
         // Metadata-only post-write response — see the GET route above.
         return reply.send({ vars: await projectEnvFileService.dbListMetadata(project.id) });

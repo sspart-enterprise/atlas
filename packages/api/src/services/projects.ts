@@ -45,17 +45,17 @@ export type PrefixCollisionReason = 'in_use';
 
 export class PrefixCollisionError extends Error {
     reason: PrefixCollisionReason;
-    conflict: string | null;
-    constructor(reason: PrefixCollisionReason, conflict?: string) {
-        super(`Issue key prefix already used by "${conflict ?? ''}"`);
+    conflict: string;
+    constructor(reason: PrefixCollisionReason, conflict: string) {
+        super(`Issue key prefix already used by "${conflict}"`);
         this.reason = reason;
-        this.conflict = conflict ?? null;
+        this.conflict = conflict;
     }
 }
 
 async function checkPrefixAvailable(
     prefix: string,
-): Promise<{ available: true } | { available: false; reason: PrefixCollisionReason; conflict?: string }> {
+): Promise<{ available: true } | { available: false; reason: PrefixCollisionReason; conflict: string }> {
     const live = await db
         .selectFrom('projects')
         .select('name')
@@ -77,8 +77,8 @@ function projectFromRow(r: Record<string, unknown>): IProject {
         jira_status_map: (r['jira_status_map'] as IProject['jira_status_map']) ?? null,
         created_at: r['created_at'] as string,
         updated_at: r['updated_at'] as string,
-        last_activity_at:
-            ((r['last_activity_at'] as string | null) ?? (r['updated_at'] as string)) || (r['updated_at'] as string),
+        // Every reader selects LAST_ACTIVITY_SQL, a GREATEST over non-null timestamps.
+        last_activity_at: r['last_activity_at'] as string,
     };
 }
 
@@ -147,7 +147,7 @@ export const projectsService = {
         ]);
 
         const rows = rowsRes.map((r) => projectFromRow(r as never));
-        const total = Number(totalRes?.total ?? 0);
+        const total = Number(totalRes!.total);
         return { rows, total, page, limit };
     },
 
@@ -298,7 +298,7 @@ export const projectsService = {
             .selectFrom('projects')
             .select(({ fn }) => fn.countAll<string>().as('n'))
             .executeTakeFirst();
-        return Number(r?.n ?? 0);
+        return Number(r!.n);
     },
 
     async createFromClone(data: {

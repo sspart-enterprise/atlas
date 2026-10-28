@@ -43,7 +43,7 @@ vi.mock('./events-log.js', () => ({
 }));
 
 // Imported after the mocks so the module picks up our wired execFile.
-const { runProjectSetup, sweepOrphanSetupTmpfiles } = await import('./project-setup-runner.js');
+const { runProjectSetup, setupScriptFor, sweepOrphanSetupTmpfiles } = await import('./project-setup-runner.js');
 
 const isWindows = process.platform === 'win32';
 const SCRIPT_KEY = isWindows ? 'setup_ps1_body' : 'setup_sh_body';
@@ -433,4 +433,27 @@ describe('runProjectSetup', () => {
         }
     });
 
+});
+
+
+describe('setupScriptFor', () => {
+    beforeEach(async () => {
+        await truncateAll();
+    });
+
+    it('fails a repo that is not there', async () => {
+        const projectId = await insertProject('');
+        expect(await setupScriptFor(projectId, 'no-such-repo', false)).toEqual({ ok: false, kind: 'spawn_failed', output: 'repo not found' });
+    });
+
+    it("picks the blob for the runner's OS, not this machine's", async () => {
+        const projectId = await insertProject(null);
+        await testDb
+            .updateTable('project_repos')
+            .set({ setup_sh_body: 'echo sh', setup_ps1_body: 'Write-Output ps1' } as never)
+            .where('id', '=', projectId)
+            .execute();
+        expect(await setupScriptFor(projectId, projectId, true)).toMatchObject({ ok: true, script: 'Write-Output ps1' });
+        expect(await setupScriptFor(projectId, projectId, false)).toMatchObject({ ok: true, script: 'echo sh' });
+    });
 });

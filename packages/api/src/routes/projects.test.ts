@@ -94,6 +94,7 @@ vi.mock('../services/credentials.js', () => ({
 import { TEST_USER_ID, buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertProjectRepo } from '../../tests/_items.js';
+import { ApiError } from '../utils/errors.js';
 
 // W6 chunk 17 — Helper for tests that need a credential row to satisfy
 // the projects.credential_id FK. Inserts a row directly; `credentialsService`
@@ -1177,6 +1178,24 @@ describe('project repos (ADR 0018)', () => {
             expect(JSON.parse(res.body).error_kind).toBe('not_git');
         });
 
+        it('returns 400 with missing_folder when the folder does not exist', async () => {
+            const { folderExists } = await import('../services/git-verify.js');
+            (folderExists as ReturnType<typeof vi.fn>).mockReturnValueOnce(false);
+            const res = await connectRepo('web', '/no/such/folder');
+            expect(res.statusCode).toBe(400);
+            expect(JSON.parse(res.body)).toMatchObject({ error_kind: 'missing_folder', checks: { folder_exists: false, has_git: false } });
+        });
+
+        it('reports a null head on origin_mismatch when the folder has no readable HEAD', async () => {
+            const { normalizeRepoUrl, readHead } = await import('../services/git-verify.js');
+            (normalizeRepoUrl as ReturnType<typeof vi.fn>)
+                .mockReturnValueOnce('https://github.com/org/repo')
+                .mockReturnValueOnce('https://github.com/org/different');
+            (readHead as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
+            const res = await connectRepo('web', '/some/repo');
+            expect(JSON.parse(res.body)).toMatchObject({ error_kind: 'origin_mismatch', head_branch: null, head_sha: null });
+        });
+
         it('returns 400 with origin_mismatch when the folder origin differs', async () => {
             const { normalizeRepoUrl } = await import('../services/git-verify.js');
             (normalizeRepoUrl as ReturnType<typeof vi.fn>)
@@ -1399,5 +1418,63 @@ describe('project secrets and deletion are audited (spec §3.4)', () => {
         expect(rows[0]).toMatchObject({ target_type: 'project', target_id: 'p-aud', detail: { scope: 'project', added: ['DB_URL'], changed: [], removed: [] } });
         expect(rows[1]).toMatchObject({ target_type: 'project', target_id: 'p-aud', user_id: TEST_USER_ID.admin });
         expect(JSON.stringify(rows)).not.toContain('postgres://secret');
+    });
+});
+
+
+describe('GET /api/projects/:id/health', () => {
+    it('404s an unknown project and answers 30-day delivery numbers for a real one', async () => {
+        expect((await app.inject({ method: 'GET', url: '/api/projects/no-such/health' })).statusCode).toBe(404);
+        await insertProject('p1', 'ATL');
+        const res = await app.inject({ method: 'GET', url: '/api/projects/p1/health' });
+        expect(res.statusCode).toBe(200);
+        expect(typeof res.json()).toBe('object');
+    });
+});
+
+describe('POST /api/projects/:id/repos/:repoId/reveal — unknown repo', () => {
+    it('404s a repo that is not on the project', async () => {
+        await insertProject('p1', 'ATL');
+        const res = await app.inject({ method: 'POST', url: '/api/projects/p1/repos/no-such-repo/reveal' });
+        expect(res.statusCode).toBe(404);
+        expect(res.json()).toEqual({ error: 'Repo not found', kind: 'not_found' });
+    });
+});
+
+describe('POST /api/projects/:id/generate-ai-scaffold — named repo and refusals', () => {
+    beforeEach(async () => {
+        await insertTestCredential();
+        await insertProject('p-s', 'SCN', { git_path: '/path/to/repo', git_url: 'https://github.com/org/repo.git', credential_id: 'cred-1' });
+    });
+
+    it('409s when the named repo is not on the project', async () => {
+        const res = await app.inject({ method: 'POST', url: '/api/projects/p-s/generate-ai-scaffold', payload: { repo_id: 'nope' } });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('Project has no repo');
+    });
+
+    it('runs on the named repo', async () => {
+        const res = await app.inject({ method: 'POST', url: '/api/projects/p-s/generate-ai-scaffold', payload: { repo_id: 'p-s' } });
+        expect(res.statusCode).toBe(202);
+    });
+
+    it('passes an ApiError (the read-only licence guard) through instead of calling it a spawn failure', async () => {
+        const { startWorkflowRun } = await import('../services/workflow-engine.js');
+        (startWorkflowRun as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError('forbidden', 'Read-only licence', 403));
+        const res = await app.inject({ method: 'POST', url: '/api/projects/p-s/generate-ai-scaffold' });
+        expect(res.statusCode).toBe(403);
+    });
+});
+
+describe('GET /api/projects/:id/env/:key/value — refusals', () => {
+    it('404s an unknown project, 400s a malformed key, 404s a key that is not stored', async () => {
+        expect((await app.inject({ method: 'GET', url: '/api/projects/no-such/env/A/value' })).statusCode).toBe(404);
+        await insertProject('p1', 'ATL');
+        const bad = await app.inject({ method: 'GET', url: '/api/projects/p1/env/lower_case/value' });
+        expect(bad.statusCode).toBe(400);
+        expect(bad.json().kind).toBe('validation_error');
+        const missing = await app.inject({ method: 'GET', url: '/api/projects/p1/env/NOPE/value' });
+        expect(missing.statusCode).toBe(404);
+        expect(missing.json()).toEqual({ error: 'Secret not found' });
     });
 });
