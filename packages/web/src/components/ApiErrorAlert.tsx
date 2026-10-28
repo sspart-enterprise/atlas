@@ -40,7 +40,7 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
         case 'credentials_missing':
             return {
                 title: 'Credentials not configured',
-                detail: "This integration doesn't have credentials yet. Open Settings → Credentials to add them.",
+                detail: "This integration doesn't have credentials yet. Open Admin → Service credentials to add them.",
                 cta: (
                     <Button
                         component={RouterLink}
@@ -56,7 +56,7 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
         case 'credentials_invalid':
             return {
                 title: "Credentials aren't working",
-                detail: 'The token Atlas has on file was rejected by the upstream service. Re-enter it in Settings → Credentials.',
+                detail: 'The token Atlas has on file was rejected by the upstream service. Re-enter it in Admin → Service credentials.',
                 cta: (
                     <Button
                         component={RouterLink}

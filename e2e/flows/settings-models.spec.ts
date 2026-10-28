@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
 import { API, apiGet } from '../helpers/api.js';
 
-// Settings → Model Registry: add, duplicate refused, note edited twice,
+// Admin → Model registry: add, duplicate refused, note edited twice,
 // rename locked, delete.
 
 const NAME = `e2e-model-${Date.now()}:latest`;
@@ -16,7 +16,7 @@ test.afterAll(async ({ request }) => {
 });
 
 test('model registry: add, duplicate, edit twice, delete', async ({ page, request }) => {
-    await goto(page, '/settings?tab=models', { allow: [/409 \(Conflict\)/] });
+    await goto(page, '/admin/models', { allow: [/409 \(Conflict\)/] });
     // Ollama is the last CLI card, so its Add model is the last one.
     const addOllama = () => page.getByRole('button', { name: 'Add model' }).last();
 
@@ -51,7 +51,7 @@ test('a model an agent still uses cannot be removed', async ({ page, request }) 
     const used = new Set(agents.map((a) => a.model).filter(Boolean));
     const target = (await apiGet<Model[]>(request, '/api/cli-models')).find((m) => used.has(m.model_name));
     test.skip(!target, 'no seeded agent uses a registry model');
-    await goto(page, '/settings?tab=models', { allow: [/409 \(Conflict\)/] });
+    await goto(page, '/admin/models', { allow: [/409 \(Conflict\)/] });
     await page.locator(`button[aria-label="Remove ${target!.model_name}"]`).first().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Delete model' }).click();
     await expect(page.getByText("Couldn't remove the model")).toBeVisible();

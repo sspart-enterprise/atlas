@@ -58,7 +58,7 @@ Spend is still tracked: `ingestTranscript` resolves the CLI's on-disk JSONL from
 - **The review endpoints 409.** `preflight-stop`, `diff`, and `diff/file` return `409 {details: {code: 'standalone_session'}}` — there is no worktree to review and no button that would act on the result.
 - **Resume skips staging.** Nothing was staged at create time; re-staging on resume would write `.atlas/` into the Owner's repo behind their back. Auth on resume comes from `session.credential_id`.
 - Multiple standalone sessions on the same folder are allowed. The unique partial index `cli_sessions_one_active_per_project_branch` is scoped `WHERE ... AND worktree_branch IS NOT NULL`, so null-branch rows never collide.
-- Commit authorship needs the credential to carry a name + email (Settings → Credentials → the PAT's "Commit identity" block). Without both, `git commit` inside the session falls back to the host machine's `~/.gitconfig`.
+- Commit authorship needs the credential to carry a name + email (Admin → Service credentials → the PAT's "Commit identity" block). Without both, `git commit` inside the session falls back to the host machine's `~/.gitconfig`.
 
 ## Connectivity
 - **Pages**: [Terminal](23-terminal.md) — the project-scoped sibling; `/terminal/:id` (`TerminalSession.tsx`) and [Terminal History](25-terminal-history.md) are shared by both kinds; [Credentials](20-credentials.md) — where the commit identity is set.

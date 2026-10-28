@@ -237,7 +237,7 @@ describe('notificationLinkUrl', () => {
         ['sub-task', { issue_type: 'sub_task', issue_id: 'S-2' }, '/sub-tasks/S-2'],
         ['item id without a type is not an item link', { issue_id: 'T-1' }, null],
         ['reminder', { event_type: 'reminder' }, '/reminders'],
-        ['jira', { event_type: 'jira_sync' }, '/settings?tab=jira'],
+        ['jira', { event_type: 'jira_sync' }, '/admin/jira'],
         [
             'project (reclone)',
             { event_type: 'reclone_failed', project_id: 'p1' },

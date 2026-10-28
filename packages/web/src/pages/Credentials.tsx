@@ -25,9 +25,12 @@ const CredentialModal = lazyNamed(
 );
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
+import { NotFound } from './NotFound.js';
 
 export function Credentials() {
-    useSetPageTitle('Git credentials');
+    useSetPageTitle('Service credentials');
+    const user = useCurrentUser();
     const qc = useQueryClient();
     const toast = useToast();
     const { data: rows = [], isPending } = useCredentials();
@@ -60,6 +63,8 @@ export function Credentials() {
         },
     });
 
+    // Spec §9: Admin → Service credentials; members never see it.
+    if (user && user.org_role !== 'admin') return <NotFound />;
     if (isPending) {
         return (
             <Box
@@ -90,10 +95,9 @@ export function Credentials() {
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
             <PageHeader
-                icon="key"
-                title="Git credentials"
+                icon="password"
+                title="Service credentials"
                 hideActionsOnMobile
-                breadcrumbs={[{ label: 'Settings', to: '/settings' }, { label: 'Credentials' }]}
                 subtitle={
                     rows.length > 0 ? (
                         <>

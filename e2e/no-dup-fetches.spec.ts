@@ -75,7 +75,7 @@ const STATIC_ROUTES = [
     '/agents/marketplace/workflows/delivery',
     '/guardrails',
     '/settings',
-    '/settings/credentials',
+    '/admin/credentials',
     '/analytics',
     '/notifications',
     '/reminders',

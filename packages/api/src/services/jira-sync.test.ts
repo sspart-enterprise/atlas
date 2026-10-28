@@ -811,7 +811,7 @@ describe('jira bridge failures', () => {
         expect(cfg.last_sync_at).not.toBeNull();
     });
 
-    it('a new sync failure opens Settings → Jira and goes outward as jira.sync_failed, once', async () => {
+    it('a new sync failure opens Admin → Jira and goes outward as jira.sync_failed, once', async () => {
         await configure();
         sendExternal.mockClear();
         failStatus = 401;
@@ -822,7 +822,7 @@ describe('jira bridge failures', () => {
             .where('event_type', '=', 'jira_sync')
             .execute();
         expect(rows).toHaveLength(1);
-        expect(rows[0]?.link_url).toBe('/settings?tab=jira');
+        expect(rows[0]?.link_url).toBe('/admin/jira');
         expect(sendExternal).toHaveBeenCalledWith(Number(rows[0]?.id), rows[0]?.message, 'jira.sync_failed');
         // The same failure again is not news.
         await expect(jiraSync.syncNow()).rejects.toBeTruthy();

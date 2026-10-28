@@ -108,7 +108,7 @@ describe('ConnectErrorDetails', () => {
         expect(screen.getByText('Credential cannot reach remote')).toBeInTheDocument();
         expect(screen.getByText(/was rejected when we tried to ls-remote/)).toBeInTheDocument();
         expect(screen.getByText('ls-remote failed')).toBeInTheDocument();
-        expect(screen.getByText('Update the PAT scope in Settings → Credentials')).toBeInTheDocument();
+        expect(screen.getByText('Update the PAT scope in Admin → Service credentials')).toBeInTheDocument();
         // No folder origin, no HEAD: dashes, and no origin detail line.
         expect(screen.getAllByText('—')).toHaveLength(2);
         expect(screen.queryByText(/local remote points at/)).toBeNull();

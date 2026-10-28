@@ -12,7 +12,12 @@ import { App, queryClient } from './App.js';
 
 const { stub } = vi.hoisted(() => ({
     // A component may return a string: no JSX needed before imports resolve.
-    stub: (name: string) => ({ [name]: (props: { scope?: string }) => `page:${name}${props.scope ? `:${props.scope}` : ''}` }),
+    stub: (name: string) => ({
+        [name]: (props: { scope?: string; section?: string }) => {
+            const variant = props.scope ?? props.section;
+            return `page:${name}${variant ? `:${variant}` : ''}`;
+        },
+    }),
 }));
 
 vi.mock('./pages/Dashboard.js', () => stub('Dashboard'));
@@ -23,6 +28,7 @@ vi.mock('./pages/AdminLicense.js', () => stub('AdminLicense'));
 vi.mock('./pages/AdminSso.js', () => stub('AdminSso'));
 vi.mock('./pages/AdminUsers.js', () => stub('AdminUsers'));
 vi.mock('./pages/AdminAudit.js', () => stub('AdminAudit'));
+vi.mock('./pages/AdminSettings.js', () => stub('AdminSettings'));
 vi.mock('./pages/Runners.js', () => stub('Runners'));
 vi.mock('./pages/RunnerConnect.js', () => stub('RunnerConnect'));
 vi.mock('./pages/Projects.js', () => stub('Projects'));
@@ -115,13 +121,18 @@ describe('App routes', () => {
         ['/reminders', 'Reminders'],
         ['/guardrails', 'Guardrails'],
         ['/settings', 'Settings'],
+        // Spec §9: Credentials became Admin → Service credentials; the old path redirects.
         ['/settings/credentials', 'Credentials'],
+        ['/admin/credentials', 'Credentials'],
+        ['/admin/secrets', 'AdminSettings:secrets'],
+        ['/admin/models', 'AdminSettings:models'],
+        ['/admin/jira', 'AdminSettings:jira'],
         ['/admin/license', 'AdminLicense'],
         ['/admin/sso', 'AdminSso'],
         ['/admin/users', 'AdminUsers'],
         ['/runners', 'Runners'],
         ['/runners/connect', 'RunnerConnect'],
-        ['/admin/runners', 'Runners'],
+        ['/admin/runners', 'Runners:all'],
         ['/admin/audit', 'AdminAudit'],
         ['/analytics', 'Analytics'],
         ['/analytics/project/p1', 'AnalyticsProject'],
@@ -130,8 +141,8 @@ describe('App routes', () => {
         ];
         for (const [path, page] of routes) {
             go(path);
-            const expected = path === '/admin/runners' ? `page:${page}:all` : `page:${page}`;
-            expect(await screen.findByText(expected), path).toBeInTheDocument();
+            expect(await screen.findByText(`page:${page}`), path).toBeInTheDocument();
+            if (path === '/settings/credentials') expect(window.location.pathname).toBe('/admin/credentials');
         }
     });
 

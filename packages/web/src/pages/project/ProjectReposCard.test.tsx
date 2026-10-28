@@ -514,7 +514,7 @@ describe('ProjectReposCard', () => {
         await waitFor(() => expect(within(dialog).queryByLabelText(/default branch/i)).toBeNull());
     });
 
-    it('leaves the dialog for Settings → Credentials when asked to manage them', async () => {
+    it('leaves the dialog for Admin → Service credentials when asked to manage them', async () => {
         // The Owner hits this when the repo needs a credential they have not
         // created yet; leaving the dialog open behind the navigation would
         // strand a modal over the settings page.
@@ -591,7 +591,7 @@ describe('ProjectReposCard', () => {
         expect(await within(dialog).findByText('Could not save')).toBeInTheDocument();
     });
 
-    it('the edit dialog leaves for Settings → Credentials when asked to manage them', async () => {
+    it('the edit dialog leaves for Admin → Service credentials when asked to manage them', async () => {
         mockRepos([API, WEB]);
         renderCard();
 

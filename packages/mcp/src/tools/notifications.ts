@@ -25,7 +25,7 @@ export const NOTIFICATION_TOOLS: ToolRegistration[] = [
             'During quiet hours it is held and sent when the window ends ' +
             '(`held: true`); it is listed in the Notification Log, not the in-app feed. ' +
             "When `event_key` is set (e.g. 'agent.daily-digest'), the per-event " +
-            'toggle in Settings → Notifications applies, also to a held message. ' +
+            'toggle in Preferences → Notifications applies, also to a held message. ' +
             'Returns `sent`, `held`, `external_status` and `notification_id`.',
         group_name: 'NOTIFICATIONS',
         sort_order: 70,

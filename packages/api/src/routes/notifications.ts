@@ -79,7 +79,7 @@ export async function notificationsRoutes(app: FastifyInstance) {
         const mine = await userRecipients(requireUser(req).id);
         if (mine.length === 0) {
             return reply.status(409).send({
-                error: 'No external channel is connected. Set one up in Settings → Notifications.',
+                error: 'No external channel is connected. Set one up in Preferences → Notifications.',
                 kind: 'credentials_missing',
             });
         }

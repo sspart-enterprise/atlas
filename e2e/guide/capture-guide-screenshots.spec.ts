@@ -160,7 +160,7 @@ test.describe('@guide capture the user-guide screenshots', () => {
     });
 
     test('credentials', async ({ page }) => {
-        await capture(page, '/settings/credentials', 'doc-04-credentials', text('Acme GitHub (bot)'));
+        await capture(page, '/admin/credentials', 'doc-04-credentials', text('Acme GitHub (bot)'));
         await page.getByRole('button', { name: /add credential/i }).first().click();
         await expect(page.getByRole('dialog')).toBeVisible();
         await settle(page);
@@ -182,10 +182,10 @@ test.describe('@guide capture the user-guide screenshots', () => {
 
     test('settings', async ({ page }) => {
         await capture(page, '/settings?tab=profile', 'doc-50-settings-profile', text('Alex Rivera'));
-        await capture(page, '/settings?tab=secrets', 'doc-11-settings-secrets', text('2 secrets'));
-        await capture(page, '/settings?tab=models', 'doc-52-settings-models');
+        await capture(page, '/admin/secrets', 'doc-11-settings-secrets', text('2 secrets'));
+        await capture(page, '/admin/models', 'doc-52-settings-models');
         await capture(page, '/settings?tab=notifications', 'doc-53-settings-notifications');
-        await capture(page, '/settings?tab=jira', 'doc-39-settings-jira');
+        await capture(page, '/admin/jira', 'doc-39-settings-jira');
         await capture(page, '/settings?tab=help', 'doc-54-settings-help');
     });
 

@@ -2,10 +2,9 @@ import { test, expect } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
 
 const TABS = [
-    { label: 'Profile',        key: 'profile'       },
-    { label: 'Shared Secrets', key: 'secrets'       },
-    { label: 'Model Registry', key: 'models'        },
-    { label: 'Notifications',  key: 'notifications' },
+    { label: 'Profile',       key: 'profile'       },
+    { label: 'Notifications', key: 'notifications' },
+    { label: 'Help & About',  key: 'help'          },
 ] as const;
 
 test.describe('/settings tabs', () => {
@@ -29,6 +28,14 @@ test.describe('/settings tabs', () => {
             page.getByRole('tab').filter({ hasText: 'Profile' }).first(),
         ).toHaveAttribute('aria-selected', 'true');
         await expect(page.getByRole('tab').filter({ hasText: 'Environment' })).toHaveCount(0);
+    });
+
+    test('the org-level tabs are gone from Preferences (they live under Admin)', async ({ page }) => {
+        await goto(page, '/settings');
+        await expect(page.getByRole('tab')).toHaveCount(TABS.length);
+        for (const label of ['Shared Secrets', 'Model Registry', 'Jira']) {
+            await expect(page.getByRole('tab').filter({ hasText: label })).toHaveCount(0);
+        }
     });
 
     test('default route selects Profile tab', async ({ page }) => {

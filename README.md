@@ -155,7 +155,7 @@ Setup:
    ```
 3. If your Ollama server isn't on the default `http://localhost:11434`, set
    `ATLAS_OLLAMA_BASE_URL` in `.env` (or edit it under **Settings → Env**).
-4. In Atlas, go to **Settings → Model Registry → Ollama** and make sure the
+4. In Atlas, go to **Admin → Model registry → Ollama** and make sure the
    models you actually pulled are listed. Three are seeded as a starting point;
    add or remove rows so the list matches `ollama list`.
 5. Pick **Ollama** as the CLI when creating an agent, or in the Terminal's

@@ -11,9 +11,9 @@ test('tabs: reachable by Tab, switch with the arrow keys and Enter', async ({ pa
     await profile.focus();
     await expect(profile).toBeFocused();
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByRole('tab', { name: 'Shared Secrets' })).toBeFocused();
+    await expect(page.getByRole('tab', { name: 'Notifications' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/tab=secrets/);
+    await expect(page).toHaveURL(/tab=notifications/);
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/tab=help/);
@@ -31,7 +31,7 @@ test('display name saves with Enter alone', async ({ page, request }) => {
 });
 
 test('Add credential dialog: open with Enter, move with Tab, close with Escape', async ({ page }) => {
-    await goto(page, '/settings/credentials');
+    await goto(page, '/admin/credentials');
     await page.getByRole('button', { name: /Add credential/ }).first().focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog');

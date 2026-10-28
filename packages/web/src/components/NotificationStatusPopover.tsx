@@ -94,7 +94,7 @@ export function NotificationStatusPopover({ anchorEl, open, onClose }: INotifica
                     size="small"
                     sx={{ textTransform: 'none' }}
                 >
-                    Settings
+                    Preferences
                 </Button>
             </Box>
         </Popover>

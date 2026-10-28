@@ -3,6 +3,7 @@ import { screen, waitFor, fireEvent } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeOrgSettings, makePreferences } from '../test-utils/factories.js';
 import { Settings } from './Settings.js';
@@ -31,13 +32,34 @@ describe('Settings page', () => {
         expect(container.firstChild).toBeInTheDocument();
     });
 
-    it('renders the Settings heading', async () => {
+    it('is "Preferences" with only the personal tabs (spec §9)', async () => {
         server.use(...baseHandlers());
         renderWithProviders(<Settings />, { initialEntries: ['/settings'] });
-        await waitFor(() => {
-            expect(screen.getByText('Settings')).toBeInTheDocument();
-        });
+        expect(await screen.findByRole('heading', { name: 'Preferences' })).toBeInTheDocument();
+        expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+            'Profile',
+            'Notifications',
+            'Help & About',
+        ]);
     });
+
+    it.each(['secrets', 'models', 'jira'])(
+        'sends the old ?tab=%s to its Admin page',
+        async (tab) => {
+            server.use(...baseHandlers());
+            function Where() {
+                return <>at:{useLocation().pathname}</>;
+            }
+            renderWithProviders(
+                <Routes>
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="/admin/:section" element={<Where />} />
+                </Routes>,
+                { initialEntries: [`/settings?tab=${tab}`] }
+            );
+            expect(await screen.findByText(`at:/admin/${tab}`)).toBeInTheDocument();
+        }
+    );
 
     it('renders tab bar with all 6 tabs visible', async () => {
         server.use(...baseHandlers());
@@ -67,32 +89,6 @@ describe('Settings page', () => {
         // Click the second tab to exercise setTab(non-profile)
         if (tabs[1]) fireEvent.click(tabs[1]);
         expect(document.body).toBeTruthy();
-    });
-
-    it('exercises setTab profile branch (params.delete) via URL — no click needed', async () => {
-        server.use(...baseHandlers());
-        // Start on models tab so the tab bar renders; profile tab is already selected by default
-        // when URL has no ?tab — this test just verifies initial rendering with models tab selected
-        renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=models'] });
-        await waitFor(
-            () => {
-                expect(screen.queryAllByRole('tab').length).toBeGreaterThan(0);
-            },
-            { timeout: 8000 }
-        );
-        // Exercises the params.set('tab', next) path by clicking a non-profile tab
-        const tabs = screen.queryAllByRole('tab');
-        // Click the last tab (help, index 5) — exercises setTab with a non-default value
-        const lastTab = tabs[tabs.length - 1];
-        if (lastTab) fireEvent.click(lastTab);
-        expect(document.body).toBeTruthy();
-    });
-
-    it('initialises to secrets tab when ?tab=secrets is in URL (isTabKey valid path)', async () => {
-        server.use(...baseHandlers());
-        renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=secrets'] });
-        const secretsTab = await screen.findByRole('tab', { name: /shared secrets/i });
-        expect(secretsTab).toHaveAttribute('aria-selected', 'true');
     });
 
     it('coerces legacy ?tab=telegram to notifications tab (coerceTab branch)', async () => {

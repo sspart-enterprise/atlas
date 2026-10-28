@@ -18,7 +18,7 @@ test('a 500 on a profile save says so and puts the old value back', async ({ pag
 });
 
 test('the network dropping mid-save on Shared Secrets reports it and keeps the edit', async ({ page }) => {
-    await goto(page, '/settings?tab=secrets', allow);
+    await goto(page, '/admin/secrets', allow);
     await page.getByRole('button', { name: /Add secret/ }).click();
     await page.getByPlaceholder('UPPER_SNAKE_CASE').last().fill('E2E_OFFLINE');
     await page.getByPlaceholder('value').last().fill('v');
@@ -30,7 +30,7 @@ test('the network dropping mid-save on Shared Secrets reports it and keeps the e
 
 test('a failed credential delete leaves the row and says why', async ({ page, request }) => {
     await request.post(`${API}/api/credentials`, { data: { label: 'e2e-fail-delete', kind: 'pat', token: 'ghp_e2eFAKEtoken0000000003' } });
-    await goto(page, '/settings/credentials', allow);
+    await goto(page, '/admin/credentials', allow);
     await page.route('**/api/credentials/*', (r) => (r.request().method() === 'DELETE' ? r.fulfill({ status: 500, json: { error: 'locked' } }) : r.continue()));
     const row = page.getByText('e2e-fail-delete', { exact: true }).locator('xpath=ancestor::*[.//button[@aria-label="Credential actions"]][1]');
     await row.getByRole('button', { name: 'Credential actions' }).click();

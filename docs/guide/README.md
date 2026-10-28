@@ -116,7 +116,7 @@ live now, and the month's **AI spend**.
 
 ## 4. Credentials
 
-`Settings → Profile → Git Credentials → Manage credentials`, or go straight to `/settings/credentials`.
+`Admin → Service credentials` (`/admin/credentials`; org admins).
 Atlas needs a git credential before it can clone anything.
 
 ![Git credentials](images/doc-04-credentials.png)
@@ -207,11 +207,11 @@ no AI in the loop. Exit 0 takes the pass edge; any other exit takes the fail edg
 full output under `.atlas/checks/`. A Script step saved with no command parks the run rather than passing.
 A workflow with no Script step pushes what its agents reported, so add one before you rely on a PR.
 
-![Settings — Shared Secrets](images/doc-11-settings-secrets.png)
+![Admin — Shared secrets](images/doc-11-settings-secrets.png)
 
 Secrets come in two tiers and are merged, with the project tier winning on a key collision:
 
-- **Settings → Shared Secrets** — available to every project.
+- **Admin → Shared secrets** — available to every project.
 - **Project → Manage Secrets** (the project's ⋯ menu) — just this one.
 
 Reference them as `${variable.KEY}`. Atlas substitutes the value before writing the script to disk, so
@@ -497,7 +497,7 @@ yours.
 
 ![Settings — Jira](images/doc-39-settings-jira.png)
 
-`Settings → Jira`. The bridge is plain code on a timer — no AI, no tokens spent.
+`Admin → Jira`. The bridge is plain code on a timer — no AI, no tokens spent.
 
 Configure a site URL, an email and an API token. The token is stored encrypted and never comes back with
 the config; the eye button in the field fetches it on demand, and every reveal is logged. **Extra fields**
@@ -513,7 +513,7 @@ deliberate, so a query you are still tuning cannot start work on its own. Those 
 Queue page under *Needs a workflow*. An issue matching sources in two projects becomes one Task, under the
 source created first.
 
-The **Import** switch on `Settings → Jira` is the master on/off. While it is off nothing is polled and no
+The **Import** switch on `Admin → Jira` is the master on/off. While it is off nothing is polled and no
 progress reaches Jira — and **Sync now is disabled**, because a manual sync writes comments to real issues
 exactly like the poller does. The project's Jira tab warns when Import is off, as above, so a
 configured-looking source is never silently idle.
@@ -606,36 +606,36 @@ is a **Script** step in the workflow, where you type the command and Atlas runs 
 
 ---
 
-## 15. Settings reference
+## 15. Preferences and Admin reference
 
-![Settings — Profile](images/doc-50-settings-profile.png)
+![Preferences — Profile](images/doc-50-settings-profile.png)
 
-- **Profile** — your display name and accent colour, the light/dark **Appearance** toggle, a link to
-  **Git Credentials**, and for org admins the workspace folder and **Reset Workspace**, which wipes
-  projects, Tasks, sub-tasks, agents, runs, notifications, shared secrets and saved credentials. People,
-  their sign-ins and preferences, and the audit log are kept. It does **not** touch anything on disk. Changing the workspace folder does not move existing
-  projects — move or symlink them first.
+**Preferences** (`/settings`, user menu → Preferences) is personal:
 
-![Settings — Environment](images/doc-51-settings-environment.png)
+- **Profile** — your display name and accent colour and the light/dark **Appearance** toggle.
 
-- **Environment** — the few `.env` values the UI may change live: the API log level and the *Report a
-  bug* link. Everything else in `.env` is edited in the file.
-- **Shared Secrets** — global `${variable.KEY}` values (see [§6](#6-setup-scripts-verify-commands-and-secrets)).
-
-![Settings — Model Registry](images/doc-52-settings-models.png)
-
-- **Model Registry** — which models each CLI exposes (Claude, GitHub Copilot, Ollama). An agent can only
-  be saved with a `(cli, model)` pair listed here; **Add model** extends a list.
-
-![Settings — Notifications](images/doc-53-settings-notifications.png)
+![Preferences — Notifications](images/doc-53-settings-notifications.png)
 
 - **Notifications** — the external channel (Telegram or Microsoft Teams) with a test message, browser
   push, per-event toggles, quiet hours, and the terminal-idle threshold.
-- **Jira** — see [§12](#12-jira).
 
-![Settings — Help & About](images/doc-54-settings-help.png)
+![Preferences — Help & About](images/doc-54-settings-help.png)
 
 - **Help & About** — version, stack, credits and the bug-report link.
+
+The org-level settings sit in the sidenav's **Admin** group, which only org admins see:
+
+- **Service credentials** (`/admin/credentials`) — the PATs and GitHub Apps projects clone and push with.
+- **Shared secrets** (`/admin/secrets`) — global `${variable.KEY}` values (see [§6](#6-setup-scripts-verify-commands-and-secrets)).
+
+![Admin — Model registry](images/doc-52-settings-models.png)
+
+- **Model registry** (`/admin/models`) — which models each CLI exposes (Claude, GitHub Copilot, Ollama).
+  An agent can only be saved with a `(cli, model)` pair listed here; **Add model** extends a list.
+- **Jira** (`/admin/jira`) — see [§12](#12-jira).
+
+There is no Environment tab and no Reset Workspace: deployment settings live in the container's
+environment, and a database restore is the reset (`docs/guide/install.md`).
 
 ---
 
@@ -645,8 +645,8 @@ is a **Script** step in the workflow, where you type the command and Atlas runs 
 
 `/agents/mcp-tools` is a read-only directory of every tool the Atlas MCP server exposes to agents —
 13 tools in five groups: Agents, Items, Projects, Reminders and Notifications — what an agent can read
-and change in Atlas while it works. The bootstrap scripts register the same `atlas` server with your own
-Claude Code and Copilot CLIs.
+and change in Atlas while it works. `atlas-runner configure` registers the same `atlas` server (its local
+proxy) with your own Claude Code and Copilot CLIs.
 
 ---
 
@@ -655,7 +655,7 @@ Claude Code and Copilot CLIs.
 ![Keyboard shortcuts](images/doc-56-shortcuts.png)
 
 Press `?` (or `Ctrl/Cmd+K`) anywhere to open the shortcuts dialog. `G` then a key jumps to a page:
-**D**ashboard, **P**rojects, **T**asks, **Q**ueue, **A**gents, **N**otifications, **S**ettings. `Esc`
+**D**ashboard, **P**rojects, **T**asks, **Q**ueue, **A**gents, **N**otifications, **S** for Preferences. `Esc`
 closes any dialog or popover.
 
 ![Page not found](images/doc-57-not-found.png)

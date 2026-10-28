@@ -85,7 +85,7 @@ describe('Notifications page', () => {
         expect(document.body).toBeTruthy();
     });
 
-    it('renders "not connected" text with "Settings → Notifications" link when external not configured', async () => {
+    it('renders "not connected" text with "Preferences → Notifications" link when external not configured', async () => {
         server.use(
             ...defaultHandlers,
             // No external_notification_token — externalConnected=false
@@ -98,7 +98,7 @@ describe('Notifications page', () => {
             },
             { timeout: 3000 }
         );
-        // Click the "Settings → Notifications" link (onClick exercises navigate())
+        // Click the "Preferences → Notifications" link (onClick exercises navigate())
         const settingsLink = screen.queryByText(/settings.*notifications/i);
         if (settingsLink) {
             fireEvent.click(settingsLink);

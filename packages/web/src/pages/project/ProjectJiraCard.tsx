@@ -42,7 +42,7 @@ interface Props {
 /**
  * A project's Jira sources: query + workflow + repos, one row per combo.
  *
- * These used to be a single global list in Settings → Jira, each entry naming
+ * These used to be a single global list in Admin → Jira, each entry naming
  * ONE repo, with the project inferred from that repo. The Owner's model is a
  * combo per query, so they live on the project they feed.
  */
@@ -119,7 +119,7 @@ export function ProjectJiraCard({ project }: Props) {
                     <Tooltip
                         title={
                             cfg && !cfg.enabled
-                                ? 'Turn on Import in Settings → Jira to sync — a sync writes comments to the matched Jira issues.'
+                                ? 'Turn on Import in Admin → Jira to sync — a sync writes comments to the matched Jira issues.'
                                 : "Runs this project's sources now. Other projects sync on the next poll."
                         }
                     >
@@ -151,7 +151,7 @@ export function ProjectJiraCard({ project }: Props) {
             {cfg && !cfg.api_token_set && (
                 <Alert severity="info" sx={{ mb: 3 }}>
                     Connect your Jira site in{' '}
-                    <RouterLink to="/settings?tab=jira">Settings → Jira</RouterLink> first — one
+                    <RouterLink to="/admin/jira">Admin → Jira</RouterLink> first — one
                     site and token is shared by every project.
                 </Alert>
             )}
@@ -160,7 +160,7 @@ export function ProjectJiraCard({ project }: Props) {
                 <Alert severity="warning" sx={{ mb: 3 }}>
                     Import is switched off, so these sources are not polled and no progress
                     reaches Jira. Turn it on in{' '}
-                    <RouterLink to="/settings?tab=jira">Settings → Jira</RouterLink>.
+                    <RouterLink to="/admin/jira">Admin → Jira</RouterLink>.
                 </Alert>
             )}
 

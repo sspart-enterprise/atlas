@@ -387,7 +387,7 @@ export async function notifyTerminalWaiting(sessionId: string): Promise<void> {
             ...(row.user_id ? { user_id: row.user_id } : {}),
         });
         // External (Teams/Telegram) fires only if the Owner opted in via
-        // Settings → Notifications. shouldSendForEvent defaults the new
+        // Preferences → Notifications. shouldSendForEvent defaults the new
         // 'terminal.waiting_for_input' key to OFF, matching the chosen UX.
         await sendExternalForEach(created, 'terminal.waiting_for_input').catch(
             () => {

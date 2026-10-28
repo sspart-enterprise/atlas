@@ -1,34 +1,23 @@
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import CircularProgress from '@mui/material/CircularProgress';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
-import KeyRounded from '@mui/icons-material/KeyRounded';
-import HubOutlined from '@mui/icons-material/HubOutlined';
 import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
 import HelpOutlineRounded from '@mui/icons-material/HelpOutlineRounded';
-import SyncRounded from '@mui/icons-material/SyncRounded';
 import { useSettings } from '../hooks/useSettings.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { ProfileTab } from './settings/ProfileTab.js';
-import { SharedSecretsTab } from './settings/SharedSecretsTab.js';
-import { ModelRegistryTab } from './settings/ModelRegistryTab.js';
 import { NotificationsTab } from './settings/NotificationsTab.js';
 import { HelpAboutTab } from './settings/HelpAboutTab.js';
-import { JiraTab } from './settings/JiraTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 
-const TAB_KEYS = [
-    'profile',
-    'secrets',
-    'models',
-    'notifications',
-    'jira',
-    'help',
-] as const;
+const TAB_KEYS = ['profile', 'notifications', 'help'] as const;
+// Spec §9: these org-level tabs moved under Admin; old links follow them.
+const MOVED_TO_ADMIN = ['secrets', 'models', 'jira'];
 type TabKey = (typeof TAB_KEYS)[number];
 
 function isTabKey(value: string | null): value is TabKey {
@@ -43,13 +32,14 @@ function coerceTab(raw: string | null): TabKey {
 }
 
 export function Settings() {
-    useSetPageTitle('Settings');
+    useSetPageTitle('Preferences');
     const { data: settings, isLoading } = useSettings();
     const user = useCurrentUser();
     const isAdmin = user?.org_role === 'admin';
     const [searchParams, setSearchParams] = useSearchParams();
     const rawTab = searchParams.get('tab');
     const tab: TabKey = coerceTab(rawTab);
+    if (rawTab && MOVED_TO_ADMIN.includes(rawTab)) return <Navigate to={`/admin/${rawTab}`} replace />;
 
     function setTab(next: TabKey) {
         const params = new URLSearchParams(searchParams);
@@ -73,7 +63,7 @@ export function Settings() {
         <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
             <PageHeader
                 icon="settings"
-                title="Settings"
+                title="Preferences"
                 subtitle={`${user?.display_name ?? ''} · ${isAdmin ? 'org admin' : 'member'} · ${settings?.org_name ?? ''}`}
             />
 
@@ -109,28 +99,10 @@ export function Settings() {
                         icon={<PersonOutlineRounded sx={{ fontSize: 18 }} />}
                     />
                     <Tab
-                        value="secrets"
-                        label="Shared Secrets"
-                        iconPosition="start"
-                        icon={<KeyRounded sx={{ fontSize: 18 }} />}
-                    />
-                    <Tab
-                        value="models"
-                        label="Model Registry"
-                        iconPosition="start"
-                        icon={<HubOutlined sx={{ fontSize: 18 }} />}
-                    />
-                    <Tab
                         value="notifications"
                         label="Notifications"
                         iconPosition="start"
                         icon={<NotificationsRounded sx={{ fontSize: 18 }} />}
-                    />
-                    <Tab
-                        value="jira"
-                        label="Jira"
-                        iconPosition="start"
-                        icon={<SyncRounded sx={{ fontSize: 18 }} />}
                     />
                     <Tab
                         value="help"
@@ -143,10 +115,7 @@ export function Settings() {
 
             {/* Tab body */}
             {tab === 'profile' && <ProfileTab />}
-            {tab === 'secrets' && <SharedSecretsTab />}
-            {tab === 'models' && <ModelRegistryTab />}
             {tab === 'notifications' && <NotificationsTab />}
-            {tab === 'jira' && <JiraTab />}
             {tab === 'help' && <HelpAboutTab />}
         </Box>
     );

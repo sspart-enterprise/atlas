@@ -232,7 +232,7 @@ test.describe('/notifications — Notification Log: chips, pills, actions', () =
         await telegram(request, null);
         await page.reload();
         await logRow(page, 'Row failed').getByRole('button', { name: 'Retry' }).click();
-        await expect(page.getByText('No external channel is connected. Set one up in Settings → Notifications.')).toBeVisible();
+        await expect(page.getByText('No external channel is connected. Set one up in Preferences → Notifications.')).toBeVisible();
         await expect(logRow(page, 'Row failed')).toContainText('429');
     });
 
@@ -254,7 +254,7 @@ test.describe('/notifications — empty, error and the header', () => {
         await goto(page, '/notifications');
         await expect(page.getByText('No External Channel Yet')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Send a Test Message' })).toBeDisabled();
-        await page.getByRole('link', { name: 'Settings → Notifications' }).click();
+        await page.getByRole('link', { name: 'Preferences → Notifications' }).click();
         await expect(page).toHaveURL(/\/settings\?tab=notifications$/);
     });
 
@@ -402,7 +402,7 @@ test.describe('/notifications — badge, popover, Mark All Read', () => {
         await expect(page.getByRole('button', { name: /^Unread:/ })).toHaveCount(0);
         await page.getByRole('button', { name: 'Notifications', exact: true }).click();
         await expect(pop.getByTestId('popover-unread')).toHaveText('No unread notifications');
-        await pop.getByRole('link', { name: 'Settings' }).click();
+        await pop.getByRole('link', { name: 'Preferences' }).click();
         await expect(page).toHaveURL(/\/settings\?tab=notifications$/);
         await page.getByRole('button', { name: 'Notifications', exact: true }).click();
         await page.getByRole('dialog', { name: 'Notifications status' }).getByRole('link', { name: 'Open notifications' }).click();

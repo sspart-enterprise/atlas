@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
 
-// CredentialModal is opened from /settings/credentials → "Add credential" button.
+// CredentialModal is opened from /admin/credentials → "Add credential" button.
 // This spec covers the modal-specific interactions. The full page-level smoke
 // test is also in e2e/pages/credentials.spec.ts; this spec focusses on the
 // modal form progression (kind selection → PAT form fields → Cancel).
@@ -13,7 +13,7 @@ test.describe('CredentialModal', () => {
     // replaced by GitHub App, which is a real shipped kind. These specs
     // asserted the removed control.
     test('Add credential button opens the modal', async ({ page }) => {
-        await goto(page, '/settings/credentials');
+        await goto(page, '/admin/credentials');
         await page.getByRole('button', { name: /add credential/i }).first().click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
@@ -21,7 +21,7 @@ test.describe('CredentialModal', () => {
     });
 
     test('kind selection view shows PAT, SSH, and GitHub App radios', async ({ page }) => {
-        await goto(page, '/settings/credentials');
+        await goto(page, '/admin/credentials');
         await page.getByRole('button', { name: /add credential/i }).first().click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
@@ -31,7 +31,7 @@ test.describe('CredentialModal', () => {
     });
 
     test('selecting PAT and clicking Next shows Token and Host fields', async ({ page }) => {
-        await goto(page, '/settings/credentials');
+        await goto(page, '/admin/credentials');
         await page.getByRole('button', { name: /add credential/i }).first().click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
@@ -55,7 +55,7 @@ test.describe('CredentialModal', () => {
     });
 
     test('Cancel button closes the modal from kind selection', async ({ page }) => {
-        await goto(page, '/settings/credentials');
+        await goto(page, '/admin/credentials');
         await page.getByRole('button', { name: /add credential/i }).first().click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();

@@ -326,7 +326,7 @@ function EditRepoDialog({
                         onChange={setCredentialId}
                         onManage={() => {
                             onClose();
-                            navigate('/settings/credentials');
+                            navigate('/admin/credentials');
                         }}
                     />
                 </Box>

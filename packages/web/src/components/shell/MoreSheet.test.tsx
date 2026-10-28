@@ -7,6 +7,14 @@ import { MoreSheet } from './MoreSheet.js';
 import * as sidenavModule from '../../hooks/useSidenavCounts.js';
 
 describe('MoreSheet', () => {
+    it('gives an org admin the Admin pages too (sidenav parity)', async () => {
+        server.use(...defaultHandlers);
+        renderWithProviders(<MoreSheet open onClose={vi.fn()} />);
+        for (const label of ['Service credentials', 'Shared secrets', 'Model registry', 'Jira', 'Users']) {
+            expect(await screen.findByText(label)).toBeInTheDocument();
+        }
+    });
+
     it('renders nav items when open', () => {
         server.use(...defaultHandlers);
         renderWithProviders(<MoreSheet open onClose={vi.fn()} />);
@@ -15,7 +23,7 @@ describe('MoreSheet', () => {
         // doesn't silently drop the entry.
         expect(document.body.textContent).toContain('Scratch Pad');
         expect(document.body.textContent).toContain('Projects');
-        expect(document.body.textContent).toContain('Settings');
+        expect(document.body.textContent).toContain('Preferences');
         // Sidenav-parity anchors — every sidenav destination must also be
         // reachable from the mobile More sheet. If one of these gets
         // dropped, a phone user loses access to the route entirely.

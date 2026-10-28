@@ -68,13 +68,13 @@ export function ProjectsEmptyState({ onNewProject }: IProjectsEmptyStateProps) {
                         Add a credential in{' '}
                         <Box
                             component={RouterLink}
-                            to="/settings/credentials"
+                            to="/admin/credentials"
                             sx={{
                                 color: ATLAS_PALETTE.brandBlue,
                                 fontWeight: 500,
                             }}
                         >
-                            Settings → Credentials
+                            Admin → Service credentials
                         </Box>{' '}
                         before you add the repo. Atlas encrypts it with AES-256-GCM and never writes
                         it to disk in plaintext.

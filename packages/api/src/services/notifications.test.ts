@@ -378,7 +378,7 @@ describe('create stamps link_url', () => {
     it('derives reminder, jira and project routes; keeps an explicit link; leaves the rest null', async () => {
         await insertProject('p9', 'PNN');
         expect((await createOne({ event_type: 'reminder', message: 'm' })).link_url).toBe('/reminders');
-        expect((await createOne({ event_type: 'jira_sync', message: 'm' })).link_url).toBe('/settings?tab=jira');
+        expect((await createOne({ event_type: 'jira_sync', message: 'm' })).link_url).toBe('/admin/jira');
         expect((await createOne({ event_type: 'reclone_failed', message: 'm', project_id: 'p9' })).link_url).toBe('/projects/p9');
         expect((await createOne({ event_type: 'terminal.waiting_for_input', message: 'm', project_id: 'p9', link_url: '/terminal/s1' })).link_url).toBe('/terminal/s1');
         expect((await createOne({ event_type: 'boot', message: 'm' })).link_url).toBeNull();

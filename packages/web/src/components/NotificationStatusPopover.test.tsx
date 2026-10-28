@@ -27,7 +27,7 @@ describe('NotificationStatusPopover', () => {
         expect(screen.getByText('Connected to @atlas_bot.')).toBeInTheDocument();
         expect(await screen.findByText('3 unread notifications')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Open notifications' })).toHaveAttribute('href', '/notifications?tab=in-app');
-        expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings?tab=notifications');
+        expect(screen.getByRole('link', { name: 'Preferences' })).toHaveAttribute('href', '/settings?tab=notifications');
     });
 
     it('Teams set up but untested; one unread', async () => {

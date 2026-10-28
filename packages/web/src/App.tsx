@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Routes, Route, Outlet, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import { Sidenav, Topbar, ErrorBoundary } from './components/index.js';
 import { BrandedFallback } from './components/BrandedFallback.js';
@@ -36,6 +36,7 @@ const AdminLicense = lazyNamed(() => import('./pages/AdminLicense.js'), 'AdminLi
 const AdminSso = lazyNamed(() => import('./pages/AdminSso.js'), 'AdminSso');
 const AdminUsers = lazyNamed(() => import('./pages/AdminUsers.js'), 'AdminUsers');
 const AdminAudit = lazyNamed(() => import('./pages/AdminAudit.js'), 'AdminAudit');
+const AdminSettings = lazyNamed(() => import('./pages/AdminSettings.js'), 'AdminSettings');
 const Runners = lazyNamed(() => import('./pages/Runners.js'), 'Runners');
 const RunnerConnect = lazyNamed(() => import('./pages/RunnerConnect.js'), 'RunnerConnect');
 const Projects = lazyNamed(() => import('./pages/Projects.js'), 'Projects');
@@ -502,11 +503,40 @@ export function App() {
                                 </Wrap>
                             }
                         />
+                        {/* Spec §9: Credentials became Admin → Service credentials. */}
                         <Route
                             path="/settings/credentials"
+                            element={<Navigate to="/admin/credentials" replace />}
+                        />
+                        <Route
+                            path="/admin/credentials"
                             element={
                                 <Wrap name="Credentials">
                                     <Credentials />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/admin/secrets"
+                            element={
+                                <Wrap name="SharedSecrets">
+                                    <AdminSettings section="secrets" />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/admin/models"
+                            element={
+                                <Wrap name="ModelRegistry">
+                                    <AdminSettings section="models" />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/admin/jira"
+                            element={
+                                <Wrap name="Jira">
+                                    <AdminSettings section="jira" />
                                 </Wrap>
                             }
                         />

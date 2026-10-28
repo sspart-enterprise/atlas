@@ -65,7 +65,7 @@ This folder is the **single source of truth for application behavior** — what 
 - [`pages/17-notifications.md`](pages/17-notifications.md) — `/notifications`
 - [`pages/18-guardrails.md`](pages/18-guardrails.md) — `/guardrails`
 - [`pages/19-settings.md`](pages/19-settings.md) — `/settings`
-- [`pages/20-credentials.md`](pages/20-credentials.md) — `/settings/credentials`
+- [`pages/20-credentials.md`](pages/20-credentials.md) — `/admin/credentials` (Service credentials)
 - [`pages/21-reminders.md`](pages/21-reminders.md) — `/reminders`
 - [`pages/22-scratch-pad.md`](pages/22-scratch-pad.md) — `/scratch-pad`
 - [`pages/23-terminal.md`](pages/23-terminal.md) — `/terminal`
@@ -92,6 +92,7 @@ This folder is the **single source of truth for application behavior** — what 
 - [`pages/42-runners.md`](pages/42-runners.md) — `/runners`, `/admin/runners`
 - [`pages/43-runner-connect.md`](pages/43-runner-connect.md) — `/runners/connect`
 - [`pages/44-admin-sso.md`](pages/44-admin-sso.md) — `/admin/sso`
+- [`pages/45-admin-org-settings.md`](pages/45-admin-org-settings.md) — `/admin/secrets`, `/admin/models`, `/admin/jira`
 
 ---
 

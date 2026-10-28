@@ -37,7 +37,8 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 | `/analytics/task/:taskId` | `AnalyticsTask` | `useQuery(['analytics-task', taskId])`, `useQuery(['analytics-task-children', …])` | `GET /analytics/task/:taskId`, `GET /analytics/task/:taskId/children?page&limit&type` (via `api.analytics.task` / `api.analytics.taskChildren`) | — | Doc: [`pages/32-analytics-task.md`](pages/32-analytics-task.md) |
 | `/notifications` | `Notifications` (2 tabs: external notification, InApp) | `useNotifications`, `useMarkAllRead`, `useResendNotification`, `useCancelNotification`, `useAgents`, `useNow` | `GET /notifications`, `POST /notifications/:id/{resend,cancel}`, `POST /notifications/mark-all-read`, `GET /me/preferences`, `POST /me/preferences/notify-test` | â€” | â€” |
 | `/guardrails` | `Guardrails` | `useGuardrails`, `useCreateGuardrail`, `useUpdateGuardrail`, `useDeleteGuardrail`, `useSaveGuardrails`, `useNow` | `GET/POST/PATCH/DELETE /guardrails`, `POST /guardrails/save` | `GuardrailModal` | Discard button only clears session dirty counter, doesn't roll back edits |
-| `/settings` | `Settings` (6 tabs: Profile, **Shared Secrets**, Model Registry, Notifications, **Jira**, Help & About) | `useSettings`, `useUpdateOrgSettings`, `useCurrentUser`, `usePreferences`, `useUpdatePreferences`, `useJiraConfig`, `useUpdateJiraConfig`, `useTestJira`, `useSyncJira`, `useAllRepos`, `useWorkflows`, `useEnvironmentSecrets`, `useSaveEnvironmentSecrets`, `useCliModels`, `useCreateCliModel`, `useRemoveCliModel`, `useCredentials`, `useProjects` | `GET /settings`, `PATCH /settings` (workspace path, admin), `GET/PATCH /me/preferences`, `POST /me/preferences/{notify-test,reveal-token,reveal-webhook}`, `GET/PUT /environment-secrets`, `GET/POST/DELETE /cli-models`, `GET/PUT /integrations/jira`, `POST /integrations/jira/{test,sync}`, `GET /repos`, `GET /workflows` | — | Chat-ID Detect button (`NotificationsTab.tsx:209-214`) shows "Detection not yet wired" toast |
+| `/settings` | `Settings`, titled **Preferences** (3 personal tabs: Profile, Notifications, Help & About; old `?tab=secrets\|models\|jira` redirect to `/admin/<tab>`) | `useSettings`, `useCurrentUser`, `usePreferences`, `useUpdatePreferences` | `GET /settings`, `GET/PATCH /me/preferences`, `POST /me/preferences/{notify-test,reveal-token,reveal-webhook}` | — | Doc: [`pages/19-settings.md`](pages/19-settings.md). Sidenav → Preferences; user menu → Preferences. |
+| `/admin/secrets`, `/admin/models`, `/admin/jira` | `AdminSettings section=…` (org admins; members get Not found) — Shared secrets, Model registry, Jira (spec §9: moved out of Settings) | `useEnvironmentSecrets`, `useSaveEnvironmentSecrets`, `useCliModels`, `useCreateCliModel`, `useRemoveCliModel`, `useJiraConfig`, `useUpdateJiraConfig`, `useTestJira`, `useSyncJira` | `GET/PUT /environment-secrets`, `GET/POST/DELETE /cli-models`, `GET/PUT /integrations/jira`, `POST /integrations/jira/{test,sync}` | `ConfirmRemoveModelDialog` | Doc: [`pages/45-admin-org-settings.md`](pages/45-admin-org-settings.md). Sidenav → Admin. |
 | `/admin/license` | `AdminLicense` (org admins; members get Not found) | `useCurrentUser`, `useLicenseStatus`, `useUploadLicense` | `GET /license`, `PUT /admin/license`, link to `GET /admin/license/usage-report` | — | — Doc: [`pages/39-admin-license.md`](pages/39-admin-license.md). Sidenav → Admin → License. |
 | `/admin/sso` | `AdminSso` (org admins; members get Not found) | `useCurrentUser`, `useSettings`, `useUpdateSso` | `GET /settings`, `PUT /admin/sso` | — | Doc: [`pages/44-admin-sso.md`](pages/44-admin-sso.md). Sidenav → Admin → SSO. |
 | `/admin/users` | `AdminUsers` (org admins; members get Not found) | `useCurrentUser`, `useAdminUsers`, `useCreateUser`, `useUpdateUser`, `useLicenseStatus` | `GET /admin/users`, `POST /admin/users`, `PATCH /admin/users/:id`, `GET /license` | `AddUserDialog` | Doc: [`pages/40-admin-users.md`](pages/40-admin-users.md) |
@@ -45,7 +46,7 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 | `/runners` | `Runners` (My runners) | `useCurrentUser`, `useRunners('mine')`, `useRevokeRunner` | `GET /runners` (10 s poll), `DELETE /runners/:id` | — | Doc: [`pages/42-runners.md`](pages/42-runners.md) |
 | `/admin/runners` | `Runners scope="all"` (org admins; members get Not found) | `useRunners('all')`, `useRevokeRunner` | `GET /admin/runners`, `DELETE /runners/:id` | — | Doc: [`pages/42-runners.md`](pages/42-runners.md) |
 | `/runners/connect` | `RunnerConnect` | `useRunnerConnectRequest`, `useApproveRunner` | `GET /runners/connect-requests/:code`, `POST /runners/approve` | — | Doc: [`pages/43-runner-connect.md`](pages/43-runner-connect.md) |
-| `/settings/credentials` | `Credentials` | `useCredentials`, `useMutation(deleteCredential)` | `GET/POST/PATCH/DELETE /credentials` | `CredentialModal` (3-view: kind picker â†’ form â†’ saved), Delete confirm dialog, `CredentialRowMenu` | SSH radio option disabled in the kind picker (`CredentialModal.tsx:415-432`); GitHub App is a working kind. *(corrected 2026-09-22 — "Check expiries", "Verify now" and the App password radio do not exist.)* |
+| `/admin/credentials` | `Credentials`, titled **Service credentials** (org admins; members get Not found; `/settings/credentials` redirects here) | `useCredentials`, `useMutation(deleteCredential)` | `GET/POST/PATCH/DELETE /credentials` | `CredentialModal` (3-view: kind picker â†’ form â†’ saved), Delete confirm dialog, `CredentialRowMenu` | SSH radio option disabled in the kind picker (`CredentialModal.tsx:415-432`); GitHub App is a working kind. *(corrected 2026-09-22 — "Check expiries", "Verify now" and the App password radio do not exist.)* |
 | `/reminders` | `Reminders` | `useReminders`, `useCreateReminder`, `useCancelReminder`, `useToast` | `GET /reminders`, `POST /reminders`, `DELETE /reminders/:id` | `NewReminderModal`, cancel-confirm `Dialog` | â€” |
 | `/scratch-pad` | `ScratchPad` | `useScratchPadList`, `useCreateScratchPad`, `useUpdateScratchPad`, `useDeleteScratchPad`, `useToast` | `GET /scratch-pad`, `POST /scratch-pad`, `PATCH /scratch-pad/:id`, `DELETE /scratch-pad/:id` | `ScratchPadEditor` (markdown editor modal) | â€” |
 | `/terminal` | `Terminal` | `useCliSessions`, `useProjects`, `useCreateCliSession` (via dialog), `useToast` | `GET /cli/sessions`, `POST /cli/sessions` | `StartSessionDialog` | Multi-pane workspace entry (`/terminal/layout`); transcript history link on closed/errored cards (`/terminal/:id/history`) |
@@ -96,13 +97,18 @@ AGENTS
 ALERTS & ADMIN
   Notifications (N Â· unread dot)   /notifications
   Reminders           /reminders
+  My runners          /runners
   Guard-rails         /guardrails
-  Settings            /settings
+  Preferences         /settings
 
-ADMIN (org admins only — members never see this group)
+ADMIN (org admins only — members never see this group; also in the mobile More sheet for admins)
   Users               /admin/users
   SSO                 /admin/sso
   Runners             /admin/runners
+  Service credentials /admin/credentials
+  Shared secrets      /admin/secrets
+  Model registry      /admin/models
+  Jira                /admin/jira
   Audit log           /admin/audit
   License             /admin/license
 
@@ -112,7 +118,7 @@ FOOTER
                       Sign out → POST /auth/logout, then /login
 ```
 
-The shell's scrolling content area is the page's `main` landmark (`App.tsx`). Sidenav entries are real links (`<a href>`; Tab reaches them, Enter follows, a modified click opens a new tab — they were `Box onClick` rows the keyboard could not reach). The Topbar (`packages/web/src/components/Topbar.tsx`) holds the Notifications status indicator (popover: active provider, unread count, links to Notifications and Settings — see [17-notifications.md](pages/17-notifications.md)) and the shortcuts (`?`) icon that opens `ShortcutsDialog` (Cmd/Ctrl+?).
+The shell's scrolling content area is the page's `main` landmark (`App.tsx`). Sidenav entries are real links (`<a href>`; Tab reaches them, Enter follows, a modified click opens a new tab — they were `Box onClick` rows the keyboard could not reach). The Topbar (`packages/web/src/components/Topbar.tsx`) holds the Notifications status indicator (popover: active provider, unread count, links to Notifications and Preferences — see [17-notifications.md](pages/17-notifications.md)) and the shortcuts (`?`) icon that opens `ShortcutsDialog` (Cmd/Ctrl+?).
 
 **Unsaved-draft guard.** `DraftGuardProvider` (`packages/web/src/hooks/useDraftGuard.tsx`) wraps `AppShell`. Sidenav rows, BottomNav tabs, MoreSheet rows and the `g`+`<key>` shortcuts navigate through `useConfirmLeave()`. When a mounted form has called `useDraftGuard(true)` (TaskNew, Task Detail's Add sub-task form), they open a **Discard draft?** dialog instead of navigating.
 

@@ -59,7 +59,7 @@ import type { ApiErrorBody } from '@atlas/shared';
 import { registerCompression } from './plugins/compression.js';
 
 // ATLAS_LOG_LEVEL is the source of truth for the Fastify logger level.
-// Editable via Settings → Environment; the file-on-disk change takes effect
+// Set in the deployment env; a change takes effect
 // on the next server start, OR the live runtime can be flipped without a
 // restart via `POST /api/settings/log-level` (see routes/settings.ts).
 const VALID_LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const;

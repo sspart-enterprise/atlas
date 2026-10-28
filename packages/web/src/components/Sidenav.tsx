@@ -101,22 +101,24 @@ const NAV_GROUPS: NavGroup[] = [
             { key: 'reminders', icon: 'alarm', label: 'Reminders', path: '/reminders' },
             { key: 'runners', icon: 'dns', label: 'My runners', path: '/runners' },
             { key: 'guardrails', icon: 'shield', label: 'Guard-rails', path: '/guardrails' },
-            { key: 'settings', icon: 'settings', label: 'Settings', path: '/settings' },
+            { key: 'settings', icon: 'settings', label: 'Preferences', path: '/settings' },
         ],
     },
 ];
 
 // Spec §9 `/admin/*`: org admins only; members never see the group.
-const ADMIN_GROUP: NavGroup = {
-    group: 'Admin',
-    items: [
-        { key: 'admin-users', icon: 'group', label: 'Users', path: '/admin/users' },
-        { key: 'admin-sso', icon: 'security', label: 'SSO', path: '/admin/sso' },
-        { key: 'admin-runners', icon: 'dns', label: 'Runners', path: '/admin/runners' },
-        { key: 'admin-audit', icon: 'history', label: 'Audit log', path: '/admin/audit' },
-        { key: 'admin-license', icon: 'key', label: 'License', path: '/admin/license' },
-    ],
-};
+export const ADMIN_NAV_ITEMS: NavItem[] = [
+    { key: 'admin-users', icon: 'group', label: 'Users', path: '/admin/users' },
+    { key: 'admin-sso', icon: 'security', label: 'SSO', path: '/admin/sso' },
+    { key: 'admin-runners', icon: 'dns', label: 'Runners', path: '/admin/runners' },
+    { key: 'admin-credentials', icon: 'password', label: 'Service credentials', path: '/admin/credentials' },
+    { key: 'admin-secrets', icon: 'token', label: 'Shared secrets', path: '/admin/secrets' },
+    { key: 'admin-models', icon: 'memory', label: 'Model registry', path: '/admin/models' },
+    { key: 'admin-jira', icon: 'sync', label: 'Jira', path: '/admin/jira' },
+    { key: 'admin-audit', icon: 'history', label: 'Audit log', path: '/admin/audit' },
+    { key: 'admin-license', icon: 'key', label: 'License', path: '/admin/license' },
+];
+const ADMIN_GROUP: NavGroup = { group: 'Admin', items: ADMIN_NAV_ITEMS };
 
 interface SidenavProps {
     onNavigate?: () => void;

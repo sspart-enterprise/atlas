@@ -1518,7 +1518,7 @@ async function recordSync(
     message: string,
     stampSyncTime: boolean,
     // A project's own "Sync now" points at that project's Jira tab, where its sources are.
-    linkUrl = '/settings?tab=jira'
+    linkUrl = '/admin/jira'
 ): Promise<void> {
     const text = message.slice(0, 2_000);
     // A failing push used to surface only as grey text on the Settings tab, so a
@@ -1638,7 +1638,7 @@ export const jiraSync = {
         credsOf(row);
         if (!row?.enabled) {
             throw new JiraSyncDisabledError(
-                'Jira sync is switched off. Turn on Import in Settings → Jira to sync.'
+                'Jira sync is switched off. Turn on Import in Admin → Jira to sync.'
             );
         }
         return exclusive(() => fullSync(project));

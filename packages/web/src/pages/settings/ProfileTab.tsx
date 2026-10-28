@@ -1,26 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useUpdatePreferences } from '../../hooks/usePreferences.js';
-import { useCredentials } from '../../hooks/useCredentials.js';
 import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { SettingsSection } from './SettingsSection.js';
 import { AccentColorPicker } from './AccentColorPicker.js';
 import { ThemeModeToggle } from '../../components/ThemeModeToggle.js';
 
-const MONO = '"JetBrains Mono", monospace';
-
 export function ProfileTab() {
-    const navigate = useNavigate();
     const toast = useToast();
     const user = useCurrentUser();
-    const { data: credentials = [] } = useCredentials();
     const updatePrefs = useUpdatePreferences();
 
     const [displayName, setDisplayName] = useState(user?.display_name ?? '');
@@ -33,15 +25,6 @@ export function ProfileTab() {
     useEffect(() => {
         if (user) setDisplayName(user.display_name);
     }, [user]);
-
-    const credentialsSummary = useMemo(() => {
-        if (credentials.length === 0) return null;
-        const labels = credentials
-            .slice(0, 3)
-            .map((c) => `${c.host === 'github' ? 'GitHub' : c.host} (${c.label})`);
-        if (credentials.length > 3) labels.push(`+${credentials.length - 3} more`);
-        return `${credentials.length} ${credentials.length === 1 ? 'token' : 'tokens'} stored · ${labels.join(' · ')}`;
-    }, [credentials]);
 
     function commitName() {
         if (!displayName.trim()) {
@@ -71,111 +54,49 @@ export function ProfileTab() {
     }
 
     return (
-        <Box>
-            <Box
-                sx={{
-                    display: 'grid',
-                    gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                    gap: 6,
-                    alignItems: 'flex-start',
-                }}
-            >
-                <Box>
-                    <SettingsSection title="Your profile" subtitle="How you appear across Atlas.">
-                        <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                            <Row label="Display Name">
-                                <Box sx={{ width: '100%' }}>
-                                    <TextField
-                                        fullWidth
-                                        size="small"
-                                        // `Row label=` renders a sibling <Typography>,
-                                        // not an associated <label> — without this the
-                                        // input has no accessible name.
-                                        slotProps={{
-                                            htmlInput: {
-                                                'aria-label': 'Display Name',
-                                                maxLength: 100,
-                                            },
-                                        }}
-                                        value={displayName}
-                                        onChange={(e) => setDisplayName(e.target.value)}
-                                        onBlur={commitName}
-                                        onKeyDown={(e) =>
-                                            e.key === 'Enter' &&
-                                            (e.target as HTMLInputElement).blur()
-                                        }
-                                    />
-                                    <Typography
-                                        sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 1 }}
-                                    >
-                                        Shown on your assignee chip across the app.
-                                    </Typography>
-                                </Box>
-                            </Row>
-
-                            <Row label="Accent Color">
-                                <AccentColorPicker value={accentColor} onChange={commitAccent} />
-                            </Row>
-
-                            <Row label="Appearance">
-                                <ThemeModeToggle />
-                                <Typography
-                                    sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 1.5 }}
-                                >
-                                    Light or dark. Saved in this browser and applied immediately
-                                    across the app.
-                                </Typography>
-                            </Row>
-
-                        </Box>
-                    </SettingsSection>
-                </Box>
-
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <SettingsSection
-                        title="Git Credentials"
-                        subtitle="Save PATs so Atlas can clone repos without shell. Encrypted at rest with AES-256-GCM."
-                    >
-                        <Box
-                            sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 1.5,
-                                p: 3,
-                                mb: 5,
-                                border: `1px solid ${ATLAS_PALETTE.slate08}`,
-                                borderRadius: '8px',
-                                bgcolor: ATLAS_PALETTE.cloud,
-                            }}
-                        >
-                            <VpnKeyOutlined
-                                sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue, flexShrink: 0 }}
-                            />
-                            <Typography
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 12,
-                                    color: ATLAS_PALETTE.slate70,
+        <Box sx={{ maxWidth: { md: '50%' } }}>
+            <SettingsSection title="Your profile" subtitle="How you appear across Atlas.">
+                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                    <Row label="Display Name">
+                        <Box sx={{ width: '100%' }}>
+                            <TextField
+                                fullWidth
+                                size="small"
+                                // `Row label=` renders a sibling <Typography>,
+                                // not an associated <label> — without this the
+                                // input has no accessible name.
+                                slotProps={{
+                                    htmlInput: {
+                                        'aria-label': 'Display Name',
+                                        maxLength: 100,
+                                    },
                                 }}
-                            >
-                                {credentialsSummary ??
-                                    'No credentials yet. Add one in Manage credentials.'}
+                                value={displayName}
+                                onChange={(e) => setDisplayName(e.target.value)}
+                                onBlur={commitName}
+                                onKeyDown={(e) =>
+                                    e.key === 'Enter' && (e.target as HTMLInputElement).blur()
+                                }
+                            />
+                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                                Shown on your assignee chip across the app.
                             </Typography>
                         </Box>
-                        <Button
-                            variant="outlined"
-                            onClick={() => navigate('/settings/credentials')}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 500,
-                                alignSelf: 'flex-start',
-                            }}
-                        >
-                            Manage credentials →
-                        </Button>
-                    </SettingsSection>
+                    </Row>
+
+                    <Row label="Accent Color">
+                        <AccentColorPicker value={accentColor} onChange={commitAccent} />
+                    </Row>
+
+                    <Row label="Appearance">
+                        <ThemeModeToggle />
+                        <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 1.5 }}>
+                            Light or dark. Saved in this browser and applied immediately across the
+                            app.
+                        </Typography>
+                    </Row>
                 </Box>
-            </Box>
+            </SettingsSection>
         </Box>
     );
 }

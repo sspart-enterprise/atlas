@@ -55,8 +55,8 @@ const ROWS = [
         event_type: 'jira_sync',
         kind: 'needs_you',
         message:
-            'Jira sync failed: Jira rejected the credentials (401). Check the API token in Settings → Jira.',
-        link_url: '/settings?tab=jira',
+            'Jira sync failed: Jira rejected the credentials (401). Check the API token in Admin → Jira.',
+        link_url: '/admin/jira',
         external_status: 'failed',
         failure_reason: 'Telegram: Forbidden: bot was blocked by the user',
         created_at: ago(30),
@@ -234,7 +234,7 @@ test.describe('/notifications feed routing', () => {
 
     const cases: Array<[string, RegExp]> = [
         ['Stand-up notes', /\/reminders$/],
-        ['Jira sync failed', /\/settings\?tab=jira$/],
+        ['Jira sync failed', /\/admin\/jira$/],
         ['Delivery needs you on ATL-12', /\/workflows\/wf-e2e\/runs\/run-e2e$/],
     ];
     for (const [text, url] of cases) {

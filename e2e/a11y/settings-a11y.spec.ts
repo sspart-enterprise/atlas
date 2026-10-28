@@ -2,18 +2,17 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { goto } from '../helpers/nav.js';
 
-// Accessibility of every Settings tab and the credentials page, in light and
+// Accessibility of every Preferences tab, the org-settings Admin pages and Service credentials, in light and
 // dark mode: axe (WCAG 2.1 A/AA) finds no violations.
 
 const pages = [
     '/settings',
-    '/settings?tab=secrets',
-    '/settings?tab=models',
+    '/admin/secrets',
+    '/admin/models',
     '/settings?tab=notifications',
-    '/settings?tab=jira',
-    '/settings?tab=team',
+    '/admin/jira',
     '/settings?tab=help',
-    '/settings/credentials',
+    '/admin/credentials',
 ];
 
 for (const mode of ['light', 'dark'] as const) {

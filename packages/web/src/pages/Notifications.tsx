@@ -169,7 +169,7 @@ export function Notifications() {
                                         '&:hover': { textDecoration: 'underline' },
                                     }}
                                 >
-                                    Settings → Notifications
+                                    Preferences → Notifications
                                 </Box>
                                 {' to wire your channel.'}
                             </>

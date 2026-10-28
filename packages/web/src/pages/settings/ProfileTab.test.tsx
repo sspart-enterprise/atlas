@@ -67,46 +67,9 @@ describe('ProfileTab', () => {
         // Spec §7.2: the workspace folder is each runner's own setting now.
         expect(screen.queryByText('Workspace Folder')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Reset Workspace/i })).not.toBeInTheDocument();
-    });
-
-    it('renders the credentials summary line when credentials exist', async () => {
-        server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    workspace_path: 'C:/work',
-                })
-            ),
-            http.get(`${BASE}/projects`, () => HttpResponse.json([])),
-            http.get(`${BASE}/fs/stat`, () =>
-                HttpResponse.json({ exists: true, is_directory: true })
-            ),
-            http.get(`${BASE}/credentials`, () =>
-                HttpResponse.json([
-                    {
-                        id: 'c1',
-                        host: 'github',
-                        label: 'work-pat',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                    {
-                        id: 'c2',
-                        host: 'github',
-                        label: 'other',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                ])
-            )
-        );
-        renderWithProviders(<ProfileTab />);
-        await waitFor(() => {
-            // Text contains a "2 tokens stored" prefix joined with bullets.
-            expect(
-                screen.getAllByText((_c, el) => (el?.textContent ?? '').includes('2 tokens stored'))
-                    .length
-            ).toBeGreaterThan(0);
-        });
+        // Org service credentials moved to Admin → Service credentials.
+        expect(screen.queryByText('Git Credentials')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Manage credentials/i })).not.toBeInTheDocument();
     });
 
     it('commits the display name on blur when changed', async () => {
@@ -144,13 +107,6 @@ describe('ProfileTab', () => {
         expect(nameInput).toBeInTheDocument();
     });
 
-    it('navigates to /settings/credentials when "Manage credentials" is clicked', async () => {
-        server.use(...settingsHandlers());
-        renderWithProviders(<ProfileTab />);
-        const btn = await screen.findByRole('button', { name: /Manage credentials/i });
-        fireEvent.click(btn);
-    });
-
     it('display name: blank reverts, a rejected save says so and reverts', async () => {
         server.use(
             http.get(`${BASE}/settings`, () =>
@@ -182,58 +138,6 @@ describe('ProfileTab', () => {
         await waitFor(() => expect(name).toHaveValue('Owner'));
     });
 
-    it('shows credentials summary with +N more when more than 3 credentials exist', async () => {
-        server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    workspace_path: 'C:/work',
-                })
-            ),
-            http.get(`${BASE}/projects`, () => HttpResponse.json([])),
-            http.get(`${BASE}/fs/stat`, () =>
-                HttpResponse.json({ exists: true, is_directory: true })
-            ),
-            http.get(`${BASE}/credentials`, () =>
-                HttpResponse.json([
-                    {
-                        id: 'c1',
-                        host: 'github',
-                        label: 'token1',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                    {
-                        id: 'c2',
-                        host: 'github',
-                        label: 'token2',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                    {
-                        id: 'c3',
-                        host: 'gitlab',
-                        label: 'token3',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                    {
-                        id: 'c4',
-                        host: 'bitbucket',
-                        label: 'token4',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                ])
-            )
-        );
-        renderWithProviders(<ProfileTab />);
-        await waitFor(() => {
-            expect(
-                screen.getAllByText((_c, el) => (el?.textContent ?? '').includes('+1 more')).length
-            ).toBeGreaterThan(0);
-        });
-    });
-
     it('useEffect syncs state when the user loads (display_name reflected in input)', async () => {
         let resolveSettings: (v: unknown) => void;
         const settingsPromise = new Promise((res) => {
@@ -257,38 +161,6 @@ describe('ProfileTab', () => {
         const inputs = await screen.findAllByRole('textbox');
         const nameInput = inputs[0] as HTMLInputElement;
         await waitFor(() => expect(nameInput.value).toBe('DeferredOwner'));
-    });
-
-    it('shows singular "1 token stored" when exactly 1 credential exists (line 59 branch)', async () => {
-        server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    workspace_path: 'C:/work',
-                })
-            ),
-            http.get(`${BASE}/projects`, () => HttpResponse.json([])),
-            http.get(`${BASE}/fs/stat`, () =>
-                HttpResponse.json({ exists: true, is_directory: true })
-            ),
-            http.get(`${BASE}/credentials`, () =>
-                HttpResponse.json([
-                    {
-                        id: 'c1',
-                        host: 'github',
-                        label: 'only-token',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                ])
-            )
-        );
-        renderWithProviders(<ProfileTab />);
-        await waitFor(() => {
-            expect(
-                screen.getAllByText((_c, el) => (el?.textContent ?? '').includes('1 token stored'))
-                    .length
-            ).toBeGreaterThan(0);
-        });
     });
 
     it('commitAccent is called when AccentColorPicker fires onChange — covers lines 72-76', async () => {

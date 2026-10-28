@@ -76,10 +76,10 @@ Grid of all agent cards, grouped by category. Per-card actions: open, edit, paus
 ## Edge cases / quirks
 - Runs query is event-driven (SSE). Sort-by-last-run may still re-order when a run finishes, but no longer at a fixed 5s cadence.
 - Favorites are persisted in localStorage only — they don't sync across machines.
-- Add-Agent dialog's CLI / model dropdowns are populated from the `cli_models` registry; if Settings → Model Registry is empty, the model dropdown will be empty.
+- Add-Agent dialog's CLI / model dropdowns are populated from the `cli_models` registry; if Admin → Model registry is empty, the model dropdown will be empty.
 
 ## Connectivity
-- **Pages**: [Agent Detail](16-agent-detail.md) — card click target; [Queue](13-queue.md) — drawer "Full trace" lands back here; [Settings → Model Registry](19-settings.md) — populates the Add Agent dialog's model dropdown.
+- **Pages**: [Agent Detail](16-agent-detail.md) — card click target; [Queue](13-queue.md) — drawer "Full trace" lands back here; [Admin → Model registry](19-settings.md) — populates the Add Agent dialog's model dropdown.
 - **Routes**: `POST /agents/:id/duplicate` — separate from POST/create because duplicating preserves the prompt body and checklists in one transaction; doing this client-side would re-issue several calls.
 - **Entities**: `agent`, `agent_checklist_item`, `cli_model` (for the model picker).
 

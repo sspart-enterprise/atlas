@@ -64,7 +64,7 @@ describe('DashboardEmptyState', () => {
         });
     });
 
-    it('clicking "Settings → Credentials" link navigates (exercises navigate arrow fn)', () => {
+    it('clicking "Admin → Service credentials" link navigates (exercises navigate arrow fn)', () => {
         renderWithProviders(<DashboardEmptyState ownerFirstName="Bob" />);
         const credLink = screen.queryByText(/Settings.*Credentials|Credentials/);
         if (credLink) {

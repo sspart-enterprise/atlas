@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
 import { API, apiGet } from '../helpers/api.js';
 
-// Settings → Shared Secrets: add, edit twice, rename, validation, delete.
+// Admin → Shared secrets: add, edit twice, rename, validation, delete.
 
 const secretValue = async (request: import('@playwright/test').APIRequestContext, key: string) => {
     const res = await request.get(`${API}/api/environment-secrets/${key}/value`);
@@ -16,7 +16,7 @@ test.afterAll(async ({ request }) => {
 test.describe('Shared secrets', () => {
     test('add, edit twice, rename, validate and delete', async ({ page, request }) => {
         await request.put(`${API}/api/environment-secrets`, { data: { vars: [] } });
-        await goto(page, '/settings?tab=secrets');
+        await goto(page, '/admin/secrets');
         const save = page.getByRole('button', { name: 'Save', exact: true });
 
         await page.getByRole('button', { name: /Add secret/ }).click();
@@ -56,7 +56,7 @@ test.describe('Shared secrets', () => {
 
 test('secrets: unicode values round-trip; reveal shows them', async ({ page, request }) => {
     await request.put(`${API}/api/environment-secrets`, { data: { vars: [] } });
-    await goto(page, '/settings?tab=secrets');
+    await goto(page, '/admin/secrets');
     await page.getByRole('button', { name: /Add secret/ }).click();
     await page.getByPlaceholder('UPPER_SNAKE_CASE').fill('E2E_UNICODE');
     await page.getByPlaceholder('value').fill('pässwörd 🔑 = "quoted" & <tag>');

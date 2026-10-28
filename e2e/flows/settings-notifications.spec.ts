@@ -4,7 +4,7 @@ import { goto } from '../helpers/nav.js';
 import { FAKE_TELEGRAM_PORT, getPrefs, setPrefs } from '../helpers/api.js';
 import { EXTERNAL_NOTIFICATION_EVENT_KEYS, EXTERNAL_NOTIFICATION_EVENT_LABELS } from '../../packages/shared/src/types/index.js';
 
-// Settings → Notifications without sending anything: event toggles persist,
+// Preferences → Notifications without sending anything: event toggles persist,
 // quiet hours save and refuse a bad time visibly, idle threshold bounds. All of
 // it is the signed-in user's own preferences (GET/PATCH /api/me/preferences).
 
