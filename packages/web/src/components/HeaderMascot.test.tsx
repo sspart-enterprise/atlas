@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
@@ -439,4 +439,83 @@ describe('HeaderMascot', () => {
         // No assertions needed beyond "no React setState-after-unmount warnings"
         // (which vitest would catch as an error). Reaching here without throw = pass.
     }, 30000);
+
+    it('leaves keyframed (non-static) colours alone and still plays the mascot', async () => {
+        const animated = { ...WARM_LOTTIE, layers: [{ ty: 4, shapes: [{ ty: 'fl', c: { k: [{ t: 0, s: [0.95, 0.7, 0.1, 1] }] } }] }] };
+        server.use(
+            http.get('http://localhost:3000/api/run', () => HttpResponse.json([])),
+            http.get('http://localhost:3000/lottie/:file', () => HttpResponse.json(animated))
+        );
+        renderWithProviders(<HeaderMascot />);
+        await waitFor(() => expect(screen.getByTestId('lottie-mock')).toBeInTheDocument(), { timeout: 10000 });
+    }, 30000);
+
+    describe('with requestIdleCallback available', () => {
+        function stubIdle() {
+            const request = vi.fn((cb: () => void) => window.setTimeout(cb, 0));
+            const cancel = vi.fn();
+            Object.assign(window, { requestIdleCallback: request, cancelIdleCallback: cancel });
+            return {
+                request,
+                cancel,
+                restore: () => {
+                    Reflect.deleteProperty(window, 'requestIdleCallback');
+                    Reflect.deleteProperty(window, 'cancelIdleCallback');
+                },
+            };
+        }
+
+        it('loads the mascot in an idle callback, keeps the dot when the asset 404s, and cancels the callback on unmount', async () => {
+            const idle = stubIdle();
+            let hits = 0;
+            server.use(
+                http.get('http://localhost:3000/api/run', () => HttpResponse.json([])),
+                http.get('http://localhost:3000/lottie/:file', () => {
+                    hits += 1;
+                    return new HttpResponse(null, { status: 404 });
+                })
+            );
+            try {
+                const { container, unmount } = renderWithProviders(<HeaderMascot />);
+                await waitFor(() => expect(hits).toBe(2), { timeout: 10000 });
+                expect(idle.request).toHaveBeenCalled();
+                expect(container.querySelector('[data-testid="lottie-mock"]')).toBeNull();
+                unmount();
+                expect(idle.cancel).toHaveBeenCalled();
+            } finally {
+                idle.restore();
+            }
+        }, 30000);
+
+        it('drops a mascot that arrives after unmount', async () => {
+            const idle = stubIdle();
+            let release!: () => void;
+            const gate = new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            let hits = 0;
+            server.use(
+                http.get('http://localhost:3000/api/run', () => HttpResponse.json([])),
+                http.get('http://localhost:3000/lottie/:file', async () => {
+                    hits += 1;
+                    await gate;
+                    return HttpResponse.json(WARM_LOTTIE);
+                })
+            );
+            const errors = vi.spyOn(console, 'error');
+            try {
+                const { unmount } = renderWithProviders(<HeaderMascot />);
+                await waitFor(() => expect(hits).toBe(2), { timeout: 10000 });
+                unmount();
+                release();
+                await gate;
+                await new Promise((resolve) => setTimeout(resolve, 20));
+                expect(errors).not.toHaveBeenCalled();
+            } finally {
+                errors.mockRestore();
+                idle.restore();
+            }
+        }, 30000);
+    });
 });
+

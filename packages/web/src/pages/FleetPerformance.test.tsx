@@ -200,6 +200,14 @@ describe('FleetPerformance', () => {
         expect(await screen.findByText('3.0d')).toBeInTheDocument();
     });
 
+    it('dashes an agent with no measured p95 and no accent colour', async () => {
+        mount(payload({ agents: [row({ accent_color: null, latency: { p95_s: null }, cost: { total_usd: 1, per_step_usd: 0.5 } })] }));
+        const table = await screen.findByRole('table', { name: 'Agents compared' });
+        const [agent] = within(table).getAllByRole('row').slice(1);
+        expect(within(agent as HTMLElement).getByText('$0.50')).toBeInTheDocument();
+        expect(within(agent as HTMLElement).getByText('—')).toBeInTheDocument();
+    });
+
     it('surfaces a failure to load', async () => {
         server.use(http.get(`${BASE}/agents/performance`, () => HttpResponse.json({ error: 'boom' }, { status: 500 })));
         renderWithProviders(<FleetPerformance />, { initialEntries: ['/agents/performance'] });

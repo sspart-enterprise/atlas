@@ -82,4 +82,34 @@ describe('pickInsight', () => {
         two.wip = { ...deliveryFixture().wip, aging: 2 };
         expect(pickInsight(steadySpend(), two, w).sentence).toMatch(/^2 Tasks have been open/);
     });
+
+    it('says which way a swing went', () => {
+        const slower = calm();
+        slower.previous.cycle_p50_s = 4 * H;
+        expect(pickInsight(steadySpend(), slower, workflowsFixture()).sentence).toMatch(/^Median cycle time is up 75%/);
+        const fewer = calm();
+        fewer.previous.tasks_shipped = 12;
+        expect(pickInsight(steadySpend(), fewer, workflowsFixture()).sentence).toBe('6 Tasks shipped, down 50% from 12 the window before.');
+        const pricier = spendFixture({ previous: { total_cost_usd: 8, terminal_total_cost_usd: 2 } });
+        expect(pickInsight(pricier, calm(), workflowsFixture()).sentence).toBe(
+            'Spend is up 140%: $24.00 this window against $10.00 the window before.',
+        );
+    });
+
+    it('reads no wait share or cycle swing without the numbers for them', () => {
+        const d = calm();
+        d.time_in_status = [{ status: 'in_progress', avg_s: 4 * H, items: 6 }];
+        d.cycle_time.p50_s = null;
+        expect(pickInsight(steadySpend(), d, workflowsFixture()).label).toBe('This window');
+        d.time_in_status = [];
+        expect(pickInsight(steadySpend(), d, workflowsFixture()).label).toBe('This window');
+    });
+
+    it('skips spend and cache insights when an older API leaves those fields out', () => {
+        const s = spendFixture();
+        delete s.previous;
+        delete s.cache_savings_usd;
+        expect(pickInsight(s, calm(), workflowsFixture()).label).toBe('This window');
+    });
 });
+

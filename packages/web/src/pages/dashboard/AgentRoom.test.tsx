@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -28,6 +28,10 @@ function roomSize(w: number, h: number) {
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+// Where a robot stands: its translate, as the hall styles it.
+const transformOf = (el: Element) => getComputedStyle(el).transform;
+const at = (s: { x: number; y: number }) => `translate3d(${s.x}px, ${s.y}px, 0)`;
 
 describe('AgentRoom', () => {
     it('draws one robot link per active agent', async () => {
@@ -123,6 +127,153 @@ describe('AgentRoom', () => {
         fireEvent.click(button);
         expect(screen.getByRole('status')).toHaveTextContent('Avengers, assemble!');
         vi.useRealTimers();
+    });
+
+    it('says how many agents did not fit in the hall', () => {
+        runs([]);
+        roomSize(1000, 480);
+        const { container } = renderWithProviders(
+            <AgentRoom agents={Array.from({ length: 42 }, (_, i) => makeAgent({ id: `a${i}`, name: `Agent ${i}` }))} />
+        );
+        expect(container.querySelectorAll('a[title]')).toHaveLength(40);
+        expect(screen.getByRole('link', { name: '+2 more' })).toHaveAttribute('href', '/agents');
+    });
+
+    it('walks round the table to the line-up one leg per transition', () => {
+        runs([]);
+        roomSize(1000, 480);
+        // 0.2 drops both robots behind the table's left end and picks "assemble".
+        vi.spyOn(Math, 'random').mockReturnValue(0.2);
+        // jsdom has no DOMMatrix; the hall reads a robot's drawn spot through one.
+        class TranslateMatrix {
+            m41: number;
+            m42: number;
+            constructor(t: string) {
+                const [x, y] = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(t)!.slice(1).map(Number);
+                this.m41 = x!;
+                this.m42 = y!;
+            }
+        }
+        Object.assign(globalThis, { DOMMatrix: TranslateMatrix });
+        onTestFinished(() => {
+            Reflect.deleteProperty(globalThis, 'DOMMatrix');
+        });
+        renderWithProviders(
+            <AgentRoom agents={[makeAgent({ id: 'a1', name: 'A' }), makeAgent({ id: 'a2', name: 'B' })]} />
+        );
+        const a = screen.getByRole('link', { name: 'A' });
+        const start = transformOf(a);
+        fireEvent.click(screen.getByRole('button', { name: 'Fun action' }));
+        expect(screen.getByRole('status')).toHaveTextContent('Avengers, assemble!');
+        const [goal] = lineUp(2, hallOf(1000, 480));
+        const firstLeg = transformOf(a);
+        expect(firstLeg).not.toBe(start);
+        expect(firstLeg).not.toBe(at(goal!));
+        // The body's own transitions bubble up: they don't end the leg.
+        fireEvent.transitionEnd(a.firstElementChild as Element);
+        expect(transformOf(a)).toBe(firstLeg);
+        fireEvent.transitionEnd(a);
+        expect(transformOf(a)).toBe(at(goal!));
+        // Last leg done: it stands still.
+        fireEvent.transitionEnd(a);
+        expect(transformOf(a)).toBe(at(goal!));
+    });
+
+    it('stands in a line, still, under reduced motion', () => {
+        runs([]);
+        roomSize(1000, 480);
+        const media = (reduce: boolean) => (query: string) =>
+            ({
+                matches: reduce && query.includes('prefers-reduced-motion'),
+                media: query,
+                onchange: null,
+                addListener: vi.fn(),
+                removeListener: vi.fn(),
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+                dispatchEvent: vi.fn(),
+            }) as unknown as MediaQueryList;
+        vi.mocked(window.matchMedia).mockImplementation(media(true));
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        try {
+            renderWithProviders(
+                <AgentRoom agents={[makeAgent({ id: 'a1', name: 'A' }), makeAgent({ id: 'a2', name: 'B' })]} />
+            );
+            const line = lineUp(2, hallOf(1000, 480)).map(at);
+            const robots = () => ['A', 'B'].map((name) => transformOf(screen.getByRole('link', { name })));
+            expect(robots()).toEqual(line);
+            act(() => vi.advanceTimersByTime(10_000));
+            expect(robots()).toEqual(line);
+        } finally {
+            vi.useRealTimers();
+            vi.mocked(window.matchMedia).mockImplementation(media(false));
+        }
+    });
+
+    it('wanders on each tick, and pauses off-screen or in a hidden tab', () => {
+        runs([]);
+        roomSize(1000, 480);
+        let seen: ((entries: Array<{ isIntersecting: boolean }>) => void) | undefined;
+        class WatchingObserver {
+            constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) {
+                seen = cb;
+            }
+            observe() {}
+            disconnect() {}
+        }
+        const realIO = globalThis.IntersectionObserver;
+        globalThis.IntersectionObserver = WatchingObserver as unknown as typeof IntersectionObserver;
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        try {
+            const { container } = renderWithProviders(
+                <AgentRoom
+                    agents={[
+                        makeAgent({ id: 'a1', name: 'A' }),
+                        // A category the hall has no colour for wears the neutral badge.
+                        makeAgent({ id: 'a2', name: 'B', category: 'mystery' as never }),
+                    ]}
+                />
+            );
+            const robots = () => ['A', 'B'].map((name) => transformOf(screen.getByRole('link', { name })));
+            const room = () => container.querySelector('[data-paused]');
+            const before = robots();
+            act(() => vi.advanceTimersByTime(2500));
+            const moved = robots();
+            expect(moved).not.toEqual(before);
+
+            // Scrolled out of view: paused, and nobody moves.
+            act(() => seen!([{ isIntersecting: false }]));
+            expect(room()).not.toBeNull();
+            act(() => vi.advanceTimersByTime(10_000));
+            expect(robots()).toEqual(moved);
+
+            // Back in view (an entry-less callback counts as visible).
+            act(() => seen!([]));
+            expect(room()).toBeNull();
+
+            // A hidden tab pauses too.
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+            act(() => {
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            expect(room()).not.toBeNull();
+        } finally {
+            Reflect.deleteProperty(document, 'visibilityState');
+            globalThis.IntersectionObserver = realIO;
+            vi.useRealTimers();
+        }
+    });
+
+    it('on a phone mid-action, still marks only the performers', () => {
+        runs([]);
+        roomSize(300, 360);
+        vi.spyOn(Math, 'random').mockReturnValue(0.2);
+        const { container } = renderWithProviders(
+            <AgentRoom agents={Array.from({ length: 22 }, (_, i) => makeAgent({ id: `a${i}`, name: `Agent ${i}` }))} />
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Fun action' }));
+        expect(screen.getByRole('status')).toHaveTextContent('Avengers, assemble!');
+        expect(container.querySelectorAll('.bot-perform')).toHaveLength(8);
     });
 });
 
@@ -253,4 +404,22 @@ describe('hall layout', () => {
             expect(s.y + hall.bh).toBeLessThanOrEqual(480);
         }
     });
+
+    it('finds no way into the furniture itself', () => {
+        const hall = hallOf(1000, 480);
+        const t = hall.furniture.find((f) => f.key === 'table')!.rect;
+        const y = t.y + t.h / 2 - hall.bh * 0.9;
+        const from = { x: t.x - hall.bw * 1.5, y, left: false, ms: 3000 };
+        expect(route(hall, from, { x: t.x + t.w / 2 - hall.bw / 2, y, left: false, ms: 3000 })).toBeNull();
+    });
+
+    it('stands a lone robot centred, and one per row in a hall too narrow for any', () => {
+        const [lone] = lineUp(1, hallOf(1000, 480));
+        expect(lone!.x).toBe((1000 - 56) / 2);
+        const sliver = hallOf(39, 480);
+        const [squeezed] = lineUp(1, sliver);
+        expect(squeezed!.y).toBeGreaterThanOrEqual(sliver.top);
+        expect(squeezed!.y + sliver.bh).toBeLessThanOrEqual(480);
+    });
 });
+

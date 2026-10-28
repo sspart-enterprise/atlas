@@ -11,6 +11,8 @@ describe('analytics chrome helpers', () => {
         expect(mondayOf('2026-10-16')).toBe('2026-10-12');
         expect(mondayOf('2026-10-12')).toBe('2026-10-12');
         expect(mondayOf('2026-10-11')).toBe('2026-10-05');
+        // A bare year falls back to 1 January (a Thursday in 2026).
+        expect(mondayOf('2026')).toBe('2025-12-29');
     });
 
     it('formats buckets, rates and the comparison label', () => {

@@ -65,4 +65,34 @@ describe('pipelineView', () => {
         expect(pipelineView(cyclic, 'zzz', agents)).toMatchObject({ at: -1, detour: null });
         expect(pipelineView(cyclic, 'b', agents).stations).toHaveLength(2);
     });
+
+    it('falls back to readable names for unnamed steps and sub-task steps', () => {
+        const g: IWorkflowGraph = {
+            nodes: [
+                { id: 'start', type: 'start', position: p },
+                { id: 'write_docs', type: 'agent', position: p },
+                { id: 'split', type: 'subtasks', position: p },
+                { id: 'ui', type: 'subtasks', label: 'frontend', position: p },
+                { id: 'run-tests', type: 'script', position: p },
+                { id: 'end', type: 'end', position: p },
+            ],
+            edges: [
+                { id: '1', source: 'start', target: 'write_docs', kind: 'pass' },
+                { id: '2', source: 'write_docs', target: 'split', kind: 'pass' },
+                { id: '3', source: 'split', target: 'ui', kind: 'pass' },
+                { id: '4', source: 'ui', target: 'run-tests', kind: 'pass' },
+                { id: '5', source: 'run-tests', target: 'end', kind: 'pass' },
+                { id: '6', source: 'run-tests', target: 'ghost--fixer', kind: 'fail' },
+            ],
+        };
+        expect(pipelineView(g, null, agents).stations.map((s) => s.label)).toEqual([
+            'Write docs',
+            'Sub-tasks',
+            'Sub-tasks: frontend',
+            'Run tests',
+        ]);
+        // A fail edge pointing at a step missing from the graph still names the detour.
+        expect(pipelineView(g, 'ghost--fixer', agents)).toMatchObject({ at: 3, detour: 'Ghost fixer' });
+    });
 });
+

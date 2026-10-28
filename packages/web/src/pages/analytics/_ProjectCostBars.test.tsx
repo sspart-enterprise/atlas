@@ -141,4 +141,17 @@ describe('ProjectCostBars', () => {
         // Terminal-only row shows session count, not run count.
         expect(screen.getByText(/2 sessions/)).toBeInTheDocument();
     });
+
+    it('files standalone terminal sessions under "Standalone" and singularizes one session', () => {
+        renderWithProviders(
+            <ProjectCostBars
+                byProject={[]}
+                terminalByProject={[{ project_id: null, project_name: null, total_cost_usd: 0.75, session_count: 1 }]}
+                topProjectMax={0}
+            />
+        );
+        expect(screen.getByText('Standalone')).toBeInTheDocument();
+        expect(screen.getByText(/0 runs · 1 session$/)).toBeInTheDocument();
+    });
 });
+
