@@ -170,7 +170,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
 
     async function execute(): Promise<void> {
         const promoted = await db.updateTable('agent_runs').set({ status: 'in_progress' }).where('id', '=', runId).where('status', '=', 'queued').executeTakeFirst();
-        if (Number(promoted.numUpdatedRows ?? 0) === 0) return;
+        if (promoted.numUpdatedRows === 0n) return;
         broadcastSSE({ type: 'agent_status', agentId: agent.id, runId, ...item, status: 'in_progress' }, projectScope(effectiveProjectId));
 
         const windows = runnerInfo(runnerId)?.os === 'win32';
@@ -185,7 +185,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
         const checklist = await db.selectFrom('agent_checklists').select('id').where('agent_id', '=', agent.id).execute();
         const payload: IAgentRunPayload = {
             run_id: runId,
-            agent: { id: agent.id, slug: agentIdToSlug(agent.id), cli: agent.cli, model: normalizeModelForCli(agent.model, agent.cli), effort: agent.effort ?? null },
+            agent: { id: agent.id, slug: agentIdToSlug(agent.id), cli: agent.cli, model: normalizeModelForCli(agent.model, agent.cli), effort: agent.effort },
             item_attached: issueId !== null,
             checkout,
             bundle,

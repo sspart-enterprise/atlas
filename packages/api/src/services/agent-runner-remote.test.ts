@@ -78,6 +78,17 @@ describe('spawnAgentRunOnRunner', { timeout: 90_000 }, () => {
         expect(row.prompt_snapshot).toContain('You are the coder.');
     });
 
+    it("ships a copilot agent's user-agent file to the runner's home, not the server's", async () => {
+        await insertAgent({ id: 'agent-cop', cli: 'copilot', model: 'claude-sonnet-4.6', prompt_md: 'You are copilot.' });
+        const cop = (await agentsService.get('agent-cop'))!;
+        sock.reply = () => ({ exit: 0, output: '' });
+        const runId = await spawnAgentRunOnRunner(input({ agent: cop }));
+        await settled(runId);
+        const p = payloads()[0]!;
+        expect(p.agent).toMatchObject({ id: 'agent-cop', cli: 'copilot' });
+        expect(Object.keys(p.home_files).length).toBe(1);
+    });
+
     it('errors the run with the exit code, or "unknown" when there is none', async () => {
         sock.reply = () => ({ exit: 2, output: 'bad' });
         const a = await spawnAgentRunOnRunner(input());
