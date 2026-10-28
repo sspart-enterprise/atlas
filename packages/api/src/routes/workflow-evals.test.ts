@@ -99,6 +99,18 @@ describe('workflow evals over HTTP', () => {
         expect(res.json().error).toContain("Sub-tasks step");
     });
 
+    it('takes a fixture with no suite and no expectations', async () => {
+        const { suite: _s, expectations: _e, ...bare } = body;
+        const res = await app.inject({ method: 'POST', url: '/api/workflows/wf-1/tests', payload: bare });
+        expect(res.statusCode).toBe(201);
+        expect(res.json()).toMatchObject({ workflow_id: 'wf-1', suite: null, name: 'ambiguous must escalate' });
+    });
+
+    it('rejects a request with no body at all', async () => {
+        const res = await app.inject({ method: 'POST', url: '/api/workflows/wf-1/tests' });
+        expect(res.statusCode).toBe(400);
+    });
+
     it('rejects a body that is not a fixture', async () => {
         const res = await app.inject({
             method: 'POST',

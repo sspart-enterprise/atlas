@@ -127,9 +127,8 @@ async function assertValidGraph(
             else if (sub.project_id !== w.project_id) errors.push({ node_id: node.id, message: 'The sub-workflow belongs to a different project' });
         }
     }
-    if (errors.length > 0) {
-        throw new ApiError('validation_error', errors[0]?.message ?? 'Invalid workflow graph', 400, { graph_errors: errors });
-    }
+    const [first] = errors;
+    if (first) throw new ApiError('validation_error', first.message, 400, { graph_errors: errors });
 }
 
 /** Rules across the scalar fields; `w` is the workflow as it will be saved. */
@@ -231,35 +230,22 @@ export const workflowsService = {
     async get(id: string): Promise<IWorkflow | null> {
         const row = await db.selectFrom('workflows').selectAll().where('id', '=', id).executeTakeFirst();
         if (!row) return null;
-        const [one] = await this.withUpgradeFlags([asWorkflow(row as never)]);
-        return one ?? null;
+        // One in, one out: withUpgradeFlags maps the list it is given.
+        return (await this.withUpgradeFlags([asWorkflow(row as never)]))[0] as IWorkflow;
     },
 
     /**
-     * The version a marketplace source is currently at, or null when the id
-     * names nothing we can resolve (a deleted published entry, a template that
-     * shipped out of the catalog). Null means "cannot tell", and the caller
-     * treats that as "no upgrade" — never as "upgrade to nothing".
+     * Batch-resolves `upgrade_available` so a list costs one query per source.
      *
-     * Three shapes of id, because a sub-workflow imported from a published
-     * entry belongs to that entry rather than being one itself:
+     * A source version that resolves to nothing (a deleted published entry, a
+     * template that shipped out of the catalog) means "cannot tell", which is
+     * "no upgrade" — never "upgrade to nothing". Three shapes of source id,
+     * because a sub-workflow imported from a published entry belongs to that
+     * entry rather than being one itself:
      *   `delivery`              a shipped template
      *   `<uuid>`                a published entry
      *   `<uuid>:<bundle-ref>`   a sub-workflow inside a published entry
      */
-    async sourceVersion(sourceId: string): Promise<number | null> {
-        const entryId = sourceId.includes(':') ? sourceId.slice(0, sourceId.indexOf(':')) : sourceId;
-        const template = this.listTemplates().find((t) => t.id === entryId);
-        if (template) return template.version;
-        const row = await db
-            .selectFrom('published_workflows')
-            .select('version')
-            .where('id', '=', entryId)
-            .executeTakeFirst();
-        return row?.version ?? null;
-    },
-
-    /** Batch-resolves `upgrade_available` so a list costs one query per source. */
     async withUpgradeFlags(workflows: IWorkflow[]): Promise<IWorkflow[]> {
         const sourceIds = [...new Set(workflows.flatMap((w) => (w.marketplace_source_id ? [w.marketplace_source_id] : [])))];
         if (sourceIds.length === 0) return workflows;
@@ -275,7 +261,6 @@ export const workflowsService = {
                 .execute();
             for (const r of rows) publishedVersions.set(r.id, r.version);
         }
-        // Same resolution as `sourceVersion`, one query for the whole list.
         const versions = new Map(
             sourceIds.map((id) => [id, templates.get(entryOf(id)) ?? publishedVersions.get(entryOf(id)) ?? null]),
         );
@@ -406,7 +391,7 @@ export const workflowsService = {
             throw new ApiError('conflict', `Used as a sub-workflow by ${users.map((u) => u.name).join(', ')} — remove it from there first`, 409);
         }
         const res = await db.deleteFrom('workflows').where('id', '=', id).executeTakeFirst();
-        if (Number(res.numDeletedRows ?? 0) === 0) throw new ApiError('not_found', 'Workflow not found', 404);
+        if (Number(res.numDeletedRows) === 0) throw new ApiError('not_found', 'Workflow not found', 404);
         broadcastWorkflowsChanged();
     },
 
@@ -751,7 +736,7 @@ export const workflowsService = {
         if (workflowId) {
             // ADR 0018 — a Task's repos can be removed out from under it; a run
             // with nothing to check out would fail at worktree provisioning.
-            if ((item.repo_ids ?? []).length === 0) {
+            if (item.repo_ids.length === 0) {
                 throw new ApiError('conflict', 'This Task has no repos — add one to the project first', 409);
             }
             // Sub-tasks run inside their Task's workflow run (ADR 0015).

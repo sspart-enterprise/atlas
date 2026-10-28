@@ -267,7 +267,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
 
     app.get('/api/workflow-runs/:id/diff/file', async (req, reply) => {
         const { id } = req.params as { id: string };
-        const parsed = RunDiffFileQuerySchema.safeParse(req.query ?? {});
+        const parsed = RunDiffFileQuerySchema.safeParse(req.query);
         if (!parsed.success) throw new ApiError('validation_error', 'Invalid query', 400, { issues: parsed.error.issues });
         const q = parsed.data;
         const patch = await getWorkflowRunFilePatch({
