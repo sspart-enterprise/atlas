@@ -11,7 +11,11 @@ import {
     parseNumstatZ,
     parseNameStatusZ,
     parsePorcelainZ,
+    runWorktreeGit,
+    withRemoteGit,
     WorktreeDiffError,
+    type GitResult,
+    type RemoteGit,
 } from './worktree-diff.js';
 
 // 2026-08-04 — Terminal finalize diff.
@@ -641,5 +645,156 @@ describe('git config cannot subvert the diff', () => {
             additions: 1,
             deletions: 1,
         });
+    });
+});
+
+
+// ── Truncated and odd wire output ───────────────────────────────────────────
+
+describe('parsers — truncated and odd records', () => {
+    it('numstat: skips empty fields, reads a last record with no trailing NUL, and survives a cut-off rename', () => {
+        expect(parseNumstatZ(Buffer.from('\u00005\t1\tx.ts', 'utf8'))).toEqual([
+            { path: 'x.ts', oldPath: null, additions: 5, deletions: 1, binary: false },
+        ]);
+        expect(parseNumstatZ(Buffer.from('1\t1\t\u0000old.ts\u0000', 'utf8'))).toEqual([
+            { path: '', oldPath: 'old.ts', additions: 1, deletions: 1, binary: false },
+        ]);
+        expect(parseNumstatZ(Buffer.from('1\t1\t\u0000', 'utf8'))).toEqual([
+            { path: '', oldPath: '', additions: 1, deletions: 1, binary: false },
+        ]);
+    });
+
+    it('name-status: skips empty tokens and a status with no path, and survives a cut-off rename', () => {
+        expect(parseNameStatusZ(Buffer.from('\u0000M\u0000a.ts\u0000D\u0000', 'utf8'))).toEqual([
+            { path: 'a.ts', oldPath: null, status: 'modified' },
+        ]);
+        expect(parseNameStatusZ(Buffer.from('R100\u0000old.ts\u0000', 'utf8'))).toEqual([
+            { path: '', oldPath: 'old.ts', status: 'renamed' },
+        ]);
+        expect(parseNameStatusZ(Buffer.from('C50\u0000', 'utf8'))).toEqual([{ path: '', oldPath: '', status: 'copied' }]);
+    });
+
+    it('porcelain: skips a record too short to carry a path', () => {
+        expect(parsePorcelainZ(Buffer.from('M \u0000?? n.ts\u0000', 'utf8'))).toEqual([{ code: '??', path: 'n.ts', untracked: true }]);
+    });
+});
+
+describe('untracked files counted locally', () => {
+    it('marks an untracked file over the per-file cap too_large and counts an empty one as 0 lines and a last line with no newline', async () => {
+        const wt = await seededRepo();
+        write(wt, 'big.log', Buffer.alloc(2 * 1024 * 1024 + 1, 0x61));
+        write(wt, 'empty.txt', '');
+        write(wt, 'tail.txt', 'a\nb');
+        const files = (await summary(wt)).uncommitted.files;
+        expect(files.find((f) => f.path === 'big.log')).toMatchObject({ too_large: true, additions: 0 });
+        expect(files.find((f) => f.path === 'empty.txt')).toMatchObject({ too_large: false, additions: 0 });
+        expect(files.find((f) => f.path === 'tail.txt')).toMatchObject({ additions: 2 });
+    });
+});
+
+// ── Git on a runner (withRemoteGit) ─────────────────────────────────────────
+//
+// A runner-pinned checkout answers git through a callback. The fake below runs
+// real git in the local repo, except for the commands a test scripts, which is
+// how the odd answers a real repo will not give are reached.
+
+type Script = (args: string[]) => GitResult | undefined;
+
+function fakeRunner(wt: string, script: Script = () => undefined): RemoteGit & { calls: string[][] } {
+    const calls: string[][] = [];
+    const fn = (async (args: string[]) => {
+        calls.push(args);
+        const scripted = script(args);
+        if (scripted) return scripted;
+        try {
+            const r = await exec('git', ['-C', wt, ...args], { encoding: 'buffer', timeout: 20_000 });
+            return { code: 0, stdout: r.stdout, stderr: '' };
+        } catch (err) {
+            const e = err as { code?: number; stdout?: Buffer };
+            return { code: typeof e.code === 'number' ? e.code : 1, stdout: e.stdout ?? Buffer.alloc(0), stderr: '' };
+        }
+    }) as RemoteGit & { calls: string[][] };
+    fn.calls = calls;
+    return fn;
+}
+
+const out = (s: string | Buffer, code = 0): GitResult => ({ code, stdout: Buffer.isBuffer(s) ? s : Buffer.from(s, 'utf8'), stderr: '' });
+const has = (args: string[], ...want: string[]) => want.every((w) => args.includes(w));
+
+describe('withRemoteGit', () => {
+    it('runs every git call through the runner and lists untracked files without reading them', async () => {
+        const wt = await seededRepo();
+        write(wt, 'new.ts', 'a\nb\n');
+        const runner = fakeRunner(wt);
+        const res = await withRemoteGit(runner, () => summary(wt));
+        expect(res.uncommitted.files.find((f) => f.path === 'new.ts')).toMatchObject({ status: 'untracked', additions: 0 });
+        expect(runner.calls.some((a) => has(a, 'status', '--porcelain'))).toBe(true);
+        expect(await withRemoteGit(runner, () => runWorktreeGit(wt, ['rev-parse', '--abbrev-ref', 'HEAD']))).toMatchObject({ code: 0 });
+    });
+
+    it('drops name-status entries with no path, numstat rows with no name-status entry, and an untracked twin of a tracked path', async () => {
+        const wt = await seededRepo();
+        const runner = fakeRunner(wt, (a) => {
+            if (has(a, 'diff', '--name-status')) return out('M\u0000src/a.ts\u0000R100\u0000gone.ts\u0000');
+            if (has(a, 'diff', '--numstat')) return out('2\t1\tsrc/a.ts\u00009\t9\tstray.ts\u0000');
+            if (has(a, 'status', '--porcelain')) return out(' M src/a.ts\u0000?? src/a.ts\u0000');
+            return undefined;
+        });
+        const res = await withRemoteGit(runner, () => summary(wt));
+        expect(res.uncommitted.files).toEqual([
+            expect.objectContaining({ path: 'src/a.ts', status: 'modified', code: ' M', additions: 2, deletions: 1 }),
+        ]);
+    });
+
+    it("uses origin/HEAD's target as a base candidate and ignores an empty answer", async () => {
+        const wt = await seededRepo();
+        const head = (await git(wt, ['rev-parse', 'HEAD'])).trim();
+        await git(wt, ['update-ref', 'refs/remotes/origin/trunk', head]);
+        const viaHead = fakeRunner(wt, (a) => (has(a, 'symbolic-ref') ? out('refs/remotes/origin/trunk\n') : undefined));
+        expect((await withRemoteGit(viaHead, () => summary(wt, null))).base_ref).toBe('refs/remotes/origin/trunk');
+        const blank = fakeRunner(wt, (a) => (has(a, 'symbolic-ref') ? out('\n') : undefined));
+        expect((await withRemoteGit(blank, () => summary(wt, null))).base_ref).toBe('main');
+    });
+
+    it('treats a failed merge-base as no base, and a garbled commit count as zero', async () => {
+        const wt = await seededRepo();
+        const noMb = fakeRunner(wt, (a) => (has(a, 'merge-base') ? out('', 1) : undefined));
+        const a = await withRemoteGit(noMb, () => summary(wt));
+        expect(a).toMatchObject({ base_ref: null, base_sha: null });
+        expect(await withRemoteGit(noMb, () => patch(wt, 'src/a.ts', 'committed'))).toBeNull();
+
+        const garbled = fakeRunner(wt, (x) => (has(x, 'rev-list', '--count') ? out('lots\n') : undefined));
+        expect((await withRemoteGit(garbled, () => summary(wt))).commits_ahead_of_base).toBe(0);
+    });
+
+    it('finds the requested file among several in either scope', async () => {
+        const wt = await seededRepo();
+        await git(wt, ['checkout', '-b', 'feature']);
+        write(wt, 'src/b.ts', 'b\n');
+        write(wt, 'src/c.ts', 'c\n');
+        await commitAll(wt, 'two files');
+        write(wt, 'src/a.ts', 'changed\n');
+        write(wt, 'u1.ts', 'u1\n');
+        write(wt, 'u2.ts', 'u2\n');
+        expect(await patch(wt, 'src/c.ts', 'committed')).toMatchObject({ path: 'src/c.ts', binary: false });
+        expect((await patch(wt, 'u2.ts'))?.patch).toContain('+u2');
+        expect(await patch(wt, 'src/zzz.ts', 'committed')).toBeNull();
+    });
+
+    it('answers an untracked patch git could not produce as truncated', async () => {
+        const wt = await seededRepo();
+        write(wt, 'new.ts', 'n\n');
+        const runner = fakeRunner(wt, (a) => (has(a, '--no-index') ? out('', 2) : undefined));
+        expect(await withRemoteGit(runner, () => patch(wt, 'new.ts'))).toEqual({
+            path: 'new.ts', scope: 'uncommitted', patch: null, binary: false, truncated: true, byte_size: 0,
+        });
+    });
+
+    it('withholds a patch over the byte cap', async () => {
+        const wt = await seededRepo();
+        write(wt, 'src/a.ts', 'x\n');
+        const big = Buffer.alloc(600 * 1024, 0x61);
+        const runner = fakeRunner(wt, (a) => (has(a, '--unified=3', 'HEAD') ? out(big) : undefined));
+        expect(await withRemoteGit(runner, () => patch(wt, 'src/a.ts'))).toMatchObject({ patch: null, truncated: true, byte_size: big.length });
     });
 });

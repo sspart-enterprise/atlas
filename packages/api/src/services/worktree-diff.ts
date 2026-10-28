@@ -174,7 +174,7 @@ export function parseNumstatZ(buf: Buffer): NumstatEntry[] {
     const fields = splitNulFields(buf);
     const out: NumstatEntry[] = [];
     for (let i = 0; i < fields.length; i++) {
-        const rec = fields[i] ?? '';
+        const rec = fields[i]!;
         if (rec.length === 0) continue;
         const t1 = rec.indexOf('\t');
         const t2 = rec.indexOf('\t', t1 + 1);
@@ -236,9 +236,9 @@ export function parseNameStatusZ(buf: Buffer): NameStatusEntry[] {
     const fields = splitNulFields(buf);
     const out: NameStatusEntry[] = [];
     for (let i = 0; i < fields.length; i++) {
-        const token = fields[i] ?? '';
+        const token = fields[i]!;
         if (token.length === 0) continue;
-        const letter = token[0] ?? 'M';
+        const letter = token[0]!;
         if (letter === 'R' || letter === 'C') {
             const oldPath = fields[++i] ?? '';
             const path = fields[++i] ?? '';
@@ -267,7 +267,7 @@ export function parsePorcelainZ(buf: Buffer): PorcelainEntry[] {
     const fields = splitNulFields(buf);
     const out: PorcelainEntry[] = [];
     for (let i = 0; i < fields.length; i++) {
-        const raw = fields[i] ?? '';
+        const raw = fields[i]!;
         if (raw.length < 4) continue;
         const code = raw.slice(0, 2);
         const path = raw.slice(3);
@@ -317,7 +317,8 @@ function emptyScope(): CliSessionDiffScope {
 /** Sort, cap, and total a scope's files. Totals span the UNCAPPED set. */
 function finalizeScope(all: CliSessionDiffFile[]): CliSessionDiffScope {
     // Byte order, not locale — Windows dev and Linux CI must agree.
-    all.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    // Paths are unique (keyed maps), so there is no tie.
+    all.sort((a, b) => (a.path < b.path ? -1 : 1));
     let additions = 0;
     let deletions = 0;
     for (const f of all) {

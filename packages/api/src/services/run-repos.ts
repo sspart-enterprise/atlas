@@ -88,7 +88,8 @@ export async function runRepos(run: {
  * agent CLI reads — so agents know where each repo is and how to work them.
  */
 export function repositoriesMarkdown(repos: RunRepo[], branch: string | null): string {
-    const [first] = repos;
+    // Only multi-repo runs get this section, so there is always a first repo.
+    const first = repos[0]!;
     return [
         '',
         '## Repositories',
@@ -103,7 +104,7 @@ export function repositoriesMarkdown(repos: RunRepo[], branch: string | null): s
         '',
         '- This folder is not a git repo. Change each file in the repo it belongs to, and commit inside that repo (`git -C ./<repo> ...`).',
         '- Run every checklist script from inside each repo you changed: `(cd ./<repo> && bash ./.atlas/scripts/bash/<script>.sh)`.',
-        `- Put Task-wide files (specs, QA CSVs) in the first repo, \`./${first ? basename(first.path) : ''}\`.`,
+        `- Put Task-wide files (specs, QA CSVs) in the first repo, \`./${basename(first.path)}\`.`,
         '- When the workflow ends, Atlas pushes the branch and opens one pull request per repo you changed.',
         '- **This shared parent folder is temporary.** It is deleted at teardown, and each repo is merged and built on its own. Never import or require across repos by relative path (`../<other-repo>/...`) and never point a config or test fixture at a sibling folder — it resolves here and nowhere else, so the test passes in this run and fails in CI, in a fresh clone, and after merge. Cross-repo agreement is asserted by duplicating the expected values in each repo, not by reaching across.',
         '',
@@ -144,7 +145,7 @@ export async function taskCheckouts(taskId: string): Promise<TaskCheckouts> {
     const workspaces = new Set<string>();
     for (const source of sources) {
         const { repos, workspace } = await runRepos(source);
-        for (const { repo, path } of repos) checkouts.set(path, { repo, path, branch: source.branch ?? '' });
+        for (const { repo, path } of repos) checkouts.set(path, { repo, path, branch: source.branch! });
         if (workspace) workspaces.add(workspace);
     }
     return { checkouts: [...checkouts.values()], workspaces: [...workspaces] };
