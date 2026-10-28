@@ -143,12 +143,14 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
 Migrations run when the container starts. They only go forward: **take a backup first** (below);
-restoring it is the rollback. After the upgrade, everyone re-runs the `npm i -g …` line from My
+restoring it is the rollback. `scripts/docker-drill.sh` in the repository rehearses install,
+upgrade, backup/restore and restarts on a throwaway stack if you want to try a release first. After the upgrade, everyone re-runs the `npm i -g …` line from My
 runners so their runner matches the server.
 
 ## 8. Backups and restore
 
-Everything Atlas keeps is in Postgres, plus `ATLAS_MASTER_KEY`. Back up both.
+Everything Atlas keeps is in Postgres, plus `ATLAS_MASTER_KEY`. Back up both: store a copy of
+`deploy/.env` (it holds the key) with the dumps, somewhere as private as the dumps themselves.
 
 ```sh
 # Backup (consistent while Atlas runs)
@@ -161,6 +163,13 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T postg
   pg_restore -U atlas -d atlas --clean --if-exists < atlas-2026-10-28.dump
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env start atlas
 ```
+
+**On a new host** (the old one, or its volumes, are gone): put the saved `deploy/.env` back first.
+`ATLAS_MASTER_KEY` must be the one the dump was taken under, or no stored secret will decrypt;
+`POSTGRES_PASSWORD` may be new. Then `docker compose … up -d`, wait for `/api/health`, and run the
+restore above. The fresh server prints a setup token; ignore it, since the restored database already
+has its users and `/setup` closes again. People stay signed in: their sessions are in the dump. If
+the dump came from an older Atlas version, its migrations run when `atlas` starts.
 
 The `atlas-data` volume holds only the server's own clones of repos without a remote; runners keep
 their clones and worktrees on their own machines.

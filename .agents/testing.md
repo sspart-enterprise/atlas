@@ -127,6 +127,8 @@ two serialised runs. Do not "optimise" the local gate by re-parallelising it. Th
 
 The web bundle budget (`pnpm -F @atlas/web bundle:check`) is local-only too; `pnpm gate` still runs it.
 
+**`scripts/docker-drill.sh`** is the on-prem lifecycle drill (Atlas Enterprise spec §10, `docs/guide/install.md`), local-only, run by hand before a release: it builds the server image at `HEAD` and at an older commit (`DRILL_OLD_REF`, default the P3 commit, so the upgrade applies later migrations), then on compose project `atlas-drill` (port `DRILL_PORT`, 18090) runs a clean install (setup token, `/setup`, login, project + Task + shared secret, dev licence upload when `~/.atlas-license-dev/license-dev-private.pem` exists, runner tgz, 401 without a session, 403 for a foreign or missing Origin), an old→new upgrade over the same volumes, the guide's backup → `down -v` → restore with the same `ATLAS_MASTER_KEY` (the secret must still decrypt), `docker compose restart` and a Postgres restart (sessions survive, the atlas container must not crash), and hygiene (uid 1000, no secrets in history/env/files, healthcheck, graceful `docker stop`). Images build from `git archive`, so uncommitted work never goes in. Prints PASS/FAIL per check, exits non-zero on any failure, removes everything it created (`DRILL_KEEP=1` keeps the stack). `scripts/docker-drill.sh install` runs one step; `DRILL_SKIP_BUILD=1` reuses the images.
+
 ## What's deferred
 
 Remaining test-surface work for future sessions:
