@@ -310,7 +310,7 @@ function sourceRowToSource(r: {
         project_id: r.project_id,
         jql: r.jql,
         workflow_id: r.workflow_id,
-        repo_ids: r.repo_ids ?? [],
+        repo_ids: r.repo_ids,
     };
 }
 
@@ -388,7 +388,7 @@ async function createSource(
         .select((eb) => eb.fn.countAll().as('n'))
         .where('project_id', '=', projectId)
         .executeTakeFirst();
-    if (Number(existing?.n ?? 0) >= MAX_SOURCES_PER_PROJECT) {
+    if (Number(existing?.n) >= MAX_SOURCES_PER_PROJECT) {
         throw new ApiError(
             'conflict',
             `A project holds at most ${MAX_SOURCES_PER_PROJECT} Jira sources`,
@@ -435,7 +435,7 @@ async function deleteSource(projectId: string, id: number): Promise<boolean> {
         .where('id', '=', id)
         .where('project_id', '=', projectId)
         .executeTakeFirst();
-    return Number(res.numDeletedRows ?? 0) > 0;
+    return res.numDeletedRows > 0n;
 }
 
 async function getConfig(): Promise<IJiraConfig> {
@@ -580,14 +580,12 @@ function text(v: unknown): string {
     if (typeof v === 'string') return v;
     if (typeof v === 'number' || typeof v === 'boolean') return String(v);
     if (Array.isArray(v)) return v.map(text).filter(Boolean).join(', ');
-    if (typeof v === 'object') {
-        const o = v as Record<string, unknown>;
-        for (const k of ['displayName', 'name', 'value', 'key']) {
-            if (typeof o[k] === 'string') return o[k];
-        }
-        return JSON.stringify(v);
+    // Parsed JSON, so anything left is an object.
+    const o = v as Record<string, unknown>;
+    for (const k of ['displayName', 'name', 'value', 'key']) {
+        if (typeof o[k] === 'string') return o[k];
     }
-    return '';
+    return JSON.stringify(v);
 }
 
 // Jira text is written by anyone with access to the issue and becomes agent
@@ -964,7 +962,8 @@ async function importIssue(
     if (workflowId && queue) {
         try {
             await workflowsService.setItemWorkflow(task.id, workflowId);
-            queuedOn = (await workflowsService.get(workflowId))?.name ?? workflowId;
+            // setItemWorkflow just found it.
+            queuedOn = (await workflowsService.get(workflowId))!.name;
         } catch {
             /* the source went stale (workflow deleted/changed): fall through to "pick one" */
         }
@@ -975,7 +974,8 @@ async function importIssue(
     const elsewhereNames = await Promise.all(
         distinctRepos(matches, (m) => m.source.project_id !== projectId).map(
             async (r) =>
-                `${(await projectsService.get(r.project_id))?.name ?? r.project_id} / ${r.name}`
+                // A repo's project row outlives it (ON DELETE CASCADE).
+                `${(await projectsService.get(r.project_id))!.name} / ${r.name}`
         )
     );
     await notificationsService.create({
@@ -1338,7 +1338,8 @@ async function transitionTo(c: Creds, key: string, names: string[]): Promise<str
         const t = transitions?.find((x) => x.to?.name?.toLowerCase() === n);
         if (t) {
             await jiraFetch(c, `${issuePath}/transitions`, { method: 'POST', body: { transition: { id: t.id } } });
-            return t.to?.name ?? n;
+            // Found by its name just above.
+            return t.to!.name!;
         }
     }
     throw new Error(`${key}: Jira offers no transition from "${current}" to ${names.map((n) => `"${n}"`).join(' / ')}`);
