@@ -31,4 +31,8 @@ ENV NODE_ENV=production \
     ATLAS_BIND_HOST=0.0.0.0 \
     API_PORT=8080
 EXPOSE 8080
-CMD ["sh", "-c", "pnpm -F @atlas/api db:migrate && exec pnpm -F @atlas/api start"]
+WORKDIR /app/packages/api
+# node is exec'd directly, not through `pnpm start`: pnpm (and the tsx CLI)
+# sit between docker and node and kill it on SIGTERM, so the server's
+# graceful shutdown never ran and `docker stop` exited 1.
+CMD ["sh", "-c", "node --import tsx src/db/run-migrations.ts latest && exec node --import tsx src/main.ts"]

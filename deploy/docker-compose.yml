@@ -33,6 +33,8 @@ services:
       dockerfile: Dockerfile
     image: ${ATLAS_IMAGE:-atlas:latest}
     restart: unless-stopped
+    # tini as PID 1: forwards SIGTERM to node and reaps orphaned git / CLI children.
+    init: true
     depends_on:
       postgres:
         condition: service_healthy
