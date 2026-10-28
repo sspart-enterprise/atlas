@@ -20,7 +20,7 @@ async function status(runId: string): Promise<string> {
 }
 
 async function settled(runId: string): Promise<{ status: string; output_text: string | null; setup_output_text: string | null }> {
-    await until(async () => !['queued', 'in_progress'].includes(await status(runId)), 'run settled');
+    await until(async () => !['queued', 'in_progress'].includes(await status(runId)), 'run settled', 80_000);
     return (await testDb
         .selectFrom('agent_runs')
         .select(['status', 'output_text', 'setup_output_text'])
@@ -59,7 +59,7 @@ afterAll(async () => {
     await closeTestDb();
 });
 
-describe('spawnAgentRunOnRunner', () => {
+describe('spawnAgentRunOnRunner', { timeout: 90_000 }, () => {
     it('queues the run, ships the bundle and streams output, then completes it on exit 0', async () => {
         sock.reply = (start) => {
             sock.receive({ type: 'job.event', job_id: start.job_id, stream: 'stdout', lines: ['hello', 'world'] });

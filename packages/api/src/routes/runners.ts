@@ -79,6 +79,7 @@ export async function runnersRoutes(app: FastifyInstance) {
 
     app.get('/api/runners/connect', { websocket: true }, (sock: WebSocket, req: FastifyRequest) => {
         // The principal hook resolved the runner token; authz admitted only a runner.
+        /* v8 ignore next -- unreachable: the authz preHandler refuses any other principal (rule 'runner') before the upgrade */
         if (req.principal?.kind !== 'runner') {
             sock.close(1008, 'runner token required');
             return;
