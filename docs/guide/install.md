@@ -126,7 +126,12 @@ ATLAS_AI_ENABLED=true atlas-runner run --name laptop
 - Set `ATLAS_AI_ENABLED=true` when you start it: without it the runner simulates agent runs (useful
   for a dry run of the setup, not for real work).
 - The runner hosts the Atlas MCP endpoint for its agents on `127.0.0.1:4500` (`--proxy-port` on
-  `configure` changes it).
+  `configure` changes it). `configure` also registers that endpoint as the `atlas` MCP server for
+  the AI CLIs it finds: `~/.claude.json` for Claude Code (and Ollama, which runs it;
+  `CLAUDE_CONFIG_DIR` moves it) and `~/.copilot/mcp-config.json` for Copilot (`COPILOT_HOME`).
+  Other entries in those files are kept, an identical `atlas` entry is left alone, and a file that
+  is not valid JSON is never rewritten (configure prints the URL to add by hand). With
+  `--proxy-port 0` the port changes every run, so nothing is registered.
 - A queued Task runs only on its owner's online runner. If the owner has none, it waits, and the
   Queue says so. Org admins see every runner under **Admin → Runners** and can revoke any.
 

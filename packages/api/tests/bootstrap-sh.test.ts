@@ -102,12 +102,13 @@ describe('scripts/bootstrap.sh', () => {
             'pnpm db:up',
             'pnpm db:wait',
             'pnpm db:migrate',
-            // Byte-for-byte what bootstrap.ps1 registers.
-            'claude mcp add-json atlas --scope user {"url":"http://127.0.0.1:4500/mcp"}',
             'pnpm doctor',
         ]) {
             expect(plan, cmd).toContain(cmd);
         }
+        // Spec §10: MCP registration moved to `atlas-runner configure`.
+        expect(plan.some((c) => c.includes('mcp'))).toBe(false);
+        expect(r.out).toContain('atlas-runner configure');
         // Order is the contract: tools before repo, doctor last.
         expect(plan.indexOf('brew install git')).toBeLessThan(plan.indexOf('pnpm install'));
         expect(plan.at(-1)).toBe('pnpm doctor');
@@ -128,7 +129,6 @@ describe('scripts/bootstrap.sh', () => {
             'get.docker.com',
             'systemctl enable --now docker',
             'apt-get install -y gh',
-            'claude mcp add-json atlas --scope user',
             'pnpm db:migrate',
         ]) {
             expect(has(s), s).toBe(true);
@@ -157,7 +157,7 @@ describe('scripts/bootstrap.sh', () => {
         expect(r.out).not.toContain('Finished steps are detected');
     });
 
-    it('--skip-optional-clis installs and registers none of gh / Copilot / Claude', () => {
+    it('--skip-optional-clis installs none of gh / Copilot / Claude', () => {
         const r = sandbox({ uname: 'echo Darwin', brew: 'echo "Homebrew 4.4.0"' }).run('--dry-run', '--non-interactive', '--skip-optional-clis');
         expect(r.code, r.out).toBe(0);
         const plan = planned(r.out).join('\n');
@@ -170,8 +170,6 @@ describe('scripts/bootstrap.sh', () => {
         writeFileSync(join(box.root, '.env'), 'ATLAS_MASTER_KEY=abc\n');
         writeFileSync(join(box.root, '.env.prod'), 'ATLAS_MASTER_KEY=def\n');
         mkdirSync(join(box.root, 'node_modules'));
-        mkdirSync(join(box.home, '.copilot'));
-        writeFileSync(join(box.home, '.copilot', 'mcp-config.json'), '{"mcpServers":{"atlas":{"type":"http"}}}');
         const r = box.run('--dry-run', '--non-interactive');
         expect(r.code, r.out).toBe(0);
         expect(planned(r.out)).toEqual(['pnpm db:up', 'pnpm db:wait', 'pnpm db:migrate', 'pnpm doctor']);
@@ -189,8 +187,6 @@ describe('scripts/bootstrap.sh', () => {
             '.env.prod already exists',
             '.env already has ATLAS_MASTER_KEY',
             'existing node_modules',
-            'atlas already registered with Claude Code CLI',
-            'atlas already in GitHub Copilot CLI config',
         ]) {
             expect(r.out, kept).toContain(`keep: ${kept}`);
         }
@@ -201,7 +197,7 @@ describe('scripts/bootstrap.sh', () => {
             uname: 'echo Darwin',
             ...CONFIGURED,
             pnpm: 'case "$1" in --version) echo 9.15.0;; *) echo "pnpm $*" >> "$HOME/pnpm.log";; esac',
-            claude: 'case "$1" in --version) echo 2.0.0;; mcp) [ "$2" = get ] && exit 1; echo "claude $*" >> "$HOME/claude.log";; esac',
+            claude: 'case "$1" in --version) echo 2.0.0;; *) echo "claude $*" >> "$HOME/claude.log";; esac',
             gh: 'echo "gh version 2.60.0"',
         });
         const first = box.run('--non-interactive');
@@ -210,7 +206,7 @@ describe('scripts/bootstrap.sh', () => {
         expect(env).toMatch(/^POSTGRES_USER=\nATLAS_MASTER_KEY=[A-Za-z0-9+/]{43}=\n$/);
         expect(readFileSync(join(box.root, '.env.prod'), 'utf8')).toMatch(/^ATLAS_MASTER_KEY=[A-Za-z0-9+/]{43}=\n$/);
         expect(readFileSync(join(box.home, 'pnpm.log'), 'utf8')).toBe('pnpm install\npnpm db:up\npnpm db:wait\npnpm db:migrate\npnpm doctor\n');
-        expect(readFileSync(join(box.home, 'claude.log'), 'utf8')).toBe('claude mcp add-json atlas --scope user {"url":"http://127.0.0.1:4500/mcp"}\n');
+        expect(existsSync(join(box.home, 'claude.log'))).toBe(false);
 
         mkdirSync(join(box.root, 'node_modules'));
         const second = box.run('--non-interactive');
@@ -224,7 +220,7 @@ describe('scripts/bootstrap.sh', () => {
         mkdirSync(join(box.root, 'node_modules'));
         const r = box.run('--non-interactive');
         expect(r.code).toBe(3);
-        expect(r.out).toContain('Step 12/14 (Database (Postgres via Docker Compose)) failed with exit code 3');
+        expect(r.out).toContain('Step 12/13 (Database (Postgres via Docker Compose)) failed with exit code 3');
         expect(r.out).toContain('re-run:  bash scripts/bootstrap.sh');
     });
 

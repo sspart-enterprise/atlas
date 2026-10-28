@@ -15,7 +15,10 @@ token) and the runner forgets it when the job ends.
 ```
 src/
 ├── cli.ts         → `atlas-runner configure | run` (argv only; no logic)
-├── configure.ts   → device-code registration, saves ~/.atlas-runner/<name>/config.json (0600)
+├── configure.ts   → device-code registration, saves ~/.atlas-runner/<name>/config.json (0600), then
+│                    registers the `atlas` MCP server (its local proxy URL) in ~/.claude.json and
+│                    ~/.copilot/mcp-config.json for the CLIs probe finds (spec §10; the repo
+│                    bootstrap scripts no longer do this)
 ├── config.ts      → config file load/save (ATLAS_RUNNER_HOME moves the root)
 ├── client.ts      → startRunner(): socket, hello/heartbeat/reconnect, job dispatch, result buffer
 ├── layout.ts      → where a run's clones and checkouts live (deterministic from repos + branch)

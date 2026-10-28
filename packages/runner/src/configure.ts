@@ -1,7 +1,9 @@
-import { hostname } from 'node:os';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir, hostname } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import type { IRunnerDeviceCode, IRunnerDeviceToken } from '@atlas/shared';
 import { saveConfig, type IRunnerConfig } from './config.js';
+import { probeCapabilities } from './probe.js';
 
 export interface IConfigureOptions {
     url: string;
@@ -11,12 +13,72 @@ export interface IConfigureOptions {
     log?: (line: string) => void;
     /** Poll interval override (tests). */
     intervalMs?: number;
+    /** Which AI CLIs to register the MCP server for; probed when absent. */
+    clis?: { claude: boolean; copilot: boolean };
+    /** Home folder holding the CLIs' configs (tests); defaults to the user's. */
+    home?: string;
 }
 
 async function post<T>(url: string, body: unknown): Promise<T> {
     const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (!res.ok) throw new Error(`${url} answered ${res.status}: ${await res.text()}`);
     return (await res.json()) as T;
+}
+
+type McpWrite = 'registered' | 'kept' | 'unreadable';
+
+function writeAtlasMcp(file: string, url: string): McpWrite {
+    let cfg: { mcpServers?: Record<string, unknown> } = {};
+    const raw = existsSync(file) ? readFileSync(file, 'utf8') : '';
+    if (raw.trim()) {
+        let parsed: unknown;
+        try {
+            parsed = JSON.parse(raw);
+        } catch {
+            return 'unreadable';
+        }
+        // Never rewrite a file we do not understand: it is the user's CLI config.
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return 'unreadable';
+        cfg = parsed as typeof cfg;
+    }
+    const entry = { type: 'http', url };
+    if (JSON.stringify(cfg.mcpServers?.['atlas']) === JSON.stringify(entry)) return 'kept';
+    cfg.mcpServers = { ...cfg.mcpServers, atlas: entry };
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `${JSON.stringify(cfg, null, 2)}
+`, 'utf8');
+    return 'registered';
+}
+
+/**
+ * Spec §10: the `atlas` MCP entry the repo bootstrap scripts used to add now
+ * points at this runner's local proxy, for each AI CLI found on the machine.
+ * Ollama runs the claude binary, so it shares claude's entry.
+ */
+async function registerMcp(config: IRunnerConfig, opts: IConfigureOptions, log: (line: string) => void): Promise<void> {
+    if (config.proxy_port === 0) {
+        log('MCP not registered: port 0 picks a free port each run. Configure with --proxy-port <port> to register the atlas MCP server.');
+        return;
+    }
+    const clis = opts.clis ?? (await probeCapabilities(false));
+    const home = opts.home ?? homedir();
+    const files = {
+        claude: join(process.env['CLAUDE_CONFIG_DIR']?.trim() || home, '.claude.json'),
+        copilot: join(process.env['COPILOT_HOME']?.trim() || join(home, '.copilot'), 'mcp-config.json'),
+    };
+    const url = `http://127.0.0.1:${config.proxy_port}/mcp`;
+    for (const cli of ['claude', 'copilot'] as const) {
+        if (!clis[cli]) {
+            log(`${cli} not found; skipped its MCP registration.`);
+            continue;
+        }
+        const result = writeAtlasMcp(files[cli], url);
+        log(
+            result === 'unreadable'
+                ? `Could not read ${files[cli]} as a JSON object; add the atlas MCP server (${url}) by hand.`
+                : `atlas MCP server ${result === 'kept' ? 'already registered' : 'registered'} for ${cli}: ${files[cli]}`,
+        );
+    }
 }
 
 /**
@@ -45,6 +107,7 @@ export async function configureRunner(opts: IConfigureOptions): Promise<IRunnerC
             proxy_port: opts.proxyPort ?? 4500,
         };
         const file = saveConfig(config);
+        await registerMcp(config, opts, log);
         log(`Runner "${config.name}" is connected to your account. Config: ${file}`);
         log(`Start it with: atlas-runner run --name ${config.name}`);
         return config;

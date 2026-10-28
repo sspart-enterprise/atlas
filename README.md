@@ -18,8 +18,8 @@ projects; the agents and git run on each person's machine in `atlas-runner`.
 ## One-command install (Windows)
 
 Skip the manual prerequisites section if you're on Windows 11 and want a
-single command to set everything up — tools, env files, MCP token, database,
-MCP client registration, and verification:
+single command to set everything up — tools, env files, master key, database,
+and verification:
 
 ```powershell
 # Open an ELEVATED PowerShell at the repo root, then:
@@ -30,9 +30,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1
 Desktop, GitHub CLI, GitHub Copilot CLI extension, and Claude Code CLI via
 `winget`; enables WSL2 + Windows long paths; copies `.env` / `.env.prod` from
 their examples; generates a random `ATLAS_MASTER_KEY`; runs `pnpm install`;
-brings Postgres up and applies migrations; registers `atlas` as an MCP server
-with Claude Code CLI and GitHub Copilot CLI; and finishes by running
-`pnpm doctor`. It is idempotent — re-running on a configured machine walks
+brings Postgres up and applies migrations; and finishes by running
+`pnpm doctor`. Registering `atlas` as an MCP server with Claude Code CLI and
+GitHub Copilot CLI is `atlas-runner configure`'s job (it points them at the
+runner's local proxy; `docs/guide/install.md`), or do it by hand as below. It is idempotent — re-running on a configured machine walks
 every prompt with **Keep** as the default, so a single Enter trip-through is
 safe.
 
@@ -75,8 +76,8 @@ extension and Claude Code CLI (`npm install -g @anthropic-ai/claude-code`). On
 macOS without Homebrew it offers to install Homebrew first. Then it copies
 `.env` / `.env.prod` from their examples, generates a random
 `ATLAS_MASTER_KEY`, runs `pnpm install`, brings Postgres up and migrates it,
-registers `atlas` with Claude Code CLI (the same `claude mcp add-json` call as
-the Windows script) and Copilot CLI, and finishes with `pnpm doctor`.
+and finishes with `pnpm doctor`. Like the Windows script, it leaves MCP
+registration to `atlas-runner configure`.
 
 It is idempotent: every step checks first and prints `keep:` when there is
 nothing to do, so re-running on a configured machine changes nothing. If a

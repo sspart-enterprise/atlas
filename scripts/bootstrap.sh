@@ -3,8 +3,9 @@
 #
 # The bash sibling of scripts/bootstrap.ps1. Same steps, same order, same
 # end state: tools installed, .env + .env.prod created, ATLAS_MASTER_KEY
-# generated, pnpm install, Postgres up + migrated, `atlas` registered with
-# Claude Code CLI (and Copilot CLI), then `pnpm doctor`.
+# generated, pnpm install, Postgres up + migrated, then `pnpm doctor`.
+# Registering the `atlas` MCP server is `atlas-runner configure`'s job (spec
+# §10): it points the CLIs at the runner's local proxy.
 #
 #   bash scripts/bootstrap.sh [--skip-optional-clis] [--non-interactive] [--dry-run]
 #
@@ -35,24 +36,17 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Test seam: the Debian/Fedora/Arch branches are chosen from os-release, and a
 # test cannot write /etc/os-release. Nothing else reads this variable.
 OS_RELEASE_FILE="${ATLAS_BOOTSTRAP_OS_RELEASE:-/etc/os-release}"
-MCP_URL='http://127.0.0.1:4500/mcp'
-# Byte-for-byte the JSON bootstrap.ps1 passes to `claude mcp add-json`.
-MCP_ADD_JSON='{"url":"http://127.0.0.1:4500/mcp"}'
 
 DRY_RUN=0
 NON_INTERACTIVE=0
 SKIP_OPTIONAL=0
 STEP=0
-TOTAL=14
+TOTAL=13
 STEP_NAME='startup'
 PLATFORM=''
 PM=''
 APT_UPDATED=0
 DOCKER_GROUP_ADDED=0
-# Set when this run installs a tool, so --dry-run can plan the steps that
-# depend on it (registration needs claude) even though it is not really there.
-PLANNED_CLAUDE=0
-PLANNED_COPILOT=0
 
 usage() {
     cat <<'EOF'
@@ -61,8 +55,8 @@ Usage: bash scripts/bootstrap.sh [options]
 One-command install for Atlas on macOS and Linux. Installs Git, Node >= 20,
 pnpm >= 9, Docker (+ compose), and optionally gh, the GitHub Copilot CLI
 extension and Claude Code CLI; creates .env / .env.prod; generates
-ATLAS_MASTER_KEY; runs pnpm install; starts and migrates Postgres; registers
-the atlas MCP server; finishes with pnpm doctor.
+ATLAS_MASTER_KEY; runs pnpm install; starts and migrates Postgres; finishes
+with pnpm doctor. (atlas-runner configure registers the atlas MCP server.)
 
 Options:
   --skip-optional-clis  Skip gh / Copilot / Claude Code CLI installs.
@@ -172,7 +166,6 @@ manual_steps() {
 Then, from the repo root:
   cp .env.example .env && cp .env.prod.example .env.prod
   pnpm install && pnpm db:up && pnpm db:wait && pnpm db:migrate
-  claude mcp add-json atlas --scope user '{"url":"http://127.0.0.1:4500/mcp"}'
   pnpm doctor
 EOF
 }
@@ -387,7 +380,6 @@ ensure_copilot() {
         { info 'skipped by choice'; return; }
     if [ "$DRY_RUN" -eq 1 ]; then
         run gh extension install github/gh-copilot
-        PLANNED_COPILOT=1
         return
     fi
     gh auth status >/dev/null 2>&1 || warn 'gh is not signed in; the install may fail. Run gh auth login and re-run if so.'
@@ -405,7 +397,6 @@ ensure_claude() {
     if [ "$PM" = 'brew' ]; then prefix="$HOME"; fi
     if have npm; then prefix="$(npm prefix -g 2>/dev/null || echo "$prefix")"; fi
     maybe_root "$prefix" npm install -g @anthropic-ai/claude-code
-    PLANNED_CLAUDE=1
 }
 
 # -----------------------------------------------------------------------------
@@ -489,52 +480,6 @@ ensure_database() {
     run pnpm db:migrate
 }
 
-# Adds mcpServers.atlas = {type: http, url} to a JSON config file unless an
-# entry is already there. An existing, different entry is kept: it is the
-# Owner's, and bootstrap.ps1 defaults that prompt to Keep as well.
-merge_mcp_json() {
-    local path="$1" label="$2"
-    if [ -f "$path" ] && grep -q '"atlas"' "$path"; then
-        keep "atlas already in $label"
-        return
-    fi
-    if [ "$DRY_RUN" -eq 1 ]; then
-        printf '[dry-run] add mcpServers.atlas {"type":"http","url":"%s"} to %s\n' "$MCP_URL" "$path"
-        return
-    fi
-    mkdir -p "$(dirname "$path")"
-    node -e '
-        const fs = require("fs");
-        const [path, url] = process.argv.slice(1);
-        const cfg = fs.existsSync(path) && fs.readFileSync(path, "utf8").trim()
-            ? JSON.parse(fs.readFileSync(path, "utf8")) : {};
-        cfg.mcpServers = cfg.mcpServers || {};
-        cfg.mcpServers.atlas = { type: "http", url };
-        fs.writeFileSync(path, JSON.stringify(cfg, null, 2) + "\n");
-    ' "$path" "$MCP_URL"
-    info "Added atlas to $label."
-}
-
-ensure_mcp_clients() {
-    step 'MCP client registration'
-    if have claude || [ "$PLANNED_CLAUDE" -eq 1 ]; then
-        if have claude && claude mcp get atlas >/dev/null 2>&1; then
-            keep 'atlas already registered with Claude Code CLI'
-        elif ! run claude mcp add-json atlas --scope user "$MCP_ADD_JSON"; then
-            warn 'claude mcp add-json failed; writing ~/.claude.json directly.'
-            merge_mcp_json "$HOME/.claude.json" "$HOME/.claude.json"
-        fi
-    else
-        info 'claude not installed; skipping Claude Code CLI registration.'
-    fi
-
-    if has_copilot_ext || [ "$PLANNED_COPILOT" -eq 1 ]; then
-        merge_mcp_json "$HOME/.copilot/mcp-config.json" 'GitHub Copilot CLI config'
-    else
-        info 'gh-copilot extension not installed; skipping Copilot CLI config.'
-    fi
-}
-
 run_doctor() {
     step 'Verify (pnpm doctor)'
     run pnpm doctor
@@ -562,7 +507,6 @@ ensure_env_files
 ensure_master_key
 ensure_pnpm_install
 ensure_database
-ensure_mcp_clients
 run_doctor
 
 printf '\n=== Bootstrap complete ===\n'
@@ -579,6 +523,9 @@ For live agent runs, sign in to the CLIs that need a browser:
     claude login         # Anthropic
     gh auth login        # GitHub (also unlocks gh copilot)
 Optional: Ollama (https://ollama.com) enables the free local `ollama` CLI option.
+
+The atlas MCP server is registered with your AI CLIs by `atlas-runner configure`
+(docs/guide/install.md, "Connecting runners").
 EOF
 if [ "$DOCKER_GROUP_ADDED" -eq 1 ]; then
     info 'You were added to the docker group: log out and back in before pnpm dev.'
