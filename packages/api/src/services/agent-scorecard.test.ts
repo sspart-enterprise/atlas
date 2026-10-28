@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 
-import { agentPerformance, scoreAgents } from './agent-scorecard.js';
+import { agentPerformance, fleetPerformance, iso, runPrs, scoreAgents, seconds } from './agent-scorecard.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
 
@@ -467,5 +467,59 @@ describe('agentPerformance', () => {
         const perf = await agentPerformance('agent-coder');
         expect(perf.quality.dispatches).toBe(1);
         expect(perf.cost.total_usd).toBe(1);
+    });
+});
+
+describe('helpers and edge rows', () => {
+    it('iso passes strings through and seconds never goes negative', () => {
+        expect(iso('2026-01-01')).toBe('2026-01-01');
+        expect(iso(undefined)).toBeNull();
+        expect(seconds('2026-01-01T00:01:00Z', '2026-01-01T00:00:00Z')).toBe(0);
+    });
+
+    it('reads cache hits, a trace with no tool map, and breaks a tie in calls by name', async () => {
+        await workflowRun();
+        const trace = (tools: Record<string, number> | undefined) => ({
+            source: 'claude', turns: 2, tool_calls: 2, ...(tools ? { tools } : {}), tool_sequence: [],
+            thinking_blocks: 0, subagent_turns: 0, files_touched: [], errors: 0, ttft_ms: null, truncated: false,
+        });
+        await step({ node: 'n1', trace: trace({ Write: 2, Edit: 2 }) });
+        await step({ node: 'n2', trace: trace(undefined) });
+        await testDb.updateTable('agent_runs').set({ input_tokens: 30, cache_read_tokens: 70 } as never).execute();
+
+        const perf = await agentPerformance('agent-coder');
+        expect(perf.tools.top.map((t) => t.name)).toEqual(['Edit', 'Write']);
+        expect(perf.tools.runs_with_trace).toBe(2);
+        expect(perf.latency.ttft_p50_ms).toBeNull();
+        expect(perf.cost.cache_hit_pct).toBe(0.7);
+    });
+
+    it('leaves agent-test runs out when asked to', async () => {
+        await workflowRun();
+        await step({ node: 'n1' });
+        await testDb.insertInto('items').values({ id: 'it-test', type: 'task', project_id: 'p1', title: 't', status: 'draft', is_test: true } as never).execute();
+        await testDb.updateTable('workflow_runs').set({ item_id: 'it-test' }).where('id', '=', 'wr-1').execute();
+        expect((await scoreAgents({ exclude_test_items: true })).agents).toEqual([]);
+        expect((await scoreAgents({})).agents).toHaveLength(1);
+    });
+});
+
+describe('runPrs', () => {
+    it('falls back to pr_url when pr_urls is not a list, and has no time-to-PR for a run still going', async () => {
+        await workflowRun();
+        await step({ node: 'n1' });
+        await testDb
+            .updateTable('workflow_runs')
+            .set({ pr_urls: JSON.stringify({ not: 'a list' }), pr_url: 'https://github.com/a/b/pull/1', finished_at: null } as never)
+            .where('id', '=', 'wr-1')
+            .execute();
+        const [run] = await runPrs(await scoreAgents({}));
+        expect(run).toMatchObject({ opened: 1, merged: 0, s_to_pr: null });
+    });
+
+    it('a fleet read with no window says so', async () => {
+        const fleet = await fleetPerformance();
+        expect(fleet.window).toEqual({ since: null, until: null });
+        expect(fleet.agents).toEqual([]);
     });
 });

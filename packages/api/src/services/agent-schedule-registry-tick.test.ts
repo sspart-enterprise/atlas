@@ -160,4 +160,25 @@ describe('tickAgentScheduler — licence check-in (spec §4.3)', () => {
         vi.mocked(checkInIfDue).mockRejectedValueOnce(new Error('portal down'));
         await expect(tickAgentScheduler()).resolves.toBeUndefined();
     });
+
+    it('logs the check-in outcome under debug, and only when it was not skipped', async () => {
+        const prev = process.env['ATLAS_LOG_LEVEL'];
+        process.env['ATLAS_LOG_LEVEL'] = 'debug';
+        const logSpy = vi.spyOn(console, 'log');
+        logSpy.mockClear();
+        try {
+            vi.mocked(checkInIfDue).mockResolvedValueOnce('ok');
+            await tickAgentScheduler();
+            expect(logSpy).toHaveBeenCalledWith('[license] check-in ok');
+            vi.mocked(checkInIfDue).mockRejectedValueOnce('portal down');
+            await tickAgentScheduler();
+            expect(logSpy).toHaveBeenCalledWith('[license] tick failed: portal down');
+            logSpy.mockClear();
+            await tickAgentScheduler();
+            expect(logSpy.mock.calls.flat().join(' ')).not.toContain('[license]');
+        } finally {
+            if (prev === undefined) delete process.env['ATLAS_LOG_LEVEL'];
+            else process.env['ATLAS_LOG_LEVEL'] = prev;
+        }
+    });
 });

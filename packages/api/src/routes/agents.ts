@@ -394,8 +394,9 @@ export async function agentsRoutes(app: FastifyInstance) {
         // The spread was always in the same 20 rows and always thrown away. A
         // mean alone reads as a promise; a range reads as what it is.
         const sorted = [...costs].sort((a, b) => a - b);
+        // Only called on a non-empty list, so the index is always in range.
         const at = (q: number) =>
-            sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))];
+            sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))]!;
         const round = (v: number) => Number(v.toFixed(4));
         return reply.send({
             // Null rather than 0: "we do not know yet" and "it is free" are
@@ -410,7 +411,7 @@ export async function agentsRoutes(app: FastifyInstance) {
             estimated_range_usd:
                 sorted.length === 0
                     ? null
-                    : [round((at(0.25) ?? 0) * samples), round((at(0.75) ?? 0) * samples)],
+                    : [round(at(0.25) * samples), round(at(0.75) * samples)],
         });
     });
 
@@ -450,7 +451,7 @@ export async function agentsRoutes(app: FastifyInstance) {
 
     // Registered as a static path, so Fastify matches it ahead of `/api/agents/:id`.
     app.get('/api/agents/performance', async (req, reply) => {
-        const { days } = FleetQuerySchema.parse(req.query ?? {});
+        const { days } = FleetQuerySchema.parse(req.query);
         return reply.send(await fleetPerformance({ since: defaultSince(Number(days)) }));
     });
 
@@ -596,7 +597,7 @@ export async function agentsRoutes(app: FastifyInstance) {
      * makes a per-agent verdict safe where a cross-agent number is not.
      */
     app.get('/api/agent-qualification', async (req, reply) => {
-        const q = QualificationQuerySchema.parse(req.query ?? {});
+        const q = QualificationQuerySchema.parse(req.query);
         if (q.agent_id && !(await agentsService.get(q.agent_id))) {
             return reply.status(404).send({ error: 'Agent not found' });
         }

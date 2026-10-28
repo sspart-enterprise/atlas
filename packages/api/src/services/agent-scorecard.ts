@@ -220,7 +220,8 @@ export async function scoreAgents(scope: ScorecardScope = {}): Promise<Scorecard
     const allRunIds = [...rootIds, ...children.map((c) => c.id)];
     const rootOf = new Map<string, string>();
     for (const id of rootIds) rootOf.set(id, id);
-    for (const c of children) rootOf.set(c.id, c.parent_workflow_run_id ?? c.id);
+    // Selected by `parent_workflow_run_id IN rootIds`, so never null.
+    for (const c of children) rootOf.set(c.id, c.parent_workflow_run_id!);
 
     // 3. Every dispatch, and the required checklists needed to replay routing.
     const rawSteps = await db
@@ -238,7 +239,8 @@ export async function scoreAgents(scope: ScorecardScope = {}): Promise<Scorecard
         ...s,
         started_at: iso(s.started_at),
         completed_at: iso(s.completed_at),
-        created_at: iso(s.created_at) ?? '',
+        // NOT NULL columns, so iso() never returns null for them.
+        created_at: iso(s.created_at)!,
     }));
 
     const checklistRows = await db
@@ -264,7 +266,7 @@ export async function scoreAgents(scope: ScorecardScope = {}): Promise<Scorecard
         .where('workflow_run_id', 'in', allRunIds)
         .orderBy('created_at', 'asc')
         .execute();
-    const gateRows = rawGates.map((g) => ({ ...g, created_at: iso(g.created_at) ?? '' }));
+    const gateRows = rawGates.map((g) => ({ ...g, created_at: iso(g.created_at)! }));
 
     // 4. Replay routing for every dispatch.
     type Routed = (typeof steps)[number] & { routing: ReturnType<typeof decideRunRouting>['kind'] };
@@ -289,7 +291,8 @@ export async function scoreAgents(scope: ScorecardScope = {}): Promise<Scorecard
     const byAgent = new Map<string, AgentScore>();
     const stepGroups = new Map<string, Routed[]>();
     for (const r of routed) {
-        const key = `${r.workflow_run_id ?? 'none'}::${r.node_id ?? r.agent_id}`;
+        // Every dispatch here was selected by its workflow run.
+        const key = `${r.workflow_run_id}::${r.node_id ?? r.agent_id}`;
         const list = stepGroups.get(key) ?? [];
         list.push(r);
         stepGroups.set(key, list);
@@ -308,11 +311,10 @@ export async function scoreAgents(scope: ScorecardScope = {}): Promise<Scorecard
         byAgent.set(r.agent_id, score);
     }
 
+    // Each group holds at least one dispatch, and every dispatch scored its agent above.
     for (const group of stepGroups.values()) {
-        const first = group[0];
-        if (!first) continue;
-        const score = byAgent.get(first.agent_id);
-        if (!score) continue;
+        const first = group[0]!;
+        const score = byAgent.get(first.agent_id)!;
         score.steps += 1;
         score.loops += group.length - 1;
         if (first.routing === 'apply_on_pass') score.pass_at_1 += 1;
@@ -322,21 +324,18 @@ export async function scoreAgents(scope: ScorecardScope = {}): Promise<Scorecard
     //    agent is the one whose `done` the gate just contradicted.
     const completedPasses = routed
         .filter((r) => r.routing === 'apply_on_pass' && r.completed_at)
-        .sort((a, b) => (a.completed_at ?? '').localeCompare(b.completed_at ?? ''));
+        .sort((a, b) => a.completed_at!.localeCompare(b.completed_at!));
+    // Gates and dispatches were both selected by run id from `rootOf`'s keys.
     for (const gate of gateRows) {
         if (gate.verdict !== 'fail') continue;
-        const tree = rootOf.get(gate.workflow_run_id) ?? gate.workflow_run_id;
+        const tree = rootOf.get(gate.workflow_run_id);
         let culprit: Routed | null = null;
         for (const r of completedPasses) {
-            const rTree = rootOf.get(r.workflow_run_id ?? '') ?? r.workflow_run_id;
-            if (rTree !== tree) continue;
-            if ((r.completed_at ?? '') > gate.created_at) break;
+            if (rootOf.get(r.workflow_run_id!) !== tree) continue;
+            if (r.completed_at! > gate.created_at) break;
             culprit = r;
         }
-        if (culprit) {
-            const score = byAgent.get(culprit.agent_id);
-            if (score) score.gate_catch += 1;
-        }
+        if (culprit) byAgent.get(culprit.agent_id)!.gate_catch += 1;
     }
 
 
@@ -453,7 +452,7 @@ function addFirstPass(into: FirstPass, routing: RoutedStep['routing'], detail: s
 
 export function percentile(sorted: number[], p: number): number | null {
     if (sorted.length === 0) return null;
-    return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))] ?? null;
+    return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))]!;
 }
 
 /** Monday of the week a timestamp falls in, as an ISO date. */
@@ -479,7 +478,7 @@ function shapeAgent(score: AgentScore, mine: RoutedStep[]) {
     // First dispatches only: a step's retries are `loops`, not fresh attempts.
     const firstByStep = new Map<string, RoutedStep>();
     for (const r of mine) {
-        const key = `${r.workflow_run_id ?? 'none'}::${r.node_id ?? r.agent_id}`;
+        const key = `${r.workflow_run_id}::${r.node_id ?? r.agent_id}`;
         if (!firstByStep.has(key)) firstByStep.set(key, r);
     }
     const firsts = [...firstByStep.values()];
@@ -782,7 +781,7 @@ export async function fleetDelivery(card: Scorecard, perRunIn?: RunPrs[]): Promi
     // for, and a cost per merge that left it out would flatter the fleet.
     const treeCost = new Map<string, number>();
     for (const r of card.routed) {
-        const root = card.rootOf.get(r.workflow_run_id ?? '') ?? '';
+        const root = card.rootOf.get(r.workflow_run_id!)!;
         treeCost.set(root, (treeCost.get(root) ?? 0) + (r.total_cost_usd ?? 0));
     }
 
@@ -805,11 +804,11 @@ export async function fleetDelivery(card: Scorecard, perRunIn?: RunPrs[]): Promi
     const migrated = await sql<{ migration_time: unknown }>`
         SELECT migration_time FROM _knex_migrations WHERE name = '001_baseline.ts' LIMIT 1
     `.execute(db);
-    const since = iso(migrated.rows[0]?.migration_time ?? null);
+    const since = iso(migrated.rows[0]?.migration_time);
     // Only Task runs that started after recording began can be counted
     // honestly: an older run may have parked with nothing written down.
     const counted = live.filter(
-        (r) => r.item_id !== null && since !== null && (iso(r.started_at) ?? '') >= since,
+        (r) => r.item_id !== null && since !== null && iso(r.started_at)! >= since,
     );
     const tasks = new Set(counted.map((r) => r.item_id)).size;
     // Top-level runs only: a sub-task that asks writes a park for itself AND
@@ -881,14 +880,13 @@ export async function fleetPerformance(scope: ScorecardScope = {}): Promise<Flee
 
     const agents = card.agents
         .map((score): FleetAgentRow => {
-            const shaped = shapeAgent(score, byAgent.get(score.agent_id) ?? []);
-            const m = meta.get(score.agent_id);
+            const shaped = shapeAgent(score, byAgent.get(score.agent_id)!);
+            // Deleting an agent cascades its runs, so a row always has its agent.
+            const m = meta.get(score.agent_id)!;
             return {
                 agent_id: score.agent_id,
-                // Deleting an agent cascades its runs, so a row always has its
-                // agent; the fallback only satisfies the Map lookup's type.
-                name: m?.name ?? score.agent_id,
-                accent_color: m?.accent_color ?? null,
+                name: m.name,
+                accent_color: m.accent_color,
                 quality: shaped.quality,
                 cost: { total_usd: round(score.cost_usd), per_step_usd: shaped.per_step_usd },
                 latency: { p95_s: percentile(shaped.durations, 0.95) },
@@ -954,7 +952,7 @@ export async function projectHealth(projectId: string, since: string): Promise<P
     const firstReview = new Map<string, RoutedStep>();
     for (const r of card.routed) {
         if (!reviewers.has(r.agent_id)) continue;
-        const root = card.rootOf.get(r.workflow_run_id ?? '') ?? '';
+        const root = card.rootOf.get(r.workflow_run_id!)!;
         if (!firstReview.has(root)) firstReview.set(root, r);
     }
     const reviews = [...firstReview.values()];

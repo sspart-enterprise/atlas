@@ -41,79 +41,72 @@ export async function tickAgentScheduler(): Promise<void> {
     // F-001 — a run still in_progress 30 minutes after start with zero
     // output means the CLI never streamed anything (subprocess died
     // silently, network broken, postgres bounce dropped the handle).
-    try {
+    await runJob('stuck-run-watchdog', async () => {
         const swept = await sweepStuckRuns();
-        if (swept > 0) schedLog(`[stuck-run-watchdog] errored ${swept} stuck run(s)`);
-    } catch (err) {
-        /* v8 ignore next 3 */
-        schedLog(
-            `[stuck-run-watchdog] tick failed: ${err instanceof Error ? err.message : String(err)}`,
-        );
-    }
+        return ifAny(swept, `errored ${swept} stuck run(s)`);
+    });
 
-    try {
+    await runJob('reminders', async () => {
         const fired = await remindersService.fireDueReminders(now);
-        if (fired > 0) schedLog(`[reminders] fired ${fired} reminder(s)`);
-    } catch (err) {
-        schedLog(`[reminders] tick failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
+        return ifAny(fired, `fired ${fired} reminder(s)`);
+    });
 
     // After reminders, so a reminder that fires the minute quiet hours end
     // goes out in this same pass alongside the backlog.
-    try {
+    await runJob('quiet-hours', async () => {
         const flushed = await flushDeferredExternal(now);
-        if (flushed > 0) schedLog(`[quiet-hours] sent ${flushed} held notification(s)`);
-    } catch (err) {
-        schedLog(`[quiet-hours] flush failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
+        return ifAny(flushed, `sent ${flushed} held notification(s)`);
+    });
 
     // Pre-warm GitHub App installation tokens within 15 minutes of expiry so
     // push/PR latency at the token lookup stays near zero.
-    try {
+    await runJob('github-app-tokens', async () => {
         const { refreshed, errors } = await refreshExpiringAppTokens(now.getTime());
-        if (refreshed > 0 || errors > 0) {
-            schedLog(`[github-app-tokens] refreshed=${refreshed} errors=${errors}`);
-        }
-    } catch (err) {
-        schedLog(
-            `[github-app-tokens] tick failed: ${err instanceof Error ? err.message : String(err)}`,
-        );
-    }
+        return ifAny(refreshed + errors, `refreshed=${refreshed} errors=${errors}`);
+    });
 
-    try {
+    await runJob('workflow-reconcile', async () => {
         const parked = await reconcileWorkflowRuns(now);
-        if (parked > 0) schedLog(`[workflow-reconcile] parked ${parked} orphaned workflow run(s)`);
-    } catch (err) {
-        schedLog(`[workflow-reconcile] tick failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
+        return ifAny(parked, `parked ${parked} orphaned workflow run(s)`);
+    });
 
-    try {
+    await runJob('pr-state', async () => {
         await externalLinks.syncReviewedTaskPrs();
-    } catch (err) {
-        schedLog(`[pr-state] tick failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
+        return null;
+    });
 
     // Before dispatch, so a Task the Jira bridge just queued starts this tick.
-    try {
+    await runJob('jira', async () => {
         await jiraSync.tick(now);
-    } catch (err) {
-        schedLog(`[jira] tick failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
+        return null;
+    });
 
-    try {
+    await runJob('workflow-dispatch', async () => {
         const started = await tickWorkflowDispatch(now);
-        if (started > 0) schedLog(`[workflow-dispatch] started ${started} workflow run(s)`);
-    } catch (err) {
-        schedLog(`[workflow-dispatch] tick failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
+        return ifAny(started, `started ${started} workflow run(s)`);
+    });
 
     // Last, so a slow or unreachable portal never delays this minute's work.
-    try {
+    await runJob('license', async () => {
         const result = await checkInIfDue(now);
-        if (result !== 'skipped') schedLog(`[license] check-in ${result}`);
+        return result === 'skipped' ? null : `check-in ${result}`;
+    });
+}
+
+// Each job gets its own try so one failing job never costs the rest of the
+// minute's work; a job returns the line worth logging, or null when the tick
+// was uninteresting.
+async function runJob(name: string, job: () => Promise<string | null>): Promise<void> {
+    try {
+        const line = await job();
+        if (line) schedLog(`[${name}] ${line}`);
     } catch (err) {
-        schedLog(`[license] check-in failed: ${err instanceof Error ? err.message : String(err)}`);
+        schedLog(`[${name}] tick failed: ${err instanceof Error ? err.message : String(err)}`);
     }
+}
+
+function ifAny(count: number, line: string): string | null {
+    return count > 0 ? line : null;
 }
 
 // F-001 — stuck-run watchdog. Threshold is generous (30 min) because some
@@ -150,7 +143,7 @@ export async function sweepStuckRuns(): Promise<number> {
             .executeTakeFirst();
         // This path never reaches errorRun, so report the step directly or
         // its workflow run would wait for a step that is already dead.
-        if (Number(flipped.numUpdatedRows ?? 0) > 0) await onStepFinished(row.id);
+        if (flipped.numUpdatedRows > 0n) await onStepFinished(row.id);
     }
     return stuck.length;
 }
@@ -181,9 +174,9 @@ export function startAgentSchedulerPoller(): void {
     alignHandle = setTimeout(() => {
         runTick();
         pollerHandle = setInterval(runTick, POLL_INTERVAL_MS);
-        pollerHandle.unref?.();
+        pollerHandle.unref();
     }, initialDelay);
-    alignHandle.unref?.();
+    alignHandle.unref();
 }
 
 export function stopAgentSchedulerPoller(): void {
