@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -22,7 +23,8 @@ const NAME = 'Stoat States';
 const AGENT = 'agent-po-writer';
 let projectId = '';
 let git = { origin: '', clone: '' };
-const WORKSPACE = '/tmp/atlas-e2e';
+// The in-process executor's folder: ATLAS_WORKSPACE_PATH from global-setup.
+const WORKSPACE = fileURLToPath(new URL('../../e2e-logs/data/workspace', import.meta.url));
 const LOCKED = join(WORKSPACE, 'sta-locked');
 
 async function cleanup(request: APIRequestContext) {
