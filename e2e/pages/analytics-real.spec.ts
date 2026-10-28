@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { WORKFLOW_PARK_KIND_LABELS } from '../../packages/shared/src/constants/index.js';
 import type { WorkflowParkKind } from '../../packages/shared/src/types/index.js';
 import { goto } from '../helpers/nav.js';
@@ -13,7 +14,7 @@ import { one, sql } from '../helpers/db.js';
 // Seeded in beforeAll and removed in afterAll, so the rest of the suite keeps
 // the small base seed. The browser and the SQL both use UTC.
 
-const ROOT = new URL('../..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const E2E_DB_URL = 'postgres://atlas:atlas@localhost:5500/atlas_e2e';
 const WINDOWS = ['7d', '30d', '90d', 'month'] as const;
 type Win = (typeof WINDOWS)[number];
@@ -23,6 +24,7 @@ function analyticsSeed(clean = false): void {
         cwd: ROOT,
         env: { ...process.env, DATABASE_URL: E2E_DB_URL },
         stdio: 'pipe',
+        shell: process.platform === 'win32',
     });
 }
 
@@ -337,15 +339,18 @@ test.describe('/analytics over the realistic seed, against the real API', () => 
         });
     }
 
-    test('agent-test runs are not spend, and the Dashboard month spend equals Analytics month spend', async ({ page }) => {
+    test('agent-test runs are not spend, and the Dashboard month spend is Analytics month spend less the terminals of others', async ({ page, request }) => {
         // The seed's agent-test Tasks did spend: that is what the exclusion is for.
         const testSpend = Number(one(`SELECT COALESCE(SUM(r.total_cost_usd), 0) FROM agent_runs r JOIN items i ON i.id = r.item_id WHERE i.is_test AND r.status = 'completed' AND r.completed_at >= ${start('90d')}`));
         expect(testSpend).toBeGreaterThan(0);
         await goto(page, '/analytics?tab=spend');
         const month = await tile(page, 'Spend');
         expect(month).toBe(spend('month'));
+        // Terminal sessions are personal (spec §8): the Dashboard counts only the caller's; Analytics counts the org's.
+        const me = (await (await request.get(`${API}/api/auth/me`)).json()) as { id: string };
+        const others = Number(one(`SELECT COALESCE(SUM(total_cost_usd), 0) FROM cli_sessions WHERE status = 'closed' AND closed_at >= ${start('month')} AND user_id IS DISTINCT FROM '${me.id}'`));
         await goto(page, '/');
-        await expect(page.getByText(month, { exact: true }).first()).toBeVisible();
+        await expect(page.getByText(usd(spendUsd('month') - others), { exact: true }).first()).toBeVisible();
     });
 
     test('the seed parks with every kind the engine writes, over 90 days', () => {

@@ -224,6 +224,8 @@ test.describe('Setup tab and guard-rails', () => {
 });
 
 test.describe('setup scripts run for real', () => {
+    // The setup runner matches the OS strictly (project-setup-runner.ts): Windows runs setup_ps1_body, so these bash bodies never run there.
+    test.skip(process.platform === 'win32', 'bash setup scripts run on POSIX hosts only');
     const repoUrl = () => `${API}/api/projects/${projectId}/repos/${projectId}-r`;
     const startSession = (request: APIRequestContext) => request.post(`${API}/api/cli/sessions`, { data: { project_id: projectId, title: 'MOR setup' } });
     async function endSession(request: APIRequestContext, body: { id: string; worktree_path?: string | null }) {

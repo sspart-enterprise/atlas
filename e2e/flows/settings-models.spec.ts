@@ -25,6 +25,8 @@ test('model registry: add, duplicate, edit twice, delete', async ({ page, reques
     await page.getByRole('dialog').getByRole('textbox').nth(1).fill('note one');
     await page.getByRole('dialog').getByRole('button', { name: 'Add model' }).click();
     await expect.poll(async () => (await findModel(request))?.note).toBe('note one');
+    // The next Add model must open a new dialog, not land on this one while it closes.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await addOllama().click();
     await page.getByRole('dialog').getByRole('textbox').first().fill(NAME);

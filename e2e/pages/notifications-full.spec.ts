@@ -87,7 +87,7 @@ const EVENTS: Array<{ row: NotificationRow; label: string; icon: string; url: Re
     { row: { event_type: 'agent_error_no_item', message: 'Freedom run failed', link_url: '/agents/agent-x/runs/run-2' }, label: 'Agent Run Failed', icon: 'error', url: /\/agents\/agent-x\/runs\/run-2$/ },
     { row: { event_type: 'ci_failed', message: 'CI failed on the ETM-1 PR', kind: 'needs_you', item_id: 'ETM-1' }, label: 'CI Failed', icon: 'bug_report', url: /\/tasks\/ETM-1$/ },
     { row: { event_type: 'reminder', message: 'Water the plants (an older reminder row)', kind: 'system' }, label: 'Reminder', icon: 'alarm', url: /\/reminders$/ },
-    { row: { event_type: 'jira_sync', message: 'Jira sync failed: 401', kind: 'needs_you' }, label: 'Jira', icon: 'sync_alt', url: /\/settings\?tab=jira$/ },
+    { row: { event_type: 'jira_sync', message: 'Jira sync failed: 401', kind: 'needs_you' }, label: 'Jira', icon: 'sync_alt', url: /\/admin\/jira$/ },
     { row: { event_type: 'terminal.waiting_for_input', message: 'Terminal "fix" is idle', kind: 'needs_you', link_url: '/terminal/s-1' }, label: 'Terminal Waiting', icon: 'terminal', url: /\/terminal\/s-1$/ },
     { row: { event_type: 'reclone_failed', message: 'Pull failed: remote hung up', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Pull Failed', icon: 'cloud_off', url: /\/projects\/e2e-terminal-project$/ },
     { row: { event_type: 'some_new_event', message: 'A producer this page does not know yet' }, label: 'Some New Event', icon: 'notifications', url: /\/notifications$/ },
@@ -113,7 +113,7 @@ test.describe('/notifications — every event type', () => {
         await goto(page, '/notifications?tab=in-app');
         await feedCard(page, 'Jira sync failed: 401').focus();
         await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(/\/settings\?tab=jira$/);
+        await expect(page).toHaveURL(/\/admin\/jira$/);
         await page.goBack();
         await feedCard(page, 'Water the plants').focus();
         await page.keyboard.press(' ');

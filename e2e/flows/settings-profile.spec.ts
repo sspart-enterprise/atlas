@@ -70,9 +70,3 @@ test('the workspace folder is not a Profile field any more', async ({ page }) =>
     await expect(page.getByLabel('Display Name')).toBeVisible();
     await expect(page.getByLabel('Workspace Folder')).toHaveCount(0);
 });
-
-test('Manage credentials goes to the credentials page', async ({ page }) => {
-    await goto(page, '/settings');
-    await page.getByRole('button', { name: /Manage credentials/ }).click();
-    await expect(page).toHaveURL(/\/settings\/credentials$/);
-});

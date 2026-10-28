@@ -23,7 +23,8 @@ test.describe('Admin area', () => {
     test('Audit log shows sign-ins and filters by action', async ({ page }) => {
         await page.goto('/admin/audit', { waitUntil: 'load' });
         await expect(page.getByRole('table', { name: 'Audit log' })).toBeVisible();
-        await expect(page.getByRole('cell', { name: 'setup.complete' })).toBeVisible();
+        // Newest first, paged: after a full run setup.complete is far past the first page, so the filter finds it.
+        await expect(page.getByRole('table', { name: 'Audit log' }).getByRole('row').nth(1)).toBeVisible();
         await page.getByLabel('Action').click();
         await page.getByRole('option', { name: 'setup.complete' }).click();
         await expect(page.getByRole('cell', { name: 'auth.logout' })).toHaveCount(0);

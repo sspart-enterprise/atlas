@@ -25,12 +25,12 @@ async function cleanup(request: APIRequestContext) {
 }
 test.beforeAll(async ({ request }) => {
     await cleanup(request);
-    publishedAt = one(`SELECT coalesce(guardrails_published_at::text, '') FROM settings WHERE id = 1`);
+    publishedAt = one(`SELECT coalesce(guardrails_published_at::text, '') FROM org_settings WHERE id = 1`);
 });
 test.beforeEach(async ({ request }) => cleanup(request));
 test.afterAll(async ({ request }) => {
     await cleanup(request);
-    sql(`UPDATE settings SET guardrails_published_at = ${publishedAt ? `'${publishedAt}'` : 'NULL'} WHERE id = 1`);
+    sql(`UPDATE org_settings SET guardrails_published_at = ${publishedAt ? `'${publishedAt}'` : 'NULL'} WHERE id = 1`);
 });
 
 const rules = async (request: APIRequestContext) => (await apiGet<{ rules: Rule[] }>(request, '/api/guardrails')).rules.filter((r) => r.rule_text.startsWith('E2E-GG'));
@@ -132,7 +132,7 @@ test('Save Guard-rails stamps the set and resets the counter; Discard only clear
     await expect(toast(page, 'Guard-rails saved')).toBeVisible();
     await expect(page.getByText('No unsaved changes')).toBeVisible();
     await expect(page.getByText(/Saved .* by Owner/)).toBeVisible();
-    expect(one(`SELECT guardrails_published_at IS NOT NULL FROM settings WHERE id = 1`)).toBe('t');
+    expect(one(`SELECT guardrails_published_at IS NOT NULL FROM org_settings WHERE id = 1`)).toBe('t');
 });
 
 test('a blank rule cannot be added; the API refuses a bad category or severity', async ({ page, request }) => {

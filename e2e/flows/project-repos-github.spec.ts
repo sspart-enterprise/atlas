@@ -181,7 +181,7 @@ test.describe('Add repo, clone', () => {
         await manage.focus();
         await expect(manage).toBeFocused();
         await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(/\/settings\/credentials$/);
+        await expect(page).toHaveURL(/\/admin\/credentials$/);
         await expect(dialog).toHaveCount(0);
     });
 
@@ -260,7 +260,7 @@ test.describe('Add repo, connect an existing folder', () => {
         const dialog = await connect(page, CONNECT_DIR);
         await expect(dialog.getByText('Credential cannot reach remote')).toBeVisible({ timeout: 20_000 });
         await expect(dialog).toContainText('ls-remote failed');
-        await expect(dialog).toContainText('Update the PAT scope in Settings → Credentials');
+        await expect(dialog).toContainText('Update the PAT scope in Admin → Service credentials');
     });
 
     test('a folder that is not there: "Folder does not exist"; a plain folder: "Folder is not a git repository"', async ({ page }) => {
@@ -324,7 +324,7 @@ test.describe('Repo row', () => {
         await menu(page, 'base', /^Edit$/);
         dialog = page.getByRole('dialog', { name: 'Edit base' });
         await dialog.getByRole('button', { name: 'manage in Settings' }).click();
-        await expect(page).toHaveURL(/\/settings\/credentials$/);
+        await expect(page).toHaveURL(/\/admin\/credentials$/);
         await expect(dialog).toHaveCount(0);
     });
 

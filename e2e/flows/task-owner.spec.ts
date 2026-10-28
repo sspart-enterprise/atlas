@@ -14,14 +14,13 @@ test.describe('Task owner picker', () => {
         const suffix = randomBytes(2).toString('hex');
         const member = seedPerson(`Mo${suffix}`).id;
         const viewer = seedPerson(`Vi${suffix}`).id;
-        await apiPost(request, `/api/projects/${projectId}/members`, { user_id: member, role: 'member' });
-        await apiPost(request, `/api/projects/${projectId}/members`, { user_id: viewer, role: 'viewer' });
-        const task = await apiPost<{ id: string }>(request, '/api/tasks', {
-            project_id: projectId,
-            title: `Hand-over ${suffix}`,
-        });
-
         try {
+            await apiPost(request, `/api/projects/${projectId}/members`, { user_id: member, role: 'member' });
+            await apiPost(request, `/api/projects/${projectId}/members`, { user_id: viewer, role: 'viewer' });
+            const task = await apiPost<{ id: string }>(request, '/api/tasks', {
+                project_id: projectId,
+                title: `Hand-over ${suffix}`,
+            });
             await page.goto(`/tasks/${task.id}`, { waitUntil: 'load' });
             await page.getByRole('button', { name: /^Task owner/ }).click();
             await expect(page.getByRole('menuitem', { name: `Mo${suffix}` })).toBeVisible();

@@ -332,7 +332,7 @@ test.describe('repos', () => {
         await dialog.getByRole('button', { name: 'Pull', exact: true }).click();
         await expect(dialog.getByText('Original credential was deleted')).toBeVisible();
         await dialog.getByRole('button', { name: 'Manage credentials →' }).click();
-        await expect(page).toHaveURL(/\/settings\/credentials$/);
+        await expect(page).toHaveURL(/\/admin\/credentials$/);
         await request.delete(`${API}/api/projects/${projectId}/repos/${projectId}-nocred`);
 
         // With a credential but a remote that no longer exists: the run fails.

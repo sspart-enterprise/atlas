@@ -43,29 +43,32 @@ test.describe('Team model: a viewer on a shared project', () => {
         expect(task.owner_user_id).toBe(me.id);
 
         const b = seedPerson('Bea');
-        await apiPost(request, `/api/projects/${projectId}/members`, { user_id: b.id, role: 'viewer' });
+        try {
+            await apiPost(request, `/api/projects/${projectId}/members`, { user_id: b.id, role: 'viewer' });
 
-        const ctx = await signedInAs(browser, b);
-        const page = await ctx.newPage();
-        await page.goto(`/tasks/${task.id}`, { waitUntil: 'load' });
-        await expect(page.getByText('Shared Task from A').first()).toBeVisible();
-        // The Workflow row is read-only for a viewer: no picker, no Start now.
-        await expect(page.getByRole('combobox', { name: 'Workflow' })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Start now' })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Add sub-task' })).toHaveCount(0);
+            const ctx = await signedInAs(browser, b);
+            const page = await ctx.newPage();
+            await page.goto(`/tasks/${task.id}`, { waitUntil: 'load' });
+            await expect(page.getByText('Shared Task from A').first()).toBeVisible();
+            // The Workflow row is read-only for a viewer: no picker, no Start now.
+            await expect(page.getByRole('combobox', { name: 'Workflow' })).toHaveCount(0);
+            await expect(page.getByRole('button', { name: 'Start now' })).toHaveCount(0);
+            await expect(page.getByRole('button', { name: 'Add sub-task' })).toHaveCount(0);
 
-        // And the server refuses the queue itself.
-        const queued = await ctx.request.put(`${API}/api/items/${task.id}/workflow`, { data: { workflow_id: wf.id } });
-        expect(queued.status()).toBe(403);
-        expect(one(`SELECT coalesce(workflow_id, '') FROM items WHERE id = '${task.id}'`)).toBe('');
+            // And the server refuses the queue itself.
+            const queued = await ctx.request.put(`${API}/api/items/${task.id}/workflow`, { data: { workflow_id: wf.id } });
+            expect(queued.status()).toBe(403);
+            expect(one(`SELECT coalesce(workflow_id, '') FROM items WHERE id = '${task.id}'`)).toBe('');
 
-        // A project B is not on does not exist for B.
-        const other = await privateProject(request);
-        const hidden = await ctx.request.get(`${API}/api/projects/${other}`);
-        expect(hidden.status()).toBe(404);
-        const list = (await (await ctx.request.get(`${API}/api/projects`)).json()) as Array<{ id: string }>;
-        expect(list.map((p) => p.id)).toEqual([projectId]);
-        await ctx.close();
-        retire(b);
+            // A project B is not on does not exist for B.
+            const other = await privateProject(request);
+            const hidden = await ctx.request.get(`${API}/api/projects/${other}`);
+            expect(hidden.status()).toBe(404);
+            const list = (await (await ctx.request.get(`${API}/api/projects`)).json()) as Array<{ id: string }>;
+            expect(list.map((p) => p.id)).toEqual([projectId]);
+            await ctx.close();
+        } finally {
+            retire(b);
+        }
     });
 });
