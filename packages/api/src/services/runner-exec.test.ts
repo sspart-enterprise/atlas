@@ -1,0 +1,235 @@
+// Spec §7.5 runner dispatch and the engine's git/script wrappers, against
+// fake runner sockets.
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { IProjectRepo, IWorkflowGraph } from '@atlas/shared';
+import { createTestUser } from '../../tests/_auth.js';
+import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { insertAgent, insertProject } from '../../tests/_items.js';
+import { SIMULATED_CAPS, connectFake, makeRunner, type FakeSocket } from '../../tests/_fake-runner.js';
+import { RunnerGoneError, resetRunnerGateway } from './runner-rpc.js';
+import { environmentSecretsService } from './environment-secrets.js';
+import {
+    executionMode,
+    isRunnerGone,
+    pickRunner,
+    runnerCommand,
+    runnerGitOp,
+    runnerOfflineError,
+    runnerPrepare,
+    toRunnerRepo,
+    userRunner,
+} from './runner-exec.js';
+
+const REAL = { ...SIMULATED_CAPS, simulated: false };
+const EMPTY: IWorkflowGraph = { nodes: [], edges: [] };
+const wf = (graph: IWorkflowGraph = EMPTY, raises_pr = false, push_code = false) => ({ graph, raises_pr, push_code });
+
+let userId: string;
+
+async function wfRun(id: string, runnerId: string | null, status = 'running'): Promise<void> {
+    await testDb
+        .insertInto('workflows')
+        .values({ id: 'wf-1', project_id: 'p1', name: 'W', graph: JSON.stringify(EMPTY) } as never)
+        .onConflict((oc) => oc.column('id').doNothing())
+        .execute();
+    await testDb
+        .insertInto('workflow_runs')
+        .values({ id, workflow_id: 'wf-1', project_id: 'p1', status, runner_id: runnerId, graph_snapshot: '{}' } as never)
+        .execute();
+}
+
+beforeEach(async () => {
+    await truncateAll();
+    resetRunnerGateway();
+    userId = (await createTestUser()).user.id;
+});
+afterEach(() => {
+    resetRunnerGateway();
+    vi.restoreAllMocks();
+});
+afterAll(async () => {
+    await closeTestDb();
+});
+
+describe('small helpers', () => {
+    it('executionMode reads ATLAS_EXECUTION', () => {
+        const saved = process.env['ATLAS_EXECUTION'];
+        try {
+            process.env['ATLAS_EXECUTION'] = ' LOCAL ';
+            expect(executionMode()).toBe('local');
+            process.env['ATLAS_EXECUTION'] = 'runner';
+            expect(executionMode()).toBe('runner');
+            delete process.env['ATLAS_EXECUTION'];
+            expect(executionMode()).toBe('runner');
+        } finally {
+            process.env['ATLAS_EXECUTION'] = saved;
+        }
+    });
+
+    it('isRunnerGone tells a RunnerGoneError apart', () => {
+        expect(isRunnerGone(new RunnerGoneError('r', 'x'))).toBe(true);
+        expect(isRunnerGone(new Error('x'))).toBe(false);
+    });
+
+    it('toRunnerRepo falls back to the server path and main', () => {
+        const repo = { id: 'r', name: 'n', git_url: '', git_path: '/srv/r', default_branch: ' ' } as IProjectRepo;
+        expect(toRunnerRepo(repo)).toEqual({ id: 'r', name: 'n', url: '/srv/r', default_branch: 'main' });
+        expect(toRunnerRepo({ ...repo, git_url: 'https://x/r.git', default_branch: 'dev' })).toMatchObject({ url: 'https://x/r.git', default_branch: 'dev' });
+        expect(toRunnerRepo({ ...repo, default_branch: null as unknown as string })).toMatchObject({ default_branch: 'main' });
+    });
+
+    it('runnerOfflineError names the runner, or its id when unknown', async () => {
+        const r = await makeRunner('desk', userId);
+        expect((await runnerOfflineError(r.id)).message).toContain('desk');
+        expect((await runnerOfflineError('ghost')).message).toContain('ghost');
+    });
+});
+
+describe('pickRunner', () => {
+    it('is null with no user or nothing online', async () => {
+        expect(await pickRunner(null, wf())).toBeNull();
+        await makeRunner('a', userId);
+        expect(await pickRunner(userId, wf())).toBeNull();
+    });
+
+    it('picks a simulated runner regardless of CLIs', async () => {
+        const r = await makeRunner('a', userId);
+        await connectFake(r);
+        expect(await pickRunner(userId, wf())).toBe(r.id);
+    });
+
+    it("skips a runner without the agents' CLIs, or without gh when the workflow pushes a PR", async () => {
+        await insertAgent({ id: 'ag-claude' });
+        await insertAgent({ id: 'ag-ollama', cli: 'ollama' as never, model: 'llama3' });
+        const graph: IWorkflowGraph = {
+            nodes: [
+                { id: 'n1', type: 'agent', agent_id: 'ag-claude', position: { x: 0, y: 0 } },
+                { id: 'n2', type: 'agent', agent_id: 'ag-ollama', position: { x: 0, y: 0 } },
+                { id: 'n3', type: 'agent', position: { x: 0, y: 0 } },
+            ],
+            edges: [],
+        } as IWorkflowGraph;
+        const noCli = await makeRunner('nocli', userId);
+        await connectFake(noCli, { capabilities: REAL });
+        expect(await pickRunner(userId, wf(graph))).toBeNull();
+
+        const withCli = await makeRunner('cli', userId);
+        await connectFake(withCli, { capabilities: { ...REAL, claude: true, ollama: true } });
+        expect(await pickRunner(userId, wf(graph))).toBe(withCli.id);
+        expect(await pickRunner(userId, wf(graph, true, true))).toBeNull();
+        // raises_pr without push_code needs no gh.
+        expect(await pickRunner(userId, wf(graph, true, false))).toBe(withCli.id);
+
+        const withGh = await makeRunner('gh', userId);
+        await connectFake(withGh, { capabilities: { ...REAL, claude: true, ollama: true, gh: true } });
+        expect(await pickRunner(userId, wf(graph, true, true))).toBe(withGh.id);
+    });
+
+    it('skips a runner with no free slot', async () => {
+        const r = await makeRunner('a', userId);
+        await testDb.updateTable('runners').set({ max_parallel_jobs: 1 }).where('id', '=', r.id).execute();
+        await connectFake(r);
+        await insertProject('p1');
+        await wfRun('wr-busy', r.id);
+        expect(await pickRunner(userId, wf())).toBeNull();
+    });
+
+    it('prefers the runner with fewer live runs', async () => {
+        const a = await makeRunner('a', userId);
+        const b = await makeRunner('b', userId);
+        await testDb.updateTable('runners').set({ max_parallel_jobs: 5 }).execute();
+        await connectFake(a);
+        await connectFake(b);
+        await insertProject('p1');
+        await wfRun('wr-1', a.id);
+        await wfRun('wr-done', b.id, 'completed');
+        expect(await pickRunner(userId, wf())).toBe(b.id);
+    });
+});
+
+describe('userRunner', () => {
+    it('requires an online runner of the user', async () => {
+        await expect(userRunner(null)).rejects.toMatchObject({ status: 409, details: { code: 'no_runner' } });
+        const r = await makeRunner('a', userId);
+        await expect(userRunner(userId)).rejects.toMatchObject({ details: { code: 'no_runner' } });
+        await connectFake(r);
+        expect(await userRunner(userId)).toBe(r.id);
+    });
+
+    it('checks a named runner is theirs and online', async () => {
+        const mine = await makeRunner('mine', userId);
+        const theirs = await makeRunner('theirs');
+        await expect(userRunner(userId, theirs.id)).rejects.toMatchObject({ status: 404 });
+        await expect(userRunner(userId, mine.id)).rejects.toMatchObject({ status: 409, details: { code: 'runner_offline' } });
+        await connectFake(mine);
+        expect(await userRunner(userId, mine.id)).toBe(mine.id);
+    });
+
+    it('picks the online runner with the fewest live jobs', async () => {
+        const a = await makeRunner('a', userId);
+        const b = await makeRunner('b', userId);
+        await connectFake(a);
+        await connectFake(b);
+        await testDb.insertInto('runner_jobs').values({ id: 'j1', runner_id: a.id, type: 'command.run', status: 'running', payload_redacted: '{}' } as never).execute();
+        expect(await userRunner(userId)).toBe(b.id);
+    });
+});
+
+describe('engine wrappers', () => {
+    let runnerId: string;
+    let sock: FakeSocket;
+    const run = () => ({ id: 'wr-x', runner_id: runnerId, project_id: 'p1', item_id: null, branch: 'atlas/wf/x' });
+
+    beforeEach(async () => {
+        await insertProject('p1');
+        const r = await makeRunner('a', userId);
+        runnerId = r.id;
+        sock = await connectFake(r);
+        await wfRun('wr-x', r.id);
+    });
+
+    it('runnerPrepare sends checkout.prepare and records each clone (insert, then update)', async () => {
+        sock.reply = () => ({ paths: { p1: '/w/p1' } });
+        await runnerPrepare(run(), true, 'msg');
+        const start = sock.of('job.start')[0]!;
+        expect(start.payload).toMatchObject({ run_id: 'wr-x', branch: 'atlas/wf/x', push_upstream: true, commit_message: 'msg' });
+        sock.reply = () => ({ paths: {} });
+        await runnerPrepare(run(), false, null);
+        const row = await testDb.selectFrom('runner_checkouts').selectAll().where('runner_id', '=', runnerId).executeTakeFirstOrThrow();
+        expect(row).toMatchObject({ repo_id: 'p1', path: '', clone_status: 'ready' });
+    });
+
+    it('runnerPrepare refuses a run with no repository', async () => {
+        await expect(runnerPrepare({ ...run(), branch: null }, false, null)).rejects.toThrow('no repository');
+    });
+
+    it('runnerGitOp sends git.op with the repo', async () => {
+        sock.reply = () => ({ ok: true });
+        await expect(runnerGitOp(run(), 'p1', { op: 'status' } as never)).resolves.toEqual({ ok: true });
+        expect(sock.of('job.start')[0]!.payload).toMatchObject({ repo_id: 'p1', op: 'status' });
+    });
+
+    it('runnerCommand sends the command with the secrets to mask and the gate timeout', async () => {
+        sock.reply = () => ({ kind: 'ran', exit_code: 0 });
+        const saved = process.env['ATLAS_GATE_TIMEOUT_MS'];
+        process.env['ATLAS_GATE_TIMEOUT_MS'] = '1234';
+        try {
+            const repo = { id: 'p1', project_id: 'p1' } as IProjectRepo;
+            await runnerCommand(run(), repo, 'npm test', { step_id: 's', step_label: 'Test' });
+            expect(sock.of('job.start')[0]!.payload).toMatchObject({ command: 'npm test', timeout_ms: 1234, redact: [] });
+            delete process.env['ATLAS_GATE_TIMEOUT_MS'];
+            await runnerCommand(run(), { ...repo, project_id: null as unknown as string }, 'x', { step_id: 's', step_label: 'T' });
+            expect(sock.of('job.start')[1]!.payload).toMatchObject({ timeout_ms: 600_000 });
+        } finally {
+            if (saved === undefined) delete process.env['ATLAS_GATE_TIMEOUT_MS'];
+            else process.env['ATLAS_GATE_TIMEOUT_MS'] = saved;
+        }
+    });
+
+    it('runnerCommand reports the step unavailable when the secrets cannot be loaded', async () => {
+        vi.spyOn(environmentSecretsService, 'decryptAll').mockRejectedValue(new Error('bad key'));
+        const out = await runnerCommand(run(), { id: 'p1', project_id: 'p1' } as IProjectRepo, 'x', { step_id: 's', step_label: 'T' });
+        expect(out).toMatchObject({ kind: 'unavailable' });
+        expect(sock.of('job.start')).toHaveLength(0);
+    });
+});
