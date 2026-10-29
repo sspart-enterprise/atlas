@@ -1,4 +1,4 @@
-# Atlas Enterprise server image (spec §10): the API serves the built web
+# Atlas Enterprise server image: the API serves the built web
 # bundle on one origin. TLS terminates at the customer's ingress / load
 # balancer. Required at run time: DATABASE_URL, ATLAS_PUBLIC_URL,
 # ATLAS_MASTER_KEY. Migrations run at container start. On-prem kit:
@@ -23,7 +23,7 @@ RUN rm -rf node_modules packages/*/node_modules \
 
 FROM node:22-bookworm-slim
 # git: the server's own clones (repos without a remote, agent-test samples,
-# ATLAS_EXECUTION=local). tar: builds GET /runner/atlas-runner.tgz (spec §7.1).
+# ATLAS_EXECUTION=local). tar: builds GET /runner/atlas-runner.tgz.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*

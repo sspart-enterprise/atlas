@@ -261,7 +261,7 @@ export const remindersService = {
         since?: string | undefined;
         limit?: number | undefined;
         offset?: number | undefined;
-        /** Only this user's reminders (spec §6.2). */
+        /** Only this user's reminders. */
         userId?: string | undefined;
     }): Promise<IReminder[]> {
         const statuses = filter?.status === undefined ? [] : [filter.status].flat();
@@ -398,7 +398,7 @@ async function fireOne(r: IReminder, userId: string): Promise<void> {
         project_id: null,
         link_url: '/reminders',
         reminder_id: r.id,
-        // A reminder is personal: only its owner is notified (spec §8).
+        // A reminder is personal: only its owner is notified.
         user_id: userId,
         in_app: r.channel !== 'external',
         // An in-app-only reminder is the Owner's explicit ask: its push is

@@ -12,7 +12,7 @@ interface Props {
 // tab. "Copy repo URL" used to be here and silently copied repos[0], which is
 // wrong for every project with more than one. What is left works project-wide.
 export function ProjectRowMenu({ projectId, onDelete }: Props) {
-    // Deleting is a project-admin move (spec §5.1); others get no menu at all.
+    // Deleting is a project-admin move; others get no menu at all.
     const { canAdmin } = useProjectRole(projectId);
     if (!canAdmin) return null;
     return (

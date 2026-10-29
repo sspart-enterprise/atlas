@@ -25,7 +25,7 @@ import { ATLAS_PALETTE } from '../../theme/tokens.js';
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
 /**
- * Project Detail → Members (spec §5.1, §9): who works on this project and with
+ * Project Detail → Members: who works on this project and with
  * which role. Project admins (and org admins, who hold admin everywhere) add,
  * change and remove; everyone else reads.
  */

@@ -3,7 +3,7 @@
 **Route:** `/admin/audit` • **Component:** `packages/web/src/pages/AdminAudit.tsx` • **Slug:** `41-admin-audit`
 
 ## Purpose
-Org admins read the append-only audit trail (spec §3.4): sign-ins, people and membership changes, SSO and licence changes, secret and credential writes and reveals, project deletion, workflow start/stop and status overrides.
+Org admins read the append-only audit trail: sign-ins, people and membership changes, SSO and licence changes, secret and credential writes and reveals, project deletion, workflow start/stop and status overrides.
 
 ## States
 - **Member** — Not found page

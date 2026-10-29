@@ -25,7 +25,7 @@ export interface KanbanItem {
     title: string;
     status: IssueStatus;
     assignee_agent_id: string | null;
-    /** Not draggable: the viewer may not move it (a project viewer, spec §9). */
+    /** Not draggable: the viewer may not move it (a project viewer). */
     locked?: boolean | undefined;
 }
 

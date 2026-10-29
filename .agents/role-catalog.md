@@ -13,21 +13,6 @@ The **SDLC role catalog** is the canonical list of roles an agent can play in At
 > eleven slugs now have a row and can be assigned. Only `spec-writer` remains
 > type-only, deliberately: its job was folded into Architect, and seeding a row
 > for a role with no agent would invite someone to wire it back up.
->
-> **2026-09-12 correction (historical).** The `SdlcRole` union and `SDLC_ROLES` in
-> `@atlas/shared` declared all ten slugs below, but the shipped baseline seeded
-> only **five** `roles` rows — `po`, `architect`, `engineer`, `qa`,
-> `automation` (the five performer agents that have curated prompts).
-> `spec-writer`, `tester`, `devops`, `security` and `designer` are type-level
-> only. This doc previously claimed migration 025 seeded all ten; it does not.
->
-> `agents.role_id` is an FK into `roles`, so assigning one of the five
-> type-only slugs used to fail with a raw `agents_role_id_fkey` 500.
-> `agentsService.create` / `update` now call `assertRoleInCatalog` and return
-> `400 ROLE_NOT_IN_CATALOG` naming the five that exist — same shape as
-> `assertModelInRegistry` for `(cli, model)`. Adding one of the missing five
-> for real means a migration plus a curated `default_prompt_md`; it is not a
-> seed-data oversight to paper over.
 
 ## The 10 slugs
 

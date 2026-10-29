@@ -14,7 +14,7 @@ vi.mock('../services/license-key.js', async () => ({
     LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
 }));
 
-// Spec §3.2 / §12: OIDC authorization code + PKCE against a mock issuer, JIT
+// OIDC authorization code + PKCE against a mock issuer, JIT
 // provisioning, allowed domains and admin-group mapping.
 
 let app: FastifyInstance;
@@ -185,7 +185,7 @@ describe('OIDC login', () => {
     });
 });
 
-describe('OIDC seats (spec §4.2)', () => {
+describe('OIDC seats', () => {
     async function license(seats: number) {
         await installLicense(testLicense({ seats }), { user_id: null, ip: null }, 'upload');
         await loadLicense();

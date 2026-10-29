@@ -362,7 +362,7 @@ export async function cancelRun(
 ): Promise<{ cancelled: boolean; pidKilled: number | null }> {
     const child = runChildren.get(runId);
     if (!child) {
-        // A runner-executed step (spec §7.4): stop its job on the runner.
+        // A runner-executed step: stop its job on the runner.
         const { cancelAgentRunJob } = await import('./runner-rpc.js');
         return { cancelled: cancelAgentRunJob(runId), pidKilled: null };
     }
@@ -871,7 +871,7 @@ function simulateRun(
 interface SpawnCliOptions {
     agent: IAgent;
     runId: string;
-    /** Signed run token (spec §3.3): the CLI's MCP calls and `.atlas/scripts` authenticate with it. */
+    /** Signed run token: the CLI's MCP calls and `.atlas/scripts` authenticate with it. */
     runToken: string;
     issueType: IssueType | null;
     issueId: string | null;
@@ -910,7 +910,7 @@ interface SpawnCliOptions {
     copilotUserAgentPath?: string | null;
 }
 
-/** The Atlas entry carries this run's token (spec §3.3): the MCP host is one
+/** The Atlas entry carries this run's token: the MCP host is one
  *  listener for every run, so identity has to travel with each request. */
 function atlasMcpConfig(runToken: string): string {
     return JSON.stringify({
@@ -1603,7 +1603,7 @@ export interface SpawnAgentRunOptions {
     } | null;
     /** Who started an ad-hoc run; workflow steps inherit the run's `started_by_user_id`. */
     triggeredByUserId?: string | null;
-    /** Spec §7.4: this runner executes the run (`agent.run`), not this process — a workflow step's pinned runner, or the caller's for Run-now / an agent test (P4). */
+    /** This runner executes the run (`agent.run`), not this process — a workflow step's pinned runner, or the caller's for Run-now / an agent test (P4). */
     runnerId?: string | null;
 }
 

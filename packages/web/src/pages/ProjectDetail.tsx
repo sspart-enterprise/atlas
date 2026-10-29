@@ -70,7 +70,7 @@ export function ProjectDetail() {
     const { id = '' } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const [tabParam, setTab] = useTabParam<TabKey>(TAB_KEYS, 'overview');
-    // Jira and Setup are project settings: only project admins see them (spec §5.1).
+    // Jira and Setup are project settings: only project admins see them.
     const { role, canAdmin } = useProjectRole(id);
     const currentTab: TabKey =
         role !== null && !canAdmin && (tabParam === 'jira' || tabParam === 'setup')

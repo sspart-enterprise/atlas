@@ -26,7 +26,7 @@ function DirtyDraft() {
 }
 
 describe('Sidenav', () => {
-    // Spec §9: Settings is personal Preferences; org-level settings sit under Admin.
+    // Settings is personal Preferences; org-level settings sit under Admin.
     it('labels Settings "Preferences" and puts the org settings in the Admin group, for admins only', async () => {
         countsMock.mockReturnValue({});
         server.use(...defaultHandlers);

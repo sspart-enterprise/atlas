@@ -42,7 +42,7 @@ async function register(cookie: string, name = 'laptop'): Promise<{ token: strin
     return { token: answer.token, runnerId: answer.runner_id };
 }
 
-describe('runner registration (spec §7.2)', () => {
+describe('runner registration', () => {
     it('issues a device code the user approves; the runner gets its token once and only its hash is stored', async () => {
         const { user, cookie } = await createTestUser();
         const code = await deviceCode();
@@ -93,7 +93,7 @@ describe('runner registration (spec §7.2)', () => {
     });
 });
 
-describe('runner token (spec §3.3)', () => {
+describe('runner token', () => {
     it('is refused on every route but the gateway', async () => {
         const { cookie } = await createTestUser();
         const { token } = await register(cookie);
@@ -138,7 +138,7 @@ describe('My runners / Admin → Runners / Revoke', () => {
         expect((await testDb.selectFrom('audit_log').select('action').where('action', '=', 'runner.revoke').execute())).toHaveLength(1);
     });
 
-    it('deactivating a user revokes their runners (spec §3.2)', async () => {
+    it('deactivating a user revokes their runners', async () => {
         const mia = await createTestUser();
         const admin = await createTestUser({ org_role: 'admin' });
         const { runnerId } = await register(mia.cookie);

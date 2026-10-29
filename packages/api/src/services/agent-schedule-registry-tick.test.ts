@@ -153,7 +153,7 @@ describe('tickAgentScheduler — sweepStuckRuns: swept > 0 log branch (ASRTICK)'
     });
 });
 
-describe('tickAgentScheduler — licence check-in (spec §4.3)', () => {
+describe('tickAgentScheduler — licence check-in', () => {
     it('offers the daily check-in on every tick and survives it throwing', async () => {
         await tickAgentScheduler();
         expect(checkInIfDue).toHaveBeenCalledTimes(1);

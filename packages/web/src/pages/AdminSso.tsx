@@ -94,7 +94,7 @@ function SsoForm({ org }: { org: IOrgSettings }) {
     );
 }
 
-/** Admin → SSO (spec §3.2, §9): the OIDC provider people sign in with. */
+/** Admin → SSO: the OIDC provider people sign in with. */
 export function AdminSso() {
     useSetPageTitle('SSO');
     const user = useCurrentUser();

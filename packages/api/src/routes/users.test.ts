@@ -10,8 +10,8 @@ vi.mock('../services/license-key.js', async () => ({
     LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
 }));
 
-// Spec §9 Admin → Users & seats, Admin → Audit log, Project → Members; §4.2
-// seats; §3.4 audit of user and membership changes.
+// Admin → Users & seats, Admin → Audit log, Project → Members;
+// seats; audit of user and membership changes.
 
 let app: FastifyInstance;
 

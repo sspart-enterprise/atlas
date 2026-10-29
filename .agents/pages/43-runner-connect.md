@@ -3,7 +3,7 @@
 **Route:** `/runners/connect?code=XXXX-XXXX` • **Component:** `packages/web/src/pages/RunnerConnect.tsx` • **Slug:** `43-runner-connect`
 
 ## Purpose
-The approval half of the device-code registration (spec §7.2): `atlas-runner configure` prints a link with a code; the signed-in user confirms that runner belongs to them. No secret is ever copied by hand.
+The approval half of the device-code registration: `atlas-runner configure` prints a link with a code; the signed-in user confirms that runner belongs to them. No secret is ever copied by hand.
 
 ## States
 - **No / short code** — just the Code field

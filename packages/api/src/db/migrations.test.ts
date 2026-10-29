@@ -367,7 +367,7 @@ describe('Workstream #4 — model registry alignment', () => {
     });
 });
 
-// Atlas Enterprise P0 (spec §6) — the squashed baseline carries the
+// Atlas Enterprise P0 — the squashed baseline carries the
 // multi-user tables and drops the single-Owner ones.
 describe('enterprise P0 baseline', () => {
     async function tables(): Promise<string[]> {

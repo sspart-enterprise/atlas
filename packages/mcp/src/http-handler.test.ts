@@ -134,7 +134,7 @@ describe('createHttpMcpHandler', () => {
         await expect(host.close()).resolves.toBeUndefined();
     });
 
-    it("forwards each request's run token to the API client (spec §3.3 run principal)", async () => {
+    it("forwards each request's run token to the API client (run principal)", async () => {
         const host = await createHttpMcpHandler(CONFIG);
         const { res } = makeReqRes();
         const req = { headers: { authorization: 'Bearer atr_abc.def' } } as unknown as IncomingMessage;

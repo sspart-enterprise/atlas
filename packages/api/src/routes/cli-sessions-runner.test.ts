@@ -1,4 +1,4 @@
-// The terminal routes in runner mode (spec §7.4): every lifecycle step goes
+// The terminal routes in runner mode: every lifecycle step goes
 // to the caller's runner, here a fake socket that answers each job.
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';

@@ -146,7 +146,7 @@ export async function createItem(input: CreateItemInput): Promise<IItemRow> {
             if (!parent) throw new Error(`Parent ${input.parent_id} not found`);
             projectId = parent.project_id;
         }
-        // Spec §6.2: a Task's owner is a person (its creator by default);
+        // A Task's owner is a person (its creator by default);
         // sub-tasks inherit it. The reporter is the person when no agent reported it.
         const person = currentUserId();
         const owner = input.owner_user_id !== undefined ? input.owner_user_id : parent ? parent.owner_user_id : person;

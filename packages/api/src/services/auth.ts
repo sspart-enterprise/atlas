@@ -16,7 +16,7 @@ const INVALID_LOGIN = 'Invalid email or password';
 // for one email from one address in 15 minutes, refuse further attempts
 // (even correct ones) until the window passes.
 // ponytail: in-memory, per process — fine for the single replica v1 runs
-// (spec §1 default 6); HA needs a shared store.
+// (default 6); HA needs a shared store.
 const MAX_FAILURES = 10;
 const FAILURE_WINDOW_MS = 15 * 60_000;
 const failures = new Map<string, number[]>();
@@ -52,7 +52,7 @@ export async function getAuthConfig(): Promise<IAuthConfig> {
     };
 }
 
-/** Break-glass password login (spec §3.2). Every failure is the same 401. */
+/** Break-glass password login. Every failure is the same 401. */
 export async function loginLocal(
     email: string,
     password: string,

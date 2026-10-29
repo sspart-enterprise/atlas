@@ -26,7 +26,7 @@ interface Props {
     onDelete: () => void;
     /** Omitted on surfaces with no draft to edit; the schedule then reads flat. */
     onScheduleChange?: ((patch: Partial<IWorkflow>) => void) | undefined;
-    /** Spec §5.1: editing is the workflow's project admins' (org admins' for an org workflow). */
+    /** Editing is the workflow's project admins' (org admins' for an org workflow). */
     canEdit?: boolean | undefined;
     /** Marketplace publish is an org-admin move. */
     canPublish?: boolean | undefined;

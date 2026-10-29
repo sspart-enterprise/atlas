@@ -70,7 +70,7 @@ describe('Credentials page', () => {
         if (btns[0]) fireEvent.click(btns[0]);
     });
 
-    // Spec §9: the Credentials page became Admin → Service credentials.
+    // The Credentials page became Admin → Service credentials.
     it('is Admin → Service credentials: no Settings breadcrumb, Not found for a member', async () => {
         server.use(
             ...defaultHandlers,

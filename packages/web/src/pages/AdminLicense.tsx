@@ -92,7 +92,7 @@ function Details({ s, d }: { s: ILicenseStatus; d: ILicenseDetail }) {
     );
 }
 
-/** Admin → License (spec §4, §9): status, seats, expiry, upload, usage-report export. */
+/** Admin → License: status, seats, expiry, upload, usage-report export. */
 export function AdminLicense() {
     useSetPageTitle('License');
     const user = useCurrentUser();

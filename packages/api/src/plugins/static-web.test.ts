@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { buildApp } from '../server.js';
 import { registerStaticWeb } from './static-web.js';
 
-// Spec §10: one origin — the API serves the built web bundle itself.
+// One origin — the API serves the built web bundle itself.
 
 let app: FastifyInstance;
 const dist = mkdtempSync(join(tmpdir(), 'atlas-web-dist-'));

@@ -4,7 +4,7 @@ import { ApiError } from '../utils/errors.js';
 import { decrypt, encrypt } from './crypto.js';
 import type { UserRow } from './users.js';
 
-// Personal preferences live on the user's own row (spec §6.1). Channel
+// Personal preferences live on the user's own row. Channel
 // secrets are encrypted at rest and only ever leave decrypted for the
 // transports (`listNotifyRecipients`, `getNotifyChannel`) or a one-shot reveal.
 

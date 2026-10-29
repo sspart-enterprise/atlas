@@ -310,7 +310,7 @@ writes only from one origin: `ATLAS_PUBLIC_URL` (dev default
 `ATLAS_PUBLIC_URL` to the address that device opens (for example
 `http://atlas.local:4000`), bind the API beyond loopback with
 `ATLAS_BIND_HOST=0.0.0.0` if you serve it directly, and sign in. For anything
-beyond a home network, put it behind TLS (see the Dockerfile and spec §10).
+beyond a home network, put it behind TLS (see the Dockerfile and).
 
 ---
 

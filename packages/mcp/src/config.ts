@@ -4,7 +4,7 @@ export interface IMcpConfig {
     apiBase: string;
     requestTimeoutMs: number;
     /**
-     * The agent run's signed run token (Atlas Enterprise spec §3.3), sent as
+     * The agent run's signed run token (Atlas Enterprise), sent as
      * `Authorization: Bearer` on every request. It is the API principal: it
      * pins the agent identity and dies with the run. Empty = no token, and
      * the API answers 401.

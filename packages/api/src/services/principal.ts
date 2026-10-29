@@ -7,7 +7,7 @@ import type { UserRow } from './users.js';
 import { isSessionToken, verifyRunToken, verifySessionToken } from './run-token.js';
 import { isRunnerToken, runnerByToken, type RunnerRow } from './runners.js';
 
-/** What a signed run token asserts (spec §3.3 `run` principal); a terminal session's token has `agent_id: ''`. */
+/** What a signed run token asserts (`run` principal); a terminal session's token has `agent_id: ''`. */
 export interface IRunClaims {
     run_id: string;
     agent_id: string;
@@ -16,7 +16,7 @@ export interface IRunClaims {
     exp: number;
 }
 
-// Spec §3.3: one global onRequest hook resolves exactly one principal per
+// One global onRequest hook resolves exactly one principal per
 // request, or answers 401. Reads are no longer open.
 type Principal = { kind: 'user'; user: UserRow } | { kind: 'run'; run: IRunClaims } | { kind: 'runner'; runner: RunnerRow };
 
@@ -35,9 +35,9 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
     'POST /api/auth/login',
     'GET /api/auth/oidc/start',
     'GET /api/auth/oidc/callback',
-    // `atlas-runner configure` (spec §7.2): no account on that machine yet.
+    // `atlas-runner configure`: no account on that machine yet.
     'POST /api/runners/device-code',
-    // `npm i -g <server>/runner/atlas-runner.tgz` (spec §7.1).
+    // `npm i -g <server>/runner/atlas-runner.tgz`.
     'GET /runner/atlas-runner.tgz',
     'POST /api/runners/device-code/token',
 ]);

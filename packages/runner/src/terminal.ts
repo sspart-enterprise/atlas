@@ -8,7 +8,7 @@ import { checkoutLayout } from './layout.js';
 import { cliBinary } from './probe.js';
 import { createScreenState, type IScreenState, type IWindowsPtyInfo } from './screen-state.js';
 
-// Spec §7.4 `terminal`: the PTY runs here, on the user's machine, and its
+// `terminal`: the PTY runs here, on the user's machine, and its
 // bytes travel runner → server → browser. Same behaviour as the server's
 // in-process `cli-session-host` (pinned geometry, a headless mirror for the
 // attach snapshot, auto-prompt, idle detection), with viewers named by id:

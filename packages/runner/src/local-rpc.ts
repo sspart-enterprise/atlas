@@ -43,7 +43,7 @@ async function drives(): Promise<IFsEntry[]> {
     return found.filter((d): d is string => d !== null).map((d) => ({ name: d, is_directory: true }));
 }
 
-/** Spec §7.4 `local.rpc`: the standalone terminal's folder picker and Reveal, on this machine. */
+/** `local.rpc`: the standalone terminal's folder picker and Reveal, on this machine. */
 export async function localRpc(workspace: string, p: ILocalRpcPayload, opener: Opener): Promise<ILocalRpcResult> {
     switch (p.op) {
         case 'fs.list': {

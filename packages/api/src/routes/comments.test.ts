@@ -413,7 +413,7 @@ describe('DELETE /api/issues/links/:linkId', () => {
     });
 
     // MCP add_link / remove_link run with the agent's run token; the link
-    // events on both endpoints credit that agent (spec §3.3).
+    // events on both endpoints credit that agent.
     it('credits the run token agent as the actor on link_created + link_deleted (both endpoints)', async () => {
         await insertItem({
             id: 'ATL-2',

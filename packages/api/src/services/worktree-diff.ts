@@ -93,7 +93,7 @@ export interface GitResult {
  * exits 1 when the files differ, which IS the success path, and `rev-parse
  * --verify --quiet` exits 1 for a ref that simply doesn't exist.
  */
-/** Runs git in a checkout that lives on a runner (spec §7.4 `git.op exec`). */
+/** Runs git in a checkout that lives on a runner (`git.op exec`). */
 export type RemoteGit = (args: string[]) => Promise<GitResult>;
 
 const remoteGit = new AsyncLocalStorage<RemoteGit>();

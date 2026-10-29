@@ -11,7 +11,7 @@ describe('HelpAboutTab', () => {
         expect(screen.getByRole('link', { name: /github\.com\/sspartorg\/atlas/i })).toBeInTheDocument();
     });
 
-    // Spec §9: Settings → Environment is gone, so the feedback URL is no longer
+    // Settings → Environment is gone, so the feedback URL is no longer
     // an editable .env value; Report a bug always opens the tracker.
     it('Report a bug opens GitHub Issues in a new tab, with no editable URL', () => {
         renderWithProviders(<HelpAboutTab />);

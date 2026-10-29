@@ -235,7 +235,7 @@ export const projectsService = {
                 .insertInto('project_issue_counters')
                 .values({ project_id: id, last_seq: 0 })
                 .execute();
-            // Spec §1 default 2: whoever creates a project administers it.
+            // Whoever creates a project administers it.
             if (creatorUserId) {
                 await trx.insertInto('project_members').values({ project_id: id, user_id: creatorUserId, role: 'admin' }).execute();
             }

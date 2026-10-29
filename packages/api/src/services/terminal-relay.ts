@@ -6,14 +6,14 @@ import { cliSessionScope } from './sse-streams.js';
 import { notifyTerminalWaiting, type WebSocketLike } from './cli-session-host.js';
 import { isRunnerOnline, sendToRunner, terminalHooks } from './runner-rpc.js';
 
-// Spec §1 / §7.3 terminal relay: a runner-pinned session's PTY lives on the
+// Terminal relay: a runner-pinned session's PTY lives on the
 // user's machine. The browser's WebSocket ends here; each one is a viewer the
 // runner knows by id. Keystrokes go up as `pty.input`, bytes come back as
 // `pty.data` addressed to viewers, and the runner's `session.status` says
 // when the PTY ended (→ paused), went quiet (→ idle notification) or was
 // never live for an attaching viewer.
 //
-// ponytail: in-memory, one API replica (spec §1 default 6), like the gateway.
+// ponytail: in-memory, one API replica (default 6), like the gateway.
 
 interface IViewer {
     sessionId: string;
@@ -110,7 +110,7 @@ terminalHooks.drop = (runnerId) => {
     for (const [id, v] of viewers) if (v.runnerId === runnerId) closeViewer(id, '\r\n[atlas-terminal] the runner disconnected; reconnect when it is back\r\n');
 };
 
-// Spec §7.3 `hello.live_sessions`: an active session the runner no longer
+// `hello.live_sessions`: an active session the runner no longer
 // runs (its process restarted) lost its PTY — it becomes paused, as a server
 // restart does to in-process sessions.
 terminalHooks.hello = async (runnerId, liveSessions) => {

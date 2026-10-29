@@ -281,8 +281,8 @@ export function AgentRunDetail() {
     });
 
     const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
-    // Spec §9: a viewer on the run's project gets no Stop. A member's own-Task
-    // limit (§5.1) is the API's alone: the run row carries no Task owner.
+    // A viewer on the run's project gets no Stop. A member's own-Task
+    // limit is the API's alone: the run row carries no Task owner.
     const { canWrite } = useProjectRole(run?.project_id ?? undefined);
     const mayStop = !run?.project_id || canWrite;
 

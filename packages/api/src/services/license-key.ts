@@ -1,5 +1,5 @@
 // The License Portal's Ed25519 public key, compiled into the server build
-// (spec §4.1). There is deliberately no env var, setting or route to replace
+//. There is deliberately no env var, setting or route to replace
 // it: whoever could swap the key could mint their own licences. Tests replace
 // this module with `vi.mock`.
 //

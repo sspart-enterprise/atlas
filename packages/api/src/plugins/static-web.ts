@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import type { FastifyInstance } from 'fastify';
 
-// Spec §10: the server image serves the built web bundle and the API on one
+// The server image serves the built web bundle and the API on one
 // origin, so there is no CORS and the session cookie is first-party.
 const DEFAULT_DIST = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'web', 'dist');
 

@@ -37,7 +37,7 @@ interface Props {
     textFieldSx?: object;
     inputStyle?: CSSProperties;
     onEnterCommit?: () => void;
-    /** Whose folders to browse — a runner's (`api.runners.fs(id)`, spec §7.4 `local.rpc`).
+    /** Whose folders to browse — a runner's (`api.runners.fs(id)`, `local.rpc`).
      *  Without one the picker is a plain path field: the server lists no folders. */
     fs?: FsSource | undefined;
 }

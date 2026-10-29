@@ -1,4 +1,4 @@
-// Spec §7.3 terminal relay: browser viewers of a runner-pinned session, the
+// Terminal relay: browser viewers of a runner-pinned session, the
 // runner on a fake socket.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';

@@ -14,7 +14,7 @@ const AuditQuerySchema = z.object({
     limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-// Spec §9 Admin → Users & seats, Admin → Audit log, Project Detail → Members.
+// Admin → Users & seats, Admin → Audit log, Project Detail → Members.
 // Access rules live in services/authz-routes.ts.
 export async function usersRoutes(app: FastifyInstance) {
     // People pickers (Task owner, project members): every active person.

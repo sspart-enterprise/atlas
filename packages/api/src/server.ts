@@ -247,7 +247,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
         // chatter is gated by this flag. ATLAS_REQUEST_LOG=true forces it on
         // even at info; ATLAS_REQUEST_LOG=false forces it off even at debug.
         disableRequestLogging: resolveRequestLoggingDisabled(),
-        // Spec §10: TLS ends at the customer's ingress, so the client address
+        // TLS ends at the customer's ingress, so the client address
         // is in X-Forwarded-For. Unset ATLAS_TRUST_PROXY trusts nothing
         // (req.ip = the proxy).
         trustProxy: resolveTrustProxy(process.env['ATLAS_TRUST_PROXY']),
@@ -307,11 +307,11 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
 
     registerCompression(server);
 
-    // Spec §3.3: every /api request resolves a principal (session cookie or
+    // Every /api request resolves a principal (session cookie or
     // run token) or gets 401; browser writes must come from ATLAS_PUBLIC_URL.
     // Registered before any route so its onRoute table sees all of them.
     registerPrincipalHook(server);
-    // Spec §5.2: every route's access rule (services/authz-routes.ts).
+    // Every route's access rule (services/authz-routes.ts).
     registerAuthz(server);
     // An upgrade those hooks refuse is answered on the raw upgrade socket, which
     // @fastify/websocket destroys only when its own (later) onRequest hook ran:

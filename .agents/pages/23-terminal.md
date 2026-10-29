@@ -28,7 +28,7 @@ List every PTY-backed Claude Code, GitHub Copilot, or Ollama CLI session scoped 
 - Filter state persists to `localStorage` under `atlas.terminal-filters.v1` so a reload preserves the chip configuration.
 
 **Card grid (`SessionCard`)** — `gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(3, 1fr)' }`, fixed `height: 200`, hover-lift transform.
-- Row 1: CLI icon from `utils/cliIcons.ts` (TerminalRounded for Claude, SmartToyRounded for Copilot, MemoryRounded for Ollama) + truncated title. *(corrected 2026-09-20 — campaign task-21.)*
+- Row 1: CLI icon from `utils/cliIcons.ts` (TerminalRounded for Claude, SmartToyRounded for Copilot, MemoryRounded for Ollama) + truncated title.
 - Row 2: status chip (colored), CLI chip (outlined), optional item-id chip (monospace, outlined).
 - Row 3 (bottom-anchored): project name (mono), branch · model line, "last active …" timestamp.
 - Click anywhere on the `CardActionArea` → `navigate('/terminal/:id')`.

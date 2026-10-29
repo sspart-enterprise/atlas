@@ -1,4 +1,4 @@
-// Spec §7.5: a workflow run pinned to a runner — checkout, End's git
+// A workflow run pinned to a runner — checkout, End's git
 // (commit leftovers, push, PR) and teardown all go to the runner as jobs;
 // here a fake socket answers them.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -111,7 +111,7 @@ describe('a runner-pinned workflow run', { timeout: 60_000 }, () => {
     });
 });
 
-describe('a Script step on a runner (spec §7.4 command.run)', { timeout: 60_000 }, () => {
+describe('a Script step on a runner (command.run)', { timeout: 60_000 }, () => {
     const pos = { x: 0, y: 0 };
     beforeEach(async () => {
         await testDb
@@ -184,7 +184,7 @@ describe('a Script step on a runner (spec §7.4 command.run)', { timeout: 60_000
     });
 });
 
-describe('runner mode: who a run goes to (spec §7.5)', { timeout: 60_000 }, () => {
+describe('runner mode: who a run goes to', { timeout: 60_000 }, () => {
     const prev = process.env['ATLAS_EXECUTION'];
     beforeEach(() => {
         process.env['ATLAS_EXECUTION'] = 'runner';

@@ -11,7 +11,7 @@ import { asRunSummary, workflowsService } from './workflows.js';
 
 const LIVE = ['running', 'waiting_for_owner'] as const;
 
-/** Spec §7.5: owners of queued Tasks with no runner online — the Queue says their Tasks wait. */
+/** Owners of queued Tasks with no runner online — the Queue says their Tasks wait. */
 async function ownersWithoutRunner(queued: Array<{ owner_user_id?: string | null }>): Promise<string[]> {
     if (executionMode() !== 'runner') return [];
     const owners = [...new Set(queued.map((t) => t.owner_user_id).filter((id): id is string => Boolean(id)))];

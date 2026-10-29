@@ -11,7 +11,7 @@ import { InfoRow } from './InfoPanel.js';
 interface Props {
     projectId: string;
     ownerUserId: string | null | undefined;
-    /** Omit for people who may not reassign (spec §5.1: project admins). */
+    /** Omit for people who may not reassign (project admins). */
     onChange?: ((userId: string) => Promise<unknown>) | undefined;
 }
 

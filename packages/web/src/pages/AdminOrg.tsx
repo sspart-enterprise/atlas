@@ -76,7 +76,7 @@ function OrgForm({ org }: { org: IOrgSettings }) {
     );
 }
 
-/** Admin → Org settings (spec §9): the org name and the clock schedules run on. */
+/** Admin → Org settings: the org name and the clock schedules run on. */
 export function AdminOrg() {
     useSetPageTitle('Org settings');
     const user = useCurrentUser();

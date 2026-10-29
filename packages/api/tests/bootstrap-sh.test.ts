@@ -116,7 +116,7 @@ describe('scripts/bootstrap.sh', () => {
         ]) {
             expect(plan, cmd).toContain(cmd);
         }
-        // Spec §10: MCP registration moved to `atlas-runner configure`.
+        // MCP registration moved to `atlas-runner configure`.
         expect(plan.some((c) => c.includes('mcp'))).toBe(false);
         expect(r.out).toContain('atlas-runner configure');
         // Order is the contract: tools before repo, doctor last.

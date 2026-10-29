@@ -60,7 +60,7 @@ export function TaskNew() {
     const defaultProjectName = params.get('project');
 
     const { data: allProjects = [] } = useProjects();
-    // Only projects the caller may create Tasks in (members and admins, spec §5.1).
+    // Only projects the caller may create Tasks in (members and admins).
     const roleOf = useProjectRoles(allProjects.map((p) => p.id));
     const projects = allProjects.filter((p) => roleOf(p.id).canWrite);
     const { data: agents = [] } = useAgents();

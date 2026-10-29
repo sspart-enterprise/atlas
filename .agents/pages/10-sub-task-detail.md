@@ -54,7 +54,7 @@ One sub-task of a Task (ADR 0015). Sub-tasks are never queued for a workflow of 
 - **MCP tools**: `get_item { issue_type: 'sub_task', id }` (includes the parent `task`); `create_item { issue_type: 'sub_task', payload: { task_id, … } }`.
 - **Entities**: `sub_task`, `task` (parent), `agent`.
 
-## Role gating (spec §5.1/§9)
+## Role gating
 - `useProjectRole(project.id)`: a viewer gets the same read-only page as on Task detail — plain title, no `+` add-related menu, no delete/clone, no card **Edit**, rail rows that don't open pickers, read-only labels, no link add/unlink, no comment composer; comment Edit/Delete only on your own comments (all of them for a project admin).
 
 ## Coming soon on this page

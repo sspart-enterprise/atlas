@@ -248,7 +248,7 @@ export function startApi(
                 ATLAS_MASTER_KEY: E2E_MASTER_KEY,
                 DATABASE_URL: dbUrl(o.dbName),
                 ATLAS_AI_ENABLED: String(o.aiEnabled),
-                // Spec §7.5: the e2e stack executes workflow steps in-process
+                // The e2e stack executes workflow steps in-process
                 // (no runner on the CI box); runners.spec.ts covers the runner UI.
                 ATLAS_EXECUTION: 'local',
                 ATLAS_WORKSPACE_PATH: join(o.dataDir, 'workspace'),

@@ -9,7 +9,7 @@ import { buildApp } from '../server.js';
 import { broadcastSSE } from './events.js';
 import { refreshStreamScopes } from '../services/sse-streams.js';
 
-// Spec §5.2 / §12: a member receives the project's events, a non-member none;
+// A member receives the project's events, a non-member none;
 // a user-scoped event reaches only that user; an unscoped one only admins.
 
 let app: FastifyInstance;

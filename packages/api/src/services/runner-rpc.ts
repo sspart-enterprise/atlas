@@ -12,14 +12,14 @@ import { appLog } from './app-log.js';
 import { publicOrigin } from './principal.js';
 import type { RunnerRow } from './runners.js';
 
-// Spec §7.3 / §7.5 — the runner gateway and `callRunner`. Each connected
+// The runner gateway and `callRunner`. Each connected
 // runner holds one socket; a job is a promise here that its `job.result`
 // settles. A runner that drops keeps its jobs for a grace period: if it
 // reconnects (laptop sleep, Wi-Fi blip) and still runs them, they reattach;
 // if not, they fail with `RunnerGoneError` and the engine parks the run
 // `runner_offline`.
 //
-// ponytail: in-memory, one API replica (spec §1 default 6). A server restart
+// ponytail: in-memory, one API replica (default 6). A server restart
 // drops in-flight promises; `reconcileWorkflowRuns` is the backstop, and a
 // result the runner resends afterwards is acknowledged and dropped.
 
@@ -119,7 +119,7 @@ export function runnerInfo(runnerId: string): { os: string; capabilities: IRunne
     return c ? { os: c.os, capabilities: c.capabilities } : null;
 }
 
-/** Spec §4.3 check-in: the most runners online at once since the last read; the read resets it. */
+/** Check-in: the most runners online at once since the last read; the read resets it. */
 export function takeRunnersOnlinePeak(): number {
     const peak = Math.max(onlinePeak, connections.size);
     onlinePeak = connections.size;
@@ -217,7 +217,7 @@ async function onHello(
     }
     const existing = connections.get(runner.id);
     if (existing && existing.instance !== msg.instance) {
-        // Spec §7.2: one configured name is one runner; its workspace and locks are single-owner.
+        // One configured name is one runner; its workspace and locks are single-owner.
         send(socket, { type: 'refused', reason: 'already_connected', message: `Runner "${runner.name}" is already connected from another process.` });
         socket.close(RUNNER_CLOSE.refused, 'already connected');
         return;
@@ -341,7 +341,7 @@ export function attachRunnerSocket(socket: ISocket, runner: RunnerRow): void {
     });
 }
 
-/** Payload keys that never reach `runner_jobs.payload_redacted` (spec §7.6). */
+/** Payload keys that never reach `runner_jobs.payload_redacted`. */
 const SECRET_KEYS = new Set(['run_token', 'session_token', 'setup', 'redact', 'bundle', 'home_files', 'body', 'prompt', 'body_sh', 'evidence', 'initial_prompt']);
 
 function redactPayload(payload: unknown): Record<string, unknown> {
@@ -358,7 +358,7 @@ export interface ICallRunnerOptions {
 }
 
 /**
- * Spec §7.5: send one job to a runner and wait for its result. Rejects with
+ * Send one job to a runner and wait for its result. Rejects with
  * `RunnerGoneError` when the runner is not connected, is revoked, or drops and
  * does not reattach within the grace period.
  */

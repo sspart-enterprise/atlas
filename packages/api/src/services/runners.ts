@@ -4,7 +4,7 @@ import { db } from '../db/kysely-client.js';
 import { writeAudit } from './audit.js';
 import { publicOrigin } from './principal.js';
 
-// Spec §7.2 — device-code registration. Pending codes live in memory with a
+// Device-code registration. Pending codes live in memory with a
 // 10-minute TTL: a restart only means running `configure` again.
 
 export const DEVICE_CODE_TTL_MS = 10 * 60_000;
@@ -99,7 +99,7 @@ export function connectRequest(code: string): IRunnerConnectRequest | null {
 /**
  * The signed-in user approves the code their runner printed. Re-configuring a
  * name the user already has rotates that runner's token (and un-revokes it):
- * one configured name is one runner (spec §7.2).
+ * one configured name is one runner.
  */
 export async function approveDeviceCode(code: string, userId: string, approve: boolean, ip: string | null): Promise<{ runner_id: string } | null> {
     sweep();
@@ -188,7 +188,7 @@ export async function listRunners(filter: { userId?: string } = {}): Promise<IRu
     }));
 }
 
-/** Revoke: the token stops working and a live connection is closed (spec §7.2 My runners → Revoke). */
+/** Revoke: the token stops working and a live connection is closed (My runners → Revoke). */
 export async function revokeRunner(id: string, actorUserId: string | null, ip: string | null): Promise<boolean> {
     const updated = await db
         .updateTable('runners')
@@ -203,7 +203,7 @@ export async function revokeRunner(id: string, actorUserId: string | null, ip: s
     return true;
 }
 
-/** Spec §3.2: deactivating a user revokes their runners. */
+/** Deactivating a user revokes their runners. */
 export async function revokeRunnersOf(userId: string, actorUserId: string | null): Promise<void> {
     const rows = await db.selectFrom('runners').select('id').where('user_id', '=', userId).where('revoked_at', 'is', null).execute();
     for (const r of rows) await revokeRunner(r.id, actorUserId, null);

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { E2E_ADMIN } from '../global-setup.js';
 
-// Atlas Enterprise P2 (spec §9 Admin → Users & seats, §3.4 Admin → Audit log).
+// Atlas Enterprise P2 (Admin → Users & seats, Admin → Audit log).
 // The e2e install is unlicensed: one seat, already taken by the admin, so
 // adding a person is refused with the seat message.
 

@@ -218,7 +218,7 @@ export async function loadCliSession(id: string): Promise<ICliSession | null> {
     return loadSession(id);
 }
 
-/** A session whose PTY and checkout live on a runner (spec §7.4). */
+/** A session whose PTY and checkout live on a runner. */
 function onRunner<T extends ICliSession>(session: T): session is T & { runner_id: string } {
     return !!session.runner_id;
 }
@@ -328,7 +328,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     app.get('/api/cli/sessions', async (req: FastifyRequest) => {
         const query = req.query as { project_id?: string; standalone?: string } | undefined;
         const projectId = query?.project_id;
-        // Terminal sessions are personal (spec §8): only the caller's own.
+        // Terminal sessions are personal: only the caller's own.
         let q = db.selectFrom('cli_sessions').selectAll().where('user_id', '=', requireUser(req).id);
         if (projectId) q = q.where('project_id', '=', projectId);
         if (query?.standalone === 'true') q = q.where('project_id', 'is', null);
@@ -421,7 +421,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         const model = body.model && body.model.length > 0 ? body.model : defaultModel;
         let initialPrompt: string | null = body.initial_prompt ?? null;
 
-        // Spec §7.4: in runner mode the checkout, staging, setup and PTY are the caller's runner's.
+        // In runner mode the checkout, staging, setup and PTY are the caller's runner's.
         if (executionMode() === 'runner') {
             return createSessionOnRunner(reply, {
                 userId: user.id,
@@ -672,7 +672,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             assertLicenseWritable();
             const body = CliSessionStandaloneCreateSchema.parse(req.body);
 
-            // Spec §9: the folder is on the caller's runner, picked through its `local.rpc`;
+            // The folder is on the caller's runner, picked through its `local.rpc`;
             // the runner validates it. Its own git login applies, so no credential is used.
             if (executionMode() === 'runner') {
                 return createStandaloneOnRunner(reply, {
@@ -1402,7 +1402,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     //
     // Auth: the global principal hook already demanded a session and a
     // same-origin upgrade (a WebSocket is not covered by CORS, so a foreign
-    // page could otherwise type into the PTY). Spec §3.3 adds ownership:
+    // page could otherwise type into the PTY). adds ownership:
     // only the user who started the session may attach. Checked before the
     // upgrade so a refusal is a plain HTTP 403/404.
     app.get(
@@ -1421,7 +1421,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         },
         (sock: WebSocket, req: FastifyRequest) => {
             const id = (req.params as { id: string }).id;
-            // Spec §1: a runner-pinned PTY is relayed browser ↔ server ↔ runner.
+            // A runner-pinned PTY is relayed browser ↔ server ↔ runner.
             const runnerId = terminalRunner.get(req);
             if (runnerId) {
                 attachViewer(id, runnerId, sock as never);

@@ -63,7 +63,7 @@ export function Credentials() {
         },
     });
 
-    // Spec §9: Admin → Service credentials; members never see it.
+    // Admin → Service credentials; members never see it.
     if (user && user.org_role !== 'admin') return <NotFound />;
     if (isPending) {
         return (

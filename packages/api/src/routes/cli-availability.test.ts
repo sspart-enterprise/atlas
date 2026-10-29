@@ -72,7 +72,7 @@ describe('GET /api/cli/availability', () => {
     });
 });
 
-describe('GET /api/cli/availability in runner mode (spec §7.3)', () => {
+describe('GET /api/cli/availability in runner mode', () => {
     const savedMode = process.env['ATLAS_EXECUTION'];
     afterEach(() => {
         process.env['ATLAS_EXECUTION'] = savedMode;

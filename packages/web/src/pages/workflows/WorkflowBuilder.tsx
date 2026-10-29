@@ -116,7 +116,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
     const theme = useTheme();
     const phone = useMediaQuery(theme.breakpoints.down('sm'));
     const me = useCurrentUser();
-    // Spec §5.1: the workflow's project admins edit it (org admins: every one,
+    // The workflow's project admins edit it (org admins: every one,
     // and the only editors of an org workflow); members run it; viewers read.
     const { canWrite, canAdmin } = useProjectRole(initial.project_id ?? undefined);
     const readOnly = phone || !canAdmin;

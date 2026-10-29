@@ -34,7 +34,7 @@ export type GateVerdict = 'pass' | 'fail' | 'skipped' | 'unavailable' | 'needs_r
 export type OrgRoleColumn = 'admin' | 'member';
 export type UserStatusColumn = 'active' | 'deactivated';
 
-// Enterprise P0 (spec §6.1). Personal preferences live on the user row.
+// Enterprise P0. Personal preferences live on the user row.
 export interface UsersTable {
     id: string;
     email: string;
@@ -1053,7 +1053,7 @@ export interface DB {
     runner_jobs: RunnerJobsTable;
 }
 
-// Migration 003 (Enterprise P3, spec §6.1) — runners and what they run.
+// Migration 003 (Enterprise P3) — runners and what they run.
 export interface RunnersTable {
     id: string;
     user_id: string;

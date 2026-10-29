@@ -16,7 +16,7 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 
 const TAB_KEYS = ['profile', 'notifications', 'help'] as const;
-// Spec §9: these org-level tabs moved under Admin; old links follow them.
+// These org-level tabs moved under Admin; old links follow them.
 const MOVED_TO_ADMIN = ['secrets', 'models', 'jira'];
 type TabKey = (typeof TAB_KEYS)[number];
 

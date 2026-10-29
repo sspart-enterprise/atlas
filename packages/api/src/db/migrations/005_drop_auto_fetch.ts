@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 
-// Atlas Enterprise P5 (spec §6.3, §11 item 6): auto-fetch is gone. It kept one
+// Atlas Enterprise P5: auto-fetch is gone. It kept one
 // Owner's server-side checkout fresh; every runner job now fetches before it
 // works, so a server timer per repo has nothing left to refresh.
 export async function up(knex: Knex): Promise<void> {

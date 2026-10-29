@@ -1,6 +1,6 @@
 # Credentials
 
-> **Spec §9 (2026-10-28):** this is **Admin → Service credentials** — org admins only (members get Not found, the sidenav Admin group links it), title "Service credentials", no breadcrumb. `/settings/credentials` redirects here; Preferences → Profile no longer links it.
+> **(2026-10-28):** this is **Admin → Service credentials** — org admins only (members get Not found, the sidenav Admin group links it), title "Service credentials", no breadcrumb. `/settings/credentials` redirects here; Preferences → Profile no longer links it.
 
 **Route:** `/admin/credentials` • **Component:** `packages/web/src/pages/Credentials.tsx` • **Slug:** `proj-creds`
 
@@ -17,7 +17,6 @@ Manage encrypted git credentials. Personal Access Tokens (PAT) and GitHub App cr
 
 **Header**
 - Title "Service credentials" + summary line "{N} credentials · {M} hosts · {P} expiring soon"
-- ~~**Check expiries** button~~ — **does not exist.** `Credentials.tsx:182-194` has only **Add credential**. *(corrected 2026-09-20 — campaign task-21.)*
 - **Add credential** → opens `CredentialModal` in add mode
 
 **Security alert** — AES-256-GCM at rest copy + badge "local · aes-256-gcm". Read-only.
@@ -28,7 +27,6 @@ Manage encrypted git credentials. Personal Access Tokens (PAT) and GitHub App cr
 
 **`CredentialRowMenu`** items
 - **Edit** → opens `CredentialModal` in edit mode
-- ~~**Verify now**~~ — **does not exist.** `CredentialRowMenu.tsx:14-23` has exactly two items: Edit and Delete. *(corrected 2026-09-20 — campaign task-21.)*
 - **Copy fingerprint** → clipboard write of `token_fingerprint` + toast
 - **Delete credential…** → confirmation → `DELETE /api/credentials/:id`
 

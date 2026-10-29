@@ -44,7 +44,7 @@ export function apiPort(): number {
 /**
  * The server's own folder for the clones it still makes itself (project repo
  * setup, terminals and agent tests until P4, and `ATLAS_EXECUTION=local` runs).
- * A runner's checkouts live in that runner's workspace (spec §7.2).
+ * A runner's checkouts live in that runner's workspace.
  */
 export function serverWorkspacePath(): string {
     return process.env['ATLAS_WORKSPACE_PATH']?.trim() || join(homedir(), '.atlas', 'workspace');

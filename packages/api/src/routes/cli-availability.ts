@@ -5,7 +5,7 @@ import { runnerCliAvailability } from '../services/runner-local.js';
 
 export async function cliAvailabilityRoutes(app: FastifyInstance) {
     app.get('/api/cli/availability', async (req, reply) => {
-        // Runner mode: the CLIs that matter are on my runners, as their hello reported (spec §7.3).
+        // Runner mode: the CLIs that matter are on my runners, as their hello reported.
         if (executionMode() === 'runner') {
             const p = req.principal;
             return reply.send(await runnerCliAvailability(p?.kind === 'user' ? p.user.id : p?.kind === 'run' ? p.run.user_id : null));

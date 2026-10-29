@@ -55,7 +55,7 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
     const { data: runs = [] } = useItemWorkflowRuns(itemId);
     const setWorkflow = useSetItemWorkflow();
     const start = useStartWorkflowRun();
-    // Spec §5.1: viewers only read; a member queues any Task but starts runs
+    // Viewers only read; a member queues any Task but starts runs
     // only on Tasks they own; project admins do both on any Task.
     const { canWrite, canAdmin } = useProjectRole(projectId);
     const me = useCurrentUser();

@@ -12,7 +12,7 @@ import { ProjectRowMenu } from '../projects/ProjectRowMenu.js';
 import { WorkflowQueueCard } from '../queue/WorkflowQueueCard.js';
 import { UnassignedTasks } from '../queue/UnassignedTasks.js';
 
-// Spec §5.1 / §9: project settings are admins'; members work Tasks; viewers
+// Project settings are admins'; members work Tasks; viewers
 // read. Controls a role lacks are hidden.
 
 const BASE = 'http://localhost:3000/api';

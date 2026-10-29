@@ -386,7 +386,7 @@ describe('create stamps link_url', () => {
 });
 
 
-describe('who a system notification is for (spec §1 default 4)', () => {
+describe('who a system notification is for (default 4)', () => {
     async function user(id: string, status: 'active' | 'deactivated' = 'active') {
         await testDb.insertInto('users').values({ id, email: `${id}@test.atlas`, display_name: id, org_role: 'member', status } as never).execute();
     }

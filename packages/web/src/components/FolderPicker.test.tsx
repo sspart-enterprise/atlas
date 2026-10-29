@@ -2,7 +2,7 @@
  * FolderPicker — unit tests
  *
  * The picker browses whatever `fs` source it is given (a runner's folders
- * through `api.runners.fs(id)`, spec §7.4 `local.rpc`); the tests hand it a
+ * through `api.runners.fs(id)`, `local.rpc`); the tests hand it a
  * source backed by MSW stubs of these four calls. Without a source it is a
  * plain path field: the server has no folder routes since Enterprise P5.
  */

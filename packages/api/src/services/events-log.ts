@@ -176,7 +176,7 @@ export const eventsLog = {
                 item_id: input.item_id,
                 event_type: input.event_type as IIssueEvent['event_type'],
                 actor_agent_id: input.actor_agent_id ?? null,
-                // Spec §6.2: who did it. An agent's act is the agent's; a
+                // Who did it. An agent's act is the agent's; a
                 // person's is theirs; neither = the system.
                 actor_user_id: input.actor_agent_id ? null : currentUserId(),
                 field: input.field ?? null,

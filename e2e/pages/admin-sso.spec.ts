@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { API } from '../helpers/api.js';
 import { one, sql } from '../helpers/db.js';
 
-// Atlas Enterprise §9 Admin → SSO: the OIDC provider form saves through
+// Atlas Enterprise Admin → SSO: the OIDC provider form saves through
 // PUT /api/admin/sso, keeps the secret write-only and writes sso.update.
 // The e2e install has no SSO; the spec puts that back when it is done so
 // the login page other specs see is unchanged.

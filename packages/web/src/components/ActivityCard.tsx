@@ -438,7 +438,7 @@ function EventRow({
 }) {
     const actor = event.actor_agent_id ? agentsById.get(event.actor_agent_id) : null;
     const personName = useUserNames();
-    // Spec §9 "Activity shows who did what": the person who acted, by name.
+    // "Activity shows who did what": the person who acted, by name.
     const actorName = actor?.name ?? personName(event.actor_user_id) ?? ownerName;
     const actorColor = actor?.accent_color ?? ownerAccent;
 
@@ -718,7 +718,7 @@ interface ConversationProps extends Props {
     status?: IssueStatus;
     assigneeAgentId?: string | null;
     runs?: IAgentRun[] | undefined;
-    /** Viewers read only: no composer (spec §9). */
+    /** Viewers read only: no composer. */
     canComment?: boolean | undefined;
     /** Project admins edit or delete anyone's comment; others only their own. */
     canModerate?: boolean | undefined;

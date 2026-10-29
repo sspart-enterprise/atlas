@@ -523,7 +523,7 @@ export function App() {
                                 </Wrap>
                             }
                         />
-                        {/* Spec §9: Credentials became Admin → Service credentials. */}
+                        {/* Credentials became Admin → Service credentials. */}
                         <Route
                             path="/settings/credentials"
                             element={<Navigate to="/admin/credentials" replace />}
@@ -544,7 +544,7 @@ export function App() {
                                 </Wrap>
                             }
                         />
-                        {/* Spec §9: org admins only. A member gets Not found before the page mounts, so no admin-only request fires. */}
+                        {/* org admins only. A member gets Not found before the page mounts, so no admin-only request fires. */}
                         <Route element={<AdminOnly />}>
                             <Route
                                 path="/admin/credentials"

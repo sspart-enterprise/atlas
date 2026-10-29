@@ -213,7 +213,7 @@ async function taskOwner(itemId: string): Promise<{ owner: string | null; projec
 }
 
 /**
- * Spec §1 default 4 / §6.2: who a system event is for. The Task owner when the
+ * Who a system event is for. The Task owner when the
  * event is about an item (sub-tasks inherit the Task's owner); else the
  * project's admins; else the org admins. Deactivated people get nothing.
  */
@@ -284,7 +284,7 @@ export const notificationsService = {
         return row ? rowToNotification(row as Record<string, unknown>) : null;
     },
 
-    /** One row per recipient (spec §6.2); [] when nobody is left to tell. */
+    /** One row per recipient; [] when nobody is left to tell. */
     async create(data: CreateInput): Promise<INotification[]> {
         // Stamp the click target now, while the producer's context is known, so
         // the feed, push and log never have to guess it later.

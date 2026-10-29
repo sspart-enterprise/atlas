@@ -9,7 +9,7 @@ Atlas is a single-Owner app. The API runs on the Owner's laptop, spawns the agen
 
 ## Decision
 
-Full spec: `docs/superpowers/specs/2026-10-27-atlas-enterprise.md`.
+The design is described in this ADR and in `.agents/` (architecture, data model, API surface).
 
 - **One install per customer is one Org.** There is no `org_id`; the database is the tenant boundary. Fresh installs only, on a new schema baseline.
 - **Identity:** OIDC SSO with JIT provisioning and group-to-admin mapping, a local break-glass admin, and server-side cookie sessions. The shared `ATLAS_MCP_TOKEN` gate and LAN-origin trust are removed. Every request has a principal: a user, a runner or a run.

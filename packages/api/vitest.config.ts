@@ -29,7 +29,7 @@ export default defineConfig({
             // developer's ~/.config/Atlas — Reset Workspace's test deletes
             // <dataDir>/jira-attachments for real.
             ATLAS_DATA_DIR: join(tmpdir(), 'atlas-api-test-data'),
-            // Spec §7.5: tests execute in-process unless they start a runner
+            // tests execute in-process unless they start a runner
             // themselves (runner-integration.test.ts switches to `runner`).
             ATLAS_EXECUTION: 'local',
             ATLAS_WORKSPACE_PATH: join(tmpdir(), 'atlas-api-test-workspace'),
@@ -70,8 +70,7 @@ export default defineConfig({
         // in 1-2s under a plain `test` run — confirmed by 706/706 green
         // without coverage vs 12 hook-timeout failures with coverage. 60s
         // (was 30s) accommodates worktree-orchestrator.test.ts later-test
-        // hooks that trip under v8 instrumentation past test #800 — see
-        // F-016 in `docs/superpowers/specs/2026-06-13-atlas-forensic-audit-findings.md`.
+        // hooks that trip under v8 instrumentation past test #800 (F-016).
         hookTimeout: 60_000,
         coverage: {
             provider: 'v8',

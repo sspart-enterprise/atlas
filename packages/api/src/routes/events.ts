@@ -4,7 +4,7 @@ import { publicOrigin, requireUser } from '../services/principal.js';
 import { loadScope, sendScoped, streams, type IStream, type SseScope } from '../services/sse-streams.js';
 
 /**
- * Push an event to the streams its scope reaches (spec §5.2; scopes in
+ * Push an event to the streams its scope reaches (scopes in
  * services/sse-streams.ts). `scope` may be a lookup still in flight
  * (`itemScope`, `runScope`, `cliSessionScope`); the event goes once it lands.
  */

@@ -70,7 +70,7 @@ interface ILiveJob {
     controller: AbortController;
 }
 
-/** `atlas-runner run`: one outbound socket per runner (spec §7.3). */
+/** `atlas-runner run`: one outbound socket per runner. */
 export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHandle> {
     const log = opts.log ?? ((line: string) => process.stdout.write(`${line}\n`));
     const aiEnabled = opts.aiEnabled ?? process.env['ATLAS_AI_ENABLED'] === 'true';
@@ -117,7 +117,7 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         return true;
     };
 
-    // Spec §7.3 durability: a result is on disk until the server acks it, so a
+    // Durability: a result is on disk until the server acks it, so a
     // reconnect (or a runner restart) resends it.
     const resultFile = (jobId: string) => join(resultsDir, `${jobId.replace(/[^A-Za-z0-9_-]/g, '_')}.json`);
     const resendResults = () => {

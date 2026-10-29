@@ -13,7 +13,7 @@ import { checkoutLayout, clonePath } from './layout.js';
 
 const exec = promisify(execFile);
 
-// Spec §7.6: the runner uses the user's own git credential helper, `gh` login
+// The runner uses the user's own git credential helper, `gh` login
 // and commit identity. Only GIT_TERMINAL_PROMPT=0 is kept, so a missing login
 // fails fast instead of hanging a job on a prompt nobody sees.
 function gitEnv(): NodeJS.ProcessEnv {
@@ -40,7 +40,7 @@ function errText(err: unknown): string {
     return stderr || e.message || String(err);
 }
 
-// Spec §7.5: the per-repo git lock lives on the runner now, since the clone is local.
+// The per-repo git lock lives on the runner now, since the clone is local.
 const locks = new Map<string, Promise<unknown>>();
 
 export function withRepoLock<T>(repoId: string, fn: () => Promise<T>): Promise<T> {
@@ -89,7 +89,7 @@ async function commitPending(path: string, message: string): Promise<string | nu
 
 /**
  * Create the run's checkout, or bring an existing one onto the latest default
- * branch (spec §7.4 `checkout.prepare`). Lazily clones each repo the first
+ * branch (`checkout.prepare`). Lazily clones each repo the first
  * time this runner works on it.
  */
 export async function prepareCheckout(
@@ -200,7 +200,7 @@ async function gitExec(path: string, args: string[]): Promise<IGitOpResult> {
     }
 }
 
-/** Spec §7.4 `git.op`: one git step on one repo of the run's checkout. */
+/** `git.op`: one git step on one repo of the run's checkout. */
 export async function gitOp(workspace: string, payload: IGitOpPayload): Promise<IGitOpResult> {
     const layout = checkoutLayout(workspace, payload);
     const repo = payload.repos.find((r) => r.id === payload.repo_id);

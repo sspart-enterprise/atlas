@@ -1,4 +1,4 @@
-// Spec §12 runner integration: a real `atlas-runner` started in-process,
+// Runner integration: a real `atlas-runner` started in-process,
 // connected to the test server over loopback WebSocket, with
 // ATLAS_AI_ENABLED off (simulated agent steps). Nothing in the engine, the
 // gateway or the runner is mocked.
@@ -153,7 +153,7 @@ afterAll(async () => {
     rmSync(scratch, { recursive: true, force: true });
 });
 
-describe('runner integration (spec §12)', () => {
+describe('runner integration', () => {
     it('runs a full Delivery Task on the owner’s runner against the sample repo and reaches End', async () => {
         const { user, cookie } = await createTestUser({ org_role: 'admin' });
         const { token, runnerId } = await registerRunner(cookie, 'laptop');
@@ -175,7 +175,7 @@ describe('runner integration (spec §12)', () => {
         const jobs = await testDb.selectFrom('runner_jobs').select(['type', 'status', 'payload_redacted']).where('workflow_run_id', '=', run.id).execute();
         expect(new Set(jobs.map((j) => j.type))).toEqual(new Set(['checkout.prepare', 'agent.run', 'command.run', 'git.op']));
         expect(jobs.every((j) => j.status === 'done')).toBe(true);
-        // Spec §7.6: secrets, run tokens and staged files never reach the job log.
+        // Secrets, run tokens and staged files never reach the job log.
         for (const j of jobs) expect(Object.keys(j.payload_redacted)).not.toEqual(expect.arrayContaining(['run_token']));
 
         const steps = await testDb.selectFrom('agent_runs').select(['status', 'runner_id', 'outcome_kind']).where('workflow_run_id', '=', run.id).execute();
@@ -243,7 +243,7 @@ describe('runner integration (spec §12)', () => {
         const lost = await testDb.selectFrom('runner_jobs').select('status').where('workflow_run_id', '=', run.id).where('type', '=', 'agent.run').executeTakeFirstOrThrow();
         expect(lost.status).toBe('lost');
         expect((await testDb.selectFrom('runners').select('status').executeTakeFirstOrThrow()).status).toBe('offline');
-        // Spec §7.5: the run resumes only on its pinned runner.
+        // The run resumes only on its pinned runner.
         const resume = await app.inject({ method: 'POST', url: `/api/workflow-runs/${run.id}/resume`, headers: { cookie, origin: TEST_ORIGIN } });
         expect(resume.statusCode).toBe(409);
         expect(resume.json().error).toMatch(/Waiting for runner laptop/);
@@ -280,7 +280,7 @@ describe('runner integration (spec §12)', () => {
     }, 180_000);
 });
 
-// ── P4 (spec §11 item 5): the rest of execution on the caller's runner ──────
+// ── P4: the rest of execution on the caller's runner ──────
 
 const FAKE_CLAUDE = fileURLToPath(new URL(`../../../../e2e/fixtures/fake-claude.${process.platform === 'win32' ? 'cmd' : 'js'}`, import.meta.url));
 
@@ -316,7 +316,7 @@ async function doneJobTypes(where: { cli_session_id?: string; agent_run_id?: str
     return (await q.execute()).filter((j) => j.status === 'done').map((j) => j.type);
 }
 
-describe('remaining execution on the runner (spec §11 item 5)', () => {
+describe('remaining execution on the runner', () => {
     it('runs an ad-hoc Run-now on the caller’s runner, and refuses it with no runner online', async () => {
         const { cookie } = await createTestUser({ org_role: 'admin' });
         await insertAgent({ id: 'adhoc-agent', status: 'active' });

@@ -57,7 +57,7 @@ export function StartSessionDialog({
     defaultProjectId,
 }: StartSessionDialogProps) {
     const { data: allProjects = [] } = useProjects();
-    // Terminal sessions on a project need a member (spec §5.1); viewers can't start one.
+    // Terminal sessions on a project need a member; viewers can't start one.
     const roleOf = useProjectRoles(allProjects.map((p) => p.id));
     const projects = allProjects.filter((p) => roleOf(p.id).canWrite);
     const { data: cliModels = [] } = useCliModels();

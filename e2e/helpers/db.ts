@@ -39,7 +39,7 @@ export interface NotificationRow {
     ago?: number;
 }
 
-// Spec §6.2: every notification has a recipient — the e2e admin the specs sign in as.
+// Every notification has a recipient — the e2e admin the specs sign in as.
 export const E2E_RECIPIENT = `(SELECT id FROM users WHERE org_role = 'admin' ORDER BY created_at LIMIT 1)`;
 
 /** Insert notification rows directly (no SSE); returns their ids in order. */

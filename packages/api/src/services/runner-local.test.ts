@@ -1,4 +1,4 @@
-// Spec §7.4 `local.rpc` / §9 folder picker, against a fake runner socket.
+// `local.rpc` / folder picker, against a fake runner socket.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ILocalRpcPayload } from '@atlas/shared';
 import { createTestUser } from '../../tests/_auth.js';

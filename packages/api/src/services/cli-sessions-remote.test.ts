@@ -1,4 +1,4 @@
-// The runner branch of the terminal routes (spec §7.4 `terminal`), against a
+// The runner branch of the terminal routes (`terminal`), against a
 // fake runner socket. The reply is a stand-in that records status + body.
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';

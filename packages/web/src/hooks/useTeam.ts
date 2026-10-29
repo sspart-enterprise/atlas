@@ -9,7 +9,7 @@ import type { IUser, OrgRole, ProjectRole, UserStatus } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { useCurrentUser } from './useAuth.js';
 
-// Spec §5 / §9: people, project members, and the caller's role on a project.
+// People, project members, and the caller's role on a project.
 
 const USERS_KEY = ['users'] as const;
 const ADMIN_USERS_KEY = ['admin', 'users'] as const;
@@ -158,7 +158,7 @@ export function useProjectRoles(
 
 /**
  * The caller's role on a project: org admins hold `admin` everywhere. Controls
- * a role lacks are hidden, not greyed (spec §9). `null` while loading.
+ * a role lacks are hidden, not greyed. `null` while loading.
  */
 export function useProjectRole(projectId: string | undefined): IProjectAccess {
     return useProjectRoles([projectId])(projectId);

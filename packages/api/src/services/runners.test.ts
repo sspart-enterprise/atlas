@@ -1,4 +1,4 @@
-// Spec §7.2 runner registration and listing, at the service level: expiry,
+// Runner registration and listing, at the service level: expiry,
 // token lookup, live jobs and revoke edges (routes/runners.test.ts covers HTTP).
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestUser } from '../../tests/_auth.js';

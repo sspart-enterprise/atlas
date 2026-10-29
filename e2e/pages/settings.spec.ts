@@ -7,14 +7,14 @@ test.describe('/settings', () => {
         await expect(page.getByRole('heading', { name: 'Preferences' }).first()).toBeVisible();
     });
 
-    // Spec §9: the org-level tabs moved under Admin; an old link follows them.
+    // The org-level tabs moved under Admin; an old link follows them.
     test('the old ?tab=secrets link lands on Admin → Shared secrets', async ({ page }) => {
         await goto(page, '/settings?tab=secrets');
         await expect(page).toHaveURL(/\/admin\/secrets$/);
         await expect(page.getByRole('heading', { name: 'Shared secrets' }).first()).toBeVisible();
     });
 
-    // Spec §9: deployment env lives in the container, so there is no Environment tab.
+    // Deployment env lives in the container, so there is no Environment tab.
     test('has no Environment tab', async ({ page }) => {
         await goto(page, '/settings');
         await expect(page.getByRole('tab', { name: /Profile/ })).toBeVisible();

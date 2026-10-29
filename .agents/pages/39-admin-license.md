@@ -3,7 +3,7 @@
 **Route:** `/admin/license` • **Component:** `packages/web/src/pages/AdminLicense.tsx` • **Slug:** `39-admin-license`
 
 ## Purpose
-Org admins see this install's licence (spec §4): state, seats used of total, expiry, check-in health, and upload or replace the licence. Offline installs export a usage report here to send to Sspart.
+Org admins see this install's licence: state, seats used of total, expiry, check-in health, and upload or replace the licence. Offline installs export a usage report here to send to Sspart.
 
 ## States
 - **Loading** — spinner until `GET /auth/me` and `GET /license` resolve
@@ -19,7 +19,7 @@ Org admins see this install's licence (spec §4): state, seats used of total, ex
 - Success → green "License installed." and the rows refresh from the response; failure → red `Alert` with the API message ("License is not valid: …")
 
 ## Why these affordances exist
-- **Upload works when read-only** — spec §4.2: admins can always install a renewal; the read-only guard only blocks starting new work.
+- **Upload works when read-only** — admins can always install a renewal; the read-only guard only blocks starting new work.
 - **Install ID shown** — Sspart may bind a licence to an install (`install_id` in the payload); the admin reads it off this page.
 - **Usage report** — offline (air-gapped) installs never check in; this file carries the same fields the daily check-in would.
 

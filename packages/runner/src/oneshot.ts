@@ -6,7 +6,7 @@ import { cliBinary, shellSpawn } from './probe.js';
 const TIMEOUT_MS = 300_000;
 
 /**
- * Spec §7.4 `prompt.oneshot`: one `claude --print` with the prompt on stdin
+ * `prompt.oneshot`: one `claude --print` with the prompt on stdin
  * (agent memory regeneration, the agent-test judge). The server parses the
  * answer; with AI off nothing is asked and the server falls back exactly as
  * it does when AI is off there.

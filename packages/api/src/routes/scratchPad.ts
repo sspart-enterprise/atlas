@@ -9,7 +9,7 @@ import { scratchPadService } from '../services/scratch-pad.js';
 // path; a SQL UPDATE with a `RETURNING *` keeps the round-trip honest.
 
 export async function scratchPadRoutes(app: FastifyInstance): Promise<void> {
-    // Tiles are personal (spec §6.2): another user's tile is a 404.
+    // Tiles are personal: another user's tile is a 404.
     app.addHook('preHandler', async (req, reply) => {
         const id = (req.params as { id?: string }).id;
         if (id === undefined) return;

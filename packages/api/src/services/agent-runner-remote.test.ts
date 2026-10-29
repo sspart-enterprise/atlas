@@ -1,4 +1,4 @@
-// Spec §7.4 `agent.run`: an agent step shipped to a runner (here a fake
+// `agent.run`: an agent step shipped to a runner (here a fake
 // socket). The run row, the bundle and the result handling are real.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { IAgent, IAgentRunPayload } from '@atlas/shared';

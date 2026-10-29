@@ -3,7 +3,7 @@
 **Date:** 2026-09-14
 **Status:** Accepted
 
-This ADR doubles as the design spec. Phase plans live under `docs/superpowers/plans/`.
+This ADR doubles as the design spec.
 
 ## Context
 

@@ -91,7 +91,7 @@ describe('atlas-runner configure', () => {
         await expect(configureRunner({ url: base, name: 'n', workspace: root, log: () => undefined })).rejects.toThrow('The code expired');
     });
 
-    it('registers the atlas MCP server, pointing at its local proxy, for the CLIs it finds (spec §10)', async () => {
+    it('registers the atlas MCP server, pointing at its local proxy, for the CLIs it finds', async () => {
         const home = join(root, 'mcp-home');
         const claudeFile = join(home, '.claude.json');
         mkdirSync(home, { recursive: true });

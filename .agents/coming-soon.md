@@ -36,12 +36,3 @@ This is intentional, not a stub; it's used so devs can play with the app without
 2. Add a row to the table above with: feature name Â· file:line Â· page doc link Â· trigger description Â· intended behavior Â· what's blocking it.
 3. Add a one-liner under the affected page doc's "Coming soon on this page" section that links back here.
 
----
-
-## Sweep — 2026-09-20 (campaign task-21)
-
-Four rows were **deleted, not re-dated**: *Verify credential*, *Check expiries (bulk)*, *Bulk edit / assign on Project Detail* and the external-notification *Chat-ID detect* button. None of those controls exists in the source any more — they were **removed**, not deferred, and their `Location` columns pointed at code that had moved on. `CredentialRowMenu.tsx:14-23` now has exactly Edit and Delete; `Credentials.tsx:182-194` has only Add credential.
-
-This is the sweep `conventions.md` prescribes when a UI file is deleted, and it had not been run — the same drift the B14 autonomous-tab rip-out produced. A stale row here is worse than a missing one: the triage rule tells a tester *"a stub is not a bug"*, so a row for a deleted control teaches them to ignore a real absence.
-
-**3 rows remain** (2026-10-28: Audit log "Load more" and the Task owner picker shipped; 2026-10-29: Atlas MCP from Copilot shipped). Anything citing this file's count should use that number, not the "eleven" several docs still repeat.

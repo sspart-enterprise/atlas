@@ -1,4 +1,4 @@
-// Test licences (spec §12 "license signature tamper → rejected (test
+// Test licences ("license signature tamper → rejected (test
 // keypair)"). Files that exercise licensing replace the compiled key with this
 // keypair's public half:
 //

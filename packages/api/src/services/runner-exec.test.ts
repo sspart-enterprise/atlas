@@ -1,4 +1,4 @@
-// Spec §7.5 runner dispatch and the engine's git/script wrappers, against
+// Runner dispatch and the engine's git/script wrappers, against
 // fake runner sockets.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IProjectRepo, IWorkflowGraph } from '@atlas/shared';

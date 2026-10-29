@@ -81,7 +81,7 @@ export async function buildTestApp(
 }
 
 /**
- * Authorization header for an agent run (spec §3.3 `run` principal): inserts
+ * Authorization header for an agent run (`run` principal): inserts
  * a live `agent_runs` row for `agentId` and mints its token. The agent must
  * already exist.
  */
@@ -95,7 +95,7 @@ export async function runAs(agentId: string, projectId: string | null = null): P
     return { authorization: `Bearer ${mintRunToken({ run_id: runId, agent_id: agentId, user_id: null, project_id: projectId }, 60_000)}` };
 }
 
-/** Give `userId` a role on a project (spec §5.1). */
+/** Give `userId` a role on a project. */
 export async function addMember(projectId: string, userId: string, role: 'admin' | 'member' | 'viewer'): Promise<void> {
     await testDb
         .insertInto('project_members')

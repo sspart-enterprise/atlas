@@ -17,7 +17,7 @@ function renderOrg(role: 'admin' | 'member' = 'admin', settings = makeOrgSetting
     return renderWithProviders(<AdminOrg />, { initialEntries: ['/admin/org'] });
 }
 
-describe('AdminOrg (spec §9: Admin → Org settings)', () => {
+describe('AdminOrg (Admin → Org settings)', () => {
     it('shows the saved values and sends only what changed', async () => {
         let sent: unknown = null;
         server.use(

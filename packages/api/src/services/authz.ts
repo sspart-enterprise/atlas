@@ -7,7 +7,7 @@ import { ApiError } from '../utils/errors.js';
 import { PUBLIC_ROUTES, isGatedPath, type IRunClaims } from './principal.js';
 import { ROUTE_RULES, type IProjectRule, type RouteRule } from './authz-routes.js';
 
-// Spec §5: one helper decides who may touch what. Org admins hold `admin` on
+// One helper decides who may touch what. Org admins hold `admin` on
 // every project; everyone else holds what `project_members` says. A run token
 // acts as its run's user, confined to the run's project.
 
@@ -24,7 +24,7 @@ const subjects = new WeakMap<FastifyRequest, Promise<ISubject>>();
 
 async function loadSubject(req: FastifyRequest): Promise<ISubject> {
     const p = req.principal;
-    // A runner token opens the gateway and nothing else (spec §3.3).
+    // A runner token opens the gateway and nothing else.
     if (p?.kind === 'runner') throw new ApiError('forbidden', 'A runner token only opens the runner gateway', 403);
     if (p?.kind === 'user') return { userId: p.user.id, orgAdmin: p.user.org_role === 'admin', run: null };
     if (p?.kind === 'run') {

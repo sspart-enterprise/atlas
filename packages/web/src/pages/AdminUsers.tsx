@@ -145,7 +145,7 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
     );
 }
 
-/** Admin → Users & seats (spec §9): add, change role and reporting line, deactivate. Every change is audited. */
+/** Admin → Users & seats: add, change role and reporting line, deactivate. Every change is audited. */
 export function AdminUsers() {
     useSetPageTitle('Users');
     const me = useCurrentUser();

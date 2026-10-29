@@ -10,7 +10,7 @@ import { ApiError } from '../utils/errors.js';
 import { writeAudit } from './audit.js';
 import { LICENSE_PUBLIC_KEY_PEM } from './license-key.js';
 
-// Spec §4: a licence is `<base64url(payload JSON)>.<base64url(Ed25519 sig)>`,
+// A licence is `<base64url(payload JSON)>.<base64url(Ed25519 sig)>`,
 // signed by the License Portal over the first part's ASCII. It lives in
 // `org_settings.license`; the verified payload is cached here and re-read at
 // boot and after every change (upload, setup, check-in, ATLAS_LICENSE).
@@ -72,7 +72,7 @@ export function verifyLicenseToken(token: string, publicKeyPem: string, installI
     return parsed.data;
 }
 
-/** Expiry timeline (spec §4.2): warning 30 days before, 14 days' grace after, then read-only. */
+/** Expiry timeline: warning 30 days before, 14 days' grace after, then read-only. */
 export function licenseState(payload: LicensePayload | null, now: Date): Exclude<LicenseState, 'invalid'> {
     if (!payload) return 'unlicensed';
     const expires = Date.parse(payload.expires_at);
@@ -186,7 +186,7 @@ function seatLimit(): number {
 }
 
 /**
- * Spec §4.2: a NEW user needs a free seat (active users < seats). Every path
+ * A NEW user needs a free seat (active users < seats). Every path
  * that creates a person must ask first, under a lock that serialises it with
  * the insert; existing users never need one.
  */
@@ -199,7 +199,7 @@ export function isLicenseWritable(now: Date = new Date()): boolean {
 }
 
 /**
- * The read-only gate (spec §4.2): every path that starts new work — workflow
+ * The read-only gate: every path that starts new work — workflow
  * runs, ad-hoc runs, terminal sessions, and runner jobs from P3 — calls this.
  */
 export function assertLicenseWritable(now: Date = new Date()): void {
@@ -207,7 +207,7 @@ export function assertLicenseWritable(now: Date = new Date()): void {
 }
 
 /**
- * Tier gate for Enterprise-only surfaces (spec §4.2). v1 ships one tier, so
+ * Tier gate for Enterprise-only surfaces. v1 ships one tier, so
  * nothing branches on it yet.
  * @public
  */
@@ -243,13 +243,13 @@ export async function usageReport(): Promise<ILicenseUsageReport> {
         install_id: await installId(),
         version: ATLAS_VERSION,
         active_users: await activeUsers(),
-        // Spec §4.3: the most runners connected at once since the last report.
+        // The most runners connected at once since the last report.
         runners_online_peak: takeRunnersOnlinePeak(),
     };
 }
 
 /**
- * Spec §4.3: once a day an online licence checks in with the portal, which
+ * Once a day an online licence checks in with the portal, which
  * answers `{ license }` — the latest signed licence (seat changes, renewals,
  * revocations). Failure is recorded and never blocks anything; the next
  * attempt is a day later. Called from the minute tick.

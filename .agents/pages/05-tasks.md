@@ -31,7 +31,7 @@ List every Task across all projects (ADR 0015: a Task is the top-level item; its
 
 **Kanban view**
 - `WorkItemKanban`, one column per status; card = kind icon + Task id, title, assignee chip, live dot while `in_progress`
-- Drag to a valid next column → `useTransitionTask`. **There is no shift-drop override** — `WorkItemKanban.tsx:237-256` refuses an illegal drop outright with a toast naming the legal targets, and the only call is `onTransition(item, status, false)`. Override lives solely in `StatusPickerPopover`. *(corrected 2026-09-20 — campaign task-21.)*
+- Drag to a valid next column → `useTransitionTask`. **There is no shift-drop override** — `WorkItemKanban.tsx:237-256` refuses an illegal drop outright with a toast naming the legal targets, and the only call is `onTransition(item, status, false)`. Override lives solely in `StatusPickerPopover`.
 - Card click (or Enter / Space on the focused card) → `/tasks/:id`. A refused move shows **one** toast from `useTransitionTask` (the closure-rule toast, the "Close them too" offer, or "Couldn't move <id>" with the API's reason).
 - A column draws its first 50 cards; **Show N more · M hidden** adds 100 at a time (the header count is the full total). A 2,000-Task kanban used to draw every card — 24k DOM nodes.
 

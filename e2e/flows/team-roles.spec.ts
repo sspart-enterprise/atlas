@@ -4,7 +4,7 @@ import { goto } from '../helpers/nav.js';
 import { one } from '../helpers/db.js';
 import { retire, seedPerson, signedInAs, type Person } from '../helpers/team.js';
 
-// Atlas Enterprise P2, the team model in the real UI (spec §5.1, §8, §9).
+// Atlas Enterprise P2, the team model in the real UI.
 // Four people on the seeded project: the e2e org admin (A, who owns the
 // Task whose run is parked), a project admin (P), a project member (M) and a
 // viewer (V); P, M and V are org members. Each signs in in their own browser

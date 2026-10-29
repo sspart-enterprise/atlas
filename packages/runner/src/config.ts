@@ -2,14 +2,14 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-/** One configured runner (spec §7.2): `~/.atlas-runner/<name>/config.json`, mode 0600. */
+/** One configured runner: `~/.atlas-runner/<name>/config.json`, mode 0600. */
 export interface IRunnerConfig {
     url: string;
     name: string;
     runner_id: string;
     token: string;
     workspace: string;
-    /** The local MCP + API proxy port (spec §7.6); 0 picks a free one. */
+    /** The local MCP + API proxy port; 0 picks a free one. */
     proxy_port: number;
 }
 

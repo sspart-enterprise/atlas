@@ -22,7 +22,7 @@ describe('org settings', () => {
         expect(s).toMatchObject({ org_name: 'Acme', scheduling_timezone: 'Europe/London' });
     });
 
-    it('no longer carries a workspace folder (spec §7.2: each runner has its own)', async () => {
+    it('no longer carries a workspace folder (each runner has its own)', async () => {
         expect(await getOrgSettings()).not.toHaveProperty('workspace_path');
     });
 

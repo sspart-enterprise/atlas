@@ -32,7 +32,7 @@ describe('Settings page', () => {
         expect(container.firstChild).toBeInTheDocument();
     });
 
-    it('is "Preferences" with only the personal tabs (spec §9)', async () => {
+    it('is "Preferences" with only the personal tabs', async () => {
         server.use(...baseHandlers());
         renderWithProviders(<Settings />, { initialEntries: ['/settings'] });
         expect(await screen.findByRole('heading', { name: 'Preferences' })).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe('Settings page', () => {
         });
     });
 
-    it('has no Environment tab, even for an org admin (spec §9: deployment env lives in the container)', async () => {
+    it('has no Environment tab, even for an org admin (deployment env lives in the container)', async () => {
         server.use(...baseHandlers());
         renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=environment'] });
         expect(await screen.findByRole('tab', { name: /Profile/ })).toHaveAttribute('aria-selected', 'true');

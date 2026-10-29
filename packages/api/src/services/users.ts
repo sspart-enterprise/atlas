@@ -82,9 +82,9 @@ export async function listUsers(opts: { activeOnly: boolean }): Promise<UserRow[
 }
 
 /**
- * Admin → Users "Add user" (spec §9). With a password it is a local account;
+ * Admin → Users "Add user". With a password it is a local account;
  * without one it waits for the person's first SSO login, which links it by
- * verified email. Takes a seat (spec §4.2), under the same row lock as JIT.
+ * verified email. Takes a seat, under the same row lock as JIT.
  */
 export async function adminCreateUser(
     req: FastifyRequest,
@@ -137,7 +137,7 @@ async function assertManagerFits(trx: Executor, userId: string, managerId: strin
 
 /**
  * Role change and (de)activation. Deactivating ends the person's sessions and
- * open streams and frees their seat; their history and Tasks stay (spec §4.2).
+ * open streams and frees their seat; their history and Tasks stay.
  * Reactivating takes a seat again. The last active admin cannot be demoted or
  * deactivated, so the install never locks itself out.
  */
@@ -179,7 +179,7 @@ export async function adminUpdateUser(
     });
     if (row.status === 'deactivated' && before.status !== 'deactivated') {
         await deleteUserSessions(id);
-        // Spec §3.2: deactivating a user also revokes their runners.
+        // Deactivating a user also revokes their runners.
         const { revokeRunnersOf } = await import('./runners.js');
         await revokeRunnersOf(id, actor.id);
     }

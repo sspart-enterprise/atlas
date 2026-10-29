@@ -135,7 +135,7 @@ async function writeStepLog(root: string, entry: ICommandRunPayload['log'] & { c
     return rel;
 }
 
-/** Spec §7.4 `command.run`: a Script step's command in one repo of the run's checkout. */
+/** `command.run`: a Script step's command in one repo of the run's checkout. */
 export async function runCommand(workspace: string, payload: ICommandRunPayload, signal: AbortSignal): Promise<ICommandRunResult> {
     const command = payload.command.trim();
     if (!command) return { kind: 'unavailable', reason: 'no command to run' };

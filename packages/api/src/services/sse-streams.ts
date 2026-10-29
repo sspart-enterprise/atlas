@@ -1,7 +1,7 @@
 import type { SSEEvent } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 
-// Spec §5.2 SSE filtering. The open streams and who each may hear live here,
+// SSE filtering. The open streams and who each may hear live here,
 // apart from routes/events.ts (the route and `broadcastSSE`), so the scope
 // helpers keep working where a test replaces the route module.
 

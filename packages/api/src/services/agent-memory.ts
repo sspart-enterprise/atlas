@@ -212,7 +212,7 @@ function memoryModel(agent: IAgent): string {
 }
 
 /**
- * Spec §7.4 `prompt.oneshot`: in runner mode the regeneration runs on a
+ * `prompt.oneshot`: in runner mode the regeneration runs on a
  * runner with its user's own Claude login — the one named, or the one that
  * ran the triggering run. Null = no runner to ask: the regeneration is skipped.
  * A simulated runner (AI off there) gets the simulated body, as AI-off does here.
@@ -414,7 +414,7 @@ async function findOwnerLessonOnItem(itemId: string): Promise<IComment | undefin
 export interface RegenerateOpts {
     runId?: string;
     trigger?: MemoryRegenerationTrigger;
-    /** Spec §11 item 5 (runner mode): the runner that asks the model. Default: the triggering run's runner. */
+    /** (runner mode): the runner that asks the model. Default: the triggering run's runner. */
     runnerId?: string;
 }
 

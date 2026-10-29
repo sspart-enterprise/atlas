@@ -5,7 +5,7 @@ import { ApiError } from '../utils/errors.js';
 import { auditFrom } from './audit.js';
 import { refreshStreamScopes } from './sse-streams.js';
 
-// Spec §5.1 / §6.1 `project_members`: who holds which role on a project. Org
+// `project_members`: who holds which role on a project. Org
 // admins are not listed here; they hold `admin` on every project implicitly.
 
 function memberQuery() {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The runner ships as TypeScript run through tsx, like the API (spec §7.1:
+// The runner ships as TypeScript run through tsx, like the API (
 // `npm i -g <server>/runner/atlas-runner.tgz` needs only Node).
 import { register } from 'tsx/esm/api';
 

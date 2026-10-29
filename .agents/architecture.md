@@ -1,8 +1,8 @@
 # Architecture
 
-Atlas Enterprise is a multi-user web app for running AI-agent workflows against an organisation's git repos (spec `docs/superpowers/specs/2026-10-27-atlas-enterprise.md`, ADR 0032). One **server** per customer (cloud-hosted or on-prem) holds the database, the workflow engine, the web app and every secret; people sign in (OIDC or a break-glass account) and share projects by role. The agent CLIs and git run on each person's machine in **`atlas-runner`** (see *Runners* below).
+Atlas Enterprise is a multi-user web app for running AI-agent workflows against an organisation's git repos (ADR 0032). One **server** per customer (cloud-hosted or on-prem) holds the database, the workflow engine, the web app and every secret; people sign in (OIDC or a break-glass account) and share projects by role. The agent CLIs and git run on each person's machine in **`atlas-runner`** (see *Runners* below).
 
-## Deployment (Atlas Enterprise, spec §10)
+## Deployment (Atlas Enterprise)
 
 ```
  browser ──HTTPS──▶ customer ingress / LB (TLS ends here)
@@ -23,7 +23,7 @@ Atlas Enterprise is a multi-user web app for running AI-agent workflows against 
 - **On-prem kit.** `deploy/docker-compose.yml` (Postgres 16 + the image, volumes `atlas-pg` / `atlas-data`, healthchecks) with `deploy/.env.example`; the install guide is `docs/guide/install.md` (install, first-boot setup token, SSO, licence, runners, upgrades, backups). Rollback = restore the `pg_dump` backup (migrations only go forward, ADR 0019).
 - **Runner distribution.** `GET /runner/atlas-runner.tgz` (public) serves `packages/runner` with `@atlas/shared` / `@atlas/mcp` bundled, at the server's `ATLAS_VERSION`; users run `npm i -g --allow-scripts=node-pty,esbuild <server>/runner/atlas-runner.tgz`. A runner speaking another protocol version is refused with an "Update your runner" message carrying that URL.
 - **Execution modes.** `ATLAS_EXECUTION=runner` (default, production): every run, terminal, Run-now, agent test and memory regeneration goes to a runner. `ATLAS_EXECUTION=local`: the server executes in-process (the pre-runner executor, kept for vitest, the e2e stack and single-machine development); it is the only reason the server image still carries git and the server keeps `project_repos.git_path` clones.
-- **Single replica** (spec §1 default 6): SSE subscribers, the dispatch chain and runner sockets are in memory.
+- **Single replica** (default 6): SSE subscribers, the dispatch chain and runner sockets are in memory.
 
 The sections below on dev stacks and the process model describe a **source checkout** used for development (`pnpm dev`), where the server, web and Postgres run on one machine.
 
@@ -124,15 +124,15 @@ Every spawn point in the process model is a cross-platform binary:
 - `cli = 'ollama'` is **not** a third binary. Ollama serves an Anthropic-compatible API, so Atlas spawns the same `claude` binary and repoints it with `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` from `services/ollama-env.ts` (base URL configurable via `ATLAS_OLLAMA_BASE_URL`, default `http://localhost:11434`). Consequences worth knowing: Ollama runs share Claude's argv, stream-json parsing, `--session-id`/`--resume`, and `~/.claude/projects` transcripts; they record `total_cost_usd = 0`; and the env overlay must always be spread **after** `gitInvokeEnv` so a host `ANTHROPIC_API_KEY` can't divert a free local run to Anthropic. Branch on `CLI_DIALECT` from `@atlas/shared`, never on the raw `cli` value.
 - Agent runs on an item (`issueId != null`; `agent-runner.spawnCli`, claude + ollama dialects) are isolated from the Owner's personal Claude Code config. They add `--setting-sources project,local --strict-mcp-config --mcp-config <Atlas MCP only>` (`claudeIsolationArgs`), so no `~/.claude` hooks, plugins, user CLAUDE.md or `~/.claude.json` MCP servers load, while worktree `.claude/commands/atlas-*` still resolve. The prompt stays on stdin because `--mcp-config` is variadic and would swallow a positional prompt. Runs with no item (project-level workflow steps, ad-hoc runs) are exempt because scouts depend on Owner-scoped MCP servers (Playwright plugin, claude.ai Atlassian). Copilot runs are isolated by `--deny-tool` per non-Atlas server and reach Atlas MCP with the run token via `--additional-mcp-config`. Every agent run's child env also carries `ATLAS_API_URL=http://127.0.0.1:<API_PORT>` for `.atlas/scripts` validators. Terminal sessions (`cli-session-host.ts`) and dry runs are unchanged.
 
-### Sign-in flows (Atlas Enterprise P0, spec §3.1–3.2)
+### Sign-in flows (Atlas Enterprise P0–3.2)
 
 - **First boot.** No users → `main.ts` prints a one-time setup token. The web `/setup` wizard posts it with the break-glass admin, org name, timezone, optional licence and optional OIDC config to `POST /api/setup`, which runs once (row lock on `org_settings`) and signs the admin in.
 - **Break-glass login.** `POST /api/auth/login` (scrypt). Only for users with a `password_hash`; `org_settings.local_login_enabled` can turn it off once SSO works.
 - **OIDC.** `GET /api/auth/oidc/start` → IdP (code + PKCE) → `GET /api/auth/oidc/callback` → JIT user + session → `/`. Flow state lives in a signed, 10-minute HttpOnly cookie, so the server stays stateless across the redirect. A NEW user needs a free licence seat (P1, see Licensing below); existing users never do.
-- **Client address.** TLS ends at the customer's ingress (spec §10), so `req.ip` is the proxy unless `ATLAS_TRUST_PROXY` (`true`, or a comma list of proxy addresses / CIDRs → Fastify `trustProxy`) says to believe `X-Forwarded-For`. The audit log and the login throttle use `req.ip`.
+- **Client address.** TLS ends at the customer's ingress, so `req.ip` is the proxy unless `ATLAS_TRUST_PROXY` (`true`, or a comma list of proxy addresses / CIDRs → Fastify `trustProxy`) says to believe `X-Forwarded-For`. The audit log and the login throttle use `req.ip`.
 - **Sessions.** `sessions` rows keyed by sha256(token); cookie `atlas_session`, `HttpOnly; Secure; SameSite=Lax`, 12 h idle / 7 d max. Logout deletes the row. Every step above writes `audit_log`.
 
-### Licensing (Atlas Enterprise P1, spec §4)
+### Licensing (Atlas Enterprise P1)
 
 - **Token.** `<b64url(payload JSON)>.<b64url(Ed25519 signature)>`, signed by the License Portal (separate repo). The portal's public key is a constant in `services/license-key.ts`, compiled into the build; no env var, setting or route can swap it (tests `vi.mock` the module). The private key never ships.
 - **Storage + cache.** `org_settings.license` holds the token; `services/license.ts` keeps the verified payload in memory, re-verified at boot (`initLicense` in `main.ts`, which also mints `install_id` once and seeds `ATLAS_LICENSE` when newer) and after every change (upload, setup, check-in). A licence may name an `install_id`; it then verifies only on that install.
@@ -142,7 +142,7 @@ Every spawn point in the process model is a cross-platform binary:
 - **Check-in.** Daily from the minute tick (`checkInIfDue`) when `ATLAS_LICENSE_PORTAL_URL` is set and the licence is `online`: `POST {portal}/v1/check-in` → `{ license }`, verified and stored. Failures are recorded in `org_settings.license_status` (JSON) and never block. Offline installs export the same body from Admin → License.
 - **Web.** `LicenseBanner` sits under the Topbar on every shell page; Admin → License (`/admin/license`, sidenav Admin section, admins only); the /setup licence step is optional.
 
-### Security — the principal hook (Atlas Enterprise P0, spec §3.3)
+### Security — the principal hook (Atlas Enterprise P0)
 
 The API has exactly one auth gate: `registerPrincipalHook` (`services/principal.ts`), a global `onRequest` hook registered in `buildApp` before any route. For every `/api/*` request it resolves exactly one principal into `req.principal`, or answers.
 
@@ -159,7 +159,7 @@ The API has exactly one auth gate: `registerPrincipalHook` (`services/principal.
 - `listRoutes(app)` exposes the route table the hook saw; `routes/auth-matrix.test.ts` walks it and asserts 401 for every non-public route, so a new route cannot skip the gate.
 - Deleted with this: `plugins/mcp-auth.ts`, `utils/lan-origins.ts`, `ATLAS_MCP_TOKEN`, `ATLAS_MCP_TOKEN_OPEN`, `ATLAS_LAN_ACCESS`, the `Sec-Fetch-Site` branch and the G-023 caveat it carried. LAN access is now just "open `ATLAS_PUBLIC_URL`".
 
-### Authorization — project roles (Atlas Enterprise P2, spec §5)
+### Authorization — project roles (Atlas Enterprise P2)
 
 After the principal, a global `preHandler` (`registerAuthz`, `services/authz.ts`) applies the route's rule from **`services/authz-routes.ts`** — one table keyed `METHOD /route` covering every registered `/api` route. A route with no rule answers **403** (fail closed); `routes/auth-matrix.test.ts` fails on an unclassified route or a stale rule.
 
@@ -287,7 +287,7 @@ Off-switches: set the workflow `inactive` (dispatch skips it), take the Task off
 
 ---
 
-## Runners (Atlas Enterprise P3, spec §7)
+## Runners (Atlas Enterprise P3)
 
 Execution of a workflow run happens on **`atlas-runner`** (`packages/runner`) on the Task owner's machine, with their own git, `gh` and AI-CLI logins. The server keeps the graph, prompt staging, secrets, parsers, notifications and the DB.
 
@@ -320,7 +320,7 @@ engine step                       runner job (runner-rpc.callRunner → runner_j
   - *Session token.* `ats_…` (`run-token.ts::mintSessionToken`), a `run` principal with `agent_id ''` for the session's user (confined to its project), live while the row is `active`; the runner proxy admits it while the PTY lives; the PTY gets `ATLAS_API_URL`/`ATLAS_RUN_TOKEN` and a 0600 `--mcp-config` (claude dialect).
   - *Run-now* (`spawnAgentRunOnRunner` with no workflow run), *agent tests* (`repo.op` open/collect/script + `prompt.oneshot` judge on `agent_test_runs.runner_id`), *memory regeneration* (`prompt.oneshot`; after a run: that run's runner, none → skipped), *reveal* and the *folder picker* (`local.rpc`), *cli availability* (hello capabilities: `services/runner-local.ts`). A simulated runner answers `prompt.oneshot` with `{simulated:true}` and the server falls back as when AI is off.
 - **Local mode.** `ATLAS_EXECUTION=local` (vitest, e2e, single-machine dev) dispatches without runners and executes in-process exactly as before P3; a run with no `runner_id` always does.
-- **Single replica** (spec §1 default 6): sockets and pending jobs are in memory; a server restart drops in-flight jobs and `reconcileWorkflowRuns` parks their runs.
+- **Single replica** (default 6): sockets and pending jobs are in memory; a server restart drops in-flight jobs and `reconcileWorkflowRuns` parks their runs.
 
 ## Workflow graph layout (Tidy up)
 
@@ -377,7 +377,7 @@ Web client                              API server (single process)
 
 SSE state is **in-memory only**. Restarting the API drops all subscribers; web clients auto-reconnect.
 
-**Scope (P2, spec §5.2).** Every stream remembers its user, org role and project memberships. `broadcastSSE(event, scope)` takes a required scope: `{ projectId }` → members and org admins; `{ userId }` → that user only (notifications, terminal sessions); `'org'` → every signed-in user (org library: agents, marketplace, memory, workflows sidenav); `'admins'` → org admins (agent-test verdicts, events whose item is gone). A scope may be a promise (`itemScope(id)`, `runScope(id)`, `cliSessionScope(id)`), sent once it resolves. `refreshStreamScopes(userId)` reloads a user's streams after a membership or role change; a deactivated user's streams close.
+**Scope (P2).** Every stream remembers its user, org role and project memberships. `broadcastSSE(event, scope)` takes a required scope: `{ projectId }` → members and org admins; `{ userId }` → that user only (notifications, terminal sessions); `'org'` → every signed-in user (org library: agents, marketplace, memory, workflows sidenav); `'admins'` → org admins (agent-test verdicts, events whose item is gone). A scope may be a promise (`itemScope(id)`, `runScope(id)`, `cliSessionScope(id)`), sent once it resolves. `refreshStreamScopes(userId)` reloads a user's streams after a membership or role change; a deactivated user's streams close.
 
 ## Autonomous and project-level runs (Theme 09 / 09b)
 
@@ -565,7 +565,7 @@ reset-rounds banner and A05 Freedom-run pill on the Runs tab.
 - **Database**: Postgres 16 (`DATABASE_URL`). One install = one org = one database (no `org_id`). Schema: the single `001_baseline` migration (see `api-surface.md`).
 - **Repos**: a runner-pinned run's clones and worktrees live in that runner's workspace folder (`runner_checkouts`); server-side clones (project repo setup, terminals, agent tests — P4 scope — and `ATLAS_EXECUTION=local` runs) go under `ATLAS_WORKSPACE_PATH` (default `~/.atlas/workspace`).
 - **Secrets at rest** (OIDC client secret, VAPID private key, users' notification tokens, git credentials, env secrets): AES-256-GCM under **`ATLAS_MASTER_KEY`**, a deployment secret (env var / k8s secret, base64 of 32 bytes) — `services/crypto.ts`. The API refuses to boot without a valid key (`assertMasterKey` in `main.ts`). `deriveSubkey(label)` (HKDF-SHA256) gives purpose-bound keys from it: `run-token` (agent run tokens), `oidc-flow` (the signed PKCE/state cookie). The old machine-id-derived `workspace.key` is gone, so a server image moves between hosts without orphaning its data.
-- **`.env`**: read at boot only; nothing in the UI writes it (the Environment tab and `services/env-file.ts` were removed, spec §9: deployment env lives in the container). An operator flips the live log level with `POST /api/settings/log-level`.
+- **`.env`**: read at boot only; nothing in the UI writes it (the Environment tab and `services/env-file.ts` were removed, deployment env lives in the container). An operator flips the live log level with `POST /api/settings/log-level`.
 
 ---
 

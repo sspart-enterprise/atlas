@@ -55,7 +55,7 @@ export function Tasks() {
     const { data: projects = [], error: projectsError, refetch: refetchProjects } = useProjects();
     const { data: agents = [] } = useAgents();
     const currentUser = useCurrentUser();
-    // Spec §9: a viewer of every project creates nothing and moves no card.
+    // A viewer of every project creates nothing and moves no card.
     const roleOf = useProjectRoles(projects.map((p) => p.id));
     const canCreate = projects.length === 0 || projects.some((p) => roleOf(p.id).canWrite);
 

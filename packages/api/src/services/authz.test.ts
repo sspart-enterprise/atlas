@@ -1,4 +1,4 @@
-// Spec §5 authz helper: subjects for each principal kind, visible projects,
+// Authz helper: subjects for each principal kind, visible projects,
 // the scope helpers, and the preHandler's fail-closed edges.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

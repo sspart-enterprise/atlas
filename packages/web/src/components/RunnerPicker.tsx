@@ -13,7 +13,7 @@ interface RunnerPickerProps {
 }
 
 /**
- * Spec §7.4 / §9: which of my runners hosts a terminal. Lists my online
+ * Which of my runners hosts a terminal. Lists my online
  * runners and picks the first; with none online it says how to start one,
  * and the caller keeps its Start button disabled (`value` stays empty).
  */

@@ -47,7 +47,7 @@ export function StartStandaloneSessionDialog({
     const { data: credentials = [] } = useCredentials();
     const createMutation = useCreateStandaloneCliSession();
     const toast = useToast();
-    // Runner mode (spec §9): the folder is on my runner's machine and its own git login applies.
+    // Runner mode: the folder is on my runner's machine and its own git login applies.
     const runnerMode = useRunnerMode();
     const [runnerId, setRunnerId] = useState('');
     const runnerFs = useMemo(() => (runnerId ? api.runners.fs(runnerId) : undefined), [runnerId]);

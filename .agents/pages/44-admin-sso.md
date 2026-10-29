@@ -3,7 +3,7 @@
 **Route:** `/admin/sso` • **Component:** `packages/web/src/pages/AdminSso.tsx` • **Slug:** `44-admin-sso`
 
 ## Purpose
-Org admins set the OpenID Connect provider people sign in with (spec §3.2, §9). Saving calls `PUT /api/admin/sso`, which audits `sso.update` (never the secret) and resets the OIDC discovery cache.
+Org admins set the OpenID Connect provider people sign in with. Saving calls `PUT /api/admin/sso`, which audits `sso.update` (never the secret) and resets the OIDC discovery cache.
 
 ## States
 - **Member** — Not found page

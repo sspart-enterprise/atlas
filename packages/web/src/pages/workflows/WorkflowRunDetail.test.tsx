@@ -130,7 +130,7 @@ describe('WorkflowRunDetail', () => {
         );
     });
 
-    describe('Stop and Resume follow the own-Task rule (spec §5.1; hidden, not greyed, §9)', () => {
+    describe('Stop and Resume follow the own-Task rule (hidden, not greyed)', () => {
         const me = makeUser({ id: 'u-me', org_role: 'member' });
         // The members list is asked for only once `me` is known, so once it is
         // served the controls change at most once more: to their final state.

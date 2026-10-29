@@ -21,7 +21,7 @@ test.describe('/settings tabs', () => {
         }
     });
 
-    // Spec §9: Settings → Environment is gone; an old link lands on Profile.
+    // Settings → Environment is gone; an old link lands on Profile.
     test('the removed ?tab=environment lands on Profile', async ({ page }) => {
         await goto(page, '/settings?tab=environment');
         await expect(
