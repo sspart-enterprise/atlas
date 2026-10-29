@@ -1045,7 +1045,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
             throw new ApiError('not_found', 'Item is not a task', 404);
         }
 
-        const rollup = await costRollupForRoot(taskId);
+        const rollup = await costRollupForRoot(taskId, spendWhere(await spendScope(req), ...runSpendCols('r')));
 
         return reply.send({
             task: {
@@ -1088,7 +1088,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
             page,
             limit,
             ...(typeFilter !== undefined ? { type: typeFilter } : {}),
-        });
+        }, spendWhere(await spendScope(req), ...runSpendCols('r')));
         return reply.send(result);
     });
 }

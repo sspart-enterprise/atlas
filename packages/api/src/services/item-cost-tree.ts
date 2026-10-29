@@ -1,4 +1,4 @@
-import { sql } from 'kysely';
+import { sql, type RawBuilder } from 'kysely';
 import { ISSUE_TYPES } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import type { ItemType } from '../db/types.js';
@@ -10,6 +10,10 @@ import type { ItemType } from '../db/types.js';
 //   • `costRollupForRoot` — aggregate-only summary (totals + byKind),
 //     one round-trip, no descendant rows over the wire. Cheap enough
 //     to call per project page load even with thousands of descendants.
+//
+//   Both take an optional `seen` predicate over `agent_runs r` (the
+//   analytics spend scope, `spendWhere`) so a viewer only sums runs
+//   they may see.
 //
 //   • `costRowsForRoot` — paginated descendant rows for the drill-down
 //     table. Server-side ORDER BY cost DESC + LIMIT/OFFSET so the
@@ -106,6 +110,7 @@ function num(v: unknown): number {
  */
 export async function costRollupForRoot(
     rootItemId: string,
+    seen: RawBuilder<boolean> = sql<boolean>`true`,
 ): Promise<CostRollupResult> {
     // One round-trip: walk the items.parent_id tree, LEFT JOIN runs,
     // aggregate to one row per (item, kind) — then we group/sum in JS
@@ -151,7 +156,7 @@ export async function costRollupForRoot(
             COUNT(r.id)::text AS run_count
           FROM tree t
           LEFT JOIN agent_runs r
-            ON r.item_id = t.id AND r.status = 'completed'
+            ON r.item_id = t.id AND r.status = 'completed' AND ${seen}
          GROUP BY t.id, t.type, t.title, t.project_id, t.parent_id
     `.execute(db);
 
@@ -261,6 +266,7 @@ export interface CostRowsParams {
 export async function costRowsForRoot(
     rootItemId: string,
     params: CostRowsParams = {},
+    seen: RawBuilder<boolean> = sql<boolean>`true`,
 ): Promise<CostRowsResult> {
     const page = Math.max(1, Math.floor(params.page ?? 1));
     const limit = clampLimit(params.limit);
@@ -305,7 +311,7 @@ export async function costRowsForRoot(
                 MAX(r.completed_at) AS last_run_at_ts
               FROM tree t
               LEFT JOIN agent_runs r
-                ON r.item_id = t.id AND r.status = 'completed'
+                ON r.item_id = t.id AND r.status = 'completed' AND ${seen}
              WHERE (${typeFilter}::text IS NULL OR t.type::text = ${typeFilter}::text)
              GROUP BY t.id, t.type, t.title, t.parent_id, t.depth
             HAVING t.id <> ${rootItemId} OR COUNT(r.id) > 0
