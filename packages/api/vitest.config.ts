@@ -242,17 +242,17 @@ export default defineConfig({
             // tolerate a slow slide. The other three sit ~0.5 below measured so
             // ordinary jitter does not trip the build.
             //
-            // `branches` at 87.3 is a documented ceiling, not a target. Reaching
-            // 95 would need ~450 more covered branches, and the ones left are
-            // defensive guards — `if (!row) return`, `?? null`, catch arms that
-            // are unreachable in practice. Tests for those assert that nothing
-            // happens, cost maintenance forever, and catch nothing; `pnpm e2e`
-            // already walks the real paths. See ADR 0009.
+            // 2026-10-29 (Enterprise coverage push). Most of the uncovered
+            // defensive guards were deleted as unreachable rather than tested
+            // (Rulings in the p5-cleanup ledger), and the rest got behaviour
+            // tests. Measured on a full run of 217 files / 4437 tests:
+            //   lines 98.92 / stmts 98.32 / funcs 97.45 / branches 96.12
+            // Thresholds are measured-minus-0.5pp (v8 jitter).
             thresholds: {
-                lines: 95.5,
-                statements: 95,
-                functions: 96,
-                branches: 87.3,
+                lines: 98.4,
+                statements: 97.8,
+                functions: 96.9,
+                branches: 95.6,
             },
         },
     },
