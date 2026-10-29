@@ -11,7 +11,7 @@ import { hashPassword } from './passwords.js';
 import { createSession } from './sessions.js';
 import { countUsers, createUser, type UserRow } from './users.js';
 
-// Spec §3.1: on first boot with no users the server prints a one-time setup
+// On first boot with no users the server prints a one-time setup
 // token (like Jenkins's initial admin password). Only its hash is kept, in
 // memory: a restart before setup simply prints a new one.
 let tokenHash: Buffer | null = null;

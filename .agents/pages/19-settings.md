@@ -9,14 +9,14 @@
 > `/notifications` are gone, and so is the Team config tab. Admin-only controls
 > are hidden from members, never greyed out.
 >
-> **Spec §9 gaps (2026-10-28).** The **Environment** tab (`EnvironmentTab`,
+> **gaps (2026-10-28).** The **Environment** tab (`EnvironmentTab`,
 > `EnvVarRow`, `useEnv`, `GET/PATCH /api/settings/env`, `services/env-file.ts`)
 > and **Reset Workspace** (`ResetWorkspaceModal`, `POST /api/settings/reset`)
 > are gone: deployment env lives in the container, and a reset is a database
 > restore. `POST /api/server/restart` (only that tab ever wanted it) went with
 > them. `?tab=environment` lands on Profile.
 >
-> **Settings becomes Preferences (spec §9, 2026-10-28).** The page (route still
+> **Settings becomes Preferences (2026-10-28).** The page (route still
 > `/settings`) is titled **Preferences** and holds only personal tabs: Profile,
 > Notifications, Help & About. The org-level tabs moved under Admin (org admins
 > only, hidden from members): Shared Secrets → `/admin/secrets`, Model Registry

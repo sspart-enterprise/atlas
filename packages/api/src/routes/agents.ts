@@ -11,7 +11,7 @@ import { agentMemoryService } from '../services/agent-memory.js';
 import { actingUserId } from '../services/principal.js';
 import { executionMode, userRunner } from '../services/runner-exec.js';
 
-/** Spec §11 item 5: in runner mode the caller's runner does it (none online → 409). */
+/** In runner mode the caller's runner does it (none online → 409). */
 async function callerRunner(req: FastifyRequest): Promise<string | null> {
     return executionMode() === 'runner' ? userRunner(await actingUserId(req)) : null;
 }

@@ -28,7 +28,7 @@ const ListQuerySchema = z.object({
 });
 
 export async function remindersRoutes(app: FastifyInstance): Promise<void> {
-    // Reminders are personal (spec §6.2): another user's reminder is a 404 on
+    // Reminders are personal: another user's reminder is a 404 on
     // every /:id route. Scoped to this plugin's routes only.
     app.addHook('preHandler', async (req, reply) => {
         const raw = (req.params as { id?: string }).id;

@@ -32,7 +32,7 @@ function untar(tar: Buffer): Map<string, Buffer> {
     return files;
 }
 
-describe('GET /runner/atlas-runner.tgz (spec §7.1)', () => {
+describe('GET /runner/atlas-runner.tgz', () => {
     it('serves an installable runner package without a session', async () => {
         const res = await app.inject({ method: 'GET', url: '/runner/atlas-runner.tgz' });
         expect(res.statusCode).toBe(200);
@@ -48,7 +48,7 @@ describe('GET /runner/atlas-runner.tgz (spec §7.1)', () => {
             bundleDependencies: string[];
         };
         expect(pkg.name).toBe('atlas-runner');
-        // Spec §7.1: the package matches the server's own version.
+        // The package matches the server's own version.
         expect(pkg.version).toBe(ATLAS_VERSION);
         expect(pkg.bin['atlas-runner']).toBe('./bin/atlas-runner.mjs');
         expect(pkg.bundleDependencies).toEqual(['@atlas/shared', '@atlas/mcp']);

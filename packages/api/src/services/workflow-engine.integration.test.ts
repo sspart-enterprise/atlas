@@ -587,7 +587,7 @@ describe('workflow engine — stop, reconcile, dispatch', () => {
     });
 });
 
-describe('workflow engine — read-only licence (spec §4.2)', () => {
+describe('workflow engine — read-only licence', () => {
     async function expireLicence() {
         await installLicense(
             testLicense({ issued_at: daysFrom(new Date(), -400).toISOString(), expires_at: daysFrom(new Date(), -20).toISOString() }),

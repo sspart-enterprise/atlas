@@ -23,11 +23,11 @@ import { projectReposService } from './project-repos.js';
 import { externalLinks, parseGithubPrUrl } from './external-links.js';
 import { withRemoteGit, type RemoteGit } from './worktree-diff.js';
 
-// The runner branch of every `/api/cli/sessions` route (spec §7.4 `terminal`,
-// §11 item 5). A session with `cli_sessions.runner_id` set lives on that
-// runner: its checkout is made by `checkout.prepare`, its `.atlas/` staging
-// travels as a bundle, its PTY is the runner's, and every git step of the
-// Stop review and finalize is a `git.op` there, with the user's own git.
+// The runner branch of every `/api/cli/sessions` route (`terminal`).
+// A session with `cli_sessions.runner_id` set lives on that runner: its
+// checkout is made by `checkout.prepare`, its `.atlas/` staging travels
+// as a bundle, its PTY is the runner's, and every git step of the Stop
+// review and finalize is a `git.op` there, with the user's own git.
 
 /** What the create route has already validated and decided. */
 export interface IRemoteCreate {

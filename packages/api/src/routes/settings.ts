@@ -14,7 +14,7 @@ import { auditFrom } from '../services/audit.js';
 import { rescheduleWorkflows } from '../services/workflows.js';
 
 export async function settingsRoutes(app: FastifyInstance) {
-    // Org settings (spec §8): everyone reads them, org admins change them.
+    // Org settings: everyone reads them, org admins change them.
     app.get('/api/settings', async (_req, reply) => {
         return reply.send(await getOrgSettings());
     });
@@ -68,7 +68,7 @@ export async function settingsRoutes(app: FastifyInstance) {
     });
 
     // Live log-level flip without a server restart, for an operator or a
-    // script (the deployment env itself lives in the container, spec §9).
+    // script (the deployment env itself lives in the container).
     app.post('/api/settings/log-level', async (req, reply) => {
         requireOrgAdmin(req);
         const body = req.body as { level?: unknown };

@@ -64,7 +64,7 @@ export async function runRoutes(app: FastifyInstance) {
         if (!agent) throw new ApiError('not_found', 'Agent not found', 404);
         if (agent.status !== 'active') throw new ApiError('conflict', 'Agent is not active', 400);
 
-        // Spec §11 item 5: in runner mode Run-now executes on the caller's runner
+        // In runner mode Run-now executes on the caller's runner
         // (a run token's: its user's). None online → 409 before any row exists.
         const starter = req.principal?.kind === 'user' ? req.principal.user.id : req.principal?.kind === 'run' ? req.principal.run.user_id : null;
         const runnerId = executionMode() === 'runner' ? await userRunner(starter) : null;

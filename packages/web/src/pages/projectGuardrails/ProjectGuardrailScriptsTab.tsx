@@ -117,7 +117,7 @@ export function ProjectGuardrailScriptsTab({ projectId }: { projectId: string })
     const update = useUpdateProjectGuardrailScript(projectId);
     const del = useDeleteProjectGuardrailScript(projectId);
     const toast = useToast();
-    // Project scripts are project settings: admins edit, everyone reads (spec §5.1).
+    // Project scripts are project settings: admins edit, everyone reads.
     const { canAdmin } = useProjectRole(projectId);
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState<ScriptModalValues | null>(null);

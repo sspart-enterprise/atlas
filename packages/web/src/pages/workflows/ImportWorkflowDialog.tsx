@@ -49,7 +49,7 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
     const navigate = useNavigate();
     const toast = useToast();
     const { data: allProjects = [] } = useProjects();
-    // A project's workflows are its admins' to create (spec §5.1).
+    // A project's workflows are its admins' to create.
     const roleOf = useProjectRoles(allProjects.map((p) => p.id));
     const projects = allProjects.filter((p) => roleOf(p.id).canAdmin);
     const importWorkflow = useImportWorkflow();

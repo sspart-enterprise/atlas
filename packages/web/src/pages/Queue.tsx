@@ -61,7 +61,7 @@ export function Queue() {
     const entries = data?.workflows ?? [];
     const unassigned = data?.unassigned ?? [];
     const nameOf = useUserNames();
-    // Spec §7.5: a queued Task runs only on its owner's runner; with none online it waits.
+    // A queued Task runs only on its owner's runner; with none online it waits.
     const waitingOwners = (data?.owners_without_runner ?? []).map((id) => nameOf(id) ?? 'Someone');
     const total = (k: 'running' | 'queued' | 'waiting') =>
         entries.reduce((n, e) => n + e[k].length, 0);

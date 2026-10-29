@@ -174,8 +174,7 @@ export interface EnsureWorktreeInput {
 // when the story is authored) is now the single source of truth for
 // every agent's branch. The Automation Engineer on a QA twin uses the
 // QA twin's `atlas/qa/<id>` verbatim; if that branch has merged into
-// main, automation tests need a rebase before merging. See
-// `docs/superpowers/plans/2-workstream3-…` for the trade-off.
+// main, automation tests need a rebase before merging.
 
 export interface EnsureWorktreeResult {
     path: string;

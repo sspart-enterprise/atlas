@@ -278,7 +278,7 @@ describe('DELETE /api/sub-tasks/:id', () => {
     });
 });
 
-describe('PATCH routes — run-token attribution on field_updated (spec §3.3)', () => {
+describe('PATCH routes — run-token attribution on field_updated', () => {
     it.each([
         { url: 'SUB', payload: { title: 'Renamed sub-task' } },
         { url: '/api/tasks/ATL-1', payload: { title: 'Renamed task' } },
@@ -300,7 +300,7 @@ describe('PATCH routes — run-token attribution on field_updated (spec §3.3)',
     });
 });
 
-describe('create routes — run-token attribution (spec §3.3)', () => {
+describe('create routes — run-token attribution', () => {
     async function createdEvent(itemId: string) {
         return testDb
             .selectFrom('issue_events')

@@ -3,8 +3,8 @@
 **Routes:** `/admin/org` (`packages/web/src/pages/AdminOrg.tsx`), `/admin/secrets`, `/admin/models`, `/admin/jira` (`packages/web/src/pages/AdminSettings.tsx`, `section` prop) • **Slug:** `admin-org-settings`
 
 ## Purpose
-Spec §9 lists "Org settings" under `/admin/*`: `/admin/org` edits the org-wide values that used to be settable only in `/setup` (and over `PATCH /api/settings`).
-Spec §9: the org-level tabs that used to live in Settings (Shared Secrets, Model Registry, Jira) are Admin pages. Each page is a `PageHeader` (icon `token` / `memory` / `sync`, title, one-line subtitle) above the same tab component Settings used to render. Sidenav → Admin (and the mobile More sheet, for org admins). The old `/settings?tab=secrets|models|jira` links redirect here, and Jira sync notifications link to `/admin/jira` (`notificationLinkUrl` in `@atlas/shared`).
+lists "Org settings" under `/admin/*`: `/admin/org` edits the org-wide values that used to be settable only in `/setup` (and over `PATCH /api/settings`).
+the org-level tabs that used to live in Settings (Shared Secrets, Model Registry, Jira) are Admin pages. Each page is a `PageHeader` (icon `token` / `memory` / `sync`, title, one-line subtitle) above the same tab component Settings used to render. Sidenav → Admin (and the mobile More sheet, for org admins). The old `/settings?tab=secrets|models|jira` links redirect here, and Jira sync notifications link to `/admin/jira` (`notificationLinkUrl` in `@atlas/shared`).
 
 ## Permissions / guards
 - Org admins only. A member gets the Not found page (hidden, never greyed out); the sidenav and More sheet never show the Admin group to members. Every `/admin/*` route sits under one `AdminOnly` layout route in `App.tsx`, which renders Not found for a member before the page mounts — so a member's browser never fires an admin-only request (it used to: `/admin/users` and `/admin/audit` asked for `GET /api/admin/users` and got a 403 in the console). The API already refused member writes (org-library writes are org admin, P2).

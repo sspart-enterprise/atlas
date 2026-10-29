@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-// Atlas Enterprise P1 (spec §4): global-setup completes /setup without a
+// Atlas Enterprise P1: global-setup completes /setup without a
 // licence, so the install is unlicensed (one seat) and shows no banner.
 
 test.describe('Admin → License', () => {

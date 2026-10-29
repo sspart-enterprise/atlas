@@ -3,8 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import type { Knex } from 'knex';
 
-// Baseline schema for Atlas Enterprise, squashed on 2026-10-27 (spec
-// docs/superpowers/specs/2026-10-27-atlas-enterprise.md §6, ADR 0032): the
+// Baseline schema for Atlas Enterprise, squashed on 2026-10-27 (ADR 0032): the
 // 2026-09-28 baseline plus migrations 002-019, plus the P0 multi-user tables
 // (users, sessions, project_members, org_settings, audit_log) and user columns.
 // `settings` and `team_config` are gone. Enterprise is a fresh install with

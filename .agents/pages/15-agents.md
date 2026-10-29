@@ -91,4 +91,4 @@ None.
 - **Import from zip** (`Agents.tsx:613`) — opens `ImportAgentZipModal`.
 - **`PageFab`** (`:622`) — the mobile add-agent affordance.
 
-*(added 2026-09-20 — campaign task-21.)*
+

@@ -924,7 +924,7 @@ async function importIssue(
         repos.map((r) => r.name),
         files
     );
-    // Spec §6.2 `jira_sources.owner_user_id`: the source's owner owns what it imports.
+    // `jira_sources.owner_user_id`: the source's owner owns what it imports.
     const source = await db.selectFrom('jira_sources').select('owner_user_id').where('id', '=', first.source.id).executeTakeFirst();
     const task = await tasksService.create({
         owner_user_id: source?.owner_user_id ?? null,

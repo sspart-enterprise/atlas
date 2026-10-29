@@ -53,7 +53,7 @@ describe('My runners', () => {
         expect(within(row).getByText('agent.run')).toBeInTheDocument();
         expect(within(row).getByText(/isn’t logged into GitHub/)).toBeInTheDocument();
         expect(screen.getByText(/atlas-runner configure --url/)).toBeInTheDocument();
-        // Spec §7.1: installed from this server, at its own version.
+        // Installed from this server, at its own version.
         expect(screen.getByText(new RegExp(`npm i -g --allow-scripts=node-pty,esbuild ${window.location.origin}/runner/atlas-runner.tgz`))).toBeInTheDocument();
         await userEvent.click(within(row).getByRole('button', { name: 'Revoke' }));
         await waitFor(() => expect(revoked).toBe('r-1'));

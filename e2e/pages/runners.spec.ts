@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { API } from '../helpers/api.js';
 
-// Atlas Enterprise P3 (spec §7.2, §9 My runners): register a runner by device
+// Atlas Enterprise P3 (My runners): register a runner by device
 // code the way `atlas-runner configure` does, approve it in the browser, see
 // it come online when its socket says hello, then revoke it.
 

@@ -51,7 +51,7 @@ function writeAtlasMcp(file: string, url: string): McpWrite {
 }
 
 /**
- * Spec §10: the `atlas` MCP entry the repo bootstrap scripts used to add now
+ * The `atlas` MCP entry the repo bootstrap scripts used to add now
  * points at this runner's local proxy, for each AI CLI found on the machine.
  * Ollama runs the claude binary, so it shares claude's entry.
  */
@@ -82,7 +82,7 @@ async function registerMcp(config: IRunnerConfig, opts: IConfigureOptions, log: 
 }
 
 /**
- * `atlas-runner configure` (spec §7.2): a device-code flow, so no secret is
+ * `atlas-runner configure`: a device-code flow, so no secret is
  * ever copied by hand. The user approves the code in a browser where they are
  * already signed in; the runner then receives its long-lived token.
  */

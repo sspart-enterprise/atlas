@@ -1408,7 +1408,7 @@ describe('project repos (ADR 0018)', () => {
     });
 });
 
-describe('project secrets and deletion are audited (spec §3.4)', () => {
+describe('project secrets and deletion are audited', () => {
     it('records project env key changes and the project deletion', async () => {
         await insertProject('p-aud', 'AUD');
         await app.inject({ method: 'PUT', url: '/api/projects/p-aud/env', payload: { vars: [{ key: 'DB_URL', value: 'postgres://secret' }] } });

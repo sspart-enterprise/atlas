@@ -1,4 +1,4 @@
-// Spec §3.3 principal hook helpers: who a write is attributed to, the guards,
+// Principal hook helpers: who a write is attributed to, the guards,
 // and the path/origin edges of the hook.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

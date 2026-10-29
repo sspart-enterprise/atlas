@@ -20,7 +20,7 @@ Sign-in page. Offers whichever methods the install allows: the break-glass email
 |---|---|
 | `?error=domain_not_allowed` | Your email domain isn't allowed to sign in to this Atlas. |
 | `?error=deactivated` | Your account is deactivated. Contact your Atlas admin. |
-| `?error=no_seat` | No seat available, contact your Atlas admin. (a NEW SSO user when active users ≥ licence seats, spec §4.2) |
+| `?error=no_seat` | No seat available, contact your Atlas admin. (a NEW SSO user when active users ≥ licence seats) |
 | `?error=oidc_failed` | Single sign-on failed. Try again or contact your Atlas admin. |
 | `POST /auth/login` 401 | Invalid email or password |
 

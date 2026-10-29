@@ -199,7 +199,7 @@ describe('StartStandaloneSessionDialog', () => {
         expect(onCreated).not.toHaveBeenCalled();
     });
 
-    describe('runner mode (spec §9)', () => {
+    describe('runner mode', () => {
         const RUNNER = { id: 'r-1', name: 'laptop', hostname: 'box', status: 'online', revoked_at: null };
 
         function runnerMode(runners: unknown[]) {

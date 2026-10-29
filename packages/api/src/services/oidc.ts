@@ -9,7 +9,7 @@ import { publicOrigin } from './principal.js';
 import { createSession } from './sessions.js';
 import { createUser, findUserByEmail, type UserRow } from './users.js';
 
-// Spec §3.2: OIDC authorization code + PKCE via openid-client. The PKCE
+// OIDC authorization code + PKCE via openid-client. The PKCE
 // verifier, state and nonce ride in a short-lived signed HttpOnly cookie, so
 // the server keeps no flow state and a restart mid-login only means retrying.
 
@@ -118,7 +118,7 @@ export async function startOidcLogin(): Promise<{ redirect: string; cookie: stri
 }
 
 /**
- * JIT provisioning (spec §3.2): only for an IdP-verified email in an allowed
+ * JIT provisioning: only for an IdP-verified email in an allowed
  * domain (an unverified one could claim the domain, or take over the
  * break-glass admin by linking); match by subject, else by email, else create. The admin group
  * is re-evaluated on every login, except break-glass accounts stay admin.
@@ -152,7 +152,7 @@ async function provision(claims: client.IDToken, adminGroup: string | null, allo
                 .returningAll()
                 .executeTakeFirstOrThrow();
         } else {
-            // Spec §4.2: a new person needs a free seat. The row lock on the
+            // A new person needs a free seat. The row lock on the
             // org singleton serialises concurrent first logins, so two cannot
             // both take the last seat.
             user = await db.transaction().execute(async (trx) => {

@@ -430,13 +430,13 @@ export const api = {
         updateSso: (data: UpdateSsoInput) => put<IOrgSettings>('/admin/sso', data),
     },
 
-    // Spec §7.2: My runners, Admin → Runners, and the device-code approval page.
+    // My runners, Admin → Runners, and the device-code approval page.
     runners: {
         mine: () => get<IRunner[]>('/runners'),
         all: () => get<IRunner[]>('/admin/runners'),
         revoke: (id: string) => del(`/runners/${encodeURIComponent(id)}`),
         connectRequest: (code: string) => get<IRunnerConnectRequest>(`/runners/connect-requests/${encodeURIComponent(code)}`),
-        /** Spec §9: the standalone terminal's folder picker lists the runner's machine, not the server's. */
+        /** The standalone terminal's folder picker lists the runner's machine, not the server's. */
         fs: (runnerId: string) => {
             const at = (op: string, q: Record<string, string> = {}) =>
                 `/runners/${encodeURIComponent(runnerId)}/fs?${new URLSearchParams({ op, ...q }).toString()}`;

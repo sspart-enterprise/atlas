@@ -375,7 +375,7 @@ describe('reminders are personal (Atlas Enterprise P0)', () => {
     });
 });
 
-describe("another user's reminders are invisible (spec §6.2: scoped to the user)", () => {
+describe("another user's reminders are invisible (scoped to the user)", () => {
     it('are left out of the list and 404 on read, edit, snooze, fires and delete', async () => {
         const created = await app.inject({ method: 'POST', url: '/api/reminders', payload: VALID_REMINDER });
         const id = JSON.parse(created.body).id as number;

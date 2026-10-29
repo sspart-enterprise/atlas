@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { db } from '../db/kysely-client.js';
 import type { UserRow } from './users.js';
 
-// Spec §3.2: server-side sessions, 12 h idle timeout, 7 d max.
+// Server-side sessions, 12 h idle timeout, 7 d max.
 export const SESSION_COOKIE = 'atlas_session';
 const SESSION_IDLE_MS = 12 * 3600_000;
 const SESSION_MAX_MS = 7 * 86_400_000;

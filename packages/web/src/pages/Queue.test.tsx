@@ -92,7 +92,7 @@ function setup(queue: IWorkflowQueue, ...extra: Parameters<typeof server.use>) {
 }
 
 describe('Queue page', () => {
-    it('says whose runner a queued Task waits for (spec §7.5)', async () => {
+    it('says whose runner a queued Task waits for', async () => {
         setup(
             { ...busy, owners_without_runner: ['u-bob'] },
             http.get(`${BASE}/users`, () => HttpResponse.json([{ id: 'u-bob', display_name: 'Bob', email: 'b@x.io', accent_color: '#000000', org_role: 'member', status: 'active', has_password: false, has_sso: true, last_login_at: null, created_at: '' }])),

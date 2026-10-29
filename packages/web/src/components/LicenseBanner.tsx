@@ -20,7 +20,7 @@ function copy(status: ILicenseStatus): string {
     }
 }
 
-/** Spec §4.2 / §9: expiry (admins), grace and read-only (everyone) banners. */
+/** Expiry (admins), grace and read-only (everyone) banners. */
 export function LicenseBanner() {
     const { data } = useLicenseStatus();
     const isAdmin = useCurrentUser()?.org_role === 'admin';

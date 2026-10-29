@@ -3,7 +3,7 @@ import { db } from '../db/kysely-client.js';
 import { deriveSubkey } from './crypto.js';
 import type { IRunClaims } from './principal.js';
 
-// Spec §3.3 `run` principal: a short-lived token signed by the server and
+// `run` principal: a short-lived token signed by the server and
 // handed to one agent run. It pins the agent's identity (no more self-declared
 // `x-atlas-agent-id`) and dies with the run. Format: `atr_<b64url json>.<b64url hmac>`.
 const PREFIX = 'atr_';
@@ -47,7 +47,7 @@ export async function verifyRunToken(token: string): Promise<IRunClaims | null> 
 }
 
 
-// Spec §7.6: a terminal session gets a session-scoped token tied to its user.
+// A terminal session gets a session-scoped token tied to its user.
 // It acts as that user (confined to the session's project, if any) through
 // the runner's local MCP + API proxy, and stops working once the session is
 // no longer active. Same signature scheme, its own prefix and subkey.

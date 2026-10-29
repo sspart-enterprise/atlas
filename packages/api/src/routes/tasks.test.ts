@@ -373,7 +373,7 @@ describe('PATCH /api/tasks/:id/assign — requested_by_agent_id non-null branch'
     });
 });
 
-describe('POST /api/tasks — run-token attribution (spec §3.3)', () => {
+describe('POST /api/tasks — run-token attribution', () => {
     it('credits the run token agent as the created actor + default reporter', async () => {
         const res = await app.inject({
             method: 'POST',
@@ -394,7 +394,7 @@ describe('POST /api/tasks — run-token attribution (spec §3.3)', () => {
     });
 });
 
-describe('override status changes are audited (spec §3.4)', () => {
+describe('override status changes are audited', () => {
     it('writes status.override when ?override moves an item', async () => {
         const res = await app.inject({ method: 'PATCH', url: '/api/tasks/ATL-1/status?override=1', payload: { status: 'in_progress' } });
         expect(res.statusCode).toBe(200);

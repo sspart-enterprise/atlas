@@ -33,7 +33,7 @@ async function version(bin: string, args: string[] = ['--version']): Promise<str
     }
 }
 
-/** What this machine can run (spec §7.3 `hello.capabilities`), so dispatch only sends what it can do. */
+/** What this machine can run (`hello.capabilities`), so dispatch only sends what it can do. */
 export async function probeCapabilities(aiEnabled: boolean): Promise<IRunnerCapabilities> {
     const [gitV, ghV, claudeV, copilotV] = await Promise.all([version('git'), version('gh'), version(cliBinary('claude')), version(cliBinary('copilot'))]);
     let ghLoggedIn: boolean | null = null;

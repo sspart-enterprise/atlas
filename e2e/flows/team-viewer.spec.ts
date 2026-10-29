@@ -3,7 +3,7 @@ import { API, apiPost } from '../helpers/api.js';
 import { one } from '../helpers/db.js';
 import { retire, seedPerson, signedInAs } from '../helpers/team.js';
 
-// Atlas Enterprise P2 (spec §5.1, §12): two people, one shared project. User A
+// Atlas Enterprise P2: two people, one shared project. User A
 // (the e2e admin) creates a Task; user B is a viewer and cannot queue it: the
 // Workflow control is read-only for B and the API refuses B's write with 403.
 // B is seeded with a live session (helpers/team.ts says why).

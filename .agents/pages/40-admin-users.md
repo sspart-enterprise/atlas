@@ -3,7 +3,7 @@
 **Route:** `/admin/users` • **Component:** `packages/web/src/pages/AdminUsers.tsx` • **Slug:** `40-admin-users`
 
 ## Purpose
-Org admins manage who can sign in to this install (spec §9 "Users & seats", §4.2 seats): list everyone, add a person, change org roles, deactivate and reactivate. Every change is audited (`user.create`, `user.update`).
+Org admins manage who can sign in to this install ("Users & seats"): list everyone, add a person, change org roles, deactivate and reactivate. Every change is audited (`user.create`, `user.update`).
 
 ## States
 - **Loading** — spinner until `GET /auth/me` and `GET /admin/users` resolve
@@ -18,7 +18,7 @@ Org admins manage who can sign in to this install (spec §9 "Users & seats", §4
 - **AddUserDialog** — Email · Name · Org role · Password (optional; helper: empty = an SSO account that links on the person's first sign-in, else at least 12 characters). **Add user** is disabled until email + name are set and a non-empty password is ≥ 12. Errors (no seat, duplicate email) show inline; success closes and refreshes users, people and licence seats.
 
 ## Why these affordances exist
-- **Deactivate, never delete** — spec §4.2: deactivated people keep their history, attribution and owned Tasks; the seat frees up.
+- **Deactivate, never delete** — deactivated people keep their history, attribution and owned Tasks; the seat frees up.
 - **Password optional** — SSO installs pre-create people so their first sign-in lands with the right role; break-glass local accounts need a password.
 
 ## Hooks used

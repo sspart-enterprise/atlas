@@ -17,7 +17,7 @@ import {
 import { TaskDetail } from './TaskDetail.js';
 import { SubTaskDetail } from './SubTaskDetail.js';
 
-// Spec §5.1 / §9: viewers read everything and see no write control; project
+// Viewers read everything and see no write control; project
 // admins (and org admins) reassign the Task owner.
 
 const BASE = 'http://localhost:3000/api';

@@ -14,7 +14,7 @@ export interface IAgentRunContext {
     workspace: string;
     /** The local MCP + API proxy, e.g. `http://127.0.0.1:4500`. */
     proxyUrl: string;
-    /** ATLAS_AI_ENABLED on the runner; off = a simulated run (spec §12). */
+    /** ATLAS_AI_ENABLED on the runner; off = a simulated run. */
     aiEnabled: boolean;
     onLine: (stream: 'stdout' | 'stderr' | 'progress', line: string) => void;
     signal: AbortSignal;
@@ -233,7 +233,7 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
     });
 }
 
-/** Spec §7.4 `agent.run`: stage the bundle, run setup, then the CLI (or a simulation). */
+/** `agent.run`: stage the bundle, run setup, then the CLI (or a simulation). */
 export async function runAgent(ctx: IAgentRunContext, payload: IAgentRunPayload): Promise<IAgentRunResult> {
     const scratch = mkdtempSync(join(tmpdir(), `atlas-run-${payload.run_id.slice(0, 8)}-`));
     const layout = payload.checkout ? checkoutLayout(ctx.workspace, payload.checkout) : null;

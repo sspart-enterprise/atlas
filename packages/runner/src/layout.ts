@@ -10,7 +10,7 @@ export interface ICheckoutLayout {
     workspace: string | null;
 }
 
-/** Where a runner keeps its own clone of a repo (spec §6.1 `runner_checkouts.path`). */
+/** Where a runner keeps its own clone of a repo (`runner_checkouts.path`). */
 export function clonePath(workspace: string, repo: Pick<IRunnerRepo, 'id'>): string {
     return join(workspace, 'repos', repo.id);
 }

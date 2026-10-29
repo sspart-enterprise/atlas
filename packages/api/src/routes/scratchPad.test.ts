@@ -195,7 +195,7 @@ describe('scratch pad tiles are personal (Atlas Enterprise P0)', () => {
     });
 });
 
-describe("another user's scratch pad is invisible (spec §6.2: scoped to the user)", () => {
+describe("another user's scratch pad is invisible (scoped to the user)", () => {
     it('is left out of the list and 404s on read, edit and delete', async () => {
         const created = await app.inject({ method: 'POST', url: '/api/scratch-pad', payload: { title: 'private', body_md: 'mine' } });
         const id = JSON.parse(created.body).id as string;

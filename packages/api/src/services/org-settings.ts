@@ -1,7 +1,7 @@
 import type { IOrgSettings } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 
-// The org singleton (`org_settings`, spec §6.1). Secrets never leave as
+// The org singleton (`org_settings`). Secrets never leave as
 // plaintext: the OIDC client secret surfaces only as `oidc_client_secret_set`.
 
 export async function getOrgSettings(): Promise<IOrgSettings> {

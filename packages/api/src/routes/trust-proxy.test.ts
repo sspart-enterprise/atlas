@@ -5,7 +5,7 @@ import { buildApp } from '../server.js';
 import { hashPassword } from '../services/passwords.js';
 import { createUser } from '../services/users.js';
 
-// Behind the customer's ingress (spec §10) req.ip is the load balancer unless
+// Behind the customer's ingress req.ip is the load balancer unless
 // ATLAS_TRUST_PROXY says how far to trust X-Forwarded-For.
 
 const prev = process.env['ATLAS_TRUST_PROXY'];

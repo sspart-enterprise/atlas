@@ -4,7 +4,7 @@ import type { AuditAction, IAuditEntry, IAuditPage } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import type { DB } from '../db/types.js';
 
-/** Append one audit row (spec §3.4). `detail` must never hold a secret value. */
+/** Append one audit row. `detail` must never hold a secret value. */
 export async function writeAudit(
     entry: {
         user_id: string | null;

@@ -19,11 +19,11 @@ import { mergeSecrets } from './secret-substitution.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService } from './project-env-file.js';
 
-// Spec §7.5 — the engine's git and script steps for a run pinned to a runner.
+// The engine's git and script steps for a run pinned to a runner.
 // Each wrapper names the run's repos and branch; the runner derives the
 // folders itself, so `workflow_runs.worktree_path` is a path on that runner.
 
-/** Spec §7.5 dispatch: `runner` pins runs to the Task owner's runner; `local` executes in-process (tests, single-machine dev). */
+/** Dispatch: `runner` pins runs to the Task owner's runner; `local` executes in-process (tests, single-machine dev). */
 export function executionMode(): 'runner' | 'local' {
     return process.env['ATLAS_EXECUTION']?.trim().toLowerCase() === 'local' ? 'local' : 'runner';
 }
@@ -116,7 +116,7 @@ export async function runnerCommand(
 }
 
 /**
- * Spec §7.5 dispatch: an online, non-revoked runner of `userId` with a free
+ * Dispatch: an online, non-revoked runner of `userId` with a free
  * slot and the CLIs the workflow's agents need (plus `gh` when it raises a
  * PR); the one with the fewest live runs wins. Null = the Task waits.
  */
@@ -157,7 +157,7 @@ export async function pickRunner(
 const NO_RUNNER_MESSAGE = 'No runner online. Start `atlas-runner run` on your machine.';
 
 /**
- * Spec §11 item 5: the runner that does a person's own work (a terminal,
+ * The runner that does a person's own work (a terminal,
  * Run-now, an agent test, a memory regeneration). The named one must be
  * theirs and online; otherwise their online runner with the fewest live jobs.
  */

@@ -169,7 +169,7 @@ function spawnJudge(prompt: string): Promise<string> {
 export async function judgeAgentTestRun(
     criteria: string[] | undefined,
     evidence: JudgeEvidence,
-    /** Spec §7.4 `prompt.oneshot`: the test's runner asks, with its user's own Claude login. */
+    /** `prompt.oneshot`: the test's runner asks, with its user's own Claude login. */
     runnerId: string | null = null,
 ): Promise<JudgeResult | null> {
     if (!criteria || criteria.length === 0) return null;

@@ -48,7 +48,7 @@ interface Props {
     issueId?: string | undefined;
     externalLinks?: IItemExternalLink[] | undefined;
     status: IssueStatus;
-    /** Omitted handlers make their row read-only (viewers, spec §9). */
+    /** Omitted handlers make their row read-only (viewers). */
     onStatusPick?: ((status: IssueStatus, override: boolean) => void) | undefined;
 
     assigneeAgentId: string | null;

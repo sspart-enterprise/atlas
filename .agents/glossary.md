@@ -37,10 +37,10 @@ Domain terms used throughout Atlas. One line each. When in doubt, this file wins
 | **Outcome block** | The fenced `atlas-outcome` block every agent ends with (`done` / `rejected` / `asked_question`, plus `summary`, `reason`, `checklist`). Contract staged as `.atlas/outcome.md`; the engine routes on it. |
 | **Handoff / Round / Freedom mode / Child workflow** | Retired terms. Per-agent on-pass / on-fail routing, the per-item run cap and no-item agents on a schedule went with ADR 0014 (migration 036) — now pass / fail connections, `max_loops`, and a workflow with `input_kind='none'`. End-node child routing (`child_workflow_id`) went with ADR 0015 — now Sub-tasks steps inside the Task's run. |
 | **Tool catalog** | Read-only directory of the Atlas MCP tools (`tool_catalog`), re-synced from `@atlas/mcp` registrations on every boot. No per-agent enforcement. |
-| **Auto-fetch** | Retired in Enterprise P5 (spec §6.3): a scheduled server-side `git fetch` per repo. Every runner job fetches before it works. |
+| **Auto-fetch** | Retired in Enterprise P5: a scheduled server-side `git fetch` per repo. Every runner job fetches before it works. |
 | **Reclone** | Internal name (route, runner, SSE events) for the Repos tab's **Pull from remote**: stash local changes if dirty, `git fetch --prune`, `git pull --ff-only`. It does not wipe or re-clone. |
 | **Workspace** | A runner's folder for its clones and worktrees (`atlas-runner configure --workspace`, reported as `runners.workspace_path`). The server keeps its own for server-side clones (`ATLAS_WORKSPACE_PATH`). |
-| **Runner** | `atlas-runner`, the program a user runs on their machine; it executes their Tasks' agent steps, git and Script steps with their own logins (spec §7). Called Runner because Agent means the AI worker definitions. |
+| **Runner** | `atlas-runner`, the program a user runs on their machine; it executes their Tasks' agent steps, git and Script steps with their own logins. Called Runner because Agent means the AI worker definitions. |
 | **ATL-12** (and similar) | Item ids: `<project issue_key_prefix>-<seq>`, one counter per project shared by Tasks and sub-tasks (`services/items.ts::createItem`). Used as-is in headers, tables and URLs (`/tasks/ATL-12`). |
 | **AppShell** | The signed-in layout (behind `AuthGate`): Sidenav (left) + Topbar (top) + Outlet for the routed page. Lives in `App.tsx`. |
 | **In-app feed** | Notifications surfaced inside the app (`/notifications` â†’ In-App tab). Separate stream from external notification deliveries. |

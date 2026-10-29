@@ -1,4 +1,4 @@
-// A minimal OpenID Provider for the OIDC integration test (spec §12: "the
+// A minimal OpenID Provider for the OIDC integration test ("the
 // OIDC flow is covered by an integration test against a mock issuer").
 // Discovery, JWKS, and a token endpoint that enforces PKCE (S256), the client
 // secret and one-time codes, returning an RS256-signed ID token.

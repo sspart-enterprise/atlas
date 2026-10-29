@@ -64,7 +64,7 @@ export function redactSecretValues(text: string, secrets: ReadonlyMap<string, st
  * A repo's setup script for one OS with secrets substituted, the secrets it
  * may print (for masking), or why it cannot run. `script: null` = nothing to
  * run. Shared by the in-process runner below and the `agent.run` payload a
- * runner receives (spec §7.4), which picks the blob for the runner's OS.
+ * runner receives, which picks the blob for the runner's OS.
  */
 export async function setupScriptFor(
     projectId: string,

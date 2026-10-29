@@ -136,8 +136,8 @@ export interface IngestOverrides {
      */
     worktreePath?: string | null;
     /**
-     * The transcript itself, read by the runner that hosted the session (spec
-     * §7.4 `terminal` kill): nothing is read from this machine's home folder.
+     * The transcript itself, read by the runner that hosted the session
+     * (`terminal` kill): nothing is read from this machine's home folder.
      * Subagent breakdowns that need Claude's sibling files are skipped.
      */
     content?: string;

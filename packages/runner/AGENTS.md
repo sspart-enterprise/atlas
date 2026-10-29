@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-`atlas-runner`, the program each user runs on their own machine (Atlas Enterprise spec §7, ADR 0032).
+`atlas-runner`, the program each user runs on their own machine (Atlas Enterprise, ADR 0032).
 It connects outbound to the Org server over one WebSocket (`/api/runners/connect`) and executes the
 jobs the server sends with **that user's own** git, `gh` and AI-CLI logins: checkouts, git steps,
 Script-step commands and agent CLI runs, plus (P4) terminal PTYs relayed through the server, one-shot
@@ -17,7 +17,7 @@ src/
 ├── cli.ts         → `atlas-runner configure | run` (argv only; no logic)
 ├── configure.ts   → device-code registration, saves ~/.atlas-runner/<name>/config.json (0600), then
 │                    registers the `atlas` MCP server (its local proxy URL) in ~/.claude.json and
-│                    ~/.copilot/mcp-config.json for the CLIs probe finds (spec §10; the repo
+│                    ~/.copilot/mcp-config.json for the CLIs probe finds (the repo
 │                    bootstrap scripts no longer do this)
 ├── config.ts      → config file load/save (ATLAS_RUNNER_HOME moves the root)
 ├── client.ts      → startRunner(): socket, hello/heartbeat/reconnect, job dispatch, result buffer

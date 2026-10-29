@@ -29,7 +29,7 @@ const MASTER_KEY_ERROR = 'ATLAS_MASTER_KEY must be base64 of exactly 32 bytes';
 let cached: { raw: string; key: Buffer } | null = null;
 
 /**
- * The deployment secret every at-rest value is sealed under (spec §7.6). It
+ * The deployment secret every at-rest value is sealed under. It
  * comes from the environment (an env var or a k8s secret), never from the
  * machine, so a server image moves between hosts without orphaning its data.
  * Read per call and cached by value: tests swap it.

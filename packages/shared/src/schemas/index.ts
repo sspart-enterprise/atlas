@@ -286,7 +286,7 @@ export const UpdateTaskSchema = z
         worktree_branch: WORKTREE_BRANCH_SCHEMA.nullable().optional(),
         labels: ItemLabelsOptionalSchema,
         repo_ids: TaskRepoIdsSchema.optional(),
-        /** Spec §5.1: project admins reassign the Task owner (a person on the project). */
+        /** Project admins reassign the Task owner (a person on the project). */
         owner_user_id: z.string().min(1).optional(),
     })
     .strict();
@@ -374,7 +374,7 @@ export const PruneItemHistorySchema = z.object({
     before_time: z.string().datetime({ offset: true }),
 });
 
-// ── Identity (Atlas Enterprise, spec §3) ─────────────────────────────────────
+// ── Identity (Atlas Enterprise) ─────────────────────────────────────
 
 export const SsoConfigSchema = z.object({
     issuer: z.url(),
@@ -1051,7 +1051,7 @@ export const CliSessionCreateSchema = z
         model: z.string().min(1).max(80).optional(),
         item_id: z.string().min(1).max(200).optional(),
         cli: AgentCliSchema.default('claude'),
-        // Spec §7.4 — which of the caller's runners hosts the PTY (runner mode); default: the least busy one.
+        // Which of the caller's runners hosts the PTY (runner mode); default: the least busy one.
         runner_id: z.string().min(1).max(200).optional(),
     })
     .strict();
@@ -1087,7 +1087,7 @@ export const AnalyticsQuerySchema = z
     })
     .strict();
 
-// ── Runners (Atlas Enterprise spec §7.2) ─────────────────────────────────────
+// ── Runners (Atlas Enterprise) ─────────────────────────────────────
 
 /** `atlas-runner configure` asks for a device code. */
 export const RunnerDeviceCodeSchema = z

@@ -4,7 +4,7 @@ import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import type { ISubject } from './authz.js';
 
-// Spec §5.2 / §12: every registered /api route has exactly one rule here.
+// Every registered /api route has exactly one rule here.
 // `routes/auth-matrix.test.ts` fails when a route is missing or a rule is
 // stale, and the hook in `authz.ts` answers 403 for an unclassified route.
 //
@@ -156,7 +156,7 @@ async function ownerOf(itemId: string | undefined): Promise<string | null | unde
     return ownerOf(row.parent_id);
 }
 
-/** Spec §5.1: a project member may stop, override or start runs on Tasks they own; project admins on any. */
+/** A project member may stop, override or start runs on Tasks they own; project admins on any. */
 function ownTask(itemOf: (req: FastifyRequest) => Promise<string | null | undefined>) {
     return async (req: FastifyRequest, role: ProjectRole, subject: ISubject): Promise<void> => {
         if (role === 'admin') return;
@@ -181,13 +181,13 @@ const agentRunItem = async (req: FastifyRequest) => {
     return (await db.selectFrom('agent_runs').select('item_id').where('id', '=', id).executeTakeFirst())?.item_id;
 };
 
-/** Status PATCH: `?override=` is the run-owner escape hatch (§5.1 "override"). */
+/** Status PATCH: `?override=` is the run-owner escape hatch. */
 const overrideOwnTask = async (req: FastifyRequest, role: ProjectRole, subject: ISubject) => {
     const o = query(req)['override'];
     if (o === '1' || o === 'true') await ownTask(async (r) => params(r)['id'])(req, role, subject);
 };
 
-/** Reassigning a Task owner is a project-admin move (§5.1). */
+/** Reassigning a Task owner is a project-admin move. */
 const ownerChangeIsAdmin = async (req: FastifyRequest, role: ProjectRole) => {
     if ('owner_user_id' in body(req) && role !== 'admin') {
         throw new ApiError('forbidden', 'Only a project admin can reassign the Task owner', 403);
@@ -205,7 +205,7 @@ const ownComment = async (req: FastifyRequest, role: ProjectRole, subject: ISubj
     throw new ApiError('forbidden', 'Only the author or a project admin can change this comment', 403);
 };
 
-/** Terminal sessions are personal (spec §8): only their owner sees them. */
+/** Terminal sessions are personal: only their owner sees them. */
 const ownCliSession = async (req: FastifyRequest, subject: ISubject) => {
     const id = params(req)['id'];
     if (!id) return;
@@ -214,7 +214,7 @@ const ownCliSession = async (req: FastifyRequest, subject: ISubject) => {
     if (subject.run || row.user_id !== subject.userId) throw new ApiError('not_found', 'Not found', 404);
 };
 
-/** Runners are personal (spec §7.2): their user revokes them, and so may an org admin. */
+/** Runners are personal: their user revokes them, and so may an org admin. */
 const ownRunner = async (req: FastifyRequest, subject: ISubject) => {
     const id = params(req)['id'];
     if (!id) return;
@@ -291,7 +291,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/settings/log-level': 'org_admin',
     'GET /api/_perf/routes': 'org_admin',
 
-    // Personal (spec §8).
+    // Personal.
     'GET /api/me/preferences': 'user',
     'PATCH /api/me/preferences': 'user',
     'POST /api/me/preferences/notify-test': 'user',
@@ -324,7 +324,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/cli/sessions': 'user',
     'POST /api/cli/sessions': member(bodyProject('project_id')),
     'POST /api/cli/sessions/standalone': 'user',
-    // Runners (Enterprise P3, spec §7).
+    // Runners (Enterprise P3).
     'GET /api/runners/connect': 'runner',
     'GET /api/runners/connect-requests/:code': 'user',
     'POST /api/runners/approve': 'user',
@@ -343,7 +343,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'DELETE /api/cli/sessions/:id': { custom: ownCliSession },
     'GET /api/cli/sessions/:id/stream': { custom: ownCliSession },
 
-    // Org library (spec §5.1: admins edit, members read).
+    // Org library (admins edit, members read).
     'GET /api/integrations/jira': 'org_read',
     'PUT /api/integrations/jira': 'org_admin',
     'DELETE /api/integrations/jira': 'org_admin',

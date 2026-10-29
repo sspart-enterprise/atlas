@@ -16,7 +16,7 @@ A short version of these rules lives in the root [`AGENTS.md`](../AGENTS.md), wh
 
 - Code conventions or rules of engagement — those live in root `AGENTS.md` and the per-package `packages/*/AGENTS.md`.
 - Architecture decisions — those live in `docs/adr/`, which is authoritative and immutable. `.agents/` is a derived cache; when the two disagree, the ADR wins and this folder is wrong.
-- Implementation plans — those live in `docs/superpowers/plans/` (kept) or a local plan file (transient).
+- Implementation plans — those are local and transient; delete them once shipped.
 
 ## Commit discipline (Theme 11)
 

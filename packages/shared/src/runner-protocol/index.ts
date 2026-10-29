@@ -1,4 +1,4 @@
-// Runner protocol (Atlas Enterprise spec §7.3, §7.4). One outbound WebSocket
+// Runner protocol (Atlas Enterprise). One outbound WebSocket
 // per runner at `/api/runners/connect`, JSON text frames. Both the API and
 // `@atlas/runner` import these, so a field added on one side cannot be
 // forgotten on the other.
@@ -185,7 +185,7 @@ export interface IGitOpResult {
 
 // ── P4 jobs: terminals, one-shot prompts, local RPC, agent-test workspaces ──
 
-/** Spec §7.4 `terminal`: the PTY lives on the runner beyond the job; start/resume answer once it spawned. */
+/** `terminal`: the PTY lives on the runner beyond the job; start/resume answer once it spawned. */
 export type ITerminalJobPayload =
     | {
           action: 'start' | 'resume';
@@ -203,7 +203,7 @@ export type ITerminalJobPayload =
           setup: Array<{ repo_id: string; script: string }>;
           redact: string[];
           initial_prompt: string | null;
-          /** Session-scoped token for the runner's local MCP + API proxy (spec §7.6). */
+          /** Session-scoped token for the runner's local MCP + API proxy. */
           session_token: string;
           /** The session owner's idle threshold; the runner reports `session.status idle` once per quiet stretch. */
           idle_ms: number;
@@ -225,7 +225,7 @@ export interface ITerminalJobResult {
     transcript?: string | null;
 }
 
-/** Spec §7.4 `prompt.oneshot`: one `claude --print` call (memory regeneration, test judge). */
+/** `prompt.oneshot`: one `claude --print` call (memory regeneration, test judge). */
 export interface IPromptOneshotPayload {
     prompt: string;
     cli: 'claude' | 'ollama';
@@ -241,7 +241,7 @@ export interface IFsEntry {
     is_directory: boolean;
 }
 
-/** Spec §7.4 `local.rpc`: questions only the runner's machine can answer. */
+/** `local.rpc`: questions only the runner's machine can answer. */
 export type ILocalRpcPayload =
     | { op: 'fs.list'; path: string }
     | { op: 'fs.stat'; path: string }
@@ -256,7 +256,7 @@ export type ILocalRpcResult =
     | { path: string }
     | { path: string; opened_in: string };
 
-/** Spec §7.4 `repo.op` (agent-test workspace): a detached checkout of the runner's clone. */
+/** `repo.op` (agent-test workspace): a detached checkout of the runner's clone. */
 export type IRepoOpPayload =
     | { op: 'testOpen'; repo: IRunnerRepo; run_id: string }
     | { op: 'testCollect'; path: string; base_sha: string }

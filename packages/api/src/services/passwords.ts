@@ -1,6 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
-// scrypt from node:crypto (spec §3.1: no new dependency). Parameters are
+// scrypt from node:crypto (no new dependency). Parameters are
 // stored with the hash so they can be raised later without breaking old rows.
 const N = 16384;
 const R = 8;

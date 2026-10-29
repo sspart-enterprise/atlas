@@ -17,7 +17,7 @@ function asRole(role: 'admin' | 'member') {
     server.use(http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ org_role: role }))));
 }
 
-describe('AdminSettings (spec §9: org-level Settings tabs live under Admin)', () => {
+describe('AdminSettings (org-level Settings tabs live under Admin)', () => {
     it.each([
         ['secrets', 'Shared secrets'],
         ['models', 'Model registry'],

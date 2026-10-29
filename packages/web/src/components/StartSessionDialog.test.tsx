@@ -838,7 +838,7 @@ describe('StartSessionDialog — issue tree fetch', () => {
     });
 });
 
-describe('StartSessionDialog — runner mode (spec §7.4)', () => {
+describe('StartSessionDialog — runner mode', () => {
     function runnerMode(runners: unknown[]) {
         server.use(
             http.get(`${BASE}/auth/config`, () =>

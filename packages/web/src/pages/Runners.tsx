@@ -109,7 +109,7 @@ function AddRunner() {
     );
 }
 
-/** `/runners` (My runners) and `/admin/runners` (every runner, admins only) — spec §7.2, §9. */
+/** `/runners` (My runners) and `/admin/runners` (every runner, admins only) —. */
 export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
     useSetPageTitle(scope === 'all' ? 'All runners' : 'My runners');
     const me = useCurrentUser();

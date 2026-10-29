@@ -59,7 +59,7 @@ export function SubTaskDetail() {
     const subTask = full?.sub_task;
     const parentTask = full?.task ?? null;
     const project = full?.project ?? null;
-    // Viewers read; controls they cannot use are hidden (spec §9).
+    // Viewers read; controls they cannot use are hidden.
     const { canWrite, canAdmin } = useProjectRole(project?.id ?? undefined);
     const agents = full?.agents ?? [];
     const { data: projectLabels } = useProjectLabels(project?.id);
@@ -114,7 +114,7 @@ export function SubTaskDetail() {
         );
     }
 
-    // The Task owner the sub-task inherited (spec §6.2), not the viewer.
+    // The Task owner the sub-task inherited, not the viewer.
     const owner = people?.find((u) => u.id === subTask.owner_user_id);
     const ownerName = owner?.display_name ?? currentUser?.display_name ?? '';
     const ownerAccent = owner?.accent_color ?? currentUser?.accent_color ?? ATLAS_PALETTE.slate;

@@ -322,7 +322,7 @@ function buildCliArgs(params: {
 // future spawned binary (Claude today, Copilot tomorrow) because it only
 // looks at byte timing, not transcript contents.
 
-// The session owner's preference (spec §8: terminal idle is personal).
+// The session owner's preference (terminal idle is personal).
 async function readIdleThresholdMs(sessionId: string): Promise<number> {
     try {
         const row = await db

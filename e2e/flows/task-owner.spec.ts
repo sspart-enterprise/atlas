@@ -4,7 +4,7 @@ import { apiPost } from '../helpers/api.js';
 import { one } from '../helpers/db.js';
 import { retire, seedPerson } from '../helpers/team.js';
 
-// Atlas Enterprise §5.1/§9: a project admin reassigns a Task's owner from the
+// Atlas Enterprise: a project admin reassigns a Task's owner from the
 // Task owner people picker. The picker offers members, never viewers. The
 // colleagues are seeded with a session (helpers/team.ts says why).
 

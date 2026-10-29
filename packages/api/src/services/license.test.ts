@@ -55,7 +55,7 @@ async function storedLicense() {
     return (await testDb.selectFrom('org_settings').select(['license', 'license_status', 'install_id']).executeTakeFirstOrThrow());
 }
 
-describe('verifyLicenseToken (spec §4.1)', () => {
+describe('verifyLicenseToken', () => {
     it('accepts a token signed by the portal key', () => {
         const p = verifyLicenseToken(testLicense({ seats: 7 }), TEST_LICENSE_PUBLIC_KEY_PEM, null);
         expect(p.seats).toBe(7);
@@ -92,7 +92,7 @@ describe('verifyLicenseToken (spec §4.1)', () => {
     });
 });
 
-describe('licenseState (spec §4.2) with an injected clock', () => {
+describe('licenseState with an injected clock', () => {
     const expires = new Date('2027-01-31T00:00:00.000Z');
     const p = testLicensePayload({ expires_at: expires.toISOString() });
 
@@ -201,7 +201,7 @@ describe('cache, install and guards', () => {
     });
 });
 
-describe('check-in (spec §4.3)', () => {
+describe('check-in', () => {
     const PORTAL = 'https://portal.example.test';
 
     async function install(over: Parameters<typeof testLicense>[0] = {}) {

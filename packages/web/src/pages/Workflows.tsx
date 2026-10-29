@@ -186,7 +186,7 @@ export function Workflows() {
     const { data: projects = [] } = useProjects();
     const [newOpen, setNewOpen] = useState(false);
     const [importOpen, setImportOpen] = useState(false);
-    // Creating or importing a workflow needs admin on some project (spec §5.1).
+    // Creating or importing a workflow needs admin on some project.
     const roleOf = useProjectRoles(projects.map((p) => p.id));
     const canCreate = projects.some((p) => roleOf(p.id).canAdmin);
 

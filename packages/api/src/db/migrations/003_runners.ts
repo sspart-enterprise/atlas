@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 
-// Atlas Enterprise P3 — runners (spec §6.1, §6.2, §7).
+// Atlas Enterprise P3 — runners.
 //
 // 1. `runners`: one row per configured runner name; the token is stored as a
 //    sha256 hash. `runner_checkouts`: where each runner keeps its clone of a

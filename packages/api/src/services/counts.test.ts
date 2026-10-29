@@ -220,7 +220,7 @@ describe('countsService', () => {
             expect((await countsService.getDashboardKpis()).awaitingTotal).toBe(2);
         });
 
-        it('with an owner, keeps only Tasks they own and sub-tasks of those Tasks (spec §8 "Needs you")', async () => {
+        it('with an owner, keeps only Tasks they own and sub-tasks of those Tasks ("Needs you")', async () => {
             await testDb.insertInto('users').values({ id: 'other', email: 'other@test.atlas', display_name: 'Other', org_role: 'member' }).execute();
             await testDb.updateTable('items').set({ owner_user_id: READER }).where('id', 'in', ['s1', 'ATL-2']).execute();
             await testDb.updateTable('items').set({ owner_user_id: 'other' }).where('id', '=', 's2').execute();

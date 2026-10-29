@@ -18,10 +18,10 @@ interface Props {
     entry: IWorkflowQueueEntry;
     projectName: string;
     agentsById: Map<string, AgentSummary>;
-    /** Omit when the viewer may not edit this workflow (spec §5.1). */
+    /** Omit when the viewer may not edit this workflow. */
     onToggleActive?: ((active: boolean) => void) | undefined;
     onStart: (taskId: string) => void;
-    /** Own-Task rule (spec §5.1): who may start this queued Task. */
+    /** Own-Task rule: who may start this queued Task. */
     mayStart: (task: ITask) => boolean;
     starting: boolean;
 }

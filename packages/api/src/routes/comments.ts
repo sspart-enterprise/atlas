@@ -30,7 +30,7 @@ export async function commentsRoutes(app: FastifyInstance) {
         return reply.send(await commentsService.list(issue_type, issue_id));
     });
 
-    // The principal decides who is speaking (spec §3.3): a run token is its
+    // The principal decides who is speaking: a run token is its
     // agent, a session is a person; the body cannot claim otherwise.
     app.post('/api/comments', async (req, reply) => {
         const agentId = principalAgentId(req);

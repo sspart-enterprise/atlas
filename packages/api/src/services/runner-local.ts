@@ -4,7 +4,7 @@ import { ApiError } from '../utils/errors.js';
 import { callRunner, isRunnerOnline, onlineRunnerIds, runnerInfo } from './runner-rpc.js';
 import { runnerOfflineError, userRunner } from './runner-exec.js';
 
-// Spec §7.4 `local.rpc` and §7.3 `hello.capabilities`: the questions only the
+// `local.rpc` and `hello.capabilities`: the questions only the
 // user's own machine can answer — which CLIs it has, which folders it holds,
 // and "open this repo in my file browser".
 
@@ -22,7 +22,7 @@ async function rpc(runnerId: string, payload: ILocalRpcPayload): Promise<ILocalR
     }
 }
 
-/** `GET /api/runners/:id/fs`: the standalone terminal's folder picker on the runner's machine (spec §9). */
+/** `GET /api/runners/:id/fs`: the standalone terminal's folder picker on the runner's machine. */
 export async function runnerFs(runnerId: string, q: Record<string, string | undefined>): Promise<ILocalRpcResult> {
     if (!isRunnerOnline(runnerId)) throw await runnerOfflineError(runnerId);
     switch (q['op']) {

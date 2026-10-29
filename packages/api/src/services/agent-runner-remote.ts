@@ -43,7 +43,7 @@ export interface IRemoteRunInput {
     projectId: string | null;
     effectiveProjectId: string | null;
     triggeredByUserId: string | null;
-    /** A workflow step; null for an ad-hoc Run-now or an agent test (spec §11 item 5). */
+    /** A workflow step; null for an ad-hoc Run-now or an agent test. */
     workflowRun: { id: string; nodeId: string; branch: string | null; skipSetup: boolean; retryOf?: string } | null;
     /** `POST /api/run` inserted the row already (status queued, no prompt). */
     existingRunId?: string | undefined;
@@ -85,7 +85,7 @@ export async function stageBundle(
 }
 
 /**
- * Spec §7.4 `agent.run`: an agent step of a runner-pinned workflow run. The
+ * `agent.run`: an agent step of a runner-pinned workflow run. The
  * server builds everything the step reads (constitution, templates, slash
  * commands, current task, outcome contract) into a temp folder and ships it
  * as a file bundle; the runner writes it into its checkout, runs the setup

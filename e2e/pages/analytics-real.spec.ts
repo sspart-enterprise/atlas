@@ -346,7 +346,7 @@ test.describe('/analytics over the realistic seed, against the real API', () => 
         await goto(page, '/analytics?tab=spend');
         const month = await tile(page, 'Spend');
         expect(month).toBe(spend('month'));
-        // Terminal sessions are personal (spec §8): the Dashboard counts only the caller's; Analytics counts the org's.
+        // Terminal sessions are personal: the Dashboard counts only the caller's; Analytics counts the org's.
         const me = (await (await request.get(`${API}/api/auth/me`)).json()) as { id: string };
         const others = Number(one(`SELECT COALESCE(SUM(total_cost_usd), 0) FROM cli_sessions WHERE status = 'closed' AND closed_at >= ${start('month')} AND user_id IS DISTINCT FROM '${me.id}'`));
         await goto(page, '/');

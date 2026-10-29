@@ -262,7 +262,7 @@ describe('GET /api/dashboard pipelines', () => {
         expect(pipelines.unassigned).toBe(2);
     });
 
-    // Spec §7.5: in runner mode a queued Task only starts on its owner's runner.
+    // In runner mode a queued Task only starts on its owner's runner.
     it('in runner mode, names the owners of queued Tasks who have no runner online', async () => {
         const prev = process.env['ATLAS_EXECUTION'];
         process.env['ATLAS_EXECUTION'] = 'runner';

@@ -325,7 +325,7 @@ export function ProjectGuardrailsBody({
     };
     const [tab, setTab] = useState<'rules' | 'scripts'>('rules');
     const active = rules.filter((r) => r.enabled === 1);
-    // Project guard-rails are project settings: admins edit, everyone reads (spec §5.1).
+    // Project guard-rails are project settings: admins edit, everyone reads.
     const { canAdmin } = useProjectRole(projectId);
 
     return (

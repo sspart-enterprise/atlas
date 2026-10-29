@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { E2E_ADMIN } from '../global-setup.js';
 
-// Atlas Enterprise P0 (spec §12): log in through the break-glass local
+// Atlas Enterprise P0: log in through the break-glass local
 // account. global-setup already completed /setup; these run signed out.
 
 test.use({ storageState: { cookies: [], origins: [] } });

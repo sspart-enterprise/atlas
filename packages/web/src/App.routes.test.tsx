@@ -124,7 +124,7 @@ describe('App routes', () => {
         ['/reminders', 'Reminders'],
         ['/guardrails', 'Guardrails'],
         ['/settings', 'Settings'],
-        // Spec §9: Credentials became Admin → Service credentials; the old path redirects.
+        // Credentials became Admin → Service credentials; the old path redirects.
         ['/settings/credentials', 'Credentials'],
         ['/admin/credentials', 'Credentials'],
         ['/admin/secrets', 'AdminSettings:secrets'],

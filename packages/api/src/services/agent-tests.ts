@@ -91,7 +91,7 @@ export interface RunTestOptions {
     repo_id?: string | null | undefined;
     /** Run in the Tests sandbox project even if the fixture is pinned elsewhere. */
     sandbox?: boolean | undefined;
-    /** Spec §11 item 5 (runner mode): the caller's runner checks out, runs and judges each sample. */
+    /** (runner mode): the caller's runner checks out, runs and judges each sample. */
     runner_id?: string | null | undefined;
 }
 

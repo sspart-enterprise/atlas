@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 
-// Atlas Enterprise P2 — the team model (spec §5, §6.2).
+// Atlas Enterprise P2 — the team model.
 //
 // 1. Notifications are one row per recipient. P0 wrote "system" rows with a
 //    null user_id that every user read; each becomes one copy per active

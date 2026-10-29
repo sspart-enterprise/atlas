@@ -9,7 +9,7 @@ import { ATLAS_VERSION } from '../config.js';
 const exec = promisify(execFile);
 const PACKAGES = fileURLToPath(new URL('../../../', import.meta.url));
 // The workspace packages the runner imports travel inside its tarball:
-// `npm i -g <url>` cannot resolve `workspace:*` (spec §7.1).
+// `npm i -g <url>` cannot resolve `workspace:*`.
 const BUNDLED = ['shared', 'mcp'] as const;
 
 interface IPackageJson {

@@ -6,7 +6,7 @@ import { TEST_ORIGIN, addMember, createTestUser, runAs } from '../../tests/_auth
 import { buildApp } from '../server.js';
 import { notificationsService } from '../services/notifications.js';
 
-// Spec §6.2 / §5.1: Tasks have a human owner, people are named on comments
+// Tasks have a human owner, people are named on comments
 // and events, notifications are one row per recipient.
 
 let app: FastifyInstance;

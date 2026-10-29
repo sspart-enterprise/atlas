@@ -28,7 +28,7 @@ const SECTIONS = {
     },
 } as const;
 
-/** Spec §9: the org-level tabs that used to sit in Settings, now under Admin (org admins only). */
+/** The org-level tabs that used to sit in Settings, now under Admin (org admins only). */
 export function AdminSettings({ section }: { section: keyof typeof SECTIONS }) {
     const { title, icon, subtitle, Body } = SECTIONS[section];
     useSetPageTitle(title);

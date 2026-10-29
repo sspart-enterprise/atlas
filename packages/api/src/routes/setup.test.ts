@@ -12,7 +12,7 @@ vi.mock('../services/license-key.js', async () => ({
     LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
 }));
 
-// Spec §3.1: on first boot with no users the server mints a one-time setup
+// On first boot with no users the server mints a one-time setup
 // token; /setup consumes it exactly once to create the break-glass admin.
 
 let app: FastifyInstance;
@@ -141,7 +141,7 @@ describe('first-boot setup', () => {
     });
 });
 
-describe('setup licence step (spec §3.1 step 3)', () => {
+describe('setup licence step (step 3)', () => {
     it('stores a valid licence, loads it and audits it without the token', async () => {
         const token = await ensureSetupToken(silent);
         const license = testLicense({ seats: 25 });

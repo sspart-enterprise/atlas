@@ -4,7 +4,7 @@ import { goto } from '../helpers/nav.js';
 import { one, sql } from '../helpers/db.js';
 import { retire, seedPerson, signedInAs } from '../helpers/team.js';
 
-// Atlas Enterprise §9 Admin → Org settings: the org name and the scheduling
+// Atlas Enterprise Admin → Org settings: the org name and the scheduling
 // timezone, saved through PATCH /api/settings and audited as org.update. The
 // spec puts the e2e org back afterwards (global-setup: 'E2E Org', UTC) so the
 // login page and the scheduler other specs see are unchanged.

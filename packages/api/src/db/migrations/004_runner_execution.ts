@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 
-// Atlas Enterprise P4 — the rest of execution on the runner (spec §7.4, §11 item 5).
+// Atlas Enterprise P4 — the rest of execution on the runner.
 //
 // 1. A terminal session can live on a runner: `cli_sessions.runner_id` (its
 //    PTY, checkout and transcript are there).

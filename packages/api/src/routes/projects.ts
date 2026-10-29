@@ -132,7 +132,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         const { id, repoId } = req.params as { id: string; repoId: string };
         const repo = await repoOr404(id, repoId, reply);
         if (!repo) return reply;
-        // Spec §7.4 `local.rpc reveal`: the clone that matters is on my runner, opened on its machine.
+        // `local.rpc reveal`: the clone that matters is on my runner, opened on its machine.
         if (executionMode() === 'runner') {
             const opened = await revealOnRunner(await actingUserId(req), repo.id);
             return reply.send({ ok: true, ...opened });

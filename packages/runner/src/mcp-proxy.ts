@@ -6,7 +6,7 @@ const MAX_BODY_BYTES = 1_048_576;
 
 export interface IMcpProxy {
     url: string;
-    /** A job's run token is accepted only while the job runs (spec §7.6: it expires with the job). */
+    /** A job's run token is accepted only while the job runs (it expires with the job). */
     allow: (token: string) => void;
     revoke: (token: string) => void;
     close: () => Promise<void>;
@@ -42,7 +42,7 @@ function send(res: ServerResponse, status: number, body: unknown): void {
 }
 
 /**
- * The runner's local MCP + API proxy on 127.0.0.1 (spec §2, §7.6). An agent's
+ * The runner's local MCP + API proxy on 127.0.0.1. An agent's
  * `atlas` MCP server and its `.atlas/scripts` (`ATLAS_API_URL`) point here; the
  * proxy forwards to the Org server with the job's run token, which pins the
  * agent's identity and scopes it to the run's project. Anything else on the

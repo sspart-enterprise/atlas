@@ -110,7 +110,7 @@ function awaitingOwner(eb: ExpressionBuilder<DB & { x: DB['items_live'] }, 'x'>)
 }
 
 /**
- * Spec §8: "Needs you" is the caller's — Tasks they own, and sub-tasks whose
+ * "Needs you" is the caller's — Tasks they own, and sub-tasks whose
  * Task they own (a sub-task's own owner, when set, wins, as in authz-routes).
  */
 function ownedBy(userId: string | null) {
@@ -347,7 +347,7 @@ export const countsService = {
                 .where('status', '=', 'closed')
                 .where('closed_at', 'is not', null)
                 .where('closed_at', '>=', monthStart)
-                // Terminal sessions are personal (spec §8): the caller's own spend.
+                // Terminal sessions are personal: the caller's own spend.
                 .$if(userId !== null, (q) => q.where('user_id', '=', userId as string))
                 .executeTakeFirst(),
         ]);

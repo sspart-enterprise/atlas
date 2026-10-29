@@ -13,7 +13,7 @@ import { useCurrentUser } from '../hooks/useAuth.js';
 import { useApproveRunner, useRunnerConnectRequest } from '../hooks/useRunners.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 
-/** `/runners/connect` — approve the code `atlas-runner configure` printed (spec §7.2). */
+/** `/runners/connect` — approve the code `atlas-runner configure` printed. */
 export function RunnerConnect() {
     useSetPageTitle('Connect runner');
     const [params] = useSearchParams();

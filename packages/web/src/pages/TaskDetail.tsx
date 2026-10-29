@@ -187,7 +187,7 @@ export function TaskDetail() {
     const agents = full?.agents ?? [];
     const { data: projectLabels } = useProjectLabels(project?.id);
     const { data: people } = useUsers();
-    // Viewers read; controls they cannot use are hidden (spec §9).
+    // Viewers read; controls they cannot use are hidden.
     const { canWrite, canAdmin } = useProjectRole(project?.id);
 
     const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w])), [agents]);
@@ -225,7 +225,7 @@ export function TaskDetail() {
     const assignee = task.assignee_agent_id
         ? (agentsById.get(task.assignee_agent_id) ?? null)
         : null;
-    // The Task owner (spec §6.2), not whoever is looking at it.
+    // The Task owner, not whoever is looking at it.
     const owner = people?.find((u) => u.id === task?.owner_user_id);
     const ownerName = owner?.display_name ?? currentUser?.display_name ?? '';
     const ownerAccent = owner?.accent_color ?? currentUser?.accent_color ?? ATLAS_PALETTE.slate;

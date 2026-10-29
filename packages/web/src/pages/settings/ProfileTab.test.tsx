@@ -56,7 +56,7 @@ describe('ProfileTab', () => {
         expect(container.firstChild).toBeInTheDocument();
     });
 
-    it('renders the profile section, and no Reset Workspace even for an org admin (spec §9)', async () => {
+    it('renders the profile section, and no Reset Workspace even for an org admin', async () => {
         server.use(...settingsHandlers());
         renderWithProviders(<ProfileTab />);
         await waitFor(() => {
@@ -64,7 +64,7 @@ describe('ProfileTab', () => {
         });
         expect(screen.getByText('Display Name')).toBeInTheDocument();
         expect(screen.getByText('Accent Color')).toBeInTheDocument();
-        // Spec §7.2: the workspace folder is each runner's own setting now.
+        // The workspace folder is each runner's own setting now.
         expect(screen.queryByText('Workspace Folder')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Reset Workspace/i })).not.toBeInTheDocument();
         // Org service credentials moved to Admin → Service credentials.

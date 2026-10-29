@@ -43,7 +43,7 @@ const ACTIONS: AuditAction[] = [
     'status.override',
 ];
 
-/** Admin → Audit log (spec §3.4): append-only, newest first, 50 at a time. */
+/** Admin → Audit log: append-only, newest first, 50 at a time. */
 export function AdminAudit() {
     useSetPageTitle('Audit log');
     const me = useCurrentUser();

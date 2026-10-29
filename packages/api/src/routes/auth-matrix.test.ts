@@ -9,7 +9,7 @@ import { PUBLIC_ROUTES, listRoutes } from '../services/principal.js';
 import { ruleFor } from '../services/authz.js';
 import { ROUTE_RULES } from '../services/authz-routes.js';
 
-// Spec §3.3 / §12: no session -> 401 on every route but the few the login
+// No session -> 401 on every route but the few the login
 // flow needs. The list is the live route table, so a route added later
 // cannot skip the gate by being forgotten here.
 
@@ -87,9 +87,9 @@ describe('auth matrix', () => {
         expect(res.statusCode).toBe(200);
     });
 
-    // Spec §6.3 / P5: removed server surfaces stay removed. Folders are listed
+    // / P5: removed server surfaces stay removed. Folders are listed
     // by the caller's runner (/api/runners/:id/fs), never by the server.
-    // Spec §9: Settings → Environment (deployment env lives in the container)
+    // Settings → Environment (deployment env lives in the container)
     // and Reset workspace are gone too.
     it.each([
         'GET /api/fs/list?path=/',
@@ -189,7 +189,7 @@ describe('auth matrix', () => {
     });
 });
 
-// Spec §5.2 / §12: every route is classified in services/authz-routes.ts;
+// Every route is classified in services/authz-routes.ts;
 // a non-member gets 404 on every project route, a viewer 403 on every
 // project write, and no other GET leaks a project the caller is not in.
 describe('authorization matrix', () => {

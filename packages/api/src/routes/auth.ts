@@ -21,7 +21,7 @@ function requestMeta(req: FastifyRequest): { ip: string | null; user_agent: stri
     return { ip: req.ip ?? null, user_agent: typeof ua === 'string' ? ua : null };
 }
 
-// Identity routes (spec §3). The public ones are listed in PUBLIC_ROUTES
+// Identity routes. The public ones are listed in PUBLIC_ROUTES
 // (services/principal.ts); everything else needs a session like any route.
 export async function authRoutes(app: FastifyInstance) {
     app.get('/api/setup/status', async (_req, reply) => {

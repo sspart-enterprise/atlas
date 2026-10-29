@@ -201,7 +201,7 @@ describe('ItemWorkflowPanel', () => {
     });
 });
 
-// Spec §5.1 / §9: a viewer reads the workflow but cannot queue or start it;
+// A viewer reads the workflow but cannot queue or start it;
 // a member starts runs only on Tasks they own.
 describe('ItemWorkflowPanel role gating', () => {
     function as(userId: string, role: 'viewer' | 'member') {

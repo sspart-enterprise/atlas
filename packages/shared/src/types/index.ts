@@ -391,7 +391,7 @@ export interface ITask {
     /** ADR 0014 — the workflow this Task is queued for; null = unassigned. */
     workflow_id: string | null;
     reporter_agent_id: string | null;
-    /** Spec §6.2 — the human who owns the Task (its runs, its notifications). */
+    /** The human who owns the Task (its runs, its notifications). */
     owner_user_id?: string | null;
     priority: IssuePriority;
     acceptance_criteria: string;
@@ -707,12 +707,12 @@ export interface ITerminalCostSummary {
     session_count: number;
 }
 
-// ── Identity (Atlas Enterprise, spec §3 / §6) ────────────────────────────────
+// ── Identity (Atlas Enterprise) ────────────────────────────────
 
 export type OrgRole = 'admin' | 'member';
 export type UserStatus = 'active' | 'deactivated';
 
-/** Spec §5.1 — org admins hold `admin` on every project implicitly. */
+/** Org admins hold `admin` on every project implicitly. */
 export type ProjectRole = 'admin' | 'member' | 'viewer';
 export const PROJECT_ROLES: readonly ProjectRole[] = ['admin', 'member', 'viewer'];
 
@@ -826,7 +826,7 @@ export interface IAuditEntry {
     created_at: string;
 }
 
-// ── Licensing (Atlas Enterprise, spec §4) ───────────────────────────────────
+// ── Licensing (Atlas Enterprise) ───────────────────────────────────
 
 export type LicenseMode = 'online' | 'offline';
 
@@ -869,7 +869,7 @@ export interface ILicenseStatus {
     detail: ILicenseDetail | null;
 }
 
-/** Body of the daily check-in and of the offline usage-report export (spec §4.3). */
+/** Body of the daily check-in and of the offline usage-report export. */
 export interface ILicenseUsageReport {
     license_id: string | null;
     install_id: string;
@@ -887,7 +887,7 @@ export interface IAuthConfig {
     org_name: string;
     local_login_enabled: boolean;
     oidc_enabled: boolean;
-    /** Spec §7.5 `ATLAS_EXECUTION`: `runner` = work runs on the user's runner (pickers list its folders); `local` = on the server. */
+    /** `ATLAS_EXECUTION`: `runner` = work runs on the user's runner (pickers list its folders); `local` = on the server. */
     execution?: 'runner' | 'local';
 }
 
@@ -1578,7 +1578,7 @@ export interface ICliSession {
     project_id: string | null;
     /** ADR 0018 — the repo of that project the session is checked out on. Null on a standalone session. */
     repo_id: string | null;
-    /** Spec §7.4 — the runner whose machine hosts the PTY; null for an in-process (local mode) session. */
+    /** The runner whose machine hosts the PTY; null for an in-process (local mode) session. */
     runner_id?: string | null;
     title: string;
     status: CliSessionStatus;

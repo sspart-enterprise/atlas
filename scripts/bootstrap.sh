@@ -4,8 +4,7 @@
 # The bash sibling of scripts/bootstrap.ps1. Same steps, same order, same
 # end state: tools installed, .env + .env.prod created, ATLAS_MASTER_KEY
 # generated, pnpm install, Postgres up + migrated, then `pnpm doctor`.
-# Registering the `atlas` MCP server is `atlas-runner configure`'s job (spec
-# §10): it points the CLIs at the runner's local proxy.
+# Registering the `atlas` MCP server is `atlas-runner configure`'s job: it points the CLIs at the runner's local proxy.
 #
 #   bash scripts/bootstrap.sh [--skip-optional-clis] [--non-interactive] [--dry-run]
 #

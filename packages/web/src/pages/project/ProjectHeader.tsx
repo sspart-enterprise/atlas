@@ -158,7 +158,7 @@ export const ProjectHeader = memo(function ProjectHeader({
                     </Box>
                 </Box>
 
-                {/* Every item but "Edit guard-rails" is a project-admin write (spec §5.1). */}
+                {/* Every item but "Edit guard-rails" is a project-admin write. */}
                 {canAdmin && (
                     <ProjectActionsMenu
                         onRename={onRename}

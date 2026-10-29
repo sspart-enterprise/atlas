@@ -8,7 +8,7 @@ import { ensureClone, withRepoLock } from './git.js';
 
 const exec = promisify(execFile);
 
-// Spec §7.4 `repo.op` — an agent test's workspace on the runner (the server's
+// `repo.op` — an agent test's workspace on the runner (the server's
 // `agent-test-workspace.ts` / `agent-test-script.ts`, run here): a detached
 // checkout of this runner's clone, the diff kept as evidence, and the test's
 // own check script run over that evidence.

@@ -328,7 +328,7 @@ describe('AgentRunDetail page', () => {
         await waitFor(() => expect(stopped).toBe(true), { timeout: 10_000 });
     }, 60_000);
 
-    it('offers a project viewer no Stop on a live run (spec §9: hidden, not greyed)', async () => {
+    it('offers a project viewer no Stop on a live run (hidden, not greyed)', async () => {
         const me = makeUser({ id: 'u-viewer', org_role: 'member' });
         let rolesServed = false;
         server.use(

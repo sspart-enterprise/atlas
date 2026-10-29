@@ -358,7 +358,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
     );
     const itemPath = run.item_id ? itemPathIn(tree, run.item_id) : null;
     const live = run.status === 'running' || run.status === 'waiting_for_owner';
-    // Spec §5.1 (authz-routes ownTask): viewers only read; a member stops or
+    // (authz-routes ownTask): viewers only read; a member stops or
     // resumes runs on Tasks they own or nobody owns; project admins on any.
     const { canWrite, canAdmin } = useProjectRole(run.project_id ?? undefined);
     const me = useCurrentUser();

@@ -158,7 +158,7 @@ export const commentsService = {
                 .values({
                     author: data.author,
                     agent_id: agentId,
-                    // Spec §6.2: a person's comment carries who wrote it.
+                    // A person's comment carries who wrote it.
                     author_user_id: data.author === 'owner' ? currentUserId() : null,
                     item_id: data.issue_id,
                     body: data.body,
@@ -182,7 +182,7 @@ export const commentsService = {
                 },
                 trx
             );
-            // A read-only install (spec §4.2) keeps the reply but resumes
+            // A read-only install keeps the reply but resumes
             // nothing; the run waits for a Resume after a new licence.
             if (data.author === 'owner' && isLicenseWritable()) {
                 resumedRunId = await claimParkedWorkflowRun(trx, data.issue_id, type);

@@ -47,7 +47,7 @@ Rules of engagement for any AI coding agent operating in this repo (Claude, Code
 packages/shared/    → Types, constants, status machine, Zod schemas. Zero runtime deps except zod.
 packages/api/       → Fastify server, SQLite DB, all business logic, REST routes, SSE.
 packages/web/       → React UI, MUI components, React Router, TanStack Query.
-packages/runner/    → `atlas-runner` (Atlas Enterprise §7): runs jobs on a user's machine over one WebSocket. Imports @atlas/shared (protocol) and @atlas/mcp only.
+packages/runner/    → `atlas-runner` (Atlas Enterprise): runs jobs on a user's machine over one WebSocket. Imports @atlas/shared (protocol) and @atlas/mcp only.
 ```
 
 ### Import rules
@@ -101,15 +101,14 @@ For full MUI/data-fetching/status-display patterns, see `packages/web/AGENTS.md`
 
 ## Atlas Domain Rules
 
-### Single-owner, no multi-user
-*(Superseded by Atlas Enterprise — the heading is kept so old links resolve. Spec `docs/superpowers/specs/2026-10-27-atlas-enterprise.md`, ADR 0032.)*
+### Org, users and runners
 - Atlas is one server per organisation (Docker image from the root `Dockerfile`, on-prem kit `deploy/docker-compose.yml`, install guide `docs/guide/install.md`). The server never browses its own disk for a user, never keeps a git checkout fresh on a timer, and never exports secrets: there is no server folder picker (`/api/fs`), no auto-fetch, no secrets bundle. Folders, clones and CLIs belong to runners
 - Users sign in: a break-glass email + password account, or OIDC single sign-on. A fresh install runs `/setup` (setup token → first org admin) before anything else; `/login` is the only other public page
 - Sessions exist: the `atlas_session` cookie gates every `/api` route; the web client sends a 401 to `/login`
 - Org roles are `admin | member`. Admin-only controls (the sidenav Admin group: users, SSO, runners, service credentials, shared secrets, model registry, Jira, audit, license) are hidden from members, never greyed out. Settings is personal **Preferences** (profile, notifications, help)
 - Projects are shared by members with roles `admin | member | viewer` (`project_members`); org admins hold `admin` on every project. Every `/api` route has one access rule in `packages/api/src/services/authz-routes.ts` (an unclassified route is refused), every cross-project list filters by `visibleProjectIds`, and every `broadcastSSE` call names its audience. Controls a role lacks are hidden (`useProjectRole`), never greyed out
 - Tasks have a human owner (`items.owner_user_id`, "Task owner" in the UI): workflows park for them and notify them; notifications are one row per recipient
-- Execution runs on **runners** (`atlas-runner`, spec §7): a queued Task runs only on its owner's online runner and its run is pinned there (`workflow_runs.runner_id`); engine git/script/agent steps for such a run go through `services/runner-exec.ts` / `runner-rpc.ts`, never straight to `child_process`. Terminals, Run-now, agent tests, memory regeneration, reveal, CLI availability and folder browsing go to the caller's runner. `ATLAS_EXECUTION=local` (tests, e2e, single-machine dev) keeps the in-process executor and the server's own clones (`project_repos.git_path`); new features target the runner path first
+- Execution runs on **runners** (`atlas-runner`): a queued Task runs only on its owner's online runner and its run is pinned there (`workflow_runs.runner_id`); engine git/script/agent steps for such a run go through `services/runner-exec.ts` / `runner-rpc.ts`, never straight to `child_process`. Terminals, Run-now, agent tests, memory regeneration, reveal, CLI availability and folder browsing go to the caller's runner. `ATLAS_EXECUTION=local` (tests, e2e, single-machine dev) keeps the in-process executor and the server's own clones (`project_repos.git_path`); new features target the runner path first
 - Users install the runner from their server (`GET /runner/atlas-runner.tgz`, public, built from `packages/runner` with `@atlas/shared` + `@atlas/mcp` bundled at the server's version). A runner-protocol change bumps `RUNNER_PROTOCOL_VERSION`; old runners are refused with an "Update your runner" message
 - Personal surfaces stay first person ("Your profile", your notifications, your reminders). "Owner" in older code and docs means the signed-in user
 

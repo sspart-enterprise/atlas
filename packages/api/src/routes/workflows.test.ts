@@ -517,7 +517,7 @@ describe('workflow runs over HTTP', () => {
         const resume = await app.inject({ method: 'POST', url: `/api/workflow-runs/${runId}/resume` });
         expect(resume.statusCode).toBe(409);
 
-        // Spec §3.4: workflow start and stop are audited.
+        // Workflow start and stop are audited.
         const audit = await testDb.selectFrom('audit_log').select(['action', 'target_id']).orderBy('id').execute();
         expect(audit).toEqual([
             { action: 'workflow.start', target_id: runId },
@@ -632,7 +632,7 @@ describe('queueing and run cost', () => {
         expect(detail.total_cost_usd).toBeCloseTo(1.75);
     });
 
-    it('a run carries its Task owner (a sub-task run inherits the Task’s), so the UI can hide Stop (spec §5.1, §9)', async () => {
+    it('a run carries its Task owner (a sub-task run inherits the Task’s), so the UI can hide Stop', async () => {
         const { user: owner } = await createTestUser({ org_role: 'member' });
         await testDb.updateTable('items').set({ owner_user_id: owner.id }).where('id', '=', 'ATL-1').execute();
         const wf = (await createWorkflow()).json();

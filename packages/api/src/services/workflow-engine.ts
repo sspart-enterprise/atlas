@@ -108,7 +108,7 @@ interface RunRow {
     worktree_path: string | null;
     setup_done: boolean;
     started_at: string;
-    /** Spec §7.5: the runner this run is pinned to; null = in-process. */
+    /** The runner this run is pinned to; null = in-process. */
     runner_id: string | null;
 }
 
@@ -262,7 +262,7 @@ export async function startWorkflowRun(
     parent?: ParentStep,
     opts: { fromSubtasks?: boolean; repoIds?: string[]; startedByUserId?: string | null; runnerId?: string | null } = {},
 ): Promise<string> {
-    // Spec §4.2: a read-only install starts no new runs. A sub-task run is a
+    // A read-only install starts no new runs. A sub-task run is a
     // step of a run already in flight, which is left to finish.
     if (!parent) assertLicenseWritable();
     const workflow = await loadWorkflow(workflowId);
@@ -300,7 +300,7 @@ export async function startWorkflowRun(
         throw new WorkflowStartError('invalid', 'This workflow runs on the project, not on an item');
     }
 
-    // Spec §7.5: a Task runs only on its owner's runner; a project-level run on whoever started or scheduled it.
+    // A Task runs only on its owner's runner; a project-level run on whoever started or scheduled it.
     let runnerId: string | null = parent ? parent.run.runner_id : (opts.runnerId ?? null);
     if (!parent && !runnerId && executionMode() === 'runner') {
         const userId = item?.owner_user_id ?? opts.startedByUserId ?? workflow.run_as_user_id ?? null;
@@ -335,8 +335,8 @@ export async function startWorkflowRun(
                 branch,
                 runner_id: runnerId,
                 // A sub-workflow acts for whoever started its parent run.
-                // A dispatch-started run acts for the Task's owner (spec §1
-                // default 3), a project-level one for whoever enabled it (§6.2).
+                // A dispatch-started run acts for the Task's owner (
+                // default 3), a project-level one for whoever enabled it.
                 started_by_user_id: parent
                     ? parent.run.started_by_user_id
                     : (opts.startedByUserId ?? item?.owner_user_id ?? workflow.run_as_user_id ?? null),
@@ -380,7 +380,7 @@ export async function startWorkflowRun(
         await goTo(run, firstNodeId);
     };
     if (run.runner_id && !parent) {
-        // Spec §7.5: a remote checkout cannot be awaited inside the request
+        // A remote checkout cannot be awaited inside the request
         // that started the run; progress reaches the page over SSE.
         void begin().catch((err: unknown) =>
             parkFailed(run, firstNodeId, `Could not start the run: ${(err as Error).message}`, failureKind(err)).catch(() => undefined),
@@ -538,7 +538,7 @@ async function executeScriptCheck(run: RunRow, node: IWorkflowNode, command: str
         let result: Awaited<ReturnType<typeof runNamedCommand>>;
         let logPath: string | null = null;
         if (run.runner_id) {
-            // Spec §7.4 `command.run`: the runner runs it in its checkout and keeps the log there.
+            // `command.run`: the runner runs it in its checkout and keeps the log there.
             try {
                 const r = await runnerCommand(run, repo, command, { step_id: node.id, step_label: stepLabel, ...(workspace ? { repo_name: repo.name } : {}) });
                 if (r.kind === 'unavailable') result = { kind: 'unavailable', reason: r.reason };
@@ -783,7 +783,7 @@ export async function onStepFinished(agentRunId: string): Promise<void> {
             .find((l) => l.startsWith('[ERROR]') || l.startsWith('[watchdog]'));
         const detail = line?.replace(/^\[ERROR\]\s*/, '').slice(0, 300);
         if (row?.output_text?.includes(RUNNER_LOST_MARKER)) {
-            // Spec §7.3: the job was lost with its runner; moving the run elsewhere is out of v1 (the worktree is there).
+            // The job was lost with its runner; moving the run elsewhere is out of v1 (the worktree is there).
             await parkFailed(run, step.node_id, 'The runner went offline during this step. The run continues when the runner is back.', 'runner_offline');
             return;
         }
@@ -1049,7 +1049,7 @@ export async function resumeRunnerParkedRuns(runnerId: string): Promise<void> {
 }
 workflowHooks.online = resumeRunnerParkedRuns;
 
-/** Spec §7.5: a pinned run resumes only on its runner, which holds its worktree. */
+/** A pinned run resumes only on its runner, which holds its worktree. */
 async function assertRunnerOnline(runId: string): Promise<void> {
     const row = await db
         .selectFrom('workflow_runs as w')
@@ -1186,7 +1186,7 @@ async function hasChanges(worktreePath: string, base: string): Promise<boolean> 
 type RunRepo = Awaited<ReturnType<typeof runRepos>>['repos'][number]['repo'];
 
 /**
- * The git steps of delivery (spec §7.4 `git.op`). A runner-pinned run does
+ * The git steps of delivery (`git.op`). A runner-pinned run does
  * them on its runner with the user's own git and `gh`; any other run does them
  * here with the repo's credential, exactly as before P3.
  */
@@ -1698,7 +1698,7 @@ export function tickWorkflowDispatch(now: Date = new Date()): Promise<number> {
 }
 
 async function dispatchPass(now: Date): Promise<number> {
-    // Read-only (spec §4.2): nothing starts, and nothing is reported as a
+    // Read-only: nothing starts, and nothing is reported as a
     // failed dispatch either — the banner already says why.
     if (!isLicenseWritable(now)) return 0;
     const workflows = await db
@@ -1766,7 +1766,7 @@ async function dispatchPass(now: Date): Promise<number> {
 }
 
 /**
- * Start up to `free` ready Tasks of an item workflow. Spec §7.5: in runner mode
+ * Start up to `free` ready Tasks of an item workflow. in runner mode
  * a Task starts only when its owner has a runner with a free slot; one whose
  * owner has none is skipped (it stays queued), so it never blocks the Tasks
  * behind it.

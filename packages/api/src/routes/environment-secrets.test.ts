@@ -208,7 +208,7 @@ describe('PUT /api/environment-secrets', () => {
     });
 });
 
-describe('org secrets are audited by key, never by value (spec §3.4)', () => {
+describe('org secrets are audited by key, never by value', () => {
     it('records added, changed and removed keys, and reveals', async () => {
         const { testDb } = await import('../../tests/_pg-db.js');
         await app.inject({ method: 'PUT', url: '/api/environment-secrets', payload: { vars: [{ key: 'API_KEY', value: 'v1-secret' }, { key: 'OLD_KEY', value: 'x' }] } });

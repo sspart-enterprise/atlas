@@ -15,7 +15,7 @@ interface Props {
     workflows: IWorkflow[];
     projectName: (id: string) => string;
     onPick: (taskId: string, workflowId: string) => void;
-    /** Viewers read the list but queue nothing (spec §5.1). */
+    /** Viewers read the list but queue nothing. */
     mayPick: (task: ITask) => boolean;
 }
 

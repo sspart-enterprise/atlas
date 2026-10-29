@@ -3,7 +3,7 @@ import { LicenseUploadSchema } from '@atlas/shared';
 import { getLicenseStatus, installLicense, loadLicense, usageReport } from '../services/license.js';
 import { requireOrgAdmin, requireUser } from '../services/principal.js';
 
-// Spec §4 / §5.1: every user reads the licence status the banners need;
+// Every user reads the licence status the banners need;
 // only org admins see the detail, upload a licence (allowed even when
 // read-only) or export the offline usage report.
 export async function licenseRoutes(app: FastifyInstance) {

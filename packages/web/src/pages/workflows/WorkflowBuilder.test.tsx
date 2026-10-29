@@ -657,7 +657,7 @@ describe('WorkflowBuilder — Evals tab', () => {
     });
 });
 
-// Spec §5.1: a project's members run its workflows but only its admins edit
+// A project's members run its workflows but only its admins edit
 // them; an org workflow (no project) is the org admins' alone.
 describe('WorkflowBuilder — who may edit', () => {
     beforeEach(() => server.resetHandlers());

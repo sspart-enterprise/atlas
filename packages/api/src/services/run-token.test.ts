@@ -86,7 +86,7 @@ describe('run tokens', () => {
     });
 });
 
-describe('terminal session tokens (spec §7.6)', () => {
+describe('terminal session tokens', () => {
     async function session(status: 'active' | 'paused'): Promise<string> {
         const { user } = await createTestUser({ org_role: 'member' });
         await testDb

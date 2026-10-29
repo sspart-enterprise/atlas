@@ -450,7 +450,7 @@ describe('POST /api/credentials/:id/refresh — classifying GitHub failures', ()
     });
 });
 
-describe('service credentials are audited (spec §3.4), never with the token', () => {
+describe('service credentials are audited, never with the token', () => {
     it('writes credential.create, credential.reveal, credential.update and credential.delete', async () => {
         const created = await app.inject({ method: 'POST', url: '/api/credentials', payload: VALID_CREDENTIAL });
         const id = JSON.parse(created.body).id as string;

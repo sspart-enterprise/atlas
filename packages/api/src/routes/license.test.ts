@@ -9,7 +9,7 @@ vi.mock('../services/license-key.js', async () => ({
     LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
 }));
 
-// Spec §4 / §5.1 / §12: licence status per role, admin-only upload with an
+// Licence status per role, admin-only upload with an
 // audit row that never holds the token, the offline usage report, and the
 // read-only guard on every route that starts new work.
 
@@ -109,7 +109,7 @@ describe('licence routes', () => {
     });
 });
 
-describe('read-only guard on routes that start work (spec §4.2)', () => {
+describe('read-only guard on routes that start work', () => {
     beforeEach(async () => {
         await upload(expiringIn(-30));
     });

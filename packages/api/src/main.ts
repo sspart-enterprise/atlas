@@ -199,7 +199,7 @@ async function main(): Promise<void> {
     // by `claudeIsolationArgs` (strict, Atlas-only), Copilot by
     // `copilotDenyToolArgs`. See services/agent-runner.ts.
     await bootStep('agent defaults sync', syncAgentDefaults);
-    // Spec §4.1: verify the stored licence (and seed ATLAS_LICENSE) before
+    // Verify the stored licence (and seed ATLAS_LICENSE) before
     // the first request or tick reads the cached result.
     await bootStep('license', () => initLicense({ warn: (msg) => console.warn(msg) }));
 
@@ -218,7 +218,7 @@ async function main(): Promise<void> {
     // Use buildApp's default logger config (stdout + persistent log file via
     // Pino multi-target transport). Tests pass `logger: false` and bypass it.
     const server = await buildApp();
-    // Spec §10: in the server image the API also serves the built web bundle.
+    // In the server image the API also serves the built web bundle.
     if (await registerStaticWeb(server)) server.log.info('[web] serving packages/web/dist on the API origin');
     // One-minute tick: stuck-run watchdog, reminders, token refresh, the
     // workflow reconcile sweep and workflow dispatch. A scheduled workflow
@@ -256,7 +256,7 @@ async function main(): Promise<void> {
     // Prefer API_PORT so dev/prod/E2E never fight over a shared PORT var.
     // Fall back to PORT for tools that only set the generic var.
     const PORT = apiPort();
-    // ATLAS_BIND_HOST=0.0.0.0 in the container (spec §10); loopback otherwise.
+    // ATLAS_BIND_HOST=0.0.0.0 in the container; loopback otherwise.
     const HOST = process.env['ATLAS_BIND_HOST'] ?? '127.0.0.1';
 
     // Graceful shutdown: stop the scheduler poller and close Fastify before
@@ -297,7 +297,7 @@ async function main(): Promise<void> {
         console.log(
             `\nAtlas API running at http://${HOST}:${PORT} (env: ${isDev ? 'dev' : 'prod'})\n`,
         );
-        // Spec §3.1: a fresh install prints a one-time token for /setup.
+        // A fresh install prints a one-time token for /setup.
         await ensureSetupToken({
             warn: (msg) => {
                 server.log.warn(msg);
