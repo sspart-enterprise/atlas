@@ -13,10 +13,12 @@ async function probe(binary: string): Promise<{ available: boolean; version: str
     try {
         // Array-form args, no shell on POSIX. Windows needs one: the CLIs
         // install as `.cmd` shims, which execFile cannot launch without
-        // cmd.exe (same constraint as scripts/check-prereqs.ts).
-        const { stdout } = await execFileP(binary, ['--version'], {
+        // cmd.exe (same constraint as scripts/check-prereqs.ts). Through
+        // cmd.exe the path is quoted, or `C:\Program Files\…` splits.
+        const win = process.platform === 'win32';
+        const { stdout } = await execFileP(win ? `"${binary}"` : binary, ['--version'], {
             timeout: PROBE_TIMEOUT_MS,
-            shell: process.platform === 'win32',
+            shell: win,
             windowsHide: true,
         });
         return { available: true, version: stdout.split('\n')[0]?.trim() || null };
