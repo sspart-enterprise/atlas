@@ -169,7 +169,7 @@ describe('terminal host', () => {
         const { h, seen, status } = host();
         await h.run(start({ action: 'resume', session_id: 'cop-1', cli: 'copilot', model: 'gpt-5', cli_session_id: 'cli-2', initial_prompt: 'ignored on resume' }));
         h.attach('cop-1', 'v');
-        await until(() => seen('v').includes('READY --resume cli-2 --model gpt-5 --allow-all-tools'));
+        await until(() => seen('v').includes('READY --resume cli-2 --model gpt-5 --allow-all-tools --additional-mcp-config @'));
         h.dropViewers();
         h.input('cop-1', 'after-drop');
         await new Promise((r) => setTimeout(r, 300));

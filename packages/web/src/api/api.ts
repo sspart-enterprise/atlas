@@ -418,7 +418,7 @@ export const api = {
         users: () => get<IUser[]>('/admin/users'),
         createUser: (data: { email: string; display_name: string; org_role: OrgRole; password?: string }) =>
             post<IUser>('/admin/users', data),
-        updateUser: (id: string, data: { org_role?: OrgRole; status?: UserStatus }) =>
+        updateUser: (id: string, data: { org_role?: OrgRole; status?: UserStatus; manager_id?: string | null }) =>
             patch<IUser>(`/admin/users/${encodeURIComponent(id)}`, data),
         audit: (opts: { before?: string; action?: string } = {}) => {
             const qs = new URLSearchParams();

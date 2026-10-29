@@ -89,6 +89,46 @@ export async function visibleProjectIds(req: FastifyRequest): Promise<string[] |
     return rows.map((r) => r.project_id);
 }
 
+/**
+ * Whose spend the request may read (owner ruling 2026-10-29): your own, plus
+ * every project owned (project `admin`) by you or anyone below you in the
+ * reporting line (`users.manager_id`), all the way down. null = everything.
+ */
+export interface ISpendScope {
+    userId: string | null;
+    projectIds: string[];
+}
+
+export async function spendScope(req: FastifyRequest): Promise<ISpendScope | null> {
+    const s = await subjectOf(req);
+    if (s.orgAdmin || (s.run && !s.userId)) return null;
+    if (!s.userId) return { userId: null, projectIds: [] };
+    // UNION (not UNION ALL) stops at a row already seen, so a cycle cannot loop.
+    const { rows } = await sql<{ project_id: string }>`
+        WITH RECURSIVE team(id) AS (
+            SELECT ${s.userId}::text
+            UNION
+            SELECT u.id FROM users u JOIN team t ON u.manager_id = t.id
+        )
+        SELECT DISTINCT pm.project_id FROM project_members pm JOIN team t ON t.id = pm.user_id WHERE pm.role = 'admin'
+    `.execute(db);
+    return { userId: s.userId, projectIds: rows.map((r) => r.project_id) };
+}
+
+/** A WHERE predicate for `spendScope`: the row's acting user is the caller, or its project is one they oversee. */
+export function spendWhere(scope: ISpendScope | null, userExpr: string, projectExpr: string): RawBuilder<boolean> {
+    if (scope === null) return sql<boolean>`true`;
+    const mine = scope.userId === null ? sql<boolean>`false` : sql<boolean>`${sql.raw(userExpr)} = ${scope.userId}`;
+    const owned = scope.projectIds.length === 0 ? sql<boolean>`false` : sql<boolean>`${sql.raw(projectExpr)} in (${sql.join(scope.projectIds)})`;
+    return sql<boolean>`(${mine} or ${owned})`;
+}
+
+/** Who an agent run is charged to / which project, for `spendWhere`. `a` is the agent_runs alias. */
+export const runSpendCols = (a: string): [string, string] => [
+    `coalesce(${a}.triggered_by_user_id, (select it.owner_user_id from items it where it.id = ${a}.item_id))`,
+    `coalesce((select it.project_id from items it where it.id = ${a}.item_id), ${a}.project_id)`,
+];
+
 // Any select builder: the filter takes a raw column ref, so the table and
 // row types of the query it narrows do not matter to it.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

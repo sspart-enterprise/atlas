@@ -43,6 +43,7 @@ export interface UsersTable {
     oidc_subject: StrN;
     password_hash: StrN;
     org_role: OrgRoleColumn;
+    manager_id: StrN;
     status: ColumnType<UserStatusColumn, UserStatusColumn | undefined, UserStatusColumn>;
     last_login_at: TSn;
     created_at: CreatedAt;

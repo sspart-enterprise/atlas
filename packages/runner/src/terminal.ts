@@ -91,7 +91,7 @@ interface ISession {
     idleMs: number;
     idleTimer: NodeJS.Timeout | null;
     token: string;
-    scratch: string | null;
+    scratch: string;
     exited: Promise<void>;
 }
 
@@ -161,18 +161,16 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
 
         const dialect = p.cli === 'copilot' ? 'copilot' : 'claude';
         const args = [p.action === 'resume' ? '--resume' : '--session-id', p.cli_session_id];
-        let scratch: string | null = null;
-        if (dialect === 'claude') {
-            // The token travels in a 0600 file: argv is visible to every process on the machine.
-            scratch = mkdtempSync(join(tmpdir(), `atlas-term-${p.session_id.slice(0, 8)}-`));
-            const config = join(scratch, 'mcp-config.json');
-            writeFileSync(
-                config,
-                JSON.stringify({ mcpServers: { atlas: { type: 'http', url: `${ctx.proxyUrl}/mcp`, headers: { Authorization: `Bearer ${p.session_token}` } } } }),
-                { encoding: 'utf8', mode: 0o600 },
-            );
-            args.push('--mcp-config', config, '--model', p.model, '--allowedTools', ALLOWED_TOOLS, '--disallowedTools', DISALLOWED_TOOLS);
-        } else args.push('--model', p.model, '--allow-all-tools');
+        // The token travels in a 0600 file: argv is visible to every process on the machine.
+        const scratch = mkdtempSync(join(tmpdir(), `atlas-term-${p.session_id.slice(0, 8)}-`));
+        const config = join(scratch, 'mcp-config.json');
+        writeFileSync(
+            config,
+            JSON.stringify({ mcpServers: { atlas: { type: 'http', url: `${ctx.proxyUrl}/mcp`, headers: { Authorization: `Bearer ${p.session_token}` } } } }),
+            { encoding: 'utf8', mode: 0o600 },
+        );
+        if (dialect === 'claude') args.push('--mcp-config', config, '--model', p.model, '--allowedTools', ALLOWED_TOOLS, '--disallowedTools', DISALLOWED_TOOLS);
+        else args.push('--model', p.model, '--allow-all-tools', '--additional-mcp-config', `@${config}`);
 
         ctx.allowToken(p.session_token);
         const spec = windowsSpawn(cliBinary(p.cli), args);
@@ -203,7 +201,7 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
             });
         } catch (err) {
             ctx.revokeToken(p.session_token);
-            if (scratch) rmSync(scratch, { recursive: true, force: true });
+            rmSync(scratch, { recursive: true, force: true });
             const msg = (err as Error).message ?? String(err);
             throw new Error(/ENOENT|not found/i.test(msg) ? `${p.cli} CLI not on PATH: ${msg}` : `PTY spawn failed: ${msg}`);
         }
@@ -246,7 +244,7 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
             });
             s.screen = null;
             ctx.revokeToken(s.token);
-            if (s.scratch) rmSync(s.scratch, { recursive: true, force: true });
+            rmSync(s.scratch, { recursive: true, force: true });
             if (sessions.get(s.id) === s) sessions.delete(s.id);
             ctx.send({ type: 'session.status', session_id: s.id, status: 'exited', exit_code: exitCode });
             markExited();

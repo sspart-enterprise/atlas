@@ -5,13 +5,14 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
-import { connectFake, makeRunner, until, type FakeSocket, type JobReply } from '../../tests/_fake-runner.js';
+import { connectFake, FakeSocket, makeRunner, until, type JobReply } from '../../tests/_fake-runner.js';
 import { resetRunnerGateway } from './runner-rpc.js';
 import { workflowsService } from './workflows.js';
 import { continueResumedRun, resumeWorkflowRun, startWorkflowRun, tickWorkflowDispatch } from './workflow-engine.js';
 
 let userId: string;
 let runnerId: string;
+let runnerRow: Awaited<ReturnType<typeof makeRunner>>;
 let sock: FakeSocket;
 let workflowId: string;
 let itemId: string;
@@ -47,6 +48,7 @@ beforeEach(async () => {
     workflowId = wf.id;
     await testDb.updateTable('workflows').set({ status: 'active' }).where('id', '=', workflowId).execute();
     const r = await makeRunner('laptop', userId);
+    runnerRow = r;
     runnerId = r.id;
     sock = await connectFake(r);
 });
@@ -253,6 +255,28 @@ describe('runner mode: who a run goes to (spec §7.5)', { timeout: 60_000 }, () 
         await continueResumedRun(id);
         const r = await run(id);
         expect(r.status).toBe('waiting_for_owner');
-        expect(r.park_reason).toBe('Waiting for runner laptop: start it, then resume the run.');
+        expect(r.park_reason).toBe('Waiting for runner laptop: the run continues when it is back.');
+    });
+
+    it('a run its runner left behind continues when the runner reconnects; a run parked for anything else stays', async () => {
+        sock.reply = answers({ 'checkout.prepare:': new Error('boom') });
+        const otherItem = await insertItem({ type: 'task', project_id: 'p1', title: 'Other', status: 'ready', repo_ids: ['p1'] });
+        const away = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        const stays = await startWorkflowRun(workflowId, otherItem, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(away)).status !== 'running' && (await run(stays)).status !== 'running', 'runs to park', 50_000);
+        sock.close();
+        await testDb.updateTable('workflow_runs').set({ status: 'running' }).where('id', '=', away).execute();
+        await continueResumedRun(away);
+        expect((await run(away)).status).toBe('waiting_for_owner');
+
+        const back = new FakeSocket();
+        back.reply = answers();
+        sock = await connectFake(runnerRow, {}, back);
+        await until(async () => (await run(away)).status !== 'waiting_for_owner', 'the run to continue', 50_000);
+        const events = await testDb.selectFrom('workflow_run_events').select('kind').where('workflow_run_id', '=', away).orderBy('created_at').execute();
+        expect(events.map((e) => e.kind)).toContain('resumed');
+        const comments = await testDb.selectFrom('comments').select('body').where('item_id', '=', itemId).execute();
+        expect(comments.map((c) => c.body)).toContain('Runner **laptop** is back: continuing the workflow.');
+        expect((await run(stays)).status).toBe('waiting_for_owner');
     });
 });

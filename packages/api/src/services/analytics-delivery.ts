@@ -9,6 +9,7 @@ import type {
     IssueStatus,
 } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
+import { spendWhere, type ISpendScope } from './authz.js';
 import { fleetDelivery, percentile, runPrs, scoreAgents, type RunPrs } from './agent-scorecard.js';
 import { bucketKey, ratio, resolveWindow, trendOf, windowBuckets } from './analytics-window.js';
 
@@ -99,11 +100,12 @@ function firstDoneIn(start: string, end: string) {
 }
 
 /** Tasks (not sub-tasks) whose first Done falls in [start, end). */
-export async function countShippedTasks(start: string, end: string): Promise<number> {
+export async function countShippedTasks(start: string, end: string, scope: ISpendScope | null = null): Promise<number> {
     const r = await sql<{ n: string }>`
         SELECT COUNT(*)::text AS n
           FROM (${firstDoneIn(start, end)}) f
           JOIN items i ON i.id = f.item_id AND NOT i.is_test AND i.type = 'task'
+         WHERE ${spendWhere(scope, 'i.owner_user_id', 'i.project_id')}
     `.execute(db);
     return Number(r.rows[0]!.n);
 }

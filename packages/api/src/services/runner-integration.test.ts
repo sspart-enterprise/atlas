@@ -247,6 +247,12 @@ describe('runner integration (spec §12)', () => {
         const resume = await app.inject({ method: 'POST', url: `/api/workflow-runs/${run.id}/resume`, headers: { cookie, origin: TEST_ORIGIN } });
         expect(resume.statusCode).toBe(409);
         expect(resume.json().error).toMatch(/Waiting for runner laptop/);
+
+        // Owner ruling 2026-10-29: the runner coming back is enough; nobody presses Resume.
+        await launch(token, 'laptop');
+        await until('the run to continue', async () => (await runOf(itemId))?.status !== 'waiting_for_owner');
+        const after = await testDb.selectFrom('workflow_run_events').select('kind').where('workflow_run_id', '=', run.id).execute();
+        expect(after.map((e) => e.kind)).toContain('resumed');
     }, 180_000);
 
     it('reattaches a step when the runner reconnects within the grace period', async () => {

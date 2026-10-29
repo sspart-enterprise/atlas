@@ -20,7 +20,7 @@ vi.mock('../services/notifications.js', () => ({
 }));
 
 import { sql } from 'kysely';
-import { addMember, buildTestApp, ensureTestSession, TEST_USER_ID } from '../../tests/_auth.js';
+import { addMember, buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { seedFullTree, insertItem, insertProject, insertAgent } from '../../tests/_items.js';
 
@@ -1138,11 +1138,62 @@ describe('agent-test runs are not spend, and the Dashboard month agrees with Ana
     });
 });
 
-describe('GET /api/analytics — a member sees only their projects workflows', () => {
-    it('drops cost-efficiency rows of workflows in projects the member is not on', async () => {
-        await insertProject('p1', 'ATL');
-        await insertProject('p2', 'OTH');
+describe('GET /api/analytics — spend follows the reporting line (owner ruling 2026-10-29)', () => {
+    // boss ← lead ← dev; outsider reports to no one. lead owns p1, outsider owns p2, nobody here owns p3.
+    async function seed() {
         await insertAgent({ id: 'agent-coder' });
+        const [boss, lead, dev, outsider] = await Promise.all(['boss', 'lead', 'dev', 'outsider'].map((n) => createTestUser({ display_name: n })));
+        await testDb.updateTable('users').set({ manager_id: boss!.user.id }).where('id', '=', lead!.user.id).execute();
+        await testDb.updateTable('users').set({ manager_id: lead!.user.id }).where('id', '=', dev!.user.id).execute();
+        for (const [p, key] of [['p1', 'ONE'], ['p2', 'TWO'], ['p3', 'TRE']] as const) await insertProject(p, key);
+        await addMember('p1', lead!.user.id, 'admin');
+        await addMember('p2', outsider!.user.id, 'admin');
+        await addMember('p2', dev!.user.id, 'member');
+        const runs: Array<[string, string, string, number]> = [
+            ['r1', 'p1', outsider!.user.id, 1],
+            ['r2', 'p2', dev!.user.id, 2],
+            ['r3', 'p2', outsider!.user.id, 4],
+            ['r4', 'p3', boss!.user.id, 8],
+        ];
+        for (const [id, project, user, usd] of runs) {
+            const item = await insertItem({ type: 'task', project_id: project, title: id });
+            await insertRun({ id, item_id: item, total_cost_usd: usd });
+            await testDb.updateTable('agent_runs').set({ triggered_by_user_id: user }).where('id', '=', id).execute();
+        }
+        await insertCliSession({ id: 's1', project_id: 'p1', total_cost_usd: 16 });
+        await testDb.updateTable('cli_sessions').set({ user_id: dev!.user.id }).where('id', '=', 's1').execute();
+        return { boss: boss!, lead: lead!, dev: dev!, outsider: outsider! };
+    }
+    const spendOf = async (cookie?: string) => {
+        const res = await app.inject({ method: 'GET', url: '/api/analytics?tz=UTC&window=month', ...(cookie ? { headers: { cookie } } : {}) });
+        expect(res.statusCode).toBe(200);
+        const body = res.json();
+        return { agent: body.summary.total_cost_usd as number, terminal: body.terminalSummary.total_cost_usd as number };
+    };
+
+    it('an admin sees everything; everyone else sees their own plus projects owned down their line', async () => {
+        const u = await seed();
+        expect(await spendOf()).toEqual({ agent: 15, terminal: 16 });
+        // dev: own run r2, own terminal session.
+        expect(await spendOf(u.dev.cookie)).toEqual({ agent: 2, terminal: 16 });
+        // lead: owns p1 (r1 and dev's p1 session); dev's own run in p2 is not lead's.
+        expect(await spendOf(u.lead.cookie)).toEqual({ agent: 1, terminal: 16 });
+        // boss: own r4, plus p1 that lead (below boss) owns.
+        expect(await spendOf(u.boss.cookie)).toEqual({ agent: 9, terminal: 16 });
+        // outsider: own r1 + r3, plus p2 they own (dev's r2).
+        expect(await spendOf(u.outsider.cookie)).toEqual({ agent: 7, terminal: 0 });
+    });
+
+    it('scopes the trends and the project drill-down the same way', async () => {
+        const u = await seed();
+        const trend = (await app.inject({ method: 'GET', url: '/api/analytics?tz=UTC&window=7d', headers: { cookie: u.lead.cookie } })).json();
+        expect(trend.trends.spend.cur).toBe(17);
+        const drill = (await app.inject({ method: 'GET', url: '/api/analytics/project/p2', headers: { cookie: u.dev.cookie } })).json();
+        expect(drill.totals.total_cost_usd).toBe(2);
+    });
+
+    it('drops cost-efficiency rows of workflow runs outside the scope', async () => {
+        const u = await seed();
         const now = new Date().toISOString();
         for (const p of ['p1', 'p2']) {
             await testDb
@@ -1154,18 +1205,12 @@ describe('GET /api/analytics — a member sees only their projects workflows', (
                 .values({ id: `wr-${p}`, workflow_id: `wf-${p}`, project_id: p, status: 'completed', graph_snapshot: JSON.stringify({ nodes: [], edges: [] }), started_at: now } as never)
                 .execute();
         }
-        await ensureTestSession('member');
-        await addMember('p1', TEST_USER_ID.member, 'member');
-        const member = await buildTestApp({ logger: false, as: 'member' });
-        try {
-            const res = await member.inject({ method: 'GET', url: '/api/analytics?tz=UTC&window=7d' });
-            expect(res.statusCode).toBe(200);
-            expect(res.json().cost_efficiency.by_workflow.map((w: { workflow_id: string }) => w.workflow_id)).toEqual(['wf-p1']);
-            // The admin sees both.
-            const all = (await app.inject({ method: 'GET', url: '/api/analytics?tz=UTC&window=7d' })).json();
-            expect(all.cost_efficiency.by_workflow.map((w: { workflow_id: string }) => w.workflow_id)).toEqual(['wf-p1', 'wf-p2']);
-        } finally {
-            await member.close();
-        }
+        const ids = async (cookie?: string) =>
+            (await app.inject({ method: 'GET', url: '/api/analytics?tz=UTC&window=7d', ...(cookie ? { headers: { cookie } } : {}) }))
+                .json()
+                .cost_efficiency.by_workflow.map((w: { workflow_id: string }) => w.workflow_id);
+        expect(await ids(u.lead.cookie)).toEqual(['wf-p1']);
+        expect(await ids(u.dev.cookie)).toEqual([]);
+        expect(await ids()).toEqual(['wf-p1', 'wf-p2']);
     });
 });

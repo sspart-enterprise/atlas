@@ -1738,7 +1738,7 @@ describe('workflow engine — parks that name their cause', () => {
         const runId = await startWorkflowRun('wf-dev', 'ATL-2');
         await testDb.updateTable('agent_runs').set({ output_text: '[ERROR] [runner-lost] laptop went away' }).where('id', '=', spawned[0]!.runId).execute(); // reason: spawned above
         await finishStep('error', null);
-        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', park_reason: 'The runner went offline during this step. Start it again, then resume the run.' });
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', park_reason: 'The runner went offline during this step. The run continues when the runner is back.' });
         expect(await parkKind(runId)).toBe('runner_offline');
         expect(spawned).toHaveLength(1);
     });

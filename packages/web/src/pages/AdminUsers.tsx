@@ -79,7 +79,7 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
     );
 }
 
-function UserRow({ u, me }: { u: IUser; me: IUser }) {
+function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
     const update = useUpdateUser();
     const active = u.status === 'active';
     return (
@@ -99,6 +99,26 @@ function UserRow({ u, me }: { u: IUser; me: IUser }) {
                 >
                     <MenuItem value="member">Member</MenuItem>
                     <MenuItem value="admin">Admin</MenuItem>
+                </TextField>
+            </TableCell>
+            <TableCell>
+                <TextField
+                    select
+                    size="small"
+                    value={u.manager_id ?? ''}
+                    disabled={update.isPending}
+                    onChange={(e) => update.mutate({ id: u.id, manager_id: e.target.value || null })}
+                    slotProps={{ htmlInput: { 'aria-label': `${u.display_name} reports to` } }}
+                    sx={{ minWidth: 140 }}
+                >
+                    <MenuItem value="">No one</MenuItem>
+                    {users
+                        .filter((o) => o.id !== u.id)
+                        .map((o) => (
+                            <MenuItem key={o.id} value={o.id}>
+                                {o.display_name}
+                            </MenuItem>
+                        ))}
                 </TextField>
             </TableCell>
             <TableCell sx={{ fontSize: 13 }}>{u.has_password ? 'Local' : 'SSO'}</TableCell>
@@ -125,7 +145,7 @@ function UserRow({ u, me }: { u: IUser; me: IUser }) {
     );
 }
 
-/** Admin → Users & seats (spec §9): add, change role, deactivate. Every change is audited. */
+/** Admin → Users & seats (spec §9): add, change role and reporting line, deactivate. Every change is audited. */
 export function AdminUsers() {
     useSetPageTitle('Users');
     const me = useCurrentUser();
@@ -163,6 +183,7 @@ export function AdminUsers() {
                     <TableRow>
                         <TableCell>Person</TableCell>
                         <TableCell>Org role</TableCell>
+                        <TableCell>Reports to</TableCell>
                         <TableCell>Sign-in</TableCell>
                         <TableCell>Status</TableCell>
                         <TableCell>Last sign-in</TableCell>
@@ -171,7 +192,7 @@ export function AdminUsers() {
                 </TableHead>
                 <TableBody>
                     {users.map((u) => (
-                        <UserRow key={u.id} u={u} me={me} />
+                        <UserRow key={u.id} u={u} me={me} users={users} />
                     ))}
                 </TableBody>
             </Table>

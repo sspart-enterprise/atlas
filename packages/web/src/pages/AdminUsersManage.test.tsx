@@ -63,7 +63,7 @@ describe('AdminUsers — managing people', () => {
         );
         mount([me, gone]);
         const row = await screen.findByTestId('user-row-gone@x.io');
-        await userEvent.click(within(row).getByRole('combobox'));
+        await userEvent.click(within(row).getAllByRole('combobox')[0]!);
         await userEvent.click(screen.getByRole('option', { name: 'Admin' }));
         expect(await within(row).findByText('At least one admin must remain')).toBeInTheDocument();
     });

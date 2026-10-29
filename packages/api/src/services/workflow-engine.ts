@@ -63,7 +63,7 @@ import { spawnAgentRun, cancelRun } from './agent-runner.js';
 import { isRetryableStepError } from './step-error-retry.js';
 import { assertLicenseWritable, isLicenseWritable } from './license.js';
 import { executionMode, isRunnerGone, pickRunner, runnerCommand, runnerGitOp, runnerPrepare } from './runner-exec.js';
-import { isRunnerOnline } from './runner-rpc.js';
+import { isRunnerOnline, workflowHooks } from './runner-rpc.js';
 import { RUNNER_LOST_MARKER } from './agent-runner-remote.js';
 
 const exec = promisify(execFile);
@@ -784,7 +784,7 @@ export async function onStepFinished(agentRunId: string): Promise<void> {
         const detail = line?.replace(/^\[ERROR\]\s*/, '').slice(0, 300);
         if (row?.output_text?.includes(RUNNER_LOST_MARKER)) {
             // Spec §7.3: the job was lost with its runner; moving the run elsewhere is out of v1 (the worktree is there).
-            await parkFailed(run, step.node_id, 'The runner went offline during this step. Start it again, then resume the run.', 'runner_offline');
+            await parkFailed(run, step.node_id, 'The runner went offline during this step. The run continues when the runner is back.', 'runner_offline');
             return;
         }
         // One automatic retry per visit to the node. The retry carries the
@@ -1013,6 +1013,42 @@ export async function resumeWorkflowRun(runId: string): Promise<void> {
     await continueResumedRun(runId);
 }
 
+/**
+ * Owner ruling 2026-10-29: a run parked because its runner went away continues
+ * by itself once that runner says hello again. Only runs whose latest park was
+ * `runner_offline` — one waiting on a question or a review stays put.
+ */
+export async function resumeRunnerParkedRuns(runnerId: string): Promise<void> {
+    const { rows } = await sql<{ id: string; item_id: string | null; runner_name: string }>`
+        SELECT w.id, w.item_id, r.name AS runner_name
+        FROM workflow_runs w JOIN runners r ON r.id = w.runner_id
+        WHERE w.runner_id = ${runnerId} AND w.status = 'waiting_for_owner'
+          AND (SELECT e.park_kind FROM workflow_run_events e
+               WHERE e.workflow_run_id = w.id AND e.kind = 'parked'
+               ORDER BY e.created_at DESC LIMIT 1) = 'runner_offline'
+    `.execute(db);
+    for (const row of rows) {
+        try {
+            if (row.item_id) {
+                const item = await loadItem(row.item_id);
+                await commentsService
+                    .create({
+                        author: 'agent',
+                        agent_id: null,
+                        issue_type: item?.type as IssueType,
+                        issue_id: row.item_id,
+                        body: `Runner **${row.runner_name}** is back: continuing the workflow.`,
+                    })
+                    .catch(() => undefined);
+            }
+            await resumeWorkflowRun(row.id);
+        } catch (err) {
+            appLog().warn({ err, runId: row.id }, '[workflow] auto-resume after runner reconnect failed');
+        }
+    }
+}
+workflowHooks.online = resumeRunnerParkedRuns;
+
 /** Spec §7.5: a pinned run resumes only on its runner, which holds its worktree. */
 async function assertRunnerOnline(runId: string): Promise<void> {
     const row = await db
@@ -1022,7 +1058,7 @@ async function assertRunnerOnline(runId: string): Promise<void> {
         .where('w.id', '=', runId)
         .executeTakeFirst();
     if (row?.runner_id && !isRunnerOnline(row.runner_id)) {
-        throw new WorkflowStartError('conflict', `Waiting for runner ${row.name ?? row.runner_id}: start it, then resume the run.`);
+        throw new WorkflowStartError('conflict', `Waiting for runner ${row.name ?? row.runner_id}: the run continues when it is back.`);
     }
 }
 
@@ -1032,7 +1068,7 @@ export async function continueResumedRun(runId: string): Promise<void> {
     if (run.runner_id && !isRunnerOnline(run.runner_id)) {
         // A reply resumed it, but its runner is away: hold it until the runner is back.
         const name = (await db.selectFrom('runners').select('name').where('id', '=', run.runner_id).executeTakeFirst())?.name ?? run.runner_id;
-        await parkFailed(run, run.parked_node_id ?? run.current_node_id, `Waiting for runner ${name}: start it, then resume the run.`, 'runner_offline');
+        await parkFailed(run, run.parked_node_id ?? run.current_node_id, `Waiting for runner ${name}: the run continues when it is back.`, 'runner_offline');
         return;
     }
     if (run.parent_workflow_run_id) {

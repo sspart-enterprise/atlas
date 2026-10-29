@@ -910,6 +910,14 @@ interface SpawnCliOptions {
     copilotUserAgentPath?: string | null;
 }
 
+/** The Atlas entry carries this run's token (spec §3.3): the MCP host is one
+ *  listener for every run, so identity has to travel with each request. */
+function atlasMcpConfig(runToken: string): string {
+    return JSON.stringify({
+        mcpServers: { atlas: { type: 'http', url: ATLAS_MCP_URL, headers: { Authorization: `Bearer ${runToken}` } } },
+    });
+}
+
 /**
  * Claude-dialect flags that cut an agent run off from the Owner's personal
  * Claude Code config. Without them the child inherits ~/.claude hooks and
@@ -920,11 +928,7 @@ interface SpawnCliOptions {
  * the run's token. `--mcp-config` is variadic, so the prompt must stay on stdin.
  */
 export function claudeIsolationArgs(itemAttached: boolean, runToken: string): string[] {
-    // The Atlas entry carries this run's token (spec §3.3): the MCP host is one
-    // listener for every run, so identity has to travel with each request.
-    const atlas = JSON.stringify({
-        mcpServers: { atlas: { type: 'http', url: ATLAS_MCP_URL, headers: { Authorization: `Bearer ${runToken}` } } },
-    });
+    const atlas = atlasMcpConfig(runToken);
     // Runs without an item (ai-news, market-research, regulations,
     // jira-to-epic scouts) depend on Owner-scoped MCP servers — the Playwright
     // plugin and claude.ai connectors — that a strict Atlas-only config would
@@ -1241,6 +1245,8 @@ function spawnCli(opts: SpawnCliOptions): void {
               '--model', model,
               ...effortArgs,
               '--allow-all-tools',
+              // Same-named, so it replaces the headerless `atlas` entry in ~/.copilot/mcp-config.json.
+              '--additional-mcp-config', atlasMcpConfig(runToken),
               // Deny beats --allow-all-tools, so this is the isolation an
               // item-attached Copilot run gets in place of Claude's strict
               // MCP config. See `copilotDenyToolArgs`.

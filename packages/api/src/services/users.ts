@@ -26,6 +26,7 @@ export function toPublicUser(row: UserRow): IUser {
         display_name: row.display_name,
         accent_color: row.accent_color,
         org_role: row.org_role,
+        manager_id: row.manager_id,
         status: row.status,
         has_password: row.password_hash !== null,
         has_sso: row.oidc_subject !== null,
@@ -119,6 +120,21 @@ async function activeAdminCount(ex: Executor): Promise<number> {
     return Number(r.n);
 }
 
+/** A manager must exist and must not already report (however indirectly) to the user. */
+async function assertManagerFits(trx: Executor, userId: string, managerId: string): Promise<void> {
+    if (managerId === userId) throw new ApiError('validation_error', 'Someone cannot report to themselves', 400);
+    if (!(await findUserById(managerId, trx))) throw new ApiError('validation_error', 'Manager not found', 400);
+    const { rows } = await sql<{ id: string }>`
+        WITH RECURSIVE up(id) AS (
+            SELECT ${managerId}::text
+            UNION
+            SELECT u.manager_id FROM users u JOIN up ON u.id = up.id WHERE u.manager_id IS NOT NULL
+        )
+        SELECT id FROM up WHERE id = ${userId}
+    `.execute(trx);
+    if (rows.length > 0) throw new ApiError('validation_error', 'That would make a reporting loop', 400);
+}
+
 /**
  * Role change and (de)activation. Deactivating ends the person's sessions and
  * open streams and frees their seat; their history and Tasks stay (spec §4.2).
@@ -129,7 +145,7 @@ export async function adminUpdateUser(
     req: FastifyRequest,
     actor: UserRow,
     id: string,
-    patch: { org_role?: OrgRole | undefined; status?: 'active' | 'deactivated' | undefined },
+    patch: { org_role?: OrgRole | undefined; status?: 'active' | 'deactivated' | undefined; manager_id?: string | null | undefined },
 ): Promise<UserRow> {
     const { before, row } = await db.transaction().execute(async (trx) => {
         await sql`SELECT id FROM org_settings WHERE id = 1 FOR UPDATE`.execute(trx);
@@ -148,11 +164,13 @@ export async function adminUpdateUser(
         if (patch.status === 'active' && prior.status !== 'active' && !(await seatAvailable(trx))) {
             throw new ApiError('conflict', 'No seat available: deactivate someone or add seats to the licence', 409);
         }
+        if (patch.manager_id) await assertManagerFits(trx, id, patch.manager_id);
         const next = await trx
             .updateTable('users')
             .set({
                 ...(patch.org_role ? { org_role: patch.org_role } : {}),
                 ...(patch.status ? { status: patch.status } : {}),
+                ...(patch.manager_id !== undefined ? { manager_id: patch.manager_id } : {}),
             })
             .where('id', '=', id)
             .returningAll()
@@ -169,6 +187,7 @@ export async function adminUpdateUser(
     const detail: Record<string, unknown> = {};
     if (before.org_role !== row.org_role) detail['org_role'] = { from: before.org_role, to: row.org_role };
     if (before.status !== row.status) detail['status'] = { from: before.status, to: row.status };
+    if (before.manager_id !== row.manager_id) detail['manager_id'] = { from: before.manager_id, to: row.manager_id };
     if (Object.keys(detail).length > 0) await auditFrom(req, 'user.update', { type: 'user', id }, detail);
     return row;
 }

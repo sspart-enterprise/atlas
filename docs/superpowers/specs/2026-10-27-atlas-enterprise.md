@@ -174,6 +174,8 @@ A signed token (Ed25519 via `node:crypto`, no dependency) with this payload:
 | Stop or override any run on the project, reassign Task owner | ✓ | | ✓ | own Tasks only | |
 | Read everything in the project (runs, diffs, logs, analytics) | ✓ | | ✓ | ✓ | ✓ |
 
+*Owner ruling 2026-10-29:* analytics **spend** is narrower than the row above. A user sees their own spend plus every project owned (project admin) by them or anyone below them in the reporting line (`users.manager_id`, set in Admin → Users). Org admins see all.
+
 ### 5.2 Enforcement pattern (one helper, applied everywhere)
 - `services/authz.ts`:
   - `requireOrgAdmin(req)`
