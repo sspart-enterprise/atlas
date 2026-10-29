@@ -62,7 +62,7 @@
     "db:seed": "pnpm -F @atlas/api db:seed",
     "db:reset": "pnpm -F @atlas/api db:reset",
     "doctor": "pnpm -F @atlas/api doctor",
-    "prepare": "husky",
+    "prepare": "husky || true",
     "postinstall": "node scripts/fix-pty-helper.mjs"
   },
   "engines": {
