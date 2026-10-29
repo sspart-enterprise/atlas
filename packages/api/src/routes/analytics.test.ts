@@ -1192,6 +1192,18 @@ describe('GET /api/analytics — spend follows the reporting line (owner ruling 
         expect(drill.totals.total_cost_usd).toBe(2);
     });
 
+    it('scopes the task drill-down and its rows', async () => {
+        const u = await seed();
+        const { id } = await testDb.selectFrom('items').select('id').where('title', '=', 'r3').executeTakeFirstOrThrow();
+        const task = async (cookie: string) => (await app.inject({ method: 'GET', url: `/api/analytics/task/${id}`, headers: { cookie } })).json();
+        const rows = async (cookie: string) => (await app.inject({ method: 'GET', url: `/api/analytics/task/${id}/children`, headers: { cookie } })).json();
+        // r3 is outsider's run in p2: dev is a p2 member but neither ran it nor owns p2.
+        expect((await task(u.dev.cookie)).totals.total_cost_usd).toBe(0);
+        expect((await rows(u.dev.cookie)).rows).toEqual([]);
+        expect((await task(u.outsider.cookie)).totals.total_cost_usd).toBe(4);
+        expect((await rows(u.outsider.cookie)).rows.map((r: { total_cost_usd: number }) => r.total_cost_usd)).toEqual([4]);
+    });
+
     it('drops cost-efficiency rows of workflow runs outside the scope', async () => {
         const u = await seed();
         const now = new Date().toISOString();
