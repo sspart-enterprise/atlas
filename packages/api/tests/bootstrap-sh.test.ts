@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -21,6 +21,10 @@ import { describe, expect, it } from 'vitest';
 
 const SCRIPT = resolve(__dirname, '../../../scripts/bootstrap.sh');
 const BASH = execFileSync('bash', ['-c', 'command -v bash'], { encoding: 'utf8' }).trim();
+// Git Bash on Windows: the shebangs keep the POSIX path, but node spawns the .exe.
+const BASH_EXE = process.platform === 'win32'
+    ? execFileSync('bash', ['-c', 'cygpath -w "$(command -v bash)"'], { encoding: 'utf8' }).trim()
+    : BASH;
 const REAL_TOOLS = ['sed', 'tr', 'head', 'grep', 'awk', 'cat', 'dirname', 'id', 'mktemp', 'chmod', 'mv', 'cp', 'mkdir', 'base64', 'openssl'];
 
 type Stubs = Record<string, string>;
@@ -37,7 +41,13 @@ function sandbox(stubs: Stubs, opts: { osRelease?: string } = {}) {
     writeFileSync(join(root, '.env.prod.example'), 'ATLAS_MASTER_KEY=\n');
     for (const tool of REAL_TOOLS) {
         const real = spawnSync('bash', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).stdout.trim();
-        if (real) symlinkSync(real, join(bin, tool));
+        // A wrapper, not a symlink: Windows refuses symlinks without Developer Mode.
+        if (real) {
+            writeFileSync(join(bin, tool), `#!${BASH}
+exec ${real} "$@"
+`);
+            chmodSync(join(bin, tool), 0o755);
+        }
     }
     for (const [name, body] of Object.entries(stubs)) {
         writeFileSync(join(bin, name), `#!${BASH}\n${body}\n`);
@@ -46,7 +56,7 @@ function sandbox(stubs: Stubs, opts: { osRelease?: string } = {}) {
     const osRelease = join(root, 'os-release');
     writeFileSync(osRelease, opts.osRelease ?? '');
     const run = (...args: string[]) => {
-        const r = spawnSync(BASH, [join(root, 'scripts', 'bootstrap.sh'), ...args], {
+        const r = spawnSync(BASH_EXE, [join(root, 'scripts', 'bootstrap.sh'), ...args], {
             cwd: root,
             encoding: 'utf8',
             env: { PATH: bin, HOME: home, USER: 'tester', ATLAS_BOOTSTRAP_OS_RELEASE: osRelease },

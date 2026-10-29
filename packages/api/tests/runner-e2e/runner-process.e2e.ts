@@ -557,6 +557,31 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         Object.assign(runnerTimings, savedTimings);
     });
 
+    it('continues a run parked runner_offline once the runner process is restarted after the grace period', async () => {
+        Object.assign(runnerTimings, { graceMs: 2_000, sweepMs: 200 });
+        tuneFakeClaude(b.m, { sleepMs: 60_000 });
+        const itemId = await queueTask(projectId, workflowId, member.id, 'Bob’s late-restart task');
+        await kickWorkflowDispatch('test');
+        await until('an agent step running on the runner', async () => (await testDb.selectFrom('runner_jobs').select('id').where('runner_id', '=', b.runnerId).where('type', '=', 'agent.run').where('status', 'in', ['sent', 'running']).executeTakeFirst()) ?? null);
+        await b.proc.kill();
+        const parked = await until('the park', async () => {
+            const r = await runOf(itemId);
+            return r?.status === 'waiting_for_owner' ? r : null;
+        });
+
+        // Owner ruling 2026-10-29: nobody presses Resume, the reconnect does it.
+        tuneFakeClaude(b.m, {});
+        b.proc = runRunner('bob-box', b.m);
+        const run = await until('the run to complete', async () => {
+            const r = await runOf(itemId);
+            return r?.status === 'completed' ? r : null;
+        }, 150_000);
+        expect(run.id).toBe(parked.id);
+        const kinds = (await testDb.selectFrom('workflow_run_events').select('kind').where('workflow_run_id', '=', run.id).orderBy('created_at').execute()).map((e) => e.kind);
+        expect(kinds.indexOf('resumed')).toBeGreaterThan(kinds.indexOf('parked'));
+        Object.assign(runnerTimings, savedTimings);
+    });
+
     it('reconnects with backoff after the API restarts', async () => {
         const onlineBefore = a.proc.count(/is online/);
         await app.close();

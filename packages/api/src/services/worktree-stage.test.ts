@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 // Unit tests for worktree-stage.ts (stageCliWorktree).
 // All five assembler dependencies are mocked so this is a pure
 // coordination-logic test — no real filesystem writes.
@@ -144,12 +145,12 @@ describe('stageCliWorktree', () => {
 
         expect(renderOutcomeMock).toHaveBeenCalledWith('agent-coder');
         expect(writeFileSyncMock).toHaveBeenCalledWith(
-            `${WORKTREE}/.atlas/outcome.md`,
+            join(WORKTREE, '.atlas', 'outcome.md'),
             '# Run Outcome Contract\n',
             'utf8',
         );
         expect(writeFileSyncMock).toHaveBeenCalledWith(
-            `${WORKTREE}/.atlas/self-memory.md`,
+            join(WORKTREE, '.atlas', 'self-memory.md'),
             '## Self-memory\n\n- prefer small commits\n',
             'utf8',
         );
@@ -162,7 +163,7 @@ describe('stageCliWorktree', () => {
             includeOutcome: { agentId: 'agent-coder' },
         });
         expect(writeFileSyncMock).toHaveBeenCalledWith(
-            `${WORKTREE}/.atlas/self-memory.md`,
+            join(WORKTREE, '.atlas', 'self-memory.md'),
             '# Self-memory\n\n_No entries yet._\n',
             'utf8',
         );

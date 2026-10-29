@@ -424,7 +424,7 @@ new_master_key() {
         openssl rand -base64 32
     else
         head -c 32 /dev/urandom | base64
-    fi | tr -d '\n'
+    fi | tr -d '\r\n' # \r: Git Bash's openssl ends its line with CRLF
 }
 
 ensure_master_key() {
