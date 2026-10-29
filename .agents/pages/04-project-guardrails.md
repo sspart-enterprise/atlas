@@ -63,7 +63,7 @@ Per-project safety rules. The standalone route immediately redirects into the Pr
 
 ## Permissions / guards
 - Project admins (and org admins) add, edit, pause and delete rules and add / open scripts; members and viewers read the list (no switch, edit or delete buttons; script cards don't open) — `useProjectRole(projectId)` in `ProjectGuardrailsBody` / `ProjectGuardrailScriptsTab`.
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - The `/projects/:id/guard-rails` URL is a redirect. Adding navigation that targets this path will round-trip the user through Project Detail.

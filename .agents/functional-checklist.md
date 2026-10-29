@@ -57,6 +57,37 @@ Apply to every route. Route sections below list only what is route-specific.
 
 ---
 
+## Golden path (Atlas Enterprise) — walk this before every release
+
+The product promise: an admin gets the org running in about 10 minutes, a member asks for work, it runs on
+the member's own runner, and the member only reviews and merges the PR. Walk it on a clean
+`scripts/docker-drill.sh install` stack with one real runner. Every step names its pass
+condition and the automated test that proves it, or **GAP** where none does.
+
+| # | Step | Who | Pass when | Proven by |
+|---|---|---|---|---|
+| G1 | `docker compose up` with `.env` (`ATLAS_MASTER_KEY`, `ATLAS_PUBLIC_URL`, `POSTGRES_PASSWORD`) | admin | a missing var fails at compose/boot with its name; healthcheck goes green; the setup token is in `docker logs` | `docker-drill.sh` install |
+| G2 | `/setup` stepper: token → break-glass admin → licence → SSO → org name + timezone | admin | lands signed in at `/`; a second `POST /api/setup` is 409; a mismatched `ATLAS_PUBLIC_URL` shows "Cross-origin request rejected" (documented in install.md §9) | `e2e/pages/setup-login.spec.ts` (API-driven), `Setup.test.tsx`; **GAP**: stepper driven through the browser |
+| G3 | Licence + SSO | admin | seats `used of total`; "Sign in with SSO" appears only when configured; admin-group members become org admins | `admin-license.spec.ts`, `admin-sso.spec.ts`, `routes/oidc.test.ts` (mock IdP). Real IdP untested — see *Not testable in-house* |
+| G4 | Users, teams, project membership | admin | added users can sign in; a team grants its projects at the team role; "no seat" shows inline | `admin-users.spec.ts`, `flows/team-roles.spec.ts`, `flows/team-viewer.spec.ts`, `flows/teams.spec.ts` |
+| G5 | Service credential → project → repos | admin | repo clone reaches a terminal state; connect errors show `ConnectErrorDetails` | `credentials-crud.spec.ts`, `project-repos-github.spec.ts`, `multi-repo.spec.ts` |
+| G6 | Workflow from template → project default workflow | admin | TaskNew preselects the default; Submit queues instead of "Nothing runs until the Task is queued" | `sdlc-full-chain.spec.ts`, `task-workflow-panel.spec.ts` |
+| G7 | Member installs the runner (`GET /runner/atlas-runner.tgz`), `configure` (device code at `/runners/connect`), `run` | member | `/runners` shows Online, **not** the "simulated" chip (real AI is the runner default); gh / claude / copilot shown per probe; gh logged out shows the amber note | `runner-process.e2e.ts` (real process), `e2e/pages/runners.spec.ts`; **GAP**: `RunnerConnect.test.tsx` |
+| G8 | Member submits a Task (TaskNew, Jira sync, or rail/Queue picker) | member | it is dispatched only to the owner's fitting runner within a tick (immediately when the runner reconnects); if it can't be, Queue **and** Task rail name why (no runner / busy / missing CLI / gh logged out); steps stream; a park notifies the owner; ends with a PR link and "Copy branch" | `runner-process.e2e.ts` (Delivery Task end to end), `runner-exec.test.ts`, `routes/workflow-queue.test.ts` |
+| G9 | Member reviews, merges the PR | member | within one scheduler tick the Task moves to `done` — also when the repo has no server credential (PR state read through the owner's runner); red CI routes to the fixer | `external-links.test.ts`, `ci-follow-through.test.ts`, `runner-process.e2e.ts` merge case |
+| G10 | Analytics | admin, manager | the run's cost (including failed/cancelled runs) shows on Analytics, the project and task drill-downs and the Dashboard, with equal totals for the same viewer; the transcript opens from the run page, secrets masked | `routes/analytics.test.ts`, `e2e/pages/analytics-real.spec.ts` |
+
+**Not testable in-house:** a real corporate IdP (group claims, conditional access), corporate proxies
+between runner and server, GitHub Enterprise Server. Each is mocked (`_mock-oidc.ts`, loopback
+runner, stubbed `gh`); a customer pilot must confirm them.
+
+**Known limits that are by design, not bugs:** one running Task per repo (ADR 0029), so a parked run
+keeps its repo until answered; queue order is oldest-updated first, not priority; there is no
+bulk "queue all" for a sprint yet; transcripts are viewed one run at a time (no team-wide search/export);
+no budgets or spend alerts.
+
+---
+
 ## Cross-cutting invariants
 
 | # | Invariant | Why |
@@ -66,6 +97,12 @@ Apply to every route. Route sections below list only what is route-specific.
 | X3 | Agent-authored rows carry `agent_id` / `actor_agent_id`. A null renders as "Agent", or worse, as the Owner. | `commentsService.create` resolves from the item's live run |
 | X4 | Badge counts agree with the page they link to, or the difference is labelled. | Was violated by the Agents badge (active-only vs a page listing all) — fixed 2026-09-12; the rule is what caught it |
 | X5 | Status logic only from `@atlas/shared/status-machine`. | duplicated transition tables drift silently |
+| X6 | Every spend total counts every finished run (completed, errored, cancelled), excludes agent-test runs, and is computed through `spendScope` — so Dashboard, Analytics and the drill-downs agree for the same viewer. | completed-only totals hid money spent on failures; the Dashboard used project visibility while Analytics used the reporting chain |
+| X7 | Every path that runs a model writes a cost or a documented `null` (Copilot without an AI Credits line, Ollama = 0): agent steps, Run now, memory regeneration, agent tests, terminal sessions — including runs cut short (no `result` event, runner lost, API restart). | cost was read only from the final `result` event |
+| X8 | Dispatch and every "why is this waiting" message use the same runner-fit check (`runner-exec.ts`). | the Queue banner checked "any runner online" while dispatch also needed free slots, the CLIs and a logged-in gh |
+| X9 | Every admin or destructive action writes an `audit_log` row: users, SSO, org, licence, secrets, credentials, members, teams, runners, agents, workflows, projects, repos, guardrails, run/session delete, status override. | agent/workflow/run deletes were invisible |
+| X10 | Stored transcripts (`agent_runs.output_text`, `cli_sessions.transcript_jsonl`) mask project and org secret values, whether the run happened on a runner or in-process. | only the runner masked |
+| X11 | A role's missing controls are hidden, not greyed, and the API refuses them: verify every page below as admin, member and viewer, and as a member of no project. | `useProjectRole`, `AdminOnly`, `authz-routes.ts` |
 
 ---
 
@@ -125,6 +162,22 @@ Wave letters match the sweep order (entity graph first, readers after).
 | `/scratch-pad` | 5s autosave survives a reload; delete is not soft-only. |
 | `/analytics`, `/analytics/project/:projectId`, `/analytics/task/:taskId` | Totals equal the dashboard's and the entity pages'. Pagination does not drop or duplicate rows. Agent names come from the denormalized `agent_name`. |
 | `/terminal`, `/terminal/standalone`, `/terminal/layout`, `/terminal/:id`, `/terminal/:id/history` | Session create → appears in the list and survives a reload. Pause/resume/stop reach terminal states. WS stream reconnects without losing the transcript. Standalone sessions carry their credential and commit under its identity. Diff panel matches `GET /api/cli-sessions/:id/diff`. |
+
+### Wave F — enterprise surfaces (added 2026-10-30)
+
+| Route | Route-specific checks | Covered by |
+|---|---|---|
+| `/runners` | Online/offline follows the heartbeat (60 s → offline, 5 min grace before a step is lost). The connect command shown is the one that works (real AI by default). The "simulated" chip appears only for a runner started with `ATLAS_AI_ENABLED=false`. gh logged out → amber note, and PR workflows are not dispatched to it. Revoke → the runner process exits; its pinned runs park. CLI installs and logins are probed at startup — restarting the runner refreshes them. | `e2e/pages/runners.spec.ts`, `runner-process.e2e.ts` |
+| `/admin/runners` | Admins only. Lists every user's runners; revoke works on any of them. | `e2e/pages/runners.spec.ts` |
+| `/runners/connect` | A valid code shows the device name and approves; an expired or used code shows its alert; approving binds the runner to the signed-in user, not the code's creator. | `runner-process.e2e.ts` (API); **GAP**: page unit test |
+| `/admin/users` | Create user (needs a free seat), role change, deactivate (sessions end and their runners are revoked — `services/users.ts:139-182`), manager assignment feeds spend scope. A deactivated user's queued Tasks stay queued and are visible to admins. | `admin-users.spec.ts`, `authz.test.ts` |
+| `/admin/teams` | Admins only. Create / rename / delete a team; add and remove members with a role; assign projects. A team member sees exactly the team's projects at the higher of their team role and direct project role; removing them revokes access on reload and over SSE. | `flows/teams.spec.ts`, `authz.test.ts` |
+| `/admin/sso` | Saving keeps the stored client secret when left blank; turning local login off is refused until SSO is configured (`services/auth.ts:88`); there is no UI for that switch yet (`44-admin-sso.md`). | `admin-sso.spec.ts`, `routes/auth.test.ts` |
+| `/admin/audit` | Every action in X9 appears with actor, target and from/to; filter by action; `before` pagination neither drops nor repeats rows. | `routes/audit.test.ts`; **GAP**: e2e |
+| `/workflows`, `/workflows/:id` | Create from template installs the referenced agents and sub-workflows; the builder saves and reloads the same graph; Export → Import round-trips; Delete is refused (409) while the workflow has live runs or is a sub-workflow of another; Tasks queued on it fall back to **Needs a workflow** on `/queue` (`items.workflow_id` ON DELETE SET NULL) — check the confirm dialog says so. | `workflow-export-import.spec.ts`, `workflow-setup-ai.spec.ts`; **GAP**: builder save/reload e2e |
+| `/workflows/:id/runs/:runId` | Steps, gate results and diff match the run. Stop / Resume do what they say; Resume while the runner is away re-parks with "runner offline". A run whose runner was deleted parks with a clear reason instead of running on the server. A run on a simulated runner is labelled as such. | `runner-process.e2e.ts`, `workflow-engine-runner.test.ts` |
+| `/agents/performance` | Admin only. 30/90 day toggle; row totals equal the agent's Performance tab. | `services/agent-scorecard.test.ts` |
+| `/agents/marketplace/workflows/*` | Starter preview matches the template JSON; "Use" creates the workflow in the chosen project; Unpublish removes it from the list. | `marketplace-workflows.spec.ts` |
 
 Every route has a page doc. The analytics / marketplace ones were written 2026-09-12 as
 part of this sweep: [`27-marketplace.md`](pages/27-marketplace.md),

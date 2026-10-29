@@ -55,7 +55,7 @@ Single-page form to draft a Task and either save it as a draft or submit it. Sub
 
 ## Permissions / guards
 - The **Project** select lists only projects where the caller is a member or admin (`useProjectRoles`); viewers can't create Tasks there.
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - **The assignee is informational** — agents never pick up items on their own (ADR 0014); the workflow is what runs.

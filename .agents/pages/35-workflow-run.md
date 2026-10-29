@@ -60,7 +60,7 @@ Watch one workflow run move node-by-node: the run's `graph_snapshot` on a read-o
 
 ## Permissions / guards
 - **Resume** / **Stop** follow the own-Task rule (authz-routes `ownTask`) and are hidden, not greyed: project admins (and org admins) on any run; members on runs whose Task they own or nobody owns (`run.item_owner_user_id`, a sub-task run inheriting its Task's owner); viewers never. The API refuses the same writes with 403.
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - The run summary has no `item_type`, so the item link is resolved through the project's issue tree; an item outside the tree (e.g. archived) renders as plain mono text.

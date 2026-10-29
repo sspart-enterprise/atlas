@@ -56,7 +56,7 @@ Card list of every workflow (ADR 0014, ADR 0015). A workflow is a graph of agent
 
 ## Permissions / guards
 - **Import**, **New workflow** (header, FAB) and the empty state's **Create new** show only to people who are admin on at least one project (org admins: any project); the New / Import dialogs list only those projects (`useProjectRoles`).
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - List refreshes on SSE `counts_changed` (workflow create/update/delete broadcast it) and `workflow_run_updated`.

@@ -69,7 +69,7 @@ Default tab is `rules`. Switching tabs is purely local state; there is no URL ch
 - `POST /api/guardrails/save`
 
 ## Permissions / guards
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - **Discard** only clears the *session dirty counter*; it does NOT roll back actual mutations. This is a known quirk (see coming-soon list) — be careful if a user expects Discard to undo.

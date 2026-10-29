@@ -62,7 +62,7 @@ Manage encrypted git credentials. Personal Access Tokens (PAT) and GitHub App cr
 - `DELETE /api/credentials/:id`
 
 ## Permissions / guards
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - **Verify** and **Check expiries** are stubs (see coming-soon).

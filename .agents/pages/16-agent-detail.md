@@ -137,7 +137,7 @@ Procedural-memory editor backed by the `agent_memory` table.
 - `POST /api/agents/:id/duplicate`, `DELETE /api/agents/:id`
 
 ## Permissions / guards
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - Prompt version history is **localStorage only** today; reloading on a different machine loses history.

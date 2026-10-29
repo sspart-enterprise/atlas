@@ -82,9 +82,9 @@ Atlas signs people in with any OpenID Connect provider (Entra ID, Okta, Google W
    - Scopes: `openid email profile`
    - Add a **groups** claim to the ID token, and create a group for Atlas org admins.
 2. Enter the issuer URL, client id, client secret, the allowed email domains and the admin group in the
-   `/setup` wizard. To change them later, an org admin sends them to `PUT /api/admin/sso`
-   (`{ issuer, client_id, client_secret?, allowed_domains[], admin_group, local_login_enabled? }`;
-   leaving `client_secret` out keeps the stored one).
+   `/setup` wizard. To change them later, an org admin uses **Admin → SSO** (`/admin/sso`; leaving the
+   client secret blank keeps the stored one). Turning local (password) sign-in off has no UI yet: send
+   `PUT /api/admin/sso` with `local_login_enabled: false`; it is refused until SSO is configured.
 3. The login page now shows **Sign in with SSO**. The first sign-in creates the user (it needs a free
    licence seat). Members of the admin group become org admins; everyone else is a member.
 
@@ -182,5 +182,5 @@ their clones and worktrees on their own machines.
 | Every save fails with "Cross-origin request rejected" | `ATLAS_PUBLIC_URL` does not match the address in the browser (scheme, host and port must match). |
 | SSO returns to the login page with an error | Check the redirect URI, the allowed domains, and that the IdP sends a verified email. The server log has the reason. |
 | "No seat available" at sign-in | The licence is full: deactivate someone in Admin → Users or raise the seat count. |
-| Tasks stay queued with "Waiting for … runner" | The Task owner has no online runner with the CLIs the workflow needs. |
+| Tasks stay queued and `/queue` says why (no runner online / runner busy / missing CLI / GitHub CLI not logged in) | Fix what it names on the Task owner's laptop, then restart `atlas-runner` so it re-probes its CLIs. |
 | The runner says "update your runner" | Re-run the `npm i -g …` line from My runners. |

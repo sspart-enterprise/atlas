@@ -62,7 +62,7 @@ List every PTY-backed Claude Code, GitHub Copilot, or Ollama CLI session scoped 
 
 ## Permissions / guards
 - The Start-session dialog's project list holds only projects where the caller is a member or admin (`useProjectRoles`).
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 - The dialog requires a project — Start is disabled until one is picked.
 
 ## Edge cases / quirks

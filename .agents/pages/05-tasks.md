@@ -56,7 +56,7 @@ None.
 
 ## Permissions / guards
 - **New task** (header, FAB, empty-table CTA) is hidden when the caller can write in none of their projects (viewer everywhere); Kanban cards of projects where the caller is a viewer don't drag (`KanbanItem.locked`) — `useProjectRoles(projectIds)`.
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - "Assigned to me" means `assignee_agent_id === null` — single Owner, so unassigned is the Owner's.

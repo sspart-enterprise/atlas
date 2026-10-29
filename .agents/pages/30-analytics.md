@@ -55,7 +55,7 @@ None.
 - `GET /api/analytics?tz&window`, `GET /api/analytics/delivery?tz&window`, `GET /api/analytics/workflows?tz&window` — see `api-surface.md`.
 
 ## Permissions / guards
-- Post-onboarding only. Read-only.
+- Signed-in users only (`AuthGate`). Read-only.
 
 ## Edge cases / quirks
 - **The month boundary is local, and the timestamp column is UTC.** On 2026-09-12, all-time project cost read `$8.12` while September read `$2.28`; five runs completed 18:32–20:32Z on Aug 31, i.e. Sept 1 in Asia/Calcutta. Verify against the same `tz` the page sent before filing a mismatch.

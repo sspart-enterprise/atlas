@@ -37,7 +37,7 @@ Look at a marketplace workflow before using it: its graph, the agents it install
 - `POST /api/workflows/from-template`, `POST /api/marketplace/workflows/:id/use`, `DELETE /api/marketplace/workflows/:id`, `GET /api/projects`
 
 ## Permissions / guards
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - Starter export 404s ("Agent … does not exist") when a template names an agent missing from `marketplace_agents`; never happens once the catalog has synced.

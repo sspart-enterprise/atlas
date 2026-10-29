@@ -59,7 +59,7 @@ None.
 
 ## Permissions / guards
 - Role gating (`useProjectRoles`): the workflow card's Active switch needs admin on the workflow's project (org admins for an org workflow); **Start now** shows only where the API would allow it — project admins, or members on their own / unowned Tasks; a viewer's "Needs a workflow" rows have no workflow picker.
-- Post-onboarding only. Writes need a signed-in session like every route.
+- Signed-in users only (`AuthGate`). Writes need a signed-in session like every route.
 
 ## Edge cases / quirks
 - Queued lists Tasks blocked by a `depends_on` target too, in `updated_at` order; dispatch skips them until the target is done, so the next one to start may not be #1.

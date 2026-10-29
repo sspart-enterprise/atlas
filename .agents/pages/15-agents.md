@@ -71,7 +71,7 @@ Grid of all agent cards, grouped by category. Per-card actions: open, edit, paus
 - `POST /api/agents/:id/duplicate`
 
 ## Permissions / guards
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - Runs query is event-driven (SSE). Sort-by-last-run may still re-order when a run finishes, but no longer at a fixed 5s cadence.
