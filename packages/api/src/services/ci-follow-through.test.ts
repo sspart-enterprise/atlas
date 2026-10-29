@@ -7,8 +7,14 @@ vi.mock('./workflow-engine.js', async (importOriginal) => ({
     ...(await importOriginal<typeof WorkflowEngine>()),
     startWorkflowRun: vi.fn(async () => 'run-new'),
 }));
+vi.mock('./runner-rpc.js', async (importOriginal) => ({ ...(await importOriginal<typeof RunnerRpc>()), callRunner: vi.fn() }));
+vi.mock('./runner-exec.js', async (importOriginal) => ({ ...(await importOriginal<typeof RunnerExec>()), userRunner: vi.fn() }));
 
 import type * as WorkflowEngine from './workflow-engine.js';
+import type * as RunnerRpc from './runner-rpc.js';
+import type * as RunnerExec from './runner-exec.js';
+import { callRunner } from './runner-rpc.js';
+import { userRunner } from './runner-exec.js';
 import { externalLinks } from './external-links.js';
 import { startWorkflowRun } from './workflow-engine.js';
 import { credentialsService } from './credentials.js';
@@ -222,6 +228,25 @@ describe('red CI on a Task in review', () => {
     it('is a no-op for an unknown item', async () => {
         await followThroughRedCi('ATL-NOPE', { linkId: 1, url: PR, headSha: 'x', handledSha: null, failing: [] });
         expect(startWorkflowRun).not.toHaveBeenCalled();
+    });
+
+    it('follows through the same way when the owner’s runner read the PR (no server credential)', async () => {
+        vi.stubEnv('ATLAS_EXECUTION', 'runner');
+        try {
+            await testDb.updateTable('project_repos').set({ credential_id: null }).where('id', '=', 'p1').execute();
+            vi.mocked(userRunner).mockResolvedValue('runner-1');
+            vi.mocked(callRunner).mockResolvedValue({
+                json: JSON.stringify({ state: 'OPEN', headRefOid: 'sha1', statusCheckRollup: [{ __typename: 'CheckRun', name: 'test', status: 'COMPLETED', conclusion: 'FAILURE' }] }),
+            });
+            await seedWorkflow(SUBTASKS_GRAPH);
+            await tick();
+            expect(callRunner).toHaveBeenCalledWith('runner-1', 'local.rpc', expect.objectContaining({ op: 'gh.prView', url: PR }), expect.anything());
+            expect((await subtasks())[0]?.title).toBe('Fix failing CI: test');
+            expect(startWorkflowRun).toHaveBeenCalledWith('wf', TASK, undefined, { fromSubtasks: true });
+            expect(await link()).toMatchObject({ ci_state: 'failure', ci_handled_sha: 'sha1', ci_fix_attempts: 1 });
+        } finally {
+            vi.unstubAllEnvs();
+        }
     });
 
     it('a failing comment or notification write never breaks the poll', async () => {

@@ -1,6 +1,9 @@
 import { describe, expect, it, beforeEach, afterEach, afterAll, vi } from 'vitest';
 
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
+// No credential in runner mode: the Task owner's runner reads the PR with its `gh`.
+vi.mock('./runner-rpc.js', async (importOriginal) => ({ ...(await importOriginal<typeof RunnerRpc>()), callRunner: vi.fn() }));
+vi.mock('./runner-exec.js', async (importOriginal) => ({ ...(await importOriginal<typeof RunnerExec>()), userRunner: vi.fn() }));
 
 import {
     externalLinks,
@@ -9,7 +12,12 @@ import {
     fetchGithubPrState,
     fetchGithubPr,
     fetchGithubCi,
+    fetchGithubPrViaRunner,
 } from './external-links.js';
+import type * as RunnerRpc from './runner-rpc.js';
+import type * as RunnerExec from './runner-exec.js';
+import { callRunner } from './runner-rpc.js';
+import { userRunner } from './runner-exec.js';
 import { broadcastSSE } from '../routes/events.js';
 import { credentialsService } from './credentials.js';
 import { eventsLog } from './events-log.js';
@@ -563,10 +571,64 @@ describe('PR state refresh', () => {
     });
 
     it('skips GitHub entirely when the repo has no credential', async () => {
+        vi.mocked(userRunner).mockClear();
+        vi.mocked(callRunner).mockClear();
         await testDb.updateTable('project_repos').set({ credential_id: null }).where('id', '=', 'p1').execute();
         const links = await externalLinks.refreshPrStates('ATL-1');
         expect(links[0]?.pr_state).toBeNull();
         expect(fetchMock).not.toHaveBeenCalled();
+        // ATLAS_EXECUTION=local keeps it that way: no runner is asked.
+        expect(userRunner).not.toHaveBeenCalled();
+        expect(callRunner).not.toHaveBeenCalled();
+    });
+
+    describe('no credential, runner mode: the Task owner’s runner reads the PR with its gh', () => {
+        const taskPr = 'https://github.com/foo/bar/pull/12';
+        const gh = (pr: object) => vi.mocked(callRunner).mockResolvedValue({ json: JSON.stringify(pr) });
+        const statusOf = async (id: string) =>
+            (await testDb.selectFrom('items').select('status').where('id', '=', id).executeTakeFirstOrThrow()).status;
+
+        beforeEach(async () => {
+            vi.stubEnv('ATLAS_EXECUTION', 'runner');
+            vi.mocked(callRunner).mockReset();
+            vi.mocked(userRunner).mockReset().mockResolvedValue('runner-1');
+            await testDb.updateTable('project_repos').set({ credential_id: null }).where('id', '=', 'p1').execute();
+            await testDb.updateTable('items').set({ status: 'in_review' }).where('id', 'in', ['ATL-EPIC', 'ATL-1', 'ATL-2']).execute();
+            await externalLinks.create({ itemId: 'ATL-EPIC', url: taskPr, linkKind: 'pull_request' });
+        });
+
+        afterEach(() => vi.unstubAllEnvs());
+
+        it('a merged PR closes the Task on the scheduler tick, as the credential path would', async () => {
+            gh({ state: 'MERGED', headRefOid: 'sha9', statusCheckRollup: [] });
+            await externalLinks.syncReviewedTaskPrs();
+            expect(userRunner).toHaveBeenCalledWith(null);
+            expect(callRunner).toHaveBeenCalledWith(
+                'runner-1',
+                'local.rpc',
+                { op: 'gh.prView', url: taskPr, fields: ['state', 'headRefOid', 'statusCheckRollup'] },
+                expect.anything(),
+            );
+            expect(fetchMock).not.toHaveBeenCalled();
+            expect(await statusOf('ATL-EPIC')).toBe('done');
+        });
+
+        it('no runner online: skipped silently and left unchecked, so the next tick retries', async () => {
+            vi.mocked(userRunner).mockRejectedValue(new Error('No runner online'));
+            await externalLinks.syncReviewedTaskPrs();
+            expect(callRunner).not.toHaveBeenCalled();
+            const row = await testDb.selectFrom('item_external_links').select(['pr_state', 'pr_state_checked_at']).where('url', '=', taskPr).executeTakeFirstOrThrow();
+            expect(row).toEqual({ pr_state: null, pr_state_checked_at: null });
+            expect(await statusOf('ATL-EPIC')).toBe('in_review');
+        });
+
+        it('a failing gh is a failed lookup: stamped, state kept', async () => {
+            vi.mocked(callRunner).mockRejectedValue(new Error('gh: not logged in'));
+            await externalLinks.syncReviewedTaskPrs();
+            const row = await testDb.selectFrom('item_external_links').select(['pr_state', 'pr_state_checked_at']).where('url', '=', taskPr).executeTakeFirstOrThrow();
+            expect(row.pr_state).toBeNull();
+            expect(row.pr_state_checked_at).not.toBeNull();
+        });
     });
 
     it('list returns immediately and refreshes never-checked links in the background', async () => {
@@ -629,6 +691,29 @@ describe('CI on a PR (migration 023)', () => {
         const urls = fetchMock.mock.calls.map(([u]) => String(u));
         expect(urls).toContain('https://api.github.com/repos/foo/bar/commits/abc/check-runs?per_page=100');
         expect(urls).toContain('https://api.github.com/repos/foo/bar/commits/abc/status?per_page=100');
+    });
+
+    it('fetchGithubPrViaRunner folds gh’s GraphQL rollup into the REST shapes', async () => {
+        const read = (pr: unknown) => {
+            vi.mocked(callRunner).mockResolvedValueOnce({ json: typeof pr === 'string' ? pr : JSON.stringify(pr) });
+            return fetchGithubPrViaRunner('runner-1', 'https://github.com/foo/bar/pull/1');
+        };
+        expect(
+            await read({
+                state: 'OPEN',
+                headRefOid: 'abc',
+                statusCheckRollup: [
+                    { __typename: 'CheckRun', name: 'test', status: 'COMPLETED', conclusion: 'FAILURE' },
+                    { __typename: 'CheckRun', name: 'lint', status: 'COMPLETED', conclusion: 'SUCCESS' },
+                    { __typename: 'StatusContext', context: 'ci/legacy', state: 'ERROR', description: 'broke' },
+                ],
+            }),
+        ).toEqual({ state: 'open', headSha: 'abc', ci: { state: 'failure', failing: [{ name: 'test', detail: null }, { name: 'ci/legacy', detail: 'broke' }] } });
+        expect(await read({ state: 'OPEN', headRefOid: 'abc', statusCheckRollup: [{ __typename: 'StatusContext', context: 'req', state: 'EXPECTED' }] })).toMatchObject({ ci: { state: 'pending' } });
+        expect(await read({ state: 'OPEN' })).toEqual({ state: 'open', headSha: null, ci: { state: null, failing: [] } });
+        expect(await read({ state: 'CLOSED', headRefOid: 'abc' })).toEqual({ state: 'closed', headSha: 'abc', ci: null });
+        expect(await read('not json{')).toBeNull();
+        expect(await fetchGithubPrViaRunner('runner-1', 'https://github.com/foo/bar/issues/1')).toBeNull();
     });
 
     it('fetchGithubCi tolerates missing arrays, and is null when either lookup fails or the URL is not a PR', async () => {

@@ -1,10 +1,13 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { access, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import type { IFsEntry, ILocalRpcPayload, ILocalRpcResult } from '@atlas/shared';
 import { clonePath } from './layout.js';
+
+const exec = promisify(execFile);
 
 /** Opens a folder in the machine's file browser; tests pass a recorder instead. */
 export type Opener = (path: string) => Promise<string>;
@@ -71,6 +74,12 @@ export async function localRpc(workspace: string, p: ILocalRpcPayload, opener: O
             const path = clonePath(workspace, { id: p.repo_id });
             if (!existsSync(path)) throw new Error(`This repo is not cloned on this runner yet (${path})`);
             return { path, opened_in: await opener(path) };
+        }
+        case 'gh.prView': {
+            // A URL, never an option: argv goes to gh as is, with no shell.
+            if (!/^https?:\/\//.test(p.url)) throw new Error('Not a pull request URL');
+            const { stdout } = await exec('gh', ['pr', 'view', p.url, '--json', p.fields.join(',')], { timeout: 30_000, windowsHide: true });
+            return { json: stdout };
         }
     }
 }

@@ -7,7 +7,9 @@ import { broadcastSSE } from '../routes/events.js';
 import { itemScope } from './sse-streams.js';
 import { combineCi, type CiResult, type GithubCheckRun, type GithubCommitStatus } from './ci-routing.js';
 import type { RedPr } from './ci-follow-through.js';
-import type { ExternalLinkKind, ExternalPrState, IExternalCiCheck, IItemExternalLink } from '@atlas/shared';
+import { callRunner } from './runner-rpc.js';
+import { executionMode, userRunner } from './runner-exec.js';
+import type { ExternalLinkKind, ExternalPrState, IExternalCiCheck, IItemExternalLink, ILocalRpcResult } from '@atlas/shared';
 
 const execFileP = promisify(execFile);
 
@@ -123,6 +125,60 @@ export async function fetchGithubCi(url: string, sha: string, token: string): Pr
     );
 }
 
+interface PrRead {
+    state: ExternalPrState;
+    headSha: string | null;
+    ci: CiResult | null;
+}
+
+interface GhRollupEntry {
+    __typename?: unknown;
+    name?: unknown;
+    status?: unknown;
+    conclusion?: unknown;
+    context?: unknown;
+    state?: unknown;
+    description?: unknown;
+}
+
+const lower = (v: unknown) => (typeof v === 'string' ? v.toLowerCase() : v);
+
+/**
+ * The same read as fetchGithubPr + fetchGithubCi, through the Task owner's
+ * runner and their own `gh` login: in runner mode a repo needs no server
+ * credential, because the PR was opened by that `gh`. gh's rollup speaks
+ * GraphQL (upper-case enums, EXPECTED), folded here into the REST shapes
+ * `combineCi` reads. Null on any failure, like the REST path.
+ */
+export async function fetchGithubPrViaRunner(runnerId: string, url: string): Promise<PrRead | null> {
+    if (!parseGithubPrUrl(url)) return null;
+    try {
+        const res = await callRunner<ILocalRpcResult>(
+            runnerId,
+            'local.rpc',
+            { op: 'gh.prView', url, fields: ['state', 'headRefOid', 'statusCheckRollup'] },
+            { timeoutMs: 60_000 },
+        );
+        const pr = JSON.parse((res as { json: string }).json) as { state?: unknown; headRefOid?: unknown; statusCheckRollup?: unknown };
+        const state: ExternalPrState = pr.state === 'MERGED' ? 'merged' : pr.state === 'CLOSED' ? 'closed' : 'open';
+        const headSha = typeof pr.headRefOid === 'string' ? pr.headRefOid : null;
+        if (state !== 'open') return { state, headSha, ci: null };
+        const rollup = (Array.isArray(pr.statusCheckRollup) ? pr.statusCheckRollup : []) as GhRollupEntry[];
+        const runs: GithubCheckRun[] = [];
+        const statuses: GithubCommitStatus[] = [];
+        for (const e of rollup) {
+            if (e.__typename === 'StatusContext') {
+                statuses.push({ context: e.context, description: e.description, state: e.state === 'EXPECTED' ? 'pending' : lower(e.state) });
+            } else {
+                runs.push({ name: e.name, status: lower(e.status), conclusion: lower(e.conclusion) });
+            }
+        }
+        return { state, headSha, ci: combineCi(runs, statuses) };
+    } catch {
+        return null;
+    }
+}
+
 const PR_STATE_TTL_MS = 5 * 60_000;
 // Items with a background refresh already running — a detail page fans out
 // several list() calls per render, which would otherwise each hit GitHub.
@@ -135,8 +191,9 @@ function isStalePr(row: ExternalLinkRow): boolean {
 }
 
 // Re-reads each pull_request link's state from GitHub and persists it.
-// `onlyStale` limits it to links unchecked for PR_STATE_TTL_MS. No project
-// credential → nothing is fetched and pr_state stays null. checked_at is
+// `onlyStale` limits it to links unchecked for PR_STATE_TTL_MS. No repo
+// credential → the Task owner's runner reads it (runner mode), else nothing is
+// fetched and pr_state stays null. checked_at is
 // stamped even on a failed lookup so a broken link isn't retried per read.
 // ADR 0017 — a Task's PRs can live in several repos of its project, each
 // with its own credential. Keyed by `owner/repo`, lowercased.
@@ -164,7 +221,7 @@ async function repoCredentials(
 async function syncPrStates(itemId: string, onlyStale: boolean): Promise<void> {
     const item = await db
         .selectFrom('items')
-        .select(['items.type', 'items.project_id'])
+        .select(['items.type', 'items.project_id', 'items.owner_user_id'])
         .where('items.id', '=', itemId)
         .executeTakeFirst();
     if (!item) return;
@@ -187,17 +244,28 @@ async function syncPrStates(itemId: string, onlyStale: boolean): Promise<void> {
         }
         return tokens.get(credentialId) ?? null;
     };
+    // No credential: in runner mode the owner's runner reads it with their
+    // `gh`. None online → the link is left unchecked and the next tick retries.
+    let runner: Promise<string | null> | null = null;
+    const ownerRunner = () => (runner ??= executionMode() === 'runner' ? userRunner(item.owner_user_id).catch(() => null) : Promise.resolve(null));
     let changed = false;
     let newlyMerged = false;
     const red: RedPr[] = [];
     for (const row of due) {
         const token = await tokenFor(row.url);
-        if (!token) continue;
-        const pr = await fetchGithubPr(row.url, token);
+        let pr: PrRead | null;
+        if (token) {
+            const rest = await fetchGithubPr(row.url, token);
+            // CI only matters while the PR is open: a merged or closed PR's last
+            // CI reading stays as it was.
+            pr = rest && { ...rest, ci: rest.state === 'open' && rest.headSha ? await fetchGithubCi(row.url, rest.headSha, token) : null };
+        } else {
+            const runnerId = await ownerRunner();
+            if (!runnerId) continue;
+            pr = await fetchGithubPrViaRunner(runnerId, row.url);
+        }
         const state = pr?.state ?? null;
-        // CI only matters while the PR is open: a merged or closed PR's last
-        // CI reading stays as it was.
-        const ci = state === 'open' && pr?.headSha ? await fetchGithubCi(row.url, pr.headSha, token) : null;
+        const ci = pr?.ci ?? null;
         const now = new Date().toISOString();
         await db
             .updateTable('item_external_links')

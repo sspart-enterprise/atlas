@@ -2,21 +2,21 @@
 // through tsx exactly as `npm i -g …tgz` installs it) as a child process,
 // registered through its own device-code flow, against this API listening on
 // loopback in runner mode. AI is ON in the runner; `claude` on its PATH is
-// tests/runner-e2e/fake-claude.mjs. Nothing in the gateway, the engine or the
+// tests/runner-e2e/fake-claude.mjs and `gh` is tests/runner-e2e/fake-gh.cjs. Nothing in the gateway, the engine or the
 // runner is mocked; the in-process twin is src/services/runner-integration.test.ts.
 //
 // The cases share one org, one project and two runners and run in order: the
 // later chaos cases (restarts, revocation) build on the runners the first
 // cases registered. Run: `pnpm -F @atlas/api test:runner-e2e`.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, Socket, type AddressInfo, type Server } from 'node:net';
 import { delimiter, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { RUNNER_CLOSE, type ICommandRunResult, type ICheckoutPrepareResult, type IGitOpResult, type ILocalRpcResult, type IPromptOneshotResult } from '@atlas/shared';
+import { RUNNER_CLOSE, RUNNER_PROTOCOL_VERSION, type ICommandRunResult, type ICheckoutPrepareResult, type IGitOpResult, type ILocalRpcResult, type IPromptOneshotResult } from '@atlas/shared';
 import { buildApp } from '../../src/server.js';
 import { TEST_ORIGIN } from '../_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../_pg-db.js';
@@ -26,6 +26,7 @@ import { ensureTestProject } from '../../src/services/test-project.js';
 import { workflowsService } from '../../src/services/workflows.js';
 import { kickWorkflowDispatch } from '../../src/services/workflow-engine.js';
 import { ensureSetupToken } from '../../src/services/setup.js';
+import { externalLinks } from '../../src/services/external-links.js';
 import { callRunner, isRunnerOnline, resetRunnerGateway, runnerTimings } from '../../src/services/runner-rpc.js';
 
 vi.mock('../../src/services/license-key.js', async () => ({
@@ -34,6 +35,7 @@ vi.mock('../../src/services/license-key.js', async () => ({
 
 const RUNNER_BIN = fileURLToPath(new URL('../../../runner/bin/atlas-runner.mjs', import.meta.url));
 const FAKE_CLAUDE = fileURLToPath(new URL('./fake-claude.mjs', import.meta.url));
+const FAKE_GH = fileURLToPath(new URL('./fake-gh.cjs', import.meta.url));
 const IS_WIN = process.platform === 'win32';
 
 const scratch = mkdtempSync(join(tmpdir(), 'atlas-runner-e2e-'));
@@ -104,6 +106,8 @@ async function machine(label: string): Promise<IMachine> {
         GIT_COMMITTER_NAME: `Runner ${label}`,
         GIT_COMMITTER_EMAIL: `${label}@runner.test`,
     });
+    // gh.exe is node.exe (see fake-gh.cjs): the preload makes it gh, and is a no-op in every other node.
+    if (IS_WIN) env['NODE_OPTIONS'] = `${env['NODE_OPTIONS'] ?? ''} --require "${FAKE_GH.split('\\').join('/')}"`.trim();
     return { home, workspace: join(home, 'work'), proxyPort: await freePort(), env };
 }
 
@@ -168,6 +172,7 @@ function cookieOf(res: { headers: Record<string, unknown> }): string {
 }
 
 async function deliveryWorkflow(projectId: string): Promise<string> {
+    // raises_pr off: only the PR case below turns it on.
     for (const id of workflowsService.templateAgentIds('delivery')) await insertAgent({ id, status: 'active' });
     const wf = await workflowsService.createFromTemplate('delivery', projectId);
     const graph = {
@@ -298,6 +303,16 @@ beforeAll(async () => {
         writeFileSync(fakeClaude, `#!/bin/sh\nexec "${process.execPath}" "${FAKE_CLAUDE}" "$@"\n`);
         chmodSync(fakeClaude, 0o755);
     }
+    if (IS_WIN) {
+        try {
+            linkSync(process.execPath, join(fakeBin, 'gh.exe'));
+        } catch {
+            copyFileSync(process.execPath, join(fakeBin, 'gh.exe'));
+        }
+    } else {
+        writeFileSync(join(fakeBin, 'gh'), `#!/bin/sh\nexec "${process.execPath}" "${FAKE_GH}" "$@"\n`);
+        chmodSync(join(fakeBin, 'gh'), 0o755);
+    }
     process.env['ATLAS_AI_ENABLED'] = 'false';
     process.env['ATLAS_WORKSPACE_PATH'] = join(scratch, 'server-workspace');
     for (const k of ['GIT_AUTHOR_NAME', 'GIT_COMMITTER_NAME']) process.env[k] = 'Runner E2E';
@@ -401,6 +416,38 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         // With no live job the proxy admits nobody.
         expect((await fetch(`http://127.0.0.1:${a.m.proxyPort}/api/agents`)).status).toBe(401);
         expect((await fetch(`http://127.0.0.1:${a.m.proxyPort}/mcp`, { method: 'POST', headers: { authorization: 'Bearer atr_x' }, body: '{}' })).status).toBe(401);
+    });
+
+    it('closes a Task whose PR merged on a repo with no server credential: the owner’s runner reads it with its gh', async () => {
+        await testDb.updateTable('workflows').set({ raises_pr: true }).where('id', '=', workflowId).execute();
+        try {
+            const itemId = await queueTask(projectId, workflowId, admin.id, 'E2E PR via runner gh');
+            await kickWorkflowDispatch('test');
+            expect(await finished(itemId)).toMatchObject({ status: 'completed', runner_id: a.runnerId });
+            const repo = await testDb.selectFrom('project_repos').select('credential_id').where('project_id', '=', projectId).executeTakeFirstOrThrow();
+            expect(repo.credential_id).toBeNull();
+            const statusOf = async () => (await testDb.selectFrom('items').select('status').where('id', '=', itemId).executeTakeFirstOrThrow()).status;
+            const link = () => testDb.selectFrom('item_external_links').select(['url', 'pr_state']).where('item_id', '=', itemId).executeTakeFirstOrThrow();
+            // The fake gh opened the PR from the runner; the Task waits for review.
+            expect(await link()).toEqual({ url: 'https://github.com/atlas-e2e-fake/repo/pull/7', pr_state: null });
+            expect(await statusOf()).toBe('in_review');
+
+            const tick = async () => {
+                await testDb.updateTable('item_external_links').set({ pr_state_checked_at: null }).where('item_id', '=', itemId).execute();
+                await externalLinks.syncReviewedTaskPrs();
+            };
+            await tick();
+            expect((await link()).pr_state).toBe('open');
+            expect(await statusOf()).toBe('in_review');
+
+            writeFileSync(join(a.m.home, 'fake-gh.json'), JSON.stringify({ state: 'MERGED' }));
+            await tick();
+            expect((await link()).pr_state).toBe('merged');
+            expect(await statusOf()).toBe('done');
+            expect(a.proc.count(/\[job\] local\.rpc /)).toBeGreaterThanOrEqual(2);
+        } finally {
+            await testDb.updateTable('workflows').set({ raises_pr: false }).where('id', '=', workflowId).execute();
+        }
     });
 
     it('answers every job type over the gateway: checkout, command, git, local rpc, one-shot', async () => {
@@ -603,7 +650,7 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         const closed = new Promise<number>((resolve) => (ws.onclose = (ev) => resolve(ev.code)));
         ws.onmessage = (ev) => got.push(String(ev.data));
         ws.onopen = () =>
-            ws.send(JSON.stringify({ type: 'hello', version: '0.2.0', protocol: 1, instance: 'other-machine', os: 'linux', hostname: 'h', workspace_path: '/w', capabilities: {}, live_jobs: [], live_sessions: [] }));
+            ws.send(JSON.stringify({ type: 'hello', version: '0.2.0', protocol: RUNNER_PROTOCOL_VERSION, instance: 'other-machine', os: 'linux', hostname: 'h', workspace_path: '/w', capabilities: {}, live_jobs: [], live_sessions: [] }));
         expect(await closed).toBe(RUNNER_CLOSE.refused);
         expect(JSON.parse(got[0] ?? '{}')).toEqual({ type: 'refused', reason: 'already_connected', message: 'Runner "laptop" is already connected from another process.' });
         expect(isRunnerOnline(a.runnerId)).toBe(true);
@@ -619,7 +666,7 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
             ws.send(JSON.stringify({ type: 'hello', version: '0.0.1', protocol: 999, instance: 'x', os: 'linux', hostname: 'h', workspace_path: '/w', capabilities: {}, live_jobs: [], live_sessions: [] }));
         expect(await closed).toBe(RUNNER_CLOSE.refused);
         expect(JSON.parse(got[0] ?? '{}')).toMatchObject({ type: 'refused', reason: 'version' });
-        expect(got[0]).toMatch(/Update your runner: this server speaks runner protocol 1, yours speaks 999\. Reinstall it: npm i -g .*\/runner\/atlas-runner\.tgz/);
+        expect(got[0]).toMatch(new RegExp(`Update your runner: this server speaks runner protocol ${RUNNER_PROTOCOL_VERSION}, yours speaks 999\\. Reinstall it: npm i -g .*/runner/atlas-runner\\.tgz`));
         // The real runner on that token is untouched.
         expect(isRunnerOnline(a.runnerId)).toBe(true);
     });
