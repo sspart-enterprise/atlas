@@ -66,7 +66,7 @@ const BUDGET_ROUTE_EXCEPTIONS_GZ = {
     // recharts
     'src/pages/AnalyticsProject.tsx': 375 * 1024,
     'src/pages/AnalyticsTask.tsx': 375 * 1024,
-    'src/pages/FleetPerformance.tsx': 365 * 1024,
+    'src/pages/FleetPerformance.tsx': 375 * 1024, // ADR 0033: Enterprise shell
     'src/pages/Analytics.tsx': 365 * 1024,
     // xterm.js
     'src/pages/TerminalLayout.tsx': 360 * 1024,
@@ -74,7 +74,7 @@ const BUDGET_ROUTE_EXCEPTIONS_GZ = {
 };
 const BUDGET_RECHARTS_GZ = 130 * 1024;
 // Per-MUI-bucket budgets (measured 2026-07-01, +5 KB gz headroom).
-const BUDGET_MUI_CORE_GZ = 90 * 1024;   // measured 85.3 KB gz
+const BUDGET_MUI_CORE_GZ = 92 * 1024;   // ADR 0033: measured 90.2 KB gz with the Enterprise shell
 const BUDGET_MUI_FORM_GZ = 18 * 1024;   // measured 13.0 KB gz
 const BUDGET_MUI_FEEDBACK_GZ = 22 * 1024; // measured 17.0 KB gz
 const BUDGET_MUI_ICONS_GZ = 14 * 1024;  // measured  8.6 KB gz

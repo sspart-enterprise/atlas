@@ -12,7 +12,6 @@ import {
     NavigationCurtain,
 } from './components/shell/index.js';
 import { useIsMobile } from './hooks/useIsMobile.js';
-import { ShortcutsDialog } from './components/ShortcutsDialog.js';
 import { Toast } from './components/Toast.js';
 import { ToastProvider } from './hooks/useToast.js';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts.js';
@@ -29,6 +28,8 @@ import { ShellScrollContext } from './hooks/useShellVirtualizer.js';
 // exists (named-export modules vs React.lazy's default-export contract).
 import { lazyNamed } from './utils/lazyNamed.js';
 
+// Opens only on `?` or the Topbar button, so it stays out of the startup bundle.
+const ShortcutsDialog = lazyNamed(() => import('./components/ShortcutsDialog.js'), 'ShortcutsDialog');
 const Dashboard = lazyNamed(() => import('./pages/Dashboard.js'), 'Dashboard');
 const ScratchPad = lazyNamed(() => import('./pages/ScratchPad.js'), 'ScratchPad');
 const Setup = lazyNamed(() => import('./pages/Setup.js'), 'Setup');
@@ -119,7 +120,8 @@ export const queryClient = new QueryClient({
 
 function AppShell() {
     useSSE();
-    const [shortcutsOpen, setShortcutsOpen] = useState(false);
+    // null = never opened: the dialog isn't loaded until the first open.
+    const [shortcutsOpen, setShortcutsOpen] = useState<boolean | null>(null);
     const [moreOpen, setMoreOpen] = useState(false);
     const isMobile = useIsMobile();
     const location = useLocation();
@@ -191,7 +193,11 @@ function AppShell() {
                             <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
                         </>
                     )}
-                    <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+                    {shortcutsOpen !== null && (
+                        <Suspense fallback={null}>
+                            <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+                        </Suspense>
+                    )}
                     <Toast />
                 </Box>
             </PageTitleProvider>
