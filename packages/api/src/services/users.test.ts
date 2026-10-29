@@ -40,6 +40,7 @@ describe('users', () => {
                 'has_sso',
                 'id',
                 'last_login_at',
+                'manager_id',
                 'org_role',
                 'status',
             ].sort(),

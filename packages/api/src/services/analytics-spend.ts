@@ -7,6 +7,7 @@ import type {
     IAnalyticsTrend,
 } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
+import { runSpendCols, spendWhere, type ISpendScope } from './authz.js';
 import { shippedTaskBuckets } from './analytics-delivery.js';
 import { notTestRun, ratio, trendOf, windowBuckets } from './analytics-window.js';
 import { lookupClaudePrices } from './claude-model-pricing.js';
@@ -40,14 +41,14 @@ type Facts = {
     shipped: Array<{ bucket: string; item_id: string }>;
 };
 
-async function windowFacts(start: string, end: string, tz: string, unit: 'day' | 'week'): Promise<Facts> {
+async function windowFacts(start: string, end: string, tz: string, unit: 'day' | 'week', scope: ISpendScope | null): Promise<Facts> {
     const [agent, terminal, shipped] = await Promise.all([
         sql<{ bucket: string; model: string | null; cost: string | null; input_tokens: string | null; cache_read_tokens: string | null }>`
             SELECT to_char(date_trunc(${unit}, completed_at AT TIME ZONE ${tz}), 'YYYY-MM-DD') AS bucket, model,
                    SUM(total_cost_usd)::text AS cost, SUM(input_tokens)::text AS input_tokens,
                    SUM(cache_read_tokens)::text AS cache_read_tokens
               FROM agent_runs
-             WHERE status = 'completed' AND ${notTestRun('agent_runs.item_id')}
+             WHERE status = 'completed' AND ${notTestRun('agent_runs.item_id')} AND ${spendWhere(scope, ...runSpendCols('agent_runs'))}
                AND completed_at >= ${start}::timestamptz AND completed_at < ${end}::timestamptz
              GROUP BY 1, 2
         `.execute(db),
@@ -55,10 +56,11 @@ async function windowFacts(start: string, end: string, tz: string, unit: 'day' |
             SELECT to_char(date_trunc(${unit}, closed_at AT TIME ZONE ${tz}), 'YYYY-MM-DD') AS bucket, model,
                    SUM(total_cost_usd)::text AS cost, SUM(cache_read_tokens)::text AS cache_read_tokens
               FROM cli_sessions
-             WHERE status = 'closed' AND closed_at >= ${start}::timestamptz AND closed_at < ${end}::timestamptz
+             WHERE status = 'closed' AND ${spendWhere(scope, 'cli_sessions.user_id', 'cli_sessions.project_id')}
+               AND closed_at >= ${start}::timestamptz AND closed_at < ${end}::timestamptz
              GROUP BY 1, 2
         `.execute(db),
-        shippedTaskBuckets(start, end, tz, unit),
+        shippedTaskBuckets(start, end, tz, unit).then((rows) => shippedInScope(rows, scope)),
     ]);
     const n = (v: string | null) => Number(v ?? 0);
     return {
@@ -72,6 +74,19 @@ async function windowFacts(start: string, end: string, tz: string, unit: 'day' |
         terminal: terminal.rows.map((r) => ({ bucket: r.bucket, model: r.model, cost: n(r.cost), cache_read_tokens: n(r.cache_read_tokens) })),
         shipped,
     };
+}
+
+/** Shipped Tasks count toward cost per Task only where their spend is visible: the caller's own, or a project they oversee. */
+async function shippedInScope<T extends { item_id: string }>(rows: T[], scope: ISpendScope | null): Promise<T[]> {
+    if (scope === null || rows.length === 0) return rows;
+    const seen = await db
+        .selectFrom('items')
+        .select('id')
+        .where('id', 'in', rows.map((r) => r.item_id))
+        .where(spendWhere(scope, 'items.owner_user_id', 'items.project_id'))
+        .execute();
+    const ids = new Set(seen.map((r) => r.id));
+    return rows.filter((r) => ids.has(r.item_id));
 }
 
 const spendOf = (f: Facts) => f.agent.reduce((a, r) => a + r.cost, 0) + f.terminal.reduce((a, r) => a + r.cost, 0);
@@ -101,7 +116,7 @@ function row(runs: Set<string>, cost: number, prs: number, shipped: number): IAn
     return { runs: runs.size, cost_usd: cost, prs, shipped_tasks: shipped, per_pr_usd: ratio(cost, prs), per_task_usd: ratio(cost, shipped) };
 }
 
-async function costEfficiency(start: string, end: string, shippedIds: Set<string>): Promise<IAnalyticsSpendInsight['cost_efficiency']> {
+async function costEfficiency(start: string, end: string, shippedIds: Set<string>, scope: ISpendScope | null): Promise<IAnalyticsSpendInsight['cost_efficiency']> {
     // One row per (run tree, model): the tree's PR count rides along on each.
     // A run with no agent step still counts as a run of its workflow.
     const r = await sql<TreeRow>`
@@ -112,6 +127,11 @@ async function costEfficiency(start: string, end: string, shippedIds: Set<string
                         WHEN r.pr_url IS NOT NULL THEN 1 ELSE 0 END AS prs
               FROM workflow_runs r
              WHERE r.parent_workflow_run_id IS NULL AND ${notTestRun('r.item_id')}
+               AND ${spendWhere(
+                   scope,
+                   'coalesce(r.started_by_user_id, (select it.owner_user_id from items it where it.id = r.item_id))',
+                   'coalesce((select it.project_id from items it where it.id = r.item_id), (select wf.project_id from workflows wf where wf.id = r.workflow_id))',
+               )}
                AND r.started_at >= ${start}::timestamptz AND r.started_at < ${end}::timestamptz
         ),
         tree AS (
@@ -174,11 +194,11 @@ async function costEfficiency(start: string, end: string, shippedIds: Set<string
     };
 }
 
-export async function spendInsight(period: IAnalyticsPeriod): Promise<IAnalyticsSpendInsight> {
+export async function spendInsight(period: IAnalyticsPeriod, scope: ISpendScope | null = null): Promise<IAnalyticsSpendInsight> {
     const { tz, start, end, previous_start: pStart, previous_end: pEnd, bucket: unit } = period;
     const [cur, prev, buckets] = await Promise.all([
-        windowFacts(start, end, tz, unit),
-        windowFacts(pStart, pEnd, tz, unit),
+        windowFacts(start, end, tz, unit, scope),
+        windowFacts(pStart, pEnd, tz, unit, scope),
         windowBuckets(period),
     ]);
     const trends = Object.fromEntries(
@@ -187,6 +207,6 @@ export async function spendInsight(period: IAnalyticsPeriod): Promise<IAnalytics
     return {
         buckets,
         trends,
-        cost_efficiency: await costEfficiency(start, end, new Set(cur.shipped.map((s) => s.item_id))),
+        cost_efficiency: await costEfficiency(start, end, new Set(cur.shipped.map((s) => s.item_id)), scope),
     };
 }

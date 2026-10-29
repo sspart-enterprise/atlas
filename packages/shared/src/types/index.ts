@@ -741,6 +741,8 @@ export interface IUser {
     display_name: string;
     accent_color: string;
     org_role: OrgRole;
+    /** Who this user reports to; analytics spend follows the line (owner ruling 2026-10-29). */
+    manager_id: string | null;
     status: UserStatus;
     /** Break-glass local account (has a password). */
     has_password: boolean;

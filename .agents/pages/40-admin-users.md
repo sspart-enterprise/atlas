@@ -12,7 +12,7 @@ Org admins manage who can sign in to this install (spec §9 "Users & seats", §4
 
 ## UI elements
 - **Add user** — header button → `AddUserDialog`
-- **Table** (`aria-label="Users"`, one `data-testid="user-row-<email>"` per person): Person (name + email) · **Org role** select (Member / Admin; `aria-label="Org role for <name>"`) · Sign-in (`Local` when the account has a password, else `SSO`) · Status (Active / Deactivated) · Last sign-in (mono, or "Never") · **Deactivate** / **Reactivate** (not on your own row). An API refusal shows its message under the button
+- **Table** (`aria-label="Users"`, one `data-testid="user-row-<email>"` per person): Person (name + email) · **Org role** select (Member / Admin; `aria-label="Org role for <name>"`) · **Reports to** select (No one + every other user; `aria-label="<name> reports to"`; sets `manager_id`, which scopes analytics spend) · Sign-in (`Local` when the account has a password, else `SSO`) · Status (Active / Deactivated) · Last sign-in (mono, or "Never") · **Deactivate** / **Reactivate** (not on your own row). An API refusal shows its message under the button
 
 ## Modals / drawers
 - **AddUserDialog** — Email · Name · Org role · Password (optional; helper: empty = an SSO account that links on the person's first sign-in, else at least 12 characters). **Add user** is disabled until email + name are set and a non-empty password is ≥ 12. Errors (no seat, duplicate email) show inline; success closes and refreshes users, people and licence seats.

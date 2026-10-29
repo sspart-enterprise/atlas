@@ -38,6 +38,24 @@ describe('AdminUsers', () => {
         await waitFor(() => expect(sent).toEqual({ status: 'deactivated' }));
     });
 
+    it('sets who someone reports to', async () => {
+        const sent: unknown[] = [];
+        server.use(
+            http.patch(`${BASE}/admin/users/u-bob`, async ({ request }) => {
+                sent.push(await request.json());
+                return HttpResponse.json(bob);
+            }),
+        );
+        renderUsers();
+        const bobRow = await screen.findByTestId('user-row-bob@x.io');
+        const reportsTo = () => within(bobRow).getAllByRole('combobox')[1]!;
+        await userEvent.click(reportsTo());
+        // Nobody reports to themselves: Bob is not offered for Bob.
+        expect(screen.queryByRole('option', { name: 'Bob Member' })).toBeNull();
+        await userEvent.click(screen.getByRole('option', { name: 'Ada Admin' }));
+        await waitFor(() => expect(sent).toEqual([{ manager_id: 'u-admin' }]));
+    });
+
     it('adds a person and shows the server refusal (no seat)', async () => {
         server.use(
             http.post(`${BASE}/admin/users`, () =>

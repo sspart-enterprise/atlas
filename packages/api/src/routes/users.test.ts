@@ -84,6 +84,24 @@ describe('Admin → Users', () => {
         expect(ok.statusCode).toBe(200);
     });
 
+    it('sets and clears who someone reports to, refusing self and loops, and audits it', async () => {
+        await ensureTestSession('admin');
+        const boss = await createTestUser({ org_role: 'member' });
+        const lead = await createTestUser({ org_role: 'member' });
+        const dev = await createTestUser({ org_role: 'member' });
+        const patch = (id: string, manager_id: string | null) => app.inject({ method: 'PATCH', url: `/api/admin/users/${id}`, payload: { manager_id } });
+
+        expect((await patch(lead.user.id, boss.user.id)).json()).toMatchObject({ manager_id: boss.user.id });
+        expect((await patch(dev.user.id, lead.user.id)).statusCode).toBe(200);
+        expect((await patch(boss.user.id, boss.user.id)).statusCode).toBe(400);
+        const loop = await patch(boss.user.id, dev.user.id);
+        expect(loop.statusCode).toBe(400);
+        expect(loop.json().error).toMatch(/reporting loop/);
+        expect((await patch(dev.user.id, 'nobody')).statusCode).toBe(400);
+        expect((await patch(dev.user.id, null)).json()).toMatchObject({ manager_id: null });
+        expect((await audits('user.update')).map((a) => a.detail)).toContainEqual(expect.objectContaining({ manager_id: { from: null, to: boss.user.id } }));
+    });
+
     it('is org-admin only', async () => {
         const res = await app.inject({ method: 'GET', url: '/api/admin/users', headers: { cookie: await ensureTestSession('member') } });
         expect(res.statusCode).toBe(403);

@@ -174,6 +174,7 @@ export function makeUser(overrides: Partial<IUser> = {}): IUser {
         display_name: 'Ada',
         accent_color: '#007AC9',
         org_role: 'admin',
+        manager_id: null,
         status: 'active',
         has_password: true,
         has_sso: false,

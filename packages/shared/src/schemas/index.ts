@@ -428,6 +428,7 @@ export const AdminUpdateUserSchema = z
     .object({
         org_role: z.enum(['admin', 'member']),
         status: z.enum(['active', 'deactivated']),
+        manager_id: z.string().min(1).nullable(),
     })
     .partial()
     .strict();
