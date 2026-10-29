@@ -14,6 +14,12 @@ WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm -F @atlas/web exec vite build
+# Keep only what the server runs: the API's production dependencies (with
+# @atlas/shared and @atlas/mcp). The web is served from packages/web/dist and
+# the runner tarball is built from packages/runner sources, so neither needs
+# its node_modules. This cut the image from ~1.24 GB.
+RUN rm -rf node_modules packages/*/node_modules \
+    && CI=true pnpm install --prod --frozen-lockfile --offline --filter "@atlas/api..."
 
 FROM node:22-bookworm-slim
 # git: the server's own clones (repos without a remote, agent-test samples,
@@ -21,7 +27,6 @@ FROM node:22-bookworm-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-RUN npm install -g pnpm@11.5.1
 WORKDIR /app
 # Not root: the server runs agent CLIs, git and terminals that execute
 # model-directed commands. Mount the workspace folder writable by uid 1000.
