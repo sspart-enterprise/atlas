@@ -469,7 +469,7 @@ Table `workflow_run_events`: `id, workflow_run_id (FK → workflow_runs, ON DELE
   - `delivery_failed` — push or PR at End failed; `missing_agent` — the node's agent is missing or inactive; `dispatch_failed` — spawning a step or starting a sub-task's run threw
   - `wiring_gap` — no node, no pass connection, a Script step with no command, or open sub-tasks no Sub-tasks step claims
   - `subtask_waiting` — the Task run held by a parked sub-task (`waitOnChild`); analytics counts the sub-task's own park instead
-  - `runner_offline` (migration 003) — the run's pinned runner dropped and did not come back within the grace period (its job became `lost`), or was offline when a step, check or resume needed it
+  - `runner_offline` (migration 003) — the run's pinned runner dropped and did not come back within the grace period (its job became `lost`), or was offline when a step, check or resume needed it. Resumed automatically when the runner reconnects
   - `other` — only rows the migration's backfill could not classify
 
 - `kind` ∈ `parked | resumed` (CHECK). `parked` is written by `park()` (with its reason) and `waitOnChild()` (the Task run held by a parked sub-task, reason `Sub-task <id> is waiting for you: …`); `resumed` by `resumeWorkflowRun`, `continueResumedRun` (parent reopen, Sub-tasks child resume) and an Owner reply (`comments.ts`, after its transaction commits).

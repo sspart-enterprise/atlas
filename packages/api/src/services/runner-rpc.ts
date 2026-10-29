@@ -85,6 +85,8 @@ export const terminalHooks: {
     hello: ((runnerId: string, liveSessions: string[]) => Promise<void>) | null;
     drop: ((runnerId: string) => void) | null;
 } = { message: null, hello: null, drop: null };
+/** Set by `workflow-engine.ts`: continues the runs a runner's absence parked. */
+export const workflowHooks: { online: ((runnerId: string) => Promise<void>) | null } = { online: null };
 let sweeper: NodeJS.Timeout | null = null;
 
 function send(socket: ISocket, msg: ServerToRunner): void {
@@ -271,6 +273,8 @@ async function onHello(
         }
         if (!conn.liveJobs.has(job.id)) send(socket, { type: 'job.start', job_id: job.id, job_type: job.type, payload: job.payload });
     }
+    // Not awaited: resuming spawns steps, and the hello must not wait on them.
+    void (workflowHooks.online?.(runner.id) ?? Promise.resolve()).catch((err: unknown) => appLog().warn({ err }, '[runner] resuming parked runs failed'));
 }
 
 async function onResult(socket: ISocket, msg: Extract<RunnerToServer, { type: 'job.result' }>): Promise<void> {
