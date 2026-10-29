@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
-import { API, FAKE_TELEGRAM_PORT, apiGet, apiPost, chainGraph, createTask, createWorkflow } from '../helpers/api.js';
+import { API, FAKE_TELEGRAM_PORT, apiGet, apiPost, chainGraph, createTask, createWorkflow, setPrefs } from '../helpers/api.js';
 
 // Quiet hours against the REAL clock: the e2e API's own minute tick (no fake
 // timers) holds sends during a window that ends a minute or two from now,
@@ -40,16 +40,15 @@ test.beforeAll(async () => {
 
 test.afterAll(async ({ request }) => {
     receiver.close();
-    await request.patch(`${API}/api/settings/external-notification`, {
-        data: {
-            external_notification_provider: 'telegram',
-            external_notification_token: null,
-            external_notification_chat_id: null,
-            external_notification_webhook_url: null,
-        },
-    });
-    await request.patch(`${API}/api/settings/notifications`, {
-        data: { quiet_hours_enabled: 0, quiet_hours_from: '22:00', quiet_hours_to: '08:00', external_notification_event_toggles: {} },
+    await setPrefs(request, {
+        notify_provider: 'telegram',
+        notify_token: null,
+        notify_chat_id: null,
+        notify_webhook: null,
+        quiet_hours_enabled: false,
+        quiet_hours_from: '22:00',
+        quiet_hours_to: '08:00',
+        notify_event_toggles: {},
     });
 });
 
@@ -65,16 +64,13 @@ async function openWindow(request: APIRequestContext) {
     let fireAt = Math.ceil(Date.now() / 60_000) * 60_000;
     if (fireAt - Date.now() < 20_000) fireAt += 60_000;
     const endsAt = fireAt + 60_000;
-    const res = await request.patch(`${API}/api/settings/notifications`, {
-        data: {
-            quiet_hours_enabled: 1,
-            quiet_hours_from: hhmm(fireAt - 120_000),
-            quiet_hours_to: hhmm(endsAt),
-            quiet_hours_timezone: ZONE,
-            external_notification_event_toggles: {},
-        },
+    await setPrefs(request, {
+        quiet_hours_enabled: true,
+        quiet_hours_from: hhmm(fireAt - 120_000),
+        quiet_hours_to: hhmm(endsAt),
+        timezone: ZONE,
+        notify_event_toggles: {},
     });
-    expect(res.status(), await res.text()).toBeLessThan(300);
     return { fireAt, endsAt };
 }
 
@@ -127,10 +123,7 @@ test.describe('@live quiet hours on the real clock', () => {
     test('Teams: a reminder, a workflow failure and an MCP send are held, then sent once each when the window ends; one turned off while held is skipped', async ({ page, request }) => {
         received = [];
         const hook = '/teams-live';
-        const set = await request.patch(`${API}/api/settings/external-notification`, {
-            data: { external_notification_provider: 'teams', external_notification_webhook_url: `http://127.0.0.1:${FAKE_TELEGRAM_PORT}${hook}` },
-        });
-        expect(set.status(), await set.text()).toBeLessThan(300);
+        await setPrefs(request, { notify_provider: 'teams', notify_webhook: `http://127.0.0.1:${FAKE_TELEGRAM_PORT}${hook}` });
 
         const { fireAt, endsAt } = await openWindow(request);
         const reminderLabel = `E2E live reminder ${STAMP}`;
@@ -156,9 +149,7 @@ test.describe('@live quiet hours on the real clock', () => {
             .poll(async () => (await rowFor(request, reminderLabel))?.external_status ?? 'not fired', { timeout: fireAt - Date.now() + 45_000, intervals: [2_000] })
             .toBe('pending');
         expect(received).toHaveLength(0);
-        await request.patch(`${API}/api/settings/notifications`, {
-            data: { external_notification_event_toggles: { 'e2e.live-digest': false } },
-        });
+        await setPrefs(request, { notify_event_toggles: { 'e2e.live-digest': false } });
 
         await goto(page, '/notifications');
         for (const text of [reminderLabel, wfName, mcpText, mcpOffText]) {
@@ -208,10 +199,7 @@ test.describe('@live quiet hours on the real clock', () => {
 
     test('Telegram: a held reminder and MCP send go out through the Bot API once the window ends', async ({ request }) => {
         received = [];
-        const set = await request.patch(`${API}/api/settings/external-notification`, {
-            data: { external_notification_provider: 'telegram', external_notification_token: 'live-token', external_notification_chat_id: '42' },
-        });
-        expect(set.status(), await set.text()).toBeLessThan(300);
+        await setPrefs(request, { notify_provider: 'telegram', notify_token: 'live-token', notify_chat_id: '42' });
 
         const { fireAt, endsAt } = await openWindow(request);
         const reminderLabel = `E2E live tg reminder ${STAMP}`;

@@ -48,6 +48,11 @@ export default defineConfig({
         // blocklist (Chromium blocks ERR_UNSAFE_PORT, Node fetch refuses
         // it). Kept in sync with WEB_PORT in `e2e/global-setup.ts`.
         baseURL: 'http://127.0.0.1:6010',
+        // Atlas Enterprise P0: global-setup signs in as the break-glass admin
+        // and saves the session here; the request fixture sends the same
+        // cookie, plus the Origin the API's CSRF check wants on writes.
+        storageState: 'e2e-logs/auth.json',
+        extraHTTPHeaders: { Origin: 'http://127.0.0.1:6010' },
         trace: 'on-first-retry',
         screenshot: 'only-on-failure',
         video: 'off',

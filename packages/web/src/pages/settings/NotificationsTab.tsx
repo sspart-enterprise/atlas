@@ -17,11 +17,7 @@ import {
     type ExternalNotificationEventKey,
     type ExternalNotificationProvider,
 } from '@atlas/shared';
-import {
-    useSettings,
-    useUpdateExternalNotification,
-    useUpdateNotifications,
-} from '../../hooks/useSettings.js';
+import { usePreferences, useUpdatePreferences } from '../../hooks/usePreferences.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
@@ -31,46 +27,29 @@ import { WebPushRow } from './WebPushRow.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
-function parseToggles(json: string): Record<string, boolean> {
-    try {
-        return JSON.parse(json) as Record<string, boolean>;
-    } catch {
-        return {};
-    }
-}
-
 export function NotificationsTab() {
-    const { data: settings } = useSettings();
-    const updateExternal = useUpdateExternalNotification();
-    const updateNotifications = useUpdateNotifications();
+    const { data: prefs } = usePreferences();
+    const update = useUpdatePreferences();
     const toast = useToast();
 
     const qc = useQueryClient();
     const [provider, setProvider] = useState<ExternalNotificationProvider>(
-        settings?.external_notification_provider ?? 'telegram'
+        prefs?.notify_provider ?? 'telegram'
     );
-    const [token, setToken] = useState(settings?.external_notification_token ?? '');
-    const [chatId, setChatId] = useState(settings?.external_notification_chat_id ?? '');
-    const [webhookUrl, setWebhookUrl] = useState(settings?.external_notification_webhook_url ?? '');
+    const [token, setToken] = useState('');
+    const [chatId, setChatId] = useState(prefs?.notify_chat_id ?? '');
+    const [webhookUrl, setWebhookUrl] = useState('');
     const [showToken, setShowToken] = useState(false);
     const [showWebhook, setShowWebhook] = useState(false);
     const [testing, setTesting] = useState(false);
-    // Batch-9 audit (enterprise-secrets read model): GET /api/settings
-    // returns `external_notification_token` and `_webhook_url` as null
-    // regardless of storage state. The `_set` booleans tell the UI
-    // whether a value is stored; these transient state slots hold the
-    // one-shot reveal returned by the dedicated reveal endpoints. Both
-    // clear after 30s (see the effect below).
+    // GET /api/me/preferences never returns the token or webhook URL; the
+    // `_set` booleans tell the UI whether one is stored. These transient
+    // slots hold the one-shot value from the reveal endpoints and clear
+    // after 30s (see the effect below).
     const [revealedToken, setRevealedToken] = useState<string | null>(null);
     const [revealedWebhook, setRevealedWebhook] = useState<string | null>(null);
-    const tokenIsStored = Boolean(
-        (settings as unknown as { external_notification_token_set?: boolean } | undefined)
-            ?.external_notification_token_set
-    );
-    const webhookIsStored = Boolean(
-        (settings as unknown as { external_notification_webhook_url_set?: boolean } | undefined)
-            ?.external_notification_webhook_url_set
-    );
+    const tokenIsStored = prefs?.notify_token_set ?? false;
+    const webhookIsStored = prefs?.notify_webhook_set ?? false;
 
     useEffect(() => {
         if (revealedToken === null) return;
@@ -85,7 +64,7 @@ export function NotificationsTab() {
 
     async function handleRevealToken(): Promise<void> {
         try {
-            const res = await api.settings.revealExternalNotificationToken();
+            const res = await api.preferences.revealToken();
             setRevealedToken(res.value);
         } catch (err) {
             toast.show({
@@ -96,7 +75,7 @@ export function NotificationsTab() {
     }
     async function handleRevealWebhook(): Promise<void> {
         try {
-            const res = await api.settings.revealExternalNotificationWebhookUrl();
+            const res = await api.preferences.revealWebhook();
             setRevealedWebhook(res.value);
         } catch (err) {
             toast.show({
@@ -106,10 +85,10 @@ export function NotificationsTab() {
         }
     }
 
-    // Pill state is derived from settings — survives reload, resets to "Untested"
+    // Pill state is derived from preferences — survives reload, resets to "Untested"
     // whenever the user edits the token or chat ID (cleared in the service).
-    const lastTestOk = settings?.external_notification_last_test_ok;
-    const endpointLabel = settings?.external_notification_endpoint_label ?? null;
+    const lastTestOk = prefs?.notify_last_test_ok;
+    const endpointLabel = prefs?.notify_endpoint_label ?? null;
     const connection: 'unknown' | 'ok' | 'bad' =
         lastTestOk === 1 ? 'ok' : lastTestOk === 0 ? 'bad' : 'unknown';
     const connectionDetail =
@@ -120,11 +99,11 @@ export function NotificationsTab() {
             : '';
 
     // Follow each saved value only when THAT value changes. Re-seeding every
-    // field on any settings refetch wiped whatever was being typed when an
+    // field on any preferences refetch wiped whatever was being typed when an
     // unrelated save (provider switch, token blur) came back. Token and
     // webhook never round-trip (redacted), so they clear on their own save.
-    const savedProvider = settings?.external_notification_provider ?? 'telegram';
-    const savedChatId = settings?.external_notification_chat_id ?? '';
+    const savedProvider = prefs?.notify_provider ?? 'telegram';
+    const savedChatId = prefs?.notify_chat_id ?? '';
     useEffect(() => {
         setProvider(savedProvider);
     }, [savedProvider]);
@@ -133,24 +112,25 @@ export function NotificationsTab() {
     }, [savedChatId]);
 
     function commitProvider(next: ExternalNotificationProvider) {
-        if (next === (settings?.external_notification_provider ?? 'telegram')) return;
+        // Follow the pick even when it needs no write: after a failed save the
+        // select shows the unsaved provider, and choosing the saved one again
+        // has to bring its fields back.
         setProvider(next);
-        updateExternal.mutate(
-            { external_notification_provider: next },
+        if (next === savedProvider) return;
+        update.mutate(
+            { notify_provider: next },
             { onSuccess: () => toast.show({ message: `Provider set to ${providerLabel(next)}` }) }
         );
     }
 
     function commitWebhookUrl() {
-        // Batch-9 enterprise-secrets read model: settings.external_notification_webhook_url
-        // is ALWAYS null from the wire, so local `webhookUrl` seeded via
-        // the useEffect below is ALSO always ''. Sending null when the
-        // user hasn't typed a new value would DESTROY the stored ciphertext.
-        // Only fire the write when the Owner has actually typed a new URL.
+        // The webhook URL never comes back over the wire, so local `webhookUrl`
+        // starts ''. Sending null for an untouched field would DESTROY the
+        // stored ciphertext: only write when a new URL was actually typed.
         const trimmed = webhookUrl.trim();
         if (trimmed.length === 0) return;
-        updateExternal.mutate(
-            { external_notification_webhook_url: trimmed },
+        update.mutate(
+            { notify_webhook: trimmed },
             {
                 onSuccess: () => {
                     setWebhookUrl('');
@@ -162,9 +142,9 @@ export function NotificationsTab() {
 
     // Button is enabled when there is anything to test — either the user
     // just typed a value in the input (local state) OR the server has one
-    // stored (the `_set` booleans exposed by the Batch-9 read-model). The
-    // local-state slots for `token` and `webhookUrl` are always empty on
-    // page load because GET /api/settings redacts those two fields; without
+    // stored (the `_set` booleans). The local-state slots for `token` and
+    // `webhookUrl` are always empty on page load because the API never
+    // returns those two fields; without
     // the OR-on-stored fallback, the button stayed disabled forever after
     // the audit landed even when a value was actually saved.
     // `chatId` is not a secret, so it round-trips normally on GET.
@@ -173,10 +153,7 @@ export function NotificationsTab() {
             ? (!!token.trim() || tokenIsStored) && !!chatId.trim()
             : !!webhookUrl.trim() || webhookIsStored;
 
-    const toggles = useMemo(
-        () => parseToggles(settings?.external_notification_event_toggles ?? '{}'),
-        [settings?.external_notification_event_toggles]
-    );
+    const toggles = prefs?.notify_event_toggles ?? {};
 
     function isToggled(key: ExternalNotificationEventKey): boolean {
         // Most events default ON unless the Owner explicitly toggled off.
@@ -189,37 +166,28 @@ export function NotificationsTab() {
 
     function setToggle(key: ExternalNotificationEventKey, value: boolean) {
         const next = { ...toggles, [key]: value };
-        updateNotifications.mutate(
-            { external_notification_event_toggles: next },
+        update.mutate(
+            { notify_event_toggles: next },
             { onSuccess: () => toast.show({ message: 'Notification preferences saved' }) }
         );
     }
 
     function commitConnection() {
-        // Batch-9 enterprise-secrets read model: settings.external_notification_token
-        // is ALWAYS null from the wire, so local `token` is either '' (never
-        // typed / cleared after save via the useEffect above) or contains a
-        // new value the user is trying to store. Sending null for a blank
-        // token would DESTROY the stored ciphertext — that fires every time
-        // the user commits a chat-ID edit with an untouched token field.
-        // Fix: only include a field in the batch when the user has actually
-        // changed it. To clear the token, the Owner must delete-and-save
-        // the credential itself (a future explicit affordance).
+        // The token never comes back over the wire, so local `token` is either
+        // '' (never typed / cleared after save) or a new value to store.
+        // Sending null for a blank token would DESTROY the stored ciphertext
+        // on every chat-ID edit, so only changed fields go in the batch.
         const trimmedToken = token.trim();
         const trimmedChatId = chatId.trim();
-        const currentChatId = settings?.external_notification_chat_id ?? '';
-        const patch: {
-            external_notification_token?: string;
-            external_notification_chat_id?: string | null;
-        } = {};
-        if (trimmedToken.length > 0) patch.external_notification_token = trimmedToken;
-        if (trimmedChatId !== currentChatId) {
-            patch.external_notification_chat_id = trimmedChatId || null;
+        const patch: { notify_token?: string; notify_chat_id?: string | null } = {};
+        if (trimmedToken.length > 0) patch.notify_token = trimmedToken;
+        if (trimmedChatId !== savedChatId) {
+            patch.notify_chat_id = trimmedChatId || null;
         }
         if (Object.keys(patch).length === 0) return;
-        updateExternal.mutate(patch, {
+        update.mutate(patch, {
             onSuccess: () => {
-                if (patch.external_notification_token) setToken('');
+                if (patch.notify_token) setToken('');
                 toast.show({ message: 'Notification channel saved' });
             },
         });
@@ -228,7 +196,7 @@ export function NotificationsTab() {
     async function handleTest() {
         setTesting(true);
         try {
-            const r = await api.settings.testExternalNotification();
+            const r = await api.preferences.notifyTest();
             if (r.ok) {
                 toast.show({ message: 'Test message sent' });
             } else {
@@ -247,7 +215,7 @@ export function NotificationsTab() {
         } finally {
             // The API persisted last_test_ok / endpoint_label either way;
             // refetch so the pill shows Connected or Not connected.
-            await qc.invalidateQueries({ queryKey: ['settings'] });
+            await qc.invalidateQueries({ queryKey: ['preferences'] });
             setTesting(false);
         }
     }
@@ -259,30 +227,31 @@ export function NotificationsTab() {
 
     // Auto-save timezone the first time the tab loads if not yet set, so the
     // quiet-hours math has a sensible default.
+    const prefsLoaded = prefs !== undefined;
     useEffect(() => {
-        if (settings && !settings.quiet_hours_timezone) {
-            updateNotifications.mutate({ quiet_hours_timezone: detectedTimezone });
+        if (prefs && !prefs.timezone) {
+            update.mutate({ timezone: detectedTimezone });
         }
-    }, [settings?.id]);
+    }, [prefsLoaded]);
 
     // Quiet hours, reminders' daily / weekly / cron schedules and every time
     // the Reminders page shows run in this zone.
-    const savedZone = settings?.quiet_hours_timezone ?? detectedTimezone;
-    const [quietFrom, setQuietFrom] = useState(settings?.quiet_hours_from ?? '22:00');
-    const [quietTo, setQuietTo] = useState(settings?.quiet_hours_to ?? '08:00');
-    const quietEnabled = settings?.quiet_hours_enabled === 1;
+    const savedZone = prefs?.timezone ?? detectedTimezone;
+    const [quietFrom, setQuietFrom] = useState(prefs?.quiet_hours_from ?? '22:00');
+    const [quietTo, setQuietTo] = useState(prefs?.quiet_hours_to ?? '08:00');
+    const quietEnabled = prefs?.quiet_hours_enabled ?? false;
 
     useEffect(() => {
-        if (settings?.quiet_hours_from) setQuietFrom(settings.quiet_hours_from);
-    }, [settings?.quiet_hours_from]);
+        if (prefs?.quiet_hours_from) setQuietFrom(prefs.quiet_hours_from);
+    }, [prefs?.quiet_hours_from]);
     useEffect(() => {
-        if (settings?.quiet_hours_to) setQuietTo(settings.quiet_hours_to);
-    }, [settings?.quiet_hours_to]);
+        if (prefs?.quiet_hours_to) setQuietTo(prefs.quiet_hours_to);
+    }, [prefs?.quiet_hours_to]);
 
     // Terminal idle threshold (minutes). Server stores seconds; UI prefers
     // minutes because the practical range is 1-60.
     const idleMinutesFromSettings = Math.round(
-        (settings?.terminal_idle_notify_seconds ?? 300) / 60
+        (prefs?.terminal_idle_notify_seconds ?? 300) / 60
     );
     const [idleMinutes, setIdleMinutes] = useState(idleMinutesFromSettings);
     useEffect(() => {
@@ -295,7 +264,7 @@ export function NotificationsTab() {
             setIdleMinutes(idleMinutesFromSettings); // revert invalid input
             return;
         }
-        updateNotifications.mutate(
+        update.mutate(
             { terminal_idle_notify_seconds: idleMinutes * 60 },
             { onSuccess: () => toast.show({ message: 'Idle threshold saved' }) }
         );
@@ -310,22 +279,22 @@ export function NotificationsTab() {
         const toOk = /^([01]\d|2[0-3]):[0-5]\d$/.test(quietTo);
         if (!fromOk || !toOk) {
             // Don't leave an unsaved value looking saved: snap back and say why.
-            setQuietFrom(settings?.quiet_hours_from ?? '22:00');
-            setQuietTo(settings?.quiet_hours_to ?? '08:00');
+            setQuietFrom(prefs?.quiet_hours_from ?? '22:00');
+            setQuietTo(prefs?.quiet_hours_to ?? '08:00');
             toast.show({
                 message: 'Quiet hours not saved',
                 detail: 'Use 24-hour HH:MM, e.g. 22:00.',
             });
             return;
         }
-        if (quietFrom === settings?.quiet_hours_from && quietTo === settings?.quiet_hours_to) {
+        if (quietFrom === prefs?.quiet_hours_from && quietTo === prefs?.quiet_hours_to) {
             return;
         }
-        updateNotifications.mutate(
+        update.mutate(
             {
                 quiet_hours_from: quietFrom,
                 quiet_hours_to: quietTo,
-                quiet_hours_timezone: settings?.quiet_hours_timezone ?? detectedTimezone,
+                timezone: prefs?.timezone ?? detectedTimezone,
             },
             { onSuccess: () => toast.show({ message: 'Quiet hours saved' }) }
         );
@@ -335,17 +304,17 @@ export function NotificationsTab() {
         // Flipping ON for the first time: also seed from/to/timezone in case
         // the row was created without them so the window applies immediately.
         const patch: {
-            quiet_hours_enabled: number;
+            quiet_hours_enabled: boolean;
             quiet_hours_from?: string;
             quiet_hours_to?: string;
-            quiet_hours_timezone?: string;
-        } = { quiet_hours_enabled: value ? 1 : 0 };
+            timezone?: string;
+        } = { quiet_hours_enabled: value };
         if (value) {
-            if (!settings?.quiet_hours_from) patch.quiet_hours_from = quietFrom;
-            if (!settings?.quiet_hours_to) patch.quiet_hours_to = quietTo;
-            if (!settings?.quiet_hours_timezone) patch.quiet_hours_timezone = detectedTimezone;
+            if (!prefs?.quiet_hours_from) patch.quiet_hours_from = quietFrom;
+            if (!prefs?.quiet_hours_to) patch.quiet_hours_to = quietTo;
+            if (!prefs?.timezone) patch.timezone = detectedTimezone;
         }
-        updateNotifications.mutate(patch, {
+        update.mutate(patch, {
             onSuccess: () =>
                 toast.show({
                     message: value ? 'Quiet hours enabled' : 'Quiet hours disabled',
@@ -784,8 +753,8 @@ export function NotificationsTab() {
                                         size="small"
                                         variant="outlined"
                                         onClick={() =>
-                                            updateNotifications.mutate(
-                                                { quiet_hours_timezone: detectedTimezone },
+                                            update.mutate(
+                                                { timezone: detectedTimezone },
                                                 {
                                                     onSuccess: () =>
                                                         toast.show({ message: `Time zone set to ${detectedTimezone}` }),

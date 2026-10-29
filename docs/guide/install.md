@@ -1,0 +1,186 @@
+# Installing Atlas Enterprise (on-prem)
+
+Atlas Enterprise is one server per organisation: a Docker image with the API and the web app on one
+origin, plus Postgres. The AI agents and git never run on the server. Each person runs
+**`atlas-runner`** on their own machine, and it runs their Tasks with their own git, `gh` and
+Claude Code / Copilot logins.
+
+This guide covers the server (install, first boot, SSO, licence), connecting runners, and upgrades and
+backups. The everyday app is described in the [user guide](README.md).
+
+---
+
+## 1. What you need
+
+- A Linux host with Docker Engine 24+ and Docker Compose v2.
+- A DNS name and a TLS-terminating ingress or load balancer (nginx, Traefik, an ALB, …) in front of
+  the container. Atlas speaks plain HTTP on one port and expects TLS to end in front of it.
+- Outbound HTTPS from the server to your identity provider (for SSO) and, for online licences, to the
+  License Portal.
+- On each developer machine: Node.js 22 or newer, git, and the AI CLIs they use (`claude`, `copilot`,
+  or Ollama), already logged in. `gh` logged in if workflows open pull requests.
+
+## 2. Install the server
+
+From a checkout of the Atlas repository (or the release bundle):
+
+```sh
+cp deploy/.env.example deploy/.env
+```
+
+Fill in `deploy/.env`:
+
+| Setting | What to put there |
+|---|---|
+| `POSTGRES_PASSWORD` | A long random string. Postgres runs only on the compose network. |
+| `ATLAS_PUBLIC_URL` | The `https://` origin people open, for example `https://atlas.acme.com`. Browser writes must come from this origin; SSO redirects and the runner download use it. |
+| `ATLAS_MASTER_KEY` | Base64 of 32 random bytes: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Every stored secret (SSO client secret, git credentials, project secrets) is encrypted under it. |
+| `ATLAS_HTTP_PORT` | The host port your ingress forwards to (default 8080). |
+| `ATLAS_TRUST_PROXY` | `true`, or your proxies' addresses / CIDRs, so the audit log and login throttling see real client addresses. |
+| `ATLAS_LICENSE`, `ATLAS_LICENSE_PORTAL_URL` | Optional. See [Licence](#5-licence). |
+
+> **Keep `ATLAS_MASTER_KEY` with your database backups.** Without it, a restored database cannot
+> decrypt any stored secret. Never change it on a running install.
+
+Build and start:
+
+```sh
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+```
+
+The `atlas` container runs the database migrations, then starts the server. Check that it is up:
+
+```sh
+curl -fsS http://localhost:8080/api/health
+```
+
+Point your ingress at that port and open `ATLAS_PUBLIC_URL`.
+
+## 3. First boot: the setup token
+
+A fresh install has no users. The server prints a one-time **setup token** to its log:
+
+```sh
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs atlas | grep "setup token"
+# [setup] No users yet. Open /setup and enter this one-time setup token: 3vN…
+```
+
+Open `https://atlas.acme.com/setup` and enter the token. The wizard creates the first **org admin**
+(a break-glass email + password account), the organisation name and timezone, and optionally the
+licence and SSO. The token works once; after setup, `/setup` is closed. If the container restarts
+before setup is finished, it prints a new token.
+
+Keep the break-glass account even after SSO works: it is how an admin signs in if the identity
+provider is unreachable.
+
+## 4. Single sign-on (OIDC)
+
+Atlas signs people in with any OpenID Connect provider (Entra ID, Okta, Google Workspace, Keycloak, …).
+
+1. Register an application (web, authorization code flow with PKCE) in your identity provider.
+   - Redirect URI: `https://atlas.acme.com/api/auth/oidc/callback`
+   - Scopes: `openid email profile`
+   - Add a **groups** claim to the ID token, and create a group for Atlas org admins.
+2. Enter the issuer URL, client id, client secret, the allowed email domains and the admin group in the
+   `/setup` wizard. To change them later, an org admin sends them to `PUT /api/admin/sso`
+   (`{ issuer, client_id, client_secret?, allowed_domains[], admin_group, local_login_enabled? }`;
+   leaving `client_secret` out keeps the stored one).
+3. The login page now shows **Sign in with SSO**. The first sign-in creates the user (it needs a free
+   licence seat). Members of the admin group become org admins; everyone else is a member.
+
+Only verified email addresses in the allowed domains can sign in. An org admin can turn off password
+sign-in (`local_login_enabled: false`) once SSO works.
+
+## 5. Licence
+
+The licence sets the number of seats (active people) and the expiry date. Without one, Atlas lets
+the people who already exist keep signing in, but nobody new can join.
+
+- **Install or renew:** upload the licence in **Admin → License** (or give it at `/setup`, or set
+  `ATLAS_LICENSE` in `deploy/.env`; an env licence is applied at boot only when it is newer than the
+  installed one).
+- **Online licences** check in once a day with the License Portal when `ATLAS_LICENSE_PORTAL_URL` is
+  set. Offline installs leave it empty and upload renewals by hand. **Admin → License → Export usage
+  report** produces the file your vendor may ask for.
+- **Expiry:** after the expiry date a grace period starts (a banner warns everyone); after grace Atlas
+  is read-only: no new workflow runs, terminals or runner jobs until a renewed licence is uploaded.
+
+## 6. Connecting runners
+
+Each person connects one or more machines from **My runners** (`/runners`), which shows these commands
+with your server's address filled in:
+
+```sh
+npm i -g --allow-scripts=node-pty,esbuild https://atlas.acme.com/runner/atlas-runner.tgz
+atlas-runner configure --url https://atlas.acme.com --name laptop --workspace ~/atlas-work
+ATLAS_AI_ENABLED=true atlas-runner run --name laptop
+```
+
+- The package comes from your server, at your server's version. Re-run the `npm i -g` line after
+  every server upgrade. (`--allow-scripts` is needed by npm 11, which otherwise skips the native
+  terminal module's install step; older npm ignores it.)
+- `configure` prints a code and a link to `/runners/connect`. Open it while signed in and approve:
+  the runner is now yours, and its token is saved under `~/.atlas-runner/<name>/`.
+- `run` connects outbound over one WebSocket to `wss://<your server>/api/runners/connect`, so the
+  machine needs no inbound port. The runner shows **Online** on My runners, with the CLIs it found.
+- Set `ATLAS_AI_ENABLED=true` when you start it: without it the runner simulates agent runs (useful
+  for a dry run of the setup, not for real work).
+- The runner hosts the Atlas MCP endpoint for its agents on `127.0.0.1:4500` (`--proxy-port` on
+  `configure` changes it). `configure` also registers that endpoint as the `atlas` MCP server for
+  the AI CLIs it finds: `~/.claude.json` for Claude Code (and Ollama, which runs it;
+  `CLAUDE_CONFIG_DIR` moves it) and `~/.copilot/mcp-config.json` for Copilot (`COPILOT_HOME`).
+  Other entries in those files are kept, an identical `atlas` entry is left alone, and a file that
+  is not valid JSON is never rewritten (configure prints the URL to add by hand). With
+  `--proxy-port 0` the port changes every run, so nothing is registered.
+- A queued Task runs only on its owner's online runner. If the owner has none, it waits, and the
+  Queue says so. Org admins see every runner under **Admin → Runners** and can revoke any.
+
+## 7. Upgrades
+
+```sh
+git pull            # or unpack the new release bundle
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+```
+
+Migrations run when the container starts. They only go forward: **take a backup first** (below);
+restoring it is the rollback. `scripts/docker-drill.sh` in the repository rehearses install,
+upgrade, backup/restore and restarts on a throwaway stack if you want to try a release first. After the upgrade, everyone re-runs the `npm i -g …` line from My
+runners so their runner matches the server.
+
+## 8. Backups and restore
+
+Everything Atlas keeps is in Postgres, plus `ATLAS_MASTER_KEY`. Back up both: store a copy of
+`deploy/.env` (it holds the key) with the dumps, somewhere as private as the dumps themselves.
+
+```sh
+# Backup (consistent while Atlas runs)
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T postgres \
+  pg_dump -U atlas -Fc atlas > atlas-$(date +%F).dump
+
+# Restore into a stopped server
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env stop atlas
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T postgres \
+  pg_restore -U atlas -d atlas --clean --if-exists < atlas-2026-10-28.dump
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env start atlas
+```
+
+**On a new host** (the old one, or its volumes, are gone): put the saved `deploy/.env` back first.
+`ATLAS_MASTER_KEY` must be the one the dump was taken under, or no stored secret will decrypt;
+`POSTGRES_PASSWORD` may be new. Then `docker compose … up -d`, wait for `/api/health`, and run the
+restore above. The fresh server prints a setup token; ignore it, since the restored database already
+has its users and `/setup` closes again. People stay signed in: their sessions are in the dump. If
+the dump came from an older Atlas version, its migrations run when `atlas` starts.
+
+The `atlas-data` volume holds only the server's own clones of repos without a remote; runners keep
+their clones and worktrees on their own machines.
+
+## 9. Troubleshooting
+
+| Symptom | Cause |
+|---|---|
+| The container exits at start with a master key error | `ATLAS_MASTER_KEY` is missing or not base64 of 32 bytes. |
+| Every save fails with "Cross-origin request rejected" | `ATLAS_PUBLIC_URL` does not match the address in the browser (scheme, host and port must match). |
+| SSO returns to the login page with an error | Check the redirect URI, the allowed domains, and that the IdP sends a verified email. The server log has the reason. |
+| "No seat available" at sign-in | The licence is full: deactivate someone in Admin → Users or raise the seat count. |
+| Tasks stay queued with "Waiting for … runner" | The Task owner has no online runner with the CLIs the workflow needs. |
+| The runner says "update your runner" | Re-run the `npm i -g …` line from My runners. |

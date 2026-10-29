@@ -1,7 +1,9 @@
 # Atlas — User Guide
 
-**Atlas** is a local-first, single-owner workspace for orchestrating AI coding agents against your own
-repositories. It runs entirely on your machine — **no cloud, no auth, no telemetry**. You point Atlas at
+**Atlas** is a workspace for orchestrating AI coding agents against your team's repositories. Atlas
+Enterprise runs as one server per organisation (people sign in with SSO or a break-glass account, and
+share projects with roles), while the agents and git run on each person's own machine through
+`atlas-runner`. You point Atlas at
 one or more git repos, describe work as **Tasks**, and a **workflow** — a graph of specialised agents
 (PO writer, architect, coder, reviewers, QA) plus checks Atlas runs itself — picks each Task up, runs a
 real CLI agent (**Claude Code** / **GitHub Copilot** / **Ollama**) inside a dedicated git worktree, and
@@ -16,7 +18,7 @@ and the whole page — taken from real agent runs against a small sample project
 ## Contents
 
 1. [Install and first boot](#1-install-and-first-boot)
-2. [Onboarding](#2-onboarding)
+2. [First boot and signing in](#2-first-boot-and-signing-in)
 3. [Dashboard](#3-dashboard)
 4. [Credentials](#4-credentials)
 5. [Projects and repos](#5-projects-and-repos)
@@ -37,6 +39,11 @@ and the whole page — taken from real agent runs against a small sample project
 ---
 
 ## 1. Install and first boot
+
+> **Deploying Atlas Enterprise for a team?** Use the server image and the on-prem kit instead:
+> **[Installing Atlas Enterprise](install.md)** (Docker Compose, first boot setup token, SSO,
+> licence, connecting runners, upgrades and backups). The steps below run Atlas from a source
+> checkout for development.
 
 Atlas is a pnpm monorepo. The quickest start is the one-command bootstrap, which installs whatever is
 missing (Git, Node.js ≥ 20, pnpm ≥ 9, Docker, and optionally the Claude Code, GitHub and Copilot CLIs),
@@ -73,21 +80,20 @@ Code. Every marketplace agent defaults to the `claude` CLI.
 
 ---
 
-## 2. Onboarding
+## 2. First boot and signing in
 
-On first boot every route redirects to `/onboarding` until it is complete.
+A fresh install has no users. The server prints a one-time **setup token** to its log; open `/setup`,
+enter it, and create the break-glass admin account (email + password), skip or fill in single sign-on
+(OIDC), and set the organisation name and scheduling time zone. The licence step is a placeholder until
+licensing ships.
 
-![Onboarding step 1 — display name and owner-chip colour](images/doc-01-onboarding.png)
+![Sign in](images/doc-01-sign-in.png)
 
-Step 1 is your display name and an accent colour for your owner chip. Your display name is the only
-identity Atlas has. There is no users table — every comment, reporter chip and commit trailer is signed
-with this string.
-
-![Onboarding step 2 — workspace folder](images/doc-02-onboarding-workspace.png)
-
-Step 2 is the **workspace folder**: where Atlas clones every repo and creates every agent worktree — pick
-somewhere with disk space. The path must be absolute; Atlas creates it if it does not exist, and you can
-change it later in `Settings → Profile`.
+After that every visit without a session lands on `/login`: sign in with the break-glass account, or with
+**Sign in with SSO** once an admin has configured it. Your name, accent colour and notification settings
+are personal (`Settings → Profile` / `Notifications`). The **workspace folder** — where the server clones
+repos and creates agent worktrees until runners arrive — is an org setting an org admin sets in
+`Settings → Profile`; the path must be absolute and Atlas creates it if it does not exist.
 
 ---
 
@@ -110,7 +116,7 @@ live now, and the month's **AI spend**.
 
 ## 4. Credentials
 
-`Settings → Profile → Git Credentials → Manage credentials`, or go straight to `/settings/credentials`.
+`Admin → Service credentials` (`/admin/credentials`; org admins).
 Atlas needs a git credential before it can clone anything.
 
 ![Git credentials](images/doc-04-credentials.png)
@@ -166,11 +172,11 @@ added from the **Repos** tab with **Add repo**, either cloned fresh from a GitHu
 folder already on disk.
 
 **There is no primary repo.** Every repo is an ordinary row with its own clone, credential, default
-branch, auto-fetch schedule and setup scripts. A Task then picks which repos it changes,
+branch and setup scripts. A Task then picks which repos it changes,
 and one Task can span several.
 
 The row menu on each repo offers **Edit** (default branch and **credential** — swap a repo's credential
-without re-adding it), **Auto-fetch schedule…**, **Pull from remote…** (stashes local work, then fetches and fast-forwards), **Open
+without re-adding it), **Pull from remote…** (stashes local work, then fetches and fast-forwards), **Open
 folder**, and **Remove**. Removing a repo leaves its folder on disk and strips it from every Task that
 referenced it; it is refused with a 409 while a workflow run is using it.
 
@@ -201,11 +207,11 @@ no AI in the loop. Exit 0 takes the pass edge; any other exit takes the fail edg
 full output under `.atlas/checks/`. A Script step saved with no command parks the run rather than passing.
 A workflow with no Script step pushes what its agents reported, so add one before you rely on a PR.
 
-![Settings — Shared Secrets](images/doc-11-settings-secrets.png)
+![Admin — Shared secrets](images/doc-11-settings-secrets.png)
 
 Secrets come in two tiers and are merged, with the project tier winning on a key collision:
 
-- **Settings → Shared Secrets** — available to every project.
+- **Admin → Shared secrets** — available to every project.
 - **Project → Manage Secrets** (the project's ⋯ menu) — just this one.
 
 Reference them as `${variable.KEY}`. Atlas substitutes the value before writing the script to disk, so
@@ -491,7 +497,7 @@ yours.
 
 ![Settings — Jira](images/doc-39-settings-jira.png)
 
-`Settings → Jira`. The bridge is plain code on a timer — no AI, no tokens spent.
+`Admin → Jira`. The bridge is plain code on a timer — no AI, no tokens spent.
 
 Configure a site URL, an email and an API token. The token is stored encrypted and never comes back with
 the config; the eye button in the field fetches it on demand, and every reveal is logged. **Extra fields**
@@ -507,7 +513,7 @@ deliberate, so a query you are still tuning cannot start work on its own. Those 
 Queue page under *Needs a workflow*. An issue matching sources in two projects becomes one Task, under the
 source created first.
 
-The **Import** switch on `Settings → Jira` is the master on/off. While it is off nothing is polled and no
+The **Import** switch on `Admin → Jira` is the master on/off. While it is off nothing is polled and no
 progress reaches Jira — and **Sync now is disabled**, because a manual sync writes comments to real issues
 exactly like the poller does. The project's Jira tab warns when Import is off, as above, so a
 configured-looking source is never silently idle.
@@ -600,36 +606,36 @@ is a **Script** step in the workflow, where you type the command and Atlas runs 
 
 ---
 
-## 15. Settings reference
+## 15. Preferences and Admin reference
 
-![Settings — Profile](images/doc-50-settings-profile.png)
+![Preferences — Profile](images/doc-50-settings-profile.png)
 
-- **Profile** — display name, accent colour, workspace folder, the light/dark **Appearance** toggle, a
-  link to **Git Credentials**, and **Reset Workspace**, which wipes projects, Tasks, sub-tasks, agents,
-  runs, notifications and saved credentials, clears the external notification channel, and returns you to
-  onboarding. It does **not** touch anything on disk. Changing the workspace folder does not move existing
-  projects — move or symlink them first.
+**Preferences** (`/settings`, user menu → Preferences) is personal:
 
-![Settings — Environment](images/doc-51-settings-environment.png)
+- **Profile** — your display name and accent colour and the light/dark **Appearance** toggle.
 
-- **Environment** — the few `.env` values the UI may change live: the API log level and the *Report a
-  bug* link. Everything else in `.env` is edited in the file.
-- **Shared Secrets** — global `${variable.KEY}` values (see [§6](#6-setup-scripts-verify-commands-and-secrets)).
-
-![Settings — Model Registry](images/doc-52-settings-models.png)
-
-- **Model Registry** — which models each CLI exposes (Claude, GitHub Copilot, Ollama). An agent can only
-  be saved with a `(cli, model)` pair listed here; **Add model** extends a list.
-
-![Settings — Notifications](images/doc-53-settings-notifications.png)
+![Preferences — Notifications](images/doc-53-settings-notifications.png)
 
 - **Notifications** — the external channel (Telegram or Microsoft Teams) with a test message, browser
   push, per-event toggles, quiet hours, and the terminal-idle threshold.
-- **Jira** — see [§12](#12-jira).
 
-![Settings — Help & About](images/doc-54-settings-help.png)
+![Preferences — Help & About](images/doc-54-settings-help.png)
 
 - **Help & About** — version, stack, credits and the bug-report link.
+
+The org-level settings sit in the sidenav's **Admin** group, which only org admins see:
+
+- **Service credentials** (`/admin/credentials`) — the PATs and GitHub Apps projects clone and push with.
+- **Shared secrets** (`/admin/secrets`) — global `${variable.KEY}` values (see [§6](#6-setup-scripts-verify-commands-and-secrets)).
+
+![Admin — Model registry](images/doc-52-settings-models.png)
+
+- **Model registry** (`/admin/models`) — which models each CLI exposes (Claude, GitHub Copilot, Ollama).
+  An agent can only be saved with a `(cli, model)` pair listed here; **Add model** extends a list.
+- **Jira** (`/admin/jira`) — see [§12](#12-jira).
+
+There is no Environment tab and no Reset Workspace: deployment settings live in the container's
+environment, and a database restore is the reset (`docs/guide/install.md`).
 
 ---
 
@@ -639,8 +645,8 @@ is a **Script** step in the workflow, where you type the command and Atlas runs 
 
 `/agents/mcp-tools` is a read-only directory of every tool the Atlas MCP server exposes to agents —
 13 tools in five groups: Agents, Items, Projects, Reminders and Notifications — what an agent can read
-and change in Atlas while it works. The bootstrap scripts register the same `atlas` server with your own
-Claude Code and Copilot CLIs.
+and change in Atlas while it works. `atlas-runner configure` registers the same `atlas` server (its local
+proxy) with your own Claude Code and Copilot CLIs.
 
 ---
 
@@ -649,7 +655,7 @@ Claude Code and Copilot CLIs.
 ![Keyboard shortcuts](images/doc-56-shortcuts.png)
 
 Press `?` (or `Ctrl/Cmd+K`) anywhere to open the shortcuts dialog. `G` then a key jumps to a page:
-**D**ashboard, **P**rojects, **T**asks, **Q**ueue, **A**gents, **N**otifications, **S**ettings. `Esc`
+**D**ashboard, **P**rojects, **T**asks, **Q**ueue, **A**gents, **N**otifications, **S** for Preferences. `Esc`
 closes any dialog or popover.
 
 ![Page not found](images/doc-57-not-found.png)

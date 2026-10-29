@@ -141,4 +141,23 @@ describe('spendInsight', () => {
             { model: SONNET, cli: 'claude', runs: 2, cost_usd: 1.5, prs: 3, shipped_tasks: 1, per_pr_usd: 0.5, per_task_usd: 1.5 },
         ]);
     });
+
+    it('groups steps with no model or cli together and orders equal-cost models by name', async () => {
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1' });
+        await run('r1', 'wf-d', 'ATL-1', '2026-10-11T00:00:00Z');
+        await step({ run: 'r1', item: 'ATL-1', model: SONNET, cost: 1, at: '2026-10-11T01:00:00Z', input: 0, cached: 0 });
+        await step({ run: 'r1', item: 'ATL-1', model: OPUS, cost: 1, at: '2026-10-11T01:00:00Z', input: 0, cached: 0 });
+        await step({ run: 'r1', item: 'ATL-1', model: OPUS, cost: 0.25, at: '2026-10-11T01:00:00Z', input: 0, cached: 0 });
+        await testDb.updateTable('agent_runs').set({ model: null, cli: null } as never).where('id', '=', 'ar-3').execute();
+        await step({ run: 'r1', item: 'ATL-1', model: OPUS, cost: 0.75, at: '2026-10-11T01:00:00Z', input: 0, cached: 0 });
+        await testDb.updateTable('agent_runs').set({ model: null, cli: null } as never).where('id', '=', 'ar-4').execute();
+
+        const s = await spendInsight(await resolveWindow('UTC', '7d', NOW));
+
+        expect(s.cost_efficiency.by_model.map((m) => [m.model, m.cli, m.cost_usd])).toEqual([
+            [null, null, 1],
+            [OPUS, 'claude', 1],
+            [SONNET, 'claude', 1],
+        ]);
+    });
 });

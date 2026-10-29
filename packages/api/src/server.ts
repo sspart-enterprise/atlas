@@ -8,10 +8,9 @@ import multipart from '@fastify/multipart';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import websocket from '@fastify/websocket';
+import { ATLAS_VERSION } from './config.js';
 import { settingsRoutes } from './routes/settings.js';
 import { jiraRoutes } from './routes/jira.js';
-import { teamConfigRoutes } from './routes/team-config.js';
-import { secretsBundleRoutes } from './routes/secrets-bundle.js';
 import { agentsRoutes } from './routes/agents.js';
 import { marketplaceRoutes } from './routes/marketplace.js';
 import { rolesRoutes } from './routes/roles.js';
@@ -28,8 +27,6 @@ import { searchRoutes } from './routes/search.js';
 import { countsRoutes } from './routes/counts.js';
 import { eventsRoutes } from './routes/events.js';
 import { runRoutes } from './routes/run.js';
-import { fsRoutes } from './routes/fs.js';
-import { schedulesRoutes } from './routes/schedules.js';
 import { workflowsRoutes } from './routes/workflows.js';
 import { workflowQueueRoutes } from './routes/workflow-queue.js';
 import { registerWorkflowItemLock } from './services/workflow-lock.js';
@@ -38,7 +35,6 @@ import { scratchPadRoutes } from './routes/scratchPad.js';
 import { cliModelsRoutes } from './routes/cli-models.js';
 import { cliAvailabilityRoutes } from './routes/cli-availability.js';
 import { toolCatalogRoutes } from './routes/tool-catalog.js';
-import { serverRoutes } from './routes/server.js';
 import { guardrailsRoutes } from './routes/guardrails.js';
 import { projectGuardrailsRoutes } from './routes/project-guardrails.js';
 import { guardrailScriptsRoutes } from './routes/guardrail-scripts.js';
@@ -53,13 +49,17 @@ import { recordTiming } from './services/perf-stats.js';
 // directly (no HTTP indirection from the MCP server back into the API
 // for git operations). See `services/worktree-orchestrator.ts`.
 import { ApiError, asErrorBody } from './utils/errors.js';
-import { getAllowedOrigins, getLanOrigins } from './utils/lan-origins.js';
-import { requireMcpToken } from './plugins/mcp-auth.js';
+import { publicOrigin, registerPrincipalHook } from './services/principal.js';
+import { registerAuthz } from './services/authz.js';
+import { authRoutes } from './routes/auth.js';
+import { licenseRoutes } from './routes/license.js';
+import { usersRoutes } from './routes/users.js';
+import { runnersRoutes } from './routes/runners.js';
 import type { ApiErrorBody } from '@atlas/shared';
 import { registerCompression } from './plugins/compression.js';
 
 // ATLAS_LOG_LEVEL is the source of truth for the Fastify logger level.
-// Editable via Settings → Environment; the file-on-disk change takes effect
+// Set in the deployment env; a change takes effect
 // on the next server start, OR the live runtime can be flipped without a
 // restart via `POST /api/settings/log-level` (see routes/settings.ts).
 const VALID_LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const;
@@ -213,6 +213,14 @@ function installThreadStreamRescue(): void {
     });
 }
 
+/** `ATLAS_TRUST_PROXY` → Fastify `trustProxy`: `true`, or a comma list of proxy addresses / CIDRs. */
+export function resolveTrustProxy(raw: string | undefined): boolean | string[] {
+    const v = raw?.trim();
+    if (!v || v === 'false') return false;
+    if (v === 'true') return true;
+    return v.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
 /**
  * Constructs the Fastify app: registers CORS, swagger, every route plugin,
  * and the timestamp-normalisation pre-serialization hook. Does NOT seed the
@@ -239,6 +247,10 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
         // chatter is gated by this flag. ATLAS_REQUEST_LOG=true forces it on
         // even at info; ATLAS_REQUEST_LOG=false forces it off even at debug.
         disableRequestLogging: resolveRequestLoggingDisabled(),
+        // Spec §10: TLS ends at the customer's ingress, so the client address
+        // is in X-Forwarded-For. Unset ATLAS_TRUST_PROXY trusts nothing
+        // (req.ip = the proxy).
+        trustProxy: resolveTrustProxy(process.env['ATLAS_TRUST_PROXY']),
         ...opts,
     });
     setAppLog(server.log);
@@ -293,28 +305,23 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
         return reply.status(e.statusCode ?? 500).send(body);
     });
 
-    // Global MCP-token gate for write methods. The plugin allows trusted
-    // browser origins (the local React app) through unchanged, so the UI
-    // works without ever sending a token; external MCP clients must send
-    // X-Atlas-Token when ATLAS_MCP_TOKEN is set. Reads (GET) are unaffected.
-    // Per-route `preHandler: requireMcpToken` still works alongside this — it
-    // just runs after the same plugin already passed.
     registerCompression(server);
 
-    const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-    server.addHook('onRequest', async (req, reply) => {
-        if (!WRITE_METHODS.has(req.method)) return;
-        await requireMcpToken(req, reply);
+    // Spec §3.3: every /api request resolves a principal (session cookie or
+    // run token) or gets 401; browser writes must come from ATLAS_PUBLIC_URL.
+    // Registered before any route so its onRoute table sees all of them.
+    registerPrincipalHook(server);
+    // Spec §5.2: every route's access rule (services/authz-routes.ts).
+    registerAuthz(server);
+    // An upgrade those hooks refuse is answered on the raw upgrade socket, which
+    // @fastify/websocket destroys only when its own (later) onRequest hook ran:
+    // without this every refused upgrade left a socket open (ws-upgrade-refused.test.ts).
+    server.addHook('onResponse', async (req) => {
+        if (req.headers.upgrade) req.raw.socket?.destroy();
     });
 
-    const lanOrigins = getLanOrigins();
-    if (lanOrigins.length > 0) {
-        server.log.info(
-            `[security] ATLAS_LAN_ACCESS=true — trusting LAN origins for CORS + MCP-token gate: ${lanOrigins.join(', ')}`
-        );
-    }
     await server.register(cors, {
-        origin: getAllowedOrigins(),
+        origin: [publicOrigin()],
         methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
         credentials: true,
     });
@@ -340,7 +347,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
         openapi: {
             info: {
                 title: 'Atlas API',
-                version: '0.2.0',
+                version: ATLAS_VERSION,
                 description:
                     'Internal API for the Atlas agent orchestration UI. See .agents/api-surface.md for the human index.',
             },
@@ -364,21 +371,22 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     server.get('/api/health', async () => ({
         status: 'ok',
         service: 'atlas-api',
-        version: '0.2.0',
+        version: ATLAS_VERSION,
     }));
 
     registerWorkflowItemLock(server);
+    await server.register(authRoutes);
+    await server.register(licenseRoutes);
+    await server.register(usersRoutes);
+    await server.register(runnersRoutes);
     await server.register(settingsRoutes);
     await server.register(jiraRoutes);
-    await server.register(teamConfigRoutes);
-    await server.register(secretsBundleRoutes);
     await server.register(agentsRoutes);
     await server.register(workflowsRoutes);
     await server.register(workflowQueueRoutes);
     await server.register(marketplaceRoutes);
     await server.register(rolesRoutes);
     await server.register(projectsRoutes);
-    await server.register(schedulesRoutes);
     await server.register(remindersRoutes);
     await server.register(scratchPadRoutes);
     await server.register(credentialsRoutes);
@@ -393,11 +401,9 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     await server.register(countsRoutes);
     await server.register(eventsRoutes);
     await server.register(runRoutes);
-    await server.register(fsRoutes);
     await server.register(cliModelsRoutes);
     await server.register(cliAvailabilityRoutes);
     await server.register(toolCatalogRoutes);
-    await server.register(serverRoutes);
     await server.register(guardrailsRoutes);
     await server.register(projectGuardrailsRoutes);
     await server.register(guardrailScriptsRoutes);

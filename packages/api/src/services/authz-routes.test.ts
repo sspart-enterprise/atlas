@@ -1,0 +1,231 @@
+// The route table's resolvers and checks, called directly with stand-in
+// requests: the edges a real route cannot reach (a missing param, a target
+// that vanished) and the subject variants (run tokens, org admins, owners).
+// `routes/auth-matrix.test.ts` covers the table end to end over HTTP.
+import type { FastifyRequest } from 'fastify';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { createTestUser } from '../../tests/_auth.js';
+import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
+import { ROUTE_RULES, type IProjectRule } from './authz-routes.js';
+import type { ISubject } from './authz.js';
+import type { IRunClaims } from './principal.js';
+
+type Custom = { custom: (req: FastifyRequest, s: ISubject) => Promise<void> };
+
+const project = (key: string) => ROUTE_RULES[key] as IProjectRule;
+const custom = (key: string) => ROUTE_RULES[key] as Custom;
+const rq = (r: { params?: unknown; body?: unknown; query?: unknown }) => r as unknown as FastifyRequest;
+const user = (userId: string, orgAdmin = false): ISubject => ({ userId, orgAdmin, run: null });
+const run = (over: Partial<IRunClaims> = {}, userId: string | null = null, orgAdmin = false): ISubject => ({
+    userId,
+    orgAdmin,
+    run: { run_id: 'r', agent_id: 'agent-coder', user_id: userId, project_id: 'p1', exp: 0, ...over },
+});
+const check = (key: string) => project(key).check!;
+
+let alice: string;
+let bob: string;
+
+beforeEach(async () => {
+    await truncateAll();
+    alice = (await createTestUser()).user.id;
+    bob = (await createTestUser()).user.id;
+    await insertProject('p1');
+});
+afterAll(async () => {
+    await closeTestDb();
+});
+
+describe('resolvers', () => {
+    it('tolerate a request with no params, query or object body', async () => {
+        await expect(project('GET /api/workflows/:id/runs').project(rq({}))).resolves.toBeUndefined();
+        await expect(project('GET /api/workflow-runs/:id').project(rq({}))).resolves.toBeUndefined();
+        await expect(project('GET /api/run/:id').project(rq({}))).resolves.toBeUndefined();
+        await expect(project('GET /api/jira-attachments/:id').project(rq({}))).resolves.toBeUndefined();
+        await expect(project('GET /api/counts/project/:id').project(rq({}))).resolves.toBeUndefined();
+        await expect(project('GET /api/analytics/task/:taskId').project(rq({ params: {} }))).resolves.toBeUndefined();
+        // A string body is not an object: no project named, an org-level ad-hoc run.
+        await expect(project('POST /api/run').project(rq({ body: 'x' }))).resolves.toBeNull();
+        await expect(project('PATCH /api/comments/:id').project(rq({ params: { id: 'abc' } }))).resolves.toBeUndefined();
+        await expect(project('DELETE /api/issues/links/:linkId').project(rq({ params: { linkId: 'x' } }))).resolves.toBeUndefined();
+        await expect(project('DELETE /api/issues/external-links/:linkId').project(rq({ params: { linkId: 'x' } }))).resolves.toBeUndefined();
+    });
+
+    it('a workflow run resolves to its own project, else its workflow’s', async () => {
+        await testDb.insertInto('workflows').values({ id: 'wf', project_id: 'p1', name: 'W', graph: '{}' } as never).execute();
+        await testDb.insertInto('workflow_runs').values({ id: 'wr', workflow_id: 'wf', project_id: null, status: 'completed', graph_snapshot: '{}' } as never).execute();
+        await expect(project('GET /api/workflow-runs/:id').project(rq({ params: { id: 'wr' } }))).resolves.toBe('p1');
+        await expect(project('GET /api/workflow-runs/:id').project(rq({ params: { id: 'nope' } }))).resolves.toBeUndefined();
+    });
+
+    it('a Jira attachment resolves through its item; one with no item is org-level', async () => {
+        const item = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+        await testDb.insertInto('jira_attachments').values({ id: 'ja1', jira_key: 'Z-1', item_id: item, filename: 'a' } as never).execute();
+        await testDb.insertInto('jira_attachments').values({ id: 'ja2', jira_key: 'Z-2', item_id: null, filename: 'b' } as never).execute();
+        const r = project('GET /api/jira-attachments/:id');
+        await expect(r.project(rq({ params: { id: 'ja1' } }))).resolves.toBe('p1');
+        await expect(r.project(rq({ params: { id: 'ja2' } }))).resolves.toBeNull();
+        await expect(r.project(rq({ params: { id: 'ja3' } }))).resolves.toBeUndefined();
+    });
+
+    it('POST /api/run resolves the named project, then the item’s', async () => {
+        const item = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+        const r = project('POST /api/run');
+        await expect(r.project(rq({ body: { project_id: 'p1' } }))).resolves.toBe('p1');
+        await expect(r.project(rq({ body: { issue_id: item } }))).resolves.toBe('p1');
+        await expect(r.project(rq({ body: { issue_id: 'missing' } }))).resolves.toBeUndefined();
+    });
+});
+
+describe('own-Task checks', () => {
+    it('let project admins and the Task owner through and stop other members', async () => {
+        const task = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+        await testDb.updateTable('items').set({ owner_user_id: alice }).where('id', '=', task).execute();
+        const sub = await insertItem({ type: 'sub_task' as never, project_id: 'p1', title: 'S', parent_id: task } as never);
+        const c = check('POST /api/run');
+        const asReq = (issue_id?: string) => rq({ body: issue_id ? { issue_id } : {} });
+        await expect(c(asReq(task), 'admin', user(bob))).resolves.toBeUndefined();
+        await expect(c(asReq(), 'member', user(bob))).resolves.toBeUndefined();
+        await expect(c(asReq(task), 'member', user(alice))).resolves.toBeUndefined();
+        // A sub-task inherits its Task's owner.
+        await expect(c(asReq(sub), 'member', user(bob))).rejects.toMatchObject({ status: 403 });
+        await expect(c(asReq(task), 'member', user(bob))).rejects.toMatchObject({ status: 403 });
+        // A run nobody started acts inside its project.
+        await expect(c(asReq(task), 'member', run())).resolves.toBeUndefined();
+        // A vanished item, or an unowned one, has no owner to protect.
+        await expect(c(asReq('missing'), 'member', user(bob))).resolves.toBeUndefined();
+        const unowned = await insertItem({ type: 'task', project_id: 'p1', title: 'U' });
+        await expect(c(asReq(unowned), 'member', user(bob))).resolves.toBeUndefined();
+    });
+
+    it('the workflow-run stop check finds the run’s item; a missing id or run passes to the handler', async () => {
+        const task = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+        await testDb.updateTable('items').set({ owner_user_id: alice }).where('id', '=', task).execute();
+        await testDb.insertInto('workflows').values({ id: 'wf', project_id: 'p1', name: 'W', graph: '{}' } as never).execute();
+        await testDb.insertInto('workflow_runs').values({ id: 'wr', workflow_id: 'wf', project_id: 'p1', item_id: task, status: 'running', graph_snapshot: '{}' } as never).execute();
+        const c = check('POST /api/workflow-runs/:id/stop');
+        await expect(c(rq({ params: { id: 'wr' } }), 'member', user(bob))).rejects.toMatchObject({ status: 403 });
+        await expect(c(rq({ params: {} }), 'member', user(bob))).resolves.toBeUndefined();
+        await expect(c(rq({ params: { id: 'gone' } }), 'member', user(bob))).resolves.toBeUndefined();
+        await expect(check('POST /api/workflows/:id/runs')(rq({ body: { item_id: task } }), 'member', user(bob))).rejects.toMatchObject({ status: 403 });
+    });
+
+    it('status override applies the own-Task rule only with ?override', async () => {
+        const task = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+        await testDb.updateTable('items').set({ owner_user_id: alice }).where('id', '=', task).execute();
+        const c = check('PATCH /api/tasks/:id/status');
+        await expect(c(rq({ params: { id: task }, query: {} }), 'member', user(bob))).resolves.toBeUndefined();
+        await expect(c(rq({ params: { id: task } }), 'member', user(bob))).resolves.toBeUndefined();
+        await expect(c(rq({ params: { id: task }, query: { override: 'true' } }), 'member', user(bob))).rejects.toMatchObject({ status: 403 });
+        await expect(c(rq({ params: { id: task }, query: { override: '1' } }), 'member', user(alice))).resolves.toBeUndefined();
+    });
+});
+
+describe('comment authorship', () => {
+    async function comment(over: Record<string, unknown>): Promise<string> {
+        const item = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+        const r = await testDb.insertInto('comments').values({ item_id: item, body: 'b', author: 'owner', ...over } as never).returning('id').executeTakeFirstOrThrow();
+        return String(r.id);
+    }
+    const c = () => check('PATCH /api/comments/:id');
+
+    it('the author edits their own; another member cannot; an admin can; a missing comment is the handler’s 404', async () => {
+        const id = await comment({ author_user_id: alice });
+        await expect(c()(rq({ params: { id } }), 'member', user(alice))).resolves.toBeUndefined();
+        await expect(c()(rq({ params: { id } }), 'member', user(bob))).rejects.toMatchObject({ status: 403 });
+        await expect(c()(rq({ params: { id } }), 'admin', user(bob))).resolves.toBeUndefined();
+        await expect(c()(rq({ params: { id: '999999' } }), 'member', user(bob))).resolves.toBeUndefined();
+        // The author's run token is not the author.
+        await expect(c()(rq({ params: { id } }), 'member', run({}, alice))).rejects.toMatchObject({ status: 403 });
+    });
+
+    it('an agent edits its own comment through its run, not another agent’s', async () => {
+        await insertAgent();
+        await insertAgent({ id: 'agent-other', name: 'Other' });
+        const id = await comment({ author: 'agent', agent_id: 'agent-coder' });
+        await expect(c()(rq({ params: { id } }), 'member', run())).resolves.toBeUndefined();
+        await expect(c()(rq({ params: { id } }), 'member', run({ agent_id: 'agent-other' }))).rejects.toMatchObject({ status: 403 });
+        await expect(c()(rq({ params: { id } }), 'member', user(alice))).rejects.toMatchObject({ status: 403 });
+    });
+});
+
+describe('personal targets', () => {
+    it('a terminal session is its owner’s alone, never a run’s', async () => {
+        await testDb.insertInto('cli_sessions').values({ id: 'cs', project_id: 'p1', title: 't', status: 'paused', model: 'm', cli: 'claude', user_id: alice }).execute();
+        const c = custom('GET /api/cli/sessions/:id').custom;
+        await expect(c(rq({ params: { id: 'cs' } }), user(alice))).resolves.toBeUndefined();
+        await expect(c(rq({ params: { id: 'cs' } }), user(bob, true))).rejects.toMatchObject({ status: 404 });
+        await expect(c(rq({ params: { id: 'cs' } }), run({}, alice))).rejects.toMatchObject({ status: 404 });
+        await expect(c(rq({ params: { id: 'gone' } }), user(bob))).resolves.toBeUndefined();
+        await expect(c(rq({ params: {} }), user(bob))).resolves.toBeUndefined();
+    });
+
+    it('a runner is revoked by its user or an org admin; its folders are its user’s only', async () => {
+        await testDb.insertInto('runners').values({ id: 'rn', user_id: alice, name: 'laptop', token_hash: 'h' }).execute();
+        const revoke = custom('DELETE /api/runners/:id').custom;
+        const fs = custom('GET /api/runners/:id/fs').custom;
+        const p = rq({ params: { id: 'rn' } });
+        await expect(revoke(p, user(alice))).resolves.toBeUndefined();
+        await expect(revoke(p, user(bob, true))).resolves.toBeUndefined();
+        await expect(revoke(p, user(bob))).rejects.toMatchObject({ status: 404 });
+        await expect(revoke(p, run({}, alice))).rejects.toMatchObject({ status: 403 });
+        await expect(revoke(rq({ params: { id: 'nope' } }), user(alice))).rejects.toMatchObject({ status: 404 });
+        await expect(revoke(rq({ params: {} }), user(alice))).resolves.toBeUndefined();
+
+        await expect(fs(p, user(alice))).resolves.toBeUndefined();
+        await expect(fs(p, user(bob, true))).rejects.toMatchObject({ status: 404 });
+        await expect(fs(p, run({}, alice))).rejects.toMatchObject({ status: 404 });
+        await expect(fs(rq({ params: {} }), user(alice))).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('agent memory: org admins write it, and an agent its own from its run', async () => {
+        const c = custom('PUT /api/agents/:id/memory').custom;
+        const p = rq({ params: { id: 'agent-coder' } });
+        await expect(c(p, user(alice, true))).resolves.toBeUndefined();
+        await expect(c(p, run())).resolves.toBeUndefined();
+        await expect(c(p, run({ agent_id: 'agent-x' }, alice, true))).resolves.toBeUndefined();
+        await expect(c(p, run({ agent_id: 'agent-x' }))).rejects.toMatchObject({ status: 403 });
+        await expect(c(p, user(bob))).rejects.toMatchObject({ status: 403 });
+    });
+});
+
+describe('agent run writes', () => {
+    beforeEach(async () => {
+        await insertAgent();
+    });
+
+    it('a project-less run: its starter or an org admin', async () => {
+        await testDb.insertInto('agent_runs').values({ id: 'ar', agent_id: 'agent-coder', project_id: null, status: 'completed', triggered_by_user_id: alice } as never).execute();
+        const c = custom('DELETE /api/run/:id').custom;
+        const p = rq({ params: { id: 'ar' } });
+        await expect(c(p, user(alice))).resolves.toBeUndefined();
+        await expect(c(p, user(bob, true))).resolves.toBeUndefined();
+        await expect(c(p, user(bob))).rejects.toMatchObject({ status: 403 });
+        await expect(c(p, run())).rejects.toMatchObject({ status: 403 });
+        await expect(c(rq({ params: { id: 'gone' } }), user(bob))).resolves.toBeUndefined();
+        await expect(c(rq({ params: {} }), user(bob))).resolves.toBeUndefined();
+    });
+
+    it('a project run needs the project role; stop also applies the own-Task rule', async () => {
+        const task = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+        await testDb.updateTable('items').set({ owner_user_id: alice }).where('id', '=', task).execute();
+        await testDb.insertInto('project_members').values([
+            { project_id: 'p1', user_id: alice, role: 'member' },
+            { project_id: 'p1', user_id: bob, role: 'member' },
+        ]).execute();
+        await testDb.insertInto('agent_runs').values({ id: 'ar', agent_id: 'agent-coder', project_id: 'p1', item_id: task, status: 'in_progress' } as never).execute();
+        const asUser = (id: string) => rq({ params: { id: 'ar' }, principal: { kind: 'user', user: { id, org_role: 'member' } } } as never);
+        const stop = custom('POST /api/run/:id/stop').custom;
+        await expect(stop(asUser(alice), user(alice))).resolves.toBeUndefined();
+        await expect(stop(asUser(bob), user(bob))).rejects.toMatchObject({ status: 403 });
+        await expect(custom('DELETE /api/run/:id').custom(asUser(alice), user(alice))).rejects.toMatchObject({ status: 403 });
+    });
+
+    it('the run stop check tolerates a run with no item', async () => {
+        await testDb.insertInto('agent_runs').values({ id: 'ar2', agent_id: 'agent-coder', project_id: 'p1', status: 'in_progress' } as never).execute();
+        await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: bob, role: 'member' }).execute();
+        const req = rq({ params: { id: 'ar2' }, principal: { kind: 'user', user: { id: bob, org_role: 'member' } } } as never);
+        await expect(custom('POST /api/run/:id/stop').custom(req, user(bob))).resolves.toBeUndefined();
+    });
+});

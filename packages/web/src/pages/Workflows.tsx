@@ -8,6 +8,7 @@ import Alert from '@mui/material/Alert';
 import type { IWorkflow } from '@atlas/shared';
 import { useWorkflows } from '../hooks/useWorkflows.js';
 import { useProjects } from '../hooks/useProjects.js';
+import { useProjectRoles } from '../hooks/useTeam.js';
 import { EmptyState } from '../components/EmptyState.js';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { ATLAS_PALETTE, ELEVATION, TYPOGRAPHY } from '../theme/tokens.js';
@@ -185,6 +186,9 @@ export function Workflows() {
     const { data: projects = [] } = useProjects();
     const [newOpen, setNewOpen] = useState(false);
     const [importOpen, setImportOpen] = useState(false);
+    // Creating or importing a workflow needs admin on some project (spec §5.1).
+    const roleOf = useProjectRoles(projects.map((p) => p.id));
+    const canCreate = projects.some((p) => roleOf(p.id).canAdmin);
 
     const projectName = useMemo(() => {
         const byId = new Map(projects.map((p) => [p.id, p.name]));
@@ -210,58 +214,63 @@ export function Workflows() {
                     </>
                 }
                 actions={
-                    <>
-                        <Button
-                            variant="outlined"
-                            onClick={() => setImportOpen(true)}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 18 }}
-                                >
-                                    upload
-                                </Box>
-                            }
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                fontSize: 13.5,
-                                px: 3,
-                                py: 1.25,
-                            }}
-                        >
-                            Import
-                        </Button>
-                        <Button
-                            variant="contained"
-                            onClick={() => setNewOpen(true)}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 18 }}
-                                >
-                                    add
-                                </Box>
-                            }
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                fontSize: 13.5,
-                                px: 3,
-                                py: 1.25,
-                                bgcolor: ATLAS_PALETTE.green,
-                                boxShadow: 'none',
-                                display: { xs: 'none', md: 'inline-flex' },
-                                '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                            }}
-                        >
-                            New workflow
-                        </Button>
-                    </>
+                    canCreate && (
+                        <>
+                            <Button
+                                variant="outlined"
+                                onClick={() => setImportOpen(true)}
+                                startIcon={
+                                    <Box
+                                        component="span"
+                                        className="material-symbols-rounded"
+                                        aria-hidden="true"
+                                        sx={{ fontSize: 18 }}
+                                    >
+                                        upload
+                                    </Box>
+                                }
+                                sx={{
+                                    textTransform: 'none',
+                                    fontWeight: 600,
+                                    fontSize: 13.5,
+                                    px: 3,
+                                    py: 1.25,
+                                }}
+                            >
+                                Import
+                            </Button>
+                            <Button
+                                variant="contained"
+                                onClick={() => setNewOpen(true)}
+                                startIcon={
+                                    <Box
+                                        component="span"
+                                        className="material-symbols-rounded"
+                                        aria-hidden="true"
+                                        sx={{ fontSize: 18 }}
+                                    >
+                                        add
+                                    </Box>
+                                }
+                                sx={{
+                                    textTransform: 'none',
+                                    fontWeight: 600,
+                                    fontSize: 13.5,
+                                    px: 3,
+                                    py: 1.25,
+                                    bgcolor: ATLAS_PALETTE.green,
+                                    boxShadow: 'none',
+                                    display: { xs: 'none', md: 'inline-flex' },
+                                    '&:hover': {
+                                        bgcolor: ATLAS_PALETTE.greenDark,
+                                        boxShadow: 'none',
+                                    },
+                                }}
+                            >
+                                New workflow
+                            </Button>
+                        </>
+                    )
                 }
             />
 
@@ -301,9 +310,11 @@ export function Workflows() {
                     // `getByRole('button', { name: 'New workflow' })` ambiguous.
                     actions={
                         <>
-                            <Button variant="outlined" onClick={() => setNewOpen(true)}>
-                                Create new
-                            </Button>
+                            {canCreate && (
+                                <Button variant="outlined" onClick={() => setNewOpen(true)}>
+                                    Create new
+                                </Button>
+                            )}
                             <Button
                                 variant="contained"
                                 onClick={() => navigate('/agents/marketplace?tab=workflows')}
@@ -328,7 +339,7 @@ export function Workflows() {
 
             {newOpen && <NewWorkflowDialog open onClose={() => setNewOpen(false)} />}
             {importOpen && <ImportWorkflowDialog open onClose={() => setImportOpen(false)} />}
-            <PageFab onClick={() => setNewOpen(true)} label="New workflow" />
+            {canCreate && <PageFab onClick={() => setNewOpen(true)} label="New workflow" />}
         </Box>
     );
 }

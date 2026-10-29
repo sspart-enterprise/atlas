@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
@@ -48,11 +48,14 @@ interface Props {
     issueId?: string | undefined;
     externalLinks?: IItemExternalLink[] | undefined;
     status: IssueStatus;
-    onStatusPick: (status: IssueStatus, override: boolean) => void;
+    /** Omitted handlers make their row read-only (viewers, spec §9). */
+    onStatusPick?: ((status: IssueStatus, override: boolean) => void) | undefined;
 
     assigneeAgentId: string | null;
-    onAssign: (agentId: string | null) => void;
+    onAssign?: ((agentId: string | null) => void) | undefined;
     assignee: IAgent | null;
+    /** Rendered under Assignee — the Task owner row on Tasks. */
+    ownerSlot?: ReactNode | undefined;
 
     project: IProject | null;
     parents?: ParentLink[] | undefined;
@@ -164,6 +167,7 @@ export function DetailsRailCard({
     assigneeAgentId,
     onAssign,
     assignee,
+    ownerSlot,
     project,
     parents,
     reporter,
@@ -188,6 +192,8 @@ export function DetailsRailCard({
     // as the Task rail's ItemWorkflowPanel, so it costs no extra request there.
     const { data: itemRuns } = useItemWorkflowRuns(issueId ?? '');
     const runLocked = (itemRuns ?? []).some((r) => r.status === 'running');
+    const statusEditable = !runLocked && Boolean(onStatusPick);
+    const assigneeEditable = !runLocked && Boolean(onAssign);
     const [assigneeAnchor, setAssigneeAnchor] = useState<HTMLElement | null>(null);
     const [statusAnchor, setStatusAnchor] = useState<HTMLElement | null>(null);
     const [priorityAnchor, setPriorityAnchor] = useState<HTMLElement | null>(null);
@@ -200,6 +206,7 @@ export function DetailsRailCard({
     // pr_state is only as fresh as the API's last GitHub lookup, so re-check
     // before asking — a PR merged a minute ago shouldn't trigger the dialog.
     async function pickStatus(next: IssueStatus, override: boolean) {
+        if (!onStatusPick) return;
         if (next !== 'done' || !issueId || unmergedPrs(externalLinks ?? []).length === 0) {
             onStatusPick(next, override);
             return;
@@ -237,7 +244,7 @@ export function DetailsRailCard({
                 )}
             </InfoRow>
 
-            {project && repoIds !== undefined && onRepoIdsChange && (
+            {project && repoIds !== undefined && (
                 <TaskReposRow projectId={project.id} repoIds={repoIds} onChange={onRepoIdsChange} />
             )}
 
@@ -261,9 +268,11 @@ export function DetailsRailCard({
 
             <InfoRow
                 label="Status"
-                clickable={!runLocked}
+                clickable={statusEditable}
                 onClick={
-                    !runLocked ? (e) => setStatusAnchor(e.currentTarget as HTMLElement) : undefined
+                    statusEditable
+                        ? (e) => setStatusAnchor(e.currentTarget as HTMLElement)
+                        : undefined
                 }
             >
                 <StatusChip status={status} size="sm" />
@@ -273,22 +282,24 @@ export function DetailsRailCard({
                         sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}
                     />
                 ) : (
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
-                    >
-                        arrow_drop_down
-                    </Box>
+                    statusEditable && (
+                        <Box
+                            component="span"
+                            className="material-symbols-rounded"
+                            aria-hidden="true"
+                            sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
+                        >
+                            arrow_drop_down
+                        </Box>
+                    )
                 )}
             </InfoRow>
 
             <InfoRow
                 label="Assignee"
-                clickable={!runLocked}
+                clickable={assigneeEditable}
                 onClick={
-                    !runLocked
+                    assigneeEditable
                         ? (e) => setAssigneeAnchor(e.currentTarget as HTMLElement)
                         : undefined
                 }
@@ -308,16 +319,20 @@ export function DetailsRailCard({
                         sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}
                     />
                 ) : (
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
-                    >
-                        arrow_drop_down
-                    </Box>
+                    assigneeEditable && (
+                        <Box
+                            component="span"
+                            className="material-symbols-rounded"
+                            aria-hidden="true"
+                            sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
+                        >
+                            arrow_drop_down
+                        </Box>
+                    )
                 )}
             </InfoRow>
+
+            {ownerSlot}
 
             {issueType === 'task' && issueId && project && (
                 <ItemWorkflowPanel itemId={issueId} projectId={project.id} />
@@ -361,7 +376,7 @@ export function DetailsRailCard({
                 </InfoRow>
             )}
 
-            {labels !== undefined && onLabelsChange && (
+            {labels !== undefined && (
                 <LabelsRailRow
                     labels={labels}
                     onChange={onLabelsChange}
@@ -483,7 +498,7 @@ export function DetailsRailCard({
                     assigneeAgentId={assigneeAgentId}
                     suggestedRole={issueType === 'task' ? 'po' : undefined}
                     onAssign={(agentId) => {
-                        onAssign(agentId);
+                        onAssign?.(agentId);
                         setAssigneeAnchor(null);
                     }}
                 />
@@ -530,7 +545,7 @@ export function DetailsRailCard({
                 tone="warning"
                 onCancel={() => setDoneGuard(null)}
                 onConfirm={() => {
-                    if (doneGuard) onStatusPick('done', doneGuard.override);
+                    if (doneGuard) onStatusPick?.('done', doneGuard.override);
                     setDoneGuard(null);
                 }}
             />

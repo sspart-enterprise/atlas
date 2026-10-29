@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify';
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 
 import { sql } from 'kysely';
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import type { FleetPerformance, ProjectHealth } from '../services/agent-scorecard.js';
@@ -116,7 +116,7 @@ beforeEach(async () => {
         } as never)
         .execute();
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });

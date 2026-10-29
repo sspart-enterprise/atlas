@@ -18,6 +18,7 @@ import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { ScriptModal, type ScriptModalValues } from '../../components/ScriptModal.js';
+import { useProjectRole } from '../../hooks/useTeam.js';
 
 // Phase 1.5b — Per-project Scripts tab. Same shape as the Atlas-level
 // tab but scoped to a single project. The orchestrator merges
@@ -29,11 +30,13 @@ const ScriptCard = memo(function ScriptCard({
     onClick,
 }: {
     script: IProjectGuardrailScript;
-    onClick: () => void;
+    /** Omit for people who only read (non-admins): the card does not open. */
+    onClick?: (() => void) | undefined;
 }) {
     return (
         <ButtonBase
             onClick={onClick}
+            disabled={!onClick}
             sx={{
                 display: 'flex',
                 alignItems: 'flex-start',
@@ -103,11 +106,19 @@ const ScriptCard = memo(function ScriptCard({
 });
 
 export function ProjectGuardrailScriptsTab({ projectId }: { projectId: string }) {
-    const { data: scripts = [], isLoading, isError, error, refetch } = useProjectGuardrailScripts(projectId);
+    const {
+        data: scripts = [],
+        isLoading,
+        isError,
+        error,
+        refetch,
+    } = useProjectGuardrailScripts(projectId);
     const create = useCreateProjectGuardrailScript(projectId);
     const update = useUpdateProjectGuardrailScript(projectId);
     const del = useDeleteProjectGuardrailScript(projectId);
     const toast = useToast();
+    // Project scripts are project settings: admins edit, everyone reads (spec §5.1).
+    const { canAdmin } = useProjectRole(projectId);
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState<ScriptModalValues | null>(null);
     const { data: workspaceScripts = [] } = useGuardrailScripts({ enabled: modalOpen && !editing });
@@ -165,22 +176,28 @@ export function ProjectGuardrailScriptsTab({ projectId }: { projectId: string })
                     Project-scoped shell scripts. {scripts.length}{' '}
                     {scripts.length === 1 ? 'script' : 'scripts'} configured for this project.
                 </Typography>
-                <Button
-                    variant="contained"
-                    onClick={openAdd}
-                    startIcon={<AddRounded fontSize="small" />}
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        alignSelf: { xs: 'flex-end', sm: 'auto' },
-                        flexShrink: 0,
-                    }}
-                >
-                    Add script
-                </Button>
+                {canAdmin && (
+                    <Button
+                        variant="contained"
+                        onClick={openAdd}
+                        startIcon={<AddRounded fontSize="small" />}
+                        sx={{
+                            textTransform: 'none',
+                            fontWeight: 600,
+                            alignSelf: { xs: 'flex-end', sm: 'auto' },
+                            flexShrink: 0,
+                        }}
+                    >
+                        Add script
+                    </Button>
+                )}
             </Stack>
             {isError ? (
-                <RetryAlert error={error} label="Could not load scripts" onRetry={() => void refetch()} />
+                <RetryAlert
+                    error={error}
+                    label="Could not load scripts"
+                    onRetry={() => void refetch()}
+                />
             ) : isLoading ? (
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                     Loading…
@@ -202,13 +219,15 @@ export function ProjectGuardrailScriptsTab({ projectId }: { projectId: string })
                         Add a shell script scoped to this project. Org-wide scripts from Atlas
                         Guard-rails apply automatically.
                     </Typography>
-                    <Button
-                        variant="outlined"
-                        onClick={openAdd}
-                        startIcon={<AddRounded fontSize="small" />}
-                    >
-                        Add first script
-                    </Button>
+                    {canAdmin && (
+                        <Button
+                            variant="outlined"
+                            onClick={openAdd}
+                            startIcon={<AddRounded fontSize="small" />}
+                        >
+                            Add first script
+                        </Button>
+                    )}
                 </Box>
             ) : (
                 <Box
@@ -219,7 +238,11 @@ export function ProjectGuardrailScriptsTab({ projectId }: { projectId: string })
                     }}
                 >
                     {scripts.map((s) => (
-                        <ScriptCard key={s.id} script={s} onClick={() => openEdit(s)} />
+                        <ScriptCard
+                            key={s.id}
+                            script={s}
+                            onClick={canAdmin ? () => openEdit(s) : undefined}
+                        />
                     ))}
                 </Box>
             )}

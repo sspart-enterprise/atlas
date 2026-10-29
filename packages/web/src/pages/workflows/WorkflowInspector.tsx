@@ -25,7 +25,7 @@ interface Props {
 const TITLES = {
     start: 'Workflow settings',
     agent: 'Agent step',
-    owner: 'Owner',
+    owner: 'Task owner',
     subtasks: 'Sub-tasks step',
     script: 'Script step',
     end: 'End',

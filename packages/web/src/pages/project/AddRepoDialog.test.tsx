@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { makeProjectRepo } from '../../test-utils/factories.js';
+import { makeProject, makeProjectRepo } from '../../test-utils/factories.js';
+import * as apiModule from '../../api/api.js';
 import { Toast } from '../../components/Toast.js';
 import { AddRepoDialog } from './AddRepoDialog.js';
 
@@ -26,6 +27,10 @@ beforeEach(() => {
         http.get(`${BASE}/fs/stat`, () => HttpResponse.json({ exists: true, is_directory: true })),
         http.get(`${BASE}/projects/folder-origin`, () => HttpResponse.json({ origin: null }))
     );
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
 });
 
 function renderDialog(onClose = vi.fn()) {
@@ -216,5 +221,105 @@ describe('AddRepoDialog', () => {
             credential_id: 'cred-1',
         });
         expect(screen.getByText('Repo added — web')).toBeInTheDocument();
+    });
+
+    it('streams the clone output, and names the toast after the form when the event has no repo', async () => {
+        let cloneId = '';
+        server.use(
+            http.post(`${BASE}/projects/p1/repos`, async ({ request }) => {
+                cloneId = ((await request.json()) as { clone_id: string }).clone_id;
+                return HttpResponse.json({ clone_id: cloneId, destination: '/ws/web' }, { status: 202 });
+            })
+        );
+        const onClose = renderDialog();
+        fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
+        await waitFor(() => expect(cloneButton()).toBeEnabled());
+        fireEvent.click(cloneButton());
+        await screen.findByText('Cloning…');
+
+        pushSse({ type: 'clone_output', cloneId, output: 'Receiving objects: 100%' });
+        expect(await screen.findByText('Receiving objects: 100%')).toBeInTheDocument();
+
+        pushSse({ type: 'clone_completed', cloneId, status: 'ready', project: makeProject() });
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(screen.getByText('Repo added — web')).toBeInTheDocument();
+    });
+
+    it('a non-Error failure to start the clone shows a generic message', async () => {
+        vi.spyOn(apiModule.api.projects, 'cloneRepo').mockRejectedValueOnce('nope');
+        renderDialog();
+        fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
+        await waitFor(() => expect(cloneButton()).toBeEnabled());
+        fireEvent.click(cloneButton());
+        expect(await screen.findByText('Could not add the repo')).toBeInTheDocument();
+    });
+
+    it("connect mode: the folder's origin fills the URL; a blank folder or failed lookup leaves it", async () => {
+        const looked: string[] = [];
+        server.use(
+            http.get(`${BASE}/projects/folder-origin`, ({ request }) => {
+                const path = new URL(request.url).searchParams.get('path') ?? '';
+                looked.push(path);
+                if (path === '/ws/broken') return HttpResponse.json({ error: 'x' }, { status: 500 });
+                return HttpResponse.json({ origin: 'https://github.com/acme/from-folder.git' });
+            })
+        );
+        renderDialog();
+        fireEvent.click(screen.getByRole('button', { name: /use existing folder/i }));
+        const folder = screen.getByLabelText('Existing folder');
+
+        fireEvent.change(folder, { target: { value: '/ws/web' } });
+        await waitFor(() => expect(url()).toHaveValue('https://github.com/acme/from-folder.git'));
+        expect(name()).toHaveValue('from-folder');
+
+        fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
+        fireEvent.change(folder, { target: { value: '/ws/broken' } });
+        fireEvent.change(folder, { target: { value: '   ' } });
+        await waitFor(() => expect(looked).toEqual(['/ws/web', '/ws/broken']));
+        expect(url()).toHaveValue('https://github.com/acme/web.git');
+    });
+
+    async function submitConnect() {
+        fireEvent.click(screen.getByRole('button', { name: /use existing folder/i }));
+        fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
+        fireEvent.change(screen.getByLabelText('Existing folder'), { target: { value: '/ws/web' } });
+        const verify = screen.getByRole('button', { name: 'Verify & add' });
+        await waitFor(() => expect(verify).toBeEnabled());
+        fireEvent.click(verify);
+    }
+
+    it('connect mode: a failed check shows the details, and "Edit details" returns to the form', async () => {
+        server.use(
+            http.post(`${BASE}/projects/p1/repos`, () =>
+                HttpResponse.json(
+                    {
+                        ok: false,
+                        error_kind: 'not_git',
+                        checks: { folder_exists: true, has_git: false, origin_matches: false, ls_remote_ok: true },
+                    },
+                    { status: 400 }
+                )
+            )
+        );
+        renderDialog();
+        await submitConnect();
+        expect(await screen.findByText('Folder is not a git repository')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /edit details/i }));
+        expect(screen.getByLabelText('Existing folder')).toHaveValue('/ws/web');
+    });
+
+    it('connect mode: shows the API error, or a generic one when the body has none', async () => {
+        server.use(
+            http.post(`${BASE}/projects/p1/repos`, () =>
+                HttpResponse.json({ error: 'Folder is outside the workspace' }, { status: 403 }), { once: true }
+            ),
+            http.post(`${BASE}/projects/p1/repos`, () => HttpResponse.json({}, { status: 500 }))
+        );
+        renderDialog();
+        await submitConnect();
+        expect(await screen.findByText('Folder is outside the workspace')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Verify & add' }));
+        expect(await screen.findByText('Could not add the repo')).toBeInTheDocument();
     });
 });

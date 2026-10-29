@@ -7,14 +7,14 @@ import { ProjectRowMenu } from './ProjectRowMenu.js';
 describe('ProjectRowMenu', () => {
     it('shows the menu and fires Delete', async () => {
         const onDelete = vi.fn();
-        renderWithProviders(<ProjectRowMenu onDelete={onDelete} />);
+        renderWithProviders(<ProjectRowMenu projectId="p1" onDelete={onDelete} />);
         await userEvent.click(screen.getByRole('button', { name: /Project actions/i }));
         await userEvent.click(await screen.findByText(/Delete project/));
         expect(onDelete).toHaveBeenCalled();
     });
 
     it('offers only the project-wide actions — per-repo ones live on Project Detail', async () => {
-        renderWithProviders(<ProjectRowMenu onDelete={vi.fn()} />);
+        renderWithProviders(<ProjectRowMenu projectId="p1" onDelete={vi.fn()} />);
         await userEvent.click(screen.getByRole('button', { name: /Project actions/i }));
         const labels = (await screen.findAllByRole('menuitem')).map((i) => i.textContent ?? '');
         expect(labels.some((l) => l.includes('Delete project'))).toBe(true);
@@ -24,6 +24,5 @@ describe('ProjectRowMenu', () => {
         expect(labels.some((l) => l.includes('Copy repo URL'))).toBe(false);
         expect(labels.some((l) => l.includes('Open project'))).toBe(false);
         expect(labels.some((l) => l.includes('Re-clone from remote'))).toBe(false);
-        expect(labels.some((l) => l.includes('Auto-fetch schedule'))).toBe(false);
     });
 });

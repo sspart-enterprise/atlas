@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
@@ -7,6 +7,7 @@ import { Toast } from '../../components/Toast.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makePublishedWorkflow, makeWorkflow } from '../../test-utils/workflowFixtures.js';
 import { WorkflowHeader } from './WorkflowHeader.js';
+import { triggerLabel } from './labels.js';
 
 function mount(dirty: boolean, extra: Partial<Parameters<typeof WorkflowHeader>[0]> = {}) {
     renderWithProviders(
@@ -138,5 +139,96 @@ describe('WorkflowHeader Upgrade', () => {
         await userEvent.click(screen.getByRole('button', { name: /upgrade available/i }));
         expect(await screen.findByText('Could not upgrade workflow')).toBeInTheDocument();
         expect(await screen.findByText(/Catalog entry is gone/)).toBeInTheDocument();
+    });
+});
+
+describe('WorkflowHeader states', () => {
+    const BASE = 'http://localhost:3000/api';
+
+    it('names an untitled, inactive workflow and flags unsaved changes while saving', () => {
+        mount(true, { workflow: makeWorkflow({ name: '', status: 'inactive' }), saving: true });
+        expect(screen.getByRole('heading', { name: 'Untitled workflow' })).toBeInTheDocument();
+        expect(screen.getByText('Inactive')).toBeInTheDocument();
+        expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /saving…/i })).toBeDisabled();
+    });
+
+    it('explains why Run now is off', () => {
+        mount(false, { runDisabledReason: 'Fix the graph first' });
+        expect(screen.getByRole('button', { name: /run now/i })).toBeDisabled();
+    });
+
+    it('reads a sub-task workflow flat even with a draft to edit', () => {
+        const workflow = makeWorkflow({ input_kind: 'sub_task', trigger: 'manual' });
+        mount(false, { workflow, onScheduleChange: vi.fn() });
+        expect(screen.getByText(new RegExp(triggerLabel(workflow)))).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: triggerLabel(workflow) })
+        ).not.toBeInTheDocument();
+    });
+
+    it('closes the schedule dialog', async () => {
+        mount(false, { onScheduleChange: vi.fn() });
+        await userEvent.click(screen.getByRole('button', { name: /on item ready/i }));
+        const dialog = await screen.findByRole('dialog', { name: /schedule/i });
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    });
+
+    it('surfaces the reason when publishing fails, and shows Publishing… meanwhile', async () => {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        server.use(
+            http.post(`${BASE}/workflows/wf-1/publish`, async () => {
+                await gate;
+                return HttpResponse.json({ error: 'Name taken' }, { status: 409 });
+            })
+        );
+        mount(false);
+        await userEvent.click(screen.getByRole('button', { name: /publish/i }));
+        expect(await screen.findByRole('button', { name: /publishing…/i })).toBeDisabled();
+        release();
+        expect(await screen.findByText('Could not publish workflow')).toBeInTheDocument();
+        expect(await screen.findByText(/Name taken/)).toBeInTheDocument();
+    });
+
+    it('shows Upgrading… while the upgrade runs', async () => {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        server.use(
+            http.post(`${BASE}/workflows/wf-1/upgrade`, async () => {
+                await gate;
+                return HttpResponse.json(makeWorkflow());
+            })
+        );
+        mount(false, { workflow: makeWorkflow({ upgrade_available: true }) });
+        await userEvent.click(screen.getByRole('button', { name: /upgrade available/i }));
+        expect(await screen.findByRole('button', { name: /upgrading…/i })).toBeDisabled();
+        release();
+        expect(await screen.findByText('Upgraded from the marketplace')).toBeInTheDocument();
+    });
+
+    it('shows a reader neither edit, run, publish nor delete', () => {
+        mount(false, {
+            workflow: makeWorkflow({ upgrade_available: true }),
+            canEdit: false,
+            canRun: false,
+        });
+        expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /run now/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /upgrade available/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /publish/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Delete workflow' })).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /export/i })).toBeInTheDocument();
+    });
+
+    it('hides Publish from an editor who may not publish', () => {
+        mount(false, { canPublish: false });
+        expect(screen.getByRole('button', { name: /save/i })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /publish/i })).not.toBeInTheDocument();
     });
 });

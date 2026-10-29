@@ -6,7 +6,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
-import { makeAgent } from '../test-utils/factories.js';
+import { makeAgent, makeUser } from '../test-utils/factories.js';
 import { AgentRunDetail } from './AgentRunDetail.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -29,6 +29,7 @@ function makeRun(
         output_tokens: number | null;
         cache_read_tokens: number | null;
         cache_creation_tokens: number | null;
+        project_id: string | null;
     }> = {}
 ) {
     return {
@@ -325,6 +326,32 @@ describe('AgentRunDetail page', () => {
         expect(confirmBtn).toBeDefined();
         fireEvent.click(confirmBtn!);
         await waitFor(() => expect(stopped).toBe(true), { timeout: 10_000 });
+    }, 60_000);
+
+    it('offers a project viewer no Stop on a live run (spec §9: hidden, not greyed)', async () => {
+        const me = makeUser({ id: 'u-viewer', org_role: 'member' });
+        let rolesServed = false;
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/projects/p1/members`, () => {
+                rolesServed = true;
+                return HttpResponse.json([
+                    { project_id: 'p1', user_id: me.id, role: 'viewer', display_name: me.display_name, email: me.email, accent_color: me.accent_color, status: 'active' },
+                ]);
+            }),
+            ...defaultHandlers,
+            http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent())),
+            http.get(`${BASE}/run/${RUN_ID}`, () =>
+                HttpResponse.json(makeRun({ status: 'in_progress', output_text: null, completed_at: null, project_id: 'p1' }))
+            )
+        );
+        renderPage();
+        await screen.findByRole('tab', { name: 'Timeline' }, { timeout: 10_000 });
+        await waitFor(() => expect(rolesServed).toBe(true), { timeout: 10_000 });
+        await waitFor(() => expect(screen.queryByRole('button', { name: /Stop run/i })).toBeNull());
+        await new Promise((r) => setTimeout(r, 50));
+        expect(screen.queryByRole('button', { name: /Stop run/i })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Stop$/ })).toBeNull();
     }, 60_000);
 
     it('renders the AI usage panel when total_cost_usd is non-null', async () => {
@@ -2300,4 +2327,122 @@ describe('AgentRunDetail page', () => {
         resolveStop();
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 10000 });
     }, 30000);
+});
+
+describe('AgentRunDetail — failure reasons, run end and the phone footer', () => {
+    const push = (e: object) =>
+        act(() => (window as Window & { __pushSse?: (ev: object) => void }).__pushSse?.(e));
+
+    /** Render as a phone: `useIsMobile` matches every max-width query. */
+    function asPhone(): () => void {
+        const orig = window.matchMedia;
+        window.matchMedia = (query: string) =>
+            ({
+                matches: /max-width/.test(query),
+                media: query,
+                onchange: null,
+                addListener: () => {},
+                removeListener: () => {},
+                addEventListener: () => {},
+                removeEventListener: () => {},
+                dispatchEvent: () => false,
+            }) as unknown as MediaQueryList;
+        return () => {
+            window.matchMedia = orig;
+        };
+    }
+
+    it('shows why a run failed before the CLI started', async () => {
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent())),
+            http.get(`${BASE}/run/${RUN_ID}`, () =>
+                HttpResponse.json({
+                    ...makeRun({ status: 'error', output_text: null }),
+                    outcome_summary: 'worktree is locked by another run',
+                })
+            )
+        );
+        renderPage();
+        expect(await screen.findByText('Run failed before the CLI started')).toBeInTheDocument();
+        expect(screen.getAllByText('worktree is locked by another run').length).toBeGreaterThan(0);
+    });
+
+    it('says the stream has ended once the run finishes, before the row catches up', async () => {
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent())),
+            http.get(`${BASE}/run/${RUN_ID}`, () =>
+                HttpResponse.json(
+                    makeRun({ status: 'in_progress', output_text: null, completed_at: null })
+                )
+            )
+        );
+        renderPage();
+        expect(await screen.findByText('live · agent_output')).toBeInTheDocument();
+        push({ type: 'run_completed', runId: RUN_ID });
+        expect(await screen.findByText('final · no new lines')).toBeInTheDocument();
+        expect(screen.getAllByText('No output recorded.').length).toBeGreaterThan(0);
+    });
+
+    it('keeps streaming when the catch-up read fails', async () => {
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent())),
+            http.get(`${BASE}/run/${RUN_ID}`, ({ request }) =>
+                new URL(request.url).searchParams.has('since')
+                    ? HttpResponse.json({ error: 'gone' }, { status: 500 })
+                    : HttpResponse.json(
+                          makeRun({ status: 'in_progress', output_text: 'early', completed_at: null })
+                      )
+            )
+        );
+        renderPage();
+        expect(await screen.findByText('live · agent_output')).toBeInTheDocument();
+        push({ type: 'agent_output', runId: RUN_ID, output: 'still-streaming' });
+        expect((await screen.findAllByText('still-streaming')).length).toBeGreaterThan(0);
+        expect(screen.getByText('live · agent_output')).toBeInTheDocument();
+    });
+
+    it('links a workflow step to its workflow run from the phone footer', async () => {
+        const restore = asPhone();
+        try {
+            server.use(
+                ...defaultHandlers,
+                http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent())),
+                http.get(`${BASE}/run/${RUN_ID}`, () =>
+                    HttpResponse.json({ ...makeRun(), workflow_run_id: 'wr-1', node_id: 'coder' })
+                ),
+                http.get(`${BASE}/workflow-runs/wr-1`, () =>
+                    HttpResponse.json({ id: 'wr-1', workflow_id: 'wf-dev', steps: [] })
+                )
+            );
+            renderPage();
+            const link = await screen.findByRole('link', { name: 'Open workflow run' });
+            expect(link).toHaveAttribute('href', '/workflows/wf-dev/runs/wr-1');
+        } finally {
+            restore();
+        }
+    });
+
+    it('re-runs a project run from the phone footer and opens the new run', async () => {
+        const restore = asPhone();
+        const NEW_ID = 'cccccccc-2222-3333-4444-555555555555';
+        try {
+            server.use(
+                ...defaultHandlers,
+                http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent())),
+                http.get(`${BASE}/run/${RUN_ID}`, () => HttpResponse.json(makeRun(PROJECT_RUN))),
+                http.post(`${BASE}/run`, () => HttpResponse.json({ runId: NEW_ID })),
+                http.get(`${BASE}/run/${NEW_ID}`, () =>
+                    HttpResponse.json(makeRun({ ...PROJECT_RUN, id: NEW_ID }))
+                )
+            );
+            renderPage();
+            fireEvent.click(await screen.findByRole('button', { name: 'Re-run' }));
+            expect((await screen.findAllByText('cccccccc')).length).toBeGreaterThan(0);
+        } finally {
+            restore();
+        }
+    });
 });

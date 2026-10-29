@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
@@ -724,5 +724,135 @@ describe('CredentialModal — Bot info folder in edit mode', () => {
 
     it('a picked folder is sent to replace the key', { timeout: 30_000 }, async () => {
         expect(await saveEdit('/bots/new')).toMatchObject({ bot_info_path: '/bots/new' });
+    });
+});
+
+describe('CredentialModal — reveal, guards and failures', () => {
+    const editPat = () =>
+        renderWithProviders(
+            <CredentialModal open mode={{ kind: 'edit', credential: existingCred }} onClose={vi.fn()} />
+        );
+
+    it('reveals the stored PAT on demand and hides it again', async () => {
+        server.use(
+            http.get(`${BASE}/credentials/cred-1/token`, () =>
+                HttpResponse.json({ id: 'cred-1', value: 'ghp_stored_secret' })
+            )
+        );
+        editPat();
+        await userEvent.click(await screen.findByRole('button', { name: 'Reveal token' }));
+        const field = await screen.findByDisplayValue('ghp_stored_secret');
+        expect(field).toHaveAttribute('type', 'text');
+        await userEvent.click(screen.getByRole('button', { name: 'Hide token' }));
+        await waitFor(() => expect(screen.getByLabelText(/^Token/)).toHaveValue(''));
+        expect(screen.getByLabelText(/^Token/)).toHaveAttribute('type', 'password');
+    });
+
+    it('shows a typed replacement token without fetching the stored one', async () => {
+        // No /token handler: a fetch here would fail the test (onUnhandledRequest: error).
+        editPat();
+        const field = await screen.findByLabelText(/^Token/);
+        await userEvent.type(field, 'ghp_new');
+        await userEvent.click(screen.getByRole('button', { name: 'Reveal token' }));
+        expect(field).toHaveAttribute('type', 'text');
+        expect(field).toHaveValue('ghp_new');
+    });
+
+    it('says what is missing before creating a GitHub App credential', async () => {
+        renderWithProviders(<CredentialModal open mode={{ kind: 'add' }} onClose={vi.fn()} />);
+        await userEvent.click(screen.getByRole('radio', { name: /GitHub App/i }));
+        await userEvent.click(screen.getByRole('button', { name: /Continue/i }));
+        await userEvent.type(await screen.findByLabelText(/^Label/), 'bot');
+        const save = screen.getByRole('button', { name: /Verify & save|Save credential/i });
+        await userEvent.click(save);
+        expect(await screen.findByText(/Paste the path to the bot info folder/)).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText(/Bot info folder/i), { target: { value: '/bots/a' } });
+        await userEvent.click(save);
+        expect(await screen.findByText(/Enter the GitHub account the App is installed on/)).toBeInTheDocument();
+    });
+
+    it('reports a network failure on create in plain words', { timeout: 30_000 }, async () => {
+        server.use(http.post(`${BASE}/credentials`, () => HttpResponse.error()));
+        renderWithProviders(<CredentialModal open mode={{ kind: 'add' }} onClose={vi.fn()} />);
+        await userEvent.click(screen.getByRole('button', { name: /Continue/i }));
+        fireEvent.change(await screen.findByLabelText(/^Label/), { target: { value: 'my-bot' } });
+        fireEvent.change(screen.getByLabelText(/^Token/), { target: { value: 'ghp_1234567890abcdef' } });
+        await userEvent.click(screen.getByRole('button', { name: /Verify & save|Save credential/i }));
+        expect(await screen.findByText(/Failed to fetch/i)).toBeInTheDocument();
+    });
+
+    it('reports a network failure on save in edit mode', { timeout: 30_000 }, async () => {
+        server.use(http.patch(`${BASE}/credentials/cred-1`, () => HttpResponse.error()));
+        editPat();
+        await userEvent.click(await screen.findByRole('button', { name: /Save changes/i }));
+        expect(await screen.findByText(/Failed to fetch/i)).toBeInTheDocument();
+    });
+
+    it('ignores Escape while an edit is saving', { timeout: 30_000 }, async () => {
+        let release: () => void = () => {};
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        server.use(
+            http.patch(`${BASE}/credentials/cred-1`, async () => {
+                await gate;
+                return HttpResponse.json(existingCred);
+            })
+        );
+        const onClose = vi.fn();
+        renderWithProviders(
+            <CredentialModal open mode={{ kind: 'edit', credential: existingCred }} onClose={onClose} />
+        );
+        await userEvent.click(await screen.findByRole('button', { name: /Save changes/i }));
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled());
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+        expect(onClose).not.toHaveBeenCalled();
+        release();
+        expect(await screen.findByText('Credential saved')).toBeInTheDocument();
+    });
+
+    it('shows when a saved App token expires', { timeout: 30_000 }, async () => {
+        const expires = '2026-07-01T12:00:00.000Z';
+        const appCred: ICredential = { ...existingCred, kind: 'github_app', app_installation_owner: 'acme' };
+        server.use(
+            http.patch(`${BASE}/credentials/cred-1`, () =>
+                HttpResponse.json({ ...appCred, app_id: 7, expires_at: expires })
+            )
+        );
+        renderWithProviders(
+            <CredentialModal open mode={{ kind: 'edit', credential: appCred }} onClose={vi.fn()} />
+        );
+        await userEvent.click(await screen.findByRole('button', { name: /Save changes/i }));
+        expect(await screen.findByText(new Date(expires).toLocaleString())).toBeInTheDocument();
+    });
+
+    it('shows a dash for a saved PAT with no fingerprint', { timeout: 30_000 }, async () => {
+        server.use(
+            http.patch(`${BASE}/credentials/cred-1`, () =>
+                HttpResponse.json({ ...existingCred, token_fingerprint: null })
+            )
+        );
+        editPat();
+        await userEvent.click(await screen.findByRole('button', { name: /Save changes/i }));
+        expect(await screen.findByText('Credential saved')).toBeInTheDocument();
+        expect(screen.getByText('—')).toBeInTheDocument();
+    });
+
+    it('sends the App co-author email and GitHub login typed in edit mode', { timeout: 30_000 }, async () => {
+        let body: Record<string, unknown> | null = null;
+        const appCred: ICredential = { ...existingCred, kind: 'github_app', app_installation_owner: 'acme' };
+        server.use(
+            http.patch(`${BASE}/credentials/cred-1`, async ({ request }) => {
+                body = (await request.json()) as Record<string, unknown>;
+                return HttpResponse.json(appCred);
+            })
+        );
+        renderWithProviders(
+            <CredentialModal open mode={{ kind: 'edit', credential: appCred }} onClose={vi.fn()} />
+        );
+        fireEvent.change(await screen.findByLabelText('Your email'), { target: { value: 'me@x.dev' } });
+        fireEvent.change(screen.getByLabelText('Your GitHub login'), { target: { value: 'me' } });
+        await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
+        await waitFor(() => expect(body).toMatchObject({ human_email: 'me@x.dev', human_gh_login: 'me' }));
     });
 });

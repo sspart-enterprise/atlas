@@ -2,11 +2,12 @@ import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { generateKeyPairSync } from 'node:crypto';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { credentialsService } from './credentials.js';
 import type * as GithubAppTokens from './github-app-tokens.js';
 import * as GithubAppTokensMock from './github-app-tokens.js';
-import { truncateAll, closeTestDb } from '../../tests/_pg-db.js';
+import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
+import { encrypt } from './crypto.js';
 
 // A real (throwaway) key: the folder reader parses the PEM, so placeholder
 // bytes are rejected the way a corrupt key file would be.
@@ -591,5 +592,156 @@ describe('readBotInfoFolder — app_slug injection guard (G-025)', () => {
                 human_gh_login: null,
             } as never),
         ).rejects.toThrow(/"slug" must be a GitHub App slug/);
+    });
+});
+
+
+describe('credentialsService — bot folder, mint and update edges', () => {
+    const refresh = vi.mocked(GithubAppTokensMock.refreshCredential);
+
+    function folder(cfg: unknown, pem: string | null = TEST_PEM): string {
+        const dir = mkdtempSync(join(tmpdir(), 'atlas-bot-edge-'));
+        writeFileSync(join(dir, 'app-config.json'), typeof cfg === 'string' ? cfg : JSON.stringify(cfg));
+        if (pem !== null) writeFileSync(join(dir, 'k.pem'), pem);
+        return dir;
+    }
+    const appInput = (bot_info_path: string) => ({
+        label: 'app',
+        host: 'github' as const,
+        kind: 'github_app' as const,
+        bot_info_path,
+        app_installation_owner: 'acme',
+        scope: '',
+    });
+    const patInput = {
+        label: 'PAT',
+        host: 'github' as const,
+        kind: 'pat' as const,
+        username: 'x-access-token',
+        token: 'ghp_edgeedgeedgeedge9999',
+        scope: '',
+        expires_at: null,
+    };
+
+    it('resolves a relative bot_info_path', async () => {
+        const dir = folder({ id: 7, slug: 'rel-bot' });
+        const cred = await credentialsService.create(appInput(relative(process.cwd(), dir)));
+        expect(cred.app_id).toBe(7);
+    });
+
+    it('refuses an oversized app-config.json', async () => {
+        const dir = folder(JSON.stringify({ id: 7, pad: 'x'.repeat(33 * 1024) }));
+        await expect(credentialsService.create(appInput(dir))).rejects.toThrow(/unexpectedly large/);
+    });
+
+    it('reports app-config.json that is not JSON', async () => {
+        await expect(credentialsService.create(appInput(folder('{nope')))).rejects.toThrow(/could not read app-config.json in .*JSON/);
+    });
+
+    it.each([[{}], [{ id: '7' }], [{ id: 1.5 }], [{ id: 0 }]])('rejects app id %j', async (cfg) => {
+        await expect(credentialsService.create(appInput(folder(cfg)))).rejects.toThrow(/positive integer "id"/);
+    });
+
+    it('rejects a .pem file that is not a PEM', async () => {
+        await expect(credentialsService.create(appInput(folder({ id: 7 }, 'hello')))).rejects.toThrow(/does not look like a PEM/);
+    });
+
+    it('rolls back the insert when the first mint fails permanently, keeps it when transient', async () => {
+        refresh.mockRejectedValueOnce(new GithubAppTokensMock.GhApiError('POST', '/app/installations', 404));
+        await expect(credentialsService.create(appInput(folder({ id: 7 })))).rejects.toThrow(
+            /GitHub App token mint failed \(\[github-app-tokens\] POST \/app\/installations -> 404\).*'acme'/,
+        );
+        expect(await credentialsService.list()).toEqual([]);
+
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        refresh.mockRejectedValueOnce('socket hang up');
+        const kept = await credentialsService.create(appInput(folder({ id: 7 })));
+        expect(kept.kind).toBe('github_app');
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('socket hang up'));
+        warn.mockRestore();
+    });
+
+    it('collapses blank identity fields to null', async () => {
+        const c = await credentialsService.create({ ...patInput, human_name: '   ', human_email: ' a@b.c ' });
+        expect(c.human_name).toBeNull();
+        expect(c.human_email).toBe('a@b.c');
+    });
+
+    describe('getToken on a github_app row', () => {
+        async function app(token: string | null, expires_at: string | null) {
+            const c = await credentialsService.create(appInput(folder({ id: 7 })));
+            await testDb
+                .updateTable('credentials')
+                .set({ token_encrypted: token === null ? null : encrypt(token), expires_at } as never)
+                .where('id', '=', c.id)
+                .execute();
+            refresh.mockClear();
+            return c.id;
+        }
+        const mintTo = (token: string | null) =>
+            refresh.mockImplementationOnce(async (id: string) => {
+                await testDb
+                    .updateTable('credentials')
+                    .set({ token_encrypted: token === null ? null : encrypt(token) } as never)
+                    .where('id', '=', id)
+                    .execute();
+            });
+
+        it('serves a fresh stored token without minting', async () => {
+            const id = await app('ghs_fresh', new Date(Date.now() + 3_600_000).toISOString());
+            expect(await credentialsService.getToken(id)).toBe('ghs_fresh');
+            expect(refresh).not.toHaveBeenCalled();
+        });
+
+        it('mints when there is no token yet', async () => {
+            const id = await app(null, null);
+            mintTo('ghs_new');
+            expect(await credentialsService.getToken(id)).toBe('ghs_new');
+            expect(refresh).toHaveBeenCalledWith(id);
+        });
+
+        it('mints when the stored token is close to expiry', async () => {
+            const id = await app('ghs_old', new Date(Date.now() + 60_000).toISOString());
+            mintTo('ghs_new');
+            expect(await credentialsService.getToken(id)).toBe('ghs_new');
+        });
+
+        it('throws when the mint left no token behind', async () => {
+            const id = await app(null, null);
+            mintTo(null);
+            await expect(credentialsService.getToken(id)).rejects.toThrow(/token_encrypted is still empty/);
+        });
+    });
+
+    it('rejects app_installation_owner on a PAT', async () => {
+        const pat = await credentialsService.create(patInput);
+        await expect(credentialsService.update(pat.id, { app_installation_owner: 'x' })).rejects.toThrow(
+            /Fields not valid for PAT credentials: app_installation_owner/,
+        );
+    });
+
+    it('rejects a client-set expires_at on a github_app row, but allows re-sending the stored one', async () => {
+        const c = await credentialsService.create(appInput(folder({ id: 7 })));
+        await expect(credentialsService.update(c.id, { expires_at: '2099-01-01T00:00:00.000Z' })).rejects.toThrow(
+            /github_app credentials: expires_at/,
+        );
+        const same = await credentialsService.update(c.id, { expires_at: null });
+        expect(same.expires_at).toBeNull();
+    });
+
+    it('sets human_gh_login on a github_app row (blank clears it)', async () => {
+        const c = await credentialsService.create(appInput(folder({ id: 7 })));
+        expect((await credentialsService.update(c.id, { human_gh_login: 'octo' })).human_gh_login).toBe('octo');
+        expect((await credentialsService.update(c.id, { human_gh_login: ' ' })).human_gh_login).toBeNull();
+    });
+
+    it('keeps a rotated key when the mint throws a non-Error', async () => {
+        const c = await credentialsService.create(appInput(folder({ id: 7 })));
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        refresh.mockRejectedValueOnce('ECONNRESET');
+        const u = await credentialsService.update(c.id, { bot_info_path: folder({ id: 8 }) });
+        expect(u.app_id).toBe(8);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('ECONNRESET'));
+        warn.mockRestore();
     });
 });

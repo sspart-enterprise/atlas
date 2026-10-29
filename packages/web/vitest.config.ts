@@ -58,16 +58,12 @@ export default defineConfig({
                 // 'src/pages/projects/RecloneProjectModal.tsx',
                 // 2026-06-25 (W1 chunk 1) — covered by DeleteProjectModal.test.tsx
                 // 'src/pages/projects/DeleteProjectModal.tsx',
-                // 2026-06-25 (W1 chunk 22) — covered by AutoFetchScheduleModal.test.tsx
-                // 'src/pages/projects/AutoFetchScheduleModal.tsx',
                 // 2026-06-25 (W1 chunk 22) — covered by ProjectEnvSecretsModal.test.tsx
                 // 'src/pages/project/ProjectEnvSecretsModal.tsx',
                 // 2026-06-25 (W1 chunk 22) — covered by CredentialModal.test.tsx
                 // 'src/pages/credentials/CredentialModal.tsx',
                 // 2026-06-25 (W1 chunk 22) — covered by GuardrailModal.test.tsx
                 // 'src/pages/guardrails/GuardrailModal.tsx',
-                // 2026-06-25 (W1 chunk 3) — covered by ResetWorkspaceModal.test.tsx
-                // 'src/pages/settings/ResetWorkspaceModal.tsx',
                 // 2026-06-25 (W1 chunk 4) — covered by ModelEditModal.test.tsx
                 // 'src/pages/settings/ModelEditModal.tsx',
                 // 2026-06-25 (W1 chunk 3) — NotificationLogTab +
@@ -245,11 +241,22 @@ export default defineConfig({
             // canvas internals that jsdom's no-op ResizeObserver never lets
             // render. Excluding those files to flatter the number would be the
             // same mistake as lowering a floor to meet it.
+            // 2026-10-28 (post Enterprise P0-P5). The enterprise landings had
+            // dropped the package below its own gate (stmts 95.98 / branches
+            // 91.90 / funcs 94.71 / lines 97.06). Behavioural tests for the
+            // enterprise pages (Setup, Login, Admin Users/License, Runners,
+            // Connect runner, Members tab, RunnerPicker, the runner folder
+            // picker in the terminal dialogs, auth/licence/runner hooks), an
+            // App.routes test that walks every lazy route, and gap-fills
+            // across dashboard, analytics, workflows, projects, diff, terminal
+            // and settings. Measured on a clean run of 377 files / 5047 tests:
+            //   stmts 98.56 / branches 96.81 / funcs 98.03 / lines 99.04
+            // Every threshold sits 0.5 below measured.
             thresholds: {
-                lines: 96.8,
-                statements: 95.7,
-                branches: 92,
-                functions: 95,
+                lines: 98.5,
+                statements: 98,
+                branches: 96.3,
+                functions: 97.5,
             },
         },
     },

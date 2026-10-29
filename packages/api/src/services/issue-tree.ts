@@ -1,3 +1,4 @@
+import { scopeProjects } from './authz.js';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { rowToSubTask, rowToTask } from './items.js';
@@ -11,6 +12,8 @@ import type {
 
 interface BuildOpts {
     projectId?: string | undefined;
+    /** From `visibleProjectIds`; null = every project. */
+    visible?: readonly string[] | null;
 }
 
 function projectFromRow(r: Record<string, unknown>): IProject {
@@ -22,7 +25,6 @@ function projectFromRow(r: Record<string, unknown>): IProject {
         status: r['status'] as string,
         guardrails_md: r['guardrails_md'] as string,
         default_workflow_id: r['default_workflow_id'] as string | null,
-        team_managed: Boolean(r['team_managed']),
         jira_status_map: (r['jira_status_map'] as IProject['jira_status_map']) ?? null,
         created_at: r['created_at'] as string,
         updated_at: r['updated_at'] as string,
@@ -31,11 +33,12 @@ function projectFromRow(r: Record<string, unknown>): IProject {
 }
 
 export async function buildIssueTree(opts: BuildOpts = {}): Promise<IIssueTreeResponse> {
-    const { projectId } = opts;
+    const { projectId, visible = null } = opts;
 
     // 1. Pull every item for the scope in one query.
     let itemsQ = db.selectFrom('items_live').selectAll();
     if (projectId) itemsQ = itemsQ.where('project_id', '=', projectId);
+    itemsQ = scopeProjects(itemsQ, 'project_id', visible);
     // Archive filter: hide items closed (status=done) more than 7 days ago.
     // The archive is never listed here; `/api/search` reaches it.
     itemsQ = itemsQ.where(
@@ -53,6 +56,7 @@ export async function buildIssueTree(opts: BuildOpts = {}): Promise<IIssueTreeRe
     // 2. Projects — just the one when scoped, else the (small) table in full.
     let projectsQ = db.selectFrom('projects').selectAll();
     if (projectId) projectsQ = projectsQ.where('id', '=', projectId);
+    projectsQ = scopeProjects(projectsQ, 'id', visible);
     const projectRows = await projectsQ.execute();
     const projects = projectRows.map((r) => projectFromRow(r as never));
     const projectById = new Map(projects.map((p) => [p.id, p]));

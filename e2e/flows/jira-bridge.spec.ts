@@ -134,11 +134,8 @@ test.describe('Jira bridge', () => {
             chainGraph({ type: 'agent', agent_id: 'agent-po-writer' })
         );
 
-        await goto(page, '/settings?tab=jira');
-        await expect(page.getByRole('tab', { name: 'Jira' })).toHaveAttribute(
-            'aria-selected',
-            'true'
-        );
+        await goto(page, '/admin/jira');
+        await expect(page.getByRole('heading', { name: 'Jira', exact: true })).toBeVisible();
 
         // Connection: a wrong token first, then the right one.
         await page.getByPlaceholder('https://your-site.atlassian.net').fill(siteUrl);
@@ -224,7 +221,7 @@ test.describe('Jira bridge', () => {
 
         // The next sync reports Done to Jira and closes the issue.
         calls = [];
-        await goto(page, '/settings?tab=jira');
+        await goto(page, '/admin/jira');
         await page.getByRole('button', { name: 'Sync now' }).click();
         await expect(page.getByText(/Jira sync:/)).toBeVisible();
         const final = calls.filter((c) => c.method === 'POST' && c.path.endsWith('/comment'));
@@ -249,7 +246,7 @@ test.describe('Jira bridge', () => {
         await request.put(`${API}/api/integrations/jira`, {
             data: { site_url: siteUrl, email: 'owner@e2e.test', api_token: 'e2e-token', enabled: false },
         });
-        await goto(page, '/settings?tab=jira');
+        await goto(page, '/admin/jira');
         await page.getByRole('button', { name: 'Test connection' }).click();
         await expect(page.getByText('Connected to Jira as Fake Owner')).toBeVisible();
 
@@ -285,7 +282,7 @@ test.describe('Jira bridge', () => {
         await request.put(`${API}/api/integrations/jira`, {
             data: { site_url: siteUrl, email: 'owner@e2e.test', api_token: 'e2e-token', enabled: false, poll_interval_minutes: 60, extra_fields: [] },
         });
-        await goto(page, '/settings?tab=jira');
+        await goto(page, '/admin/jira');
         type Cfg = { poll_interval_minutes: number; extra_fields: string[]; enabled: boolean };
         const cfg = () => apiGet<Cfg>(request, '/api/integrations/jira');
 
@@ -319,7 +316,7 @@ test.describe('Jira bridge', () => {
     });
 
     test('rejects a non-URL site and keeps the saved one', async ({ page }) => {
-        await goto(page, '/settings?tab=jira', {
+        await goto(page, '/admin/jira', {
             allow: [/400 \(Bad Request\)/, /integrations\/jira/],
         });
         const site = page.getByPlaceholder('https://your-site.atlassian.net');
@@ -329,7 +326,7 @@ test.describe('Jira bridge', () => {
     });
 
     test('Jira tab fits a phone screen @mobile', async ({ page }) => {
-        await goto(page, '/settings?tab=jira');
+        await goto(page, '/admin/jira');
         await expect(page.getByText('Jira connection')).toBeVisible();
         const overflow = await page.evaluate(
             () => document.documentElement.scrollWidth - window.innerWidth

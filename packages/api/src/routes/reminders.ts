@@ -8,7 +8,7 @@ import {
     ReminderChannelSchema,
 } from '@atlas/shared';
 import { remindersService } from '../services/reminders.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
+import { actingUserId } from '../services/principal.js';
 
 // Theme 07 — REST surface for reminders. The Reminders page and the MCP
 // tools (through the api-client wrapper) call these endpoints.
@@ -28,6 +28,16 @@ const ListQuerySchema = z.object({
 });
 
 export async function remindersRoutes(app: FastifyInstance): Promise<void> {
+    // Reminders are personal (spec §6.2): another user's reminder is a 404 on
+    // every /:id route. Scoped to this plugin's routes only.
+    app.addHook('preHandler', async (req, reply) => {
+        const raw = (req.params as { id?: string }).id;
+        if (raw === undefined || !Number.isFinite(Number(raw))) return;
+        if (!(await remindersService.isOwnedBy(Number(raw), await actingUserId(req)))) {
+            return reply.status(404).send({ error: 'reminder not found', kind: 'not_found' });
+        }
+    });
+
     // `status` takes a comma list (`active,paused`); `limit` / `offset` page it.
     // With no filter the list returns every row sorted by next_fire_at.
     app.get('/api/reminders', async (req) => {
@@ -38,6 +48,7 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
             since: q.since,
             limit: q.limit,
             offset: q.offset,
+            userId: await actingUserId(req),
         });
     });
 
@@ -47,7 +58,7 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
         return remindersService.fires(id, limit);
     });
 
-    app.post('/api/reminders/:id/snooze', { preHandler: requireMcpToken }, async (req) => {
+    app.post('/api/reminders/:id/snooze', async (req) => {
         const id = IdSchema.parse((req.params as { id: string }).id);
         const { minutes } = SnoozeReminderSchema.parse(req.body);
         return remindersService.snooze(id, minutes);
@@ -61,9 +72,10 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
         return row;
     });
 
-    app.post('/api/reminders', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/reminders', async (req, reply) => {
         const body = SetReminderSchema.parse(req.body);
         const created = await remindersService.create({
+            user_id: await actingUserId(req),
             label: body.label,
             body: body.body,
             schedule: body.schedule,
@@ -73,7 +85,7 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
         return reply.status(201).send(created);
     });
 
-    app.patch('/api/reminders/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/reminders/:id', async (req, reply) => {
         const id = Number((req.params as { id: string }).id);
         if (!Number.isFinite(id)) return reply.status(400).send({ error: 'invalid id' });
         const patch = UpdateReminderSchema.parse(req.body);
@@ -82,7 +94,7 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
         return row;
     });
 
-    app.delete('/api/reminders/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/reminders/:id', async (req, reply) => {
         const parsed = CancelReminderSchema.parse({
             id: Number((req.params as { id: string }).id),
         });

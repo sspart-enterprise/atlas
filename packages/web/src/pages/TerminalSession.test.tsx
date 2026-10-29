@@ -1,5 +1,6 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { screen } from '@testing-library/react';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { fireEvent, screen } from '@testing-library/react';
+import { Toast } from '../components/Toast.js';
 import { Route, Routes } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
 import { TerminalSession } from './TerminalSession.js';
@@ -190,5 +191,54 @@ describe('TerminalSession — paused session', () => {
         renderSession('sess-1');
         await screen.findByRole('heading', { name: 'Live Session' });
         expect(screen.getByTestId('session-status-chip')).toHaveTextContent('paused');
+    });
+});
+
+describe('TerminalSession — header copy + branch fallback', () => {
+    function renderWithToast(session: Record<string, unknown>) {
+        server.use(http.get(`${BASE}/cli/sessions/sess-1`, () => HttpResponse.json(makeSession(session))));
+        return renderWithProviders(
+            <>
+                <Routes>
+                    <Route path="/terminal/:id" element={<TerminalSession />} />
+                </Routes>
+                <Toast />
+            </>,
+            { initialEntries: ['/terminal/sess-1'] }
+        );
+    }
+
+    afterEach(() => {
+        Reflect.deleteProperty(navigator, 'clipboard');
+    });
+
+    it('copies the CLI session id and confirms it', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+        renderWithToast({});
+        fireEvent.click(await screen.findByRole('button', { name: 'Copy' }));
+        expect(writeText).toHaveBeenCalledWith('claude-abc-123');
+        expect(await screen.findByText('Session id copied')).toBeInTheDocument();
+    });
+
+    it('says so when the browser blocks the clipboard', async () => {
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: {
+                writeText: () => {
+                    throw new Error('blocked');
+                },
+            },
+        });
+        renderWithToast({});
+        fireEvent.click(await screen.findByRole('button', { name: 'Copy' }));
+        expect(await screen.findByText('Clipboard write blocked by browser')).toBeInTheDocument();
+    });
+
+    it('shows a dash for a session with no branch', async () => {
+        renderWithToast({ worktree_branch: null, claude_session_id: null });
+        await screen.findByRole('heading', { name: 'Live Session' });
+        // Branch and Session id both fall back to the dash.
+        expect(screen.getAllByText('—')).toHaveLength(2);
     });
 });

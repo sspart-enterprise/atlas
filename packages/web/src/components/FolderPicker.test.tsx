@@ -1,14 +1,10 @@
 /**
  * FolderPicker — unit tests
  *
- * The component calls several /api/fs/* endpoints at runtime:
- *  - GET /api/fs/stat?path=<path>   — checks whether a typed path exists
- *  - GET /api/fs/home               — resolves the home folder when Browse is clicked
- *  - GET /api/fs/list?path=<path>   — lists subfolders for the popover
- *  - GET /api/fs/join?...           — navigates into a subfolder
- *
- * All of these are stubbed via MSW so the component mounts cleanly even in
- * a jsdom environment with no real filesystem.
+ * The picker browses whatever `fs` source it is given (a runner's folders
+ * through `api.runners.fs(id)`, spec §7.4 `local.rpc`); the tests hand it a
+ * source backed by MSW stubs of these four calls. Without a source it is a
+ * plain path field: the server has no folder routes since Enterprise P5.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
@@ -17,9 +13,23 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
-import { FolderPicker } from './FolderPicker.js';
+import { api } from '../api/api.js';
+import { FolderPicker as BareFolderPicker } from './FolderPicker.js';
+
+type PickerProps = Parameters<typeof BareFolderPicker>[0];
+// Every case below browses a runner's folders.
+const FolderPicker = (props: PickerProps) => (
+    <BareFolderPicker fs={api.runners.fs('r1')} {...props} />
+);
 
 const BASE = 'http://localhost:3000/api';
+const FS = `${BASE}/runners/r1/fs`;
+type Resolver = Parameters<typeof http.get>[1];
+/** A stub for one `?op=` of the runner's fs route; other ops fall through. */
+const fsOp = (op: string, resolver: Resolver) =>
+    http.get(FS, (info) =>
+        new URL(info.request.url).searchParams.get('op') === op ? resolver(info) : undefined
+    );
 
 const listingHome = {
     path: '/home/user',
@@ -36,11 +46,33 @@ const statMissing = { path: '/tmp/gone', exists: false, is_directory: false };
 beforeEach(() => {
     server.use(
         ...defaultHandlers,
-        http.get(`${BASE}/fs/home`, () => HttpResponse.json({ path: '/home/user' })),
-        http.get(`${BASE}/fs/stat`, () => HttpResponse.json(statExists)),
-        http.get(`${BASE}/fs/list`, () => HttpResponse.json(listingHome)),
-        http.get(`${BASE}/fs/join`, () => HttpResponse.json({ path: '/home/user/projects' }))
+        http.get(FS, ({ request }) => {
+            const op = new URL(request.url).searchParams.get('op');
+            if (op === 'home') return HttpResponse.json({ path: '/home/user' });
+            if (op === 'stat') return HttpResponse.json(statExists);
+            if (op === 'join') return HttpResponse.json({ path: '/home/user/projects' });
+            return HttpResponse.json(listingHome);
+        })
     );
+});
+
+describe('FolderPicker without a folder source', () => {
+    it('is a plain path field: no Browse button and no folder lookups', async () => {
+        const seen: string[] = [];
+        server.events.on('request:start', ({ request }) => {
+            seen.push(new URL(request.url).pathname);
+        });
+        const onChange = vi.fn();
+        renderWithProviders(
+            <BareFolderPicker value="/srv/repo" onChange={onChange} ariaLabel="Folder" />
+        );
+        expect(screen.queryByRole('button', { name: /Browse/i })).toBeNull();
+        fireEvent.change(screen.getByLabelText('Folder'), { target: { value: '/srv/other' } });
+        expect(onChange).toHaveBeenCalledWith('/srv/other');
+        await new Promise((r) => setTimeout(r, 400));
+        expect(seen.filter((p) => p.includes('/fs'))).toEqual([]);
+        server.events.removeAllListeners();
+    });
 });
 
 describe('FolderPicker', () => {
@@ -69,7 +101,7 @@ describe('FolderPicker', () => {
     });
 
     it('shows ErrorOutline icon after stat resolves to missing', async () => {
-        server.use(http.get(`${BASE}/fs/stat`, () => HttpResponse.json(statMissing)));
+        server.use(fsOp('stat', () => HttpResponse.json(statMissing)));
         renderWithProviders(<FolderPicker value="/tmp/gone" onChange={vi.fn()} />);
         await waitFor(
             () => expect(document.querySelector('[data-testid="ErrorOutlineIcon"]')).not.toBeNull(),
@@ -105,7 +137,7 @@ describe('FolderPicker', () => {
 
     it('clicking a subfolder entry navigates into it', async () => {
         server.use(
-            http.get(`${BASE}/fs/list`, ({ request }) => {
+            fsOp('list', ({ request }) => {
                 const url = new URL(request.url);
                 const path = url.searchParams.get('path') ?? '';
                 if (path === '/home/user/projects') {
@@ -198,8 +230,8 @@ describe('FolderPicker', () => {
     it('"Use this folder" button is disabled when listing.path is empty (drives mode, useThisFolder early-return)', async () => {
         // listing.path === '' (drives root) → "Use this folder" button disabled → early return branch
         server.use(
-            http.get(`${BASE}/fs/home`, () => HttpResponse.json({ path: '' })),
-            http.get(`${BASE}/fs/list`, () =>
+            fsOp('home', () => HttpResponse.json({ path: '' })),
+            fsOp('list', () =>
                 HttpResponse.json({
                     path: '',
                     parent: null,
@@ -223,7 +255,7 @@ describe('FolderPicker', () => {
 
     it('shows not_a_directory ErrorOutline when stat returns is_directory=false and exists=true', async () => {
         server.use(
-            http.get(`${BASE}/fs/stat`, () =>
+            fsOp('stat', () =>
                 HttpResponse.json({ path: '/tmp/file.txt', exists: true, is_directory: false })
             )
         );
@@ -236,7 +268,7 @@ describe('FolderPicker', () => {
 
     it('opens popover with typed value path when value is non-empty', async () => {
         server.use(
-            http.get(`${BASE}/fs/list`, ({ request }) => {
+            fsOp('list', ({ request }) => {
                 const url = new URL(request.url);
                 const path = url.searchParams.get('path') ?? '';
                 if (path === '/home/user/projects') {
@@ -256,7 +288,7 @@ describe('FolderPicker', () => {
 
     it('goUp navigates to parent folder', async () => {
         server.use(
-            http.get(`${BASE}/fs/list`, ({ request }) => {
+            fsOp('list', ({ request }) => {
                 const url = new URL(request.url);
                 const path = url.searchParams.get('path') ?? '';
                 if (path === '/home') {
@@ -287,7 +319,7 @@ describe('FolderPicker', () => {
 
     it('goHome navigates to home folder', async () => {
         server.use(
-            http.get(`${BASE}/fs/list`, ({ request }) => {
+            fsOp('list', ({ request }) => {
                 const url = new URL(request.url);
                 const path = url.searchParams.get('path') ?? '';
                 if (path === '/home/user') {
@@ -324,8 +356,8 @@ describe('FolderPicker', () => {
 
     it('descendInto in drives mode uses the name as an absolute path', async () => {
         server.use(
-            http.get(`${BASE}/fs/home`, () => HttpResponse.json({ path: '' })),
-            http.get(`${BASE}/fs/list`, ({ request }) => {
+            fsOp('home', () => HttpResponse.json({ path: '' })),
+            fsOp('list', ({ request }) => {
                 const url = new URL(request.url);
                 const path = url.searchParams.get('path') ?? '';
                 if (path === 'drives' || path === '') {
@@ -354,7 +386,7 @@ describe('FolderPicker', () => {
 
     it('goUp from Windows drive root (parent=null, path matches drive pattern) shows Drives', async () => {
         server.use(
-            http.get(`${BASE}/fs/list`, ({ request }) => {
+            fsOp('list', ({ request }) => {
                 const url = new URL(request.url);
                 const path = url.searchParams.get('path') ?? '';
                 if (path === 'C:\\' || path === 'C:') {
@@ -380,7 +412,7 @@ describe('FolderPicker', () => {
         renderWithProviders(<FolderPicker value="C:\\" onChange={vi.fn()} />);
         // Open popover with C:\ listing
         server.use(
-            http.get(`${BASE}/fs/list`, ({ request }) => {
+            fsOp('list', ({ request }) => {
                 const url = new URL(request.url);
                 const path = url.searchParams.get('path') ?? '';
                 if (path === 'drives') {
@@ -416,7 +448,7 @@ describe('FolderPicker', () => {
 
     it('goUp when parent=null and path does not match drive pattern does nothing', async () => {
         server.use(
-            http.get(`${BASE}/fs/list`, () =>
+            fsOp('list', () =>
                 HttpResponse.json({
                     path: 'some-weird-path',
                     parent: null,
@@ -437,7 +469,7 @@ describe('FolderPicker', () => {
     });
 
     it('shows listError when list API fails', async () => {
-        server.use(http.get(`${BASE}/fs/list`, () => HttpResponse.error()));
+        server.use(fsOp('list', () => HttpResponse.error()));
         renderWithProviders(<FolderPicker value="" onChange={vi.fn()} />);
         await userEvent.click(screen.getByRole('button', { name: /Browse/i }));
         await waitFor(
@@ -451,7 +483,7 @@ describe('FolderPicker', () => {
     });
 
     it('descendInto shows error when join API fails', async () => {
-        server.use(http.get(`${BASE}/fs/join`, () => HttpResponse.error()));
+        server.use(fsOp('join', () => HttpResponse.error()));
         renderWithProviders(<FolderPicker value="" onChange={vi.fn()} />);
         await userEvent.click(screen.getByRole('button', { name: /Browse/i }));
         await waitFor(() => screen.getByText('projects'));
@@ -468,7 +500,7 @@ describe('FolderPicker', () => {
 
     it('shows "No subfolders here" for an empty folder listing', async () => {
         server.use(
-            http.get(`${BASE}/fs/list`, () =>
+            fsOp('list', () =>
                 HttpResponse.json({
                     path: '/empty/dir',
                     parent: '/empty',
@@ -483,8 +515,8 @@ describe('FolderPicker', () => {
 
     it('shows storage icon for drive entries (listing.path is empty)', async () => {
         server.use(
-            http.get(`${BASE}/fs/home`, () => HttpResponse.json({ path: '' })),
-            http.get(`${BASE}/fs/list`, () =>
+            fsOp('home', () => HttpResponse.json({ path: '' })),
+            fsOp('list', () =>
                 HttpResponse.json({
                     path: '',
                     parent: null,
@@ -499,7 +531,7 @@ describe('FolderPicker', () => {
     });
 
     it('stat returns missing when API throws → shows ErrorOutline', async () => {
-        server.use(http.get(`${BASE}/fs/stat`, () => HttpResponse.error()));
+        server.use(fsOp('stat', () => HttpResponse.error()));
         renderWithProviders(<FolderPicker value="/some/path" onChange={vi.fn()} />);
         await waitFor(
             () => expect(document.querySelector('[data-testid="ErrorOutlineIcon"]')).not.toBeNull(),
@@ -510,15 +542,15 @@ describe('FolderPicker', () => {
     it('goHome catch (line 160): shows "Could not resolve home" when api.fs.home throws on home click', async () => {
         // Open the popover normally, then override home to fail, then click Home.
         server.use(
-            http.get(`${BASE}/fs/home`, () => HttpResponse.json({ path: '/home/user' })),
-            http.get(`${BASE}/fs/list`, () => HttpResponse.json(listingHome))
+            fsOp('home', () => HttpResponse.json({ path: '/home/user' })),
+            fsOp('list', () => HttpResponse.json(listingHome))
         );
         renderWithProviders(<FolderPicker value="" onChange={vi.fn()} />);
         await userEvent.click(screen.getByRole('button', { name: /Browse/i }));
         await waitFor(() => screen.getByText('projects'));
 
         // Now override home to throw
-        server.use(http.get(`${BASE}/fs/home`, () => HttpResponse.error()));
+        server.use(fsOp('home', () => HttpResponse.error()));
 
         const homeButton = document.querySelector('[data-testid="HomeIcon"]')?.closest('button');
         if (homeButton) {
@@ -540,10 +572,8 @@ describe('FolderPicker', () => {
     it('handleOpen: value="" + home throws → falls back to loadListing("") (lines 107-108)', async () => {
         // When value is empty AND api.fs.home() throws, the empty-value catch fires at 107-108.
         server.use(
-            http.get(`${BASE}/fs/home`, () => HttpResponse.error()),
-            http.get(`${BASE}/fs/list`, () =>
-                HttpResponse.json({ path: '', parent: null, entries: [] })
-            )
+            fsOp('home', () => HttpResponse.error()),
+            fsOp('list', () => HttpResponse.json({ path: '', parent: null, entries: [] }))
         );
         renderWithProviders(<FolderPicker value="" onChange={vi.fn()} />);
         await userEvent.click(screen.getByRole('button', { name: /Browse/i }));
@@ -581,8 +611,8 @@ describe('FolderPicker', () => {
     it('handleOpen: value non-empty + list throws + home throws → falls back to loadListing("") (lines 114-120)', async () => {
         // When the initial list call throws AND home() throws, we fall through to loadListing('').
         server.use(
-            http.get(`${BASE}/fs/home`, () => HttpResponse.error()),
-            http.get(`${BASE}/fs/list`, ({ request }) => {
+            fsOp('home', () => HttpResponse.error()),
+            fsOp('list', ({ request }) => {
                 const url = new URL(request.url);
                 const path = url.searchParams.get('path') ?? '';
                 if (path === '/fail/path') return HttpResponse.error();

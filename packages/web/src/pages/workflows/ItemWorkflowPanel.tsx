@@ -1,3 +1,5 @@
+import { useProjectRole } from '../../hooks/useTeam.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -39,6 +41,7 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
         select: (full) => ({
             workflowId: full.task.workflow_id,
             status: full.task.status,
+            ownerUserId: full.task.owner_user_id ?? null,
             // Same rule as the engine: open = not yet in review or done.
             openSubtasks: full.sub_tasks.filter(
                 (s) => s.status !== 'in_review' && s.status !== 'done'
@@ -52,6 +55,12 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
     const { data: runs = [] } = useItemWorkflowRuns(itemId);
     const setWorkflow = useSetItemWorkflow();
     const start = useStartWorkflowRun();
+    // Spec §5.1: viewers only read; a member queues any Task but starts runs
+    // only on Tasks they own; project admins do both on any Task.
+    const { canWrite, canAdmin } = useProjectRole(projectId);
+    const me = useCurrentUser();
+    const owner = task?.ownerUserId ?? null;
+    const mayRun = canAdmin || (canWrite && (owner === null || !me || owner === me.id));
 
     const options = workflows.filter((w) => w.input_kind === 'item');
     const latest = runs[0];
@@ -59,7 +68,7 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
     const assigned = workflows.find((w) => w.id === workflowId);
     // The engine refuses to start a run on a Done item, so neither is offered.
     const isDone = task?.status === 'done';
-    const canStart = !live && !isDone;
+    const canStart = !live && !isDone && mayRun;
     // After a finished run, new or reopened sub-tasks go through the Sub-tasks
     // steps on the same branch and into the same PR — no re-planning.
     const canContinue =
@@ -86,7 +95,11 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
     return (
         <>
             <InfoRow label="Workflow">
-                {options.length === 0 && !workflowId ? (
+                {!canWrite ? (
+                    <Typography component="span" sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate }}>
+                        {assigned?.name ?? (workflowId ? 'Current workflow' : 'None')}
+                    </Typography>
+                ) : options.length === 0 && !workflowId ? (
                     <Link component={RouterLink} to="/workflows" sx={{ fontSize: 12.5 }}>
                         Create a workflow
                     </Link>

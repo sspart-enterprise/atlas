@@ -6,7 +6,6 @@ import {
     UpdateJiraConfigSchema,
     UpdateJiraSourceSchema,
 } from '@atlas/shared';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 import { db } from '../db/kysely-client.js';
 import { JiraSyncDisabledError, jiraSync } from '../services/jira-sync.js';
 import { projectsService } from '../services/projects.js';
@@ -22,7 +21,7 @@ export async function jiraRoutes(app: FastifyInstance) {
         return reply.send(await jiraSync.getConfig());
     });
 
-    app.put('/api/integrations/jira', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.put('/api/integrations/jira', async (req, reply) => {
         const body = UpdateJiraConfigSchema.parse(req.body);
         return reply.send(await jiraSync.saveConfig(body));
     });
@@ -46,7 +45,7 @@ export async function jiraRoutes(app: FastifyInstance) {
             .send(createReadStream(row.path));
     });
 
-    app.delete('/api/integrations/jira', { preHandler: requireMcpToken }, async (_req, reply) => {
+    app.delete('/api/integrations/jira', async (_req, reply) => {
         return reply.send(await jiraSync.disconnect());
     });
 
@@ -54,7 +53,6 @@ export async function jiraRoutes(app: FastifyInstance) {
     // `credentials_missing` when none is set, which is the honest answer.
     app.post(
         '/api/integrations/jira/reveal-token',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const value = await jiraSync.revealToken();
             req.log.info({ tag: 'secret_reveal', scope: 'jira_api_token' }, 'secret revealed');
@@ -62,14 +60,13 @@ export async function jiraRoutes(app: FastifyInstance) {
         }
     );
 
-    app.post('/api/integrations/jira/test', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/integrations/jira/test', async (req, reply) => {
         const body = TestJiraConnectionSchema.parse(req.body ?? {});
         return reply.send(await jiraSync.testConnection(body));
     });
 
     app.post(
         '/api/integrations/jira/sync',
-        { preHandler: requireMcpToken },
         async (_req, reply) => {
             try {
                 return reply.send(await jiraSync.syncNow());
@@ -95,7 +92,6 @@ export async function jiraRoutes(app: FastifyInstance) {
     // "Sync now" on a project's Jira tab: only that project's sources and Tasks.
     app.post(
         '/api/projects/:projectId/jira-sync',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { projectId } = req.params as { projectId: string };
             const project = await projectOr404(projectId, reply);
@@ -119,7 +115,6 @@ export async function jiraRoutes(app: FastifyInstance) {
 
     app.post(
         '/api/projects/:projectId/jira-sources',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { projectId } = req.params as { projectId: string };
             if (!(await projectOr404(projectId, reply))) return;
@@ -130,7 +125,6 @@ export async function jiraRoutes(app: FastifyInstance) {
 
     app.patch(
         '/api/projects/:projectId/jira-sources/:id',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { projectId, id } = req.params as { projectId: string; id: string };
             if (!(await projectOr404(projectId, reply))) return;
@@ -143,7 +137,6 @@ export async function jiraRoutes(app: FastifyInstance) {
 
     app.delete(
         '/api/projects/:projectId/jira-sources/:id',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { projectId, id } = req.params as { projectId: string; id: string };
             if (!(await projectOr404(projectId, reply))) return;

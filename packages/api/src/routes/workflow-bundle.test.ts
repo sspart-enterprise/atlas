@@ -5,8 +5,8 @@ import type { IPublishedWorkflow, IPublishedWorkflowDetail, IWorkflow, IWorkflow
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 
-import { buildApp } from '../server.js';
-import { unpackWorkflowBundle } from '../services/workflow-bundle.js';
+import { buildTestApp } from '../../tests/_auth.js';
+import { unpackWorkflowBundle, upgradeFromPublished } from '../services/workflow-bundle.js';
 import { workflowsService } from '../services/workflows.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
@@ -105,7 +105,7 @@ beforeEach(async () => {
     await insertAgent({ id: 'agent-code-reviewer', name: 'Code Reviewer', status: 'inactive' });
     await testDb.insertInto('agent_checklists').values({ agent_id: 'agent-coder', label: 'Tests pass', sort_order: 0, required: true }).execute();
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });
@@ -267,6 +267,27 @@ describe('POST /api/workflows/import', () => {
         expect((res.json() as IWorkflowImportResult).workflow.project_id).toBe('p2');
     });
 
+    // Only fields sent before the file part are visible to the route, so a
+    // project_id field after the file falls back to the query string.
+    it('takes the project from the query when the multipart upload carries no field before the file', async () => {
+        const { main } = await seedDelivery();
+        const zip = await exportZip(`/api/workflows/${main.id}/export`);
+        const boundary = '----WorkflowBundleQuery';
+        const body = Buffer.concat([
+            Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="delivery.zip"\r\nContent-Type: application/zip\r\n\r\n`),
+            zip,
+            Buffer.from(`\r\n--${boundary}--`),
+        ]);
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/workflows/import?project_id=p2',
+            headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+            payload: body,
+        });
+        expect(res.statusCode).toBe(201);
+        expect((res.json() as IWorkflowImportResult).workflow.project_id).toBe('p2');
+    });
+
     describe('rejects bad input', () => {
         it('a body that is not a zip', async () => {
             const res = await importZip(Buffer.from('not a zip'));
@@ -322,6 +343,27 @@ describe('POST /api/workflows/import', () => {
             expect(newer.statusCode).toBe(400);
             expect(newer.json().error).toBe('Workflow bundle: made by a newer Atlas (format 2); update Atlas to import it');
             expect((await importZip(await setFormat('two'))).json().error).toBe('Workflow bundle: workflow.json has an invalid format_version');
+        });
+
+        it('a multipart upload with no file part', async () => {
+            const boundary = '----NoFile';
+            const res = await app.inject({
+                method: 'POST',
+                url: '/api/workflows/import?project_id=p2',
+                headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+                payload: `--${boundary}\r\nContent-Disposition: form-data; name="project_id"\r\n\r\np2\r\n--${boundary}--`,
+            });
+            expect(res.statusCode).toBe(400);
+            expect(res.json().error).toBe('No file uploaded');
+        });
+
+        it('a body that is neither a zip nor multipart, or no body at all', async () => {
+            const json = await app.inject({ method: 'POST', url: '/api/workflows/import?project_id=p2', payload: { not: 'a zip' } });
+            expect(json.statusCode).toBe(400);
+            expect(json.json().error).toBe('Expected an application/zip body or multipart/form-data with a file part');
+            const empty = await app.inject({ method: 'POST', url: '/api/workflows/import?project_id=p2' });
+            expect(empty.statusCode).toBe(400);
+            expect(empty.json().error).toBe('Expected an application/zip body or multipart/form-data with a file part');
         });
 
         it('no project, or an unknown one', async () => {
@@ -684,5 +726,80 @@ describe('published workflows (Marketplace)', () => {
         }
         const use = await app.inject({ method: 'POST', url: '/api/marketplace/workflows/nope/use', payload: { project_id: 'p1' } });
         expect(use.statusCode).toBe(404);
+    });
+});
+
+describe('bundle edges', () => {
+    const emptyGraph = {
+        nodes: [
+            { id: 'start', type: 'start', position: pos },
+            { id: 'end', type: 'end', position: pos },
+        ],
+        edges: [{ id: 'e1', source: 'start', target: 'end', kind: 'pass' }],
+    };
+
+    it('names a sub-workflow file "workflow" when its name has no letters or digits', async () => {
+        const sub = await post({ name: '!!!', project_id: 'p1', input_kind: 'sub_task', graph: buildGraph });
+        const main = await post({ name: 'Main', project_id: 'p1', graph: taskGraph(sub.id) });
+        const z = await JSZip.loadAsync(await exportZip(`/api/workflows/${main.id}/export`));
+        expect(z.file('workflows/workflow.json')).not.toBeNull();
+        const wf = JSON.parse(await z.file('workflow.json')!.async('string'));
+        expect(wf.graph.nodes.find((n: { id: string }) => n.id === 'build').sub_workflow_id).toBe('workflow');
+    });
+
+    it('404s the export of a workflow whose sub-workflow is gone', async () => {
+        const main = await post({ name: 'Main', project_id: 'p1', graph: emptyGraph });
+        await testDb.updateTable('workflows').set({ graph: JSON.stringify(taskGraph('ghost-sub')) }).where('id', '=', main.id).execute();
+        const res = await app.inject({ method: 'GET', url: `/api/workflows/${main.id}/export` });
+        expect(res.statusCode).toBe(404);
+        expect(res.json().error).toBe('Sub-workflow ghost-sub does not exist');
+    });
+
+    it('imports a workflow that needs no agents', async () => {
+        const main = await post({ name: 'Bare', project_id: 'p1', graph: emptyGraph });
+        const res = await importZip(await exportZip(`/api/workflows/${main.id}/export`));
+        expect(res.statusCode).toBe(201);
+        const result = res.json() as IWorkflowImportResult;
+        expect(result.workflow).toMatchObject({ name: 'Bare', project_id: 'p2' });
+        expect(result.installed_agents).toEqual([]);
+    });
+
+    it('400s, creating nothing, when a bundled agent names a model this install does not have', async () => {
+        const { main } = await seedDelivery();
+        const zip = await exportZip(`/api/workflows/${main.id}/export`);
+        await resetToEmptyInstall();
+        await testDb.deleteFrom('cli_models').execute();
+
+        const res = await importZip(zip);
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toMatch(/model/i);
+        expect(await testDb.selectFrom('workflows').select('id').execute()).toEqual([]);
+        expect(await testDb.selectFrom('agents').select('id').execute()).toEqual([]);
+    });
+
+    it('a published entry whose bundle leaves the delivery fields out reads them as the create defaults', async () => {
+        const main = await post({ name: 'Bare', project_id: 'p1', graph: emptyGraph });
+        const published = (await app.inject({ method: 'POST', url: `/api/workflows/${main.id}/publish` })).json() as IPublishedWorkflow;
+        const row = await testDb.selectFrom('published_workflows').select('bundle').where('id', '=', published.id).executeTakeFirstOrThrow();
+        const stripped = await editZip(row.bundle as Buffer, async (z) => {
+            const { trigger: _t, push_code: _p, raises_pr: _r, push_to_default: _d, ...rest } = JSON.parse(await z.file('workflow.json')!.async('string'));
+            z.file('workflow.json', JSON.stringify(rest));
+        });
+        await testDb.updateTable('published_workflows').set({ bundle: stripped }).where('id', '=', published.id).execute();
+
+        const res = await app.inject({ method: 'GET', url: `/api/marketplace/workflows/${published.id}` });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ trigger: 'manual', push_code: true, raises_pr: true, push_to_default: false });
+    });
+
+    it('upgradeFromPublished refuses an unknown workflow, one with no source, and one with no project', async () => {
+        await expect(upgradeFromPublished('no-such')).rejects.toMatchObject({ status: 404 });
+        const local = await post({ name: 'Local', project_id: 'p1', graph: emptyGraph });
+        await expect(upgradeFromPublished(local.id)).rejects.toMatchObject({ status: 400, message: 'This workflow did not come from the marketplace' });
+        await testDb
+            .insertInto('workflows')
+            .values({ id: 'wf-org', project_id: null, name: 'Org', graph: JSON.stringify(emptyGraph), input_kind: 'none', use_worktree: false, marketplace_source_id: 'some-entry' } as never)
+            .execute();
+        await expect(upgradeFromPublished('wf-org')).rejects.toMatchObject({ status: 400, message: 'Workflow has no project' });
     });
 });

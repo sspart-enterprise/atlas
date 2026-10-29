@@ -53,15 +53,16 @@ export async function resolveWindow(
                     ELSE ls AT TIME ZONE ${tz} END AS prev_end
           FROM b
     `.execute(db);
-    const row = res.rows[0];
+    // One row of three non-null timestamps, always.
+    const row = res.rows[0]!;
     return {
         window,
         tz,
         bucket: window === '90d' ? 'week' : 'day',
-        start: iso(row?.start) ?? n,
+        start: iso(row.start)!,
         end: n,
-        previous_start: iso(row?.prev_start) ?? n,
-        previous_end: iso(row?.prev_end) ?? n,
+        previous_start: iso(row.prev_start)!,
+        previous_end: iso(row.prev_end)!,
     };
 }
 
@@ -94,8 +95,8 @@ export function bucketKey(at: string | Date, tz: string, unit: 'day' | 'week'): 
         new Date(at),
     );
     if (unit === 'day') return ymd;
-    const [y, m, d] = ymd.split('-').map(Number);
-    const dt = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1));
+    const [y, m, d] = ymd.split('-').map(Number) as [number, number, number];
+    const dt = new Date(Date.UTC(y, m - 1, d));
     dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7));
     return dt.toISOString().slice(0, 10);
 }

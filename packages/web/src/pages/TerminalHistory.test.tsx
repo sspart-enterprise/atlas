@@ -14,8 +14,10 @@ const BASE = 'http://localhost:3000/api';
 // metadata bar, loading/error states). The viewer has its own coverage in
 // the agent-run detail tests + the shared component's tests.
 vi.mock('../components/RunEventViewer.js', () => ({
-    RunEventViewer: ({ content }: { content: string | null }) => (
-        <div data-testid="transcript-viewer">{content ?? ''}</div>
+    RunEventViewer: ({ content, source }: { content: string | null; source: string }) => (
+        <div data-testid="transcript-viewer" data-source={source}>
+            {content ?? ''}
+        </div>
     ),
 }));
 
@@ -156,6 +158,33 @@ describe('TerminalHistory — closed session with PR url', () => {
         expect(
             screen.getByRole('link', { name: 'https://github.com/owner/repo/pull/42' })
         ).toBeInTheDocument();
+    });
+});
+
+describe('TerminalHistory — non-https PR url and copilot transcripts', () => {
+    it('refuses to link a PR url that is not https and shows it as text', async () => {
+        server.use(
+            http.get(`${BASE}/cli/sessions/sess-hist`, () =>
+                HttpResponse.json(makeSession({ finalize_pr_url: 'javascript:alert(1)' }))
+            ),
+            http.get(`${BASE}/cli/sessions/sess-hist/transcript`, () =>
+                HttpResponse.json({ jsonl_content: null, ingested_at: null, source: 'claude' })
+            )
+        );
+        renderHistory('sess-hist');
+        expect(await screen.findByText(/PR link rejected \(must be https\): javascript:alert\(1\)/)).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /javascript/ })).not.toBeInTheDocument();
+    });
+
+    it("hands a copilot transcript to the viewer as copilot's format", async () => {
+        server.use(
+            http.get(`${BASE}/cli/sessions/sess-hist`, () => HttpResponse.json(makeSession({ cli: 'copilot' }))),
+            http.get(`${BASE}/cli/sessions/sess-hist/transcript`, () =>
+                HttpResponse.json({ jsonl_content: '{"type":"x"}', ingested_at: null, source: 'copilot' })
+            )
+        );
+        renderHistory('sess-hist');
+        expect(await screen.findByTestId('transcript-viewer')).toHaveAttribute('data-source', 'copilot');
     });
 });
 

@@ -1,19 +1,17 @@
 import { test, expect } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
 
-// Every Settings tab and the credentials page at phone and iPad width: no
+// Every Preferences tab, the org-settings Admin pages and Service credentials at phone and iPad width: no
 // sideways scroll, the main heading visible, and add actions where they belong.
 
 const pages: [string, RegExp][] = [
-    ['/settings', /Owner Profile/],
-    ['/settings?tab=environment', /Environment/],
-    ['/settings?tab=secrets', /secret/i],
-    ['/settings?tab=models', /Claude CLI/],
+    ['/settings', /Your profile/],
+    ['/admin/secrets', /secret/i],
+    ['/admin/models', /Claude CLI/],
     ['/settings?tab=notifications', /External Notification Channel/],
-    ['/settings?tab=jira', /Jira connection/],
-    ['/settings?tab=team', /Team config repo/],
+    ['/admin/jira', /Jira connection/],
     ['/settings?tab=help', /About Atlas/],
-    ['/settings/credentials', /Git credentials/],
+    ['/admin/credentials', /Service credentials/],
 ];
 
 for (const tag of ['@mobile', '@ipad']) {

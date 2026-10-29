@@ -1,39 +1,23 @@
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import CircularProgress from '@mui/material/CircularProgress';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
-import DnsRounded from '@mui/icons-material/DnsRounded';
-import KeyRounded from '@mui/icons-material/KeyRounded';
-import HubOutlined from '@mui/icons-material/HubOutlined';
 import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
 import HelpOutlineRounded from '@mui/icons-material/HelpOutlineRounded';
-import SyncRounded from '@mui/icons-material/SyncRounded';
-import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { ProfileTab } from './settings/ProfileTab.js';
-import { EnvironmentTab } from './settings/EnvironmentTab.js';
-import { SharedSecretsTab } from './settings/SharedSecretsTab.js';
-import { ModelRegistryTab } from './settings/ModelRegistryTab.js';
 import { NotificationsTab } from './settings/NotificationsTab.js';
 import { HelpAboutTab } from './settings/HelpAboutTab.js';
-import { JiraTab } from './settings/JiraTab.js';
-import { TeamConfigTab } from './settings/TeamConfigTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 
-const TAB_KEYS = [
-    'profile',
-    'environment',
-    'secrets',
-    'models',
-    'notifications',
-    'jira',
-    'team',
-    'help',
-] as const;
+const TAB_KEYS = ['profile', 'notifications', 'help'] as const;
+// Spec §9: these org-level tabs moved under Admin; old links follow them.
+const MOVED_TO_ADMIN = ['secrets', 'models', 'jira'];
 type TabKey = (typeof TAB_KEYS)[number];
 
 function isTabKey(value: string | null): value is TabKey {
@@ -48,11 +32,14 @@ function coerceTab(raw: string | null): TabKey {
 }
 
 export function Settings() {
-    useSetPageTitle('Settings');
+    useSetPageTitle('Preferences');
     const { data: settings, isLoading } = useSettings();
+    const user = useCurrentUser();
+    const isAdmin = user?.org_role === 'admin';
     const [searchParams, setSearchParams] = useSearchParams();
     const rawTab = searchParams.get('tab');
     const tab: TabKey = coerceTab(rawTab);
+    if (rawTab && MOVED_TO_ADMIN.includes(rawTab)) return <Navigate to={`/admin/${rawTab}`} replace />;
 
     function setTab(next: TabKey) {
         const params = new URLSearchParams(searchParams);
@@ -72,14 +59,12 @@ export function Settings() {
         );
     }
 
-    const ownerName = settings?.owner_name || 'Owner';
-
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
             <PageHeader
                 icon="settings"
-                title="Settings"
-                subtitle={`${ownerName} · local app · no auth · settings live in the Atlas server directory`}
+                title="Preferences"
+                subtitle={`${user?.display_name ?? ''} · ${isAdmin ? 'org admin' : 'member'} · ${settings?.org_name ?? ''}`}
             />
 
             {/* Tab bar */}
@@ -114,40 +99,10 @@ export function Settings() {
                         icon={<PersonOutlineRounded sx={{ fontSize: 18 }} />}
                     />
                     <Tab
-                        value="environment"
-                        label="Environment"
-                        iconPosition="start"
-                        icon={<DnsRounded sx={{ fontSize: 18 }} />}
-                    />
-                    <Tab
-                        value="secrets"
-                        label="Shared Secrets"
-                        iconPosition="start"
-                        icon={<KeyRounded sx={{ fontSize: 18 }} />}
-                    />
-                    <Tab
-                        value="models"
-                        label="Model Registry"
-                        iconPosition="start"
-                        icon={<HubOutlined sx={{ fontSize: 18 }} />}
-                    />
-                    <Tab
                         value="notifications"
                         label="Notifications"
                         iconPosition="start"
                         icon={<NotificationsRounded sx={{ fontSize: 18 }} />}
-                    />
-                    <Tab
-                        value="jira"
-                        label="Jira"
-                        iconPosition="start"
-                        icon={<SyncRounded sx={{ fontSize: 18 }} />}
-                    />
-                    <Tab
-                        value="team"
-                        label="Team config"
-                        iconPosition="start"
-                        icon={<GroupsOutlined sx={{ fontSize: 18 }} />}
                     />
                     <Tab
                         value="help"
@@ -160,12 +115,7 @@ export function Settings() {
 
             {/* Tab body */}
             {tab === 'profile' && <ProfileTab />}
-            {tab === 'environment' && <EnvironmentTab />}
-            {tab === 'secrets' && <SharedSecretsTab />}
-            {tab === 'models' && <ModelRegistryTab />}
             {tab === 'notifications' && <NotificationsTab />}
-            {tab === 'jira' && <JiraTab />}
-            {tab === 'team' && <TeamConfigTab />}
             {tab === 'help' && <HelpAboutTab />}
         </Box>
     );

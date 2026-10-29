@@ -1,8 +1,11 @@
 import { describe, expect, it, beforeEach, afterEach, afterAll } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../server.js';
+import { buildTestApp, ensureTestSession, runAs, TEST_USER_ID } from '../../tests/_auth.js';
 import { __resetCliAvailabilityCacheForTest } from '../services/cli-availability.js';
-import { closeTestDb } from '../../tests/_pg-db.js';
+import { closeTestDb, truncateAll } from '../../tests/_pg-db.js';
+import { insertAgent } from '../../tests/_items.js';
+import { SIMULATED_CAPS, connectFake, makeRunner } from '../../tests/_fake-runner.js';
+import { resetRunnerGateway } from '../services/runner-rpc.js';
 
 // The real spawn path, pointed at binaries we control: the running node
 // binary answers `--version` like a real CLI would, and a missing path
@@ -18,7 +21,7 @@ beforeEach(async () => {
     process.env['ATLAS_CLAUDE_BINARY'] = process.execPath;
     process.env['ATLAS_COPILOT_BINARY'] = '/nonexistent/atlas-test/copilot';
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });
@@ -66,5 +69,32 @@ describe('GET /api/cli/availability', () => {
             available: false,
             version: null,
         });
+    });
+});
+
+describe('GET /api/cli/availability in runner mode (spec §7.3)', () => {
+    const savedMode = process.env['ATLAS_EXECUTION'];
+    afterEach(() => {
+        process.env['ATLAS_EXECUTION'] = savedMode;
+        resetRunnerGateway();
+    });
+
+    it("answers from the signed-in user's own online runners; a run nobody started has none", async () => {
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        await truncateAll();
+        resetRunnerGateway();
+        await ensureTestSession('admin');
+        await connectFake(await makeRunner('laptop', TEST_USER_ID.admin), {
+            capabilities: { ...SIMULATED_CAPS, simulated: false, claude: true, versions: { claude: '2.0.1' } },
+        });
+
+        const mine = await app.inject({ method: 'GET', url: '/api/cli/availability' });
+        expect(mine.statusCode).toBe(200);
+        expect(mine.json().find((c: { cli: string }) => c.cli === 'claude')).toMatchObject({ available: true, version: '2.0.1' });
+
+        await insertAgent({ id: 'cav-agent' });
+        const run = await app.inject({ method: 'GET', url: '/api/cli/availability', headers: { cookie: '', ...(await runAs('cav-agent')) } });
+        expect(run.statusCode).toBe(200);
+        expect(run.json().every((c: { available: boolean }) => !c.available)).toBe(true);
     });
 });

@@ -1,3 +1,4 @@
+import { currentUserId } from './authz.js';
 import type { z } from 'zod';
 import type {
     IJiraConfig,
@@ -20,7 +21,7 @@ import { commentsService } from './comments.js';
 import { dataDir, decrypt, encrypt } from './crypto.js';
 import { externalLinks } from './external-links.js';
 import { notificationsService } from './notifications.js';
-import { sendExternalForNotification } from './external-notifications.js';
+import { sendExternalForEach } from './external-notifications.js';
 import { projectReposService } from './project-repos.js';
 import { projectsService } from './projects.js';
 import { tasksService } from './tasks.js';
@@ -309,7 +310,7 @@ function sourceRowToSource(r: {
         project_id: r.project_id,
         jql: r.jql,
         workflow_id: r.workflow_id,
-        repo_ids: r.repo_ids ?? [],
+        repo_ids: r.repo_ids,
     };
 }
 
@@ -387,7 +388,7 @@ async function createSource(
         .select((eb) => eb.fn.countAll().as('n'))
         .where('project_id', '=', projectId)
         .executeTakeFirst();
-    if (Number(existing?.n ?? 0) >= MAX_SOURCES_PER_PROJECT) {
+    if (Number(existing?.n) >= MAX_SOURCES_PER_PROJECT) {
         throw new ApiError(
             'conflict',
             `A project holds at most ${MAX_SOURCES_PER_PROJECT} Jira sources`,
@@ -397,6 +398,7 @@ async function createSource(
     const row = await db
         .insertInto('jira_sources')
         .values({
+            owner_user_id: currentUserId(),
             project_id: projectId,
             jql: input.jql,
             workflow_id: input.workflow_id,
@@ -433,7 +435,7 @@ async function deleteSource(projectId: string, id: number): Promise<boolean> {
         .where('id', '=', id)
         .where('project_id', '=', projectId)
         .executeTakeFirst();
-    return Number(res.numDeletedRows ?? 0) > 0;
+    return res.numDeletedRows > 0n;
 }
 
 async function getConfig(): Promise<IJiraConfig> {
@@ -578,14 +580,12 @@ function text(v: unknown): string {
     if (typeof v === 'string') return v;
     if (typeof v === 'number' || typeof v === 'boolean') return String(v);
     if (Array.isArray(v)) return v.map(text).filter(Boolean).join(', ');
-    if (typeof v === 'object') {
-        const o = v as Record<string, unknown>;
-        for (const k of ['displayName', 'name', 'value', 'key']) {
-            if (typeof o[k] === 'string') return o[k];
-        }
-        return JSON.stringify(v);
+    // Parsed JSON, so anything left is an object.
+    const o = v as Record<string, unknown>;
+    for (const k of ['displayName', 'name', 'value', 'key']) {
+        if (typeof o[k] === 'string') return o[k];
     }
-    return '';
+    return JSON.stringify(v);
 }
 
 // Jira text is written by anyone with access to the issue and becomes agent
@@ -699,7 +699,7 @@ function distinctRepos(matches: Match[], keep: (m: Match) => boolean): IProjectR
 /** Files larger than this are listed with a link to Jira instead of copied. */
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 
-export function jiraAttachmentsDir(): string {
+function jiraAttachmentsDir(): string {
     return join(dataDir(), 'jira-attachments');
 }
 
@@ -924,7 +924,10 @@ async function importIssue(
         repos.map((r) => r.name),
         files
     );
+    // Spec §6.2 `jira_sources.owner_user_id`: the source's owner owns what it imports.
+    const source = await db.selectFrom('jira_sources').select('owner_user_id').where('id', '=', first.source.id).executeTakeFirst();
     const task = await tasksService.create({
+        owner_user_id: source?.owner_user_id ?? null,
         project_id: projectId,
         title,
         description: withComments(description, composeFilesSection(issue, files), composeCommentsSection(issue, new Set(), files)),
@@ -959,7 +962,8 @@ async function importIssue(
     if (workflowId && queue) {
         try {
             await workflowsService.setItemWorkflow(task.id, workflowId);
-            queuedOn = (await workflowsService.get(workflowId))?.name ?? workflowId;
+            // setItemWorkflow just found it.
+            queuedOn = (await workflowsService.get(workflowId))!.name;
         } catch {
             /* the source went stale (workflow deleted/changed): fall through to "pick one" */
         }
@@ -970,7 +974,8 @@ async function importIssue(
     const elsewhereNames = await Promise.all(
         distinctRepos(matches, (m) => m.source.project_id !== projectId).map(
             async (r) =>
-                `${(await projectsService.get(r.project_id))?.name ?? r.project_id} / ${r.name}`
+                // A repo's project row outlives it (ON DELETE CASCADE).
+                `${(await projectsService.get(r.project_id))!.name} / ${r.name}`
         )
     );
     await notificationsService.create({
@@ -1333,7 +1338,8 @@ async function transitionTo(c: Creds, key: string, names: string[]): Promise<str
         const t = transitions?.find((x) => x.to?.name?.toLowerCase() === n);
         if (t) {
             await jiraFetch(c, `${issuePath}/transitions`, { method: 'POST', body: { transition: { id: t.id } } });
-            return t.to?.name ?? n;
+            // Found by its name just above.
+            return t.to!.name!;
         }
     }
     throw new Error(`${key}: Jira offers no transition from "${current}" to ${names.map((n) => `"${n}"`).join(' / ')}`);
@@ -1513,7 +1519,7 @@ async function recordSync(
     message: string,
     stampSyncTime: boolean,
     // A project's own "Sync now" points at that project's Jira tab, where its sources are.
-    linkUrl = '/settings?tab=jira'
+    linkUrl = '/admin/jira'
 ): Promise<void> {
     const text = message.slice(0, 2_000);
     // A failing push used to surface only as grey text on the Settings tab, so a
@@ -1543,7 +1549,7 @@ async function recordSync(
             agent_id: null,
             link_url: linkUrl,
         });
-        await sendExternalForNotification(n.id, n.message, 'jira.sync_failed').catch(() => {
+        await sendExternalForEach(n, 'jira.sync_failed').catch(() => {
             /* outward delivery is best-effort; the row and the log carry it */
         });
     }
@@ -1633,7 +1639,7 @@ export const jiraSync = {
         credsOf(row);
         if (!row?.enabled) {
             throw new JiraSyncDisabledError(
-                'Jira sync is switched off. Turn on Import in Settings → Jira to sync.'
+                'Jira sync is switched off. Turn on Import in Admin → Jira to sync.'
             );
         }
         return exclusive(() => fullSync(project));

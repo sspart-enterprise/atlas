@@ -442,7 +442,7 @@ describe('PR state refresh', () => {
             type: 'counts_changed',
             issueType: 'sub_task',
             issueId: 'ATL-1',
-        });
+        }, expect.anything());
     });
 
     describe('a merged Task PR', () => {

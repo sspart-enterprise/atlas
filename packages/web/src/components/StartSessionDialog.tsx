@@ -18,10 +18,13 @@ import { DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
 import { useCreateCliSession } from '../hooks/useCliSessions.js';
 import { useProjects } from '../hooks/useProjects.js';
+import { useProjectRoles } from '../hooks/useTeam.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useCliModels } from '../hooks/useCliModels.js';
 import { flattenIssueTree, useIssues } from '../hooks/useIssues.js';
 import { useToast } from '../hooks/useToast.js';
+import { useRunnerMode } from '../hooks/useRunners.js';
+import { RunnerPicker } from './RunnerPicker.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 
 interface ItemPickerOption {
@@ -53,10 +56,15 @@ export function StartSessionDialog({
     onCreated,
     defaultProjectId,
 }: StartSessionDialogProps) {
-    const { data: projects = [] } = useProjects();
+    const { data: allProjects = [] } = useProjects();
+    // Terminal sessions on a project need a member (spec §5.1); viewers can't start one.
+    const roleOf = useProjectRoles(allProjects.map((p) => p.id));
+    const projects = allProjects.filter((p) => roleOf(p.id).canWrite);
     const { data: cliModels = [] } = useCliModels();
     const createMutation = useCreateCliSession();
     const toast = useToast();
+    const runnerMode = useRunnerMode();
+    const [runnerId, setRunnerId] = useState('');
 
     const [projectId, setProjectId] = useState(defaultProjectId ?? '');
     // ADR 0018 — a session opens on one repo of the project. Empty = the first
@@ -130,7 +138,7 @@ export function StartSessionDialog({
         // so a real/jsdom click can never reach handleStart with an empty
         // projectId — the disabled attribute blocks the click entirely.
         /* v8 ignore next */
-        if (!projectId) return;
+        if (!projectId || (runnerMode && !runnerId)) return;
         const trimmedTitle = title.trim();
         const trimmedBranch = branchName.trim();
         const trimmedPrompt = initialPrompt.trim();
@@ -144,6 +152,7 @@ export function StartSessionDialog({
         if (trimmedBranch) input.branch_name = trimmedBranch;
         if (trimmedPrompt) input.initial_prompt = trimmedPrompt;
         if (itemId) input.item_id = itemId;
+        if (runnerMode) input.runner_id = runnerId;
         createMutation.mutate(input, {
             onSuccess: (created) => {
                 reset();
@@ -216,6 +225,10 @@ export function StartSessionDialog({
             </Box>
 
             <Box sx={{ px: 4, pt: 1, pb: 3, maxHeight: '62vh', overflow: 'auto' }}>
+                {runnerMode && (
+                    <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />
+                )}
+
                 <Box sx={{ mb: 3 }}>
                     <Typography
                         variant="caption"
@@ -404,7 +417,7 @@ export function StartSessionDialog({
                 <Button
                     variant="contained"
                     onClick={handleStart}
-                    disabled={!projectId || isPending}
+                    disabled={!projectId || (runnerMode && !runnerId) || isPending}
                     startIcon={
                         isPending ? <CircularProgress size={16} color="inherit" /> : <AddRounded />
                     }

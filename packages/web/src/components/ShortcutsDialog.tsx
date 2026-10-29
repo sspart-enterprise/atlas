@@ -29,7 +29,7 @@ const SECTIONS: IShortcutSection[] = [
             { keys: ['G', 'Q'], desc: 'Queue', sequence: true },
             { keys: ['G', 'A'], desc: 'Agents', sequence: true },
             { keys: ['G', 'N'], desc: 'Notifications', sequence: true },
-            { keys: ['G', 'S'], desc: 'Settings', sequence: true },
+            { keys: ['G', 'S'], desc: 'Preferences', sequence: true },
         ],
     },
     {

@@ -127,6 +127,26 @@ describe('agentsService.create', () => {
         expect(mem!.body_md).toBe('');
     });
 
+    it('names an empty registry as (empty) when a CLI has no models at all', async () => {
+        // cli_models is not truncated between files: put back what was there.
+        const saved = await testDb.selectFrom('cli_models').selectAll().where('cli', '=', 'ollama').execute();
+        await testDb.deleteFrom('cli_models').where('cli', '=', 'ollama').execute();
+        try {
+            await expect(agentsService.create({ ...BASE_AGENT, cli: 'ollama', model: 'llama3' } as never)).rejects.toThrow(
+                /pick from: \(empty\)/,
+            );
+        } finally {
+            if (saved.length > 0) await testDb.insertInto('cli_models').values(saved as never).execute();
+        }
+    });
+
+    it('checks a model-only patch against the CLI the agent already has', async () => {
+        const agent = await agentsService.create(BASE_AGENT);
+        await expect(agentsService.update(agent.id, { model: 'totally-fake-model' })).rejects.toThrow(
+            ModelNotInRegistryError,
+        );
+    });
+
     it('throws ModelNotInRegistryError when model is not in cli_models', async () => {
         await expect(
             agentsService.create({ ...BASE_AGENT, model: 'totally-fake-model' }),
@@ -298,6 +318,13 @@ describe('agentsService.getRuns', () => {
         expect(runs[0]!.status).toBe('completed');
     });
 
+    it('reads a run with no item as a Task run with an empty id and no title', async () => {
+        const agent = await agentsService.create(BASE_AGENT);
+        await testDb.insertInto('agent_runs').values({ id: 'run-adhoc', agent_id: agent.id, status: 'completed' }).execute();
+        const [run] = await agentsService.getRuns(agent.id);
+        expect(run).toMatchObject({ id: 'run-adhoc', issue_type: 'task', issue_id: '', item_title: null });
+    });
+
     it('returns runs newest first', async () => {
         const agent = await agentsService.create(BASE_AGENT);
         await insertProject('p1', 'ATL');
@@ -414,15 +441,15 @@ describe('agentsService — SSE broadcast', () => {
         vi.mocked(broadcastSSE).mockClear();
 
         const agent = await agentsService.create(BASE_AGENT);
-        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' });
+        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' }, expect.anything());
 
         vi.mocked(broadcastSSE).mockClear();
         await agentsService.update(agent.id, { status: 'inactive' });
-        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' });
+        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' }, expect.anything());
 
         vi.mocked(broadcastSSE).mockClear();
         await agentsService.delete(agent.id);
-        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' });
+        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed' }, expect.anything());
     });
 
     it('does not broadcast when create fails — a rolled-back insert must not tell clients to refetch', async () => {

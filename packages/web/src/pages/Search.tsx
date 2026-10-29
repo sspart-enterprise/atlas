@@ -6,7 +6,7 @@ import { SearchTextInput } from '../components/index.js';
 import { useAgentsWithPrompts } from '../hooks/useAgents.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useProjectLabels } from '../hooks/useProjectLabels.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { useSearch, useDebouncedValue } from '../hooks/useSearch.js';
 import { useToast } from '../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
@@ -41,7 +41,7 @@ export function Search() {
     const [urlParams, setUrlParams] = useSearchParams();
     const { data: agents = [] } = useAgentsWithPrompts();
     const { data: projects = [] } = useProjects();
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
     // Task 2 — label suggestions for the Labels filter chip; the Search
     // surface always wants workspace-wide suggestions, so opt in explicitly
     // (otherwise the hook stays disabled while `projectId` is undefined).
@@ -54,7 +54,7 @@ export function Search() {
     const [committedQuery, setCommittedQuery] = useState('');
     const [sort, setSort] = useState<SortKey>('updated_desc');
 
-    const ownerName = settings?.owner_name ?? 'Owner';
+    const ownerName = currentUser?.display_name ?? '';
 
     // Debounce `?q=…` URL sync so deep links work and reload preserves the query.
     const urlSyncTimer = useRef<number | null>(null);

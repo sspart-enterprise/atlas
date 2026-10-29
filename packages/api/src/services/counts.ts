@@ -1,3 +1,4 @@
+import { scopeProjects, visibleWhere } from './authz.js';
 import { sql, type ExpressionBuilder } from 'kysely';
 import { notTestRun, resolveWindow } from './analytics-window.js';
 import { db } from '../db/kysely-client.js';
@@ -108,17 +109,41 @@ function awaitingOwner(eb: ExpressionBuilder<DB & { x: DB['items_live'] }, 'x'>)
     ]);
 }
 
+/**
+ * Spec §8: "Needs you" is the caller's — Tasks they own, and sub-tasks whose
+ * Task they own (a sub-task's own owner, when set, wins, as in authz-routes).
+ */
+function ownedBy(userId: string | null) {
+    return (eb: ExpressionBuilder<DB & { x: DB['items_live'] }, 'x'>) =>
+        userId === null
+            ? eb.lit(true)
+            : eb.or([
+                  eb('x.owner_user_id', '=', userId),
+                  eb.and([
+                      eb('x.owner_user_id', 'is', null),
+                      eb.exists(
+                          eb
+                              .selectFrom('items as own')
+                              .select('own.id')
+                              .whereRef('own.id', '=', 'x.parent_id')
+                              .where('own.owner_user_id', '=', userId),
+                      ),
+                  ]),
+              ]);
+}
+
 export const countsService = {
     /**
      * Ready + in-progress Tasks and sub-tasks per assignee — the agent page's
      * "Queue: N items". It used to download every Task and sub-task in the
      * workspace to count this in the browser (3.5 MB on a large workspace).
      */
-    async getQueueDepthByAgent(): Promise<Record<string, number>> {
+    async getQueueDepthByAgent(visible: readonly string[] | null = null): Promise<Record<string, number>> {
         const rows = await db
             .selectFrom('items_live')
             .select(['assignee_agent_id', (eb) => eb.fn.countAll<string>().as('n')])
             .where('type', 'in', ['task', 'sub_task'])
+            .$call((q) => scopeProjects(q, 'project_id', visible))
             .where('status', 'in', ['ready', 'in_progress'])
             .where('assignee_agent_id', 'is not', null)
             .groupBy('assignee_agent_id')
@@ -126,11 +151,13 @@ export const countsService = {
         return Object.fromEntries(rows.map((r) => [r.assignee_agent_id as string, Number(r.n)]));
     },
 
-    async getSidenavCounts(): Promise<SidenavCounts> {
+    /** `userId` = whose unread notifications the badge counts; `visible` = their projects. */
+    async getSidenavCounts(userId: string, visible: readonly string[] | null = null): Promise<SidenavCounts> {
         const [projects, tasks, subTasks, queue, agents, notifications] = await Promise.all([
             db
                 .selectFrom('projects')
                 .select(({ fn }) => fn.countAll<string>().as('n'))
+                .$call((q) => scopeProjects(q, 'id', visible))
                 .executeTakeFirst(),
             // Same archive scope as /api/tasks and /projects: a Task done more
             // than 7 days ago is archived, and its sub-tasks with it. Counting
@@ -140,6 +167,7 @@ export const countsService = {
                 .select(({ fn }) => fn.countAll<string>().as('n'))
                 .where('type', '=', 'task')
                 .where(sql<boolean>`(status <> 'done' OR updated_at >= NOW() - INTERVAL '7 days')`)
+                .$call((q) => scopeProjects(q, 'project_id', visible))
                 .executeTakeFirst(),
             db
                 .selectFrom('items_live as x')
@@ -149,6 +177,7 @@ export const countsService = {
                 .where(
                     sql<boolean>`(parent.status <> 'done' OR parent.updated_at >= NOW() - INTERVAL '7 days')`
                 )
+                .$call((q) => scopeProjects(q, 'x.project_id', visible))
                 .executeTakeFirst(),
             // Queue badge = Tasks queued for a workflow + Task runs running
             // now, the same rows the Queue page lists as queued / running
@@ -172,6 +201,7 @@ export const countsService = {
                             ),
                         ),
                     )
+                    .$call((q) => scopeProjects(q, 'i.project_id', visible))
                     .executeTakeFirst(),
                 db
                     .selectFrom('workflow_runs')
@@ -179,6 +209,7 @@ export const countsService = {
                     .where('status', '=', 'running')
                     .where('parent_workflow_run_id', 'is', null)
                     .where('item_id', 'is not', null)
+                    .$call((q) => scopeProjects(q, 'project_id', visible))
                     .executeTakeFirst(),
             ]).then(([queued, running]) => ({ n: Number(queued?.n ?? 0) + Number(running?.n ?? 0) })),
             // 2026-09-12 — counts ALL agents, not just `status='active'`.
@@ -200,7 +231,7 @@ export const countsService = {
             // showing 4 with nothing explaining the gap. `countUnread()`
             // already applies the join and the staleness filter — the badge
             // just never called it.
-            notificationsService.countUnread(),
+            notificationsService.countUnread(userId),
         ]);
         // PG `COUNT(*)` always returns exactly one row; `executeTakeFirst()` on
         // an aggregate query is never undefined. The `?.` null arms are unreachable.
@@ -221,7 +252,11 @@ export const countsService = {
      * start as Analytics' `window=month` and leaves agent tests out the same
      * way, so the two figures agree. No zone = the server's own.
      */
-    async getDashboardKpis(tz: string = Intl.DateTimeFormat().resolvedOptions().timeZone): Promise<DashboardKpis> {
+    async getDashboardKpis(
+        tz: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
+        visible: readonly string[] | null = null,
+        userId: string | null = null,
+    ): Promise<DashboardKpis> {
         const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
         const monthStart = (await resolveWindow(tz, 'month')).start;
         const [
@@ -244,12 +279,14 @@ export const countsService = {
                 .selectFrom('items_live')
                 .select(({ fn }) => fn.countAll<string>().as('n'))
                 .where('type', '=', 'task')
+                .$call((q) => scopeProjects(q, 'project_id', visible))
                 .executeTakeFirst(),
             db
                 .selectFrom('items_live')
                 .select(({ fn }) => fn.countAll<string>().as('n'))
                 .where('type', '=', 'task')
                 .where('status', 'in', ['ready', 'in_progress', 'in_review'])
+                .$call((q) => scopeProjects(q, 'project_id', visible))
                 .executeTakeFirst(),
             db
                 .selectFrom('items_live')
@@ -257,10 +294,12 @@ export const countsService = {
                 .where('type', '=', 'task')
                 .where('status', '=', 'done')
                 .where('updated_at', '>=', sevenDaysAgo)
+                .$call((q) => scopeProjects(q, 'project_id', visible))
                 .executeTakeFirst(),
             db
                 .selectFrom('projects')
                 .select(({ fn }) => fn.countAll<string>().as('n'))
+                .$call((q) => scopeProjects(q, 'id', visible))
                 .executeTakeFirst(),
             // Same predicates as getAwaitingItems / getQueueItems below,
             // minus their display limit.
@@ -268,11 +307,14 @@ export const countsService = {
                 .selectFrom('items_live as x')
                 .select(({ fn }) => fn.countAll<string>().as('n'))
                 .where(awaitingOwner)
+                .where(ownedBy(userId))
+                .$call((q) => scopeProjects(q, 'x.project_id', visible))
                 .executeTakeFirst(),
             db
                 .selectFrom('items_live')
                 .select(({ fn }) => fn.countAll<string>().as('n'))
                 .where('status', '=', 'in_progress')
+                .$call((q) => scopeProjects(q, 'project_id', visible))
                 .executeTakeFirst(),
             db
                 .selectFrom('agent_runs')
@@ -287,6 +329,7 @@ export const countsService = {
                 .where('status', '=', 'completed')
                 .where(notTestRun('agent_runs.item_id'))
                 .where('completed_at', '>=', monthStart)
+                .where(visibleWhere('coalesce((select it.project_id from items it where it.id = agent_runs.item_id), agent_runs.project_id)', visible, true))
                 .executeTakeFirst(),
             // Manual terminal sessions for the same period. Same
             // status-filter discipline as /api/analytics — only
@@ -304,11 +347,13 @@ export const countsService = {
                 .where('status', '=', 'closed')
                 .where('closed_at', 'is not', null)
                 .where('closed_at', '>=', monthStart)
+                // Terminal sessions are personal (spec §8): the caller's own spend.
+                .$if(userId !== null, (q) => q.where('user_id', '=', userId as string))
                 .executeTakeFirst(),
         ]);
         const [agentStatsByCategory, todaysPass] = await Promise.all([
-            this.getAgentCategoryStats(),
-            this.getTodaysPass(),
+            this.getAgentCategoryStats(visible),
+            this.getTodaysPass(visible),
         ]);
         // PG aggregate queries always return one row; `executeTakeFirst()` is
         // never undefined for COUNT/SUM queries. The `?.` null arms are unreachable.
@@ -343,12 +388,13 @@ export const countsService = {
         /* v8 ignore stop */
     },
 
-    async getAgentCategoryStats(): Promise<AgentStatsByCategory> {
+    async getAgentCategoryStats(visible: readonly string[] | null = null): Promise<AgentStatsByCategory> {
         const runningRows = await db
             .selectFrom('agent_runs as r')
             .innerJoin('agents as a', 'a.id', 'r.agent_id')
             .select(({ fn }) => ['a.category as category', fn.countAll<string>().as('n')])
             .where('r.status', '=', 'in_progress')
+            .where(visibleWhere('coalesce((select it.project_id from items it where it.id = r.item_id), r.project_id)', visible, true))
             .groupBy('a.category')
             .execute();
 
@@ -370,7 +416,7 @@ export const countsService = {
         return stats;
     },
 
-    async getTodaysPass(): Promise<TodaysPass> {
+    async getTodaysPass(visible: readonly string[] | null = null): Promise<TodaysPass> {
         const startOfDay = new Date();
         startOfDay.setHours(0, 0, 0, 0);
         const base = db
@@ -379,7 +425,8 @@ export const countsService = {
             .innerJoin('items as i', 'i.id', 'r.item_id')
             .where('r.status', '=', 'completed')
             .where('r.completed_at', 'is not', null)
-            .where('r.completed_at', '>=', startOfDay.toISOString());
+            .where('r.completed_at', '>=', startOfDay.toISOString())
+            .$call((q) => scopeProjects(q, 'i.project_id', visible));
         const [rows, totalRow] = await Promise.all([
             base
                 .select([
@@ -547,18 +594,21 @@ export const countsService = {
         /* v8 ignore stop */
     },
 
-    async getAwaitingItems() {
+    /** `userId` = whose "Needs you" (null = everyone's). */
+    async getAwaitingItems(visible: readonly string[] | null = null, userId: string | null = null) {
         const rows = await db
             .selectFrom('items_live as x')
             .select(['x.type as issue_type', 'x.id as id', 'x.title as title', 'x.status as status', 'x.updated_at as updated_at'])
             .where(awaitingOwner)
+            .where(ownedBy(userId))
+            .$call((q) => scopeProjects(q, 'x.project_id', visible))
             .orderBy('x.updated_at', 'asc')
             .limit(20)
             .execute();
         return rows;
     },
 
-    async getQueueItems() {
+    async getQueueItems(visible: readonly string[] | null = null) {
         const rows = await db
             .selectFrom('items_live as x')
             .leftJoin('agents as a', 'a.id', 'x.assignee_agent_id')
@@ -573,6 +623,7 @@ export const countsService = {
                 'a.accent_color as accent_color',
             ])
             .where('x.status', '=', 'in_progress')
+            .$call((q) => scopeProjects(q, 'x.project_id', visible))
             .orderBy('x.updated_at', 'desc')
             .limit(20)
             .execute();

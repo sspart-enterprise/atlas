@@ -44,7 +44,7 @@ const TOP_LEVEL_ROUTES = [
     '/notifications',
     '/reminders',
     '/settings',
-    '/settings/credentials',
+    '/admin/credentials',
     '/guardrails',
     '/analytics',
     '/terminal',
@@ -115,8 +115,8 @@ test.describe('visual baseline — modal scenarios @mobile @ipad', () => {
         await expect(page).toHaveScreenshot('modal--new-project.png', { fullPage: true });
     });
 
-    test('CredentialModal opened from /settings/credentials', async ({ page }) => {
-        await goto(page, '/settings/credentials');
+    test('CredentialModal opened from /admin/credentials', async ({ page }) => {
+        await goto(page, '/admin/credentials');
         await page.getByRole('button', { name: /add credential/i }).first().click();
         await expect(page.getByRole('dialog')).toBeVisible();
         await page.waitForTimeout(400);

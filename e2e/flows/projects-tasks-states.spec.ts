@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -22,7 +23,8 @@ const NAME = 'Stoat States';
 const AGENT = 'agent-po-writer';
 let projectId = '';
 let git = { origin: '', clone: '' };
-const WORKSPACE = '/tmp/atlas-e2e';
+// The in-process executor's folder: ATLAS_WORKSPACE_PATH from global-setup.
+const WORKSPACE = fileURLToPath(new URL('../../e2e-logs/data/workspace', import.meta.url));
 const LOCKED = join(WORKSPACE, 'sta-locked');
 
 async function cleanup(request: APIRequestContext) {
@@ -330,7 +332,7 @@ test.describe('repos', () => {
         await dialog.getByRole('button', { name: 'Pull', exact: true }).click();
         await expect(dialog.getByText('Original credential was deleted')).toBeVisible();
         await dialog.getByRole('button', { name: 'Manage credentials →' }).click();
-        await expect(page).toHaveURL(/\/settings\/credentials$/);
+        await expect(page).toHaveURL(/\/admin\/credentials$/);
         await request.delete(`${API}/api/projects/${projectId}/repos/${projectId}-nocred`);
 
         // With a credential but a remote that no longer exists: the run fails.
@@ -349,16 +351,6 @@ test.describe('repos', () => {
         }
     });
 
-    test('Auto-fetch: a failed save shows its error in the dialog and keeps it open', async ({ page }) => {
-        await page.route('**/repos/*/schedule', (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 500, json: { error: 'schedule exploded' } }) : r.continue()));
-        await goto(page, `${P()}?tab=repos`);
-        await menu(page, 'stoat', /Auto-fetch schedule/);
-        const dialog = page.getByRole('dialog');
-        await dialog.getByRole('switch', { name: 'Enable scheduled auto-fetch' }).check();
-        await dialog.getByRole('button', { name: 'Save schedule' }).click();
-        await expect(dialog.getByRole('alert')).toContainText('schedule exploded');
-        await expect(dialog).toBeVisible();
-    });
 });
 
 test.describe('Project Secrets', () => {

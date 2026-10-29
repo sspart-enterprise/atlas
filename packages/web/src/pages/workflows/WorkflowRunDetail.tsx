@@ -7,7 +7,12 @@ import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
 import Link from '@mui/material/Link';
 import CircularProgress from '@mui/material/CircularProgress';
-import type { IWorkflowGraph, IWorkflowRunDetail, IWorkflowRunStep, IWorkflowRunSummary } from '@atlas/shared';
+import type {
+    IWorkflowGraph,
+    IWorkflowRunDetail,
+    IWorkflowRunStep,
+    IWorkflowRunSummary,
+} from '@atlas/shared';
 import {
     useResumeWorkflowRun,
     useStopWorkflowRun,
@@ -19,6 +24,8 @@ import type { GateResultRow } from '../../api/types.js';
 import { useAgents } from '../../hooks/useAgents.js';
 import { useIssues } from '../../hooks/useIssues.js';
 import { useToast } from '../../hooks/useToast.js';
+import { useProjectRole } from '../../hooks/useTeam.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useSetPageTitle } from '../../components/shell/index.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
@@ -31,7 +38,6 @@ import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
 import { RunChangesSection } from './RunChangesSection.js';
 import { nodeRunStates, toFlow } from './graph.js';
 import { durationLabel, itemPathIn } from './labels.js';
-
 
 /**
  * How a gate verdict reads at a glance.
@@ -56,12 +62,18 @@ function GateRow({ gate, stepName }: { gate: GateResultRow; stepName: string }) 
         <Box sx={{ px: 4, py: 2, borderTop: `1px solid ${ATLAS_PALETTE.slate12}` }}>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, flexWrap: 'wrap' }}>
                 <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{stepName}</Typography>
-                <Typography sx={{ fontSize: 12, fontWeight: 700, color: v.color }}>{v.label}</Typography>
+                <Typography sx={{ fontSize: 12, fontWeight: 700, color: v.color }}>
+                    {v.label}
+                </Typography>
                 {gate.repo_name && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{gate.repo_name}</Typography>
+                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        {gate.repo_name}
+                    </Typography>
                 )}
                 {gate.exit_code != null && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>exit {gate.exit_code}</Typography>
+                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        exit {gate.exit_code}
+                    </Typography>
                 )}
             </Box>
             {/* What Atlas actually ran on the machine, as the Owner typed it on the step. */}
@@ -97,7 +109,14 @@ function GateRow({ gate, stepName }: { gate: GateResultRow; stepName: string }) 
                 </Typography>
             )}
             {gate.log_path && (
-                <Typography sx={{ fontSize: 12, fontFamily: 'monospace', color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                <Typography
+                    sx={{
+                        fontSize: 12,
+                        fontFamily: 'monospace',
+                        color: ATLAS_PALETTE.slate60,
+                        mt: 0.5,
+                    }}
+                >
                     Full output: {gate.log_path}
                 </Typography>
             )}
@@ -115,7 +134,10 @@ function GatesSection({ runId, graph }: { runId: string; graph: IWorkflowGraph }
     const skipped = gates.filter((g) => g.verdict === 'skipped').length;
     return (
         <>
-            <Typography variant="overline" sx={{ display: 'block', px: 4, pt: 3, color: ATLAS_PALETTE.slate60 }}>
+            <Typography
+                variant="overline"
+                sx={{ display: 'block', px: 4, pt: 3, color: ATLAS_PALETTE.slate60 }}
+            >
                 Checks · {gates.length}
                 {skipped > 0 ? ` · ${skipped} skipped` : ''}
             </Typography>
@@ -336,6 +358,12 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
     );
     const itemPath = run.item_id ? itemPathIn(tree, run.item_id) : null;
     const live = run.status === 'running' || run.status === 'waiting_for_owner';
+    // Spec §5.1 (authz-routes ownTask): viewers only read; a member stops or
+    // resumes runs on Tasks they own or nobody owns; project admins on any.
+    const { canWrite, canAdmin } = useProjectRole(run.project_id ?? undefined);
+    const me = useCurrentUser();
+    const owner = run.item_owner_user_id;
+    const mayAct = canAdmin || (canWrite && (owner === null || !me || owner === me.id));
 
     const act = (m: typeof stop, verb: string) =>
         m.mutate(run.id, {
@@ -358,7 +386,10 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                     <Breadcrumb
                         items={[
                             { label: 'Workflows', to: '/workflows' },
-                            { label: run.workflow_name, to: `/workflows/${run.workflow_id}?tab=runs` },
+                            {
+                                label: run.workflow_name,
+                                to: `/workflows/${run.workflow_id}?tab=runs`,
+                            },
                             { label: 'Run' },
                         ]}
                         after={
@@ -421,7 +452,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                     </Typography>
                 </Box>
                 <Box sx={{ display: 'flex', gap: 2 }}>
-                    {run.status === 'waiting_for_owner' && (
+                    {mayAct && run.status === 'waiting_for_owner' && (
                         <Button
                             variant="contained"
                             onClick={() => act(resume, 'resume')}
@@ -437,7 +468,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                             Resume
                         </Button>
                     )}
-                    {live && (
+                    {mayAct && live && (
                         <Button
                             variant="outlined"
                             color="error"

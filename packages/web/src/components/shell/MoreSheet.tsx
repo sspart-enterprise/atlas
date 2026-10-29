@@ -6,6 +6,8 @@ import { ATLAS_PALETTE, TOUCH } from '../../theme/tokens.js';
 import { useSidenavCounts } from '../../hooks/useSidenavCounts.js';
 import { prefetchRoute } from '../../utils/prefetchRoute.js';
 import { useConfirmLeave } from '../../hooks/useDraftGuard.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
+import { ADMIN_NAV_ITEMS } from '../Sidenav.js';
 
 interface Props {
     open: boolean;
@@ -55,13 +57,14 @@ const ITEMS: MoreItem[] = [
     },
     { key: 'reminders', label: 'Reminders', icon: 'alarm', path: '/reminders' },
     { key: 'guardrails', label: 'Guard-rails', icon: 'shield', path: '/guardrails' },
-    { key: 'settings', label: 'Settings', icon: 'settings', path: '/settings' },
+    { key: 'settings', label: 'Preferences', icon: 'settings', path: '/settings' },
 ];
 
 export function MoreSheet({ open, onClose }: Props) {
     const navigate = useNavigate();
     const confirmLeave = useConfirmLeave();
     const counts = useSidenavCounts();
+    const items = useCurrentUser()?.org_role === 'admin' ? [...ITEMS, ...ADMIN_NAV_ITEMS] : ITEMS;
 
     const go = (path: string) => {
         onClose();
@@ -124,7 +127,7 @@ export function MoreSheet({ open, onClose }: Props) {
                         More
                     </Typography>
                 </Box>
-                {ITEMS.map((item) => {
+                {items.map((item) => {
                     const count = item.countKey ? counts[item.countKey] : 0;
                     return (
                         <Box

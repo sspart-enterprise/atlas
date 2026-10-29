@@ -176,6 +176,9 @@ const components: Components = {
         );
     },
     img: ({ src, alt }) => {
+        // The `?? ''` / `?? 0` fallbacks marked `v8 ignore` in this file only satisfy
+        // the types (react-markdown always passes a string alt; regex groups that
+        // always participate; remark always records offsets) and can never fire.
         if (typeof src !== 'string' || !isJiraAttachment(src)) return <>{alt ?? ''}</>;
         return (
             <Box
@@ -188,6 +191,7 @@ const components: Components = {
                 <Box
                     component="img"
                     src={src}
+                    /* v8 ignore next */
                     alt={alt ?? ''}
                     loading="lazy"
                     sx={{
@@ -263,7 +267,7 @@ export function quoteAsInline(quoteSource: string): string {
         const head = /^\s*\|\|(.*)\|\|\s*$/.exec(line);
         const row = /^\s*\|(.*)\|\s*$/.exec(line);
         if (head || row) {
-            const cs = head ? cells(head[1] ?? '', '||') : cells(row?.[1] ?? '', '|');
+            const cs = head ? cells(/* v8 ignore next */ head[1] ?? '', '||') : cells(/* v8 ignore next */ row?.[1] ?? '', '|');
             const md = `| ${cs.join(' | ')} |`;
             // A table opens with a header row; Jira's may have none.
             if (out.at(-1)?.kind !== 'table') {
@@ -273,19 +277,21 @@ export function quoteAsInline(quoteSource: string): string {
         }
         const item = /^([#*-]+)\s+(.*)$/.exec(line);
         if (item && /^(#+|\*+|-)$/.test(item[1] ?? '')) {
-            const marks = item[1] ?? '';
+            const marks = /* v8 ignore next */ item[1] ?? '';
             const numbered = marks.startsWith('#');
             const indent = (numbered ? '   ' : '  ').repeat(marks.length - 1);
             // The item's own text can't open another block (a heading, a quote).
+            /* v8 ignore next */
             out.push({ kind: 'list', text: `${indent}${numbered ? '1.' : '-'} ${escapeBlock(item[2] ?? '')}` });
             continue;
         }
         const heading = /^\s*h[1-6]\.\s+(.*)$/.exec(line);
         if (heading) {
+            /* v8 ignore next */
             out.push({ kind: 'inline', text: `**${heading[1] ?? ''}**` });
             continue;
         }
-        const indent = line.match(/^\s*/)?.[0] ?? '';
+        const indent = /* v8 ignore next */ line.match(/^\s*/)?.[0] ?? '';
         const rest = line.slice(indent.length);
         // Leading spaces stay visible without becoming a code block.
         out.push({ kind: 'inline', text: '\u00a0'.repeat(indent.length) + escapeBlock(rest) });
@@ -330,7 +336,9 @@ export function MarkdownBody({ source }: { source: string }) {
         () => ({
             ...components,
             blockquote: ({ node }) => {
+                /* v8 ignore next */
                 const start = node?.position?.start.offset ?? 0;
+                /* v8 ignore next */
                 const end = node?.position?.end.offset ?? 0;
                 return <Quote source={source.slice(start, end)} />;
             },

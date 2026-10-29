@@ -91,12 +91,16 @@ vi.mock('node-pty', () => ({
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 vi.mock('./notifications.js', () => ({
     notificationsService: {
-        create: vi.fn().mockResolvedValue({ id: 1 }),
+        create: vi.fn().mockResolvedValue([{ id: 1, message: 'm' }]),
     },
 }));
-vi.mock('./external-notifications.js', () => ({
-    sendExternalForNotification: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock('./external-notifications.js', () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    return {
+        sendExternalForNotification: send,
+        sendExternalForEach: async (rows: Array<{ id: number; message: string }>, key?: string) => { for (const r of rows) await (send)(r.id, r.message, key); },
+    };
+});
 vi.mock('./git-env.js', () => ({
     gitInvokeEnv: vi.fn((_path: string | null) => ({ ...process.env })),
 }));
@@ -901,12 +905,11 @@ describe('readIdleThresholdMs / notifyTerminalWaiting (DB-backed idle fire)', ()
     beforeEach(async () => {
         vi.clearAllTimers();
         await truncateAll();
-        // truncateAll() resets most settings columns but deliberately leaves
-        // terminal_idle_notify_seconds alone (see _pg-db.ts) since it isn't
-        // part of the onboarding-reset set. Reset it explicitly here so each
-        // test in this block starts from the schema default (300s) regardless
-        // of what a previous test set it to.
-        await testDb.updateTable('settings').set({ terminal_idle_notify_seconds: 300 }).where('id', '=', 1).execute();
+        // The idle threshold is the session owner's preference (users row).
+        await testDb
+            .insertInto('users')
+            .values({ id: 'idle-owner', email: 'idle@example.com', display_name: 'Idle', org_role: 'member' })
+            .execute();
         await insertProject('p-csh-idle', 'CSI');
     });
 
@@ -921,13 +924,14 @@ describe('readIdleThresholdMs / notifyTerminalWaiting (DB-backed idle fire)', ()
     it('uses the configured terminal_idle_notify_seconds when set to a small positive value', async () => {
         // Shrink the threshold to 1s so the idle tick fires notifyTerminalWaiting
         // almost immediately instead of waiting the 300s default.
-        await testDb.updateTable('settings').set({ terminal_idle_notify_seconds: 1 }).where('id', '=', 1).execute();
+        await testDb.updateTable('users').set({ terminal_idle_notify_seconds: 1 }).execute();
 
         const id = freshId();
         await testDb
             .insertInto('cli_sessions')
             .values({
                 id,
+                user_id: 'idle-owner',
                 project_id: 'p-csh-idle',
                 cli: 'claude',
                 model: 'claude-opus-4-7',
@@ -968,7 +972,7 @@ describe('readIdleThresholdMs / notifyTerminalWaiting (DB-backed idle fire)', ()
     it('falls back to the default threshold when terminal_idle_notify_seconds is not a usable positive number', async () => {
         // 0 fails the `secs > 0` guard, forcing readIdleThresholdMs to return
         // IDLE_THRESHOLD_DEFAULT_MS (300_000ms) instead.
-        await testDb.updateTable('settings').set({ terminal_idle_notify_seconds: 0 }).where('id', '=', 1).execute();
+        await testDb.updateTable('users').set({ terminal_idle_notify_seconds: 0 }).execute();
 
         const id = freshId();
         startSession({ sessionId: id, cli: 'claude', worktreePath: '/tmp', cliSessionId: id, model: 'claude-opus-4-7' });
@@ -987,9 +991,9 @@ describe('readIdleThresholdMs / notifyTerminalWaiting (DB-backed idle fire)', ()
     });
 
     it('skips notifying when the cli_sessions row is missing (deleted mid-flight)', async () => {
-        // No cli_sessions row is inserted for this id -- notifyTerminalWaiting's
-        // `!row` guard should short-circuit before building any message.
-        await testDb.updateTable('settings').set({ terminal_idle_notify_seconds: 1 }).where('id', '=', 1).execute();
+        // No row means no owner, so the threshold falls back to the 300s
+        // default: a short tick neither marks the session idle nor notifies.
+        await testDb.updateTable('users').set({ terminal_idle_notify_seconds: 1 }).execute();
 
         const id = freshId();
         startSession({ sessionId: id, cli: 'claude', worktreePath: '/tmp', cliSessionId: id, model: 'claude-opus-4-7' });
@@ -998,27 +1002,22 @@ describe('readIdleThresholdMs / notifyTerminalWaiting (DB-backed idle fire)', ()
 
         await waitPastOneSecondThreshold();
         await vi.advanceTimersByTimeAsync(5001);
-        // idleNotifiedAt is set synchronously inside the interval tick BEFORE
-        // the async notifyTerminalWaiting() call, so it's safe to assert right
-        // after advancing (no real I/O needed to observe it).
-        await vi.waitFor(() => expect(__peekSessionStateForTest(id)?.idleNotifiedAt).not.toBeNull(), { timeout: 5_000 });
-
-        // Give the (row-missing) notifyTerminalWaiting call a moment to
-        // resolve, then confirm it never reached notificationsService.create.
         await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(__peekSessionStateForTest(id)?.idleNotifiedAt).toBeNull();
         expect(notificationsService.create).not.toHaveBeenCalled();
 
         pauseSession(id);
     });
 
     it('skips notifying when the cli_sessions row exists but status is not active', async () => {
-        await testDb.updateTable('settings').set({ terminal_idle_notify_seconds: 1 }).where('id', '=', 1).execute();
+        await testDb.updateTable('users').set({ terminal_idle_notify_seconds: 1 }).execute();
 
         const id = freshId();
         await testDb
             .insertInto('cli_sessions')
             .values({
                 id,
+                user_id: 'idle-owner',
                 project_id: 'p-csh-idle',
                 cli: 'claude',
                 model: 'claude-opus-4-7',
@@ -1045,13 +1044,14 @@ describe('readIdleThresholdMs / notifyTerminalWaiting (DB-backed idle fire)', ()
     });
 
     it('falls back to a generated title and null project/item ids when the row has empty title / null fks', async () => {
-        await testDb.updateTable('settings').set({ terminal_idle_notify_seconds: 1 }).where('id', '=', 1).execute();
+        await testDb.updateTable('users').set({ terminal_idle_notify_seconds: 1 }).execute();
 
         const id = freshId();
         await testDb
             .insertInto('cli_sessions')
             .values({
                 id,
+                user_id: 'idle-owner',
                 project_id: 'p-csh-idle',
                 cli: 'claude',
                 model: 'claude-opus-4-7',
@@ -1433,8 +1433,7 @@ describe('PTY onExit handler', () => {
         expect(sentTexts.some((t) => t.includes('[atlas-terminal] PTY exited with code 0'))).toBe(true);
 
         await vi.waitFor(() => expect(broadcastSSE).toHaveBeenCalledWith(
-            expect.objectContaining({ type: 'cli_session_status', cliSessionId: id, cliSessionStatus: 'paused' }),
-        ));
+            expect.objectContaining({ type: 'cli_session_status', cliSessionId: id, cliSessionStatus: 'paused' }), expect.anything()));
 
         pauseSession(id);
     });

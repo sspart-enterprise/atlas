@@ -242,6 +242,18 @@ describe('StopSessionReviewPanel', () => {
                 await screen.findByRole('button', { name: /back to file list/i })
             ).toBeInTheDocument();
         });
+
+        it('Back returns from the diff to the file list', async () => {
+            matchNarrow();
+            stubPatch();
+            renderPanel();
+            fireEvent.click(screen.getByText('foo.ts'));
+            fireEvent.click(await screen.findByRole('button', { name: /back to file list/i }));
+            expect(screen.getByText(/select a file to see its changes/i)).toBeInTheDocument();
+            expect(
+                screen.queryByRole('button', { name: /back to file list/i })
+            ).not.toBeInTheDocument();
+        });
     });
 
     it('handles a scope with no files', () => {

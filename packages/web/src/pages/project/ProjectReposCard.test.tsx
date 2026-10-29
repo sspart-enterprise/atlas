@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import type { IProjectRepo } from '@atlas/shared';
-import { makeProject, makeProjectRepo } from '../../test-utils/factories.js';
+import { makeProject, makeProjectRepo, makeUser } from '../../test-utils/factories.js';
+import * as apiModule from '../../api/api.js';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { Toast } from '../../components/Toast.js';
@@ -35,7 +36,7 @@ const CREDENTIAL = {
     updated_at: '2026-01-01T00:00:00.000Z',
 };
 
-const ROW_ACTIONS = ['Edit', 'Auto-fetch schedule…', 'Pull from remote…', 'Open folder', 'Remove'];
+const ROW_ACTIONS = ['Edit', 'Pull from remote…', 'Open folder', 'Remove'];
 
 /** Serves the list from a mutable array so a POST / DELETE shows on refetch. */
 function mockRepos(initial: IProjectRepo[]) {
@@ -85,6 +86,10 @@ async function fillConnectForm() {
     return dialog;
 }
 
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
 describe('ProjectReposCard', () => {
     it('a failed repo load says so with Retry, and Retry recovers', async () => {
         let fail = true;
@@ -129,18 +134,6 @@ describe('ProjectReposCard', () => {
             fireEvent.keyDown(menu, { key: 'Escape' });
             await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
         }
-    });
-
-    it('marks the repos that have an auto-fetch schedule', async () => {
-        mockRepos([API, WEB]);
-        server.use(
-            http.get(`${BASE}/schedules`, () =>
-                HttpResponse.json([{ repo_id: API.id, preset: 'daily', next_run_at: null }])
-            )
-        );
-        renderCard();
-        expect(await screen.findByText('Auto-fetch · daily')).toBeInTheDocument();
-        expect(screen.getAllByText(/^Auto-fetch · /)).toHaveLength(1);
     });
 
     it('shows an empty state when the project has no repos', async () => {
@@ -403,39 +396,6 @@ describe('ProjectReposCard', () => {
         expect(await screen.findByText('abc123')).toBeInTheDocument();
     });
 
-    it('opens the auto-fetch schedule for the repo the row menu names', async () => {
-        mockRepos([API, WEB]);
-        server.use(
-            http.get(`${BASE}/projects/p1/repos/r-web/schedule`, () =>
-                HttpResponse.json({
-                    repo_id: 'r-web',
-                    project_id: 'p1',
-                    enabled: false,
-                    preset: 'daily',
-                    cron_expression: '0 6 * * *',
-                    time_of_day: '06:00',
-                    weekday: 1,
-                    skip_if_dirty: true,
-                    pause_while_agents_active: true,
-                    conflict_policy: 'skip',
-                    last_run_at: null,
-                    last_run_status: null,
-                    last_run_detail: null,
-                    next_run_at: null,
-                    auth_failure_count: 0,
-                    created_at: '2026-01-01T00:00:00.000Z',
-                    updated_at: '2026-01-01T00:00:00.000Z',
-                })
-            )
-        );
-        renderCard();
-
-        await clickRowAction('web', 'Auto-fetch schedule…');
-        expect(await screen.findByText('Auto-fetch schedule')).toBeInTheDocument();
-        // The branch it pulls is the repo's, not the project's.
-        expect(await screen.findByText(/origin\/develop/)).toBeInTheDocument();
-    });
-
     // ─── Backing out of a row action ────────────────────────────────────────
     //
     // Every one of these dialogs is opened from the kebab of a specific row.
@@ -487,46 +447,6 @@ describe('ProjectReposCard', () => {
 
         await waitFor(() => expect(screen.queryByText('Pull from remote?')).toBeNull());
         expect(recloned).toBe(false);
-    });
-
-    it('closes the auto-fetch schedule dialog without saving', async () => {
-        mockRepos([API, WEB]);
-        let saved = false;
-        server.use(
-            http.get(`${BASE}/projects/p1/repos/r-web/schedule`, () =>
-                HttpResponse.json({
-                    repo_id: 'r-web',
-                    project_id: 'p1',
-                    enabled: false,
-                    preset: 'daily',
-                    cron_expression: '0 6 * * *',
-                    time_of_day: '06:00',
-                    weekday: 1,
-                    skip_if_dirty: true,
-                    pause_while_agents_active: true,
-                    conflict_policy: 'skip',
-                    last_run_at: null,
-                    last_run_status: null,
-                    last_run_detail: null,
-                    next_run_at: null,
-                    auth_failure_count: 0,
-                    created_at: '2026-01-01T00:00:00.000Z',
-                    updated_at: '2026-01-01T00:00:00.000Z',
-                })
-            ),
-            http.put(`${BASE}/projects/p1/repos/r-web/schedule`, () => {
-                saved = true;
-                return HttpResponse.json({});
-            })
-        );
-        renderCard();
-
-        await clickRowAction('web', 'Auto-fetch schedule…');
-        const dialog = await screen.findByRole('dialog');
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-
-        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-        expect(saved).toBe(false);
     });
 
     it('keeps the edit dialog open and names the error when the branch save fails', async () => {
@@ -594,7 +514,7 @@ describe('ProjectReposCard', () => {
         await waitFor(() => expect(within(dialog).queryByLabelText(/default branch/i)).toBeNull());
     });
 
-    it('leaves the dialog for Settings → Credentials when asked to manage them', async () => {
+    it('leaves the dialog for Admin → Service credentials when asked to manage them', async () => {
         // The Owner hits this when the repo needs a credential they have not
         // created yet; leaving the dialog open behind the navigation would
         // strand a modal over the settings page.
@@ -605,5 +525,112 @@ describe('ProjectReposCard', () => {
 
         fireEvent.click(within(dialog).getByText('manage in Settings'));
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('keeps the repo and toasts the reason when removing fails, generic for a non-Error', async () => {
+        mockRepos([API, WEB]);
+        server.use(
+            http.delete(`${BASE}/projects/p1/repos/r-web`, () =>
+                HttpResponse.json({ error: 'A running Task uses web' }, { status: 409 })
+            )
+        );
+        renderCard();
+
+        await clickRowAction('web', 'Remove');
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
+        expect(await screen.findByText('A running Task uses web')).toBeInTheDocument();
+        expect(screen.getByTestId('repo-row-web')).toBeInTheDocument();
+
+        vi.spyOn(apiModule.api.projects, 'removeRepo').mockRejectedValueOnce('nope');
+        await clickRowAction('web', 'Remove');
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
+        expect(await screen.findByText('Could not remove the repo')).toBeInTheDocument();
+    });
+
+    it('a non-Error failure to open the folder says "Unknown error"', async () => {
+        mockRepos([API, WEB]);
+        vi.spyOn(apiModule.api.projects, 'reveal').mockRejectedValueOnce('nope');
+        renderCard();
+
+        await clickRowAction('web', 'Open folder');
+        expect(await screen.findByText('Could not open folder')).toBeInTheDocument();
+        expect(screen.getByText('Unknown error')).toBeInTheDocument();
+    });
+
+    it('the edit dialog shows Saving… while saving, then closes with a toast', async () => {
+        mockRepos([API, WEB]);
+        let release!: () => void;
+        const gate = new Promise<void>((r) => (release = r));
+        server.use(
+            http.patch(`${BASE}/projects/p1/repos/r-web`, async () => {
+                await gate;
+                return HttpResponse.json({ ...WEB, default_branch: 'main' });
+            })
+        );
+        renderCard();
+
+        await clickRowAction('web', 'Edit');
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.change(within(dialog).getByLabelText(/default branch/i), { target: { value: 'main' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+        expect(await within(dialog).findByRole('button', { name: 'Saving…' })).toBeDisabled();
+        expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+        release();
+        expect(await screen.findByText('Saved web')).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('a non-Error save failure says "Could not save"', async () => {
+        mockRepos([API, WEB]);
+        vi.spyOn(apiModule.api.projects, 'updateRepo').mockRejectedValueOnce('nope');
+        renderCard();
+
+        await clickRowAction('web', 'Edit');
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+        expect(await within(dialog).findByText('Could not save')).toBeInTheDocument();
+    });
+
+    it('the edit dialog leaves for Admin → Service credentials when asked to manage them', async () => {
+        mockRepos([API, WEB]);
+        renderCard();
+
+        await clickRowAction('web', 'Edit');
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(await within(dialog).findByRole('button', { name: 'manage in Settings' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('a project member may only open a checkout; a viewer gets no row actions', async () => {
+        mockRepos([API, WEB]);
+        let role: 'member' | 'viewer' = 'member';
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ id: 'u1', org_role: 'member' }))),
+            http.get(`${BASE}/projects/p1/members`, () =>
+                HttpResponse.json([
+                    {
+                        project_id: 'p1',
+                        user_id: 'u1',
+                        role,
+                        display_name: 'Me',
+                        email: 'me@x.io',
+                        accent_color: '#000',
+                        status: 'active',
+                    },
+                ])
+            )
+        );
+        const { unmount } = renderCard();
+        // Until the role loads nothing is hidden; wait for the admin-only button to go.
+        await screen.findByTestId('repo-row-web');
+        await waitFor(() => expect(screen.queryByRole('button', { name: /add repo/i })).toBeNull());
+        const menu = await openRowMenu('web');
+        expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Open folder']);
+        unmount();
+
+        role = 'viewer';
+        renderCard();
+        expect(await screen.findByTestId('repo-row-web')).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Actions for web' })).toBeNull());
     });
 });

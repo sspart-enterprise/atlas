@@ -54,6 +54,7 @@ Single-page form to draft a Task and either save it as a draft or submit it. Sub
 - `PATCH /api/tasks/:id/status` (Submit with no workflow)
 
 ## Permissions / guards
+- The **Project** select lists only projects where the caller is a member or admin (`useProjectRoles`); viewers can't create Tasks there.
 - Post-onboarding only.
 
 ## Edge cases / quirks

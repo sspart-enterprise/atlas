@@ -173,10 +173,10 @@ describe('guardrailsService', () => {
     });
 
     describe('markSaved', () => {
-        it('stamps settings.guardrails_published_at and returns the ISO string', async () => {
+        it('stamps org_settings.guardrails_published_at and returns the ISO string', async () => {
             const iso = await guardrailsService.markSaved();
             expect(iso).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-            const row = (await sql<{ guardrails_published_at: Date | string | null }>`SELECT guardrails_published_at FROM settings WHERE id = 1`.execute(
+            const row = (await sql<{ guardrails_published_at: Date | string | null }>`SELECT guardrails_published_at FROM org_settings WHERE id = 1`.execute(
                 testDb,
             )).rows[0]!;
             const stamped =

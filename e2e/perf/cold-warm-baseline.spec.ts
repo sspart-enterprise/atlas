@@ -38,7 +38,7 @@ const STATIC_ROUTES = [
     '/reminders',
     '/guardrails',
     '/settings',
-    '/settings/credentials',
+    '/admin/credentials',
     '/analytics',
     '/scratch-pad',
     // Seeded by e2e/fixtures/run-seed.ts: Task ETM-1 and its sub-task ETM-2.

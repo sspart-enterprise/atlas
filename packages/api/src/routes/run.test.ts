@@ -30,7 +30,7 @@ vi.mock('../services/agent-runner.js', () => ({
     cancelRun: vi.fn().mockResolvedValue({ cancelled: false, pidKilled: null }),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 
@@ -57,7 +57,7 @@ beforeEach(async () => {
         status: 'ready',
         assignee_agent_id: 'agent-coder',
     });
-    app = await buildApp({ logger: false });
+    app = await buildTestApp({ logger: false });
     await app.ready();
 });
 
@@ -313,8 +313,7 @@ describe('POST /api/run/:id/stop — kill switch (W6)', () => {
                 type: 'run_completed',
                 runId: 'run-q',
                 status: 'cancelled',
-            })
-        );
+            }), expect.anything());
     });
 
     it('broadcasts the actual row status, not a hard-coded cancelled, when the row was finalised mid-handler', async () => {
@@ -354,8 +353,7 @@ describe('POST /api/run/:id/stop — kill switch (W6)', () => {
                 type: 'run_completed',
                 runId: 'run-race',
                 status: 'completed',
-            })
-        );
+            }), expect.anything());
 
         const row = await testDb
             .selectFrom('agent_runs')

@@ -1,3 +1,4 @@
+import { currentUserId } from './authz.js';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import type { EventsLogExecutor } from './events-log.js';
@@ -20,6 +21,7 @@ export interface IItemRow {
     assignee_agent_id: string | null;
     workflow_id: string | null;
     reporter_agent_id: string | null;
+    owner_user_id: string | null;
     priority: IssuePriority | null;
     spec_md: string | null;
     pr_url: string | null;
@@ -57,6 +59,7 @@ export function rowToTask(r: IItemRow): ITask {
         assignee_agent_id: r.assignee_agent_id,
         workflow_id: r.workflow_id ?? null,
         reporter_agent_id: r.reporter_agent_id,
+        owner_user_id: r.owner_user_id ?? null,
         priority: r.priority ?? 'normal',
         acceptance_criteria: NN(r.acceptance_criteria),
         spec_md: r.spec_md,
@@ -86,6 +89,7 @@ export function rowToSubTask(r: IItemRow): ISubTask {
         status: r.status,
         assignee_agent_id: r.assignee_agent_id,
         reporter_agent_id: r.reporter_agent_id,
+        owner_user_id: r.owner_user_id ?? null,
         priority: r.priority ?? 'normal',
         acceptance_criteria: NN(r.acceptance_criteria),
         started_at: r.started_at,
@@ -110,6 +114,8 @@ export interface CreateItemInput {
     status?: IssueStatus | undefined;
     assignee_agent_id?: string | null | undefined;
     reporter_agent_id?: string | null | undefined;
+    /** Unset: the parent's owner for a sub-task, else the person creating it. */
+    owner_user_id?: string | null | undefined;
     priority?: IssuePriority | undefined;
     spec_md?: string | null | undefined;
     pr_url?: string | null | undefined;
@@ -133,15 +139,17 @@ export async function createItem(input: CreateItemInput): Promise<IItemRow> {
         // Resolve project_id from parent if we have one (parent_id IS the same
         // project — items don't cross projects).
         let projectId = input.project_id;
+        const parent = input.parent_id
+            ? await trx.selectFrom('items').select(['project_id', 'owner_user_id']).where('id', '=', input.parent_id).executeTakeFirst()
+            : undefined;
         if (!projectId && input.parent_id) {
-            const parent = await trx
-                .selectFrom('items')
-                .select('project_id')
-                .where('id', '=', input.parent_id)
-                .executeTakeFirst();
             if (!parent) throw new Error(`Parent ${input.parent_id} not found`);
             projectId = parent.project_id;
         }
+        // Spec §6.2: a Task's owner is a person (its creator by default);
+        // sub-tasks inherit it. The reporter is the person when no agent reported it.
+        const person = currentUserId();
+        const owner = input.owner_user_id !== undefined ? input.owner_user_id : parent ? parent.owner_user_id : person;
 
         // Allocate issue key
         const counterRow = await trx
@@ -173,6 +181,8 @@ export async function createItem(input: CreateItemInput): Promise<IItemRow> {
                 status: input.status ?? 'draft',
                 assignee_agent_id: input.assignee_agent_id ?? null,
                 reporter_agent_id: input.reporter_agent_id ?? null,
+                reporter_user_id: input.reporter_agent_id ? null : person,
+                owner_user_id: owner,
                 priority: input.priority ?? 'normal',
                 spec_md: input.spec_md ?? null,
                 pr_url: input.pr_url ?? null,

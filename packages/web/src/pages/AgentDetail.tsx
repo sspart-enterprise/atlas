@@ -27,7 +27,6 @@ import { AgentSidebar } from './agents/AgentSidebar.js';
 import { OverviewTab } from './agents/OverviewTab.js';
 import { MarketplaceUpgradeBanner } from './agents/MarketplaceUpgradeBanner.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { TeamManagedAlert } from '../components/TeamManagedAlert.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 
 // Only the default tab (Overview) loads with the page; the other tabs and
@@ -107,6 +106,7 @@ export function AgentDetail() {
     const isPaused = agent?.status === 'inactive';
 
     const handlePauseToggle = useCallback(() => {
+        /* v8 ignore next -- unreachable: only invoked from controls that render after the `!agent` early return below; the guard narrows `agent` inside this closure */
         if (!agent) return;
         updateAgent.mutate(
             { id: agent.id, data: { status: isPaused ? 'active' : 'inactive' } },
@@ -131,6 +131,7 @@ export function AgentDetail() {
     // Stable object identity so AgentHero (memo'd) doesn't tear down on every
     // parent re-render. handlePauseToggle is the only non-trivial dep.
     const handleExport = useCallback(() => {
+        /* v8 ignore next -- unreachable: only invoked from controls that render after the `!agent` early return below; the guard narrows `agent` inside this closure */
         if (!agent) return;
         window.location.href = api.agents.exportZipUrl(agent.id);
     }, [agent]);
@@ -165,6 +166,7 @@ export function AgentDetail() {
     }
 
     function confirmDelete() {
+        /* v8 ignore next -- unreachable: confirmDelete is only reachable from DeleteAgentModal, which renders after the `!agent` early return; the guard narrows `agent` inside this closure */
         if (!agent) return;
         setDeleting(true);
         void api.agents
@@ -202,7 +204,6 @@ export function AgentDetail() {
                 />
             </Box>
 
-            <TeamManagedAlert managed={agent.team_managed} noun="agent" sx={{ mb: 2 }} />
             <AgentHero
                 agent={agent}
                 view={view}

@@ -5,11 +5,11 @@ import Typography from '@mui/material/Typography';
 import Divider from '@mui/material/Divider';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { useSidenavCounts } from '../hooks/useSidenavCounts.js';
-import { useSettings } from '../hooks/useSettings.js';
 import { prefetchRoute } from '../utils/prefetchRoute.js';
 import { useConfirmLeave } from '../hooks/useDraftGuard.js';
 import type { SidenavCounts } from '../api/types.js';
-import { InitialAvatar } from './InitialAvatar.js';
+import { UserMenu } from './UserMenu.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { AtlasLogo } from './AtlasLogo.js';
 
 interface NavItem {
@@ -99,11 +99,27 @@ const NAV_GROUPS: NavGroup[] = [
                 unreadKey: 'notifications',
             },
             { key: 'reminders', icon: 'alarm', label: 'Reminders', path: '/reminders' },
+            { key: 'runners', icon: 'dns', label: 'My runners', path: '/runners' },
             { key: 'guardrails', icon: 'shield', label: 'Guard-rails', path: '/guardrails' },
-            { key: 'settings', icon: 'settings', label: 'Settings', path: '/settings' },
+            { key: 'settings', icon: 'settings', label: 'Preferences', path: '/settings' },
         ],
     },
 ];
+
+// Spec §9 `/admin/*`: org admins only; members never see the group.
+export const ADMIN_NAV_ITEMS: NavItem[] = [
+    { key: 'admin-org', icon: 'enterprise', label: 'Org settings', path: '/admin/org' },
+    { key: 'admin-users', icon: 'group', label: 'Users', path: '/admin/users' },
+    { key: 'admin-sso', icon: 'security', label: 'SSO', path: '/admin/sso' },
+    { key: 'admin-runners', icon: 'dns', label: 'Runners', path: '/admin/runners' },
+    { key: 'admin-credentials', icon: 'password', label: 'Service credentials', path: '/admin/credentials' },
+    { key: 'admin-secrets', icon: 'token', label: 'Shared secrets', path: '/admin/secrets' },
+    { key: 'admin-models', icon: 'memory', label: 'Model registry', path: '/admin/models' },
+    { key: 'admin-jira', icon: 'sync', label: 'Jira', path: '/admin/jira' },
+    { key: 'admin-audit', icon: 'history', label: 'Audit log', path: '/admin/audit' },
+    { key: 'admin-license', icon: 'key', label: 'License', path: '/admin/license' },
+];
+const ADMIN_GROUP: NavGroup = { group: 'Admin', items: ADMIN_NAV_ITEMS };
 
 interface SidenavProps {
     onNavigate?: () => void;
@@ -113,11 +129,9 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
     const navigate = useNavigate();
     const location = useLocation();
     const counts = useSidenavCounts();
-    const { data: settings } = useSettings();
-
-    const ownerName = settings?.owner_name ?? 'Owner';
-
     const confirmLeave = useConfirmLeave();
+    const isAdmin = useCurrentUser()?.org_role === 'admin';
+    const groups = isAdmin ? [...NAV_GROUPS, ADMIN_GROUP] : NAV_GROUPS;
 
     const go = (path: string) =>
         confirmLeave(() => {
@@ -136,7 +150,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
         if (path === '/sub-tasks' || path.startsWith('/sub-tasks/')) return 'tasks';
         let bestKey: string | null = null;
         let bestLen = -1;
-        for (const group of NAV_GROUPS) {
+        for (const group of groups) {
             for (const item of group.items) {
                 if (item.path === '/') continue;
                 const matches = path === item.path || path.startsWith(item.path + '/');
@@ -206,7 +220,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
 
             {/* Nav Groups */}
             <Box sx={{ flex: 1, overflow: 'auto', py: 2 }}>
-                {NAV_GROUPS.map((group) => (
+                {groups.map((group) => (
                     <Box key={group.group} sx={{ px: 3, mb: 1 }}>
                         <Typography
                             sx={{
@@ -409,51 +423,8 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
 
             <Divider sx={{ borderColor: ATLAS_PALETTE.sideBorder }} />
 
-            {/* Footer: Owner */}
-            <Box sx={{ p: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                {/* Owner row */}
-                <Box
-                    onClick={() => go('/settings')}
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '10px',
-                        px: 2,
-                        py: 1.5,
-                        borderRadius: '8px',
-                        cursor: 'pointer',
-                        transition: 'all 150ms ease',
-                        '&:hover': { background: ATLAS_PALETTE.slate08 },
-                    }}
-                >
-                    <InitialAvatar
-                        name={ownerName}
-                        color={settings?.accent_color || ATLAS_PALETTE.sideTextStrong}
-                        size={28}
-                        fontSize={13}
-                        fontWeight={600}
-                    />
-                    <Box sx={{ flex: 1, lineHeight: 1.2, minWidth: 0 }}>
-                        <Typography
-                            sx={{
-                                fontSize: 13,
-                                fontWeight: 500,
-                                color: ATLAS_PALETTE.sideTextStrong,
-                                display: 'block',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
-                            {ownerName}
-                        </Typography>
-                        <Typography
-                            sx={{ fontSize: 11, color: ATLAS_PALETTE.sideMuted, display: 'block' }}
-                        >
-                            Owner
-                        </Typography>
-                    </Box>
-                </Box>
+            <Box sx={{ p: 4 }}>
+                <UserMenu onNavigate={go} />
             </Box>
         </Box>
     );

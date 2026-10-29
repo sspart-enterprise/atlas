@@ -1,8 +1,8 @@
 import { createServer, type Server } from 'node:http';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
-import { API, FAKE_TELEGRAM_PORT, apiGet, apiPost, chainGraph, createTask, createWorkflow } from '../helpers/api.js';
-import { insertNotifications, sql, type NotificationRow } from '../helpers/db.js';
+import { API, FAKE_TELEGRAM_PORT, apiGet, apiPost, chainGraph, createTask, createWorkflow, setPrefs } from '../helpers/api.js';
+import { E2E_RECIPIENT, insertNotifications, sql, type NotificationRow } from '../helpers/db.js';
 
 // /notifications against the REAL API: every event type's icon, label and click
 // target; every delivery chip and its action (Resend, Retry, Cancel, Send now)
@@ -42,22 +42,22 @@ function unparseable(body: string): boolean {
     return odd('_') || odd('*') || odd('`') || text.split('[').length !== text.split(']').length;
 }
 
+// The channel is the signed-in admin's own: they are the only user, so every
+// system event and every Resend goes to it.
 async function telegram(request: APIRequestContext, token: string | null): Promise<void> {
-    const res = await request.patch(`${API}/api/settings/external-notification`, {
-        data: { external_notification_provider: 'telegram', external_notification_token: token, external_notification_chat_id: token ? '42' : null },
-    });
-    expect(res.status(), await res.text()).toBeLessThan(300);
+    await setPrefs(request, { notify_provider: 'telegram', notify_token: token, notify_chat_id: token ? '42' : null });
 }
 
 /** Quiet hours around now (UTC), so the minute tick never sends a held row mid-test. */
 async function quietNow(request: APIRequestContext, on: boolean): Promise<void> {
     const h = new Date().getUTCHours();
     const hh = (n: number) => `${String((n + 24) % 24).padStart(2, '0')}:00`;
-    await request.patch(`${API}/api/settings/notifications`, {
-        data: on
-            ? { quiet_hours_enabled: 1, quiet_hours_from: hh(h - 1), quiet_hours_to: hh(h + 2), quiet_hours_timezone: 'UTC' }
-            : { quiet_hours_enabled: 0, quiet_hours_from: '22:00', quiet_hours_to: '08:00' },
-    });
+    await setPrefs(
+        request,
+        on
+            ? { quiet_hours_enabled: true, quiet_hours_from: hh(h - 1), quiet_hours_to: hh(h + 2), timezone: 'UTC' }
+            : { quiet_hours_enabled: false, quiet_hours_from: '22:00', quiet_hours_to: '08:00' },
+    );
 }
 
 test.beforeEach(() => {
@@ -87,13 +87,9 @@ const EVENTS: Array<{ row: NotificationRow; label: string; icon: string; url: Re
     { row: { event_type: 'agent_error_no_item', message: 'Freedom run failed', link_url: '/agents/agent-x/runs/run-2' }, label: 'Agent Run Failed', icon: 'error', url: /\/agents\/agent-x\/runs\/run-2$/ },
     { row: { event_type: 'ci_failed', message: 'CI failed on the ETM-1 PR', kind: 'needs_you', item_id: 'ETM-1' }, label: 'CI Failed', icon: 'bug_report', url: /\/tasks\/ETM-1$/ },
     { row: { event_type: 'reminder', message: 'Water the plants (an older reminder row)', kind: 'system' }, label: 'Reminder', icon: 'alarm', url: /\/reminders$/ },
-    { row: { event_type: 'jira_sync', message: 'Jira sync failed: 401', kind: 'needs_you' }, label: 'Jira', icon: 'sync_alt', url: /\/settings\?tab=jira$/ },
+    { row: { event_type: 'jira_sync', message: 'Jira sync failed: 401', kind: 'needs_you' }, label: 'Jira', icon: 'sync_alt', url: /\/admin\/jira$/ },
     { row: { event_type: 'terminal.waiting_for_input', message: 'Terminal "fix" is idle', kind: 'needs_you', link_url: '/terminal/s-1' }, label: 'Terminal Waiting', icon: 'terminal', url: /\/terminal\/s-1$/ },
-    { row: { event_type: 'autofetch_success', message: 'Auto-fetch pulled 3 commits', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Auto-fetch Success', icon: 'sync', url: /\/projects\/e2e-terminal-project$/ },
-    { row: { event_type: 'autofetch_skipped', message: 'Auto-fetch skipped: dirty tree', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Auto-fetch Skipped', icon: 'sync_disabled', url: /\/projects\/e2e-terminal-project$/ },
-    { row: { event_type: 'autofetch_failed', message: 'Auto-fetch failed: remote hung up', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Auto-fetch Failed', icon: 'cloud_off', url: /\/projects\/e2e-terminal-project$/ },
-    { row: { event_type: 'autofetch_conflict', message: 'Auto-fetch hit a conflict', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Auto-fetch Conflict', icon: 'merge_type', url: /\/projects\/e2e-terminal-project$/ },
-    { row: { event_type: 'autofetch_disabled', message: 'Auto-fetch turned off after 3 failures', kind: 'needs_you', project_id: 'e2e-terminal-project' }, label: 'Auto-fetch Disabled', icon: 'block', url: /\/projects\/e2e-terminal-project$/ },
+    { row: { event_type: 'reclone_failed', message: 'Pull failed: remote hung up', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Pull Failed', icon: 'cloud_off', url: /\/projects\/e2e-terminal-project$/ },
     { row: { event_type: 'some_new_event', message: 'A producer this page does not know yet' }, label: 'Some New Event', icon: 'notifications', url: /\/notifications$/ },
 ];
 
@@ -117,7 +113,7 @@ test.describe('/notifications — every event type', () => {
         await goto(page, '/notifications?tab=in-app');
         await feedCard(page, 'Jira sync failed: 401').focus();
         await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(/\/settings\?tab=jira$/);
+        await expect(page).toHaveURL(/\/admin\/jira$/);
         await page.goBack();
         await feedCard(page, 'Water the plants').focus();
         await page.keyboard.press(' ');
@@ -236,7 +232,7 @@ test.describe('/notifications — Notification Log: chips, pills, actions', () =
         await telegram(request, null);
         await page.reload();
         await logRow(page, 'Row failed').getByRole('button', { name: 'Retry' }).click();
-        await expect(page.getByText('No external channel is connected. Set one up in Settings → Notifications.')).toBeVisible();
+        await expect(page.getByText('No external channel is connected. Set one up in Preferences → Notifications.')).toBeVisible();
         await expect(logRow(page, 'Row failed')).toContainText('429');
     });
 
@@ -258,7 +254,7 @@ test.describe('/notifications — empty, error and the header', () => {
         await goto(page, '/notifications');
         await expect(page.getByText('No External Channel Yet')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Send a Test Message' })).toBeDisabled();
-        await page.getByRole('link', { name: 'Settings → Notifications' }).click();
+        await page.getByRole('link', { name: 'Preferences → Notifications' }).click();
         await expect(page).toHaveURL(/\/settings\?tab=notifications$/);
     });
 
@@ -301,7 +297,7 @@ test.describe('/notifications — In-App Feed', () => {
             { event_type: 'workflow_run', message: 'Stale park', kind: 'needs_you', item_id: 'ETM-1' },
             { event_type: 'jira_sync', message: 'Needs two', kind: 'needs_you' },
             { event_type: 'agent_completed_no_item', message: 'An update', kind: 'update' },
-            { event_type: 'autofetch_success', message: 'A system row', kind: 'system', project_id: 'e2e-terminal-project' },
+            { event_type: 'reclone_failed', message: 'A system row', kind: 'system', project_id: 'e2e-terminal-project' },
             { event_type: 'mcp_external', message: 'Log only', kind: 'system', in_app: false, external_status: 'sent' },
         ]);
         await goto(page, '/notifications?tab=in-app');
@@ -340,8 +336,8 @@ test.describe('/notifications — In-App Feed', () => {
     });
 
     test('Load more pages the feed 200 at a time, on both tabs', async ({ page }) => {
-        sql(`INSERT INTO notifications (event_type, message, kind, external_status, sent_external, created_at)
-             SELECT 'reminder', 'Paged row ' || g, 'system', 'sent', 1, now() - (g || ' minutes')::interval FROM generate_series(1, 205) g`);
+        sql(`INSERT INTO notifications (event_type, message, kind, external_status, sent_external, created_at, user_id)
+             SELECT 'reminder', 'Paged row ' || g, 'system', 'sent', 1, now() - (g || ' minutes')::interval, ${E2E_RECIPIENT} FROM generate_series(1, 205) g`);
         await goto(page, '/notifications?tab=in-app');
         await expect(page.getByTestId('notification-card')).toHaveCount(200);
         await expect(feedCard(page, 'Paged row 200')).toBeVisible();
@@ -406,7 +402,7 @@ test.describe('/notifications — badge, popover, Mark All Read', () => {
         await expect(page.getByRole('button', { name: /^Unread:/ })).toHaveCount(0);
         await page.getByRole('button', { name: 'Notifications', exact: true }).click();
         await expect(pop.getByTestId('popover-unread')).toHaveText('No unread notifications');
-        await pop.getByRole('link', { name: 'Settings' }).click();
+        await pop.getByRole('link', { name: 'Preferences' }).click();
         await expect(page).toHaveURL(/\/settings\?tab=notifications$/);
         await page.getByRole('button', { name: 'Notifications', exact: true }).click();
         await page.getByRole('dialog', { name: 'Notifications status' }).getByRole('link', { name: 'Open notifications' }).click();
@@ -466,10 +462,10 @@ test.describe('/notifications — outward delivery from real producers', () => {
     test.beforeEach(async ({ request }) => {
         await telegram(request, 'good-token');
         await quietNow(request, false);
-        await request.patch(`${API}/api/settings/notifications`, { data: { external_notification_event_toggles: {} } });
+        await setPrefs(request, { notify_event_toggles: {} });
     });
     test.afterEach(async ({ request }) => {
-        await request.patch(`${API}/api/settings/notifications`, { data: { external_notification_event_toggles: {} } });
+        await setPrefs(request, { notify_event_toggles: {} });
     });
 
     async function parkThenReply(request: APIRequestContext, name: string) {
@@ -500,7 +496,7 @@ test.describe('/notifications — outward delivery from real producers', () => {
     });
 
     test('a finish whose toggle is off stays in the log as Skipped, naming the toggle, and Send now sends it', async ({ page, request }) => {
-        await request.patch(`${API}/api/settings/notifications`, { data: { external_notification_event_toggles: { 'workflow.finished': false } } });
+        await setPrefs(request, { notify_event_toggles: { 'workflow.finished': false } });
         const name = `E2E skip ${Date.now()}`;
         await parkThenReply(request, name);
         await goto(page, '/notifications');
@@ -515,7 +511,7 @@ test.describe('/notifications — outward delivery from real producers', () => {
 
     test('Settings lists every outward event with its own switch', async ({ page }) => {
         await goto(page, '/settings?tab=notifications');
-        for (const title of ['Task Finished', 'Agent Run Failed (no item)', 'CI Failed', 'Auto-fetch Failed', 'Reminders', 'Workflow Failed', 'Jira Sync Failed']) {
+        for (const title of ['Task Finished', 'Agent Run Failed (no item)', 'CI Failed', 'Reminders', 'Workflow Failed', 'Jira Sync Failed']) {
             await expect(page.getByRole('main').getByText(title, { exact: true })).toBeVisible();
         }
     });

@@ -25,6 +25,8 @@ export interface KanbanItem {
     title: string;
     status: IssueStatus;
     assignee_agent_id: string | null;
+    /** Not draggable: the viewer may not move it (a project viewer, spec §9). */
+    locked?: boolean | undefined;
 }
 
 interface Props {
@@ -328,7 +330,7 @@ export function WorkItemKanban({
                                         ownerAccent={ownerAccent}
                                         onDragStart={handleDragStart}
                                         onClick={() => onOpen(item)}
-                                        draggable={!isMobile}
+                                        draggable={!isMobile && !item.locked}
                                     />
                                 </Box>
                             ))}

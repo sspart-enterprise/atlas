@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import * as apiModule from '../../api/api.js';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeProject } from '../../test-utils/factories.js';
@@ -963,5 +964,155 @@ describe('ProjectEnvSecretsModal — copy and a11y', () => {
         expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
         expect(screen.queryByText(/Injected into every agent run/)).not.toBeInTheDocument();
         expect(screen.getByText(/not passed to agent runs/)).toBeInTheDocument();
+    });
+});
+
+describe('ProjectEnvSecretsModal — stored rows: export, copy and failure details', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    /** jsdom has no object URLs: stub them and hand back the exported Blob. */
+    function stubObjectUrls() {
+        const urlAny = URL as unknown as Record<string, unknown>;
+        const prev = { create: urlAny['createObjectURL'], revoke: urlAny['revokeObjectURL'] };
+        const blobs: Blob[] = [];
+        urlAny['createObjectURL'] = (b: Blob) => {
+            blobs.push(b);
+            return 'blob:fake';
+        };
+        urlAny['revokeObjectURL'] = () => undefined;
+        const restore = () => {
+            urlAny['createObjectURL'] = prev.create;
+            urlAny['revokeObjectURL'] = prev.revoke;
+        };
+        return { blobs, restore };
+    }
+
+    function mountFailingReveal() {
+        server.use(
+            http.get(`${BASE}/projects/p1/env`, () => HttpResponse.json(storedOnly)),
+            http.get(`${BASE}/projects/p1/env/:key/value`, () =>
+                HttpResponse.json({ error: 'Secret store is locked' }, { status: 500 })
+            )
+        );
+        renderWithProviders(
+            <>
+                <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
+                <Toast />
+            </>
+        );
+    }
+
+    it('export reveals each stored value so the backup is real, not blank', async () => {
+        const { blobs, restore } = stubObjectUrls();
+        try {
+            mountStored();
+            await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
+            await userEvent.click(screen.getByRole('button', { name: /^Export$/ }));
+            await waitFor(() => expect(blobs).toHaveLength(1));
+            const text = await new Promise<string>((resolve) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result));
+                reader.readAsText(blobs[0]!);
+            });
+            expect(text).toContain('postgres://prod/acme');
+            expect(text).toContain('sup3rs3cr3t');
+        } finally {
+            restore();
+        }
+    });
+
+    it('export aborts and says why when a stored value cannot be read', async () => {
+        const { blobs, restore } = stubObjectUrls();
+        try {
+            mountFailingReveal();
+            await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
+            await userEvent.click(screen.getByRole('button', { name: /^Export$/ }));
+            expect(await screen.findByText('Could not export secrets')).toBeInTheDocument();
+            expect(
+                screen.getByText('Failed to read one or more stored values — Secret store is locked')
+            ).toBeInTheDocument();
+            expect(blobs).toHaveLength(0);
+        } finally {
+            restore();
+        }
+    });
+
+    it('a non-Error export failure is stringified into the detail', async () => {
+        const { restore } = stubObjectUrls();
+        try {
+            mountStored();
+            vi.spyOn(apiModule.api.projects, 'revealEnv').mockRejectedValueOnce('vault offline');
+            await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
+            await userEvent.click(screen.getByRole('button', { name: /^Export$/ }));
+            expect(
+                await screen.findByText('Failed to read one or more stored values — vault offline')
+            ).toBeInTheDocument();
+        } finally {
+            restore();
+        }
+    });
+
+    it('a non-Error reveal failure is stringified into the toast', async () => {
+        mountStored();
+        vi.spyOn(apiModule.api.projects, 'revealEnv').mockRejectedValueOnce('vault offline');
+        await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
+        await userEvent.click(screen.getAllByLabelText(/^Reveal$/)[0]!);
+        expect(await screen.findByText('Could not reveal secret')).toBeInTheDocument();
+        expect(screen.getByText('vault offline')).toBeInTheDocument();
+    });
+
+    it('Reveal all uses the plural when several rows fail', async () => {
+        mountFailingReveal();
+        await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
+        await userEvent.click(screen.getByRole('button', { name: /Reveal all/i }));
+        expect(await screen.findByText('Could not reveal 2 secrets')).toBeInTheDocument();
+    });
+
+    it('a non-Error save failure is stringified into the toast', async () => {
+        mountStored();
+        vi.spyOn(apiModule.api.projects, 'saveEnv').mockRejectedValueOnce('disk full');
+        await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
+        await userEvent.click(screen.getAllByRole('button', { name: /remove/i })[0]!);
+        await userEvent.click(screen.getByRole('button', { name: /Save secrets/i }));
+        expect(await screen.findByText('Could not save secrets')).toBeInTheDocument();
+        expect(screen.getByText('disk full')).toBeInTheDocument();
+    });
+
+    it('copying a new, empty row copies nothing', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+        let reveals = 0;
+        server.use(
+            http.get(`${BASE}/projects/p1/env/:key/value`, () => {
+                reveals += 1;
+                return HttpResponse.json({ key: 'X', value: 'x' });
+            })
+        );
+        server.use(http.get(`${BASE}/projects/p1/env`, () => HttpResponse.json(storedOnly)));
+        renderWithProviders(
+            <>
+                <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
+                <Toast />
+            </>
+        );
+        await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
+        await userEvent.click(screen.getByRole('button', { name: /Add variable/i }));
+        await userEvent.click(screen.getAllByLabelText(/^Copy$/).at(-1)!);
+        expect(reveals).toBe(0);
+        expect(writeText).not.toHaveBeenCalled();
+        expect(screen.queryByText(/copied/)).not.toBeInTheDocument();
+    });
+
+    it('copying a stored row whose key was cleared labels the toast "value"', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+        mountStored();
+        const key = await screen.findByDisplayValue('DATABASE_URL');
+        await userEvent.clear(key);
+        await userEvent.click(screen.getAllByLabelText(/^Copy$/)[0]!);
+        await waitFor(() => expect(writeText).toHaveBeenCalledWith('postgres://prod/acme'));
+        expect(await screen.findByText('value copied')).toBeInTheDocument();
     });
 });

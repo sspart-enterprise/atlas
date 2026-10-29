@@ -61,7 +61,7 @@ vi.mock('./project-git-lock.js', () => ({
 }));
 
 vi.mock('./notifications.js', () => ({
-    notificationsService: { create: vi.fn().mockResolvedValue({ id: 1 }) },
+    notificationsService: { create: vi.fn().mockResolvedValue([{ id: 1 }]) },
 }));
 
 // Mock fs/promises — reclone-runner uses mkdir and writeFile for stash patch.

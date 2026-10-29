@@ -1,0 +1,280 @@
+#!/usr/bin/env bash
+# On-prem lifecycle drill (spec §10, docs/guide/install.md): clean install,
+# upgrade over the same volumes, backup → destroy → restore, restart
+# resilience, container hygiene. Everything it creates is named atlas-drill*
+# and is removed on exit (DRILL_KEEP=1 keeps the last stack for poking).
+#
+#   scripts/docker-drill.sh                 # build both images, run every step
+#   DRILL_SKIP_BUILD=1 scripts/docker-drill.sh install   # one step, prebuilt images
+#
+# Env: DRILL_PORT (18090), DRILL_NEW_REF (HEAD), DRILL_OLD_REF (a75d720, the
+# P3 commit: migrations 001-003, so the upgrade applies 004/005),
+# DRILL_LICENSE_PEM (~/.atlas-license-dev/license-dev-private.pem; the licence
+# check is skipped without it). Images build from `git archive <ref>`, so the
+# working tree (and its uncommitted changes) is never used or touched.
+# Works in Git Bash; needs docker, curl, openssl.
+set -u
+
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+PORT=${DRILL_PORT:-18090}
+NEW_REF=${DRILL_NEW_REF:-HEAD}
+OLD_REF=${DRILL_OLD_REF:-a75d720}
+PEM=${DRILL_LICENSE_PEM:-$HOME/.atlas-license-dev/license-dev-private.pem}
+PROJECT=atlas-drill
+NEW_IMAGE=atlas-drill:new
+OLD_IMAGE=atlas-drill:old
+BASE=http://localhost:$PORT
+# Windows docker needs C:/ paths; MSYS_NO_PATHCONV (for in-container paths) stops Git Bash converting them.
+native() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
+# Native path: Windows curl/docker get it too.
+WORK=$(native "$(mktemp -d "${TMPDIR:-/tmp}/atlas-drill.XXXXXX")")
+ENVF=$WORK/drill.env
+FAILS=0
+export MSYS_NO_PATHCONV=1
+
+pass() { printf '  PASS  %s\n' "$1"; }
+fail() { printf '  FAIL  %s\n' "$1"; FAILS=$((FAILS + 1)); }
+# check <description> <expected> <actual>
+check() { if [ "$2" = "$3" ]; then pass "$1 ($3)"; else fail "$1: expected $2, got $3 $(head -c 300 "$WORK/body" 2>/dev/null)"; fi; }
+step() { printf '\n== %s\n' "$1"; }
+
+dc() { ATLAS_IMAGE=$IMAGE docker compose -p "$PROJECT" -f "$(native "$REPO/deploy/docker-compose.yml")" --env-file "$ENVF" "$@"; }
+
+teardown() {
+    if [ "${DRILL_KEEP:-0}" = 1 ]; then echo "DRILL_KEEP=1: stack left up ($PROJECT, env $ENVF)"; return; fi
+    IMAGE=$NEW_IMAGE dc down -v --remove-orphans >/dev/null 2>&1
+    rm -rf "$WORK"
+}
+trap teardown EXIT
+
+# The env file is written, never printed: it holds the master key.
+new_env() {
+    {
+        echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+        echo "ATLAS_MASTER_KEY=$(openssl rand -base64 32)"
+        echo "ATLAS_PUBLIC_URL=$BASE"
+        echo "ATLAS_HTTP_PORT=$PORT"
+    } > "$ENVF"
+}
+
+wait_health() { # wait_health <seconds>
+    local i=0
+    while [ "$i" -lt "$1" ]; do
+        [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")" = 200 ] && return 0
+        sleep 2; i=$((i + 2))
+    done
+    return 1
+}
+
+# api <method> <path> [json] → prints the status code; body in $WORK/body.
+# Sends the session cookie and a matching Origin like the browser does.
+api() {
+    local args=(-s -o "$WORK/body" -w '%{http_code}' -X "$1" -H "Origin: $BASE")
+    [ -f "$WORK/cookie" ] && args+=(-H "Cookie: $(cat "$WORK/cookie")")
+    [ $# -ge 3 ] && args+=(-H 'Content-Type: application/json' --data "$3")
+    curl "${args[@]}" "$BASE$2"
+}
+body() { cat "$WORK/body"; }
+json_field() { grep -o "\"$1\":\"[^\"]*\"" "$WORK/body" | head -n1 | cut -d'"' -f4; }
+
+save_cookie() { # from the headers file written by curl -D
+    tr -d '\r' < "$WORK/headers" | sed -n 's/^[Ss]et-[Cc]ookie: \(atlas_session=[^;]*\).*/\1/p' | head -n1 > "$WORK/cookie"
+}
+
+ADMIN_EMAIL=admin@drill.example
+ADMIN_PASS=drill-password-1234
+
+setup_admin() {
+    rm -f "$WORK/cookie"
+    local tok
+    tok=$(dc logs atlas 2>/dev/null | sed -n 's/.*setup token: \([A-Za-z0-9_-]*\).*/\1/p' | tail -n1)
+    if [ -n "$tok" ]; then pass "setup token printed to the log (${#tok} chars)"; else fail "no setup token in the log"; return; fi
+    check "setup status needs_setup" 200 "$(api GET /api/setup/status)"
+    grep -q '"needs_setup":true' "$WORK/body" && pass "needs_setup true" || fail "needs_setup not true: $(body)"
+    local code
+    code=$(curl -s -D "$WORK/headers" -o "$WORK/body" -w '%{http_code}' -X POST "$BASE/api/setup" \
+        -H "Origin: $BASE" -H 'Content-Type: application/json' \
+        --data "{\"setup_token\":\"$tok\",\"admin\":{\"email\":\"$ADMIN_EMAIL\",\"display_name\":\"Drill Admin\",\"password\":\"$ADMIN_PASS\"},\"org_name\":\"Drill Org\",\"scheduling_timezone\":\"UTC\"}")
+    check "POST /api/setup creates the admin" 201 "$code"
+    check "setup replay refused" 409 "$(api POST /api/setup "{\"setup_token\":\"$tok\",\"admin\":{\"email\":\"x@drill.example\",\"display_name\":\"X\",\"password\":\"$ADMIN_PASS\"},\"org_name\":\"X\",\"scheduling_timezone\":\"UTC\"}")"
+}
+
+login() {
+    rm -f "$WORK/cookie"
+    local code
+    code=$(curl -s -D "$WORK/headers" -o "$WORK/body" -w '%{http_code}' -X POST "$BASE/api/auth/login" \
+        -H "Origin: $BASE" -H 'Content-Type: application/json' \
+        --data "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASS\"}")
+    check "login" 200 "$code"
+    save_cookie
+    [ -s "$WORK/cookie" ] && pass "session cookie issued" || fail "no session cookie"
+}
+
+# Creates a project, a task and an org shared secret; remembers their ids.
+populate() { # populate <prefix>
+    check "create project" 201 "$(api POST /api/projects "{\"name\":\"Drill $1\",\"issue_key_prefix\":\"$1\"}")"
+    PROJECT_ID=$(json_field id)
+    # A Task needs a repo, and adding one through the API validates a real
+    # GitHub credential; the drill seeds the row instead.
+    dc exec -T postgres psql -q -U atlas -d atlas -c "insert into project_repos (id, project_id, name, git_url, git_path) values ('repo-$1', '$PROJECT_ID', 'drill', 'https://github.com/example/drill.git', '/home/node/.atlas/drill')" >/dev/null
+    check "create task" 201 "$(api POST /api/tasks "{\"project_id\":\"$PROJECT_ID\",\"title\":\"Drill task $1\"}")"
+    TASK_ID=$(json_field id)
+    check "store shared secret" 200 "$(api PUT /api/environment-secrets '{"vars":[{"key":"DRILL_SECRET","value":"drill-plaintext-42"}]}')"
+}
+
+# The data populate() wrote is still there and the secret still decrypts.
+verify_data() { # verify_data <prefix>
+    check "session still valid (/api/auth/me)" 200 "$(api GET /api/auth/me)"
+    check "project survives" 200 "$(api GET "/api/projects/$PROJECT_ID")"
+    check "task survives" 200 "$(api GET "/api/tasks/$TASK_ID")"
+    grep -q "Drill task $1" "$WORK/body" && pass "task title intact" || fail "task title missing: $(body | head -c 200)"
+    check "shared secret reveal" 200 "$(api GET /api/environment-secrets/DRILL_SECRET/value)"
+    grep -q '"value":"drill-plaintext-42"' "$WORK/body" && pass "secret decrypts with the master key" || fail "secret did not decrypt: $(body | head -c 200)"
+}
+
+up_fresh() { # up_fresh <image>
+    IMAGE=$1
+    dc up -d >/dev/null 2>&1 || { fail "compose up ($1)"; dc logs atlas | tail -n 30; return 1; }
+    if wait_health 180; then pass "health 200 on $1"; else fail "health never 200 on $1"; dc logs atlas | tail -n 40; return 1; fi
+}
+
+build() {
+    [ "${DRILL_SKIP_BUILD:-0}" = 1 ] && return
+    step "build $NEW_IMAGE ($NEW_REF) and $OLD_IMAGE ($OLD_REF)"
+    (cd "$REPO" && git archive "$NEW_REF" | docker build -q -t "$NEW_IMAGE" -) >/dev/null || { fail "build $NEW_REF"; exit 1; }
+    (cd "$REPO" && git archive "$OLD_REF" | docker build -q -t "$OLD_IMAGE" -) >/dev/null || { fail "build $OLD_REF"; exit 1; }
+    pass "images built"
+}
+
+drill_install() {
+    step "1. clean install ($NEW_IMAGE)"
+    new_env
+    IMAGE=$NEW_IMAGE dc down -v >/dev/null 2>&1
+    up_fresh "$NEW_IMAGE" || return
+    setup_admin
+    login
+    populate DRL
+    verify_data DRL
+    if [ -f "$PEM" ]; then
+        local lic
+        lic=$(docker run -i --rm --entrypoint sh "$NEW_IMAGE" -c \
+            'cat > /tmp/k.pem && cd /app/packages/api && node_modules/.bin/tsx src/scripts/sign-dev-license.ts /tmp/k.pem 5 30 offline' < "$PEM" | tail -n1)
+        check "upload licence" 200 "$(api PUT /api/admin/license "{\"license\":\"$lic\"}")"
+        grep -q '"seats":5' "$WORK/body" && pass "licence active with 5 seats" || fail "licence status: $(body | head -c 300)"
+    else
+        echo "  SKIP  licence upload (no $PEM)"
+    fi
+    local code ctype
+    code=$(curl -s -o "$WORK/runner.tgz" -w '%{http_code} %{content_type}' "$BASE/runner/atlas-runner.tgz")
+    check "GET /runner/atlas-runner.tgz" "200 application/gzip" "$code"
+    tar -tzf - < "$WORK/runner.tgz" 2>/dev/null | grep -q 'package/package.json' && pass "runner tgz is a valid npm package" || fail "runner tgz unreadable"
+    # Unauthenticated reads and cross-origin writes.
+    for path in /api/projects /api/tasks /api/auth/me /api/environment-secrets /api/admin/users /runner/other; do
+        ctype=$(curl -s -o /dev/null -w '%{http_code}' "$BASE$path")
+        check "no session → 401 $path" 401 "$ctype"
+    done
+    ctype=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Cookie: $(cat "$WORK/cookie")" \
+        -H 'Origin: https://evil.example' -H 'Content-Type: application/json' \
+        --data '{"name":"Evil","issue_key_prefix":"EVL"}' "$BASE/api/projects")
+    check "session + foreign Origin write → 403" 403 "$ctype"
+    ctype=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Cookie: $(cat "$WORK/cookie")" \
+        -H 'Content-Type: application/json' --data '{"name":"Evil","issue_key_prefix":"EVL"}' "$BASE/api/projects")
+    check "session + no Origin write → 403" 403 "$ctype"
+    ctype=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://evil.example' \
+        -H 'Content-Type: application/json' --data "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASS\"}" "$BASE/api/auth/login")
+    check "login from a foreign Origin → 403" 403 "$ctype"
+    check "web app served at /" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/")"
+}
+
+drill_upgrade() {
+    step "2. upgrade $OLD_IMAGE → $NEW_IMAGE over the same volumes"
+    new_env
+    IMAGE=$NEW_IMAGE dc down -v >/dev/null 2>&1
+    up_fresh "$OLD_IMAGE" || return
+    local before after
+    before=$(dc exec -T postgres psql -U atlas -d atlas -tAc 'select count(*) from _knex_migrations')
+    setup_admin
+    login
+    populate UPG
+    IMAGE=$NEW_IMAGE
+    dc up -d >/dev/null 2>&1
+    if wait_health 180; then pass "health 200 after the swap"; else fail "unhealthy after the swap"; dc logs atlas | tail -n 40; return; fi
+    check "atlas runs $NEW_IMAGE" "$NEW_IMAGE" "$(docker inspect -f '{{.Config.Image}}' "$(dc ps -q atlas)")"
+    after=$(dc exec -T postgres psql -U atlas -d atlas -tAc 'select count(*) from _knex_migrations')
+    [ "$after" -gt "$before" ] && pass "migrations applied ($before → $after)" || fail "migrations: $before → $after"
+    verify_data UPG
+    check "login still works after the upgrade" 200 "$(api POST /api/auth/login "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASS\"}")"
+}
+
+drill_backup() {
+    step "3. backup → destroy → restore (docs/guide/install.md §8)"
+    # Assumes drill_upgrade's populated stack is up (PROJECT_ID, TASK_ID, cookie).
+    IMAGE=$NEW_IMAGE
+    dc exec -T postgres pg_dump -U atlas -Fc atlas > "$WORK/atlas.dump"
+    [ -s "$WORK/atlas.dump" ] && pass "pg_dump written ($(wc -c < "$WORK/atlas.dump") bytes)" || { fail "pg_dump empty"; return; }
+    cp "$ENVF" "$WORK/env.backup"
+    dc down -v >/dev/null 2>&1
+    check "volumes destroyed" 0 "$(docker volume ls -q --filter "name=${PROJECT}_" | wc -l | tr -d ' ')"
+    cp "$WORK/env.backup" "$ENVF"
+    # The guide's restore: fresh stack, stop atlas, pg_restore, start atlas.
+    up_fresh "$NEW_IMAGE" || return
+    dc stop atlas >/dev/null 2>&1
+    dc exec -T postgres pg_restore -U atlas -d atlas --clean --if-exists < "$WORK/atlas.dump" > "$WORK/restore.log" 2>&1
+    check "pg_restore exit" 0 "$?"
+    dc start atlas >/dev/null 2>&1
+    wait_health 180 && pass "health 200 after restore" || { fail "unhealthy after restore"; dc logs atlas | tail -n 40; }
+    check "setup closed after restore" 200 "$(api GET /api/setup/status)"
+    grep -q '"needs_setup":false' "$WORK/body" && pass "needs_setup false" || fail "needs_setup: $(body)"
+    verify_data UPG
+}
+
+drill_restart() {
+    step "4. restart resilience"
+    IMAGE=$NEW_IMAGE
+    dc restart >/dev/null 2>&1
+    wait_health 180 && pass "health back after compose restart" || fail "unhealthy after compose restart"
+    check "session valid after compose restart" 200 "$(api GET /api/auth/me)"
+    dc restart postgres >/dev/null 2>&1
+    local i=0 code=000
+    while [ "$i" -lt 60 ]; do
+        code=$(api GET "/api/projects/$PROJECT_ID"); [ "$code" = 200 ] && break
+        sleep 2; i=$((i + 2))
+    done
+    check "API serves DB reads again after a postgres restart" 200 "$code"
+    check "health after postgres restart" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")"
+    check "session valid after postgres restart" 200 "$(api GET /api/auth/me)"
+    check "writes work after postgres restart" 201 "$(api POST /api/tasks "{\"project_id\":\"$PROJECT_ID\",\"title\":\"after pg restart\"}")"
+    check "atlas container was not restarted by postgres" 0 "$(docker inspect -f '{{.RestartCount}}' "$(dc ps -q atlas)")"
+}
+
+drill_hygiene() {
+    step "5. container hygiene"
+    IMAGE=$NEW_IMAGE
+    local cid; cid=$(dc ps -q atlas)
+    check "runs as uid 1000 (node)" 1000 "$(dc exec -T atlas id -u)"
+    check "image USER" node "$(docker inspect -f '{{.Config.User}}' "$NEW_IMAGE")"
+    if docker history --no-trunc "$NEW_IMAGE" | grep -qiE 'MASTER_KEY=|POSTGRES_PASSWORD=|PRIVATE KEY'; then
+        fail "secret-looking value in image history"
+    else pass "no secrets in image history"; fi
+    if docker inspect -f '{{json .Config.Env}}' "$NEW_IMAGE" | grep -qiE 'KEY=|PASSWORD=|SECRET='; then
+        fail "secret-looking env baked into the image"
+    else pass "no secret env baked into the image"; fi
+    if docker run --rm --entrypoint sh "$NEW_IMAGE" -c 'ls -a /app; ls /app/packages/*' | grep -qE '(^|/)\.env$|\.pem$'; then
+        fail ".env or .pem file inside the image"
+    else pass "no .env / .pem files in the image"; fi
+    echo "  INFO  image size $(docker image ls --format '{{.Size}}' "$NEW_IMAGE") on disk"
+    docker inspect -f '{{.State.Health.Status}}' "$cid" | grep -q healthy && pass "compose healthcheck reports healthy" || fail "healthcheck: $(docker inspect -f '{{.State.Health.Status}}' "$cid")"
+    local t0 t1
+    t0=$(date +%s); docker stop -t 30 "$cid" >/dev/null; t1=$(date +%s)
+    check "SIGTERM exit code" 0 "$(docker inspect -f '{{.State.ExitCode}}' "$cid")"
+    [ $((t1 - t0)) -lt 10 ] && pass "stopped in $((t1 - t0))s (graceful, not killed)" || fail "stop took $((t1 - t0))s"
+    docker logs "$cid" 2>&1 | grep -q 'SIGTERM received' && pass "server logged its SIGTERM shutdown" || fail "no SIGTERM shutdown log line"
+}
+
+# Steps run in order; backup, restart and hygiene work on the stack the
+# upgrade step populated. `scripts/docker-drill.sh install` runs one step.
+build
+for s in ${*:-install upgrade backup restart hygiene}; do "drill_$s"; done
+
+printf '\n%s\n' "$([ "$FAILS" = 0 ] && echo 'DRILL PASSED' || echo "DRILL FAILED: $FAILS check(s)")"
+[ "$FAILS" = 0 ]

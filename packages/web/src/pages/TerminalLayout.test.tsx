@@ -5,6 +5,7 @@ import { server } from '../test-setup.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { TerminalLayout } from './TerminalLayout.js';
 import { Toast } from '../components/Toast.js';
+import { makeProject, makeUser } from '../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -832,5 +833,99 @@ describe('TerminalLayout', () => {
         // The session item has the warning dot (status !== 'active') — just verify the item rendered
         const sessionItem = screen.getByText('Copilot Session').closest('[role="menuitem"]');
         expect(sessionItem).toBeTruthy();
+    });
+});
+
+describe('TerminalLayout — pane kebab, layout toasts, new session', () => {
+    async function pickLayout(label: string) {
+        fireEvent.click(screen.getByRole('button', { name: /choose layout/i }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: label }));
+    }
+
+    function renderLayout(url: string) {
+        return renderWithProviders(
+            <>
+                <TerminalLayout />
+                <Toast />
+            </>,
+            { initialEntries: [url] }
+        );
+    }
+
+    async function openKebab() {
+        const kebab = (await screen.findByTestId('MoreVertRoundedIcon')).closest('button')!;
+        fireEvent.click(kebab);
+    }
+
+    it('Detach empties the pane but leaves the session running', async () => {
+        server.use(http.get(`${BASE}/cli/sessions`, () => HttpResponse.json([makeSession({ status: 'paused' })])));
+        renderLayout('/terminal/layout?k=single&s=sess-1');
+        await screen.findByText(/1 \/ 1 attached/i);
+        await openKebab();
+        fireEvent.click(await screen.findByRole('menuitem', { name: /detach pane/i }));
+        expect(await screen.findByText(/0 \/ 1 attached/i)).toBeInTheDocument();
+        expect(screen.getByText(/Empty pane/i)).toBeInTheDocument();
+    });
+
+    it('stopping a standalone session from the kebab empties its pane', async () => {
+        const standalone = makeSession({ project_id: null, worktree_branch: null, status: 'paused' });
+        server.use(
+            http.get(`${BASE}/cli/sessions`, () => HttpResponse.json([standalone])),
+            http.post(`${BASE}/cli/sessions/sess-1/stop`, () =>
+                HttpResponse.json({
+                    session: { ...standalone, status: 'closed' },
+                    pushed: false,
+                    committed: false,
+                    finalize_pr_url: null,
+                })
+            )
+        );
+        renderLayout('/terminal/layout?k=single&s=sess-1');
+        await screen.findByText(/1 \/ 1 attached/i);
+        await openKebab();
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Stop' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Close terminal' }));
+        expect(await screen.findByText(/0 \/ 1 attached/i)).toBeInTheDocument();
+        expect(screen.getByText('Session stopped')).toBeInTheDocument();
+    });
+
+    it('dropping exactly one pane uses the singular toast', async () => {
+        renderLayout('/terminal/layout?k=v3&s=,,');
+        await screen.findByText(/0 \/ 3 attached/i);
+        await pickLayout('Two — side by side');
+        expect(await screen.findByText('1 pane detached — session still running')).toBeInTheDocument();
+    });
+
+    it('growing the layout drops nothing and says nothing', async () => {
+        renderLayout('/terminal/layout?k=single&s=');
+        await screen.findByText(/0 \/ 1 attached/i);
+        await pickLayout('Two — side by side');
+        expect(await screen.findByText(/0 \/ 2 attached/i)).toBeInTheDocument();
+        expect(screen.queryByText(/detached/)).not.toBeInTheDocument();
+    });
+
+    it('a session started from an empty pane is attached to that pane', async () => {
+        server.use(
+            http.get(`${BASE}/projects`, () => HttpResponse.json([makeProject({ id: 'p1', name: 'Alpha' })])),
+            http.get(`${BASE}/projects/:id/repos`, () => HttpResponse.json([])),
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser())),
+            http.get(`${BASE}/auth/config`, () =>
+                HttpResponse.json({ org_name: 'Acme', local_login_enabled: true, oidc_enabled: false, execution: 'local' })
+            ),
+            http.post(`${BASE}/cli/sessions`, () =>
+                HttpResponse.json(makeSession({ id: 'new-sess', title: 'New Session' }))
+            )
+        );
+        renderLayout('/terminal/layout?k=single&s=');
+        fireEvent.click(await screen.findByRole('button', { name: /Connect/i }));
+        fireEvent.click(await screen.findByText(/Start new session/i));
+        fireEvent.mouseDown(await screen.findByRole('combobox', { name: /project/i }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Alpha' }));
+        const start = screen.getByRole('button', { name: /start session/i });
+        await waitFor(() => expect(start).toBeEnabled());
+        fireEvent.click(start);
+
+        expect(await screen.findByText('Session "New Session" attached to pane')).toBeInTheDocument();
+        expect(screen.getByText(/1 \/ 1 attached/i)).toBeInTheDocument();
     });
 });

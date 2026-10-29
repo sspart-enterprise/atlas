@@ -322,5 +322,30 @@ describe('eventsLog', () => {
             expect(activity[0]!.kind).toBe('event');
             expect(activity[1]!.kind).toBe('event');
         });
+
+        // pg hands timestamptz back as Date objects, so a tie compared with
+        // `===` was never a tie: the comparator answered 1 both ways and an
+        // event and a comment stamped in the same instant came out in
+        // whatever order the sort happened to leave them.
+        it('orders an event and a comment stamped in the same instant by id', async () => {
+            const t = '2026-01-01T00:00:00Z';
+            for (const ev of ['created', 'status_changed', 'assigned']) {
+                await sql`INSERT INTO issue_events (item_id, event_type, created_at) VALUES ('ATL-1', ${ev}, '2025-12-31T00:00:00Z')`.execute(testDb);
+            }
+            await sql`INSERT INTO issue_events (item_id, event_type, created_at) VALUES ('ATL-1', 'field_updated', ${t})`.execute(testDb);
+            await sql`INSERT INTO comments (author, item_id, body, created_at) VALUES ('owner', 'ATL-1', 'same instant', ${t})`.execute(testDb);
+
+            const activity = await eventsLog.activity('ATL-1', 'task');
+
+            expect(activity.slice(3).map((a) => [a.kind, Number(a.data.id)])).toEqual([
+                ['comment', 1],
+                ['event', 4],
+            ]);
+        });
+
+        it('answers an empty feed and list for an item with no type to look up', async () => {
+            expect(await eventsLog.activity('ATL-404')).toEqual([]);
+            expect(await eventsLog.list('ATL-404')).toEqual([]);
+        });
     });
 });

@@ -214,3 +214,11 @@ describe('PerformanceTabContent', () => {
         expect(screen.getByText('Tool7')).toBeInTheDocument();
     });
 });
+
+describe('PerformanceTabContent — dispatches without steps', () => {
+    it('says there were no steps rather than drawing an empty bar', async () => {
+        const base = perf();
+        mount(perf({ quality: { ...base.quality, steps: 0, first_pass: { applied: 0, rejected: 0, parked: 0 } } }));
+        expect(await screen.findByText('No steps in this window.')).toBeInTheDocument();
+    });
+});

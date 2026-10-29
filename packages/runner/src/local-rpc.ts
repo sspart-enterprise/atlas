@@ -1,0 +1,76 @@
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { access, readdir, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import type { IFsEntry, ILocalRpcPayload, ILocalRpcResult } from '@atlas/shared';
+import { clonePath } from './layout.js';
+
+/** Opens a folder in the machine's file browser; tests pass a recorder instead. */
+export type Opener = (path: string) => Promise<string>;
+
+export const systemOpener: Opener = async (path) => {
+    const [bin, name] =
+        process.platform === 'win32' ? ['explorer.exe', 'File Explorer'] : process.platform === 'darwin' ? ['open', 'Finder'] : ['xdg-open', 'file manager'];
+    const child = spawn(bin, [path], { detached: true, stdio: 'ignore' });
+    // A missing opener is an async 'error', not a throw; explorer.exe's exit code is meaningless.
+    await new Promise<void>((res, rej) => {
+        child.once('spawn', res);
+        child.once('error', rej);
+    });
+    child.unref();
+    return name;
+};
+
+async function children(path: string): Promise<IFsEntry[]> {
+    const items = await readdir(path, { withFileTypes: true });
+    return items
+        .filter((i) => i.isDirectory() && !i.name.startsWith('.'))
+        .map((i) => ({ name: i.name, is_directory: true }))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
+async function drives(): Promise<IFsEntry[]> {
+    const found = await Promise.all(
+        [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(async (c) => {
+            const d = `${c}:\\`;
+            return access(d).then(
+                () => d,
+                () => null,
+            );
+        }),
+    );
+    return found.filter((d): d is string => d !== null).map((d) => ({ name: d, is_directory: true }));
+}
+
+/** Spec §7.4 `local.rpc`: the standalone terminal's folder picker and Reveal, on this machine. */
+export async function localRpc(workspace: string, p: ILocalRpcPayload, opener: Opener): Promise<ILocalRpcResult> {
+    switch (p.op) {
+        case 'fs.list': {
+            const raw = p.path.trim();
+            if (raw === '' || raw.toLowerCase() === 'drives') {
+                return process.platform === 'win32' ? { path: '', parent: null, entries: await drives() } : { path: '/', parent: null, entries: await children('/') };
+            }
+            const abs = resolve(raw);
+            const st = await stat(abs).catch(() => null);
+            if (!st) throw new Error('Path not found');
+            if (!st.isDirectory()) throw new Error('Path is not a directory');
+            const parent = dirname(abs);
+            return { path: abs, parent: parent === abs ? null : parent, entries: await children(abs) };
+        }
+        case 'fs.stat': {
+            const abs = resolve(p.path.trim());
+            const st = await stat(abs).catch(() => null);
+            return { path: abs, exists: !!st, is_directory: !!st?.isDirectory() };
+        }
+        case 'fs.join':
+            return { path: /:[\\/]$/.test(p.base) ? `${p.base}${p.name}` : join(p.base, p.name) };
+        case 'fs.home':
+            return { path: homedir() };
+        case 'reveal': {
+            const path = clonePath(workspace, { id: p.repo_id });
+            if (!existsSync(path)) throw new Error(`This repo is not cloned on this runner yet (${path})`);
+            return { path, opened_in: await opener(path) };
+        }
+    }
+}

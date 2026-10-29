@@ -131,11 +131,15 @@ export function StopSessionReviewPanel({
                     wrap={wrap}
                     onWrapChange={onWrapChange}
                     splitDisabled={isNarrow}
+                    // `current` is always set past the `!summary` guard above; the
+                    // `?? 0` / `?? false` fallbacks below only satisfy the types.
+                    /* v8 ignore start */
                     stats={{
                         files: current?.total_files ?? 0,
                         additions: current?.additions ?? 0,
                         deletions: current?.deletions ?? 0,
                     }}
+                    /* v8 ignore stop */
                 />
             </Stack>
 
@@ -160,8 +164,10 @@ export function StopSessionReviewPanel({
                         onToggleAll={onToggleAll}
                         activePath={activePath}
                         onActivate={setActivePath}
+                        /* v8 ignore start */
                         truncated={current?.truncated ?? false}
                         totalFiles={current?.total_files ?? 0}
+                        /* v8 ignore stop */
                     />
                 </Box>
                 <Box

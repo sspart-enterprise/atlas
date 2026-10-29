@@ -38,11 +38,8 @@ import {
     IssueTypeSchema,
     NotificationFilterSchema,
     NotificationKindSchema,
-    OnboardingSchema,
-    ProjectScheduleSchema,
     RecloneProjectSchema,
     RunStatusSchema,
-    ScheduleConflictPolicySchema,
     SchedulePresetSchema,
     SubTaskStatusSchema,
     NotificationDeliveryStatusSchema,
@@ -50,7 +47,6 @@ import {
     TransitionStatusSchema,
     UpdateCliModelSchema,
     UpdateCredentialSchema,
-    UpdateEnvSchema,
     UpdateGuardrailRuleSchema,
     UpdateGuardrailScriptSchema,
     UpdateNotificationsSchema,
@@ -88,7 +84,6 @@ describe('enum schemas', () => {
         ['NotificationKindSchema', NotificationKindSchema, 'needs_you', 'info'],
         ['NotificationDeliveryStatusSchema', NotificationDeliveryStatusSchema, 'sent', 'delivered'],
         ['SchedulePresetSchema', SchedulePresetSchema, 'daily', 'monthly'],
-        ['ScheduleConflictPolicySchema', ScheduleConflictPolicySchema, 'skip', 'queue'],
         // A08 — SDLC role catalog enum. 'unknown-role' isn't one of the 10
         // canonical slugs.
         ['SdlcRoleSchema', SdlcRoleSchema, 'engineer', 'unknown-role'],
@@ -347,14 +342,6 @@ describe('comment / link / onboarding / assign / transition', () => {
         ).toBe(false);
     });
 
-    it('OnboardingSchema requires both fields', () => {
-        const out = OnboardingSchema.parse({ owner_name: 'A', workspace_path: '/tmp' });
-        expect(out.owner_name).toBe('A');
-        expect(
-            OnboardingSchema.safeParse({ owner_name: '', workspace_path: '/tmp' }).success
-        ).toBe(false);
-    });
-
     it('AssignSchema accepts null assignee', () => {
         expect(AssignSchema.parse({ assignee_agent_id: null }).assignee_agent_id).toBeNull();
     });
@@ -570,18 +557,6 @@ describe('settings schemas', () => {
         expect(UpdateProfileSchema.safeParse({ accent_color: '2E2E2E' }).success).toBe(false);
     });
 
-    it('UpdateEnvSchema requires non-empty UPPER_SNAKE keys', () => {
-        const out = UpdateEnvSchema.parse({ updates: [{ key: 'API_KEY', value: 'x' }] });
-        expect(out.updates).toHaveLength(1);
-        expect(
-            UpdateEnvSchema.safeParse({ updates: [{ key: 'api_key', value: 'x' }] }).success
-        ).toBe(false);
-    });
-
-    it('UpdateEnvSchema rejects empty updates array', () => {
-        expect(UpdateEnvSchema.safeParse({ updates: [] }).success).toBe(false);
-    });
-
     it('UpdateNotificationsSchema validates HH:MM quiet hours', () => {
         const out = UpdateNotificationsSchema.parse({
             quiet_hours_from: '22:00',
@@ -762,52 +737,6 @@ describe('notification filter', () => {
 
     it('NotificationFilterSchema accepts string limit (coerced)', () => {
         expect(NotificationFilterSchema.parse({ limit: '42' }).limit).toBe(42);
-    });
-});
-
-describe('ProjectScheduleSchema', () => {
-    it('accepts a daily-preset schedule', () => {
-        const out = ProjectScheduleSchema.parse({
-            enabled: true,
-            preset: 'daily',
-            time_of_day: '06:00',
-            weekday: null,
-            cron_expression: '0 6 * * *',
-            skip_if_dirty: true,
-            pause_while_agents_active: false,
-            conflict_policy: 'skip',
-        });
-        expect(out.preset).toBe('daily');
-    });
-
-    it('rejects malformed time_of_day', () => {
-        expect(
-            ProjectScheduleSchema.safeParse({
-                enabled: true,
-                preset: 'daily',
-                time_of_day: '6am',
-                weekday: null,
-                cron_expression: '0 6 * * *',
-                skip_if_dirty: true,
-                pause_while_agents_active: false,
-                conflict_policy: 'skip',
-            }).success
-        ).toBe(false);
-    });
-
-    it('rejects weekday out of 0-6', () => {
-        expect(
-            ProjectScheduleSchema.safeParse({
-                enabled: true,
-                preset: 'weekly',
-                time_of_day: '06:00',
-                weekday: 9,
-                cron_expression: '0 6 * * 1',
-                skip_if_dirty: true,
-                pause_while_agents_active: false,
-                conflict_policy: 'skip',
-            }).success
-        ).toBe(false);
     });
 });
 

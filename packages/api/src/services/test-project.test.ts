@@ -12,14 +12,16 @@ import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
 
 let root: string;
+const savedWorkspace = process.env['ATLAS_WORKSPACE_PATH'];
 
 beforeEach(async () => {
     await truncateAll();
     root = mkdtempSync(join(tmpdir(), 'atlas-sandbox-'));
-    await testDb.updateTable('settings').set({ workspace_path: root } as never).execute();
+    process.env['ATLAS_WORKSPACE_PATH'] = root;
 });
 
 afterEach(() => {
+    process.env['ATLAS_WORKSPACE_PATH'] = savedWorkspace;
     rmSync(root, { recursive: true, force: true });
 });
 

@@ -39,6 +39,9 @@ export interface NotificationRow {
     ago?: number;
 }
 
+// Spec §6.2: every notification has a recipient — the e2e admin the specs sign in as.
+export const E2E_RECIPIENT = `(SELECT id FROM users WHERE org_role = 'admin' ORDER BY created_at LIMIT 1)`;
+
 /** Insert notification rows directly (no SSE); returns their ids in order. */
 export function insertNotifications(rows: NotificationRow[]): number[] {
     if (rows.length === 0) return [];
@@ -47,10 +50,10 @@ export function insertNotifications(rows: NotificationRow[]): number[] {
             (r) =>
                 `(${lit(r.event_type)}, ${lit(r.message)}, ${lit(r.kind ?? 'update')}, ${lit(r.item_id ?? null)}, ${lit(r.project_id ?? null)}, ${lit(r.agent_id ?? null)}, ` +
                 `${lit(r.external_status ?? 'none')}, ${r.external_status === 'sent' ? 1 : 0}, ${lit(r.failure_reason ?? null)}, ${lit(r.push_status ?? 'none')}, ${lit(r.link_url ?? null)}, ` +
-                `${r.deferred ? 'now()' : 'NULL'}, ${r.reminder_id ?? 'NULL'}, ${r.in_app === false ? 'false' : 'true'}, ${r.read ? 'now()' : 'NULL'}, now() - interval '${r.ago ?? 1} minutes')`,
+                `${r.deferred ? 'now()' : 'NULL'}, ${r.reminder_id ?? 'NULL'}, ${r.in_app === false ? 'false' : 'true'}, ${r.read ? 'now()' : 'NULL'}, now() - interval '${r.ago ?? 1} minutes', ${E2E_RECIPIENT})`,
         )
         .join(',\n');
     return sql(
-        `INSERT INTO notifications (event_type, message, kind, item_id, project_id, agent_id, external_status, sent_external, failure_reason, push_status, link_url, external_deferred_at, reminder_id, in_app, read_at, created_at) VALUES ${values} RETURNING id`,
+        `INSERT INTO notifications (event_type, message, kind, item_id, project_id, agent_id, external_status, sent_external, failure_reason, push_status, link_url, external_deferred_at, reminder_id, in_app, read_at, created_at, user_id) VALUES ${values} RETURNING id`,
     ).map((r) => Number(r[0]));
 }

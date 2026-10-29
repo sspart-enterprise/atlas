@@ -34,15 +34,14 @@ relative to the repo root.
 | ST | `e2e/pages/setup-tab.spec.ts` |
 | JB / JM | `e2e/flows/jira-bridge.spec.ts` / `e2e/flows/jira-status-mapping.spec.ts` |
 | RWP / MR | `e2e/flows/repos-without-primary.spec.ts` / `e2e/flows/multi-repo.spec.ts` |
-| TC | `e2e/flows/team-config.spec.ts` |
-| NPM, DPM, RNM, GAS, RCM, AFM, PEM, SCM, GRM | `e2e/modals/{new-project,delete-project,rename-project,generate-ai-scaffold-dialog,reclone-project,auto-fetch,project-env-secrets,script,guardrail}-modal.spec.ts` |
+| NPM, DPM, RNM, GAS, RCM, PEM, SCM, GRM | `e2e/modals/{new-project,delete-project,rename-project,generate-ai-scaffold-dialog,reclone-project,project-env-secrets,script,guardrail}-modal.spec.ts` |
 | GR / GT | `e2e/pages/guardrails.spec.ts` / `e2e/tabs/guardrails-tabs.spec.ts` |
 | TS / KB / TNs / TDs / SDs | `e2e/pages/{tasks,kanban,task-new,task-detail,sub-task-detail}.spec.ts` |
 | LPd / PRd / CDd | `e2e/modals/{link-picker-dialog,add-pr-link-dialog,confirm-delete-modal}.spec.ts` |
 | WP / WD / ND | `e2e/flows/task-workflow-panel.spec.ts` / `e2e/flows/walk-detail-pages.spec.ts` / `e2e/no-dup-fetches.spec.ts` |
 | SA | `e2e/a11y/settings-a11y.spec.ts` |
 | PLM | `e2e/flows/projects-list-more.spec.ts` (URL paging, New project keyboard / reset / failures, names) |
-| PRG | `e2e/flows/project-repos-github.spec.ts` (Add repo clone / connect, pull, auto-fetch run-now, repo edit, AI scaffold — against the fake GitHub) |
+| PRG | `e2e/flows/project-repos-github.spec.ts` (Add repo clone / connect, pull, repo edit, AI scaffold — against the fake GitHub) |
 | PTX | `e2e/flows/projects-tasks-more.spec.ts` (Tasks loading / failures, shell title, headings, live run refresh, Setup tab, setup scripts) |
 | WSA | `e2e/flows/workflow-setup-ai.spec.ts` (a second API with AI on — own DB `atlas_e2e_ai`, port 6002, a fake `claude` on its PATH — for setup inside a workflow run) |
 | PTS | `e2e/flows/projects-tasks-states.spec.ts` (rows that were unit-only: states, failures, rail, Kanban, create form, detail cards) |
@@ -90,7 +89,7 @@ TDF "the status menu offers exactly…" asserts the menu equals `getValidNextSta
 | P34 | Chip counts and category filters read **every** project, not the page (paging footer hides under a category) |  | PF; u:Projects | gap (was page-only) | unit+e2e |
 | P35 | Chips are `role=button`, Enter / Space select |  | PF; A11 "Projects: chips by Enter / Space…" | unit only | e2e |
 | P36, P37 | Phone chip row scrolls; dark legibility |  | PTM; A11 (dark, axe) | gap | e2e |
-| P40–P48 | Card: grid columns, name `h2`, key chip, repo line / "No repos" / "N repos", counters "{n} tasks" / "{n} sub-tasks", auto-fetch icon + tooltip |  | PF (name, key, "No repos", "1 tasks"); u:ProjectCard; PLM "special characters and a very long name round-trip and stay inside their card at 390px" | unit only | unit+e2e |
+| P40–P48 | Card: grid columns, name `h2`, key chip, repo line / "No repos" / "N repos", counters "{n} tasks" / "{n} sub-tasks" |  | PF (name, key, "No repos", "1 tasks"); u:ProjectCard; PLM "special characters and a very long name round-trip and stay inside their card at 390px" | unit only | unit+e2e |
 | P49 | "Last activity {relative}" |  | u:ProjectCard; PTS "a card says when the project last moved" | gap | unit+e2e |
 | P50 | **Open →** link → `/projects/:id` |  | PTM (on screen, clickable); u:ProjectCard | partial | unit+e2e |
 | P52 | "No projects match this filter." |  | PF (an empty category) | unit only | e2e |
@@ -114,7 +113,6 @@ TDF "the status menu offers exactly…" asserts the menu equals `getValidNextSta
 | P124–P129 | Helper: "Item ids … become {PREFIX}-1…", "Exactly 3 uppercase letters.", "Checking availability…", "Available. New items will be QUO-1, QUO-2, …", `Already used by "<name>"`, invalid |  | PF (Available, taken by the project just made); u:NewProjectModal; PLM "a short or non-letter key is refused locally…" | unit only | unit+e2e |
 | P130 | Probe fails / times out → "Couldn't check availability. Create still refuses a prefix that's taken." and Create stays usable |  | u:NewProjectModal; PLM "a short or non-letter key is refused locally; a failed probe still lets Create through, and a taken key 409s in the dialog" *(routed probe)* | gap (was a hang) | unit+e2e |
 | P131 | Create enabled only with a name and an ok (or unverified) prefix |  | NPM; PF; PLM | yes | e2e |
-| P132 | Publisher checkbox "Include in team config — …" |  | u:NewProjectModal; TC | unit only | unit+e2e |
 | P133–P134 | **Create project** → `POST /api/projects` → `/projects/:id?tab=repos`; the list shows it without a reload |  | PF "New project creates it end to end…" | unit only / gap | e2e |
 | P135–P137 | Server error / 409 / Zod 400 in the Alert, modal stays |  | u:NewProjectModal; u:api-P; PLM "a server error on Create stays in the dialog with its message; the next Create works" *(routed 500)*; PLM "…a taken key 409s in the dialog" (real 409); PLM "the API refuses a malformed key with 400" | unit only | unit+e2e |
 | P138–P140 | Cancel, Close (`aria-label="Close"`), Escape |  | NPM; PF; A11 (Escape returns focus to **New Project**); PLM "Enter in a field does not submit…" (Cancel, Close) | yes | e2e |
@@ -161,7 +159,6 @@ TDF "the status menu offers exactly…" asserts the menu equals `getValidNextSta
 | PRR1–PRR10 | Rail "Health · 30 d": PRs merged, Specs accepted first try, Median time to PR, Tasks that needed you, caption |  | u:ProjectRightRail; A11 (renders, axe) | unit only | unit+e2e |
 | PRR11–PRR15 | "Active agents" + "All →", running / idle |  | u:ProjectRightRail; PTS "Active agents lists agents on open Tasks, idle or running, and links to /agents" | gap | unit+e2e |
 | PRR16–PRR21 | Rail "Guard-rails" + **Edit →**, now listing the active rule titles |  | u:ProjectRightRail; PTS "the rail hides on Guard-rails…" (active titles, Edit →, paused rule drops out) | unit only | unit+e2e |
-| PRR22–PRR29 | Team card switch / subscriber warning |  | TC; u:ProjectTeamCard | yes | unit+e2e |
 
 ## 3. Overview, Tasks and History tabs
 
@@ -225,10 +222,9 @@ TDF "the status menu offers exactly…" asserts the menu equals `getValidNextSta
 |---|---|---|---|---|---|
 | PR1–PR3 | `?tab=repos`, "Repositories" + helper |  | PTF; RWP | partial | e2e |
 | PR6 | Load error → `RetryAlert` "Could not load the repos" + API message + Retry | fixed this branch (`ProjectReposCard.tsx`) | u:ProjectReposCard; PRG "a failed repo load says so with Retry; Retry recovers" *(routed)* | gap | unit+e2e |
-| PR7–PR14 | Empty state; rows `repo-row-<name>` with branch chip, clone chip, auto-fetch chip, URL; no primary |  | RWP; MR; PTF | yes | e2e |
+| PR7–PR14 | Empty state; rows `repo-row-<name>` with branch chip, clone chip, URL; no primary |  | RWP; MR; PTF | yes | e2e |
 | PR10 | Clone chip "Ready" now in `successFg` (AA on its fill) |  | A11 (axe, Repos tab); u:CloneStatusChip | unit only | unit+e2e |
-| PR11–PR12 | "Auto-fetch · weekly" chip appears after save and goes after turn-off; tooltip "Next fetch …" |  | PTF "auto-fetch: weekly saves its weekday…"; PRG "the auto-fetch preset and conflict cards work by keyboard…" ("Auto-fetch · every 4h") | unit only / gap | e2e |
-| PR20–PR21 | "Actions for {name}" → Edit · Auto-fetch schedule… · **Pull from remote…** · Open folder · Remove |  | PTF; RCM; AFM | yes | e2e |
+| PR20–PR21 | "Actions for {name}" → Edit · **Pull from remote…** · Open folder · Remove |  | PTF; RCM | yes | e2e |
 | PR25–PR26 | Open folder → toast "Opened in {app}" / "Could not open folder" |  | u:ProjectReposCard; PTS "Open folder toasts where it opened, or that it could not" *(routed: a real call would launch the desktop file manager)* | unit only | unit+e2e |
 | PR27–PR36 | Remove confirm "Remove {name}?" / "…The folder stays on disk." |  | RWP | yes | e2e |
 | PR40–PR45 | Edit: "Edit {name}", "Default branch" → **Save** → "Saved {name}", persisted (reload + API) |  | PTF "Edit saves the default branch…"; PRG "Edit: Cancel and Escape discard…" | unit only | e2e |
@@ -244,13 +240,9 @@ TDF "the status menu offers exactly…" asserts the menu equals `getValidNextSta
 | PR133–PR137 | Steps "Stash local changes" / "Fetch from remote" / "Fast-forward default branch"; success "Fast-forwarded N commit(s)" / "Already up to date" / "Pull complete" + " · n files changed" + stash path; "git · transcript" |  | PTF (success view, stash path under `.git/atlas-stash/`); u:RecloneProjectModal | unit only | unit+e2e |
 | PR139 | Error view |  | u:RecloneProjectModal; u:RR; PTS "… a pull whose remote is gone ends in the error view" ("Pull failed") | unit only | unit+e2e |
 | PR142 | A failed pull leaves a `reclone_failed` notification "Pull failed on "{repo}": …" |  | PTF (API pull on a missing folder) | gap | e2e |
-| PR160–PR166 | Auto-fetch modal load, heading follows the switch ("Auto-fetch schedule" / "Auto-fetch enabled"), presets `aria-pressed` |  | PTF; AFM; A11D "Auto-fetch schedule (light / dark)" | partial | e2e |
 | PR167 | Weekly picks Mon by default and saves it; Fri saves 5 |  | PTF (Fri → `weekday: 5`, read back) | unit only | e2e |
 | PR174–PR175 | **Save schedule** / **Done** send the switch's state; off + Done stores `enabled=false` | the draft's "switch can't turn it off" is fixed | PTF (API read-back) | unit only | e2e |
-| PR177 | Save error box |  | u:AutoFetchScheduleModal; PTS "Auto-fetch: a failed save shows its error in the dialog and keeps it open" *(routed)* | unit only | unit+e2e |
 | PR180 | Round trip after reopen (preset + weekday shown) |  | PTF | gap | e2e |
-| PR181 | Preset / policy cards (`SelectableCard`) by keyboard | fixed this branch (`components/SchedulePresetFields.tsx`) | PRG "the auto-fetch preset and conflict cards work by keyboard and save what was picked" (Tab, Enter, Space, focus ring, saved `every_4h` + `stash`) | gap | e2e |
-| PR190 | Auto-fetch run (`POST …/schedule/fire`): a push to GitHub is fast-forwarded and leaves `autofetch_success`; a fetch that fails leaves `autofetch_failed` "Auto-fetch on "{project}/{repo}": fetch failed…" in the In-App Feed and `last_run_status=failure`; no credential → "Auto-fetch skipped on … no credential attached."; a disabled schedule does nothing | | PRG "a fetch after a push to GitHub fast-forwards the folder and leaves an autofetch_success note"; PRG "a fetch that fails leaves an autofetch_failed notification the Owner sees"; PRG "a repo with no credential is skipped with a note saying so; a disabled schedule does nothing" | new | e2e |
 | PJ1–PJ63 | Jira tab: sources card ("Sync now" now syncs only this project, toast "Jira sync for {project}: …"), alerts, source dialog, status mapping |  | JB; JM; SA; u:ProjectJiraCard; u:JiraStatusMapCard; A11 (axe + Tab) | yes / unit only | unit+e2e |
 | PS1–PS38 | Setup tab: Default workflow card; repo list with "Edit setup scripts for {repo}" → dialog with ".sh" / ".ps1" editors, discard prompt, secrets help |  | ST (full); u:SetupTab; u:DefaultWorkflowCard; PTM; A11; PTX "a failed workflows load shows Retry instead of a "None" default; the picker waits while loading" *(routed + held)*; A11D "Setup scripts"; PTM "Setup scripts fits the screen" | yes | unit+e2e |
 | PS40 | Setup scripts run for real: the `.sh` saved on the Setup tab runs in the new worktree when a terminal session starts, with `${variable.KEY}` from Manage Secrets; a failing script refuses the session (400 `project_setup_failed`, output shown, secrets masked `***`, worktree removed); an unknown `${variable.KEY}` is refused before anything runs | the workflow path (setup only runs with AI on, `agent-runner.ts:1871`) runs on WSA's own AI-on API | PTX "the .sh saved on the Setup tab runs in the session's worktree with ${variable.KEY} from the project's secrets"; PTX "a failing script refuses the session (400 project_setup_failed) with its output, secrets masked, and leaves no session"; PTX "an unknown ${variable.KEY} is refused before anything runs"; PTX "the API keeps project secrets out of list reads"; WSA "a failing setup script parks the workflow run (setup_failed), never starts the CLI, and tells the Owner"; WSA "a passing setup runs once, in the run's worktree, before the first step; the next step reuses it"; u:api `services/workflow-engine.integration.test.ts` "parks when a step errors or its setup fails", `services/project-setup-runner.test.ts`, `routes/cli-sessions.test.ts` "returns 400 and tears down the worktree when the setup script fails" | new | unit+e2e |
@@ -374,7 +366,7 @@ TDF "the status menu offers exactly…" asserts the menu equals `getValidNextSta
 | E2 | No console errors through load | A11 (whole-test listener); `goto()` everywhere | partial | e2e |
 | E3 | No sideways page scroll at 390 / 360 / 834 / 1440 | PTM; A11; PTM "Projects dialogs @mobile / @ipad"; PLM (long name at 390) | partial (iPad overview only) | e2e |
 | E4 | Tab reaches every visible control on each route | A11 "Tab reaches every control" (12) | gap | e2e |
-| E5 | Enter / Space open menus and dialogs; arrows inside menus and tab strips | A11 keyboard tests; GG keyboard; PRG auto-fetch cards; A11D | gap | e2e |
+| E5 | Enter / Space open menus and dialogs; arrows inside menus and tab strips | A11 keyboard tests; GG keyboard; A11D | gap | e2e |
 | E6 | Escape closes menus and dialogs; focus returns to the trigger | A11; A11D (Escape closes each dialog, focus back on its trigger); GG (focus back on the rule row) | gap | e2e |
 | E7 | Key actions on screen and clickable on a phone (not under the bottom nav / FAB) | PTM (trial clicks) | gap | e2e |
 
@@ -419,7 +411,7 @@ This branch (`fix/projects-tasks-open-items`):
 
 ## Real Jira (manual, dev stack, 2026-10-19)
 
-Site sspart.atlassian.net, Jira project ATL, issues ATL-15 / ATL-16 (label `atlas-e2e-jira`). Atlas side: throwaway project JZE (team config off), one repo, one source with no workflow (nothing could queue), mapping Draft = To Do, Ready = In Progress, Done = Done. Driven through the dev web UI; "Sync now" on the project's Jira tab each time. Project deleted with content afterwards.
+Site sspart.atlassian.net, Jira project ATL, issues ATL-15 / ATL-16 (label `atlas-e2e-jira`). Atlas side: throwaway project JZE, one repo, one source with no workflow (nothing could queue), mapping Draft = To Do, Ready = In Progress, Done = Done. Driven through the dev web UI; "Sync now" on the project's Jira tab each time. Project deleted with content afterwards.
 
 | Check | Result |
 |---|---|

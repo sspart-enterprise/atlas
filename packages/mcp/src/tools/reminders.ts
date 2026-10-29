@@ -31,7 +31,7 @@ export const REMINDER_TOOLS: ToolRegistration[] = [
             "- `op: 'snooze'` → fire again `minutes` from now (1–43200), then return to the normal schedule. Required: `id`, `minutes`. Makes a paused reminder active and revives a completed one-shot; a cancelled reminder can't be snoozed.",
             "- `op: 'cancel'` → flip status to 'cancelled' so the scheduler stops firing. Required: `id`. The row stays in the table for audit.",
             '',
-            "Daily, weekly and cron schedules run in the Owner's time zone (Settings → Notifications), not the server's.",
+            "Daily, weekly and cron schedules run in the Owner's time zone (Preferences → Notifications), not the server's.",
         ].join('\n'),
         group_name: 'REMINDERS',
         sort_order: 60,

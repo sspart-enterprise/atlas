@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { Marketplace } from './Marketplace.js';
+import { makePublishedWorkflow, makeTemplates } from '../test-utils/workflowFixtures.js';
 import type { IMarketplaceAgentSummary } from '@atlas/shared';
 
 const BASE = 'http://localhost:3000/api';
@@ -354,5 +355,63 @@ describe('Marketplace page', () => {
         const searchInput = screen.getByPlaceholderText(/search marketplace/i);
         fireEvent.change(searchInput, { target: { value: 'test query' } });
         await new Promise((r) => setTimeout(r, 50));
+    });
+});
+
+describe('Marketplace page — selection, navigation and the workflows header', () => {
+    function mountRoutes() {
+        renderWithProviders(
+            <Routes>
+                <Route path="/" element={<Marketplace />} />
+                <Route path="/agents/marketplace/:id" element={<div>Catalog detail</div>} />
+                <Route path="/agents/:id" element={<div>Installed agent page</div>} />
+            </Routes>,
+            { initialEntries: ['/'] }
+        );
+    }
+
+    it('unticks a selected agent and hides the bulk bar again', async () => {
+        server.use(http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([makeSummary()])));
+        mountRoutes();
+        const box = await screen.findByRole('checkbox');
+        fireEvent.click(box);
+        expect(screen.getByText(/1 selected/i)).toBeInTheDocument();
+        fireEvent.click(box);
+        await waitFor(() => expect(screen.queryByText(/selected/i)).not.toBeInTheDocument());
+    });
+
+    it('opens a catalog agent from its card', async () => {
+        server.use(http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([makeSummary()])));
+        mountRoutes();
+        fireEvent.click(await screen.findByText('Coder'));
+        expect(await screen.findByText('Catalog detail')).toBeInTheDocument();
+    });
+
+    it('goes to the installed agent after adding one from its card', async () => {
+        server.use(
+            http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([makeSummary()])),
+            http.post(`${BASE}/marketplace/agents/agent-coder/install`, () =>
+                HttpResponse.json({ id: 'agent-coder' }, { status: 201 })
+            )
+        );
+        mountRoutes();
+        fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+        fireEvent.click(await screen.findByRole('button', { name: /add to my agents/i }));
+        expect(await screen.findByText('Installed agent page')).toBeInTheDocument();
+    });
+
+    it('counts starter and published workflows in the Workflows header', async () => {
+        server.use(
+            http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([])),
+            http.get(`${BASE}/workflows/templates`, () => HttpResponse.json(makeTemplates().slice(0, 1))),
+            http.get(`${BASE}/marketplace/workflows`, () =>
+                HttpResponse.json([makePublishedWorkflow({ id: 'pw-1' }), makePublishedWorkflow({ id: 'pw-2' })])
+            ),
+            http.get(`${BASE}/agents`, () => HttpResponse.json([]))
+        );
+        renderWithProviders(<Marketplace />);
+        fireEvent.click(await screen.findByRole('tab', { name: 'Workflows' }));
+        expect(await screen.findByText('Workflow Marketplace')).toBeInTheDocument();
+        expect(await screen.findByText('1 starter workflow · 2 published')).toBeInTheDocument();
     });
 });

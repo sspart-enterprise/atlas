@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     newJobId,
     getSSEState,
@@ -138,5 +138,50 @@ describe('newJobId', () => {
         const ids = new Set(Array.from({ length: 50 }, () => newJobId()));
         expect(ids.size).toBe(50);
         for (const id of ids) expect(id).toMatch(/^[0-9a-f]{32}$/);
+    });
+});
+
+describe('sse-hub fan-out', () => {
+    it('keeps delivering to everyone when one listener throws', () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const received: string[] = [];
+        const offBad = subscribeToEvents(() => {
+            throw new Error('boom');
+        });
+        const offGood = subscribeToEvents((e) => received.push(e.type));
+        push({ type: 'item_updated' });
+        expect(received).toEqual(['item_updated']);
+        expect(error).toHaveBeenCalledWith('[sse-hub] listener threw; continuing', expect.any(Error));
+        offBad();
+        offGood();
+        error.mockRestore();
+    });
+});
+
+describe('sse-hub debug logging (VITE_ATLAS_DEBUG_SSE)', () => {
+    it('logs open, reconnect and each event when the flag is set', async () => {
+        vi.stubEnv('VITE_ATLAS_DEBUG_SSE', '1');
+        vi.resetModules();
+        const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+        try {
+            const fresh = await import('./sse-hub.js');
+            const off = fresh.subscribeToEvents(() => {});
+            const instances = (window.EventSource as unknown as { _instances: Array<{ onopen: (() => void) | null }> })
+                ._instances;
+            const source = instances[instances.length - 1];
+            source?.onopen?.();
+            source?.onopen?.();
+            push({ type: 'agent_run_started', runId: 'r9' });
+            push({ type: 'item_updated' });
+            expect(debug).toHaveBeenCalledWith('[sse-hub]', 'open');
+            expect(debug).toHaveBeenCalledWith('[sse-hub]', 'reconnect');
+            expect(debug).toHaveBeenCalledWith('[sse-hub]', 'agent_run_started', 'r9', expect.objectContaining({ runId: 'r9' }));
+            expect(debug).toHaveBeenCalledWith('[sse-hub]', 'item_updated', '', expect.objectContaining({ type: 'item_updated' }));
+            off();
+            fresh._resetSseHubForTest();
+        } finally {
+            debug.mockRestore();
+            vi.unstubAllEnvs();
+        }
     });
 });

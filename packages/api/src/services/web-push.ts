@@ -2,10 +2,11 @@ import webpush, { type PushSubscription, type WebPushError } from 'web-push';
 import { db } from '../db/kysely-client.js';
 import { notificationsService } from './notifications.js';
 import { outwardGate } from './external-notifications.js';
+import { gatingByUser } from './user-preferences.js';
 import { encrypt, decrypt } from './crypto.js';
 import { notificationLinkUrl, type IssueType } from '@atlas/shared';
 
-// VAPID keys are persisted in the `settings` singleton row. The FIRST call
+// VAPID keys are persisted in the `org_settings` singleton row. The FIRST call
 // that needs them generates a fresh keypair and writes it back; every
 // subsequent call (this process or any other) reads what's already there.
 // This keeps the keys stable across restarts (rotating them would invalidate
@@ -32,53 +33,19 @@ export function _resetVapidCacheForTest(): void {
     cachedPublicKey = null;
 }
 
-// The private key ciphertext (AES-256-GCM via services/crypto.ts) is always
-// prefixed with an ASCII marker so we can distinguish an encrypted blob from
-// a legacy plaintext key that was persisted before this change. Any row
-// missing the prefix is treated as legacy plaintext and re-encrypted the
-// next time it's read.
-const VAPID_PRIV_PREFIX = 'v1:';
-
-function decryptVapidPrivateKey(stored: string): string {
-    if (stored.startsWith(VAPID_PRIV_PREFIX)) {
-        return decrypt(stored.slice(VAPID_PRIV_PREFIX.length));
-    }
-    // Legacy plaintext value written before at-rest encryption. Return the
-    // raw string; the caller will re-encrypt on the next write path.
-    return stored;
-}
-
-function encryptVapidPrivateKey(plain: string): string {
-    return VAPID_PRIV_PREFIX + encrypt(plain);
-}
-
 async function loadOrGenerateVapid(): Promise<{ publicKey: string; privateKey: string }> {
     const row = await db
-        .selectFrom('settings')
-        .select(['vapid_public_key', 'vapid_private_key'])
+        .selectFrom('org_settings')
+        .select(['vapid_public_key', 'vapid_private_key_enc'])
         .where('id', '=', 1)
         .executeTakeFirstOrThrow();
-    if (row.vapid_public_key && row.vapid_private_key) {
-        const privateKey = decryptVapidPrivateKey(row.vapid_private_key);
-        // If the stored value was legacy plaintext, upgrade it in place so
-        // a DB dump never re-exposes the private key. Fire-and-forget — a
-        // subsequent read finds the encrypted form.
-        if (!row.vapid_private_key.startsWith(VAPID_PRIV_PREFIX)) {
-            await db
-                .updateTable('settings')
-                .set({ vapid_private_key: encryptVapidPrivateKey(privateKey) })
-                .where('id', '=', 1)
-                .execute();
-        }
-        return { publicKey: row.vapid_public_key, privateKey };
+    if (row.vapid_public_key && row.vapid_private_key_enc) {
+        return { publicKey: row.vapid_public_key, privateKey: decrypt(row.vapid_private_key_enc) };
     }
     const fresh = webpush.generateVAPIDKeys();
     await db
-        .updateTable('settings')
-        .set({
-            vapid_public_key: fresh.publicKey,
-            vapid_private_key: encryptVapidPrivateKey(fresh.privateKey),
-        })
+        .updateTable('org_settings')
+        .set({ vapid_public_key: fresh.publicKey, vapid_private_key_enc: encrypt(fresh.privateKey) })
         .where('id', '=', 1)
         .execute();
     return fresh;
@@ -135,6 +102,7 @@ interface SubscriptionRow {
     endpoint: string;
     p256dh: string;
     auth: string;
+    user_id?: string;
 }
 
 function toPushSubscription(row: SubscriptionRow): PushSubscription {
@@ -171,13 +139,17 @@ async function deliver(
  */
 /**
  * `eventKey`: the same toggle that gates the outward send (null = an in-app-only
- * event, which only quiet hours hold). Inside quiet hours the push is held
- * (`push_deferred_at`) and `flushDeferredExternal` sends it afterwards.
+ * event, which only quiet hours hold). Each subscription is gated by its
+ * owner's prefs: subscribers inside quiet hours are held (`push_deferred_at`)
+ * and `flushDeferredPush` sends to exactly them afterwards (`heldSince` = the
+ * row's creation time); the rest get it now. Same aggregate-hold interim as
+ * external-notifications.ts until P2.
  */
 export async function sendWebPushForNotification(
     notificationId: number,
     eventKey: string | null = null,
     now: Date = new Date(),
+    heldSince: Date | null = null,
 ): Promise<void> {
     if (!(await ensureVapid())) return;
     try {
@@ -192,32 +164,47 @@ export async function sendWebPushForNotification(
                 'n.project_id as project_id',
                 'n.link_url as link_url',
                 'n.event_type as event_type',
+                'n.user_id as user_id',
                 'i.type as item_type',
             ])
             .where('n.id', '=', notificationId)
             .executeTakeFirst();
         if (!notification) return;
 
-        const subs = (await db
+        const owner = (notification.user_id as string | null) ?? null;
+        const all = (await db
             .selectFrom('push_subscriptions')
-            .select(['endpoint', 'p256dh', 'auth'])
+            .select(['endpoint', 'p256dh', 'auth', 'user_id'])
+            // An addressed row (a reminder) reaches only its user's browsers.
+            .$if(owner !== null, (q) => q.where('user_id', '=', owner as string))
             .execute()) as SubscriptionRow[];
 
-        if (subs.length === 0) {
+        if (all.length === 0) {
             // Leave push_status='none' — the row hasn't been targeted at anyone.
             return;
         }
 
-        const gate = await outwardGate(eventKey, now);
-        if (gate === 'off') return;
-        if (gate === 'hold') {
+        const gating = await gatingByUser();
+        const gate = (sub: SubscriptionRow, at: Date) => {
+            const g = sub.user_id ? gating.get(sub.user_id) : undefined;
+            return g ? outwardGate(eventKey, g, at) : 'off';
+        };
+        const sendable = all.filter((sub) => gate(sub, now) === 'send');
+        const wasHeld = heldSince ? sendable.filter((sub) => gate(sub, heldSince) === 'hold') : [];
+        // Judged with today's prefs: if the user since turned quiet hours off
+        // (or moved them) nobody matches as held — send to everyone eligible
+        // now rather than dropping the push (same rule as heldFor in
+        // external-notifications.ts).
+        const subs = heldSince ? (wasHeld.length > 0 ? wasHeld : sendable) : sendable;
+        const held = heldSince ? [] : all.filter((sub) => gate(sub, now) === 'hold');
+        if (held.length > 0) {
             await db
                 .updateTable('notifications')
                 .set({ push_status: 'pending', push_deferred_at: now.toISOString() })
                 .where('id', '=', notificationId)
                 .execute();
-            return;
         }
+        if (subs.length === 0) return;
 
         await notificationsService.updatePushStatus(notificationId, 'pending');
 
@@ -253,6 +240,7 @@ export async function sendWebPushForNotification(
             return;
         }
 
+        if (held.length > 0) return;
         if (failures.length === 0) {
             await notificationsService.updatePushStatus(notificationId, 'sent');
         } else {
@@ -284,11 +272,11 @@ function titleForKind(kind: string): string {
 }
 
 /**
- * Send a one-shot test notification to every registered subscription.
+ * Send a one-shot test notification to the caller's registered browsers.
  * Used by the "Send test" link in ProfileTab to confirm the SW + VAPID
  * + browser permission chain end-to-end without waiting for a real event.
  */
-export async function sendTestPush(): Promise<{
+export async function sendTestPush(userId: string): Promise<{
     ok: boolean;
     subscriptions: number;
     delivered: number;
@@ -300,6 +288,7 @@ export async function sendTestPush(): Promise<{
     const subs = (await db
         .selectFrom('push_subscriptions')
         .select(['endpoint', 'p256dh', 'auth'])
+        .where('user_id', '=', userId)
         .execute()) as SubscriptionRow[];
     if (subs.length === 0) {
         return { ok: false, subscriptions: 0, delivered: 0, error: 'No subscriptions registered' };
@@ -316,18 +305,42 @@ export async function sendTestPush(): Promise<{
     return { ok: delivered > 0, subscriptions: subs.length, delivered };
 }
 
-/** Quiet hours are over: send every held push, oldest first (CAS claim, so a
- *  concurrent tick never sends one twice). The toggle is re-checked. */
+/** Send each held push once every subscriber it was held for is out of quiet
+ *  hours, oldest first (CAS claim, so a concurrent tick never sends one
+ *  twice). Toggles are re-checked. */
 export async function flushDeferredPush(now: Date = new Date()): Promise<number> {
+    const pending = await db
+        .selectFrom('notifications')
+        .select(['id', 'external_event_key', 'created_at', 'push_deferred_at'])
+        .where('push_deferred_at', 'is not', null)
+        .execute();
+    if (pending.length === 0) return 0;
+    // Judge "held" at the moment it was held, not when the row was created.
+    const heldAt = new Map(pending.map((r) => [Number(r.id), new Date(r.push_deferred_at as string)]));
+    const subs = (await db.selectFrom('push_subscriptions').select(['user_id']).execute()) as Array<{ user_id: string }>;
+    const gating = await gatingByUser();
+    const ready = pending.filter((r) => {
+        const at = heldAt.get(Number(r.id)) as Date;
+        return subs.every((s) => {
+            const g = gating.get(s.user_id);
+            return !g || outwardGate(r.external_event_key, g, at) !== 'hold' || outwardGate(null, g, now) !== 'hold';
+        });
+    });
+    if (ready.length === 0) return 0;
     const rows = await db
         .updateTable('notifications')
         .set({ push_deferred_at: null, push_status: 'none' })
         .where('push_deferred_at', 'is not', null)
+        .where(
+            'id',
+            'in',
+            ready.map((r) => r.id),
+        )
         .returning(['id', 'external_event_key', 'created_at'])
         .execute();
     rows.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
     for (const r of rows) {
-        await sendWebPushForNotification(Number(r.id), r.external_event_key, now).catch(() => {});
+        await sendWebPushForNotification(Number(r.id), r.external_event_key, now, heldAt.get(Number(r.id)) ?? new Date(r.created_at)).catch(() => {});
     }
     return rows.length;
 }

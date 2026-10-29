@@ -102,13 +102,14 @@ function makeChild() {
 // ---------------------------------------------------------------------------
 // Shared input fixture
 // ---------------------------------------------------------------------------
-const INPUT = {
+const INPUT: Parameters<typeof startClone>[0] = {
     repo_url: 'https://example.com/owner/repo.git',
     credential_id: 'cred-1',
     project_name: 'My Project',
     issue_key_prefix: 'MP',
     default_branch: 'main',
     destination: '/tmp/repo',
+    scope: { userId: 'u1' },
 };
 
 const FAKE_CRED = { id: 'cred-1', username: 'alice' };
@@ -170,8 +171,7 @@ describe('startClone', () => {
         const id = await startClone({ ...INPUT, clone_id: 'client-clone-1234' });
         expect(id).toBe('client-clone-1234');
         expect(vi.mocked(broadcastSSE)).toHaveBeenCalledWith(
-            expect.objectContaining({ type: 'clone_status', cloneId: 'client-clone-1234' }),
-        );
+            expect.objectContaining({ type: 'clone_status', cloneId: 'client-clone-1234' }), expect.anything());
     });
 
     it('success path: spawns git with correct args, emits stdout/stderr, broadcasts clone_completed', async () => {

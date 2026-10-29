@@ -270,3 +270,60 @@ describe('ImportAgentZipModal', () => {
         importSpy.mockRestore();
     });
 });
+
+describe('ImportAgentZipModal — slugs and the drop zone', () => {
+    beforeEach(() => {
+        server.use(...defaultHandlers);
+    });
+
+    const pickFile = () => {
+        const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+        const file = new File(['content'], 'agent.zip', { type: 'application/zip' });
+        fireEvent.change(input, { target: { files: [file] } });
+        return file;
+    };
+
+    it('imports under the override slug when one is typed', async () => {
+        const importSpy = vi
+            .spyOn(apiModule.api.agents, 'importZip')
+            .mockResolvedValueOnce(makeAgent({ id: 'my-slug' }));
+        try {
+            const onImported = vi.fn();
+            renderWithProviders(<ImportAgentZipModal open onClose={vi.fn()} onImported={onImported} />);
+            const file = pickFile();
+            fireEvent.change(screen.getByLabelText(/override slug/i), { target: { value: '  my-slug ' } });
+            await userEvent.click(screen.getByRole('button', { name: /^import$/i }));
+            await waitFor(() => expect(onImported).toHaveBeenCalled());
+            expect(importSpy).toHaveBeenCalledWith(file, { agent_id: 'my-slug' });
+        } finally {
+            importSpy.mockRestore();
+        }
+    });
+
+    it('retries a slug clash under the slug the Owner edits', async () => {
+        const importSpy = vi
+            .spyOn(apiModule.api.agents, 'importZip')
+            .mockRejectedValueOnce({ details: { conflicting_id: 'coder', suggested_id: 'coder-2' } })
+            .mockResolvedValueOnce(makeAgent({ id: 'coder-mine' }));
+        try {
+            renderWithProviders(<ImportAgentZipModal open onClose={vi.fn()} onImported={vi.fn()} />);
+            const file = pickFile();
+            await userEvent.click(screen.getByRole('button', { name: /^import$/i }));
+            const slug = await screen.findByLabelText(/new slug/i);
+            expect(slug).toHaveValue('coder-2');
+            fireEvent.change(slug, { target: { value: 'coder-mine' } });
+            await userEvent.click(screen.getByRole('button', { name: 'Import at new slug' }));
+            await waitFor(() => expect(importSpy).toHaveBeenLastCalledWith(file, { agent_id: 'coder-mine' }));
+        } finally {
+            importSpy.mockRestore();
+        }
+    });
+
+    it('opens the file chooser when the drop zone is clicked', () => {
+        renderWithProviders(<ImportAgentZipModal open onClose={vi.fn()} onImported={vi.fn()} />);
+        const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+        const click = vi.spyOn(input, 'click');
+        fireEvent.click(screen.getByText('Click to choose a .zip file'));
+        expect(click).toHaveBeenCalled();
+    });
+});

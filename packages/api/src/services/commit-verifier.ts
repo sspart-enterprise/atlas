@@ -2,6 +2,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
+import { runScope } from './sse-streams.js';
 import { commentsService } from './comments.js';
 import { parseCommitMessage } from './commit-discipline.js';
 import { gitInvokeEnv } from './git-env.js';
@@ -78,8 +79,9 @@ async function gitLogSince(
         return records.map((r) => {
             const parts = r.split(FIELD_SEP);
             return {
-                sha: parts[0] ?? '',
-                subject: parts[1] ?? '',
+                // GIT_FORMAT always carries the separators, so both fields exist.
+                sha: parts[0]!,
+                subject: parts[1]!,
                 body: parts.slice(2).join(FIELD_SEP),
             };
         });
@@ -182,7 +184,7 @@ async function persistAndEmit(args: VerifyArgs, out: VerifyOutput): Promise<Veri
         agentId: args.agentId,
         runId: args.runId,
         commitVerificationResult: out.result,
-    });
+    }, runScope(args.runId));
 
     if (
         args.itemId !== null &&
@@ -190,7 +192,7 @@ async function persistAndEmit(args: VerifyArgs, out: VerifyOutput): Promise<Veri
         (out.result === 'silent' || out.result === 'partial')
     ) {
         const problemSummary = out.problems
-            .map((p) => (p.commit_sha ? `${p.commit_sha}: ${p.reason}` : p.reason))
+            .map((p) => `${p.commit_sha}: ${p.reason}`)
             .slice(0, 6)
             .join('; ');
         try {

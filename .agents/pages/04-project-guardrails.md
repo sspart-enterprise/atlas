@@ -62,6 +62,7 @@ Per-project safety rules. The standalone route immediately redirects into the Pr
 - `GET/POST/PATCH/DELETE /api/projects/:projectId/guardrail-scripts` (Scripts tab); `GET /api/guardrail-scripts` (workspace slugs offered as overrides in the add modal)
 
 ## Permissions / guards
+- Project admins (and org admins) add, edit, pause and delete rules and add / open scripts; members and viewers read the list (no switch, edit or delete buttons; script cards don't open) — `useProjectRole(projectId)` in `ProjectGuardrailsBody` / `ProjectGuardrailScriptsTab`.
 - Post-onboarding only.
 
 ## Edge cases / quirks

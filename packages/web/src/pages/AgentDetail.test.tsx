@@ -8,6 +8,7 @@ import { makeAgent } from '../test-utils/factories.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { server } from '../test-setup.js';
 import { AgentDetail } from './AgentDetail.js';
+import { Toast } from '../components/Toast.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -756,5 +757,80 @@ describe('AgentDetail', () => {
             }
             expect(document.body).toBeTruthy();
         }, 15000);
+    });
+});
+
+describe('AgentDetail — delete, back and missing runs', () => {
+    function renderWithList(path = '/agents/agent-coder') {
+        return renderWithProviders(
+            <>
+                <Routes>
+                    <Route path="/agents/:id" element={<AgentDetail />} />
+                    <Route path="/agents" element={<div>Agents list</div>} />
+                </Routes>
+                <Toast />
+            </>,
+            { initialEntries: [path] }
+        );
+    }
+
+    async function openDelete() {
+        await userEvent.click(await screen.findByText('more_vert'));
+        await userEvent.click(await screen.findByRole('menuitem', { name: /Delete/ }));
+        expect(await screen.findByText('Delete Coder?')).toBeInTheDocument();
+    }
+
+    it('deletes the agent, says so and goes back to the list', async () => {
+        let deleted = false;
+        setupDefaultHandlers();
+        server.use(
+            http.delete(`${BASE}/agents/agent-coder`, () => {
+                deleted = true;
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+        renderWithList();
+        await openDelete();
+        await userEvent.click(screen.getByRole('button', { name: 'Delete agent' }));
+        expect(await screen.findByText('Agents list')).toBeInTheDocument();
+        expect(screen.getByText('Coder deleted')).toBeInTheDocument();
+        expect(deleted).toBe(true);
+    });
+
+    it('keeps the dialog open and says why when the delete fails', async () => {
+        setupDefaultHandlers();
+        server.use(
+            http.delete(`${BASE}/agents/agent-coder`, () =>
+                HttpResponse.json({ error: 'agent has queued runs' }, { status: 409 })
+            )
+        );
+        renderWithList();
+        await openDelete();
+        await userEvent.click(screen.getByRole('button', { name: 'Delete agent' }));
+        expect(await screen.findByText('Could not delete agent')).toBeInTheDocument();
+        expect(screen.getByText('agent has queued runs')).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Delete agent' })).toBeEnabled());
+        await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByText('Delete Coder?')).not.toBeInTheDocument());
+    });
+
+    it('goes back to the list from "Agent not found"', async () => {
+        server.use(
+            http.get(`${BASE}/agents/agent-gone`, () => HttpResponse.json(null, { status: 404 })),
+            http.get(`${BASE}/agents/agent-gone/runs`, () => HttpResponse.json([])),
+            ...defaultHandlers
+        );
+        renderWithList('/agents/agent-gone');
+        await userEvent.click(await screen.findByRole('button', { name: 'Back to Agents' }));
+        expect(await screen.findByText('Agents list')).toBeInTheDocument();
+    });
+
+    it('shows an empty Runs tab when the run list fails to load', async () => {
+        setupDefaultHandlers();
+        server.use(
+            http.get(`${BASE}/agents/agent-coder/runs`, () => HttpResponse.json({ error: 'x' }, { status: 500 }))
+        );
+        renderWithList('/agents/agent-coder?tab=runs');
+        expect(await screen.findByText('No runs yet')).toBeInTheDocument();
     });
 });

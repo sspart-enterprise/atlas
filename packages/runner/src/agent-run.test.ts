@@ -1,0 +1,302 @@
+import type { EventEmitter } from 'node:events';
+import type * as ChildProcess from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { PassThrough } from 'node:stream';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { IAgentRunPayload, IRunnerCheckoutRef } from '@atlas/shared';
+
+// Only the AI CLI itself (claude / copilot) is faked; setup scripts, git and
+// taskkill run for real.
+
+interface IFakeChild extends EventEmitter {
+    stdout: PassThrough;
+    stderr: PassThrough;
+    stdin: PassThrough;
+    pid: number | undefined;
+    stdinText: string;
+}
+
+const h = vi.hoisted(() => ({
+    script: null as null | ((c: IFakeChild) => void),
+    calls: [] as Array<{ cmd: string; args: string[]; opts: { env: NodeJS.ProcessEnv; shell: boolean; cwd: string } }>,
+    pid: undefined as number | undefined,
+}));
+
+vi.mock('node:child_process', async (importOriginal) => {
+    const real = await importOriginal<typeof ChildProcess>();
+    const { EventEmitter: EE } = await import('node:events');
+    const { PassThrough: PT } = await import('node:stream');
+    return {
+        ...real,
+        spawn: (file: string, fileArgs: string[], opts: { env: NodeJS.ProcessEnv; shell: boolean; cwd: string }) => {
+            // Shell + an args array is deprecated (DEP0190): a shell call gets one command line, split here quote-aware.
+            if (opts.shell && fileArgs.length) throw new Error('shell with an args array');
+            const [cmd = '', ...args] = opts.shell ? (file.match(/"(?:\\"|[^"])*"|\S+/g) ?? []) : [file, ...fileArgs];
+            if (!/claude|copilot/.test(cmd)) return real.spawn(file, fileArgs, opts);
+            h.calls.push({ cmd, args, opts });
+            const c = new EE() as IFakeChild;
+            c.stdout = new PT();
+            c.stderr = new PT();
+            c.stdin = new PT();
+            c.pid = h.pid;
+            c.stdinText = '';
+            c.stdin.on('data', (d: Buffer) => (c.stdinText += d.toString()));
+            const script = h.script;
+            setImmediate(() => script?.(c));
+            return c;
+        },
+    };
+});
+
+const { runAgent, runSetup } = await import('./agent-run.js');
+const { prepareCheckout } = await import('./git.js');
+
+const root = mkdtempSync(join(tmpdir(), 'atlas-runner-agent-'));
+const origin = join(root, 'origin');
+const workspace = join(root, 'ws');
+const home = join(root, 'home');
+const saved = { ...process.env };
+const realPlatform = process.platform;
+const isWin = realPlatform === 'win32';
+const repo = { id: 'repo-1', name: 'sample', url: origin, default_branch: 'main' };
+const ref: IRunnerCheckoutRef = { run_id: 'r', repos: [repo], branch: 'agent-b' };
+
+beforeAll(async () => {
+    mkdirSync(origin, { recursive: true });
+    mkdirSync(home, { recursive: true });
+    const g = (...args: string[]) => execFileSync('git', ['-C', origin, ...args]);
+    g('init', '-q', '-b', 'main');
+    writeFileSync(join(origin, 'README.md'), '# sample\n');
+    g('add', '-A');
+    g('-c', 'user.name=T', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'init');
+    await prepareCheckout(workspace, { ...ref, push_upstream: false, commit_message: null }, () => undefined);
+});
+
+afterEach(() => {
+    Object.defineProperty(process, 'platform', { value: realPlatform });
+    process.env = { ...saved };
+    h.script = null;
+    h.calls.length = 0;
+    h.pid = undefined;
+    vi.useRealTimers();
+});
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const payload = (over: Partial<IAgentRunPayload> = {}): IAgentRunPayload => ({
+    run_id: 'agent-run-0001',
+    agent: { id: 'a', slug: 'coder', cli: 'claude', model: 'sonnet', effort: 'high' },
+    item_attached: true,
+    checkout: ref,
+    bundle: {},
+    home_files: {},
+    setup: [],
+    redact: [],
+    run_token: 'atr_run',
+    checklist_ids: [],
+    ...over,
+});
+
+function ctx(aiEnabled = true) {
+    const lines: Array<[string, string]> = [];
+    const controller = new AbortController();
+    return {
+        lines,
+        controller,
+        ctx: { workspace, proxyUrl: 'http://127.0.0.1:4500', aiEnabled, signal: controller.signal, onLine: (s: 'stdout' | 'stderr' | 'progress', l: string) => lines.push([s, l]) },
+    };
+}
+
+const ps = (body: string) => (isWin ? body : body.replace(/Write-Output/g, 'echo'));
+
+describe('agent.run with the real CLI', () => {
+    it('runs setup, then Claude with the run token, streaming redacted lines until it exits', async () => {
+        process.env['USERPROFILE'] = home;
+        process.env['HOME'] = home;
+        h.script = (c) => {
+            c.stdout.write('{"type":"system"}\n\n{"type":"assistant","text":"key-SECRET9"}\r\n{"type":"res');
+            c.stdout.write('ult","subtype":"success"}\npartial');
+            c.stderr.write('warn one\n\nwarn two');
+            setTimeout(() => c.emit('exit', 0), 20);
+        };
+        const { ctx: context, lines } = ctx();
+        const result = await runAgent(
+            context,
+            payload({
+                bundle: { '.atlas/current-task.md': '# T\n' },
+                home_files: { '.copilot/agents/atlas-x.md': 'body' },
+                setup: [
+                    { repo_id: 'not-in-run', script: 'exit 1' },
+                    { repo_id: repo.id, script: ps('Write-Output setup-ran') },
+                ],
+                redact: ['key-SECRET9'],
+            }),
+        );
+        expect(result).toMatchObject({ exit: 0 });
+        expect('output' in result && result.output).toContain('{"type":"assistant","text":"***"}');
+        expect('output' in result && result.output).toContain('partial');
+        expect(lines.filter(([s]) => s === 'stderr').map(([, l]) => l)).toEqual(['[stderr] warn one', '[stderr] warn two']);
+        expect(lines[0]).toEqual(['progress', expect.stringContaining('running the setup script')]);
+        expect(existsSync(join(home, '.copilot', 'agents', 'atlas-x.md'))).toBe(false);
+
+        const call = h.calls[0];
+        expect(call?.cmd).toBe('claude');
+        expect(call?.args).toEqual(expect.arrayContaining(['--strict-mcp-config', '--effort', 'high']));
+        expect(call?.opts.env['ATLAS_RUN_TOKEN']).toBe('atr_run');
+        expect(call?.opts.env['GIT_TERMINAL_PROMPT']).toBe('0');
+        expect(call?.opts.shell).toBe(isWin);
+    });
+
+    it('returns the setup failure instead of running the CLI', async () => {
+        const { ctx: context } = ctx();
+        const res = await runAgent(context, payload({ setup: [{ repo_id: repo.id, script: ps('Write-Output "pw-SECRET1"; exit 4') }], redact: ['pw-SECRET1'] }));
+        expect(res).toEqual({ setup_failed: { kind: 'nonzero', output: '***', exit_code: 4 } });
+        expect(h.calls).toHaveLength(0);
+    });
+
+    it('classifies a setup timeout and a setup that cannot start', async () => {
+        process.env['ATLAS_SETUP_TIMEOUT_MS'] = '300';
+        const slow = await runSetup(root, isWin ? 'Start-Sleep -Seconds 20' : 'sleep 20', []);
+        expect(slow).toMatchObject({ setup_failed: { kind: 'timeout' } });
+        const nowhere = await runSetup(join(root, 'no-such-dir'), 'exit 0', []);
+        expect(nowhere).toMatchObject({ setup_failed: { kind: 'spawn_failed' } });
+    });
+
+    it('runs a posix setup script with bash', async () => {
+        Object.defineProperty(process, 'platform', { value: 'linux' });
+        expect(await runSetup(root, 'echo ok', [])).toBeNull();
+        expect(await runSetup(root, 'echo bad-SECRET2 >&2; exit 2', ['bad-SECRET2'])).toEqual({ setup_failed: { kind: 'nonzero', output: '***', exit_code: 2 } });
+    });
+
+    it('runs Copilot with the agent prompt, denying every MCP server but Atlas on an item run', async () => {
+        const copilotHome = join(root, 'copilot-home');
+        mkdirSync(copilotHome, { recursive: true });
+        writeFileSync(join(copilotHome, 'mcp-config.json'), JSON.stringify({ mcpServers: { atlas: {}, jira: {} } }));
+        process.env['COPILOT_HOME'] = copilotHome;
+        h.script = (c) => c.emit('exit', 3);
+        const { ctx: context } = ctx();
+        expect(await runAgent(context, payload({ agent: { id: 'a', slug: 'coder', cli: 'copilot', model: 'gpt-5', effort: null } }))).toMatchObject({ exit: 3 });
+        const args = h.calls[0]?.args ?? [];
+        expect(h.calls[0]?.cmd).toBe('copilot');
+        expect(args.join(' ')).toContain('--deny-tool github-mcp-server --deny-tool jira');
+        expect(args).not.toContain('atlas');
+        expect(args).toContain('--effort');
+        // On Windows the prompt (spaces) is quoted for cmd.exe.
+        if (isWin) expect(args[1]?.startsWith('"Execute the atlas-coder agent')).toBe(true);
+
+        // No config file: only the built-in server is denied. Not an item run: nothing is.
+        process.env['COPILOT_HOME'] = join(root, 'nowhere');
+        await runAgent(context, payload({ agent: { id: 'a', slug: 'coder', cli: 'copilot', model: 'gpt-5', effort: null } }));
+        expect(h.calls[1]?.args.filter((a) => a === '--deny-tool')).toHaveLength(1);
+        await runAgent(context, payload({ item_attached: false, agent: { id: 'a', slug: 'coder', cli: 'copilot', model: 'gpt-5', effort: null } }));
+        expect(h.calls[2]?.args).not.toContain('--deny-tool');
+
+        // No COPILOT_HOME: ~/.copilot; a config with no servers denies only the built-in one.
+        delete process.env['COPILOT_HOME'];
+        process.env['USERPROFILE'] = home;
+        process.env['HOME'] = home;
+        mkdirSync(join(home, '.copilot'), { recursive: true });
+        writeFileSync(join(home, '.copilot', 'mcp-config.json'), '{}');
+        await runAgent(context, payload({ agent: { id: 'a', slug: 'coder', cli: 'copilot', model: 'gpt-5', effort: null } }));
+        expect(h.calls[3]?.args.filter((a) => a === '--deny-tool')).toHaveLength(1);
+    });
+
+    it('points Ollama at its local server with no effort flag and spawns without a shell off Windows', async () => {
+        Object.defineProperty(process, 'platform', { value: 'linux' });
+        process.env['ANTHROPIC_API_KEY'] = 'sk-should-not-leak';
+        h.script = (c) => c.emit('exit', 0);
+        const { ctx: context } = ctx();
+        await runAgent(context, payload({ item_attached: false, agent: { id: 'a', slug: 'coder', cli: 'ollama', model: 'qwen', effort: null } }));
+        process.env['ATLAS_OLLAMA_BASE_URL'] = 'http://ollama.local:1';
+        await runAgent(context, payload({ checkout: null, agent: { id: 'a', slug: 'coder', cli: 'claude', model: 'opus', effort: null } }));
+        const [ollama, claude] = h.calls;
+        expect(ollama?.opts.env).toMatchObject({ ANTHROPIC_BASE_URL: 'http://localhost:11434', ANTHROPIC_API_KEY: '', ANTHROPIC_DEFAULT_HAIKU_MODEL: 'qwen' });
+        expect(ollama?.args).not.toContain('--effort');
+        expect(ollama?.args).toContain('mcp__atlas,mcp__playwright,mcp__claude_ai_Atlassian,Bash,Read,Write,Edit,Glob,Grep');
+        expect(ollama?.opts.shell).toBe(false);
+        expect(claude?.args).toEqual(expect.arrayContaining(['--effort', 'medium']));
+        expect(claude?.opts.env['ANTHROPIC_BASE_URL']).toBeUndefined();
+    });
+
+    it('spawns the configured CLI binaries, as terminals and one-shots do', async () => {
+        process.env['ATLAS_CLAUDE_BINARY'] = join(root, 'tools', 'claude.cmd');
+        process.env['ATLAS_COPILOT_BINARY'] = join(root, 'tools', 'copilot.cmd');
+        h.script = (c) => c.emit('exit', 0);
+        const { ctx: context } = ctx();
+        await runAgent(context, payload({ agent: { id: 'a', slug: 'coder', cli: 'ollama', model: 'qwen', effort: null } }));
+        await runAgent(context, payload({ agent: { id: 'a', slug: 'coder', cli: 'copilot', model: 'gpt-5', effort: null } }));
+        expect(h.calls.map((c) => c.cmd)).toEqual([join(root, 'tools', 'claude.cmd'), join(root, 'tools', 'copilot.cmd')]);
+    });
+
+    it('reports a missing CLI and other spawn errors', async () => {
+        const { ctx: context, lines } = ctx();
+        h.script = (c) => c.emit('error', Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' }));
+        expect(await runAgent(context, payload())).toMatchObject({ exit: 127 });
+        expect(lines.at(-1)?.[1]).toContain('[error-kind:cli_not_installed:{"binary":"claude"}]');
+        h.script = (c) => c.emit('error', new Error('EACCES'));
+        expect(await runAgent(context, payload())).toMatchObject({ exit: 127, output: '[ERROR] EACCES' });
+        // An exit after the error changes nothing.
+        h.script = (c) => {
+            c.emit('error', new Error('EPIPE'));
+            c.emit('exit', 1);
+        };
+        expect(await runAgent(context, payload())).toMatchObject({ exit: 127 });
+    });
+
+    it('ends a CLI that printed its result but never exits, after the grace period', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const { ctx: context } = ctx();
+        h.script = (c) => c.stdout.write('{"type":"result","subtype":"success"}\n{"type":"result","subtype":"error"}\n');
+        const okRun = runAgent(context, payload());
+        await vi.advanceTimersByTimeAsync(16_000);
+        expect(await okRun).toMatchObject({ exit: 0 });
+        h.script = (c) => c.stdout.write('{"type":"result","subtype":"error_max_turns"}\n');
+        const badRun = runAgent(context, payload());
+        await vi.advanceTimersByTimeAsync(16_000);
+        expect(await badRun).toMatchObject({ exit: 1 });
+    });
+
+    it('kills the process tree on cancel (taskkill on Windows, signals elsewhere)', async () => {
+        h.pid = 2_147_483_000;
+        h.script = (c) => c.stdout.write('{"type":"system"}\n');
+        for (const platform of ['win32', 'linux'] as const) {
+            Object.defineProperty(process, 'platform', { value: platform });
+            const { ctx: context, controller } = ctx();
+            const run = runAgent(context, payload());
+            await new Promise((r) => setTimeout(r, 50));
+            controller.abort();
+            expect(await run).toMatchObject({ exit: null });
+        }
+        h.pid = undefined;
+        const { ctx: context, controller } = ctx();
+        const run = runAgent(context, payload());
+        await new Promise((r) => setTimeout(r, 50));
+        controller.abort();
+        expect(await run).toMatchObject({ exit: null });
+    });
+});
+
+describe('agent.run folders and simulation', () => {
+    it("refuses a run whose checkout or folder is not on this runner, and works in a given folder", async () => {
+        const { ctx: context } = ctx(false);
+        await expect(runAgent(context, payload({ checkout: { ...ref, branch: 'nope' } }))).rejects.toThrow(/checkout is not on this runner/);
+        await expect(runAgent(context, payload({ checkout: null, cwd: join(root, 'missing') }))).rejects.toThrow(/checkout is not on this runner/);
+        const folder = join(root, 'given');
+        mkdirSync(folder, { recursive: true });
+        const res = await runAgent(context, payload({ checkout: null, cwd: folder, bundle: { 'note.md': 'n' } }));
+        expect(res).toMatchObject({ exit: 0 });
+        expect('output' in res && res.output).not.toContain('checklist:');
+        expect(readFileSync(join(folder, 'note.md'), 'utf8')).toBe('n');
+    });
+
+    it('stops a simulated run on cancel, at the default pace', async () => {
+        process.env['ATLAS_RUNNER_SIM_STEP_MS'] = '';
+        const { ctx: context, controller, lines } = ctx(false);
+        const run = runAgent(context, payload({ checkout: null }));
+        setTimeout(() => controller.abort(), 700);
+        expect(await run).toEqual({ exit: null, output: 'Analyzing the issue context...' });
+        expect(lines).toHaveLength(1);
+    });
+});

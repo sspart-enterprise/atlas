@@ -34,10 +34,16 @@ vi.mock('../services/worktree-orchestrator.js', async (importOriginal) => ({
     cleanupWorktreeAfterPush: vi.fn(async () => ({ worktreeRemoved: true, branchDeleted: true, dbCleared: false, warnings: [] })),
 }));
 
-import { buildApp } from '../server.js';
+vi.mock('../services/license-key.js', async () => ({
+    LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
+}));
+
+import { buildTestApp, createTestUser, runAs } from '../../tests/_auth.js';
+import { daysFrom, testLicense } from '../../tests/_license.js';
+import { installLicense, loadLicense } from '../services/license.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
-import { workflowsService } from '../services/workflows.js';
+import { rescheduleWorkflows, workflowsService } from '../services/workflows.js';
 import type { IWorkflow } from '@atlas/shared';
 import { recordGateResult } from '../services/run-gate-results.js';
 
@@ -78,7 +84,7 @@ beforeEach(async () => {
     await insertProject('p1', 'ATL', { git_path: '/tmp/repo' });
     await insertAgent({ id: 'agent-coder', status: 'active' });
     await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'Task', status: 'ready' });
-    app = await buildApp({ logger: false });
+    app = await buildTestApp({ logger: false });
     await app.ready();
 });
 
@@ -315,7 +321,7 @@ describe('workflow CRUD', () => {
 
         // Drift the pointer behind the shipped template and edit the copy, the
         // way a real workflow behind an improved upstream looks.
-        await testDb.updateTable('workflows').set({ marketplace_pulled_version: 0, description: 'my own notes' }).where('id', '=', made.id).execute();
+        await testDb.updateTable('workflows').set({ marketplace_pulled_version: 0, description: 'my own notes', max_loops: 3 }).where('id', '=', made.id).execute();
         const before = (await app.inject({ method: 'GET', url: `/api/workflows/${made.id}` })).json() as IWorkflow;
         expect(before.upgrade_available).toBe(true);
         expect(before.description).toBe('my own notes');
@@ -510,6 +516,13 @@ describe('workflow runs over HTTP', () => {
 
         const resume = await app.inject({ method: 'POST', url: `/api/workflow-runs/${runId}/resume` });
         expect(resume.statusCode).toBe(409);
+
+        // Spec §3.4: workflow start and stop are audited.
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'target_id']).orderBy('id').execute();
+        expect(audit).toEqual([
+            { action: 'workflow.start', target_id: runId },
+            { action: 'workflow.stop', target_id: runId },
+        ]);
     });
 
     it('returns 400 when an item workflow is started without an item', async () => {
@@ -618,5 +631,247 @@ describe('queueing and run cost', () => {
         const detail = (await app.inject({ method: 'GET', url: `/api/workflow-runs/${runId}` })).json();
         expect(detail.total_cost_usd).toBeCloseTo(1.75);
     });
+
+    it('a run carries its Task owner (a sub-task run inherits the Task’s), so the UI can hide Stop (spec §5.1, §9)', async () => {
+        const { user: owner } = await createTestUser({ org_role: 'member' });
+        await testDb.updateTable('items').set({ owner_user_id: owner.id }).where('id', '=', 'ATL-1').execute();
+        const wf = (await createWorkflow()).json();
+        const runId = (await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } })).json().run_id as string;
+        await insertItem({ id: 'ATL-9', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-1', parent_type: 'task', title: 'Sub' });
+        await testDb
+            .insertInto('workflow_runs')
+            .values({ id: 'child-1', workflow_id: wf.id, item_id: 'ATL-9', project_id: 'p1', graph_snapshot: JSON.stringify(graph), parent_workflow_run_id: runId, parent_node_id: 'coder', status: 'running' })
+            .execute();
+
+        expect((await app.inject({ method: 'GET', url: `/api/workflow-runs/${runId}` })).json().item_owner_user_id).toBe(owner.id);
+        expect((await app.inject({ method: 'GET', url: '/api/workflow-runs/child-1' })).json().item_owner_user_id).toBe(owner.id);
+        await testDb.updateTable('items').set({ owner_user_id: null }).where('id', '=', 'ATL-1').execute();
+        expect((await app.inject({ method: 'GET', url: `/api/workflow-runs/${runId}` })).json().item_owner_user_id).toBeNull();
+    });
 });
 
+
+describe('workflow run routes — edges', () => {
+    async function projectWorkflow() {
+        return (await createWorkflow({ name: 'Nightly', input_kind: 'none', use_worktree: false })).json() as IWorkflow;
+    }
+
+    it('starts a project-level run from a request with no body, and audits it with no item', async () => {
+        const wf = await projectWorkflow();
+        const res = await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs` });
+        expect(res.statusCode).toBe(202);
+        const runId = res.json().run_id as string;
+        const run = await testDb.selectFrom('workflow_runs').select(['item_id', 'started_by_user_id']).where('id', '=', runId).executeTakeFirstOrThrow();
+        expect(run.item_id).toBeNull();
+        expect(run.started_by_user_id).not.toBeNull();
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'detail']).executeTakeFirstOrThrow();
+        expect(audit).toMatchObject({ action: 'workflow.start', detail: { workflow_id: wf.id, item_id: null } });
+    });
+
+    it('a run started by an agent run token is started by no user', async () => {
+        const wf = await projectWorkflow();
+        const res = await app.inject({
+            method: 'POST',
+            url: `/api/workflows/${wf.id}/runs`,
+            headers: { ...(await runAs('agent-coder', 'p1')), cookie: '' },
+        });
+        expect(res.statusCode).toBe(202);
+        const run = await testDb.selectFrom('workflow_runs').select('started_by_user_id').where('id', '=', res.json().run_id).executeTakeFirstOrThrow();
+        expect(run.started_by_user_id).toBeNull();
+    });
+
+    it('404s a start on a workflow that does not exist', async () => {
+        const res = await app.inject({ method: 'POST', url: '/api/workflows/no-such/runs', payload: { item_id: 'ATL-1' } });
+        expect(res.statusCode).toBe(404);
+        expect(res.json().error).toBe('Workflow not found');
+    });
+
+    it('409s a start on a Task that depends on one not done, naming the blockers', async () => {
+        const wf = await (await createWorkflow()).json();
+        await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1', title: 'Blocker', status: 'ready' });
+        await testDb.insertInto('item_links').values({ from_id: 'ATL-1', to_id: 'ATL-3', relation_type: 'depends_on' }).execute();
+        const res = await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('This item depends on items that are not done yet');
+        expect(JSON.stringify(res.json())).toContain('ATL-3');
+    });
+
+    it('passes any other start error through untouched: a read-only licence is 403, not a 400', async () => {
+        const wf = await (await createWorkflow()).json();
+        await installLicense(
+            testLicense({ issued_at: daysFrom(new Date(), -400).toISOString(), expires_at: daysFrom(new Date(), -20).toISOString() }),
+            { user_id: null, ip: null },
+            'upload',
+        );
+        await loadLicense();
+        try {
+            const res = await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } });
+            expect(res.statusCode).toBe(403);
+        } finally {
+            await testDb.updateTable('org_settings').set({ license: null }).execute();
+            await loadLicense();
+        }
+    });
+
+    it.each([
+        ['GET', '/api/workflow-runs/no-such-run'],
+        ['POST', '/api/workflow-runs/no-such-run/stop'],
+        ['POST', '/api/workflow-runs/no-such-run/resume'],
+    ] as const)('%s %s is 404 for a run that does not exist', async (method, url) => {
+        const res = await app.inject({ method, url });
+        expect(res.statusCode).toBe(404);
+        expect(res.json().error).toBe('Workflow run not found');
+    });
+
+    it('resumes a parked run and returns it running', async () => {
+        const wf = await (await createWorkflow()).json();
+        const runId = (await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } })).json().run_id as string;
+        await testDb.updateTable('workflow_runs').set({ status: 'waiting_for_owner', parked_node_id: 'coder', park_reason: 'why?' }).where('id', '=', runId).execute();
+        await testDb.updateTable('agent_runs').set({ status: 'completed' }).where('workflow_run_id', '=', runId).execute();
+        const res = await app.inject({ method: 'POST', url: `/api/workflow-runs/${runId}/resume` });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ status: 'running', park_reason: null, current_node_id: 'coder' });
+    });
+
+    it('rejects a workflow assignment with no body', async () => {
+        const res = await app.inject({ method: 'PUT', url: '/api/items/ATL-1/workflow' });
+        expect(res.statusCode).toBe(400);
+    });
+});
+
+describe('workflow service — refusals and edges', () => {
+    const subGraph = (subId: string) => ({
+        nodes: [
+            { id: 'start', type: 'start', position: { x: 0, y: 0 } },
+            { id: 'subs', type: 'subtasks', sub_workflow_id: subId, position: { x: 0, y: 0 } },
+            { id: 'end', type: 'end', position: { x: 0, y: 0 } },
+        ],
+        edges: [
+            { id: 'e1', source: 'start', target: 'subs', kind: 'pass' },
+            { id: 'e2', source: 'subs', target: 'end', kind: 'pass' },
+        ],
+    });
+
+    it('rejects a Sub-tasks step whose sub-workflow is missing or belongs to another project', async () => {
+        const missing = await createWorkflow({ graph: subGraph('no-such-workflow') });
+        expect(missing.statusCode).toBe(400);
+        expect(missing.json().error).toBe('Workflow no-such-workflow does not exist');
+
+        await insertProject('p2', 'OTH', { git_path: '/tmp/repo2' });
+        const foreign = (await createWorkflow({ name: 'Foreign build', project_id: 'p2', input_kind: 'sub_task' })).json() as IWorkflow;
+        const res = await createWorkflow({ graph: subGraph(foreign.id) });
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toBe('The sub-workflow belongs to a different project');
+    });
+
+    it('a scheduled workflow needs a schedule; a daily one with no time runs at 09:00', async () => {
+        const none = await createWorkflow({ trigger: 'schedule' });
+        expect(none.statusCode).toBe(400);
+        expect(none.json().error).toBe('A scheduled workflow needs a schedule');
+
+        const daily = await createWorkflow({ trigger: 'schedule', schedule_preset: 'daily' });
+        expect(daily.statusCode).toBe(201);
+        expect(daily.json()).toMatchObject({ cron_expr: '0 9 * * *' });
+        expect(daily.json().next_run_at).not.toBeNull();
+    });
+
+    it('a repository workflow with no project is refused', async () => {
+        const res = await createWorkflow({ project_id: null, input_kind: 'none', use_worktree: true });
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toBe('Pick a project — this workflow works on items or a repository');
+    });
+
+    it('re-times every scheduled workflow on a new timezone', async () => {
+        const wf = (await createWorkflow({ trigger: 'schedule', schedule_preset: 'daily', schedule_time_of_day: '09:00' })).json() as IWorkflow;
+        await rescheduleWorkflows('Asia/Kolkata');
+        const after = await workflowsService.get(wf.id);
+        // 09:00 in Kolkata is 03:30 UTC.
+        expect(new Date(after?.next_run_at ?? 0).toISOString()).toMatch(/T03:30:00/);
+    });
+
+    it('a list mixing marketplace and hand-made workflows flags only the former', async () => {
+        for (const a of DELIVERY_AGENT_IDS.filter((x) => x !== 'agent-coder')) await insertAgent({ id: a, status: 'active' });
+        await workflowsService.createFromTemplate('build', 'p1');
+        await createWorkflow({ name: 'Hand made' });
+        const list = await workflowsService.list('p1');
+        expect(list.find((w) => w.name === 'Hand made')).toMatchObject({ marketplace_source_id: null, upgrade_available: false });
+        expect(list.some((w) => w.marketplace_source_id === 'build')).toBe(true);
+    });
+
+    it('update and delete 404 an unknown workflow; delete 409s one with a live run', async () => {
+        expect((await app.inject({ method: 'PATCH', url: '/api/workflows/no-such', payload: { name: 'x' } })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'DELETE', url: '/api/workflows/no-such' })).statusCode).toBe(404);
+
+        const wf = (await createWorkflow()).json() as IWorkflow;
+        await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } });
+        const del = await app.inject({ method: 'DELETE', url: `/api/workflows/${wf.id}` });
+        expect(del.statusCode).toBe(409);
+        expect(del.json().error).toBe('Stop this workflow’s live runs before deleting it');
+    });
+
+    it('update re-validates and saves a new graph', async () => {
+        const wf = (await createWorkflow()).json() as IWorkflow;
+        const bad = await app.inject({ method: 'PATCH', url: `/api/workflows/${wf.id}`, payload: { graph: subGraph('no-such-workflow') } });
+        expect(bad.statusCode).toBe(400);
+        const emptied = { nodes: [graph.nodes[0], graph.nodes[2]], edges: [{ id: 'e', source: 'start', target: 'end', kind: 'pass' }] };
+        const ok = await app.inject({ method: 'PATCH', url: `/api/workflows/${wf.id}`, payload: { graph: emptied } });
+        expect(ok.statusCode).toBe(200);
+        expect(ok.json().graph).toEqual(emptied);
+    });
+
+    it('lists a workflow’s runs, newest first', async () => {
+        const wf = (await createWorkflow()).json() as IWorkflow;
+        const runId = (await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } })).json().run_id;
+        const res = await app.inject({ method: 'GET', url: `/api/workflows/${wf.id}/runs` });
+        expect(res.json()).toMatchObject([{ id: runId, item_title: 'Task' }]);
+    });
+
+    it('template paths refuse an unknown template, project or workflow', async () => {
+        expect(await workflowsService.resolveTemplateRef('template:no-such', 'p1')).toBeUndefined();
+        await expect(workflowsService.createFromTemplate('no-such', 'p1')).rejects.toMatchObject({ status: 404, message: 'Template not found' });
+        await expect(workflowsService.createFromTemplate('build', 'no-such-project')).rejects.toMatchObject({ status: 404, message: 'Project not found' });
+        await expect(workflowsService.applySource('no-such', { name: 'x' }, graph as never, 1)).rejects.toMatchObject({ status: 404 });
+        await expect(workflowsService.upgradeFromTemplate('no-such')).rejects.toMatchObject({ status: 404 });
+
+        const local = (await createWorkflow()).json() as IWorkflow;
+        await expect(workflowsService.upgradeFromTemplate(local.id)).rejects.toMatchObject({ status: 400, message: 'This workflow did not come from the marketplace' });
+        await testDb.updateTable('workflows').set({ marketplace_source_id: 'retired-template' }).where('id', '=', local.id).execute();
+        await expect(workflowsService.upgradeFromTemplate(local.id)).rejects.toMatchObject({ status: 404, message: 'Template not found' });
+        await testDb
+            .insertInto('workflows')
+            .values({ id: 'wf-org', project_id: null, name: 'Org', graph: JSON.stringify(graph), input_kind: 'none', use_worktree: false, marketplace_source_id: 'build' } as never)
+            .execute();
+        await expect(workflowsService.upgradeFromTemplate('wf-org')).rejects.toMatchObject({ status: 400, message: 'Workflow has no project' });
+    });
+
+    it('queueing refuses an unknown item, a sub-task, an unknown workflow, one that takes no Tasks, and a Task with no repos', async () => {
+        const wf = (await createWorkflow()).json() as IWorkflow;
+        const put = (item: string, workflow_id: string | null) =>
+            app.inject({ method: 'PUT', url: `/api/items/${item}/workflow`, payload: { workflow_id } });
+
+        expect((await put('ATL-404', wf.id)).statusCode).toBe(404);
+        await insertItem({ id: 'ATL-7', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-1', parent_type: 'task', title: 'Sub', repo_ids: ['p1'] });
+        const sub = await put('ATL-7', wf.id);
+        expect(sub.statusCode).toBe(400);
+        expect(sub.json().error).toBe('Only Tasks are queued for workflows');
+        expect((await put('ATL-1', 'no-such')).statusCode).toBe(404);
+        const project = (await createWorkflow({ name: 'Nightly', input_kind: 'none', use_worktree: false })).json() as IWorkflow;
+        const noTasks = await put('ATL-1', project.id);
+        expect(noTasks.statusCode).toBe(400);
+        expect(noTasks.json().error).toBe('That workflow does not take Tasks');
+
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify([]) }).where('id', '=', 'ATL-1').execute();
+        const noRepos = await put('ATL-1', wf.id);
+        expect(noRepos.statusCode).toBe(409);
+        expect(noRepos.json().error).toBe('This Task has no repos — add one to the project first');
+    });
+
+    it('unqueueing clears the workflow and leaves the status alone', async () => {
+        const wf = (await createWorkflow()).json() as IWorkflow;
+        await app.inject({ method: 'PUT', url: '/api/items/ATL-1/workflow', payload: { workflow_id: wf.id } });
+        const res = await app.inject({ method: 'PUT', url: '/api/items/ATL-1/workflow', payload: { workflow_id: null } });
+        expect(res.statusCode).toBe(204);
+        const item = await testDb.selectFrom('items').select(['workflow_id', 'status']).where('id', '=', 'ATL-1').executeTakeFirstOrThrow();
+        expect(item).toEqual({ workflow_id: null, status: 'ready' });
+    });
+});

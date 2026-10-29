@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import Box from '@mui/material/Box';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { useDashboard } from '../hooks/useDashboard.js';
 import { DashboardPopulated } from './dashboard/DashboardPopulated.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -17,7 +17,7 @@ const DashboardEmptyState = lazyNamed(
 
 export function Dashboard() {
     useSetPageTitle('Atlas', 'AI Agent Orchestration');
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
     const { data, isPending } = useDashboard();
     // Started here, alongside the dashboard query, rather than by the panels
     // that render once it lands: one round trip instead of two in a row.
@@ -32,7 +32,7 @@ export function Dashboard() {
     }
 
     if ((data.kpis?.projectCount ?? 0) === 0) {
-        const fullName = settings?.owner_name?.trim() ?? '';
+        const fullName = currentUser?.display_name?.trim() ?? '';
         const ownerFirstName = fullName.split(/\s+/)[0] || 'there';
         return (
             <Suspense fallback={<BrandedFallback />}>

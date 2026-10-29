@@ -54,7 +54,6 @@ for (const entry of await marketplaceService.search()) {
 }
 const workspace = join(tmpdir(), 'atlas-perf-workspace');
 mkdirSync(workspace, { recursive: true });
-await db.updateTable('settings').set({ onboarding_complete: 1, workspace_path: workspace }).where('id', '=', 1).execute();
 
 const agents = (await db.selectFrom('agents').select(['id']).orderBy('id').execute()).map((a) => a.id);
 if (agents.length === 0) throw new Error('perf-seed: no agents installed');
@@ -210,8 +209,11 @@ await chunked(
     })),
     (c) => db.insertInto('comments').values(c as never).execute(),
 );
+// Every notification has a recipient (P2): the install's first admin, when /setup has run.
+const recipient = await db.selectFrom('users').select('id').where('org_role', '=', 'admin').orderBy('created_at').executeTakeFirst();
 await chunked(
-    Array.from({ length: NOTIFICATIONS }, (_, i) => ({
+    Array.from({ length: recipient ? NOTIFICATIONS : 0 }, (_, i) => ({
+        user_id: recipient?.id ?? '',
         event_type: 'run_completed',
         message: `Run ${i} finished on ${taskIds[i]}`,
         item_id: taskIds[i],

@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildApp } from '../server.js';
+import { TEST_USER_ID, buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { sql } from 'kysely';
 
@@ -19,7 +19,7 @@ beforeEach(async () => {
     // reminders is not in truncateAll (persistent store), clear it explicitly
     await sql`DELETE FROM reminders`.execute(testDb);
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });
@@ -307,7 +307,7 @@ describe('GET /api/reminders/:id/fires', () => {
         for (let i = 0; i < 3; i++) {
             await testDb
                 .insertInto('notifications')
-                .values({ event_type: 'reminder', message: 'x', sent_external: 0, kind: 'system', external_status: 'sent', reminder_id: id })
+                .values({ event_type: 'reminder', message: 'x', sent_external: 0, kind: 'system', external_status: 'sent', reminder_id: id, user_id: TEST_USER_ID.admin })
                 .execute();
         }
         const res = await app.inject({ method: 'GET', url: `/api/reminders/${id}/fires?limit=2` });
@@ -363,5 +363,31 @@ describe('GET /api/reminders — status list + paging', () => {
     it('400 for an unknown status or a bad limit', async () => {
         expect((await app.inject({ method: 'GET', url: '/api/reminders?status=active,bogus' })).statusCode).toBe(400);
         expect((await app.inject({ method: 'GET', url: '/api/reminders?limit=-1' })).statusCode).toBe(400);
+    });
+});
+
+describe('reminders are personal (Atlas Enterprise P0)', () => {
+    it("stores the signed-in user's id on a created reminder", async () => {
+        const res = await app.inject({ method: 'POST', url: '/api/reminders', payload: VALID_REMINDER });
+        expect(res.statusCode).toBe(201);
+        const row = await testDb.selectFrom('reminders').select('user_id').where('id', '=', JSON.parse(res.body).id).executeTakeFirstOrThrow();
+        expect(row.user_id).toBe(TEST_USER_ID.admin);
+    });
+});
+
+describe("another user's reminders are invisible (spec §6.2: scoped to the user)", () => {
+    it('are left out of the list and 404 on read, edit, snooze, fires and delete', async () => {
+        const created = await app.inject({ method: 'POST', url: '/api/reminders', payload: VALID_REMINDER });
+        const id = JSON.parse(created.body).id as number;
+        const { cookie } = await createTestUser();
+        const as = (method: 'GET' | 'PATCH' | 'POST' | 'DELETE', url: string, payload?: object) =>
+            app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
+        expect(JSON.parse((await as('GET', '/api/reminders')).body)).toEqual([]);
+        expect((await as('GET', `/api/reminders/${id}`)).statusCode).toBe(404);
+        expect((await as('PATCH', `/api/reminders/${id}`, { label: 'Mine now' })).statusCode).toBe(404);
+        expect((await as('POST', `/api/reminders/${id}/snooze`, { minutes: 10 })).statusCode).toBe(404);
+        expect((await as('GET', `/api/reminders/${id}/fires`)).statusCode).toBe(404);
+        expect((await as('DELETE', `/api/reminders/${id}`)).statusCode).toBe(404);
+        expect((await app.inject({ method: 'GET', url: `/api/reminders/${id}` })).json().label).toBe(VALID_REMINDER.label);
     });
 });

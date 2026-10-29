@@ -90,7 +90,7 @@ function rowToCredential(row: Record<string, unknown>): ICredential {
         username: row['username'] as string,
         token_encrypted: (row['token_encrypted'] as string | null) ?? null,
         token_fingerprint: (row['token_fingerprint'] as string | null) ?? null,
-        scope: (row['scope'] as string) ?? '',
+        scope: row['scope'] as string,
         last_used_at: (row['last_used_at'] as string | null) ?? null,
         expires_at: (row['expires_at'] as string | null) ?? null,
         app_id: row['app_id'] == null ? null : Number(row['app_id']),
@@ -211,11 +211,10 @@ function readBotInfoFolder(botInfoPath: string): {
         config = JSON.parse(readFileSync(configPath, 'utf-8')) as Record<string, unknown>;
     } catch (e) {
         throw new CredentialValidationError(
-            `could not read app-config.json in ${absPath}: ${e instanceof Error ? e.message : String(e)}`
+            `could not read app-config.json in ${absPath}: ${(e as Error).message}`
         );
     }
     if (
-        config['id'] == null ||
         typeof config['id'] !== 'number' ||
         !Number.isInteger(config['id']) ||
         (config['id'] as number) <= 0
@@ -332,10 +331,8 @@ export const credentialsService = {
             }
         }
 
-        if (!row.token_encrypted) {
-            throw new Error(`Credential ${id} has no stored token`);
-        }
-        return decrypt(row.token_encrypted);
+        // A PAT always stores its token; a github_app row only gets here with a fresh one.
+        return decrypt(row.token_encrypted!);
     },
 
     async create(input: CredentialCreateInput): Promise<ICredential> {
@@ -408,7 +405,7 @@ export const credentialsService = {
             await refreshCredential(id);
         } catch (err) {
             const rawMsg = err instanceof Error ? err.message : String(err);
-            const safeMsg = rawMsg.split(/:\s+/)[0] ?? rawMsg;
+            const safeMsg = rawMsg.split(/:\s+/)[0]!;
             if (isPermanentMintError(err)) {
                 await db.deleteFrom('credentials').where('id', '=', id).execute();
                 throw new CredentialValidationError(
@@ -469,7 +466,6 @@ export const credentialsService = {
             // expires_at unless it matches what we already have (a no-op
             // PATCH would otherwise error the whole update).
             if (
-                'expires_at' in patch &&
                 patch.expires_at !== undefined &&
                 patch.expires_at !== existing.expires_at
             ) {
@@ -563,7 +559,7 @@ export const credentialsService = {
                 await refreshCredential(id);
             } catch (err) {
                 const rawMsg = err instanceof Error ? err.message : String(err);
-                const safeMsg = rawMsg.split(/:\s+/)[0] ?? rawMsg;
+                const safeMsg = rawMsg.split(/:\s+/)[0]!;
                 if (isPermanentMintError(err)) {
                     await db
                         .updateTable('credentials')

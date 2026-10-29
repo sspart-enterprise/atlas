@@ -32,7 +32,8 @@ Spend is still tracked: `ingestTranscript` resolves the CLI's on-disk JSONL from
 - **Left-truncated path** — `/Users/owner/code/…` is noise; the repo name at the end is the signal.
 
 ## Modals / drawers
-- **`StartStandaloneSessionDialog`** (`packages/web/src/components/StartStandaloneSessionDialog.tsx`) — CLI toggle, **Folder** (the shared `FolderPicker`, backed by `GET /api/fs/list|stat|join|home`), **Git credentials** select (default: "This machine's git config"), model select, optional title + initial prompt. Posts `POST /api/cli/sessions/standalone` and emits `onCreated(session)`.
+- **`StartStandaloneSessionDialog`** (`packages/web/src/components/StartStandaloneSessionDialog.tsx`) — CLI toggle, **Folder** (the shared `FolderPicker`; in local mode a plain path field, since the server lists no folders after Enterprise P5), **Git credentials** select (default: "This machine's git config"), model select, optional title + initial prompt. Posts `POST /api/cli/sessions/standalone` and emits `onCreated(session)`.
+  - **Runner mode** (`IAuthConfig.execution === 'runner'`, Atlas Enterprise P4): a **Runner** select (`RunnerPicker`: my online runners, first picked) sits above Folder; the `FolderPicker` gets `fs={api.runners.fs(runnerId)}` so it browses the runner's machine (`GET /api/runners/:id/fs`); the credential select is hidden (the runner uses its user's own git/`gh`); the payload carries `runner_id`. With no runner online the picker shows "No runner online. Start `atlas-runner run` on your machine, or add a runner" and Open stays disabled.
   - A credential deleted between renders is cleared from the select on the next effect pass — the server 404s on a dangling id, and failing at submit time is worse than failing silently in the field.
 - **Stop** routes through `TerminalSessionControls`, which branches on `session.project_id === null` and shows `ConfirmActionModal` ("Close terminal?") instead of `StopSessionModal`. The body names the folder and states it is left exactly as it is. Confirm sends `{files_to_stage: [], open_pull_request: false}`; the server short-circuits before any git work.
 
@@ -45,11 +46,11 @@ Spend is still tracked: `ingestTranscript` resolves the CLI's on-disk JSONL from
 - `GET /api/cli/sessions?standalone=true`
 - `POST /api/cli/sessions/standalone` (via the dialog)
 - `POST /api/cli/sessions/:id/stop` (via the Stop confirm)
-- `GET /api/fs/list|stat|join|home` (via `FolderPicker`)
+- `GET /api/runners/:id/fs` (via `FolderPicker`, runner mode only)
 
 ## Permissions / guards
 - Post-onboarding only.
-- `POST /api/cli/sessions/standalone` carries `preHandler: requireMcpToken` — the same write gate `/api/fs/*` uses. It takes an arbitrary server-side path from the caller and spawns a process there, so it must not be reachable from any local HTTP client. The gate auto-passes for same-origin browser requests, so the web UI needs no token handling.
+- `POST /api/cli/sessions/standalone` takes an arbitrary server-side path and spawns a process there; like every route it needs a signed-in session and a same-origin `Origin` (principal hook). The session row records `user_id`, and only that user can attach to its WebSocket.
 - The server rejects a non-absolute `folder_path`, a path that does not exist, and a path that is not a directory — all 400 `validation_error`.
 
 ## Edge cases / quirks
@@ -57,7 +58,7 @@ Spend is still tracked: `ingestTranscript` resolves the CLI's on-disk JSONL from
 - **The review endpoints 409.** `preflight-stop`, `diff`, and `diff/file` return `409 {details: {code: 'standalone_session'}}` — there is no worktree to review and no button that would act on the result.
 - **Resume skips staging.** Nothing was staged at create time; re-staging on resume would write `.atlas/` into the Owner's repo behind their back. Auth on resume comes from `session.credential_id`.
 - Multiple standalone sessions on the same folder are allowed. The unique partial index `cli_sessions_one_active_per_project_branch` is scoped `WHERE ... AND worktree_branch IS NOT NULL`, so null-branch rows never collide.
-- Commit authorship needs the credential to carry a name + email (Settings → Credentials → the PAT's "Commit identity" block). Without both, `git commit` inside the session falls back to the host machine's `~/.gitconfig`.
+- Commit authorship needs the credential to carry a name + email (Admin → Service credentials → the PAT's "Commit identity" block). Without both, `git commit` inside the session falls back to the host machine's `~/.gitconfig`.
 
 ## Connectivity
 - **Pages**: [Terminal](23-terminal.md) — the project-scoped sibling; `/terminal/:id` (`TerminalSession.tsx`) and [Terminal History](25-terminal-history.md) are shared by both kinds; [Credentials](20-credentials.md) — where the commit identity is set.

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { CreateScratchPadSchema, UpdateScratchPadSchema } from '@atlas/shared';
+import { actingUserId } from '../services/principal.js';
 import { scratchPadService } from '../services/scratch-pad.js';
 
 // P12 — REST surface for the Scratch Pad. Free-form markdown tiles for the
@@ -8,7 +9,16 @@ import { scratchPadService } from '../services/scratch-pad.js';
 // path; a SQL UPDATE with a `RETURNING *` keeps the round-trip honest.
 
 export async function scratchPadRoutes(app: FastifyInstance): Promise<void> {
-    app.get('/api/scratch-pad', async () => scratchPadService.list());
+    // Tiles are personal (spec §6.2): another user's tile is a 404.
+    app.addHook('preHandler', async (req, reply) => {
+        const id = (req.params as { id?: string }).id;
+        if (id === undefined) return;
+        if (!(await scratchPadService.isOwnedBy(id, await actingUserId(req)))) {
+            return reply.status(404).send({ error: 'scratch pad tile not found', kind: 'not_found' });
+        }
+    });
+
+    app.get('/api/scratch-pad', async (req) => scratchPadService.list(await actingUserId(req)));
 
     app.get('/api/scratch-pad/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
@@ -20,7 +30,7 @@ export async function scratchPadRoutes(app: FastifyInstance): Promise<void> {
     app.post('/api/scratch-pad', async (req, reply) => {
         /* v8 ignore next */
         const body = CreateScratchPadSchema.parse(req.body ?? {});
-        const created = await scratchPadService.create(body);
+        const created = await scratchPadService.create(body, await actingUserId(req));
         return reply.status(201).send(created);
     });
 

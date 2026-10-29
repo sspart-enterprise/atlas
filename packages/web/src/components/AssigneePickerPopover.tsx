@@ -5,7 +5,7 @@ import MenuItem from '@mui/material/MenuItem';
 import ListSubheader from '@mui/material/ListSubheader';
 import type { SdlcRole } from '@atlas/shared';
 import { useAgents } from '../hooks/useAgents.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { agentSubtitle } from '../pages/agents/agentViewModel.js';
 import { InitialAvatar } from './InitialAvatar.js';
@@ -34,9 +34,9 @@ export function AssigneePickerPopover({
     suggestedRole,
 }: Props) {
     const { data: agents = [] } = useAgents();
-    const { data: settings } = useSettings();
-    const ownerName = settings?.owner_name ?? 'Owner';
-    const ownerAccent = settings?.accent_color ?? ATLAS_PALETTE.slate;
+    const currentUser = useCurrentUser();
+    const ownerName = currentUser?.display_name ?? '';
+    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
 
     const activeAgents = agents.filter((w: AgentSummary) => w.status === 'active');
     const suggested = suggestedRole ? activeAgents.filter((w) => w.role_id === suggestedRole) : [];

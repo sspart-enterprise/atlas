@@ -6,7 +6,6 @@ import {
     ToggleProjectGuardrailSchema,
 } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 
 async function projectExists(projectId: string): Promise<boolean> {
     const row = await db
@@ -25,7 +24,7 @@ export async function projectGuardrailsRoutes(app: FastifyInstance) {
         return reply.send(await projectGuardrailsService.list(projectId));
     });
 
-    app.post('/api/projects/:projectId/guardrails', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/projects/:projectId/guardrails', async (req, reply) => {
         const { projectId } = req.params as { projectId: string };
         if (!(await projectExists(projectId)))
             return reply.status(404).send({ error: 'Project not found' });
@@ -33,7 +32,7 @@ export async function projectGuardrailsRoutes(app: FastifyInstance) {
         return reply.status(201).send(await projectGuardrailsService.create(projectId, body));
     });
 
-    app.patch('/api/projects/:projectId/guardrails/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/projects/:projectId/guardrails/:id', async (req, reply) => {
         const { projectId, id } = req.params as { projectId: string; id: string };
         if ((await projectGuardrailsService.get(id))?.project_id !== projectId)
             return reply.status(404).send({ error: 'Rule not found' });
@@ -41,7 +40,7 @@ export async function projectGuardrailsRoutes(app: FastifyInstance) {
         return reply.send(await projectGuardrailsService.update(id, body));
     });
 
-    app.patch('/api/projects/:projectId/guardrails/:id/toggle', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/projects/:projectId/guardrails/:id/toggle', async (req, reply) => {
         const { projectId, id } = req.params as { projectId: string; id: string };
         if ((await projectGuardrailsService.get(id))?.project_id !== projectId)
             return reply.status(404).send({ error: 'Rule not found' });
@@ -49,7 +48,7 @@ export async function projectGuardrailsRoutes(app: FastifyInstance) {
         return reply.send(await projectGuardrailsService.toggle(id, enabled));
     });
 
-    app.delete('/api/projects/:projectId/guardrails/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/projects/:projectId/guardrails/:id', async (req, reply) => {
         const { projectId, id } = req.params as { projectId: string; id: string };
         if ((await projectGuardrailsService.get(id))?.project_id !== projectId)
             return reply.status(404).send({ error: 'Rule not found' });

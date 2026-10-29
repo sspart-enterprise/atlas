@@ -12,7 +12,6 @@ Design one workflow on a ReactFlow canvas (`@xyflow/react`, lazy chunk), list it
 - **Phone (< `sm`)**: info alert "The canvas is read-only on a phone…"; palette and inspector hidden, canvas read-only.
 
 ## UI elements
-**Team-managed warning** — on a subscriber, a workflow pulled from the team config repo shows `TeamManagedAlert` above the header: edits here are overwritten on the next sync. Its active / inactive switch is the exception — that stays local.
 
 **Header** (`WorkflowHeader.tsx`)
 - "Workflows" link → `/workflows`; H2 name; **Active / Inactive** pill; "Unsaved changes" when the draft differs from the saved copy.
@@ -80,6 +79,7 @@ Design one workflow on a ReactFlow canvas (`@xyflow/react`, lazy chunk), list it
 - `GET /api/agents`, `GET /api/projects`, `GET /api/issues/tree?project_id=`
 
 ## Permissions / guards
+- Role gating (`useProjectRole(workflow.project_id)`; an org workflow is org admins' only): non-admins get a read-only canvas (no palette, inspector or Tidy up; full width) and no Save / Upgrade / Publish / Delete or schedule editing; **Run now** needs a member of the project; **Publish** also needs an org admin (marketplace publish is org-admin).
 - Post-onboarding only.
 
 ## Edge cases / quirks

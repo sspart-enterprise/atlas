@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { credentialsService } from './credentials.js';
 import { projectsService } from './projects.js';
 import { broadcastSSE } from '../routes/events.js';
+import { type SseScope } from './sse-streams.js';
 import { gitInvokeEnv } from './git-env.js';
 import type { SSEEvent } from '@atlas/shared';
 
@@ -32,6 +33,8 @@ export interface StartCloneInput {
     destination: string;
     /** Client-chosen job id (it subscribes before the POST); else a fresh UUID. */
     clone_id?: string | undefined;
+    /** Who hears the progress (the caller who started it). */
+    scope: SseScope;
 }
 
 /**
@@ -58,7 +61,7 @@ export async function startClone(input: StartCloneInput, onCloned?: OnCloned): P
     const redact = (line: string): string =>
         line.split(token).join('***').split(encodedToken).join('***');
 
-    broadcastSSE({ type: 'clone_status', cloneId, status: 'cloning' });
+    broadcastSSE({ type: 'clone_status', cloneId, status: 'cloning' }, input.scope);
 
     // `credential.helper=` (empty) disables every configured helper, including
     // OS-level credential managers that would otherwise intercept the clone.
@@ -96,7 +99,7 @@ export async function startClone(input: StartCloneInput, onCloned?: OnCloned): P
             const line = redact(raw.trimEnd());
             if (!line) continue;
             if (stream === 'stderr') stderrBuf.push(line);
-            broadcastSSE({ type: 'clone_output', cloneId, output: line });
+            broadcastSSE({ type: 'clone_output', cloneId, output: line }, input.scope);
         }
     };
 
@@ -150,10 +153,10 @@ export async function startClone(input: StartCloneInput, onCloned?: OnCloned): P
                           credential_id: input.credential_id,
                           default_branch: input.default_branch,
                       });
-                broadcastSSE({ type: 'clone_completed', cloneId, status: 'ready', ...registered });
+                broadcastSSE({ type: 'clone_completed', cloneId, status: 'ready', ...registered }, input.scope);
             } catch (err) {
                 const msg = err instanceof Error ? err.message : String(err);
-                broadcastSSE({ type: 'clone_error', cloneId, status: 'error', errorDetail: redact(msg) });
+                broadcastSSE({ type: 'clone_error', cloneId, status: 'error', errorDetail: redact(msg) }, input.scope);
             }
         } else {
             broadcastSSE({
@@ -161,12 +164,12 @@ export async function startClone(input: StartCloneInput, onCloned?: OnCloned): P
                 cloneId,
                 status: 'error',
                 errorDetail: redact(stderrBuf.join('\n')) || `git exited with code ${code}`,
-            });
+            }, input.scope);
         }
     });
 
     child.on('error', (err) => {
-        broadcastSSE({ type: 'clone_error', cloneId, status: 'error', errorDetail: redact(err.message) });
+        broadcastSSE({ type: 'clone_error', cloneId, status: 'error', errorDetail: redact(err.message) }, input.scope);
     });
 
     return cloneId;

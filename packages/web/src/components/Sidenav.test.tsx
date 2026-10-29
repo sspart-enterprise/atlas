@@ -6,6 +6,8 @@ import { Sidenav } from './Sidenav.js';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { DraftGuardProvider, useDraftGuard } from '../hooks/useDraftGuard.js';
+import { http, HttpResponse } from 'msw';
+import { makeUser } from '../test-utils/factories.js';
 
 const navigateSpy = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -24,6 +26,33 @@ function DirtyDraft() {
 }
 
 describe('Sidenav', () => {
+    // Spec §9: Settings is personal Preferences; org-level settings sit under Admin.
+    it('labels Settings "Preferences" and puts the org settings in the Admin group, for admins only', async () => {
+        countsMock.mockReturnValue({});
+        server.use(...defaultHandlers);
+        const { unmount } = renderWithProviders(<Sidenav />);
+        expect(screen.getByTestId('nav-item-settings')).toHaveTextContent('Preferences');
+        for (const [key, path] of [
+            ['admin-org', '/admin/org'],
+            ['admin-credentials', '/admin/credentials'],
+            ['admin-secrets', '/admin/secrets'],
+            ['admin-models', '/admin/models'],
+            ['admin-jira', '/admin/jira'],
+        ]) {
+            navigateSpy.mockClear();
+            fireEvent.click(await screen.findByTestId(`nav-item-${key}`));
+            expect(navigateSpy).toHaveBeenCalledWith(path);
+        }
+        unmount();
+
+        server.use(http.get('http://localhost:3000/api/auth/me', () => HttpResponse.json(makeUser({ org_role: 'member' }))));
+        renderWithProviders(<Sidenav />);
+        await waitFor(() => expect(screen.getByTestId('nav-item-settings')).toBeInTheDocument());
+        await new Promise((r) => setTimeout(r, 50));
+        expect(screen.queryByTestId('nav-item-admin-secrets')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('nav-item-admin-org')).not.toBeInTheDocument();
+    });
+
     it('asks before navigating away from a dirty draft', async () => {
         countsMock.mockReturnValue({});
         navigateSpy.mockClear();
@@ -147,17 +176,13 @@ describe('Sidenav', () => {
         expect(row).toBeInTheDocument();
     });
 
-    it('navigates to /settings when the owner row at the bottom is clicked', async () => {
+    it('footer user menu: Preferences navigates to /settings through the guard', async () => {
         countsMock.mockReturnValue({});
         navigateSpy.mockClear();
         server.use(...defaultHandlers);
         renderWithProviders(<Sidenav />);
-        // The footer owner row renders ownerName ("Owner" from mock settings) and
-        // a hardcoded "Owner" role label. Both are inside the Box with
-        // onClick={() => go('/settings')}. Clicking either bubbles up and fires.
-        await waitFor(() => expect(screen.getAllByText('Owner').length).toBeGreaterThan(0));
-        // Click the first "Owner" occurrence — it bubbles to the owner-row Box.
-        fireEvent.click(screen.getAllByText('Owner')[0]!);
+        fireEvent.click(await screen.findByRole('button', { name: /Ada/ }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Preferences' }));
         expect(navigateSpy).toHaveBeenCalledWith('/settings');
     });
 });

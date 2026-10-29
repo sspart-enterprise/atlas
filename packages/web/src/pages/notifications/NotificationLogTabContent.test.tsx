@@ -4,10 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { NotificationLogTabContent } from './NotificationLogTabContent.js';
-import { makeNotification } from '../../test-utils/factories.js';
+import { makeNotification, makePreferences } from '../../test-utils/factories.js';
 import { Toast } from '../../components/Toast.js';
 import * as apiModule from '../../api/api.js';
-import type { ISettings } from '@atlas/shared';
 
 function mockMobileViewport() {
     const originalMatchMedia = window.matchMedia;
@@ -31,34 +30,23 @@ function mockMobileViewport() {
 
 const BASE = 'http://localhost:3000/api';
 
-const settings: ISettings = {
-    id: 1,
-    owner_name: 'Owner',
-    onboarding_complete: 1,
-    atlas_path: '',
-    repos_root: '',
-    ai_enabled: 0,
-    external_notification_chat_id: '1234',
-    external_notification_endpoint_label: 'atlas_bot',
-    external_notification_token_set: true,
+const settings = makePreferences({
+    notify_chat_id: '1234',
+    notify_endpoint_label: 'atlas_bot',
+    notify_token_set: true,
     timezone: 'UTC',
-    cli_default: 'claude',
-    model_default: 'claude-opus-4-7',
-    framework_default: 'tdd',
-    effort_default: 'medium',
-    locale: 'en-US',
-} as unknown as ISettings;
+});
 
 describe('NotificationLogTabContent', () => {
     it('renders the empty state when there are no external-status rows', () => {
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={[]} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={[]} />);
         expect(screen.getByText(/External Channel Is Configured but Quiet/i)).toBeInTheDocument();
     });
 
     it('does not claim a channel is configured when none is', () => {
         renderWithProviders(
             <NotificationLogTabContent
-                settings={{ ...settings, external_notification_token_set: false }}
+                prefs={{ ...settings, notify_token_set: false }}
                 allRows={[]}
             />
         );
@@ -81,7 +69,7 @@ describe('NotificationLogTabContent', () => {
                 message: 'Failed external ping',
             }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         expect(screen.getByText('Sent external ping')).toBeInTheDocument();
         expect(screen.getByText('Failed external ping')).toBeInTheDocument();
     });
@@ -91,7 +79,7 @@ describe('NotificationLogTabContent', () => {
             makeNotification({ id: 1, external_status: 'sent', message: 'Sent A' }),
             makeNotification({ id: 2, external_status: 'failed', message: 'Failed B' }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         // Click the "Failed" pill (the role=button one, not the status chip).
         const failedPills = screen.getAllByText('Failed');
         // The pill is wrapped in a role=button container.
@@ -102,9 +90,9 @@ describe('NotificationLogTabContent', () => {
         expect(screen.getByText('Failed B')).toBeInTheDocument();
     });
 
-    it('shows the endpoint identity when external_notification_endpoint_label is set', () => {
+    it('shows the endpoint identity when notify_endpoint_label is set', () => {
         const rows = [makeNotification({ id: 1, external_status: 'sent', message: 'msg' })];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         expect(screen.getByText('atlas_bot')).toBeInTheDocument();
     });
 
@@ -113,7 +101,7 @@ describe('NotificationLogTabContent', () => {
     it('hides the endpoint identity when the active provider is not connected', () => {
         const rows = [makeNotification({ id: 1, external_status: 'sent', message: 'msg' })];
         renderWithProviders(
-            <NotificationLogTabContent settings={{ ...settings, external_notification_token_set: false }} allRows={rows} />,
+            <NotificationLogTabContent prefs={{ ...settings, notify_token_set: false }} allRows={rows} />,
         );
         expect(screen.queryByText('atlas_bot')).not.toBeInTheDocument();
         expect(screen.queryByText('online')).not.toBeInTheDocument();
@@ -134,7 +122,7 @@ describe('NotificationLogTabContent', () => {
                 message: 'Click resend',
             }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         const btn = screen.getAllByRole('button', { name: /Resend/i })[0];
         if (btn) {
             fireEvent.click(btn);
@@ -158,7 +146,7 @@ describe('NotificationLogTabContent', () => {
                 message: 'Click retry',
             }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         const btn = screen.getAllByRole('button', { name: /Retry/i })[0];
         if (btn) {
             fireEvent.click(btn);
@@ -181,7 +169,7 @@ describe('NotificationLogTabContent', () => {
                 message: 'Click cancel',
             }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         const btn = screen.getAllByRole('button', { name: /Cancel/i })[0];
         if (btn) {
             fireEvent.click(btn);
@@ -192,12 +180,12 @@ describe('NotificationLogTabContent', () => {
     it('clicks "Send a Test Message" in the empty state', async () => {
         let tested = false;
         server.use(
-            http.post(`${BASE}/settings/external-notification/test`, () => {
+            http.post(`${BASE}/me/preferences/notify-test`, () => {
                 tested = true;
                 return HttpResponse.json({ ok: true });
             })
         );
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={[]} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={[]} />);
         const btn = screen.getByRole('button', { name: /Send a Test Message/i });
         fireEvent.click(btn);
         await waitFor(() => expect(tested).toBe(true));
@@ -205,13 +193,13 @@ describe('NotificationLogTabContent', () => {
 
     it('handleSendTest success branch (r.ok=true) shows "Test message sent" toast', async () => {
         server.use(
-            http.post(`${BASE}/settings/external-notification/test`, () =>
+            http.post(`${BASE}/me/preferences/notify-test`, () =>
                 HttpResponse.json({ ok: true })
             )
         );
         renderWithProviders(
             <>
-                <NotificationLogTabContent settings={settings} allRows={[]} />
+                <NotificationLogTabContent prefs={settings} allRows={[]} />
                 <Toast />
             </>
         );
@@ -234,7 +222,7 @@ describe('NotificationLogTabContent', () => {
                 message: 'Bot was blocked',
             }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         expect(screen.getByText('Bot was blocked')).toBeInTheDocument();
         expect(screen.getByText(/Bot blocked/)).toBeInTheDocument();
     });
@@ -264,7 +252,7 @@ describe('NotificationLogTabContent', () => {
                 message: 'Card render test',
             }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         expect(screen.getByText('Card render test')).toBeInTheDocument();
         // Restore original matchMedia
         Object.defineProperty(window, 'matchMedia', { writable: true, value: originalMatchMedia });
@@ -286,7 +274,7 @@ describe('NotificationLogTabContent', () => {
         // Include Toast so the error toast message appears in the DOM.
         renderWithProviders(
             <>
-                <NotificationLogTabContent settings={settings} allRows={rows} />
+                <NotificationLogTabContent prefs={settings} allRows={rows} />
                 <Toast />
             </>
         );
@@ -303,7 +291,7 @@ describe('NotificationLogTabContent', () => {
         const rows = [
             makeNotification({ id: 12, external_status: 'sent', message: 'All filter test' }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         const allPills = screen.getAllByText('All');
         const pill = allPills.find((el) => el.closest('[role="button"]') !== null);
         if (pill) fireEvent.click(pill);
@@ -314,7 +302,7 @@ describe('NotificationLogTabContent', () => {
         const rows = [
             makeNotification({ id: 13, external_status: 'sent', message: 'Sent filter test' }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         const sentPills = screen.getAllByText('Sent');
         const pill = sentPills.find((el) => el.closest('[role="button"]') !== null);
         if (pill) fireEvent.click(pill);
@@ -330,7 +318,7 @@ describe('NotificationLogTabContent', () => {
                 message: 'Unknown status row',
             }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         expect(screen.getByText('Unknown status row')).toBeInTheDocument();
         // The default branch renders '—' as the status chip label
         expect(document.body.textContent).toContain('—');
@@ -339,13 +327,13 @@ describe('NotificationLogTabContent', () => {
     it('handleSendTest not-ok error branch (lines 614-618): shows error detail when r.error is present', async () => {
         // lines 614-618: else { toast.show(r.error ? { message: 'Test failed', detail: r.error } : ...) }
         server.use(
-            http.post(`${BASE}/settings/external-notification/test`, () =>
+            http.post(`${BASE}/me/preferences/notify-test`, () =>
                 HttpResponse.json({ ok: false, error: 'Telegram rate limit' })
             )
         );
         renderWithProviders(
             <>
-                <NotificationLogTabContent settings={settings} allRows={[]} />
+                <NotificationLogTabContent prefs={settings} allRows={[]} />
                 <Toast />
             </>
         );
@@ -362,13 +350,13 @@ describe('NotificationLogTabContent', () => {
     it('handleSendTest not-ok no-error branch (lines 614-618): shows plain "Test failed" when no r.error', async () => {
         // lines 614-618: r.error is falsy → toast.show({ message: 'Test failed' })
         server.use(
-            http.post(`${BASE}/settings/external-notification/test`, () =>
+            http.post(`${BASE}/me/preferences/notify-test`, () =>
                 HttpResponse.json({ ok: false })
             )
         );
         renderWithProviders(
             <>
-                <NotificationLogTabContent settings={settings} allRows={[]} />
+                <NotificationLogTabContent prefs={settings} allRows={[]} />
                 <Toast />
             </>
         );
@@ -386,7 +374,7 @@ describe('NotificationLogTabContent', () => {
         const rows = [
             makeNotification({ id: 30, external_status: 'sent', message: 'Only a sent row' }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         // Click "Failed" — there are no failed rows, so visible.length === 0 on desktop
         const failedPills = screen.getAllByText('Failed');
         const pill = failedPills.find((el) => el.closest('[role="button"]') !== null);
@@ -413,7 +401,7 @@ describe('NotificationLogTabContent', () => {
         const rows = [
             makeNotification({ id: 31, external_status: 'sent', message: 'Mobile only sent row' }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         const failedPills = screen.getAllByText('Failed');
         const pill = failedPills.find((el) => el.closest('[role="button"]') !== null);
         expect(pill).toBeDefined();
@@ -432,7 +420,7 @@ describe('NotificationLogTabContent', () => {
                 issue_id: null,
             }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         expect(screen.getByText('No issue linked')).toBeInTheDocument();
         expect(screen.queryByText('ATL-2')).not.toBeInTheDocument();
     });
@@ -445,7 +433,7 @@ describe('NotificationLogTabContent', () => {
                 message: 'Pending filter test',
             }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         const pendingPills = screen.getAllByText('Pending');
         const pill = pendingPills.find((el) => el.closest('[role="button"]') !== null);
         if (pill) fireEvent.click(pill);
@@ -473,7 +461,7 @@ describe('NotificationLogTabContent', () => {
         const rows = [
             makeNotification({ id: 20, external_status: 'sent', message: 'Mobile resend test' }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         expect(screen.getByText('Mobile resend test')).toBeInTheDocument();
         const resendBtns = screen.queryAllByRole('button', { name: /Resend/i });
         if (resendBtns.length > 0) {
@@ -504,7 +492,7 @@ describe('NotificationLogTabContent', () => {
         const rows = [
             makeNotification({ id: 21, external_status: 'pending', message: 'Mobile cancel test' }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         expect(screen.getByText('Mobile cancel test')).toBeInTheDocument();
         const cancelBtns = screen.queryAllByRole('button', { name: /Cancel/i });
         if (cancelBtns.length > 0) {
@@ -527,7 +515,7 @@ describe('NotificationLogTabContent', () => {
         ];
         renderWithProviders(
             <>
-                <NotificationLogTabContent settings={settings} allRows={rows} />
+                <NotificationLogTabContent prefs={settings} allRows={rows} />
                 <Toast />
             </>
         );
@@ -550,7 +538,7 @@ describe('NotificationLogTabContent', () => {
         ];
         renderWithProviders(
             <>
-                <NotificationLogTabContent settings={settings} allRows={rows} />
+                <NotificationLogTabContent prefs={settings} allRows={rows} />
                 <Toast />
             </>
         );
@@ -571,7 +559,7 @@ describe('NotificationLogTabContent', () => {
         ];
         renderWithProviders(
             <>
-                <NotificationLogTabContent settings={settings} allRows={rows} />
+                <NotificationLogTabContent prefs={settings} allRows={rows} />
                 <Toast />
             </>
         );
@@ -592,7 +580,7 @@ describe('NotificationLogTabContent', () => {
                 message: 'Card retry row',
             }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
         restoreViewport();
     });
@@ -607,7 +595,7 @@ describe('NotificationLogTabContent', () => {
                 message: 'Card failure row',
             }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         expect(screen.getByText(/card failure detail/)).toBeInTheDocument();
         restoreViewport();
     });
@@ -615,7 +603,7 @@ describe('NotificationLogTabContent', () => {
     describe('quiet hours hold', () => {
         const quiet = {
             ...settings,
-            quiet_hours_enabled: 1,
+            quiet_hours_enabled: true,
             quiet_hours_from: '22:00',
             quiet_hours_to: '08:00',
         };
@@ -627,7 +615,7 @@ describe('NotificationLogTabContent', () => {
         });
 
         it('shows Held · quiet hours with the planned send time, and Cancel (desktop)', () => {
-            renderWithProviders(<NotificationLogTabContent settings={quiet} allRows={[held]} />);
+            renderWithProviders(<NotificationLogTabContent prefs={quiet} allRows={[held]} />);
             expect(screen.getByText('Held · quiet hours')).toBeInTheDocument();
             expect(screen.getByText('sends 08:00')).toBeInTheDocument();
             expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
@@ -639,7 +627,7 @@ describe('NotificationLogTabContent', () => {
                 external_status: 'pending',
                 message: 'In flight',
             });
-            renderWithProviders(<NotificationLogTabContent settings={quiet} allRows={[pending]} />);
+            renderWithProviders(<NotificationLogTabContent prefs={quiet} allRows={[pending]} />);
             // One in the filter pill, one on the row.
             expect(screen.getAllByText('Pending')).toHaveLength(2);
             expect(screen.queryByText('Held · quiet hours')).not.toBeInTheDocument();
@@ -649,7 +637,7 @@ describe('NotificationLogTabContent', () => {
             const restore = mockMobileViewport();
             try {
                 renderWithProviders(
-                    <NotificationLogTabContent settings={quiet} allRows={[held]} />
+                    <NotificationLogTabContent prefs={quiet} allRows={[held]} />
                 );
                 const card = screen.getByTestId('notification-card');
                 expect(card).toHaveStyle({ display: 'grid' });
@@ -672,7 +660,7 @@ describe('NotificationLogTabContent', () => {
         const cancelled = makeNotification({ id: 91, external_status: 'none', message: 'Cancelled one' });
 
         it('stays in the log with a Skipped chip, its reason and Send now; a cancelled row does not', () => {
-            renderWithProviders(<NotificationLogTabContent settings={settings} allRows={[skipped, cancelled]} />);
+            renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={[skipped, cancelled]} />);
             expect(screen.getByText('Run failed overnight')).toBeInTheDocument();
             // The chip, plus the Skipped filter pill.
             expect(screen.getAllByText('Skipped')).toHaveLength(2);
@@ -684,7 +672,7 @@ describe('NotificationLogTabContent', () => {
         it('mobile: the card shows the chip and the reason', () => {
             const restore = mockMobileViewport();
             try {
-                renderWithProviders(<NotificationLogTabContent settings={settings} allRows={[skipped]} />);
+                renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={[skipped]} />);
                 const card = screen.getByTestId('notification-card');
                 expect(card).toHaveTextContent('Skipped');
                 expect(card).toHaveTextContent('Skipped: event turned off while held');
@@ -699,7 +687,7 @@ describe('NotificationLogTabContent', () => {
         const rows = [
             makeNotification({ id: 95, event_type: 'mcp_external', external_status: 'sent', in_app: false, message: 'Digest from Claude' }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         expect(screen.getByText('Digest from Claude')).toBeInTheDocument();
         expect(screen.getByText('Sent by Claude')).toBeInTheDocument();
     });
@@ -716,7 +704,7 @@ describe('NotificationLogTabContent', () => {
                     message: 'f',
                 }),
             ];
-            renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+            renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
             expect(screen.getAllByTestId('notification-card')).toHaveLength(2);
             expect(screen.getByRole('button', { name: 'Resend' })).toBeInTheDocument();
             expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
@@ -729,7 +717,7 @@ describe('NotificationLogTabContent', () => {
     it('keeps the delivery filter pills on one scrollable row', () => {
         renderWithProviders(
             <NotificationLogTabContent
-                settings={settings}
+                prefs={settings}
                 allRows={[makeNotification({ external_status: 'sent' })]}
             />
         );
@@ -743,7 +731,7 @@ describe('NotificationLogTabContent', () => {
 describe('NotificationLogTabContent — cancelled rows and refusals', () => {
     it('a cancelled row stays, chip Cancelled, reason shown, Send now offered', () => {
         const rows = [makeNotification({ id: 7, message: 'Stopped one', external_status: 'none', failure_reason: 'Cancelled by you' })];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         expect(screen.getByText('Cancelled', { exact: true })).toBeInTheDocument();
         expect(screen.getByText('Cancelled by you')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Send now' })).toBeInTheDocument();
@@ -754,7 +742,7 @@ describe('NotificationLogTabContent — cancelled rows and refusals', () => {
         const rows = [makeNotification({ id: 9, message: 'In flight', external_status: 'pending' })];
         renderWithProviders(
             <>
-                <NotificationLogTabContent settings={settings} allRows={rows} />
+                <NotificationLogTabContent prefs={settings} allRows={rows} />
                 <Toast />
             </>
         );
@@ -763,11 +751,11 @@ describe('NotificationLogTabContent — cancelled rows and refusals', () => {
     });
 
     it('Send a Test Message is enabled for a connected Teams channel and toasts a network error', async () => {
-        vi.spyOn(apiModule.api.settings, 'testExternalNotification').mockRejectedValueOnce(new Error('offline'));
+        vi.spyOn(apiModule.api.preferences, 'notifyTest').mockRejectedValueOnce(new Error('offline'));
         renderWithProviders(
             <>
                 <NotificationLogTabContent
-                    settings={{ ...settings, external_notification_provider: 'teams', external_notification_token_set: false, external_notification_webhook_url_set: true, external_notification_chat_id: null, external_notification_endpoint_label: null }}
+                    prefs={{ ...settings, notify_provider: 'teams', notify_token_set: false, notify_webhook_set: true, notify_chat_id: null, notify_endpoint_label: null }}
                     allRows={[]}
                 />
                 <Toast />
@@ -787,7 +775,7 @@ describe('NotificationLogTabContent — the pills add up to All', () => {
             makeNotification({ id: 2, message: 'K', external_status: 'none', failure_reason: 'Skipped: event turned off while held' }),
             makeNotification({ id: 3, message: 'C', external_status: 'none', failure_reason: 'Cancelled by you' }),
         ];
-        renderWithProviders(<NotificationLogTabContent settings={settings} allRows={rows} />);
+        renderWithProviders(<NotificationLogTabContent prefs={settings} allRows={rows} />);
         const pill = screen.getByRole('button', { name: /^Skipped/ });
         expect(pill).toHaveTextContent('2');
         fireEvent.click(pill);

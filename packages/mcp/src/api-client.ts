@@ -12,7 +12,6 @@ import type {
     IMarketplaceAgentSummary,
     IProject,
     IProjectGuardrail,
-    IProjectSchedule,
     IReminder,
     IReplyContext,
     IReplyResponse,
@@ -23,8 +22,6 @@ import type {
     IssueType,
     ReminderChannel,
     ReminderSchedule,
-    ScheduleConflictPolicy,
-    SchedulePreset,
 } from '@atlas/shared';
 import type { IMcpConfig } from './config.js';
 
@@ -221,21 +218,6 @@ interface ICreateProjectGuardrailPayload {
 }
 type IUpdateProjectGuardrailPayload = Partial<ICreateProjectGuardrailPayload>;
 
-// C03 — project auto-fetch schedule upsert. Mirrors ProjectScheduleSchema
-// in shared. The route accepts the full input even on update; partial
-// patches aren't supported server-side (the materializer recomputes
-// cron_expression from preset + time_of_day + weekday + cron_expression).
-interface IUpsertProjectSchedulePayload {
-    enabled: boolean;
-    preset: SchedulePreset;
-    time_of_day: string;
-    weekday: number | null;
-    cron_expression: string;
-    skip_if_dirty: boolean;
-    pause_while_agents_active: boolean;
-    conflict_policy: ScheduleConflictPolicy;
-}
-
 /** POST /api/notifications/send-external. `held` = quiet hours; it sends when the window ends. */
 interface ISendExternalResult {
     ok: true;
@@ -360,16 +342,6 @@ export interface IApiClient {
         enabled: number,
     ): Promise<IProjectGuardrail>;
     deleteProjectGuardrail(projectId: string, id: string): Promise<void>;
-    // C03 — auto-fetch schedules. Read returns every enabled schedule.
-    // Upsert / delete / fire are per-project; the fire endpoint returns a
-    // 202 with an `autofetch_id` correlation id for SSE consumers.
-    listSchedules(): Promise<IProjectSchedule[]>;
-    upsertProjectSchedule(
-        projectId: string,
-        payload: IUpsertProjectSchedulePayload,
-    ): Promise<IProjectSchedule>;
-    deleteProjectSchedule(projectId: string): Promise<void>;
-    triggerProjectAutoFetch(projectId: string): Promise<{ autofetch_id: string }>;
     // Plan E (Owner request, 2026-06-01) — `execGitHub` removed. Workflows
     // own git push + `gh pr create` (ADR 0014); agents commit only. See
     // `services/workflow-engine.ts`.
@@ -385,10 +357,10 @@ export function createApiClient(config: IMcpConfig): IApiClient {
         const url = buildUrl(path);
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), config.requestTimeoutMs);
-        const isWrite = init?.method && init.method !== 'GET';
         const headers: Record<string, string> = { Accept: 'application/json' };
         if (init?.body !== undefined) headers['Content-Type'] = 'application/json';
-        if (isWrite && config.mcpToken) headers['X-Atlas-Token'] = config.mcpToken;
+        // Every route needs a principal, reads included.
+        if (config.bearerToken) headers['Authorization'] = `Bearer ${config.bearerToken}`;
         // Caller-supplied headers layer over the defaults so the MCP tool
         // can forward `x-atlas-agent-id` for audit-trail attribution on
         // destructive routes like history/prune.
@@ -721,25 +693,6 @@ export function createApiClient(config: IMcpConfig): IApiClient {
                 { method: 'DELETE' },
             );
         },
-
-        // C03 — auto-fetch schedules.
-        listSchedules: () => request<IProjectSchedule[]>('/api/schedules'),
-        upsertProjectSchedule: (projectId, payload) =>
-            request<IProjectSchedule>(
-                `/api/projects/${encodeURIComponent(projectId)}/schedule`,
-                { method: 'PUT', body: payload },
-            ),
-        deleteProjectSchedule: async (projectId) => {
-            await request<void>(
-                `/api/projects/${encodeURIComponent(projectId)}/schedule`,
-                { method: 'DELETE' },
-            );
-        },
-        triggerProjectAutoFetch: (projectId) =>
-            request<{ autofetch_id: string }>(
-                `/api/projects/${encodeURIComponent(projectId)}/schedule/fire`,
-                { method: 'POST' },
-            ),
     };
 }
 

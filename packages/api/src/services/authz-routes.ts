@@ -1,0 +1,564 @@
+import type { FastifyRequest } from 'fastify';
+import type { ProjectRole } from '@atlas/shared';
+import { db } from '../db/kysely-client.js';
+import { ApiError } from '../utils/errors.js';
+import type { ISubject } from './authz.js';
+
+// Spec §5.2 / §12: every registered /api route has exactly one rule here.
+// `routes/auth-matrix.test.ts` fails when a route is missing or a rule is
+// stale, and the hook in `authz.ts` answers 403 for an unclassified route.
+//
+//   personal  — any principal; the handler reads and writes only the caller's rows
+//   list      — any principal; the handler filters by `visibleProjectIds`
+//   org_read  — any principal; org library or org-wide reference data
+//   user      — a signed-in person only (not a run token)
+//   org_admin — org admins only
+//   runner    — a runner token only (the gateway); a runner token is refused everywhere else
+//   handler   — the handler checks the project role itself (its target is in a multipart body)
+//   { project, min } — the role `min` on the project the resolver finds (no role → 404)
+
+/** The target's project id; null = an org-level row (no project); undefined = no such target. */
+type Resolver = (req: FastifyRequest) => Promise<string | null | undefined>;
+
+export interface IProjectRule {
+    project: Resolver;
+    min: ProjectRole;
+    /** A project-less target: 'any' lets every principal write it (default: org admins only). */
+    orphan?: 'any';
+    /** Extra check once the role is known (own-Task rules). */
+    check?: (req: FastifyRequest, role: ProjectRole, subject: ISubject) => Promise<void>;
+}
+
+export type RouteRule =
+    | 'public'
+    | 'runner'
+    | 'personal'
+    | 'list'
+    | 'org_read'
+    | 'user'
+    | 'org_admin'
+    | 'handler'
+    | IProjectRule
+    | { custom: (req: FastifyRequest, subject: ISubject) => Promise<void> };
+
+const params = (req: FastifyRequest) => (req.params ?? {}) as Record<string, string | undefined>;
+const body = (req: FastifyRequest) => (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+const query = (req: FastifyRequest) => (req.query ?? {}) as Record<string, string | undefined>;
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v.length > 0 ? v : undefined);
+
+async function projectById(id: string | undefined): Promise<string | undefined> {
+    if (!id) return undefined;
+    const row = await db.selectFrom('projects').select('id').where('id', '=', id).executeTakeFirst();
+    return row?.id;
+}
+
+async function projectOfItem(id: string | undefined): Promise<string | undefined> {
+    if (!id) return undefined;
+    const row = await db.selectFrom('items').select('project_id').where('id', '=', id).executeTakeFirst();
+    return row?.project_id;
+}
+
+const projectParam = (name: string): Resolver => (req) => projectById(params(req)[name]);
+const itemParam = (name: string): Resolver => (req) => projectOfItem(params(req)[name]);
+const bodyProject = (field: string): Resolver => (req) => projectById(str(body(req)[field]));
+
+const commentParam: Resolver = async (req) => {
+    const id = Number(params(req)['id']);
+    if (!Number.isInteger(id)) return undefined;
+    const row = await db
+        .selectFrom('comments as c')
+        .innerJoin('items as i', 'i.id', 'c.item_id')
+        .select('i.project_id')
+        .where('c.id', '=', id)
+        .executeTakeFirst();
+    return row?.project_id;
+};
+
+const linkParam: Resolver = async (req) => {
+    const id = Number(params(req)['linkId']);
+    if (!Number.isInteger(id)) return undefined;
+    const row = await db
+        .selectFrom('item_links as l')
+        .innerJoin('items as i', 'i.id', 'l.from_id')
+        .select('i.project_id')
+        .where('l.id', '=', id)
+        .executeTakeFirst();
+    return row?.project_id;
+};
+
+const externalLinkParam: Resolver = async (req) => {
+    const id = Number(params(req)['linkId']);
+    if (!Number.isInteger(id)) return undefined;
+    const row = await db
+        .selectFrom('item_external_links as l')
+        .innerJoin('items as i', 'i.id', 'l.item_id')
+        .select('i.project_id')
+        .where('l.id', '=', id)
+        .executeTakeFirst();
+    return row?.project_id;
+};
+
+const workflowParam: Resolver = async (req) => {
+    const id = params(req)['id'];
+    if (!id) return undefined;
+    const row = await db.selectFrom('workflows').select('project_id').where('id', '=', id).executeTakeFirst();
+    return row ? row.project_id : undefined;
+};
+
+const workflowRunParam: Resolver = async (req) => {
+    const id = params(req)['id'];
+    if (!id) return undefined;
+    const row = await db
+        .selectFrom('workflow_runs as r')
+        .innerJoin('workflows as w', 'w.id', 'r.workflow_id')
+        .select(['r.project_id as run_project', 'w.project_id as wf_project'])
+        .where('r.id', '=', id)
+        .executeTakeFirst();
+    return row ? (row.run_project ?? row.wf_project) : undefined;
+};
+
+const agentRunParam: Resolver = async (req) => {
+    const id = params(req)['id'];
+    if (!id) return undefined;
+    const row = await db.selectFrom('agent_runs').select('project_id').where('id', '=', id).executeTakeFirst();
+    return row ? row.project_id : undefined;
+};
+
+const jiraAttachmentParam: Resolver = async (req) => {
+    const id = params(req)['id'];
+    if (!id) return undefined;
+    const row = await db.selectFrom('jira_attachments').select('item_id').where('id', '=', id).executeTakeFirst();
+    if (!row) return undefined;
+    return row.item_id ? projectOfItem(row.item_id) : null;
+};
+
+/** POST /api/run: the project named, else the item's, else an org-level ad-hoc run. */
+const runTarget: Resolver = async (req) => {
+    const b = body(req);
+    const projectId = str(b['project_id']);
+    if (projectId) return projectById(projectId);
+    const issueId = str(b['issue_id']);
+    if (issueId) return projectOfItem(issueId);
+    return null;
+};
+
+/** POST /api/workflows: a project's workflow, or (no project) an org-level one. */
+const workflowCreateTarget: Resolver = async (req) => {
+    const projectId = str(body(req)['project_id']);
+    return projectId ? projectById(projectId) : null;
+};
+
+async function ownerOf(itemId: string | undefined): Promise<string | null | undefined> {
+    if (!itemId) return undefined;
+    const row = await db.selectFrom('items').select(['owner_user_id', 'parent_id']).where('id', '=', itemId).executeTakeFirst();
+    if (!row) return undefined;
+    if (row.owner_user_id || !row.parent_id) return row.owner_user_id;
+    return ownerOf(row.parent_id);
+}
+
+/** Spec §5.1: a project member may stop, override or start runs on Tasks they own; project admins on any. */
+function ownTask(itemOf: (req: FastifyRequest) => Promise<string | null | undefined>) {
+    return async (req: FastifyRequest, role: ProjectRole, subject: ISubject): Promise<void> => {
+        if (role === 'admin') return;
+        const itemId = await itemOf(req);
+        if (!itemId) return;
+        const owner = await ownerOf(itemId);
+        // A run nobody started acts inside its own project, as the Task's runs do.
+        if (owner === null || owner === undefined || owner === subject.userId || !subject.userId) return;
+        throw new ApiError('forbidden', 'Only the Task owner or a project admin can do that', 403);
+    };
+}
+
+const runItem = async (req: FastifyRequest) => {
+    const id = params(req)['id'];
+    if (!id) return undefined;
+    return (await db.selectFrom('workflow_runs').select('item_id').where('id', '=', id).executeTakeFirst())?.item_id;
+};
+
+const agentRunItem = async (req: FastifyRequest) => {
+    const id = params(req)['id'];
+    if (!id) return undefined;
+    return (await db.selectFrom('agent_runs').select('item_id').where('id', '=', id).executeTakeFirst())?.item_id;
+};
+
+/** Status PATCH: `?override=` is the run-owner escape hatch (§5.1 "override"). */
+const overrideOwnTask = async (req: FastifyRequest, role: ProjectRole, subject: ISubject) => {
+    const o = query(req)['override'];
+    if (o === '1' || o === 'true') await ownTask(async (r) => params(r)['id'])(req, role, subject);
+};
+
+/** Reassigning a Task owner is a project-admin move (§5.1). */
+const ownerChangeIsAdmin = async (req: FastifyRequest, role: ProjectRole) => {
+    if ('owner_user_id' in body(req) && role !== 'admin') {
+        throw new ApiError('forbidden', 'Only a project admin can reassign the Task owner', 403);
+    }
+};
+
+/** A person edits their own comment; project admins edit anyone's. */
+const ownComment = async (req: FastifyRequest, role: ProjectRole, subject: ISubject) => {
+    if (role === 'admin') return;
+    const row = await db.selectFrom('comments').select(['author_user_id', 'author', 'agent_id']).where('id', '=', Number(params(req)['id'])).executeTakeFirst();
+    if (!row) return;
+    // An agent edits or deletes its own comment through its run token.
+    if (row.author === 'agent' && subject.run && row.agent_id === subject.run.agent_id) return;
+    if (row.author_user_id && row.author_user_id === subject.userId && !subject.run) return;
+    throw new ApiError('forbidden', 'Only the author or a project admin can change this comment', 403);
+};
+
+/** Terminal sessions are personal (spec §8): only their owner sees them. */
+const ownCliSession = async (req: FastifyRequest, subject: ISubject) => {
+    const id = params(req)['id'];
+    if (!id) return;
+    const row = await db.selectFrom('cli_sessions').select('user_id').where('id', '=', id).executeTakeFirst();
+    if (!row) return;
+    if (subject.run || row.user_id !== subject.userId) throw new ApiError('not_found', 'Not found', 404);
+};
+
+/** Runners are personal (spec §7.2): their user revokes them, and so may an org admin. */
+const ownRunner = async (req: FastifyRequest, subject: ISubject) => {
+    const id = params(req)['id'];
+    if (!id) return;
+    const row = await db.selectFrom('runners').select('user_id').where('id', '=', id).executeTakeFirst();
+    if (!row) throw new ApiError('not_found', 'Runner not found', 404);
+    if (subject.run) throw new ApiError('forbidden', 'A signed-in user is required', 403);
+    if (row.user_id !== subject.userId && !subject.orgAdmin) throw new ApiError('not_found', 'Runner not found', 404);
+};
+
+/** A runner's folders are its user's alone: not an org admin's, not a run's. */
+const ownRunnerOnly = async (req: FastifyRequest, subject: ISubject) => {
+    const row = await db.selectFrom('runners').select('user_id').where('id', '=', params(req)['id'] ?? '').executeTakeFirst();
+    if (!row || subject.run || row.user_id !== subject.userId) throw new ApiError('not_found', 'Runner not found', 404);
+};
+
+/** An agent may write its own memory from its run; otherwise memory is org library. */
+const agentMemoryWrite = async (req: FastifyRequest, subject: ISubject) => {
+    if (subject.orgAdmin && !subject.run) return;
+    if (subject.run && subject.run.agent_id === params(req)['id']) return;
+    if (subject.orgAdmin) return;
+    throw new ApiError('forbidden', 'Org admins only', 403);
+};
+
+/** A project-less agent run: its starter or an org admin may stop or delete it. */
+function agentRunWrite(min: ProjectRole, check?: IProjectRule['check']) {
+    return {
+        custom: async (req: FastifyRequest, subject: ISubject) => {
+            const id = params(req)['id'];
+            if (!id) return;
+            const row = await db.selectFrom('agent_runs').select(['project_id', 'triggered_by_user_id']).where('id', '=', id).executeTakeFirst();
+            if (!row) return;
+            if (row.project_id === null) {
+                if (subject.orgAdmin || (subject.userId && row.triggered_by_user_id === subject.userId)) return;
+                throw new ApiError('forbidden', 'Only who started this run or an org admin can do that', 403);
+            }
+            const { requireProjectRole } = await import('./authz.js');
+            const role = await requireProjectRole(req, row.project_id, min);
+            if (check) await check(req, role, subject);
+        },
+    };
+}
+
+const viewer = (project: Resolver): IProjectRule => ({ project, min: 'viewer' });
+const member = (project: Resolver, extra: Partial<IProjectRule> = {}): IProjectRule => ({ project, min: 'member', ...extra });
+const admin = (project: Resolver): IProjectRule => ({ project, min: 'admin' });
+
+const P = projectParam('id');
+const PP = projectParam('projectId');
+const ITEM = itemParam('id');
+
+export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
+    // Swagger UI and the spec (no data).
+    'GET /api/docs': 'org_read',
+    'GET /api/docs/static/index.html': 'org_read',
+    'GET /api/docs/static/swagger-initializer.js': 'org_read',
+    'GET /api/docs/json': 'org_read',
+    'GET /api/docs/yaml': 'org_read',
+    'GET /api/docs/static/*': 'org_read',
+
+    // Identity and org administration.
+    'POST /api/auth/logout': 'user',
+    'GET /api/auth/me': 'user',
+    'PUT /api/admin/sso': 'org_admin',
+    'GET /api/license': 'user',
+    'PUT /api/admin/license': 'org_admin',
+    'GET /api/admin/license/usage-report': 'org_admin',
+    'GET /api/users': 'user',
+    'GET /api/admin/users': 'org_admin',
+    'POST /api/admin/users': 'org_admin',
+    'PATCH /api/admin/users/:id': 'org_admin',
+    'GET /api/admin/audit': 'org_admin',
+    'GET /api/settings': 'org_read',
+    'PATCH /api/settings': 'org_admin',
+    'POST /api/settings/log-level': 'org_admin',
+    'GET /api/_perf/routes': 'org_admin',
+
+    // Personal (spec §8).
+    'GET /api/me/preferences': 'user',
+    'PATCH /api/me/preferences': 'user',
+    'POST /api/me/preferences/notify-test': 'user',
+    'POST /api/me/preferences/reveal-token': 'user',
+    'POST /api/me/preferences/reveal-webhook': 'user',
+    'GET /api/reminders': 'personal',
+    'GET /api/reminders/:id/fires': 'personal',
+    'POST /api/reminders/:id/snooze': 'personal',
+    'GET /api/reminders/:id': 'personal',
+    'POST /api/reminders': 'personal',
+    'PATCH /api/reminders/:id': 'personal',
+    'DELETE /api/reminders/:id': 'personal',
+    'GET /api/scratch-pad': 'personal',
+    'GET /api/scratch-pad/:id': 'personal',
+    'POST /api/scratch-pad': 'personal',
+    'PATCH /api/scratch-pad/:id': 'personal',
+    'DELETE /api/scratch-pad/:id': 'personal',
+    'GET /api/notifications': 'personal',
+    'PATCH /api/notifications/:id/sent': 'personal',
+    'POST /api/notifications/:id/resend': 'personal',
+    'POST /api/notifications/:id/cancel': 'personal',
+    'POST /api/notifications/mark-all-read': 'personal',
+    'POST /api/notifications/:id/read': 'personal',
+    'POST /api/notifications/send-external': 'personal',
+    'GET /api/push-subscriptions/vapid-public-key': 'org_read',
+    'POST /api/push-subscriptions/subscribe': 'user',
+    'POST /api/push-subscriptions/unsubscribe': 'user',
+    'POST /api/push-subscriptions/test': 'user',
+    'GET /api/events': 'user',
+    'GET /api/cli/sessions': 'user',
+    'POST /api/cli/sessions': member(bodyProject('project_id')),
+    'POST /api/cli/sessions/standalone': 'user',
+    // Runners (Enterprise P3, spec §7).
+    'GET /api/runners/connect': 'runner',
+    'GET /api/runners/connect-requests/:code': 'user',
+    'POST /api/runners/approve': 'user',
+    'GET /api/runners': 'personal',
+    'GET /api/admin/runners': 'org_admin',
+    'DELETE /api/runners/:id': { custom: ownRunner },
+    'GET /api/runners/:id/fs': { custom: ownRunnerOnly },
+    'GET /api/cli/sessions/:id': { custom: ownCliSession },
+    'POST /api/cli/sessions/:id/pause': { custom: ownCliSession },
+    'POST /api/cli/sessions/:id/resume': { custom: ownCliSession },
+    'POST /api/cli/sessions/:id/preflight-stop': { custom: ownCliSession },
+    'GET /api/cli/sessions/:id/diff': { custom: ownCliSession },
+    'GET /api/cli/sessions/:id/diff/file': { custom: ownCliSession },
+    'POST /api/cli/sessions/:id/stop': { custom: ownCliSession },
+    'GET /api/cli/sessions/:id/transcript': { custom: ownCliSession },
+    'DELETE /api/cli/sessions/:id': { custom: ownCliSession },
+    'GET /api/cli/sessions/:id/stream': { custom: ownCliSession },
+
+    // Org library (spec §5.1: admins edit, members read).
+    'GET /api/integrations/jira': 'org_read',
+    'PUT /api/integrations/jira': 'org_admin',
+    'DELETE /api/integrations/jira': 'org_admin',
+    'POST /api/integrations/jira/reveal-token': 'org_admin',
+    'POST /api/integrations/jira/test': 'org_admin',
+    'POST /api/integrations/jira/sync': 'org_admin',
+    'GET /api/agents': 'org_read',
+    'GET /api/agents/:id': 'org_read',
+    'POST /api/agents': 'org_admin',
+    'PATCH /api/agents/:id': 'org_admin',
+    'DELETE /api/agents/:id': 'org_admin',
+    'GET /api/agents/:id/runs': 'list',
+    'GET /api/agents/:id/checklists': 'org_read',
+    'PUT /api/agents/:id/checklists': 'org_admin',
+    'GET /api/agents/:id/memory': 'org_read',
+    'PUT /api/agents/:id/memory': { custom: agentMemoryWrite },
+    'POST /api/agents/:id/memory/regenerate': 'org_admin',
+    'GET /api/agents/:id/memory/history': 'org_read',
+    'GET /api/agents/:id/commit-verifications': 'list',
+    'GET /api/agents/:id/prompt-versions': 'org_read',
+    'POST /api/agents/:id/compile-prompt': 'org_read',
+    'GET /api/agents/:id/tests': 'org_admin',
+    'GET /api/agents/:id/cost-estimate': 'org_read',
+    'GET /api/agents/:id/starter-tests': 'org_read',
+    // Fleet scorecards aggregate every project's runs: org admins only (P2
+    // ruling); members read per-project health and analytics instead.
+    'GET /api/agents/performance': 'org_admin',
+    'GET /api/agents/:id/performance': 'org_admin',
+    'POST /api/agents/:id/tests': 'org_admin',
+    'PATCH /api/agent-tests/:testId': 'org_admin',
+    'DELETE /api/agent-tests/:testId': 'org_admin',
+    'GET /api/agent-tests/:testId/runs': 'org_admin',
+    'GET /api/agent-tests/:testId/batches': 'org_admin',
+    'POST /api/agent-tests/:testId/run': 'org_admin',
+    'POST /api/agents/:id/test-suite/runs': 'org_admin',
+    'GET /api/agent-qualification': 'org_read',
+    'POST /api/agents/:id/prompt-versions/:version/revert': 'org_admin',
+    'POST /api/agents/:id/accept-upgrade': 'org_admin',
+    'POST /api/agents/:id/dismiss-upgrade': 'org_admin',
+    'POST /api/agents/:id/detach': 'org_admin',
+    'GET /api/agents/:id/export': 'org_read',
+    'POST /api/agents/import': 'org_admin',
+    'GET /api/marketplace/agents': 'org_read',
+    'GET /api/marketplace/agents/:id': 'org_read',
+    'POST /api/marketplace/agents/:id/install': 'org_admin',
+    'GET /api/marketplace/agents/:catalog_id/diff/:agent_id': 'org_read',
+    'GET /api/marketplace/agents/:id/export': 'org_read',
+    'GET /api/roles': 'org_read',
+    'GET /api/roles/:id': 'org_read',
+    'PATCH /api/roles/:id': 'org_admin',
+    'GET /api/cli-models': 'org_read',
+    'POST /api/cli-models': 'org_admin',
+    'PATCH /api/cli-models/:id': 'org_admin',
+    'DELETE /api/cli-models/:id': 'org_admin',
+    'GET /api/cli/availability': 'org_read',
+    'GET /api/tool-catalog': 'org_read',
+    'GET /api/guardrails': 'org_read',
+    'POST /api/guardrails': 'org_admin',
+    'PATCH /api/guardrails/:id': 'org_admin',
+    'DELETE /api/guardrails/:id': 'org_admin',
+    'POST /api/guardrails/save': 'org_admin',
+    'GET /api/guardrail-scripts': 'org_read',
+    'POST /api/guardrail-scripts': 'org_admin',
+    'PATCH /api/guardrail-scripts/:id': 'org_admin',
+    'DELETE /api/guardrail-scripts/:id': 'org_admin',
+    // Org shared secrets and service credentials are admin-only; the
+    // credential list (no secrets) feeds every project's repo picker.
+    'GET /api/environment-secrets': 'org_admin',
+    'GET /api/environment-secrets/:key/value': 'org_admin',
+    'PUT /api/environment-secrets': 'org_admin',
+    'GET /api/credentials': 'org_read',
+    'GET /api/credentials/:id': 'org_admin',
+    'GET /api/credentials/:id/token': 'org_admin',
+    'POST /api/credentials': 'org_admin',
+    'PATCH /api/credentials/:id': 'org_admin',
+    'DELETE /api/credentials/:id': 'org_admin',
+    'POST /api/credentials/:id/refresh': 'org_admin',
+    'GET /api/workflows/templates': 'org_read',
+    'GET /api/workflows/templates/:id/export': 'org_read',
+    'GET /api/marketplace/workflows': 'org_read',
+    'GET /api/marketplace/workflows/:id': 'org_read',
+    'GET /api/marketplace/workflows/:id/export': 'org_read',
+    'POST /api/marketplace/workflows/:id/use': admin(bodyProject('project_id')),
+    'DELETE /api/marketplace/workflows/:id': 'org_admin',
+    'POST /api/workflows/:id/publish': 'org_admin',
+
+    // Projects.
+    'GET /api/projects': 'list',
+    'GET /api/projects/paged': 'list',
+    'GET /api/projects/task-summary': 'list',
+    'GET /api/projects/prefix-available': 'org_read',
+    'GET /api/projects/folder-origin': 'user',
+    'POST /api/projects': 'user',
+    'GET /api/repos': 'list',
+    'GET /api/projects/:id': viewer(P),
+    'GET /api/projects/:id/health': viewer(P),
+    'PATCH /api/projects/:id': admin(P),
+    'DELETE /api/projects/:id': admin(P),
+    'POST /api/projects/:id/delete': admin(P),
+    'POST /api/projects/:id/generate-ai-scaffold': admin(P),
+    'GET /api/projects/:id/members': viewer(P),
+    'POST /api/projects/:id/members': admin(P),
+    'PATCH /api/projects/:id/members/:userId': admin(P),
+    'DELETE /api/projects/:id/members/:userId': admin(P),
+    'GET /api/projects/:id/repos': viewer(P),
+    'POST /api/projects/:id/repos': admin(P),
+    'PATCH /api/projects/:id/repos/:repoId': admin(P),
+    'DELETE /api/projects/:id/repos/:repoId': admin(P),
+    'POST /api/projects/:id/repos/:repoId/reveal': member(P),
+    'POST /api/projects/:id/repos/:repoId/reclone': admin(P),
+    'GET /api/projects/:id/repos/:repoId/status': viewer(P),
+    'GET /api/projects/:id/repos/:repoId/head': viewer(P),
+    'GET /api/projects/:id/env': admin(P),
+    'GET /api/projects/:id/env/:key/value': admin(P),
+    'PUT /api/projects/:id/env': admin(P),
+    'POST /api/projects/:projectId/jira-sync': admin(PP),
+    'GET /api/projects/:projectId/jira-sources': viewer(PP),
+    'POST /api/projects/:projectId/jira-sources': admin(PP),
+    'PATCH /api/projects/:projectId/jira-sources/:id': admin(PP),
+    'DELETE /api/projects/:projectId/jira-sources/:id': admin(PP),
+    'GET /api/projects/:projectId/guardrails': viewer(PP),
+    'POST /api/projects/:projectId/guardrails': admin(PP),
+    'PATCH /api/projects/:projectId/guardrails/:id': admin(PP),
+    'PATCH /api/projects/:projectId/guardrails/:id/toggle': admin(PP),
+    'DELETE /api/projects/:projectId/guardrails/:id': admin(PP),
+    'GET /api/projects/:projectId/guardrail-scripts': viewer(PP),
+    'POST /api/projects/:projectId/guardrail-scripts': admin(PP),
+    'PATCH /api/projects/:projectId/guardrail-scripts/:id': admin(PP),
+    'DELETE /api/projects/:projectId/guardrail-scripts/:id': admin(PP),
+    'GET /api/jira-attachments/:id': viewer(jiraAttachmentParam),
+
+    // Tasks, sub-tasks, comments, links.
+    'GET /api/tasks': 'list',
+    'GET /api/tasks/stats': 'list',
+    'GET /api/labels': 'list',
+    'GET /api/sub-tasks': 'list',
+    'GET /api/issues/tree': 'list',
+    'GET /api/search': 'list',
+    'GET /api/tasks/:id': viewer(ITEM),
+    'GET /api/tasks/:id/full': viewer(ITEM),
+    'POST /api/tasks': member(bodyProject('project_id')),
+    'PATCH /api/tasks/:id': member(ITEM, { check: ownerChangeIsAdmin }),
+    'PATCH /api/tasks/:id/status': member(ITEM, { check: overrideOwnTask }),
+    'PUT /api/tasks/:id/sub-tasks/order': member(ITEM),
+    'PATCH /api/tasks/:id/assign': member(ITEM),
+    'DELETE /api/tasks/:id': member(ITEM),
+    'GET /api/tasks/:id/sub-tasks': viewer(ITEM),
+    'POST /api/tasks/:id/sub-tasks': member(ITEM),
+    'GET /api/sub-tasks/:id': viewer(ITEM),
+    'GET /api/sub-tasks/:id/full': viewer(ITEM),
+    'PATCH /api/sub-tasks/:id': member(ITEM),
+    'PATCH /api/sub-tasks/:id/status': member(ITEM, { check: overrideOwnTask }),
+    'PATCH /api/sub-tasks/:id/assign': member(ITEM),
+    'DELETE /api/sub-tasks/:id': member(ITEM),
+    'GET /api/comments': viewer((req) => projectOfItem(query(req)['issue_id'])),
+    'POST /api/comments': member((req) => projectOfItem(str(body(req)['issue_id']))),
+    'PATCH /api/comments/:id': member(commentParam, { check: ownComment }),
+    'DELETE /api/comments/:id': member(commentParam, { check: ownComment }),
+    'GET /api/issues/:type/:id/activity': viewer(ITEM),
+    'POST /api/issues/:type/:id/history/prune': admin(ITEM),
+    'GET /api/issues/:type/:id/links': viewer(ITEM),
+    'POST /api/issues/:type/:id/links': member(ITEM),
+    'DELETE /api/issues/links/:linkId': member(linkParam),
+    'GET /api/issues/:type/:id/external-links': viewer(ITEM),
+    'POST /api/issues/:type/:id/external-links/refresh': member(ITEM),
+    'POST /api/issues/:type/:id/external-links': member(ITEM),
+    'DELETE /api/issues/external-links/:linkId': member(externalLinkParam),
+    'GET /api/issues/:type/:id/reply-context': viewer(ITEM),
+    'POST /api/issues/:type/:id/reply': member(ITEM),
+
+    // Workflows and runs.
+    'GET /api/workflows': 'list',
+    'GET /api/workflow-queue': 'list',
+    'POST /api/workflows': admin(workflowCreateTarget),
+    'POST /api/workflows/from-template': admin(workflowCreateTarget),
+    'POST /api/workflows/import': 'handler',
+    'GET /api/workflows/:id': viewer(workflowParam),
+    'GET /api/workflows/:id/export': viewer(workflowParam),
+    'PATCH /api/workflows/:id': admin(workflowParam),
+    'DELETE /api/workflows/:id': admin(workflowParam),
+    'POST /api/workflows/:id/upgrade': admin(workflowParam),
+    'GET /api/workflows/:id/runs': viewer(workflowParam),
+    'POST /api/workflows/:id/runs': member(workflowParam, {
+        check: ownTask(async (req) => str(body(req)['item_id'])),
+    }),
+    'GET /api/workflows/:id/tests': 'org_admin',
+    'POST /api/workflows/:id/tests': 'org_admin',
+    'GET /api/workflows/:id/evals/parked': 'org_admin',
+    'GET /api/workflow-runs/:id': viewer(workflowRunParam),
+    'GET /api/workflow-runs/:id/gate-results': viewer(workflowRunParam),
+    'GET /api/workflow-runs/:id/diff': viewer(workflowRunParam),
+    'GET /api/workflow-runs/:id/diff/file': viewer(workflowRunParam),
+    'POST /api/workflow-runs/:id/stop': member(workflowRunParam, { check: ownTask(runItem) }),
+    'POST /api/workflow-runs/:id/resume': member(workflowRunParam, { check: ownTask(runItem) }),
+    'GET /api/items/:id/workflow-runs': viewer(ITEM),
+    'PUT /api/items/:id/workflow': member(ITEM),
+    'POST /api/run': member(runTarget, {
+        orphan: 'any',
+        check: ownTask(async (req) => str(body(req)['issue_id'])),
+    }),
+    'GET /api/run': 'list',
+    'GET /api/run/:id': viewer(agentRunParam),
+    'DELETE /api/run/:id': agentRunWrite('admin'),
+    'POST /api/run/:id/stop': agentRunWrite('member', ownTask(agentRunItem)),
+
+    // Counts, dashboards, analytics.
+    'GET /api/counts': 'list',
+    'GET /api/counts/queue-by-agent': 'list',
+    'GET /api/counts/project/:id': viewer(P),
+    'GET /api/dashboard': 'list',
+    'GET /api/analytics/delivery': 'org_admin',
+    'GET /api/analytics/workflows': 'org_admin',
+    'GET /api/analytics': 'list',
+    'GET /api/analytics/project/:projectId': viewer(PP),
+    'GET /api/analytics/project/:projectId/tasks': viewer(PP),
+    'GET /api/analytics/task/:taskId': viewer(itemParam('taskId')),
+    'GET /api/analytics/task/:taskId/children': viewer(itemParam('taskId')),
+};

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { StartSessionDialog } from './StartSessionDialog.js';
 import { Toast } from './Toast.js';
@@ -7,6 +8,7 @@ import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { server } from '../test-setup.js';
 import { makeProject, makeProjectRepo } from '../test-utils/factories.js';
 import { DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
+import { makeUser } from '../test-utils/factories.js';
 
 const DEFAULT_CLI_MODEL = DEFAULT_MODEL_BY_CLI.claude;
 
@@ -74,9 +76,7 @@ beforeEach(() => {
         http.get(`${BASE}/issues/tree`, () =>
             HttpResponse.json({ tree: [], projects: [], tasks: [] })
         ),
-        http.get(`${BASE}/settings`, () =>
-            HttpResponse.json({ id: 1, owner_name: 'Owner', onboarding_complete: 1 })
-        ),
+        http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: 'Owner' }))),
         http.get(`${BASE}/notifications`, () => HttpResponse.json([])),
         http.get(`${BASE}/counts`, () => HttpResponse.json({}))
     );
@@ -720,6 +720,65 @@ describe('StartSessionDialog — Autocomplete item selection', () => {
         expect(document.body).toBeTruthy();
     });
 
+    it('sends the picked item as item_id', async () => {
+        let body: Record<string, unknown> | null = null;
+        server.use(
+            http.get(`${BASE}/issues/tree`, () =>
+                HttpResponse.json({
+                    tree: [],
+                    projects: [],
+                    tasks: [{ id: 'E-42', title: 'Mega Task', project_id: 'p1' }],
+                })
+            ),
+            http.post(`${BASE}/cli/sessions`, async ({ request }) => {
+                body = (await request.json()) as Record<string, unknown>;
+                return HttpResponse.json(makeCreatedSession({ item_id: 'E-42' }));
+            })
+        );
+        const user = userEvent.setup();
+        renderDialog({ defaultProjectId: 'p1' });
+        await user.click(screen.getByPlaceholderText(/search by id or title/i));
+        await user.click(await screen.findByRole('option', { name: 'E-42 — Mega Task' }));
+        await user.click(screen.getByRole('button', { name: /start session/i }));
+        await waitFor(() => expect(body).toMatchObject({ project_id: 'p1', item_id: 'E-42' }));
+    });
+
+    it('a picked item can be cleared again, and then no item_id is sent', async () => {
+        let body: Record<string, unknown> | null = null;
+        server.use(
+            http.get(`${BASE}/issues/tree`, () =>
+                HttpResponse.json({
+                    tree: [],
+                    projects: [],
+                    tasks: [{ id: 'E-42', title: 'Mega Task', project_id: 'p1' }],
+                })
+            ),
+            http.post(`${BASE}/cli/sessions`, async ({ request }) => {
+                body = (await request.json()) as Record<string, unknown>;
+                return HttpResponse.json(makeCreatedSession());
+            })
+        );
+        const user = userEvent.setup();
+        renderDialog({ defaultProjectId: 'p1' });
+        const itemInput = screen.getByPlaceholderText(/search by id or title/i);
+        await user.click(itemInput);
+        await user.click(await screen.findByRole('option', { name: 'E-42 — Mega Task' }));
+        expect(itemInput).toHaveValue('E-42 — Mega Task');
+
+        // Reopening with a value selected marks it in the list (isOptionEqualToValue).
+        await user.click(screen.getByRole('button', { name: 'Open' }));
+        expect(await screen.findByRole('option', { name: 'E-42 — Mega Task' })).toHaveAttribute(
+            'aria-selected',
+            'true'
+        );
+        await user.click(screen.getByRole('button', { name: 'Clear' }));
+        expect(itemInput).toHaveValue('');
+
+        await user.click(screen.getByRole('button', { name: /start session/i }));
+        await waitFor(() => expect(body).not.toBeNull());
+        expect(body).not.toHaveProperty('item_id');
+    });
+
     it('placeholder text changes to "Pick a project first" when no project is selected', () => {
         renderDialog();
         // No projectId → Autocomplete is disabled, placeholder says "Pick a project first"
@@ -776,5 +835,39 @@ describe('StartSessionDialog — issue tree fetch', () => {
         renderDialog({ open: true, defaultProjectId: 'p1' });
         await waitFor(() => expect(urls.length).toBeGreaterThan(0));
         expect(urls.every((u) => new URLSearchParams(u).get('project_id') === 'p1')).toBe(true);
+    });
+});
+
+describe('StartSessionDialog — runner mode (spec §7.4)', () => {
+    function runnerMode(runners: unknown[]) {
+        server.use(
+            http.get(`${BASE}/auth/config`, () =>
+                HttpResponse.json({ org_name: 'Acme', local_login_enabled: true, oidc_enabled: false, execution: 'runner' })
+            ),
+            http.get(`${BASE}/runners`, () => HttpResponse.json(runners))
+        );
+    }
+
+    it('keeps Start disabled with no runner online and says how to start one', async () => {
+        runnerMode([]);
+        renderDialog({ defaultProjectId: 'p1' });
+        expect(await screen.findByText(/No runner online/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /start session/i })).toBeDisabled();
+    });
+
+    it('opens the session on the picked runner', async () => {
+        runnerMode([{ id: 'r-1', name: 'laptop', hostname: null, status: 'online', revoked_at: null }]);
+        let capturedBody: unknown = null;
+        server.use(
+            http.post(`${BASE}/cli/sessions`, async ({ request }) => {
+                capturedBody = await request.json();
+                return HttpResponse.json(makeCreatedSession());
+            })
+        );
+        renderDialog({ defaultProjectId: 'p1' });
+        await screen.findByLabelText(/runner/i);
+        await waitFor(() => expect(screen.getByRole('button', { name: /start session/i })).not.toBeDisabled());
+        fireEvent.click(screen.getByRole('button', { name: /start session/i }));
+        await waitFor(() => expect(capturedBody).toMatchObject({ project_id: 'p1', runner_id: 'r-1' }));
     });
 });

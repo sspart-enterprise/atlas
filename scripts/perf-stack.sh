@@ -45,7 +45,7 @@ up)
     (cd "$ROOT" && pnpm -F @atlas/web build >"$LOGS/build.log" 2>&1)
     # Plain tsx, not watch: an edit elsewhere must not restart it mid-measurement.
     (cd "$ROOT" && DATABASE_URL="$DB_URL" API_PORT=$API_PORT ATLAS_MCP_PORT=$MCP_PORT WEB_PORT=$WEB_PORT \
-        ATLAS_AI_ENABLED=false ATLAS_MCP_TOKEN_OPEN=1 ATLAS_LOG_LEVEL=error ATLAS_REQUEST_LOG=false \
+        ATLAS_AI_ENABLED=false ATLAS_MASTER_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("base64"))')" ATLAS_LOG_LEVEL=error ATLAS_REQUEST_LOG=false \
         ATLAS_CLAUDE_BINARY="$ROOT/e2e/fixtures/fake-claude.js" \
         nohup pnpm --filter @atlas/api start >"$LOGS/api.log" 2>&1 & echo $! >>"$LOGS/pids")
     (cd "$ROOT" && WEB_PORT=$WEB_PORT API_PROXY_TARGET="http://127.0.0.1:${API_PORT}" \

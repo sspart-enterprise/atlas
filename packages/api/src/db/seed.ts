@@ -383,12 +383,14 @@ fail() { printf "po-writer-output:\\n1. %s\\n" "$1"; exit 1; }
 [ -n "$task" ] || fail 'task id ($1) missing'
 [ -n "\${ATLAS_API_URL:-}" ] || fail "ATLAS_API_URL is not set -- cannot read the Task's sub-tasks from the Atlas API"
 api="\${ATLAS_API_URL%/}"
+# Every API route needs a principal: the run token Atlas gives each agent run.
+auth="Authorization: Bearer \${ATLAS_RUN_TOKEN:-}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-curl -fsS "$api/api/tasks/$task/full" -o "$tmp/task.json" 2>/dev/null || fail "GET $api/api/tasks/$task/full failed"
+curl -fsS -H "$auth" "$api/api/tasks/$task/full" -o "$tmp/task.json" 2>/dev/null || fail "GET $api/api/tasks/$task/full failed"
 ids="$(node -e 'for (const s of require(process.argv[1]).sub_tasks || []) console.log(s.id)' "$tmp/task.json" 2>/dev/null)"
 for id in $ids; do
-    curl -fsS "$api/api/issues/sub_task/$id/links" -o "$tmp/links-$id.json" 2>/dev/null || echo '[]' > "$tmp/links-$id.json"
+    curl -fsS -H "$auth" "$api/api/issues/sub_task/$id/links" -o "$tmp/links-$id.json" 2>/dev/null || echo '[]' > "$tmp/links-$id.json"
 done
 node -e '
 const dir = process.argv[1];
@@ -433,7 +435,8 @@ function Fail([string]$msg) { Write-Output 'po-writer-output:'; Write-Output ('1
 if ([string]::IsNullOrWhiteSpace($task)) { Fail 'task id ($args[0]) missing' }
 if ([string]::IsNullOrWhiteSpace($env:ATLAS_API_URL)) { Fail "ATLAS_API_URL is not set -- cannot read the Task's sub-tasks from the Atlas API" }
 $api = $env:ATLAS_API_URL.TrimEnd('/')
-try { $full = Invoke-RestMethod -Uri "$api/api/tasks/$task/full" -ErrorAction Stop } catch { Fail "GET $api/api/tasks/$task/full failed" }
+$auth = @{ Authorization = "Bearer $env:ATLAS_RUN_TOKEN" }
+try { $full = Invoke-RestMethod -Uri "$api/api/tasks/$task/full" -Headers $auth -ErrorAction Stop } catch { Fail "GET $api/api/tasks/$task/full failed" }
 $subs = @()
 if ($full.sub_tasks) { $subs = @($full.sub_tasks) }
 $gaps = New-Object System.Collections.ArrayList
@@ -461,7 +464,7 @@ foreach ($d in $dev) {
         if (-not (@($qa.labels) -contains 'qa')) { [void]$gaps.Add("$($qa.id) is missing the qa label") }
         $linked = $false
         try {
-            foreach ($l in (Invoke-RestMethod -Uri "$api/api/issues/sub_task/$($d.id)/links" -ErrorAction Stop)) {
+            foreach ($l in (Invoke-RestMethod -Uri "$api/api/issues/sub_task/$($d.id)/links" -Headers $auth -ErrorAction Stop)) {
                 if ($l.relation_type -eq 'tested_by' -and $l.item_id -eq $qa.id) { $linked = $true }
             }
         } catch { }

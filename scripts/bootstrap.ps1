@@ -5,9 +5,9 @@
 .DESCRIPTION
   Run this once from an ELEVATED PowerShell session at the repo root.
   It installs every tool the repo needs, copies the env files, generates
-  the MCP token, runs pnpm install, brings up Postgres, applies migrations,
-  registers the Atlas MCP server with Claude Code CLI and GitHub Copilot
-  CLI, then runs pnpm doctor.
+  ATLAS_MASTER_KEY, runs pnpm install, brings up Postgres, applies
+  migrations, then runs pnpm doctor. Registering the Atlas MCP server with
+  the AI CLIs is `atlas-runner configure`'s job (spec section 10).
 
   Invocation:
     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1
@@ -43,23 +43,6 @@ Set-StrictMode -Version Latest
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $script:NonInteractive = [bool]$NonInteractive
-
-# MCP target paths
-$claudeCliConfigPath = Join-Path $env:USERPROFILE '.claude.json'
-$copilotConfigPath   = Join-Path $env:USERPROFILE '.copilot\mcp-config.json'
-
-# Desired Atlas MCP server entries.
-# HTTP form for Claude Code CLI / Copilot CLI.
-$desiredAtlasServerHttp = [ordered]@{
-    type = 'http'
-    url  = 'http://127.0.0.1:4500/mcp'
-}
-
-# stdio bridge fallback for clients that do not speak HTTP.
-$desiredAtlasServerStdio = [ordered]@{
-    command = 'npx'
-    args    = @('-y', 'mcp-remote', 'http://127.0.0.1:4500/mcp')
-}
 
 # -----------------------------------------------------------------------------
 # UI / logging helpers
@@ -188,108 +171,6 @@ function Invoke-WingetUpgrade {
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189) {
         # -1978335189 = APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE (nothing to upgrade)
         throw "winget upgrade failed for $DisplayName ($PackageId) with exit code $LASTEXITCODE."
-    }
-}
-
-# -----------------------------------------------------------------------------
-# JSON helpers (MCP config files)
-# -----------------------------------------------------------------------------
-
-function ConvertTo-OrderedJson {
-    param([Parameter(Mandatory)]$InputObject)
-    return ($InputObject | ConvertTo-Json -Depth 20)
-}
-
-function Read-JsonFile {
-    param([Parameter(Mandatory)][string]$Path)
-    if (-not (Test-Path $Path)) { return $null }
-    $raw = Get-Content -Path $Path -Raw
-    if ([string]::IsNullOrWhiteSpace($raw)) { return $null }
-    return ($raw | ConvertFrom-Json)
-}
-
-function Write-JsonFile {
-    param(
-        [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)]$InputObject
-    )
-
-    $directory = Split-Path -Parent $Path
-    if ($directory -and -not (Test-Path $directory)) {
-        New-Item -ItemType Directory -Path $directory | Out-Null
-    }
-
-    Set-Content -Path $Path -Value (ConvertTo-OrderedJson -InputObject $InputObject) -Encoding UTF8
-}
-
-function Ensure-ServerContainer {
-    param(
-        [Parameter(Mandatory)]$Config,
-        [Parameter(Mandatory)][string]$ContainerName
-    )
-
-    if (-not ($Config.PSObject.Properties.Name -contains $ContainerName)) {
-        $Config | Add-Member -NotePropertyName $ContainerName -NotePropertyValue ([pscustomobject]@{})
-    }
-
-    return $Config.$ContainerName
-}
-
-function Compare-JsonValue {
-    param(
-        [Parameter(Mandatory)]$Left,
-        [Parameter(Mandatory)]$Right
-    )
-
-    return ((ConvertTo-Json $Left -Depth 20) -eq (ConvertTo-Json $Right -Depth 20))
-}
-
-function Ensure-McpServerDefinitions {
-    param(
-        [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][string]$ContainerName,
-        [Parameter(Mandatory)][hashtable]$DesiredServers,
-        [Parameter(Mandatory)][string]$DisplayName
-    )
-
-    $config = Read-JsonFile -Path $Path
-    if (-not $config) {
-        $config = [pscustomobject]@{}
-    }
-
-    $serverContainer = Ensure-ServerContainer -Config $config -ContainerName $ContainerName
-    $changed = $false
-
-    foreach ($serverName in $DesiredServers.Keys) {
-        $desiredServer = [pscustomobject]$DesiredServers[$serverName]
-        $existingProp  = $serverContainer.PSObject.Properties[$serverName]
-        $existingServer = if ($null -ne $existingProp) { $existingProp.Value } else { $null }
-
-        if ($null -eq $existingServer) {
-            $serverContainer | Add-Member -NotePropertyName $serverName -NotePropertyValue $desiredServer
-            Write-Info "Added '$serverName' to $DisplayName."
-            $changed = $true
-            continue
-        }
-
-        if (Compare-JsonValue -Left $existingServer -Right $desiredServer) {
-            Write-Mute "'$serverName' already present in $DisplayName; leaving it unchanged."
-            continue
-        }
-
-        $replace = Read-YesNo -Prompt "$DisplayName already defines '$serverName' differently. Replace it with the repo standard? (Y/N)" -Default 'N'
-        if ($replace) {
-            $serverContainer.PSObject.Properties.Remove($serverName)
-            $serverContainer | Add-Member -NotePropertyName $serverName -NotePropertyValue $desiredServer
-            Write-Warn "Updated '$serverName' in $DisplayName."
-            $changed = $true
-        } else {
-            Write-Warn "Kept the existing '$serverName' entry in $DisplayName."
-        }
-    }
-
-    if ($changed -or -not (Test-Path $Path)) {
-        Write-JsonFile -Path $Path -InputObject $config
     }
 }
 
@@ -706,20 +587,19 @@ function Ensure-EnvFile {
     Write-Info "Created $targetName from $exampleName."
 }
 
-function New-McpTokenValue {
+function New-MasterKeyValue {
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     try {
-        $buffer = New-Object byte[] 48
+        # 32 bytes, standard base64: the shape the API requires.
+        $buffer = New-Object byte[] 32
         $rng.GetBytes($buffer)
-        # Base64url (no padding)
-        $b64 = [Convert]::ToBase64String($buffer)
-        return ($b64.TrimEnd('=') -replace '\+', '-' -replace '/', '_')
+        return [Convert]::ToBase64String($buffer)
     } finally {
         $rng.Dispose()
     }
 }
 
-function Ensure-McpToken {
+function Ensure-MasterKey {
     param(
         [Parameter(Mandatory)][ValidateSet('dev', 'prod')][string]$Mode
     )
@@ -727,30 +607,32 @@ function Ensure-McpToken {
     $targetName = if ($Mode -eq 'prod') { '.env.prod' } else { '.env' }
     $targetPath = Join-Path $repoRoot $targetName
     if (-not (Test-Path $targetPath)) {
-        Write-Mute "$targetName not found; skipping ATLAS_MCP_TOKEN."
+        Write-Mute "$targetName not found; skipping ATLAS_MASTER_KEY."
         return
     }
 
     $content = Get-Content -Path $targetPath -Raw
-    if ($content -match '(?m)^ATLAS_MCP_TOKEN=\S+') {
-        Write-Mute "$targetName already has a non-empty ATLAS_MCP_TOKEN; leaving it."
+    if ($content -match '(?m)^ATLAS_MASTER_KEY=\S+') {
+        Write-Mute "$targetName already has a non-empty ATLAS_MASTER_KEY; leaving it."
         return
     }
 
-    $generate = Read-YesNo -Prompt "ATLAS_MCP_TOKEN is empty in $targetName. Generate a 48-byte random token now? (Y/N)" -Default 'Y'
+    $generate = Read-YesNo -Prompt "ATLAS_MASTER_KEY is empty in $targetName. Generate a random key now? The API will not start without one. (Y/N)" -Default 'Y'
     if (-not $generate) {
-        Write-Mute "Skipped ATLAS_MCP_TOKEN generation for $targetName."
+        Write-Mute "Skipped ATLAS_MASTER_KEY generation for $targetName."
         return
     }
 
-    $token = New-McpTokenValue
-    if ($content -match '(?m)^ATLAS_MCP_TOKEN=.*$') {
-        $content = [regex]::Replace($content, '(?m)^ATLAS_MCP_TOKEN=.*$', "ATLAS_MCP_TOKEN=$token")
+    $token = New-MasterKeyValue
+    if ($content -match '(?m)^ATLAS_MASTER_KEY=.*$') {
+        # A function replacement: a key can contain '$', which a string
+        # replacement would read as a group reference.
+        $content = [regex]::Replace($content, '(?m)^ATLAS_MASTER_KEY=.*$', { param($m) "ATLAS_MASTER_KEY=$token" })
     } else {
-        $content = $content.TrimEnd() + "`r`nATLAS_MCP_TOKEN=$token`r`n"
+        $content = $content.TrimEnd() + "`r`nATLAS_MASTER_KEY=$token`r`n"
     }
     Set-Content -Path $targetPath -Value $content -Encoding UTF8
-    Write-Info "Generated ATLAS_MCP_TOKEN in $targetName."
+    Write-Info "Generated ATLAS_MASTER_KEY in $targetName."
 }
 
 function Ensure-PnpmInstall {
@@ -848,56 +730,6 @@ function Ensure-DatabaseUp {
     Write-Info 'Database is up and migrated.'
 }
 
-function Ensure-McpClientConfigs {
-    Write-Section 'MCP client registration'
-    Write-Mute 'Existing entries on every client are preserved unless you opt to replace.'
-
-    # 1. Claude Code CLI: prefer `claude mcp add-json` when claude is installed,
-    #    otherwise edit ~/.claude.json directly.
-    if (Get-Command claude -ErrorAction SilentlyContinue) {
-        # `claude mcp list` to check; `mcp add-json` to add (idempotent: errors if exists)
-        $list = & claude mcp list 2>$null
-        if ($LASTEXITCODE -eq 0 -and ($list -match '(?m)^\s*atlas\s')) {
-            Write-Mute 'atlas already registered with Claude Code CLI.'
-        } else {
-            Write-Warn 'Registering atlas with Claude Code CLI ...'
-            $json = '{"url":"http://127.0.0.1:4500/mcp"}'
-            & claude mcp add-json atlas --scope user $json 2>&1 | Out-Host
-            if ($LASTEXITCODE -ne 0) {
-                Write-Warn "claude mcp add-json exited with code $LASTEXITCODE. Falling back to editing ~/.claude.json."
-                Ensure-McpServerDefinitions `
-                    -Path $claudeCliConfigPath `
-                    -ContainerName 'mcpServers' `
-                    -DesiredServers @{ atlas = $desiredAtlasServerHttp } `
-                    -DisplayName '~/.claude.json'
-            } else {
-                Write-Info 'atlas registered with Claude Code CLI.'
-            }
-        }
-    } else {
-        Write-Mute 'claude not installed; skipping Claude Code CLI registration.'
-    }
-
-    # 2. GitHub Copilot CLI config
-    if (Get-Command gh -ErrorAction SilentlyContinue) {
-        $hasCopilot = $false
-        $extList = & gh extension list 2>$null
-        if ($LASTEXITCODE -eq 0 -and ($extList -match 'github/gh-copilot')) { $hasCopilot = $true }
-        if ($hasCopilot) {
-            # Copilot CLI accepts HTTP form; fall back to stdio bridge if user already has stdio configured.
-            Ensure-McpServerDefinitions `
-                -Path $copilotConfigPath `
-                -ContainerName 'mcpServers' `
-                -DesiredServers @{ atlas = $desiredAtlasServerHttp } `
-                -DisplayName 'GitHub Copilot CLI config'
-        } else {
-            Write-Mute 'gh-copilot extension not installed; skipping Copilot CLI config.'
-        }
-    } else {
-        Write-Mute 'gh not installed; skipping Copilot CLI config.'
-    }
-}
-
 # -----------------------------------------------------------------------------
 # Verification
 # -----------------------------------------------------------------------------
@@ -949,11 +781,10 @@ function Invoke-Bootstrap {
     Write-Section 'Repo setup'
     Ensure-EnvFile -Mode 'dev'
     Ensure-EnvFile -Mode 'prod'
-    Ensure-McpToken -Mode 'dev'
-    Ensure-McpToken -Mode 'prod'
+    Ensure-MasterKey -Mode 'dev'
+    Ensure-MasterKey -Mode 'prod'
     Ensure-PnpmInstall
     Ensure-DatabaseUp
-    Ensure-McpClientConfigs
 
     # Verification
     Invoke-Doctor
@@ -985,6 +816,7 @@ function Invoke-Bootstrap {
     }
 
     Write-Host ''
+    Write-Mute 'The atlas MCP server is registered with your AI CLIs by `atlas-runner configure` (docs/guide/install.md).'
     Write-Mute 'If you enabled WSL2 in this run, a reboot may be required before `pnpm dev` can reach the Docker engine.'
 }
 

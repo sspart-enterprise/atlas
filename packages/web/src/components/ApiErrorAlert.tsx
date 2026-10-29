@@ -40,7 +40,7 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
         case 'credentials_missing':
             return {
                 title: 'Credentials not configured',
-                detail: "This integration doesn't have credentials yet. Open Settings → Credentials to add them.",
+                detail: "This integration doesn't have credentials yet. Open Admin → Service credentials to add them.",
                 cta: (
                     <Button
                         component={RouterLink}
@@ -56,7 +56,7 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
         case 'credentials_invalid':
             return {
                 title: "Credentials aren't working",
-                detail: 'The token Atlas has on file was rejected by the upstream service. Re-enter it in Settings → Credentials.',
+                detail: 'The token Atlas has on file was rejected by the upstream service. Re-enter it in Admin → Service credentials.',
                 cta: (
                     <Button
                         component={RouterLink}
@@ -95,8 +95,13 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
         }
         case 'unauthorized':
             return {
-                title: 'MCP token mismatch',
-                detail: "The X-Atlas-Token header didn't match ATLAS_MCP_TOKEN. Check the value in your `.env` and restart the API.",
+                title: 'Signed out',
+                detail: 'Your session has ended. Sign in again to continue.',
+            };
+        case 'forbidden':
+            return {
+                title: 'Not allowed',
+                detail: message || 'Only an org admin can do this.',
             };
         case 'not_found':
             return { title: 'Not found', detail: message || 'The resource is gone.' };

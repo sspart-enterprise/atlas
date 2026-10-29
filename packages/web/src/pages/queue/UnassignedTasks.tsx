@@ -15,9 +15,11 @@ interface Props {
     workflows: IWorkflow[];
     projectName: (id: string) => string;
     onPick: (taskId: string, workflowId: string) => void;
+    /** Viewers read the list but queue nothing (spec §5.1). */
+    mayPick: (task: ITask) => boolean;
 }
 
-export function UnassignedTasks({ tasks, workflows, projectName, onPick }: Props) {
+export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick }: Props) {
     const paged = usePaged(tasks);
     if (tasks.length === 0) return null;
     return (
@@ -100,7 +102,7 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick }: Props
                                     draft (ADR 0016). Say so, or the row looks queued. */}
                                 {t.status === 'draft' ? ' · Draft' : ''}
                             </Typography>
-                            {options.length === 0 ? (
+                            {!mayPick(t) ? null : options.length === 0 ? (
                                 <Link component={RouterLink} to="/workflows" sx={{ fontSize: 12 }}>
                                     Create a workflow
                                 </Link>

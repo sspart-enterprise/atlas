@@ -55,7 +55,7 @@ function serveLists(live: IReminder[], history: IReminder[] = [], seen: string[]
             const limit = Number(url.searchParams.get('limit') ?? 50);
             return HttpResponse.json(history.slice(offset, offset + limit));
         }),
-        http.get(`${BASE}/settings`, () => HttpResponse.json({ quiet_hours_timezone: 'Asia/Kolkata' })),
+        http.get(`${BASE}/me/preferences`, () => HttpResponse.json({ timezone: 'Asia/Kolkata' })),
     );
 }
 

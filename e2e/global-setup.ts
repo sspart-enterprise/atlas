@@ -32,12 +32,9 @@ const API_PORT = 6001;
 // navigation would otherwise fail before any spec runs.
 const WEB_PORT = 6010;
 const REPO_ROOT = resolve(__dirname, '..');
-// The API under test gets its own data dir and env file: Reset Workspace
-// deletes <dataDir>/team-config and the Environment tab rewrites the env
-// file, and neither may touch the developer's real ~/.config/Atlas or .env.
-// Specs import the same paths from helpers/api.ts.
+// The API under test gets its own data dir, so it never touches the
+// developer's real ~/.config/Atlas.
 const E2E_DATA_DIR = join(REPO_ROOT, 'e2e-logs', 'data');
-const E2E_ENV_FILE = join(REPO_ROOT, 'e2e-logs', 'e2e.env');
 // settings-notifications.spec.ts runs a fake Telegram Bot API here.
 const FAKE_TELEGRAM_PORT = 6091;
 const LOG_DIR = join(REPO_ROOT, 'e2e-logs');
@@ -46,6 +43,14 @@ const PID_FILE = join(LOG_DIR, 'pids.json');
 // speaks HTTPS, so the API trusts this throwaway self-signed cert (and nothing
 // else changes — NODE_EXTRA_CA_CERTS adds to the system CAs).
 const PUSH_TLS_DIR = join(LOG_DIR, 'push-tls');
+// Atlas Enterprise P0: every API route needs a session. The stack boots with
+// a fixed, obviously-fake master key; global setup completes /setup as the
+// break-glass admin and saves the session for every spec (playwright.config
+// `use.storageState`). Browser writes must carry this origin.
+export const E2E_ORIGIN = `http://127.0.0.1:${WEB_PORT}`;
+const E2E_MASTER_KEY = Buffer.from('e2e-master-key-for-atlas-e2e-run').toString('base64');
+export const E2E_ADMIN = { email: 'admin@e2e.atlas', display_name: 'E2E Admin', password: 'e2e-admin-password' };
+export const E2E_AUTH_STATE = join(LOG_DIR, 'auth.json');
 
 export async function dropAndCreateDb(dbName = E2E_DB): Promise<void> {
     // atlas user owns the cluster — we connect to `postgres` and
@@ -101,6 +106,50 @@ export async function seed(dbName = E2E_DB, fixtureDir?: string): Promise<void> 
     );
 }
 
+/**
+ * Complete first-boot setup with the token the API printed to its log, and
+ * save the admin's session as the suite's storage state.
+ */
+async function bootstrapAdmin(apiLog: string): Promise<void> {
+    const { readFileSync } = await import('node:fs');
+    const deadline = Date.now() + 60_000;
+    let token: string | undefined;
+    while (!token && Date.now() < deadline) {
+        token = /setup token: (\S+)/.exec(existsSync(apiLog) ? readFileSync(apiLog, 'utf8') : '')?.[1];
+        if (!token) await new Promise((r) => setTimeout(r, 250));
+    }
+    if (!token) throw new Error(`[e2e] the API never printed a setup token (see ${apiLog})`);
+    const res = await fetch(`http://127.0.0.1:${API_PORT}/api/setup`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: E2E_ORIGIN },
+        body: JSON.stringify({ setup_token: token, admin: E2E_ADMIN, org_name: 'E2E Org', scheduling_timezone: 'UTC' }),
+    });
+    if (res.status !== 201) throw new Error(`[e2e] /api/setup answered ${res.status}: ${await res.text()}`);
+    const cookie = /atlas_session=([^;]+)/.exec(res.headers.get('set-cookie') ?? '')?.[1];
+    if (!cookie) throw new Error('[e2e] /api/setup set no session cookie');
+    writeFileSync(
+        E2E_AUTH_STATE,
+        JSON.stringify({
+            cookies: [
+                {
+                    name: 'atlas_session',
+                    value: cookie,
+                    domain: '127.0.0.1',
+                    path: '/',
+                    expires: Math.floor(Date.now() / 1000) + 7 * 86_400,
+                    httpOnly: true,
+                    // Not Secure: Playwright's request fixture only sends a
+                    // Secure cookie over https or to *.localhost, never to
+                    // http://127.0.0.1, so every API call would be a 401.
+                    secure: false,
+                    sameSite: 'Lax',
+                },
+            ],
+            origins: [],
+        }),
+    );
+}
+
 export async function waitForUrl(url: string, label: string, maxMs = 60_000): Promise<void> {
     const deadline = Date.now() + maxMs;
     let lastErr: unknown = null;
@@ -141,13 +190,12 @@ export interface ApiOptions {
     dbName: string;
     aiEnabled: boolean;
     dataDir: string;
-    envFile: string;
     extraPath?: string;
     logName: string;
 }
 
 export function startApi(
-    o: ApiOptions = { port: API_PORT, dbName: E2E_DB, aiEnabled: false, dataDir: E2E_DATA_DIR, envFile: E2E_ENV_FILE, logName: 'api.log' },
+    o: ApiOptions = { port: API_PORT, dbName: E2E_DB, aiEnabled: false, dataDir: E2E_DATA_DIR, logName: 'api.log' },
 ): ChildProcess {
     const logPath = join(LOG_DIR, o.logName);
     const out = createWriteStream(logPath, { flags: 'w' });
@@ -184,36 +232,34 @@ export function startApi(
             : fakeCopilotPath;
     const child = spawn(
         'pnpm',
-        ['--filter', '@atlas/api', 'dev'],
+        // ATLAS_E2E_NO_WATCH=1: run without `tsx watch`, so edits to packages/api
+        // while the suite runs (parallel work) don't restart the API mid-test.
+        process.env['ATLAS_E2E_NO_WATCH'] === '1'
+            ? ['--filter', '@atlas/api', 'exec', 'tsx', 'src/main.ts']
+            : ['--filter', '@atlas/api', 'dev'],
         {
             cwd: REPO_ROOT,
             env: {
                 ...process.env,
                 API_PORT: String(o.port),
                 ...(o.mcpPort ? { ATLAS_MCP_PORT: String(o.mcpPort) } : {}),
-                // 2026-06-23 — the API's MCP-token gate trusts the browser
-                // origins built from WEB_PORT (see utils/lan-origins.ts).
-                // Without this the e2e web at 127.0.0.1:6010 hits the API's
-                // 401 path on every write, since the trusted set defaults
-                // to the dev port (4000). The dev pnpm script sets this
-                // automatically; the e2e spawn has to be explicit.
                 WEB_PORT: String(WEB_PORT),
+                ATLAS_PUBLIC_URL: E2E_ORIGIN,
+                ATLAS_MASTER_KEY: E2E_MASTER_KEY,
                 DATABASE_URL: dbUrl(o.dbName),
                 ATLAS_AI_ENABLED: String(o.aiEnabled),
-                // The suite drives writes over plain HTTP with no browser
-                // headers, so it opts out of the generated MCP write token.
-                ATLAS_MCP_TOKEN_OPEN: '1',
+                // Spec §7.5: the e2e stack executes workflow steps in-process
+                // (no runner on the CI box); runners.spec.ts covers the runner UI.
+                ATLAS_EXECUTION: 'local',
+                ATLAS_WORKSPACE_PATH: join(o.dataDir, 'workspace'),
                 ATLAS_LOG_LEVEL: 'error',
                 // Disable per-request log noise.
                 ATLAS_REQUEST_LOG: 'false',
                 ATLAS_CLAUDE_BINARY: claudeBinary,
                 ATLAS_COPILOT_BINARY: copilotBinary,
                 ATLAS_DATA_DIR: o.dataDir,
-                ATLAS_ENV_FILE: o.envFile,
                 ATLAS_TELEGRAM_API_BASE: `http://127.0.0.1:${FAKE_TELEGRAM_PORT}`,
                 ...(existsSync(join(PUSH_TLS_DIR, 'cert.pem')) ? { NODE_EXTRA_CA_CERTS: join(PUSH_TLS_DIR, 'cert.pem') } : {}),
-                // team-config.spec.ts publishes to a local bare repo over file://.
-                ATLAS_TEAM_CONFIG_ALLOW_FILE_URLS: '1',
                 // Add repo specs clone / connect github.com/atlas-e2e/* from
                 // local bare repos (helpers/fake-github.ts).
                 ...fakeGithubGitEnv(),
@@ -293,7 +339,6 @@ export default async function globalSetup(): Promise<void> {
     rmSync(E2E_DATA_DIR, { recursive: true, force: true });
     mkdirSync(E2E_DATA_DIR, { recursive: true });
     await pushTls();
-    writeFileSync(E2E_ENV_FILE, 'ATLAS_LOG_LEVEL=error\n');
 
     // eslint-disable-next-line no-console
     console.log('[e2e] dropping + creating atlas_e2e...');
@@ -327,8 +372,9 @@ export default async function globalSetup(): Promise<void> {
     // `::1` first and the connect to the IPv6 loopback hangs because no
     // listener is there; happy-eyeballs fallback to v4 doesn't reliably
     // kick in within the per-poll timeout. Hit the IPv4 address directly.
-    await waitForUrl(`http://127.0.0.1:${API_PORT}/api/agents`, 'api');
+    await waitForUrl(`http://127.0.0.1:${API_PORT}/api/health`, 'api');
     await waitForUrl(`http://127.0.0.1:${WEB_PORT}/`, 'web');
+    await bootstrapAdmin(join(LOG_DIR, 'api.log'));
 
     // eslint-disable-next-line no-console
     console.log('[e2e] stack ready');

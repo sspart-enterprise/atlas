@@ -6,43 +6,27 @@ import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { Toast } from '../../components/Toast.js';
 import { NotificationsTab } from './NotificationsTab.js';
+import { api } from '../../api/api.js';
+import { makePreferences } from '../../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
+// The API never returns the plaintext token/webhook; the `_set` booleans say
+// whether one is stored. Default: a Telegram token stored and a chat id set,
+// so the redacted-but-configured path is the one every test sees unless it
+// overrides `notify_token_set: false` / `notify_chat_id: null`.
 function settings(overrides: Record<string, unknown> = {}) {
     return {
-        id: 1,
-        owner_name: 'Owner',
-        accent_color: '#0A0A0A',
-        workspace_path: '',
-        constitution_md: '',
-        onboarding_complete: 1,
-        external_notification_provider: 'telegram',
-        // Batch-9 enterprise-secrets read model: production GET /api/settings
-        // never returns the plaintext token/webhook — always null. The `_set`
-        // booleans below tell the UI whether a value is stored server-side.
-        // Prior factory returned `token: 'tok-abc'` which the useEffect
-        // would then seed into the local input; that hid every regression
-        // in the tokenIsStored fallback path introduced by 3dcd8e5 (the
-        // "Send Test with a stored-but-redacted token" flow). Individual
-        // tests that want the redacted-but-configured state now get it
-        // by default; tests that want the not-configured state override
-        // `external_notification_token_set: false` and `_chat_id: null`.
-        external_notification_token: null,
-        external_notification_token_set: true,
-        external_notification_chat_id: 'chat-1',
-        external_notification_webhook_url: null,
-        external_notification_webhook_url_set: false,
-        external_notification_event_toggles: '{}',
-        external_notification_last_test_ok: null,
-        external_notification_endpoint_label: null,
-        quiet_hours_from: '22:00',
-        quiet_hours_to: '08:00',
-        quiet_hours_timezone: 'UTC',
-        // Quiet hours feature is opt-in via the new toggle (2026-06-11);
-        // tests that exercise commitQuiet must keep it on so the inputs
-        // aren't disabled. Individual tests can override to 0.
-        quiet_hours_enabled: 1,
+        ...makePreferences({
+            notify_token_set: true,
+            notify_chat_id: 'chat-1',
+            quiet_hours_from: '22:00',
+            quiet_hours_to: '08:00',
+            timezone: 'UTC',
+            // Quiet hours are opt-in; tests that exercise commitQuiet need the
+            // inputs enabled. Individual tests override to false.
+            quiet_hours_enabled: true,
+        }),
         ...overrides,
     };
 }
@@ -50,7 +34,7 @@ function settings(overrides: Record<string, unknown> = {}) {
 describe('NotificationsTab', () => {
     it('mounts without crashing', () => {
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
             ...defaultHandlers
         );
         const { container } = renderWithProviders(<NotificationsTab />);
@@ -59,7 +43,7 @@ describe('NotificationsTab', () => {
 
     it('renders the connection pill as "Untested" when last_test_ok is null', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
             ...defaultHandlers
         );
         renderWithProviders(<NotificationsTab />);
@@ -68,11 +52,11 @@ describe('NotificationsTab', () => {
 
     it('renders the connection pill as "Connected" when last_test_ok=1', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_last_test_ok: 1,
-                        external_notification_endpoint_label: '@my_bot',
+                        notify_last_test_ok: 1,
+                        notify_endpoint_label: '@my_bot',
                     })
                 )
             ),
@@ -86,8 +70,8 @@ describe('NotificationsTab', () => {
 
     it('renders the connection pill as "Not connected" when last_test_ok=0', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ external_notification_last_test_ok: 0 }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ notify_last_test_ok: 0 }))
             ),
             ...defaultHandlers
         );
@@ -99,7 +83,7 @@ describe('NotificationsTab', () => {
 
     it('toggles the show-token visibility button (setShowToken branch)', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
             ...defaultHandlers
         );
         renderWithProviders(<NotificationsTab />);
@@ -112,22 +96,22 @@ describe('NotificationsTab', () => {
 
     it('changes the bot token + commits on blur (updateExternalNotification mutation)', async () => {
         // Under the enterprise read model, the token input starts empty
-        // (settings.external_notification_token is null on the wire).
+        // (settings.notify_token is null on the wire).
         // This test exercises the "first-time setup" path — no value
         // stored yet, so `_token_set: false` and the placeholder is the
         // "123456789:ABC-def…" format hint. The Owner typing a new value
         // marks the field dirty; blur PATCHes only the token field.
         let patched: unknown = null;
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_token_set: false,
-                        external_notification_chat_id: null,
+                        notify_token_set: false,
+                        notify_chat_id: null,
                     })
                 )
             ),
-            http.patch(`${BASE}/settings/external-notification`, async ({ request }) => {
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patched = await request.json();
                 return HttpResponse.json(settings());
             }),
@@ -147,8 +131,8 @@ describe('NotificationsTab', () => {
     it('clicks "Send Test Message" → handleTest fires', async () => {
         let tested = false;
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
-            http.post(`${BASE}/settings/external-notification/test`, () => {
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
+            http.post(`${BASE}/me/preferences/notify-test`, () => {
                 tested = true;
                 return HttpResponse.json({ ok: true });
             }),
@@ -171,11 +155,11 @@ describe('NotificationsTab', () => {
 
     it('clicks Send Test → error branch (r.ok=false)', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
-            http.patch(`${BASE}/settings/external-notification`, () =>
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
+            http.patch(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(settings())
             ),
-            http.post(`${BASE}/settings/external-notification/test`, () =>
+            http.post(`${BASE}/me/preferences/notify-test`, () =>
                 HttpResponse.json({ ok: false, error: 'bad token' })
             ),
             ...defaultHandlers
@@ -196,16 +180,16 @@ describe('NotificationsTab', () => {
     it('a rejected test (HTTP 400) shows "Test failed" and flips the pill to Not connected', async () => {
         let lastTestOk: number | null = null;
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_token_set: true,
-                        external_notification_chat_id: '42',
-                        external_notification_last_test_ok: lastTestOk,
+                        notify_token_set: true,
+                        notify_chat_id: '42',
+                        notify_last_test_ok: lastTestOk,
                     })
                 )
             ),
-            http.post(`${BASE}/settings/external-notification/test`, () => {
+            http.post(`${BASE}/me/preferences/notify-test`, () => {
                 lastTestOk = 0;
                 return HttpResponse.json(
                     { ok: false, error: 'Telegram API error 401: Unauthorized' },
@@ -229,8 +213,8 @@ describe('NotificationsTab', () => {
     it('an invalid quiet-hours time snaps back and says why instead of looking saved', async () => {
         const patch = vi.fn();
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
-            http.patch(`${BASE}/settings/notifications`, async ({ request }) => {
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patch(await request.json());
                 return HttpResponse.json(settings());
             }),
@@ -252,14 +236,14 @@ describe('NotificationsTab', () => {
     });
 
     it('a save coming back does not wipe a field still being typed', async () => {
-        let current = settings({ external_notification_token_set: false, external_notification_chat_id: null });
+        let current = settings({ notify_token_set: false, notify_chat_id: null });
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(current)),
-            http.patch(`${BASE}/settings/external-notification`, async ({ request }) => {
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(current)),
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 const body = (await request.json()) as Record<string, unknown>;
                 current = settings({
-                    external_notification_token_set: true,
-                    external_notification_chat_id: (body['external_notification_chat_id'] as string | undefined) ?? null,
+                    notify_token_set: true,
+                    notify_chat_id: (body['notify_chat_id'] as string | undefined) ?? null,
                 });
                 return HttpResponse.json(current);
             }),
@@ -278,10 +262,10 @@ describe('NotificationsTab', () => {
     it('clicking the eye after typing a token does not blur-save it', async () => {
         const patch = vi.fn();
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ external_notification_token_set: false }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ notify_token_set: false }))
             ),
-            http.patch(`${BASE}/settings/external-notification`, async ({ request }) => {
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patch(await request.json());
                 return HttpResponse.json(settings());
             }),
@@ -305,8 +289,8 @@ describe('NotificationsTab', () => {
 
     it('toggles a per-event notification switch (setToggle branch)', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
-            http.patch(`${BASE}/settings/notifications`, () => HttpResponse.json(settings())),
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
+            http.patch(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
             ...defaultHandlers
         );
         const { container } = renderWithProviders(<NotificationsTab />);
@@ -320,8 +304,8 @@ describe('NotificationsTab', () => {
     it('edits quiet-hours fields and commits on blur (commitQuiet branch)', async () => {
         let patched: unknown = null;
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
-            http.patch(`${BASE}/settings/notifications`, async ({ request }) => {
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patched = await request.json();
                 return HttpResponse.json(settings());
             }),
@@ -342,8 +326,8 @@ describe('NotificationsTab', () => {
 
     it('blurs the quiet-hours input with invalid format (regex-fail early-return branch)', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
-            http.patch(`${BASE}/settings/notifications`, () => HttpResponse.json(settings())),
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
+            http.patch(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
             ...defaultHandlers
         );
         renderWithProviders(<NotificationsTab />);
@@ -354,10 +338,10 @@ describe('NotificationsTab', () => {
         await new Promise((r) => setTimeout(r, 50));
     });
 
-    it('disables From/To inputs when quiet_hours_enabled is 0', async () => {
+    it('disables From/To inputs when quiet hours are off', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ quiet_hours_enabled: 0 }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ quiet_hours_enabled: false }))
             ),
             ...defaultHandlers
         );
@@ -374,10 +358,10 @@ describe('NotificationsTab', () => {
     it('blurring a disabled From input does not PATCH (commitQuiet early-returns)', async () => {
         let patched = false;
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ quiet_hours_enabled: 0 }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ quiet_hours_enabled: false }))
             ),
-            http.patch(`${BASE}/settings/notifications`, () => {
+            http.patch(`${BASE}/me/preferences`, () => {
                 patched = true;
                 return HttpResponse.json(settings());
             }),
@@ -394,12 +378,12 @@ describe('NotificationsTab', () => {
     it('flipping the quiet-hours toggle PATCHes quiet_hours_enabled', async () => {
         let patched: { quiet_hours_enabled?: number } | null = null;
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ quiet_hours_enabled: 0 }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ quiet_hours_enabled: false }))
             ),
-            http.patch(`${BASE}/settings/notifications`, async ({ request }) => {
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patched = (await request.json()) as { quiet_hours_enabled?: number };
-                return HttpResponse.json(settings({ quiet_hours_enabled: 1 }));
+                return HttpResponse.json(settings({ quiet_hours_enabled: true }));
             }),
             ...defaultHandlers
         );
@@ -416,7 +400,7 @@ describe('NotificationsTab', () => {
         fireEvent.click(switchInput);
         await waitFor(() => {
             expect(patched).toBeTruthy();
-            expect(patched?.quiet_hours_enabled).toBe(1);
+            expect(patched?.quiet_hours_enabled).toBe(true);
         });
         expect(container.firstChild).toBeTruthy();
     });
@@ -424,8 +408,8 @@ describe('NotificationsTab', () => {
     it('chat-id blur with identical value does not re-PATCH (commitConnection same-value branch)', async () => {
         let commitCount = 0;
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
-            http.patch(`${BASE}/settings/external-notification`, () => {
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
+            http.patch(`${BASE}/me/preferences`, () => {
                 commitCount += 1;
                 return HttpResponse.json(settings());
             }),
@@ -441,7 +425,7 @@ describe('NotificationsTab', () => {
 
     it('renders the Browser Push section (web push migrated into Notifications tab)', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
             ...defaultHandlers
         );
         renderWithProviders(<NotificationsTab />);
@@ -452,8 +436,8 @@ describe('NotificationsTab', () => {
 
     it('renders Telegram fields when provider=telegram and hides Webhook URL field', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ external_notification_provider: 'telegram' }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ notify_provider: 'telegram' }))
             ),
             ...defaultHandlers
         );
@@ -469,11 +453,11 @@ describe('NotificationsTab', () => {
 
     it('renders Webhook URL field when provider=teams and hides Telegram inputs', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_provider: 'teams',
-                        external_notification_webhook_url: 'https://example/webhook',
+                        notify_provider: 'teams',
+                        notify_webhook: 'https://example/webhook',
                     })
                 )
             ),
@@ -489,15 +473,15 @@ describe('NotificationsTab', () => {
         expect(screen.queryByPlaceholderText(/^-100/)).toBeNull();
     });
 
-    it('selecting Microsoft Teams from the dropdown PATCHes external_notification_provider', async () => {
-        let patched: { external_notification_provider?: string } | null = null;
+    it('selecting Microsoft Teams from the dropdown PATCHes notify_provider', async () => {
+        let patched: { notify_provider?: string } | null = null;
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ external_notification_provider: 'telegram' }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ notify_provider: 'telegram' }))
             ),
-            http.patch(`${BASE}/settings/external-notification`, async ({ request }) => {
-                patched = (await request.json()) as { external_notification_provider?: string };
-                return HttpResponse.json(settings({ external_notification_provider: 'teams' }));
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
+                patched = (await request.json()) as { notify_provider?: string };
+                return HttpResponse.json(settings({ notify_provider: 'teams' }));
             }),
             ...defaultHandlers
         );
@@ -511,29 +495,29 @@ describe('NotificationsTab', () => {
         fireEvent.click(teamsOption);
         await waitFor(() => {
             expect(patched).toBeTruthy();
-            expect(patched?.external_notification_provider).toBe('teams');
+            expect(patched?.notify_provider).toBe('teams');
         });
     });
 
     it('commitWebhookUrl: blurring the webhook URL field PATCHes when value changed', async () => {
-        let patched: { external_notification_webhook_url?: string | null } | null = null;
+        let patched: { notify_webhook?: string | null } | null = null;
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_provider: 'teams',
-                        external_notification_webhook_url: 'https://old.example/hook',
+                        notify_provider: 'teams',
+                        notify_webhook: 'https://old.example/hook',
                     })
                 )
             ),
-            http.patch(`${BASE}/settings/external-notification`, async ({ request }) => {
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patched = (await request.json()) as {
-                    external_notification_webhook_url?: string | null;
+                    notify_webhook?: string | null;
                 };
                 return HttpResponse.json(
                     settings({
-                        external_notification_provider: 'teams',
-                        external_notification_webhook_url: 'https://new.example/hook',
+                        notify_provider: 'teams',
+                        notify_webhook: 'https://new.example/hook',
                     })
                 );
             }),
@@ -548,29 +532,29 @@ describe('NotificationsTab', () => {
         fireEvent.blur(webhookInput);
         await waitFor(() => {
             expect(patched).toBeTruthy();
-            expect(patched?.external_notification_webhook_url).toBe('https://new.example/hook');
+            expect(patched?.notify_webhook).toBe('https://new.example/hook');
         });
     });
 
     it('commitWebhookUrl: blurring with unchanged (empty) value does not PATCH', async () => {
         let patchCount = 0;
-        // Batch-9 enterprise-secrets read model: GET /api/settings never
+        // Batch-9 enterprise-secrets read model: GET /api/me/preferences never
         // returns the plaintext webhook URL — always null. The useEffect
         // in the component then seeds local `webhookUrl` to ''. Blurring
         // without typing must NOT trigger a PATCH; sending null would
         // destroy the stored ciphertext.
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_provider: 'teams',
-                        external_notification_webhook_url: null,
+                        notify_provider: 'teams',
+                        notify_webhook: null,
                     })
                 )
             ),
-            http.patch(`${BASE}/settings/external-notification`, () => {
+            http.patch(`${BASE}/me/preferences`, () => {
                 patchCount += 1;
-                return HttpResponse.json(settings({ external_notification_provider: 'teams' }));
+                return HttpResponse.json(settings({ notify_provider: 'teams' }));
             }),
             ...defaultHandlers
         );
@@ -586,11 +570,11 @@ describe('NotificationsTab', () => {
 
     it('toggles the show-webhook visibility button (setShowWebhook branch)', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_provider: 'teams',
-                        external_notification_webhook_url: 'https://example/hook',
+                        notify_provider: 'teams',
+                        notify_webhook: 'https://example/hook',
                     })
                 )
             ),
@@ -608,10 +592,10 @@ describe('NotificationsTab', () => {
     it('commitIdleMinutes: blurring idle threshold with new value PATCHes terminal_idle_notify_seconds', async () => {
         let patched: { terminal_idle_notify_seconds?: number } | null = null;
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(settings({ terminal_idle_notify_seconds: 300 }))
             ),
-            http.patch(`${BASE}/settings/notifications`, async ({ request }) => {
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patched = (await request.json()) as { terminal_idle_notify_seconds?: number };
                 return HttpResponse.json(settings({ terminal_idle_notify_seconds: 600 }));
             }),
@@ -631,10 +615,10 @@ describe('NotificationsTab', () => {
     it('commitIdleMinutes: blurring with unchanged value does not PATCH', async () => {
         let patchCount = 0;
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(settings({ terminal_idle_notify_seconds: 300 }))
             ),
-            http.patch(`${BASE}/settings/notifications`, () => {
+            http.patch(`${BASE}/me/preferences`, () => {
                 patchCount += 1;
                 return HttpResponse.json(settings());
             }),
@@ -653,10 +637,10 @@ describe('NotificationsTab', () => {
     it('commitIdleMinutes: invalid value (0) reverts without PATCHing', async () => {
         let patchCount = 0;
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(settings({ terminal_idle_notify_seconds: 300 }))
             ),
-            http.patch(`${BASE}/settings/notifications`, () => {
+            http.patch(`${BASE}/me/preferences`, () => {
                 patchCount += 1;
                 return HttpResponse.json(settings());
             }),
@@ -678,8 +662,8 @@ describe('NotificationsTab', () => {
         // The terminal.waiting_for_input key defaults OFF unless explicitly toggled ON.
         // Verify the switch for that event row is unchecked when toggles = '{}'.
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ external_notification_event_toggles: '{}' }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ notify_event_toggles: {} }))
             ),
             ...defaultHandlers
         );
@@ -704,12 +688,12 @@ describe('NotificationsTab', () => {
 
     it('isToggled returns true for terminal.waiting_for_input when explicitly set ON', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_event_toggles: JSON.stringify({
+                        notify_event_toggles: {
                             'terminal.waiting_for_input': true,
-                        }),
+                        },
                     })
                 )
             ),
@@ -736,8 +720,8 @@ describe('NotificationsTab', () => {
             resolveTest = res;
         });
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
-            http.post(`${BASE}/settings/external-notification/test`, async () => {
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
+            http.post(`${BASE}/me/preferences/notify-test`, async () => {
                 await testPromise;
                 return HttpResponse.json({ ok: true });
             }),
@@ -764,21 +748,21 @@ describe('NotificationsTab', () => {
     });
 
     // Regression for the Batch-9 read-model interaction with `canTest`.
-    // GET /api/settings returns `external_notification_token: null` +
-    // `external_notification_token_set: true` when a value is stored. The
+    // GET /api/me/preferences returns `notify_token: null` +
+    // `notify_token_set: true` when a value is stored. The
     // local `token` slot in the component starts empty because the field
     // is redacted; canTest must fall back to the `_set` boolean so the
     // Send Test button is enabled against the stored value.
     it('regression: enables Send Test when telegram token is stored but redacted on GET', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_provider: 'telegram',
+                        notify_provider: 'telegram',
                         // Batch-9 shape: plaintext redacted, _set flag on.
-                        external_notification_token: null,
-                        external_notification_token_set: true,
-                        external_notification_chat_id: 'chat-1',
+                        notify_token: null,
+                        notify_token_set: true,
+                        notify_chat_id: 'chat-1',
                     })
                 )
             ),
@@ -796,12 +780,12 @@ describe('NotificationsTab', () => {
 
     it('regression: enables Send Test when teams webhook is stored but redacted on GET', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_provider: 'teams',
-                        external_notification_webhook_url: null,
-                        external_notification_webhook_url_set: true,
+                        notify_provider: 'teams',
+                        notify_webhook: null,
+                        notify_webhook_set: true,
                     })
                 )
             ),
@@ -819,12 +803,12 @@ describe('NotificationsTab', () => {
 
     it('regression: keeps Send Test disabled when nothing is stored and nothing typed (teams)', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_provider: 'teams',
-                        external_notification_webhook_url: null,
-                        external_notification_webhook_url_set: false,
+                        notify_provider: 'teams',
+                        notify_webhook: null,
+                        notify_webhook_set: false,
                     })
                 )
             ),
@@ -843,8 +827,8 @@ describe('NotificationsTab', () => {
 
     it('handleTest: error branch without detail message (r.ok=false, no r.error)', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
-            http.post(`${BASE}/settings/external-notification/test`, () =>
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
+            http.post(`${BASE}/me/preferences/notify-test`, () =>
                 HttpResponse.json({ ok: false })
             ),
             ...defaultHandlers
@@ -861,11 +845,11 @@ describe('NotificationsTab', () => {
 
     it('connectionDetail shows "Connected · message delivered" when last_test_ok=1 and no endpoint label', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_last_test_ok: 1,
-                        external_notification_endpoint_label: null,
+                        notify_last_test_ok: 1,
+                        notify_endpoint_label: null,
                     })
                 )
             ),
@@ -877,43 +861,27 @@ describe('NotificationsTab', () => {
         });
     });
 
-    it('parseToggles catch branch: renders correctly when event_toggles is invalid JSON (lines 38-39)', async () => {
-        server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(
-                    settings({ external_notification_event_toggles: 'not-valid-json{{{' })
-                )
-            ),
-            ...defaultHandlers
-        );
-        const { container } = renderWithProviders(<NotificationsTab />);
-        // parseToggles('{{{') throws, returns {} — tab still renders normally without crashing
-        await waitFor(() => {
-            expect(container.firstChild).toBeInTheDocument();
-        });
-    });
-
-    it('auto-save timezone useEffect: fires when quiet_hours_timezone is missing (lines 166-167)', async () => {
+    it('auto-save timezone useEffect: fires when timezone is missing (lines 166-167)', async () => {
         let autoSaveCalled = false;
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ quiet_hours_timezone: null }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ timezone: null }))
             ),
-            http.patch(`${BASE}/settings/notifications`, () => {
+            http.patch(`${BASE}/me/preferences`, () => {
                 autoSaveCalled = true;
                 return HttpResponse.json({ ok: true });
             }),
             ...defaultHandlers
         );
         renderWithProviders(<NotificationsTab />);
-        // Wait for the auto-save effect to fire (PATCH /settings/notifications)
+        // Wait for the auto-save effect to fire (PATCH /me/preferences)
         await waitFor(() => expect(autoSaveCalled).toBe(true), { timeout: 5000 });
     });
 
     it('commitConnection no-op when nothing has been typed (early return branch)', async () => {
         let patchCalled = false;
-        // Batch-9 enterprise-secrets read model: GET /api/settings returns
-        // external_notification_token: null even when a value is stored.
+        // Batch-9 enterprise-secrets read model: GET /api/me/preferences returns
+        // notify_token: null even when a value is stored.
         // useEffect hydrates local `token` to ''. Blurring the (empty)
         // field without typing must NOT PATCH — sending null for the
         // token would clobber the stored ciphertext. When a value IS
@@ -921,16 +889,16 @@ describe('NotificationsTab', () => {
         // "Stored — click 🔍 to reveal" placeholder instead of the
         // format-hint placeholder.
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_token: null,
-                        external_notification_token_set: true,
-                        external_notification_chat_id: 'chat-1',
+                        notify_token: null,
+                        notify_token_set: true,
+                        notify_chat_id: 'chat-1',
                     })
                 )
             ),
-            http.patch(`${BASE}/settings/external-notification`, () => {
+            http.patch(`${BASE}/me/preferences`, () => {
                 patchCalled = true;
                 return HttpResponse.json({ ok: true });
             }),
@@ -955,10 +923,10 @@ describe('NotificationsTab', () => {
     it('commitProvider no-op when same provider selected (early return branch)', async () => {
         let patchCalled = false;
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ external_notification_provider: 'telegram' }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ notify_provider: 'telegram' }))
             ),
-            http.patch(`${BASE}/settings/external-notification`, () => {
+            http.patch(`${BASE}/me/preferences`, () => {
                 patchCalled = true;
                 return HttpResponse.json({ ok: true });
             }),
@@ -984,10 +952,10 @@ describe('NotificationsTab', () => {
 
     it('isToggled: terminal.waiting_for_input defaults OFF unless explicitly true', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     // toggles empty → terminal.waiting_for_input is false (default OFF)
-                    settings({ external_notification_event_toggles: '{}' })
+                    settings({ notify_event_toggles: {} })
                 )
             ),
             ...defaultHandlers
@@ -1011,20 +979,20 @@ describe('NotificationsTab', () => {
         // outright, not by tabbing away from a blank field.
         let patchCount = 0;
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_provider: 'teams',
-                        external_notification_webhook_url: null,
+                        notify_provider: 'teams',
+                        notify_webhook: null,
                     })
                 )
             ),
-            http.patch(`${BASE}/settings/external-notification`, () => {
+            http.patch(`${BASE}/me/preferences`, () => {
                 patchCount += 1;
                 return HttpResponse.json(
                     settings({
-                        external_notification_provider: 'teams',
-                        external_notification_webhook_url: null,
+                        notify_provider: 'teams',
+                        notify_webhook: null,
                     })
                 );
             }),
@@ -1042,7 +1010,7 @@ describe('NotificationsTab', () => {
 
     it('commitConnection: token blur with empty string does NOT PATCH token (guards stored token)', async () => {
         // 2026-07-03 audit fix: under the enterprise read model,
-        // GET /api/settings returns external_notification_token: null even
+        // GET /api/me/preferences returns notify_token: null even
         // when a value is stored. Sending null on every chat-id edit was
         // destroying the stored ciphertext (finding NotificationsTab.tsx
         // :174). commitConnection now only writes the token field when the
@@ -1050,24 +1018,24 @@ describe('NotificationsTab', () => {
         // chat_id CAN still be updated on the same blur without touching
         // the token field.
         let patched: {
-            external_notification_token?: string | null;
-            external_notification_chat_id?: string | null;
+            notify_token?: string | null;
+            notify_chat_id?: string | null;
         } | null = null;
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_token: null,
-                        external_notification_chat_id: 'chat-1',
+                        notify_token: null,
+                        notify_chat_id: 'chat-1',
                     })
                 )
             ),
-            http.patch(`${BASE}/settings/external-notification`, async ({ request }) => {
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patched = (await request.json()) as {
-                    external_notification_token?: string | null;
-                    external_notification_chat_id?: string | null;
+                    notify_token?: string | null;
+                    notify_chat_id?: string | null;
                 };
-                return HttpResponse.json(settings({ external_notification_token: null }));
+                return HttpResponse.json(settings({ notify_token: null }));
             }),
             ...defaultHandlers
         );
@@ -1085,22 +1053,22 @@ describe('NotificationsTab', () => {
         fireEvent.blur(chatIdInput);
         await waitFor(() => {
             expect(patched).toBeTruthy();
-            expect(patched?.external_notification_chat_id).toBe('chat-2');
+            expect(patched?.notify_chat_id).toBe('chat-2');
         });
-        // Critical: `external_notification_token` must NOT be in the
+        // Critical: `notify_token` must NOT be in the
         // patch body — undefined ⇒ the service leaves the ciphertext
         // untouched. `null` would clear it.
-        expect(patched && 'external_notification_token' in patched).toBe(false);
+        expect(patched && 'notify_token' in patched).toBe(false);
     });
 
     it('handleTest: r.ok=false with r.error triggers detail toast branch (line 150)', async () => {
         let _patchCount = 0;
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
-            http.post(`${BASE}/settings/external-notification/test`, () =>
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
+            http.post(`${BASE}/me/preferences/notify-test`, () =>
                 HttpResponse.json({ ok: false, error: 'invalid token' })
             ),
-            http.patch(`${BASE}/settings`, () => {
+            http.patch(`${BASE}/me/preferences`, () => {
                 _patchCount += 1;
                 return HttpResponse.json(settings());
             }),
@@ -1123,12 +1091,12 @@ describe('NotificationsTab', () => {
         // This test exercises the uncovered arm of `!fromOk || !toOk` where fromOk=true
         // but toOk=false causes the right-side of || to be evaluated and the function returns.
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ quiet_hours_enabled: 1 }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ quiet_hours_enabled: true }))
             ),
             // Handler is required to prevent MSW "unhandled request" if something
             // unexpectedly fires — but we don't assert patched here.
-            http.patch(`${BASE}/settings/notifications`, () => HttpResponse.json(settings())),
+            http.patch(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
             ...defaultHandlers
         );
         renderWithProviders(<NotificationsTab />);
@@ -1142,14 +1110,14 @@ describe('NotificationsTab', () => {
         await waitFor(() => expect(screen.getByPlaceholderText('22:00')).toBeInTheDocument());
     });
 
-    it('commitQuiet: PATCHes with detectedTimezone fallback when settings.quiet_hours_timezone is null (line 212)', async () => {
-        let patched: { quiet_hours_timezone?: string } | null = null;
+    it('commitQuiet: PATCHes with detectedTimezone fallback when settings.timezone is null (line 212)', async () => {
+        let patched: { timezone?: string } | null = null;
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ quiet_hours_enabled: 1, quiet_hours_timezone: null }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ quiet_hours_enabled: true, timezone: null }))
             ),
-            http.patch(`${BASE}/settings/notifications`, async ({ request }) => {
-                patched = (await request.json()) as { quiet_hours_timezone?: string };
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
+                patched = (await request.json()) as { timezone?: string };
                 return HttpResponse.json(settings());
             }),
             ...defaultHandlers
@@ -1161,17 +1129,17 @@ describe('NotificationsTab', () => {
         fireEvent.blur(fromInput);
         await waitFor(() => {
             expect(patched).toBeTruthy();
-            // quiet_hours_timezone falls back to detectedTimezone (truthy string)
-            expect(typeof patched?.quiet_hours_timezone).toBe('string');
-            expect(patched?.quiet_hours_timezone).toBeTruthy();
+            // timezone falls back to detectedTimezone (truthy string)
+            expect(typeof patched?.timezone).toBe('string');
+            expect(patched?.timezone).toBeTruthy();
         });
     });
 
     it('says quiet hours are off when From and To are the same time', async () => {
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
-                    settings({ quiet_hours_enabled: 1, quiet_hours_from: '09:00', quiet_hours_to: '09:00' })
+                    settings({ quiet_hours_enabled: true, quiet_hours_from: '09:00', quiet_hours_to: '09:00' })
                 )
             ),
             ...defaultHandlers
@@ -1183,17 +1151,17 @@ describe('NotificationsTab', () => {
     it('setQuietHoursEnabled(false) PATCHes enabled=0 (line 236)', async () => {
         let patched: { quiet_hours_enabled?: number } | null = null;
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json(settings({ quiet_hours_enabled: 1 }))
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(settings({ quiet_hours_enabled: true }))
             ),
-            http.patch(`${BASE}/settings/notifications`, async ({ request }) => {
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patched = (await request.json()) as { quiet_hours_enabled?: number };
-                return HttpResponse.json(settings({ quiet_hours_enabled: 0 }));
+                return HttpResponse.json(settings({ quiet_hours_enabled: false }));
             }),
             ...defaultHandlers
         );
         renderWithProviders(<NotificationsTab />);
-        // Wait for quiet hours to be enabled (text confirms quiet_hours_enabled=1)
+        // Wait for quiet hours to be enabled (text confirms quiet_hours_enabled=true)
         await waitFor(() =>
             expect(screen.getByText(/External notifications are held/i)).toBeInTheDocument()
         );
@@ -1211,7 +1179,7 @@ describe('NotificationsTab', () => {
             // The quiet-hours switch is the LAST Switch before the per-event list; use
             // the checkbox whose parent has aria-checked matching the current state.
             const allChecked = document.querySelectorAll('input[type="checkbox"]:checked');
-            // quiet_hours_enabled=1 → the Enable switch is checked; pick the last checked one
+            // quiet_hours_enabled=true → the Enable switch is checked; pick the last checked one
             // before the per-event section (per-events default OFF, so enabled switch stands out)
             switchInput = allChecked[allChecked.length - 1] as HTMLInputElement | null;
         }
@@ -1219,24 +1187,24 @@ describe('NotificationsTab', () => {
         if (switchInput) fireEvent.click(switchInput);
         await waitFor(() => {
             expect(patched).toBeTruthy();
-            expect(patched?.quiet_hours_enabled).toBe(0);
+            expect(patched?.quiet_hours_enabled).toBe(false);
         });
     });
 
     it('commitProvider(telegram): switching from teams back to telegram calls providerLabel("telegram") (line 631)', async () => {
-        let patched: { external_notification_provider?: string } | null = null;
+        let patched: { notify_provider?: string } | null = null;
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_provider: 'teams',
-                        external_notification_webhook_url: 'https://example/hook',
+                        notify_provider: 'teams',
+                        notify_webhook: 'https://example/hook',
                     })
                 )
             ),
-            http.patch(`${BASE}/settings/external-notification`, async ({ request }) => {
-                patched = (await request.json()) as { external_notification_provider?: string };
-                return HttpResponse.json(settings({ external_notification_provider: 'telegram' }));
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
+                patched = (await request.json()) as { notify_provider?: string };
+                return HttpResponse.json(settings({ notify_provider: 'telegram' }));
             }),
             ...defaultHandlers
         );
@@ -1250,26 +1218,26 @@ describe('NotificationsTab', () => {
         fireEvent.click(telegramOption);
         await waitFor(() => {
             expect(patched).toBeTruthy();
-            expect(patched?.external_notification_provider).toBe('telegram');
+            expect(patched?.notify_provider).toBe('telegram');
         });
     });
 
     it('setQuietHoursEnabled(true) with existing from/to/timezone does NOT re-seed them (lines 228-231 false arms)', async () => {
         let patched: Record<string, unknown> | null = null;
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        quiet_hours_enabled: 0,
+                        quiet_hours_enabled: false,
                         quiet_hours_from: '22:00',
                         quiet_hours_to: '08:00',
-                        quiet_hours_timezone: 'America/New_York',
+                        timezone: 'America/New_York',
                     })
                 )
             ),
-            http.patch(`${BASE}/settings/notifications`, async ({ request }) => {
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patched = (await request.json()) as Record<string, unknown>;
-                return HttpResponse.json(settings({ quiet_hours_enabled: 1 }));
+                return HttpResponse.json(settings({ quiet_hours_enabled: true }));
             }),
             ...defaultHandlers
         );
@@ -1287,11 +1255,11 @@ describe('NotificationsTab', () => {
         if (switchInput) fireEvent.click(switchInput);
         await waitFor(() => {
             expect(patched).toBeTruthy();
-            expect((patched as Record<string, unknown>)?.['quiet_hours_enabled']).toBe(1);
+            expect((patched as Record<string, unknown>)?.['quiet_hours_enabled']).toBe(true);
             // from/to/timezone already exist so should NOT be re-seeded in patch
             expect((patched as Record<string, unknown>)?.['quiet_hours_from']).toBeUndefined();
             expect((patched as Record<string, unknown>)?.['quiet_hours_to']).toBeUndefined();
-            expect((patched as Record<string, unknown>)?.['quiet_hours_timezone']).toBeUndefined();
+            expect((patched as Record<string, unknown>)?.['timezone']).toBeUndefined();
         });
     });
 
@@ -1300,19 +1268,19 @@ describe('NotificationsTab', () => {
         // from and to are null → their seed branches (lines 228, 229) are hit.
         let patched: Record<string, unknown> | null = null;
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        quiet_hours_enabled: 0,
+                        quiet_hours_enabled: false,
                         quiet_hours_from: null,
                         quiet_hours_to: null,
-                        quiet_hours_timezone: 'America/Chicago',
+                        timezone: 'America/Chicago',
                     })
                 )
             ),
-            http.patch(`${BASE}/settings/notifications`, async ({ request }) => {
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patched = (await request.json()) as Record<string, unknown>;
-                return HttpResponse.json(settings({ quiet_hours_enabled: 1 }));
+                return HttpResponse.json(settings({ quiet_hours_enabled: true }));
             }),
             ...defaultHandlers
         );
@@ -1330,60 +1298,60 @@ describe('NotificationsTab', () => {
         if (switchInput2) fireEvent.click(switchInput2);
         await waitFor(() => {
             expect(patched).toBeTruthy();
-            expect((patched as Record<string, unknown>)['quiet_hours_enabled']).toBe(1);
+            expect((patched as Record<string, unknown>)['quiet_hours_enabled']).toBe(true);
             // from and to were null so they should be seeded
             expect((patched as Record<string, unknown>)['quiet_hours_from']).toBeTruthy();
             expect((patched as Record<string, unknown>)['quiet_hours_to']).toBeTruthy();
             // timezone was set so it should NOT be re-seeded
-            expect((patched as Record<string, unknown>)['quiet_hours_timezone']).toBeUndefined();
+            expect((patched as Record<string, unknown>)['timezone']).toBeUndefined();
         });
     });
 
     it('setQuietHoursEnabled(true) with null timezone seeds detectedTimezone in patch (line 231)', async () => {
-        // from/to are set; quiet_hours_timezone is null on initial load.
+        // from/to are set; timezone is null on initial load.
         //
         // Execution order:
-        //   1. Component mounts → useEffect (line 164) fires auto-save PATCH with { quiet_hours_timezone }.
-        //      Response intentionally keeps quiet_hours_timezone null in the cache.
+        //   1. Component mounts → useEffect (line 164) fires auto-save PATCH with { timezone }.
+        //      Response intentionally keeps timezone null in the cache.
         //   2. We wait for auto-save to complete, then click Enable.
-        //   3. setQuietHoursEnabled(true) reads settings?.quiet_hours_timezone which is still null
+        //   3. setQuietHoursEnabled(true) reads settings?.timezone which is still null
         //      → line 231 branch is hit, seeding detectedTimezone in the patch.
         let autoSaveDone = false;
         const patches: Array<Record<string, unknown>> = [];
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        quiet_hours_enabled: 0,
+                        quiet_hours_enabled: false,
                         quiet_hours_from: '22:00',
                         quiet_hours_to: '08:00',
-                        quiet_hours_timezone: null,
+                        timezone: null,
                     })
                 )
             ),
-            http.patch(`${BASE}/settings/notifications`, async ({ request }) => {
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 const body = (await request.json()) as Record<string, unknown>;
                 patches.push(body);
                 const isAutoSave =
-                    'quiet_hours_timezone' in body && !('quiet_hours_enabled' in body);
+                    'timezone' in body && !('quiet_hours_enabled' in body);
                 if (isAutoSave) {
                     autoSaveDone = true;
                     // Return null timezone so cache stays null → line 231 will fire on toggle
                     return HttpResponse.json(
                         settings({
-                            quiet_hours_enabled: 0,
+                            quiet_hours_enabled: false,
                             quiet_hours_from: '22:00',
                             quiet_hours_to: '08:00',
-                            quiet_hours_timezone: null,
+                            timezone: null,
                         })
                     );
                 }
                 return HttpResponse.json(
                     settings({
-                        quiet_hours_enabled: (body['quiet_hours_enabled'] as number) ?? 0,
+                        quiet_hours_enabled: (body['quiet_hours_enabled'] as boolean) ?? false,
                         quiet_hours_from: '22:00',
                         quiet_hours_to: '08:00',
-                        quiet_hours_timezone: null,
+                        timezone: null,
                     })
                 );
             }),
@@ -1403,14 +1371,14 @@ describe('NotificationsTab', () => {
         }
         expect(switchInput).not.toBeNull();
         if (switchInput) fireEvent.click(switchInput);
-        // Verify the toggle PATCH includes quiet_hours_timezone (seeded from detectedTimezone)
+        // Verify the toggle PATCH includes timezone (seeded from detectedTimezone)
         await waitFor(
             () => {
-                const togglePatch = patches.find((b) => b['quiet_hours_enabled'] === 1);
+                const togglePatch = patches.find((b) => b['quiet_hours_enabled'] === true);
                 expect(togglePatch).toBeTruthy();
-                // quiet_hours_timezone was null at call time → line 231 seeds detectedTimezone
+                // timezone was null at call time → line 231 seeds detectedTimezone
                 expect(
-                    (togglePatch as Record<string, unknown>)['quiet_hours_timezone']
+                    (togglePatch as Record<string, unknown>)['timezone']
                 ).toBeTruthy();
             },
             { timeout: 8000 }
@@ -1419,7 +1387,7 @@ describe('NotificationsTab', () => {
 
     // ─── On-demand secret reveal (Batch-9 enterprise read model) ────────────
     //
-    // GET /api/settings never returns the plaintext token or webhook URL.
+    // GET /api/me/preferences never returns the plaintext token or webhook URL.
     // The Owner has to ask for it, and what comes back must disappear again
     // on its own — a revealed bot token left in the DOM on an unattended
     // screen is exactly the leak the read model was introduced to stop.
@@ -1428,8 +1396,8 @@ describe('NotificationsTab', () => {
         vi.useFakeTimers({ shouldAdvanceTime: true });
         try {
             server.use(
-                http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
-                http.post(`${BASE}/settings/external-notification/reveal-token`, () =>
+                http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
+                http.post(`${BASE}/me/preferences/reveal-token`, () =>
                     HttpResponse.json({ value: '123456789:ABC-real-token' })
                 ),
                 ...defaultHandlers
@@ -1459,15 +1427,15 @@ describe('NotificationsTab', () => {
         vi.useFakeTimers({ shouldAdvanceTime: true });
         try {
             server.use(
-                http.get(`${BASE}/settings`, () =>
+                http.get(`${BASE}/me/preferences`, () =>
                     HttpResponse.json(
                         settings({
-                            external_notification_provider: 'teams',
-                            external_notification_webhook_url_set: true,
+                            notify_provider: 'teams',
+                            notify_webhook_set: true,
                         })
                     )
                 ),
-                http.post(`${BASE}/settings/external-notification/reveal-webhook-url`, () =>
+                http.post(`${BASE}/me/preferences/reveal-webhook`, () =>
                     HttpResponse.json({
                         value: 'https://acme.powerautomate.com/triggers/manual/paths/invoke?sig=secret',
                     })
@@ -1502,15 +1470,15 @@ describe('NotificationsTab', () => {
         // A silent no-op here reads as "there is no webhook stored", which
         // would send the Owner off to re-enter a secret they already have.
         server.use(
-            http.get(`${BASE}/settings`, () =>
+            http.get(`${BASE}/me/preferences`, () =>
                 HttpResponse.json(
                     settings({
-                        external_notification_provider: 'teams',
-                        external_notification_webhook_url_set: true,
+                        notify_provider: 'teams',
+                        notify_webhook_set: true,
                     })
                 )
             ),
-            http.post(`${BASE}/settings/external-notification/reveal-webhook-url`, () =>
+            http.post(`${BASE}/me/preferences/reveal-webhook`, () =>
                 HttpResponse.json({ error: 'Secret store is locked' }, { status: 500 })
             ),
             ...defaultHandlers
@@ -1533,8 +1501,8 @@ describe('NotificationsTab', () => {
         // from one the API rejected.
         let patched: Record<string, unknown> | null = null;
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings())),
-            http.patch(`${BASE}/settings/notifications`, async ({ request }) => {
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings())),
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patched = (await request.json()) as Record<string, unknown>;
                 return HttpResponse.json(settings());
             }),
@@ -1558,7 +1526,7 @@ describe('NotificationsTab — the Owner time zone', () => {
     const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     it("says so when the saved zone is this device's", async () => {
-        server.use(http.get(`${BASE}/settings`, () => HttpResponse.json(settings({ quiet_hours_timezone: device }))), ...defaultHandlers);
+        server.use(http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings({ timezone: device }))), ...defaultHandlers);
         renderWithProviders(<NotificationsTab />);
         expect(await screen.findByText("(this device's zone)")).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: `Use ${device}` })).not.toBeInTheDocument();
@@ -1568,10 +1536,10 @@ describe('NotificationsTab — the Owner time zone', () => {
         const other = device === 'Pacific/Chatham' ? 'Asia/Kolkata' : 'Pacific/Chatham';
         let patched: unknown = null;
         server.use(
-            http.get(`${BASE}/settings`, () => HttpResponse.json(settings({ quiet_hours_timezone: other }))),
-            http.patch(`${BASE}/settings/notifications`, async ({ request }) => {
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings({ timezone: other }))),
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
                 patched = await request.json();
-                return HttpResponse.json(settings({ quiet_hours_timezone: device }));
+                return HttpResponse.json(settings({ timezone: device }));
             }),
             ...defaultHandlers
         );
@@ -1579,6 +1547,152 @@ describe('NotificationsTab — the Owner time zone', () => {
         await waitFor(() => expect(screen.getByTestId('owner-timezone')).toHaveTextContent(other));
         expect(screen.getByText(`(this device is in ${device})`)).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: `Use ${device}` }));
-        await waitFor(() => expect(patched).toEqual({ quiet_hours_timezone: device }));
+        await waitFor(() => expect(patched).toEqual({ timezone: device }));
+    });
+});
+
+describe('NotificationsTab — outcomes the user sees', () => {
+    /** Mounts with a PATCH recorder; `prefs` overrides the default settings. */
+    function mountWith(prefs: Record<string, unknown> = {}, patchStatus = 200) {
+        const patches: Array<Record<string, unknown>> = [];
+        server.use(
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings(prefs))),
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
+                patches.push((await request.json()) as Record<string, unknown>);
+                return patchStatus === 200
+                    ? HttpResponse.json(settings(prefs))
+                    : HttpResponse.json({ error: 'nope' }, { status: patchStatus });
+            }),
+            ...defaultHandlers
+        );
+        renderWithProviders(
+            <>
+                <NotificationsTab />
+                <Toast />
+            </>
+        );
+        return patches;
+    }
+
+    it('says the test failed even when the provider gives no reason', async () => {
+        server.use(http.post(`${BASE}/me/preferences/notify-test`, () => HttpResponse.json({ ok: false })));
+        mountWith();
+        await screen.findByDisplayValue('chat-1');
+        fireEvent.click(screen.getByRole('button', { name: /Send Test Message/i }));
+        expect(await screen.findByText('Test failed')).toBeInTheDocument();
+    });
+
+    it('shows a non-Error rejection as text in each failure toast', async () => {
+        const reveal = vi.spyOn(api.preferences, 'revealToken').mockRejectedValueOnce('vault sealed');
+        const send = vi.spyOn(api.preferences, 'notifyTest').mockRejectedValueOnce('offline');
+        try {
+            mountWith();
+            await screen.findByDisplayValue('chat-1');
+            fireEvent.click(screen.getByLabelText('Reveal token'));
+            expect(await screen.findByText('Could not reveal token')).toBeInTheDocument();
+            expect(screen.getByText('vault sealed')).toBeInTheDocument();
+            fireEvent.click(screen.getByRole('button', { name: /Send Test Message/i }));
+            expect(await screen.findByText('offline')).toBeInTheDocument();
+        } finally {
+            reveal.mockRestore();
+            send.mockRestore();
+        }
+    });
+
+    it('shows a non-Error webhook reveal rejection as text', async () => {
+        const reveal = vi.spyOn(api.preferences, 'revealWebhook').mockRejectedValueOnce('vault sealed');
+        try {
+            mountWith({ notify_provider: 'teams', notify_webhook_set: true });
+            fireEvent.click(await screen.findByLabelText('Reveal webhook URL'));
+            expect(await screen.findByText('Could not reveal webhook URL')).toBeInTheDocument();
+            expect(screen.getByText('vault sealed')).toBeInTheDocument();
+        } finally {
+            reveal.mockRestore();
+        }
+    });
+
+    it('hides a revealed token on the second click without waiting 30s', async () => {
+        server.use(
+            http.post(`${BASE}/me/preferences/reveal-token`, () => HttpResponse.json({ value: '42:secret' }))
+        );
+        mountWith();
+        await screen.findByDisplayValue('chat-1');
+        fireEvent.click(screen.getByLabelText('Reveal token'));
+        expect(await screen.findByDisplayValue('42:secret')).toBeInTheDocument();
+        fireEvent.click(screen.getByLabelText('Hide token'));
+        await waitFor(() => expect(screen.queryByDisplayValue('42:secret')).not.toBeInTheDocument());
+    });
+
+    it('hides a revealed webhook URL on the second click, keeping focus in the field', async () => {
+        server.use(
+            http.post(`${BASE}/me/preferences/reveal-webhook`, () =>
+                HttpResponse.json({ value: 'https://hook.example/x' })
+            )
+        );
+        mountWith({ notify_provider: 'teams', notify_webhook_set: true });
+        const eye = await screen.findByLabelText('Reveal webhook URL');
+        // mousedown is cancelled so the field does not blur-save.
+        expect(fireEvent.mouseDown(eye)).toBe(false);
+        fireEvent.click(eye);
+        expect(await screen.findByDisplayValue('https://hook.example/x')).toBeInTheDocument();
+        fireEvent.click(screen.getByLabelText('Hide webhook URL'));
+        await waitFor(() =>
+            expect(screen.queryByDisplayValue('https://hook.example/x')).not.toBeInTheDocument()
+        );
+    });
+
+    it('does not re-save the provider when switching back to the saved one after a failed save', async () => {
+        const patches = mountWith({ notify_provider: 'telegram' }, 500);
+        await screen.findByDisplayValue('chat-1');
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Notification provider' }));
+        fireEvent.click(await screen.findByRole('option', { name: /Microsoft Teams/i }));
+        await waitFor(() => expect(patches).toEqual([{ notify_provider: 'teams' }]));
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Notification provider' }));
+        fireEvent.click(await screen.findByRole('option', { name: /Telegram/i }));
+        expect(await screen.findByLabelText('Telegram chat ID')).toBeInTheDocument();
+        expect(patches).toHaveLength(1);
+    });
+
+    it('clears the stored chat ID when the field is emptied', async () => {
+        const patches = mountWith();
+        const chat = await screen.findByDisplayValue('chat-1');
+        fireEvent.change(chat, { target: { value: '  ' } });
+        fireEvent.blur(chat);
+        await waitFor(() => expect(patches).toEqual([{ notify_chat_id: null }]));
+    });
+
+    it('falls back to UTC when the device reports no time zone', async () => {
+        const spy = vi
+            .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+            .mockReturnValue({ timeZone: '' } as Intl.ResolvedDateTimeFormatOptions);
+        try {
+            const patches = mountWith({ timezone: null });
+            await waitFor(() => expect(patches).toContainEqual({ timezone: 'UTC' }));
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('snaps an invalid quiet-hours edit back to the defaults when none are saved', async () => {
+        const patches = mountWith({ quiet_hours_from: null, quiet_hours_to: null });
+        const to = await screen.findByLabelText('Quiet hours to');
+        fireEvent.change(to, { target: { value: '9am' } });
+        fireEvent.blur(to);
+        expect(await screen.findByText('Quiet hours not saved')).toBeInTheDocument();
+        expect(to).toHaveValue('08:00');
+        expect(screen.getByLabelText('Quiet hours from')).toHaveValue('22:00');
+        expect(patches).toEqual([]);
+    });
+
+    it('saves quiet hours in the device zone when none is saved yet', async () => {
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const patches = mountWith({ timezone: null });
+        const from = await screen.findByLabelText('Quiet hours from');
+        await waitFor(() => expect(from).toHaveValue('22:00'));
+        fireEvent.change(from, { target: { value: '21:30' } });
+        fireEvent.blur(from);
+        await waitFor(() =>
+            expect(patches).toContainEqual({ quiet_hours_from: '21:30', quiet_hours_to: '08:00', timezone: zone })
+        );
     });
 });

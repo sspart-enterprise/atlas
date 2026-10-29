@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from '../db/kysely-client.js';
 import { getVapidPublicKey, sendTestPush } from '../services/web-push.js';
 import { sql } from 'kysely';
+import { requireUser } from '../services/principal.js';
 
 const SubscribeSchema = z.object({
     endpoint: z.string().url(),
@@ -31,13 +32,16 @@ export async function pushSubscriptionsRoutes(app: FastifyInstance) {
         await db
             .insertInto('push_subscriptions')
             .values({
+                user_id: requireUser(req).id,
                 endpoint: body.endpoint,
                 p256dh: body.p256dh,
                 auth: body.auth,
                 user_agent: body.userAgent ?? null,
             })
             .onConflict((oc) =>
+                // The same browser re-subscribing under another sign-in moves to that user.
                 oc.column('endpoint').doUpdateSet({
+                    user_id: requireUser(req).id,
                     p256dh: body.p256dh,
                     auth: body.auth,
                     user_agent: body.userAgent ?? null,
@@ -57,8 +61,8 @@ export async function pushSubscriptionsRoutes(app: FastifyInstance) {
         return reply.status(204).send();
     });
 
-    app.post('/api/push-subscriptions/test', async (_req, reply) => {
-        const result = await sendTestPush();
+    app.post('/api/push-subscriptions/test', async (req, reply) => {
+        const result = await sendTestPush(requireUser(req).id);
         return reply.send(result);
     });
 }

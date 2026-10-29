@@ -101,7 +101,7 @@ async function ghApi<T>(
             'Authorization': `Bearer ${jwt}`,
             ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
         },
-        ...(method === 'POST' ? { body: JSON.stringify(jsonBody ?? {}) } : {}),
+        ...(method === 'POST' ? { body: JSON.stringify(jsonBody) } : {}),
     };
     const r = await fetch(`https://api.github.com${pathname}`, init);
     if (!r.ok) {
@@ -220,7 +220,7 @@ export async function refreshCredential(credentialId: string): Promise<void> {
             // Non-fatal: the token still works, bot-identity commits just
             // stay attributed to the dev until we can fetch the slug.
             const rawMsg = err instanceof Error ? err.message : String(err);
-            const safeMsg = rawMsg.split(/:\s+/)[0] ?? rawMsg;
+            const safeMsg = rawMsg.split(/:\s+/)[0]!;
             // eslint-disable-next-line no-console
             console.warn(
                 `[github-app-tokens] could not backfill app_slug for ${credentialId}: ${safeMsg}`,
@@ -279,7 +279,7 @@ export async function refreshExpiring(nowMs: number = Date.now()): Promise<{ ref
             errors++;
             const err = res.reason;
             const rawMsg = err instanceof Error ? err.message : String(err);
-            const safeMsg = rawMsg.split(/:\s+/)[0] ?? rawMsg;
+            const safeMsg = rawMsg.split(/:\s+/)[0]!;
             // reason: rows[i] is guaranteed to exist because results
             // and rows have the same length (Promise.allSettled preserves
             // order).

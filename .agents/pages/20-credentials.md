@@ -1,6 +1,8 @@
 # Credentials
 
-**Route:** `/settings/credentials` • **Component:** `packages/web/src/pages/Credentials.tsx` • **Slug:** `proj-creds`
+> **Spec §9 (2026-10-28):** this is **Admin → Service credentials** — org admins only (members get Not found, the sidenav Admin group links it), title "Service credentials", no breadcrumb. `/settings/credentials` redirects here; Preferences → Profile no longer links it.
+
+**Route:** `/admin/credentials` • **Component:** `packages/web/src/pages/Credentials.tsx` • **Slug:** `proj-creds`
 
 ## Purpose
 Manage encrypted git credentials. Personal Access Tokens (PAT) and GitHub App credentials are both functional; SSH is a placeholder.
@@ -11,10 +13,10 @@ Manage encrypted git credentials. Personal Access Tokens (PAT) and GitHub App cr
 - **Populated**: `CredentialsTable` + security alert
 
 ## UI elements
-**Breadcrumb** — Settings → Credentials.
+**Breadcrumb** — none (a top-level Admin page).
 
 **Header**
-- Title "Git credentials" + summary line "{N} credentials · {M} hosts · {P} expiring soon"
+- Title "Service credentials" + summary line "{N} credentials · {M} hosts · {P} expiring soon"
 - ~~**Check expiries** button~~ — **does not exist.** `Credentials.tsx:182-194` has only **Add credential**. *(corrected 2026-09-20 — campaign task-21.)*
 - **Add credential** → opens `CredentialModal` in add mode
 
@@ -55,7 +57,7 @@ Manage encrypted git credentials. Personal Access Tokens (PAT) and GitHub App cr
 - `useToast`
 
 ## API endpoints touched
-- `GET /api/credentials/:id/token` (on-demand PAT reveal — `requireMcpToken`, audited, `pat` only)
+- `GET /api/credentials/:id/token` (on-demand PAT reveal — signed-in, audited, `pat` only)
 - `GET /api/credentials`
 - `POST /api/credentials` (create — encrypts token before persisting)
 - `PATCH /api/credentials/:id` (update — token blank keeps existing)
@@ -71,7 +73,7 @@ Manage encrypted git credentials. Personal Access Tokens (PAT) and GitHub App cr
 - Host is locked to GitHub today even though the schema permits other hosts.
 
 ## Connectivity
-- **Pages**: [Projects](02-projects.md) — NewProjectModal picks a credential from this list; [Settings → Profile](19-settings.md) — credentials status card deep-links here; [Terminal — Standalone](26-terminal-standalone.md) — its create dialog picks a credential per session, and the commit identity above is what makes that pick affect authorship and not just the push token.
+- **Pages**: [Projects](02-projects.md) — NewProjectModal picks a credential from this list; [Terminal — Standalone](26-terminal-standalone.md) — its create dialog picks a credential per session, and the commit identity above is what makes that pick affect authorship and not just the push token.
 - **Routes**: `POST /api/credentials` validates token against host before persisting, then encrypts at rest; `PATCH` accepts a blank token as a no-op so label/scope edits don't require re-entering the secret.
 - **Entities**: `credential` — encrypted token, host, scope, fingerprint; referenced by `project.credential_id`.
 

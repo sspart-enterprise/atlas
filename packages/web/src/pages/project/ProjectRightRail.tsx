@@ -6,6 +6,7 @@ import { InfoPanel, InfoRow, AgentChip } from '../../components/index.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { useProjectHealth } from '../../hooks/useProjects.js';
 import { useActiveRuns } from '../../hooks/useActiveRuns.js';
+import { useProjectRole } from '../../hooks/useTeam.js';
 import { formatSpan } from '../../utils/time.js';
 import type { AgentSummary } from '../../api/types.js';
 
@@ -87,6 +88,7 @@ export const ProjectRightRail = memo(function ProjectRightRail({
     activeRuleTitles,
     onEditGuardrails,
 }: Props) {
+    const { canAdmin } = useProjectRole(projectId);
     const joined = activeRuleTitles.join(' · ');
     const preview = joined.length > 140 ? `${joined.slice(0, 140)}…` : joined;
     const { agentIds: runningAgentIds } = useActiveRuns();
@@ -177,7 +179,7 @@ export const ProjectRightRail = memo(function ProjectRightRail({
                             },
                         }}
                     >
-                        Edit →
+                        {canAdmin ? 'Edit →' : 'View →'}
                     </Box>
                 }
             >

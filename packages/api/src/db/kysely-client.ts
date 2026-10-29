@@ -8,11 +8,19 @@ const { Pool } = pg;
 
 function createPool(): pg.Pool {
     const config = loadConfig();
-    return new Pool({
+    const p = new Pool({
         connectionString: config.databaseUrl,
         max: 10,
         idleTimeoutMillis: 30_000,
     });
+    // A Postgres restart or failover kills idle pooled connections; pg-pool
+    // reports that as an 'error' event, which crashes the process unless
+    // something listens. The pool already drops the dead client and opens a
+    // new one on the next query, so logging is all that is needed.
+    p.on('error', (err) => {
+        process.stderr.write(`[db] idle connection lost: ${err.message}\n`);
+    });
+    return p;
 }
 
 let pool: pg.Pool | null = null;
@@ -43,11 +51,10 @@ function getDb(): Kysely<DB> {
 // Writes structured JSON so it can be grepped + fed back into the
 // baseline ndjson. No pino here — kysely-client is initialized once
 // at boot before the fastify logger exists.
-function buildKyselyLog(): (event: KyselyLogEvent) => void {
+export function buildKyselyLog(): (event: KyselyLogEvent) => void {
     const perfEnabled = process.env['ATLAS_PERF'] === '1';
     const slowThresholdMs = Number(process.env['ATLAS_SLOW_QUERY_MS'] ?? 100);
     return (event) => {
-        if (event.level !== 'query' && event.level !== 'error') return;
         const durationMs = Math.round(event.queryDurationMillis * 100) / 100;
         const slow = durationMs >= slowThresholdMs;
         if (event.level === 'query' && !perfEnabled && !slow) return;

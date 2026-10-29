@@ -11,7 +11,7 @@ vi.mock('../routes/events.js', () => ({
 // Mock external notification delivery so tests don't hit real services
 vi.mock('../services/external-notifications.js', () => ({
     deliverExternalNow: vi.fn().mockResolvedValue(undefined),
-    channelConfigured: vi.fn().mockResolvedValue(true),
+    userRecipients: vi.fn().mockResolvedValue([{ user_id: 'test-user-admin' }]),
     sendOwnerExternalMessage: vi.fn().mockResolvedValue({ notification_id: 1, external_status: 'none', held: false }),
 }));
 
@@ -20,7 +20,7 @@ vi.mock('../services/web-push.js', () => ({
     sendWebPushForNotification: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { buildApp } from '../server.js';
+import { TEST_USER_ID, buildTestApp, ensureTestSession } from '../../tests/_auth.js';
 import { sendOwnerExternalMessage } from '../services/external-notifications.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 
@@ -28,8 +28,10 @@ let app: FastifyInstance;
 
 beforeEach(async () => {
     await truncateAll();
+    // Rows below belong to the signed-in test admin (P2: one row per recipient).
+    await ensureTestSession('admin');
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });
@@ -57,6 +59,7 @@ async function insertNotification(overrides: {
             external_status: (overrides.external_status ?? 'none') as 'none' | 'pending' | 'sent' | 'failed',
             failure_reason: null,
             link_url: null,
+            user_id: TEST_USER_ID.admin,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -84,7 +87,7 @@ describe('GET /api/notifications', () => {
         // One statement, so all five share created_at and the id breaks the tie.
         await testDb
             .insertInto('notifications')
-            .values(Array.from({ length: 5 }, (_, i) => ({ event_type: 'test_event', message: `n${i}`, kind: 'update' as const })))
+            .values(Array.from({ length: 5 }, (_, i) => ({ event_type: 'test_event', message: `n${i}`, kind: 'update' as const, user_id: TEST_USER_ID.admin })))
             .execute();
         await insertNotification({ message: 'newest' });
         const page = async (qs: string) =>
@@ -99,8 +102,8 @@ describe('GET /api/notifications', () => {
         await testDb
             .insertInto('notifications')
             .values([
-                { event_type: 'test_event', message: 'feed', kind: 'update' as const },
-                { event_type: 'mcp_external', message: 'log only', kind: 'system' as const, in_app: false },
+                { event_type: 'test_event', message: 'feed', kind: 'update' as const, user_id: TEST_USER_ID.admin },
+                { event_type: 'mcp_external', message: 'log only', kind: 'system' as const, in_app: false, user_id: TEST_USER_ID.admin },
             ])
             .execute();
         const get = async (qs: string) =>
@@ -172,11 +175,15 @@ describe('POST /api/notifications/:id/resend', () => {
         });
         // External delivery is mocked; should succeed
         expect(res.statusCode).toBe(200);
+        // Only the caller's own channel, never every colleague's.
+        const { deliverExternalNow, userRecipients } = await import('../services/external-notifications.js');
+        expect(userRecipients).toHaveBeenLastCalledWith(TEST_USER_ID.admin);
+        expect(deliverExternalNow).toHaveBeenLastCalledWith(id, 'Resend me', null, [{ user_id: 'test-user-admin' }]);
     });
 
-    it('returns 409 and leaves the row alone when no channel is connected', async () => {
-        const { channelConfigured, deliverExternalNow } = await import('../services/external-notifications.js');
-        vi.mocked(channelConfigured).mockResolvedValueOnce(false);
+    it('returns 409 and leaves the row alone when the caller has no channel', async () => {
+        const { userRecipients, deliverExternalNow } = await import('../services/external-notifications.js');
+        vi.mocked(userRecipients).mockResolvedValueOnce([]);
         vi.mocked(deliverExternalNow).mockClear();
         const id = await insertNotification({ message: 'No channel' });
         const res = await app.inject({ method: 'POST', url: `/api/notifications/${id}/resend` });
@@ -255,7 +262,8 @@ describe('POST /api/notifications/send-external', () => {
             payload: { message: 'delivered', event_key: 'agent.daily-digest' },
         });
         expect(JSON.parse(sent.body)).toEqual({ ok: true, sent: true, notification_id: 7, external_status: 'sent', held: false });
-        expect(sendOwnerExternalMessage).toHaveBeenLastCalledWith('delivered', 'agent.daily-digest');
+        // Addressed to the user the caller acts for, not broadcast.
+        expect(sendOwnerExternalMessage).toHaveBeenLastCalledWith('delivered', 'agent.daily-digest', TEST_USER_ID.admin);
 
         // Quiet hours hold it: not sent yet, but not dropped either.
         vi.mocked(sendOwnerExternalMessage).mockResolvedValueOnce({ notification_id: 8, external_status: 'pending', held: true });
@@ -334,5 +342,28 @@ describe('POST /api/notifications/send-external', () => {
             payload: { message: 'Valid message', event_key: 'e'.repeat(65) },
         });
         expect(res.statusCode).toBe(400);
+    });
+});
+
+
+describe('notification :id routes — malformed and unknown ids', () => {
+    const routes: Array<['PATCH' | 'POST', string]> = [
+        ['PATCH', 'sent'],
+        ['POST', 'resend'],
+        ['POST', 'cancel'],
+        ['POST', 'read'],
+    ];
+
+    it.each(routes)('%s /api/notifications/:id/%s 400s an id that is not a positive integer', async (method, action) => {
+        for (const bad of ['abc', '0', '1.5']) {
+            const res = await app.inject({ method, url: `/api/notifications/${bad}/${action}` });
+            expect(res.statusCode, bad).toBe(400);
+            expect(res.json()).toEqual({ error: 'invalid id', kind: 'validation_error' });
+        }
+    });
+
+    it.each(routes.filter(([, a]) => a !== 'read'))('%s /api/notifications/:id/%s 404s an unknown id', async (method, action) => {
+        const res = await app.inject({ method, url: `/api/notifications/999999/${action}` });
+        expect(res.statusCode).toBe(404);
     });
 });

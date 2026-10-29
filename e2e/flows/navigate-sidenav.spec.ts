@@ -20,7 +20,7 @@ test('sidenav: walk every workspace destination', async ({ page }) => {
         { key: 'agents', urlFragment: /\/agents$/, heading: /Agents/i },
         { key: 'notifications', urlFragment: /\/notifications$/, heading: /Notifications/i },
         { key: 'guardrails', urlFragment: /\/guardrails$/, heading: /Guard-?rails/i },
-        { key: 'settings', urlFragment: /\/settings$/, heading: /Settings/i },
+        { key: 'settings', urlFragment: /\/settings$/, heading: /Preferences/i },
     ];
 
     for (const { key, urlFragment, heading } of destinations) {

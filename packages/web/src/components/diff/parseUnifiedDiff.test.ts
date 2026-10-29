@@ -368,3 +368,76 @@ describe('parseUnifiedDiff', () => {
         expect(f.deletions).toBe(dels.length);
     });
 });
+
+describe('parseUnifiedDiff — edge shapes', () => {
+    const patch = (...l: string[]) => [...l, ''].join('\n');
+
+    it('decodes simple C escapes and keeps an unknown escape as its literal char', () => {
+        const { files } = parseUnifiedDiff(
+            patch('diff --git a/x b/x', '--- "a/t\\tq\\q"', '+++ "b/n\\"q\\\\"', '@@ -1 +1 @@', '-a', '+b')
+        );
+        expect(files[0]!.oldPath).toBe('t\tqq');
+        expect(files[0]!.newPath).toBe('n"q\\');
+    });
+
+    it('stops at a dangling backslash and decodes a short octal escape at the end', () => {
+        const { files } = parseUnifiedDiff(patch('rename from "ab\\"', 'rename to "x\\7"'));
+        expect(files[0]!.oldPath).toBe('ab');
+        expect(files[0]!.newPath).toBe('x\u0007');
+    });
+
+    it('keeps a side path that has no a/ or b/ prefix (diff --no-prefix)', () => {
+        const { files } = parseUnifiedDiff(patch('--- src/x.ts', '+++ src/x.ts', '@@ -1 +1 @@', '-a', '+b'));
+        expect(files[0]!.path).toBe('src/x.ts');
+        expect(files[0]!.status).toBe('modified');
+    });
+
+    it('flags truncation even before any file has started', () => {
+        const r = parseUnifiedDiff(patch('index 1..2', 'index 3..4', 'index 5..6'), { maxLines: 0 });
+        expect(r).toEqual({ files: [], truncated: true });
+    });
+
+    it('ignores a "No newline" marker with no line before it', () => {
+        const { files } = parseUnifiedDiff(
+            patch('--- a/x', '+++ b/x', '@@ -1 +1 @@', '\\ No newline at end of file', '+b')
+        );
+        expect(files[0]!.hunks[0]!.lines).toEqual([
+            { kind: 'add', oldLine: null, newLine: 1, content: 'b', noNewline: false },
+        ]);
+    });
+
+    it('ends a hunk on a line with no diff sigil and reads it as metadata', () => {
+        const { files } = parseUnifiedDiff(
+            patch('--- a/x', '+++ b/x', '@@ -1 +1 @@', '+b', 'Binary files differ')
+        );
+        expect(files[0]!.hunks[0]!.lines).toHaveLength(1);
+        expect(files[0]!.binary).toBe(true);
+    });
+
+    it('leaves similarity null when the header carries no percentage', () => {
+        const { files } = parseUnifiedDiff(patch('diff --git a/x b/y', 'similarity index ?', 'rename from x', 'rename to y'));
+        expect(files[0]!.similarity).toBeNull();
+        expect(files[0]!.status).toBe('renamed');
+    });
+
+    it('infers added / deleted from /dev/null sides when git omits the mode line', () => {
+        const { files } = parseUnifiedDiff(
+            patch(
+                'diff --git a/new b/new',
+                '--- /dev/null',
+                '+++ b/new',
+                '@@ -0,0 +1 @@',
+                '+x',
+                'diff --git a/old b/old',
+                '--- a/old',
+                '+++ /dev/null',
+                '@@ -1 +0,0 @@',
+                '-x'
+            )
+        );
+        expect(files.map((f) => [f.path, f.status])).toEqual([
+            ['new', 'added'],
+            ['old', 'deleted'],
+        ]);
+    });
+});

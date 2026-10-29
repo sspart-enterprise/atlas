@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp, runAs } from '../../tests/_auth.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 
@@ -27,7 +27,7 @@ beforeEach(async () => {
         .where('project_id', '=', 'p1')
         .execute();
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });
@@ -373,12 +373,12 @@ describe('PATCH /api/tasks/:id/assign — requested_by_agent_id non-null branch'
     });
 });
 
-describe('POST /api/tasks — x-atlas-agent-id attribution', () => {
-    it('credits the header agent as the created actor + default reporter', async () => {
+describe('POST /api/tasks — run-token attribution (spec §3.3)', () => {
+    it('credits the run token agent as the created actor + default reporter', async () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/tasks',
-            headers: { 'x-atlas-agent-id': 'agent-coder' },
+            headers: await runAs('agent-coder'),
             payload: { project_id: 'p1', title: 'Imported' },
         });
         expect(res.statusCode).toBe(201);
@@ -391,5 +391,19 @@ describe('POST /api/tasks — x-atlas-agent-id attribution', () => {
             .where('event_type', '=', 'created')
             .executeTakeFirstOrThrow();
         expect(ev.actor_agent_id).toBe('agent-coder');
+    });
+});
+
+describe('override status changes are audited (spec §3.4)', () => {
+    it('writes status.override when ?override moves an item', async () => {
+        const res = await app.inject({ method: 'PATCH', url: '/api/tasks/ATL-1/status?override=1', payload: { status: 'in_progress' } });
+        expect(res.statusCode).toBe(200);
+        const rows = await testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail']).execute();
+        expect(rows).toEqual([{ action: 'status.override', target_type: 'item', target_id: 'ATL-1', detail: { to: 'in_progress' } }]);
+    });
+
+    it('a normal transition is not an override and writes nothing', async () => {
+        await app.inject({ method: 'PATCH', url: '/api/tasks/ATL-1/status', payload: { status: 'ready' } });
+        expect(await testDb.selectFrom('audit_log').select('id').execute()).toEqual([]);
     });
 });

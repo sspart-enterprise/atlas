@@ -125,7 +125,7 @@ export function NodePalette({ agents, showSubtasks, onAdd }: PaletteProps) {
             <Heading>Flow</Heading>
             <PaletteChip
                 item={{ type: 'owner' }}
-                label="Owner"
+                label="Task owner"
                 icon="person"
                 color={ATLAS_PALETTE.warning}
                 onAdd={onAdd}

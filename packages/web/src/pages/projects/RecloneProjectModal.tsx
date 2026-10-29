@@ -426,7 +426,7 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                             >
                                 <strong>Original credential was deleted</strong>
                                 <Box sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70, mt: 0.5 }}>
-                                    Re-attach a credential in Settings → Credentials before
+                                    Re-attach a credential in Admin → Service credentials before
                                     pulling.
                                 </Box>
                             </Alert>
@@ -456,7 +456,7 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                     variant="contained"
                                     onClick={() => {
                                         onClose();
-                                        navigate('/settings/credentials');
+                                        navigate('/admin/credentials');
                                     }}
                                     sx={{
                                         textTransform: 'none',

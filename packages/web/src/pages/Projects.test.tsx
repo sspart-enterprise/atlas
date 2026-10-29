@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { Route, Routes } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
@@ -117,7 +118,7 @@ describe('Projects page', () => {
         fireEvent.click(rowName);
     });
 
-    it('exercises the row action menu in table view (open/copy/reclone/delete/schedule)', async () => {
+    it('exercises the row action menu in table view (open/copy/reclone/delete)', async () => {
         server.use(...baseHandlers());
         const { container } = renderWithProviders(<Projects />, {
             initialEntries: ['/projects'],
@@ -837,4 +838,84 @@ describe('Projects page', () => {
         }
         expect(document.body).toBeTruthy();
     }, 30000);
+
+    it('Retry reloads a failed project list', async () => {
+        let fail = true;
+        server.use(
+            http.get(`${BASE}/projects/paged`, () =>
+                fail
+                    ? HttpResponse.json({ error: 'db down' }, { status: 500 })
+                    : HttpResponse.json({ rows: [makeProject()], total: 1, page: 1, limit: 20 })
+            ),
+            ...baseHandlers()
+        );
+        renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
+        const retry = await screen.findByRole('button', { name: 'Retry' });
+        fail = false;
+        fireEvent.click(retry);
+        expect(await screen.findByText('Atlas')).toBeInTheDocument();
+    });
+
+    it('clicking a table row opens that project', async () => {
+        server.use(...baseHandlers());
+        renderWithProviders(
+            <Routes>
+                <Route path="/projects" element={<Projects />} />
+                <Route path="/projects/:id" element={<div>Project page</div>} />
+            </Routes>,
+            { initialEntries: ['/projects'] }
+        );
+        await screen.findByText('Atlas');
+        fireEvent.click(screen.getByRole('button', { name: /^Table$/i }));
+        const table = await screen.findByRole('table');
+        const row = within(table).getByText('Atlas').closest('tr') as HTMLElement;
+        fireEvent.click(row);
+        expect(await screen.findByText('Project page')).toBeInTheDocument();
+    });
+
+    it('the mobile FAB opens the New Project dialog', async () => {
+        isMobileValue = true;
+        try {
+            server.use(...baseHandlers());
+            renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
+            await screen.findByText('Atlas');
+            // The FAB is named by aria-label; the header's New Project button by its text.
+            fireEvent.click(screen.getByLabelText('New Project'));
+            expect(await screen.findByLabelText(/Issue key prefix/)).toBeInTheDocument();
+        } finally {
+            isMobileValue = false;
+        }
+    });
+
+    it('a non-default page size goes into the request', async () => {
+        const asked: string[] = [];
+        server.use(
+            http.get(`${BASE}/projects/paged`, ({ request }) => {
+                const u = new URL(request.url);
+                asked.push(`${u.searchParams.get('page')}/${u.searchParams.get('limit')}`);
+                const many = Array.from({ length: 25 }, (_, i) =>
+                    makeProject({ id: `p${i + 1}`, name: `Project ${i + 1}` })
+                );
+                const limit = Number(u.searchParams.get('limit'));
+                return HttpResponse.json({ rows: many.slice(0, limit), total: 25, page: 1, limit });
+            }),
+            ...baseHandlers()
+        );
+        renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
+        expect(await screen.findByText(/1–20 of 25/)).toBeInTheDocument();
+        fireEvent.mouseDown(screen.getByLabelText(/Rows/i));
+        fireEvent.click(await screen.findByRole('option', { name: '50' }));
+        await waitFor(() => expect(asked.at(-1)).toBe('1/50'));
+    });
+
+    it('the subtitle uses the singular for one sub-task', async () => {
+        server.use(
+            http.get(`${BASE}/projects/task-summary`, () =>
+                HttpResponse.json([summaryRow({ project_id: 'p1', task_count: 1, sub_task_count: 1 })])
+            ),
+            ...baseHandlers()
+        );
+        renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
+        expect(await screen.findByText(/1 project · 1 task · 1 sub-task$/)).toBeInTheDocument();
+    });
 }, 15000);

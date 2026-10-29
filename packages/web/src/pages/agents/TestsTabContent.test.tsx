@@ -819,6 +819,8 @@ describe('TestsTabContent — edit', () => {
 // ADR 0023 amendment — scope an agent in the form: read-only, what its reply
 // may say, what it may run, a judge question and the Owner's own script.
 describe('TestsTabContent — checks', () => {
+    // ~19 s on its own (it fills every field of the form); under the coverage
+    // run's load it overran the 30 s default on both main and this branch.
     it('sends every check the form collects, and summarises them on the card', async () => {
         const writes: Array<[string, unknown]> = [];
         mount({ onWrite: (k, p) => writes.push([k, p]) });
@@ -843,7 +845,7 @@ describe('TestsTabContent — checks', () => {
             no_code_changes: true,
             tools_forbidden: ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'],
         });
-    });
+    }, 90_000);
 
     it('prefills the checks when editing, and shows them on the card', async () => {
         mount({

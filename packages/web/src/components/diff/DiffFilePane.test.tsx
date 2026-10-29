@@ -244,3 +244,40 @@ describe('DiffFilePane', () => {
         await waitFor(() => expect(screen.getAllByText('keep')).toHaveLength(2));
     });
 });
+
+describe('DiffFilePane — workflow run source and row cap', () => {
+    it("reads the patch from the run's repo when runRepo is given, never the session", async () => {
+        let runUrl: URL | null = null;
+        server.use(
+            http.get(`${BASE}/workflow-runs/run-1/diff/file`, ({ request }) => {
+                runUrl = new URL(request.url);
+                return HttpResponse.json({
+                    path: 'src/foo.ts',
+                    scope: 'committed',
+                    patch: PATCH_TEXT,
+                    binary: false,
+                    truncated: false,
+                    byte_size: 140,
+                });
+            })
+        );
+        renderPane({ scope: 'committed', runRepo: { runId: 'run-1', repoId: 'repo-9' } });
+        expect(await screen.findByText('beta')).toBeInTheDocument();
+        expect(runUrl!.searchParams.get('repo_id')).toBe('repo-9');
+        expect(runUrl!.searchParams.get('path')).toBe('src/foo.ts');
+    });
+
+    it('refuses to render a patch longer than the per-file row cap', async () => {
+        const body = Array.from({ length: 20_001 }, (_, i) => `+l${i}`).join('\n');
+        stubPatch({
+            path: 'src/foo.ts',
+            scope: 'uncommitted',
+            patch: ['--- a/src/foo.ts', '+++ b/src/foo.ts', '@@ -0,0 +1,20001 @@', body].join('\n'),
+            binary: false,
+            truncated: false,
+            byte_size: 200_000,
+        });
+        renderPane();
+        expect(await screen.findByText(/Diff truncated at 20,000 lines/)).toBeInTheDocument();
+    });
+});

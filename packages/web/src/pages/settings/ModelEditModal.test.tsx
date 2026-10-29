@@ -6,6 +6,8 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { ModelEditModal } from './ModelEditModal.js';
+import { Toast } from '../../components/Toast.js';
+import { api } from '../../api/api.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -209,5 +211,55 @@ describe('ModelEditModal — edit mode (model provided)', () => {
             { timeout: 3000 }
         );
         resolvePatch();
+    });
+});
+
+describe('ModelEditModal — what a failed write says', () => {
+    it('says why adding the model failed', async () => {
+        server.use(
+            http.post(`${BASE}/cli-models`, () =>
+                HttpResponse.json({ error: 'model already registered' }, { status: 409 })
+            )
+        );
+        renderWithProviders(
+            <>
+                <ModelEditModal open onClose={vi.fn()} cli="claude" cliLabel="Claude" model={null} />
+                <Toast />
+            </>
+        );
+        await userEvent.type(screen.getAllByRole('textbox')[0]!, 'claude-opus-5');
+        await userEvent.click(screen.getByRole('button', { name: /Add model/i }));
+        expect(await screen.findByText('Could not add model')).toBeInTheDocument();
+        expect(screen.getByText('model already registered')).toBeInTheDocument();
+    });
+
+    it('shows non-Error rejections as text on add and on save', async () => {
+        const create = vi.spyOn(api.cliModels, 'create').mockRejectedValueOnce('offline');
+        const update = vi.spyOn(api.cliModels, 'update').mockRejectedValueOnce('locked');
+        try {
+            const { unmount } = renderWithProviders(
+                <>
+                    <ModelEditModal open onClose={vi.fn()} cli="claude" cliLabel="Claude" model={null} />
+                    <Toast />
+                </>
+            );
+            await userEvent.type(screen.getAllByRole('textbox')[0]!, 'claude-opus-5');
+            await userEvent.click(screen.getByRole('button', { name: /Add model/i }));
+            expect(await screen.findByText('offline')).toBeInTheDocument();
+            unmount();
+
+            renderWithProviders(
+                <>
+                    <ModelEditModal open onClose={vi.fn()} cli="claude" cliLabel="Claude" model={existingModel} />
+                    <Toast />
+                </>
+            );
+            await userEvent.click(screen.getByRole('button', { name: /Save/i }));
+            expect(await screen.findByText('Could not save note')).toBeInTheDocument();
+            expect(screen.getByText('locked')).toBeInTheDocument();
+        } finally {
+            create.mockRestore();
+            update.mockRestore();
+        }
     });
 });

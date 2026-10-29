@@ -456,3 +456,29 @@ describe('script steps', () => {
         expect(toGraph(flow.nodes, flow.edges).nodes.find((n) => n.id === 'build')).toMatchObject({ type: 'script', command: '' });
     });
 });
+
+describe('graph helpers — data-less edges and bare scripts', () => {
+    // A loop-back edge ReactFlow synthesised has no kind; it is a pass, so it
+    // claims its lane beside the TARGET's flank, where a loop enters.
+    it('routes a kind-less loop-back edge as a pass entering its target’s flank', () => {
+        const nodes: WfNode[] = [
+            { id: 'top', type: 'agent', position: { x: 0, y: 0 }, data: {} },
+            { id: 'low', type: 'agent', position: { x: 640, y: 600 }, data: {} },
+            { id: 'mid', type: 'agent', position: { x: 0, y: 300 }, data: {} },
+        ];
+        const routed = routeEdges(nodes, [
+            { id: 'back', source: 'low', target: 'top' },
+            { id: 'fail', source: 'mid', target: 'top', data: { kind: 'fail' } },
+        ]);
+        const back = routed.find((e) => e.id === 'back');
+        const fail = routed.find((e) => e.id === 'fail');
+        expect(back?.targetHandle).toBe('loop');
+        // Both sit beside column x=0 and overlap vertically, so they split lanes.
+        expect(back?.pathOptions?.offset).not.toBe(fail?.pathOptions?.offset);
+    });
+
+    it('keeps an empty command on a Script step that has none typed yet', () => {
+        const graph = toGraph([{ id: 's', type: 'script', position: { x: 0, y: 0 }, data: {} }], []);
+        expect(graph.nodes[0]).toEqual({ id: 's', type: 'script', position: { x: 0, y: 0 }, command: '' });
+    });
+});

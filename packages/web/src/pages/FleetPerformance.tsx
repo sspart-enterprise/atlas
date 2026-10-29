@@ -76,7 +76,7 @@ function DeliveryTiles({ d }: { d: FleetDelivery }) {
                 caption="from run start"
             />
             <KpiTile
-                label="Owner interventions per Task"
+                label="Task owner interventions per Task"
                 dotColor={ATLAS_PALETTE.warning}
                 value={iv.per_task === null ? '—' : iv.per_task.toFixed(1)}
                 caption={

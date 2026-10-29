@@ -178,6 +178,23 @@ describe('agentQualification', () => {
         expect(q.stale_reason).toContain('haiku');
     });
 
+    it('names an unrecorded model, a changed effort and a changed CLI', async () => {
+        const a = await fixture();
+        await sample({ test: a, verdict: 'passed' });
+        await testDb.updateTable('agent_runs').set({ model: null } as never).execute();
+        expect((await of()).stale_reason).toBe('the model changed from unrecorded to claude-sonnet-5 since the last run');
+
+        await testDb.updateTable('agent_runs').set({ model: 'claude-sonnet-5', effort: null } as never).execute();
+        expect((await of()).stale_reason).toBe('the effort changed from unrecorded to medium since the last run');
+
+        await testDb.updateTable('agent_runs').set({ effort: 'medium', cli: null } as never).execute();
+        expect((await of()).stale_reason).toBe('the CLI changed from unrecorded to claude since the last run');
+    });
+
+    it('answers nothing for an agent that is not installed', async () => {
+        expect(await agentQualification('agent-nobody')).toEqual([]);
+    });
+
     it('goes stale when the prompt version moved past the one it was proven on', async () => {
         const a = await fixture();
         await sample({ test: a, verdict: 'passed', prompt_version: 1 });

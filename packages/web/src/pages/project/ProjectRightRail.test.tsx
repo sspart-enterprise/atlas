@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import type { ProjectHealth } from '../../api/types.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { makeAgent } from '../../test-utils/factories.js';
+import { makeAgent, makeUser } from '../../test-utils/factories.js';
 import { ProjectRightRail } from './ProjectRightRail.js';
 
 describe('ProjectRightRail', () => {
@@ -118,5 +118,60 @@ describe('ProjectRightRail', () => {
             renderWithProviders(<ProjectRightRail projectId="p1" activeAgents={[]} activeRuleTitles={[]} />);
             expect(await screen.findByText(/Could not load/)).toBeInTheDocument();
         });
+    });
+
+    it('cuts a long rule list at 140 characters', () => {
+        const titles = Array.from({ length: 20 }, (_, i) => `Rule number ${i + 1}`);
+        renderWithProviders(
+            <ProjectRightRail projectId="p1" activeAgents={[]} activeRuleTitles={titles} />
+        );
+        const joined = titles.join(' · ');
+        expect(screen.getByText(`${joined.slice(0, 140)}…`)).toBeInTheDocument();
+    });
+
+    it('marks an agent with a live run as running and the rest idle', async () => {
+        server.use(
+            http.get('http://localhost:3000/api/run', () =>
+                HttpResponse.json([{ id: 'run-1', agent_id: 'a-busy', status: 'in_progress' }])
+            )
+        );
+        const busy = makeAgent({ id: 'a-busy', name: 'Busy' });
+        const free = makeAgent({ id: 'a-free', name: 'Free' });
+        renderWithProviders(
+            <ProjectRightRail projectId="p1" activeAgents={[busy, free]} activeRuleTitles={[]} />
+        );
+        expect(await screen.findByText('running')).toBeInTheDocument();
+        expect(screen.getAllByText('idle')).toHaveLength(1);
+    });
+
+    it('offers project members a way to view the rules, not edit them', async () => {
+        server.use(
+            http.get('http://localhost:3000/api/auth/me', () =>
+                HttpResponse.json(makeUser({ id: 'u1', org_role: 'member' }))
+            ),
+            http.get('http://localhost:3000/api/projects/p1/members', () =>
+                HttpResponse.json([
+                    {
+                        project_id: 'p1',
+                        user_id: 'u1',
+                        role: 'member',
+                        display_name: 'Me',
+                        email: 'me@x.io',
+                        accent_color: '#000',
+                        status: 'active',
+                    },
+                ])
+            )
+        );
+        renderWithProviders(
+            <ProjectRightRail
+                projectId="p1"
+                activeAgents={[]}
+                activeRuleTitles={[]}
+                onEditGuardrails={vi.fn()}
+            />
+        );
+        expect(await screen.findByText('View →')).toBeInTheDocument();
+        expect(screen.queryByText('Edit →')).not.toBeInTheDocument();
     });
 });

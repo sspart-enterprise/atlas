@@ -26,11 +26,12 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
+import { projectScope, runScope } from './sse-streams.js';
 import { buildPrompt } from './prompt-builder.js';
 import { stageCliWorktree } from './worktree-stage.js';
 import { projectReposService } from './project-repos.js';
 import { runRepos, repositoriesMarkdown } from './run-repos.js';
-import { sendExternalForNotification } from './external-notifications.js';
+import { sendExternalForEach } from './external-notifications.js';
 import { notificationsService } from './notifications.js';
 import { agentMemoryService } from './agent-memory.js';
 import { verifyRunCommits } from './commit-verifier.js';
@@ -47,8 +48,9 @@ import { commentsService } from './comments.js';
 import { normalizeModelForCli, resolveSpawn } from './cli-model-naming.js';
 import { ollamaEnv } from './ollama-env.js';
 import { gitInvokeEnv } from './git-env.js';
+import { mintRunToken, RUN_TOKEN_TTL_MS } from './run-token.js';
 import { ATLAS_MCP_URL } from '../plugins/mcp-host.js';
-import { apiPort } from '../config.js';
+import { apiPort, serverWorkspacePath } from '../config.js';
 import { buildGitAuth, buildMultiRepoGitAuth, cleanupGitConfig } from './git-credentials.js';
 import { agentIdToSlug } from './commands-assembler.js';
 import { assemblePreamble } from './preamble-assembler.js';
@@ -58,6 +60,7 @@ import {
     type ApiErrorKind,
     type ExternalNotificationEventKey,
     type IAgent,
+    type INotification,
     type IRunOutcome,
     type IssueType,
 } from '@atlas/shared';
@@ -358,7 +361,11 @@ export async function cancelRun(
     runId: string,
 ): Promise<{ cancelled: boolean; pidKilled: number | null }> {
     const child = runChildren.get(runId);
-    if (!child) return { cancelled: false, pidKilled: null };
+    if (!child) {
+        // A runner-executed step (spec §7.4): stop its job on the runner.
+        const { cancelAgentRunJob } = await import('./runner-rpc.js');
+        return { cancelled: cancelAgentRunJob(runId), pidKilled: null };
+    }
     const pid = child.pid ?? null;
     await killProcessTree(pid);
     // The `exit` handler clears the registry entry — leave it alone here
@@ -436,8 +443,10 @@ async function createAgentNotification(opts: {
     runId: string;
     kind: 'needs_you' | 'update';
     eventKey: ExternalNotificationEventKey;
-}): Promise<number> {
-    const row = await notificationsService.create({
+}): Promise<INotification[]> {
+    // A run someone started tells them; any other run tells whoever the item concerns.
+    const run = await db.selectFrom('agent_runs').select('triggered_by_user_id').where('id', '=', opts.runId).executeTakeFirst();
+    return notificationsService.create({
         event_key: opts.eventKey,
         event_type: opts.eventType,
         message: opts.message,
@@ -447,8 +456,8 @@ async function createAgentNotification(opts: {
         kind: opts.kind,
         // An item-attached run opens its item; a standalone one has only its run page.
         link_url: opts.issueId ? null : `/agents/${opts.agentId}/runs/${opts.runId}`,
+        ...(run?.triggered_by_user_id ? { user_id: run.triggered_by_user_id } : {}),
     });
-    return row.id;
 }
 
 // Agent-agnostic by design — agents persist their own deliverables via
@@ -515,7 +524,7 @@ export async function completeRun(
     await persistRunOutcome(runId, outcome);
 
     if (wasCancelled) {
-        broadcastSSE({ type: 'run_completed', agentId, runId, status: 'cancelled' });
+        broadcastSSE({ type: 'run_completed', agentId, runId, status: 'cancelled' }, runScope(runId));
         await notifyStep(runId);
         return;
     }
@@ -527,7 +536,7 @@ export async function completeRun(
         ...(issueType ? { issueType } : {}),
         ...(issueId ? { issueId } : {}),
         status: 'completed',
-    });
+    }, runScope(runId));
 
     const inWorkflow = await isWorkflowStep(runId);
     if (issueId && issueType) {
@@ -555,7 +564,7 @@ export async function completeRun(
             // A workflow step reports through its run's park / End; a direct
             // run on an item has only this to tell the Owner it finished.
             const doneMessage = `Agent "${agent?.name ?? agentId}" finished its run on ${issueType} ${issueId}.`;
-            const doneId = await createAgentNotification({
+            const done = await createAgentNotification({
                 eventType: 'agent_completed',
                 message: doneMessage,
                 issueType,
@@ -566,7 +575,7 @@ export async function completeRun(
                 eventKey: 'workflow.finished',
             });
             try {
-                await sendExternalForNotification(doneId, doneMessage, 'workflow.finished');
+                await sendExternalForEach(done, 'workflow.finished');
             } catch {
                 /* External notification optional. */
             }
@@ -575,7 +584,7 @@ export async function completeRun(
         // Workflow steps notify at park / End; a standalone run has no one
         // else to tell the Owner it finished.
         const noItemMessage = `Agent "${agent?.name ?? agentId}" finished a run.`;
-        const noItemNotificationId = await createAgentNotification({
+        const noItem = await createAgentNotification({
             eventType: 'agent_completed_no_item',
             message: noItemMessage,
             issueType: null,
@@ -586,11 +595,7 @@ export async function completeRun(
             eventKey: 'agent.run_finished_no_item',
         });
         try {
-            await sendExternalForNotification(
-                noItemNotificationId,
-                noItemMessage,
-                'agent.run_finished_no_item',
-            );
+            await sendExternalForEach(noItem, 'agent.run_finished_no_item');
         } catch {
             /* External notification optional. */
         }
@@ -627,7 +632,7 @@ export async function completeRun(
     }
 }
 
-async function errorRun(
+export async function errorRun(
     runId: string,
     agentId: string,
     issueType: IssueType | null,
@@ -667,7 +672,7 @@ async function errorRun(
         .execute();
 
     if (errWasCancelled) {
-        broadcastSSE({ type: 'run_completed', agentId, runId, status: 'cancelled' });
+        broadcastSSE({ type: 'run_completed', agentId, runId, status: 'cancelled' }, runScope(runId));
         await notifyStep(runId);
         return;
     }
@@ -682,7 +687,7 @@ async function errorRun(
         errorDetail: errorMsg,
         ...(classification?.kind ? { errorKind: classification.kind } : {}),
         ...(classification?.details !== undefined ? { errorDetails: classification.details } : {}),
-    });
+    }, runScope(runId));
 
     const inWorkflow = await isWorkflowStep(runId);
     if (issueId && issueType) {
@@ -708,7 +713,7 @@ async function errorRun(
     }
     if (!inWorkflow) {
         const message = `Agent "${errAgent?.name ?? agentId}" errored${issueId ? ` on ${issueType} ${issueId}` : ''}. Error: ${errorMsg}`;
-        const notificationId = await createAgentNotification({
+        const errored = await createAgentNotification({
             eventType: issueId ? 'agent_error' : 'agent_error_no_item',
             message,
             issueType,
@@ -719,11 +724,7 @@ async function errorRun(
             eventKey: issueId ? 'agent.failed' : 'agent.failed_no_item',
         });
         try {
-            await sendExternalForNotification(
-                notificationId,
-                message,
-                issueId ? 'agent.failed' : 'agent.failed_no_item',
-            );
+            await sendExternalForEach(errored, issueId ? 'agent.failed' : 'agent.failed_no_item');
         } catch {
             /* non-fatal */
         }
@@ -793,12 +794,7 @@ async function runCommitVerifier(
             return;
         }
     }
-    const settings = await db
-        .selectFrom('settings')
-        .select(['workspace_path'])
-        .where('id', '=', 1)
-        .executeTakeFirst();
-    const workspacePath = (settings?.workspace_path as string | null) || process.cwd();
+    const workspacePath = serverWorkspacePath();
     // ADR 0018 — with no worktree recorded, fall back to the Task's first
     // repo's folder; a project has none of its own.
     const itemRow = await db
@@ -841,11 +837,12 @@ function simulateRun(
     ];
 
     let i = 0;
+    const scope = runScope(runId);
     const tick = (): void => {
         if (i < lines.length) {
             const line = lines[i];
             if (line) {
-                broadcastSSE({ type: 'agent_output', agentId, runId, output: line });
+                broadcastSSE({ type: 'agent_output', agentId, runId, output: line }, scope);
             }
             i++;
             setTimeout(tick, 600);
@@ -874,6 +871,8 @@ function simulateRun(
 interface SpawnCliOptions {
     agent: IAgent;
     runId: string;
+    /** Signed run token (spec §3.3): the CLI's MCP calls and `.atlas/scripts` authenticate with it. */
+    runToken: string;
     issueType: IssueType | null;
     issueId: string | null;
     prompt: string;
@@ -917,20 +916,21 @@ interface SpawnCliOptions {
  * plugins (the Owner's SessionStart hooks ran inside agent runs), the user
  * CLAUDE.md, and whatever MCP servers ~/.claude.json declares. `project,local`
  * keeps the worktree's `.claude/commands/atlas-*` slash commands loading; the
- * strict MCP config declares only the Atlas HTTP server, which needs no auth
- * header. `--mcp-config` is variadic, so the prompt must stay on stdin.
+ * strict MCP config declares only the Atlas HTTP server, authenticated with
+ * the run's token. `--mcp-config` is variadic, so the prompt must stay on stdin.
  */
-export function claudeIsolationArgs(itemAttached: boolean): string[] {
+export function claudeIsolationArgs(itemAttached: boolean, runToken: string): string[] {
+    // The Atlas entry carries this run's token (spec §3.3): the MCP host is one
+    // listener for every run, so identity has to travel with each request.
+    const atlas = JSON.stringify({
+        mcpServers: { atlas: { type: 'http', url: ATLAS_MCP_URL, headers: { Authorization: `Bearer ${runToken}` } } },
+    });
     // Runs without an item (ai-news, market-research, regulations,
     // jira-to-epic scouts) depend on Owner-scoped MCP servers — the Playwright
     // plugin and claude.ai connectors — that a strict Atlas-only config would
-    // strip.
-    if (!itemAttached) return [];
-    return [
-        '--setting-sources', 'project,local',
-        '--strict-mcp-config',
-        '--mcp-config', JSON.stringify({ mcpServers: { atlas: { type: 'http', url: ATLAS_MCP_URL } } }),
-    ];
+    // strip; the same-named entry here overrides only the user's `atlas` one.
+    if (!itemAttached) return ['--mcp-config', atlas];
+    return ['--setting-sources', 'project,local', '--strict-mcp-config', '--mcp-config', atlas];
 }
 
 /**
@@ -1038,6 +1038,7 @@ function spawnCli(opts: SpawnCliOptions): void {
         ghToken,
         artefactTmpRoot,
         copilotUserAgentPath,
+        runToken,
     } = opts;
     // One helper for both the exit and the error handler below, so they can
     // never drift on which dirs get removed.
@@ -1187,7 +1188,7 @@ function spawnCli(opts: SpawnCliOptions): void {
               // consume stdin).
               '--print',
               '--verbose',
-              ...claudeIsolationArgs(issueId !== null),
+              ...claudeIsolationArgs(issueId !== null, runToken),
               '--model', model,
               ...effortArgs,
               '--output-format', 'stream-json',
@@ -1263,7 +1264,7 @@ function spawnCli(opts: SpawnCliOptions): void {
     // inherit the exact same GCM-silencing env shape. Drift between
     // the spawn env and the orchestrator's would re-open the same
     // class of leak we just closed.
-    const childEnv = agentRunEnv(agent.cli, model, gitConfigPath ?? null, ghToken ?? null);
+    const childEnv = { ...agentRunEnv(agent.cli, model, gitConfigPath ?? null, ghToken ?? null), ATLAS_RUN_TOKEN: runToken };
 
     let child: ReturnType<typeof nodeSpawn>;
     try {
@@ -1318,12 +1319,13 @@ function spawnCli(opts: SpawnCliOptions): void {
     let output = '';
     let stdoutBuf = '';
     runOutputRegistry.set(runId, '');
+    const scope = runScope(runId);
 
     function emit(line: string): void {
         if (!line) return;
         output += line + '\n';
         runOutputRegistry.set(runId, output);
-        broadcastSSE({ type: 'agent_output', agentId: agent.id, runId, output: line });
+        broadcastSSE({ type: 'agent_output', agentId: agent.id, runId, output: line }, scope);
     }
 
     // Periodic flush — bounds data loss on API crash to ≤10s. Best-effort;
@@ -1593,6 +1595,10 @@ export interface SpawnAgentRunOptions {
          */
         retryOf?: string;
     } | null;
+    /** Who started an ad-hoc run; workflow steps inherit the run's `started_by_user_id`. */
+    triggeredByUserId?: string | null;
+    /** Spec §7.4: this runner executes the run (`agent.run`), not this process — a workflow step's pinned runner, or the caller's for Run-now / an agent test (P4). */
+    runnerId?: string | null;
 }
 
 export async function spawnAgentRun(
@@ -1608,7 +1614,46 @@ export async function spawnAgentRun(
         workingDir = null,
     } = opts;
     const agent = await getAgent(agentId);
+    const triggeredByUserId =
+        opts.triggeredByUserId ??
+        (workflowRun
+            ? ((
+                  await db
+                      .selectFrom('workflow_runs')
+                      .select('started_by_user_id')
+                      .where('id', '=', workflowRun.id)
+                      .executeTakeFirst()
+              )?.started_by_user_id ?? null)
+            : null);
     if (!agent) throw new Error(`Agent ${agentId} not found`);
+
+    if (opts.runnerId) {
+        let runnerProjectId: string | null = projectId;
+        if (!runnerProjectId && issueId) {
+            runnerProjectId = (await db.selectFrom('items').select('project_id').where('id', '=', issueId).executeTakeFirst())?.project_id ?? null;
+        }
+        const { spawnAgentRunOnRunner } = await import('./agent-runner-remote.js');
+        return spawnAgentRunOnRunner({
+            agent,
+            runnerId: opts.runnerId,
+            issueType,
+            issueId,
+            projectId,
+            effectiveProjectId: runnerProjectId,
+            triggeredByUserId,
+            workflowRun: workflowRun
+                ? {
+                      id: workflowRun.id,
+                      nodeId: workflowRun.nodeId,
+                      branch: workflowRun.branch,
+                      skipSetup: workflowRun.skipSetup,
+                      ...(workflowRun.retryOf ? { retryOf: workflowRun.retryOf } : {}),
+                  }
+                : null,
+            existingRunId,
+            cwd: workingDir,
+        });
+    }
 
     const runId = existingRunId ?? randomUUID();
 
@@ -1731,7 +1776,7 @@ export async function spawnAgentRun(
             broadcastSSE({
                 type: 'agent_output',
                 output: `[agent-runner] warning: could not prepare per-repo git auth: ${(err as Error).message}`,
-            });
+            }, projectScope(effectiveProjectId));
         }
     } else if (effectiveProjectId && projectCredentialId) {
         try {
@@ -1749,7 +1794,7 @@ export async function spawnAgentRun(
             broadcastSSE({
                 type: 'agent_output',
                 output: `[agent-runner] warning: could not prepare git auth: ${(err as Error).message}`,
-            });
+            }, projectScope(effectiveProjectId));
         }
     }
 
@@ -1815,6 +1860,7 @@ export async function spawnAgentRun(
                     prompt_snapshot: fullPrompt,
                     started_at: now,
                     parent_run_id: workflowRun?.retryOf ?? null,
+                    triggered_by_user_id: triggeredByUserId,
                     ...runConfig,
                 })
                 .execute();
@@ -1835,7 +1881,7 @@ export async function spawnAgentRun(
         runId,
         ...(issueType ? { issueType } : {}),
         ...(issueId ? { issueId } : {}),
-    });
+    }, projectScope(effectiveProjectId));
     broadcastSSE({
         type: 'agent_status',
         agentId,
@@ -1843,7 +1889,7 @@ export async function spawnAgentRun(
         ...(issueType ? { issueType } : {}),
         ...(issueId ? { issueId } : {}),
         status: 'queued',
-    });
+    }, projectScope(effectiveProjectId));
 
     setTimeout(() => {
         void (async () => {
@@ -1866,7 +1912,7 @@ export async function spawnAgentRun(
                 ...(issueType ? { issueType } : {}),
                 ...(issueId ? { issueId } : {}),
                 status: 'in_progress',
-            });
+            }, projectScope(effectiveProjectId));
 
             const aiEnabled = process.env['ATLAS_AI_ENABLED'] === 'true';
             if (aiEnabled) {
@@ -1913,7 +1959,7 @@ export async function spawnAgentRun(
                                 ...(setupResult.exitCode !== undefined
                                     ? { exitCode: setupResult.exitCode }
                                     : {}),
-                            });
+                            }, projectScope(effectiveProjectId));
                         }
                         await notifyStep(runId);
                         return;
@@ -1922,6 +1968,10 @@ export async function spawnAgentRun(
                 spawnCli({
                     agent,
                     runId,
+                    runToken: mintRunToken(
+                        { run_id: runId, agent_id: agentId, user_id: triggeredByUserId, project_id: effectiveProjectId },
+                        RUN_TOKEN_TTL_MS,
+                    ),
                     issueType,
                     issueId,
                     prompt: fullPrompt,

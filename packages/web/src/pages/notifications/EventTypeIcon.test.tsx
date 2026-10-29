@@ -27,11 +27,6 @@ describe('EventTypeIcon', () => {
         ['jira_sync', 'sync_alt'],
         ['mcp_external', 'send'],
         ['terminal.waiting_for_input', 'terminal'],
-        ['autofetch_success', 'sync'],
-        ['autofetch_skipped', 'sync_disabled'],
-        ['autofetch_failed', 'cloud_off'],
-        ['autofetch_conflict', 'merge_type'],
-        ['autofetch_disabled', 'block'],
     ] as const)('getEventMeta(%s) returns icon %s', (eventType, expectedIcon) => {
         const meta = getEventMeta(eventType);
         expect(meta.icon).toBe(expectedIcon);

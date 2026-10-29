@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import type { IProjectMember } from '@atlas/shared';
+import { server } from '../../test-setup.js';
+import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
+import { makeUser } from '../../test-utils/factories.js';
+import { MembersTab } from './MembersTab.js';
+
+const BASE = 'http://localhost:3000/api';
+
+const bob = makeUser({ id: 'u-bob', org_role: 'member', display_name: 'Bob', email: 'bob@x.io' });
+const cat = makeUser({ id: 'u-cat', org_role: 'member', display_name: 'Cat', email: 'cat@x.io' });
+
+function member(u: typeof bob, role: IProjectMember['role']): IProjectMember {
+    return {
+        project_id: 'p1',
+        user_id: u.id,
+        role,
+        display_name: u.display_name,
+        email: u.email,
+        accent_color: u.accent_color,
+        status: 'active',
+    };
+}
+
+function mount(me: ReturnType<typeof makeUser>, members: IProjectMember[], users = [bob, cat]) {
+    server.use(
+        http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+        http.get(`${BASE}/users`, () => HttpResponse.json(users)),
+        http.get(`${BASE}/projects/p1/members`, () => HttpResponse.json(members)),
+    );
+    return renderWithProviders(<MembersTab projectId="p1" />);
+}
+
+describe('MembersTab', () => {
+    it('lets an org admin add a member with a role', async () => {
+        let sent: unknown = null;
+        server.use(
+            http.post(`${BASE}/projects/p1/members`, async ({ request }) => {
+                sent = await request.json();
+                return HttpResponse.json(member(cat, 'viewer'), { status: 201 });
+            }),
+        );
+        mount(makeUser({ id: 'u-admin', org_role: 'admin' }), [member(bob, 'member')]);
+        expect(await screen.findByTestId('member-row-bob@x.io')).toBeInTheDocument();
+        await userEvent.click(screen.getByLabelText('Person'));
+        await userEvent.click(await screen.findByRole('option', { name: /Cat/ }));
+        await userEvent.click(screen.getByLabelText('Role'));
+        await userEvent.click(await screen.findByRole('option', { name: 'Viewer' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Add member' }));
+        await waitFor(() => expect(sent).toEqual({ user_id: 'u-cat', role: 'viewer' }));
+    });
+
+    it('lets a project admin change a role and remove a member, and shows a refusal', async () => {
+        let patched: unknown = null;
+        let removed = '';
+        server.use(
+            http.patch(`${BASE}/projects/p1/members/u-bob`, async ({ request }) => {
+                patched = await request.json();
+                return HttpResponse.json(member(bob, 'admin'));
+            }),
+            http.delete(`${BASE}/projects/p1/members/:userId`, ({ params }) => {
+                removed = String(params['userId']);
+                return HttpResponse.json({ error: 'A project needs at least one admin', kind: 'conflict' }, { status: 409 });
+            }),
+        );
+        const deactivated = { ...member(cat, 'admin'), status: 'deactivated' as const };
+        mount(makeUser({ id: 'u-admin', org_role: 'admin' }), [member(bob, 'member'), deactivated]);
+        const bobRow = await screen.findByTestId('member-row-bob@x.io');
+        expect(within(screen.getByTestId('member-row-cat@x.io')).getByText('Cat (deactivated)')).toBeInTheDocument();
+        await userEvent.click(within(bobRow).getByRole('combobox'));
+        await userEvent.click(await screen.findByRole('option', { name: 'Admin' }));
+        await waitFor(() => expect(patched).toEqual({ role: 'admin' }));
+        await userEvent.click(within(screen.getByTestId('member-row-cat@x.io')).getByRole('button', { name: 'Remove' }));
+        await waitFor(() => expect(removed).toBe('u-cat'));
+        expect(await screen.findByText('A project needs at least one admin')).toBeInTheDocument();
+    });
+
+    it('says so when there are no members and everyone is already one', async () => {
+        const admin = makeUser({ id: 'u-admin', org_role: 'admin' });
+        // Org admins are never listed as candidates, so nobody is left to add.
+        mount(admin, [], [admin]);
+        expect(await screen.findByText('No members yet.')).toBeInTheDocument();
+        await userEvent.click(screen.getByLabelText('Person'));
+        expect(await screen.findByRole('option', { name: 'Everyone is already a member' })).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('is read-only for a viewer: no add, no role picker, no remove', async () => {
+        mount(bob, [member(bob, 'viewer'), member(cat, 'admin')]);
+        const row = await screen.findByTestId('member-row-cat@x.io');
+        expect(within(row).getByText('Admin')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Add member' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+        expect(screen.queryByLabelText('Role for Cat')).toBeNull();
+    });
+});

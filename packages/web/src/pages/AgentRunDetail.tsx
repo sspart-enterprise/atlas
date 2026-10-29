@@ -19,6 +19,7 @@ import { isSimulatedRun } from '../utils/isSimulatedRun.js';
 import { SimulatedBadge } from '../components/SimulatedBadge.js';
 import { useToast } from '../hooks/useToast.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
+import { useProjectRole } from '../hooks/useTeam.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { RunEventViewer } from '../components/RunEventViewer.js';
@@ -280,6 +281,10 @@ export function AgentRunDetail() {
     });
 
     const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
+    // Spec §9: a viewer on the run's project gets no Stop. A member's own-Task
+    // limit (§5.1) is the API's alone: the run row carries no Task owner.
+    const { canWrite } = useProjectRole(run?.project_id ?? undefined);
+    const mayStop = !run?.project_id || canWrite;
 
     function handleStop() {
         setStopConfirmOpen(true);
@@ -415,7 +420,7 @@ export function AgentRunDetail() {
 
                 {!isMobile && (
                     <Box sx={{ display: 'flex', gap: 1 }}>
-                        {(run.status === 'queued' || run.status === 'in_progress') && (
+                        {mayStop && (run.status === 'queued' || run.status === 'in_progress') && (
                             <Button
                                 variant="outlined"
                                 onClick={handleStop}
@@ -807,7 +812,7 @@ export function AgentRunDetail() {
                         borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
                     }}
                 >
-                    {(run.status === 'queued' || run.status === 'in_progress') && (
+                    {mayStop && (run.status === 'queued' || run.status === 'in_progress') && (
                         <Button
                             variant="outlined"
                             fullWidth

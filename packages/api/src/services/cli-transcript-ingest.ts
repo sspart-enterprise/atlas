@@ -135,6 +135,12 @@ export interface IngestOverrides {
      * Callers in that ordering pass the pre-UPDATE worktree path here.
      */
     worktreePath?: string | null;
+    /**
+     * The transcript itself, read by the runner that hosted the session (spec
+     * §7.4 `terminal` kill): nothing is read from this machine's home folder.
+     * Subagent breakdowns that need Claude's sibling files are skipped.
+     */
+    content?: string;
 }
 
 /**
@@ -166,20 +172,21 @@ export async function ingestTranscript(
 
     if (!row) return null;
 
-    const rawCli: AgentCli = (row.cli as AgentCli | undefined) ?? 'claude';
-    const cli: CliKind = CLI_DIALECT[rawCli] ?? 'claude';
+    // NOT NULL (default 'claude'), and CLI_DIALECT covers every AgentCli.
+    const rawCli = row.cli as AgentCli;
+    const cli: CliKind = CLI_DIALECT[rawCli];
     const resolvedWorktreePath =
         overrides?.worktreePath !== undefined
             ? overrides.worktreePath
             : (row.worktree_path ?? null);
-    const resolved = resolveTranscriptPath({
+    const resolved: ResolvedPath = overrides?.content !== undefined ? { path: null } : resolveTranscriptPath({
         cli,
         id: String(row.id),
         claude_session_id: row.claude_session_id ?? null,
         worktree_path: resolvedWorktreePath,
     });
 
-    if (!resolved.path) {
+    if (!resolved.path && overrides?.content === undefined) {
         // No file path can be derived — just return whatever's already in the
         // DB without overwriting. Common for paused/active sessions that haven't
         // been written yet, or rows that never carried a session id.
@@ -190,36 +197,38 @@ export async function ingestTranscript(
         };
     }
 
-    let content: string | null = null;
-    try {
-        const stat = await fs.stat(resolved.path);
-        if (stat.size > MAX_TRANSCRIPT_BYTES) {
-            // Oversized — don't load. Preserve any prior DB content as-is.
+    let content: string | null = overrides?.content ?? null;
+    if (resolved.path) {
+        try {
+            const stat = await fs.stat(resolved.path);
+            if (stat.size > MAX_TRANSCRIPT_BYTES) {
+                // Oversized — don't load. Preserve any prior DB content as-is.
+                return {
+                    jsonl_content: row.transcript_jsonl ?? null,
+                    ingested_at: (row.transcript_ingested_at as string | null) ?? null,
+                    source: cli,
+                };
+            }
+            content = await fs.readFile(resolved.path, 'utf8');
+        } catch (err) {
+            const code = (err as NodeJS.ErrnoException).code;
+            if (code !== 'ENOENT') {
+                // EACCES / EISDIR / read errors get a single log line, no throw —
+                // the UI shows "transcript unavailable" rather than crashing.
+                // (Logging via console here because the service has no fastify
+                // logger; callers can wrap if they want to attach context.)
+                // eslint-disable-next-line no-console
+                console.warn(
+                    `[cli-transcript-ingest] read failed for session ${sessionId}: ${(err as Error).message}`,
+                );
+            }
+            // File missing OR unreadable → return whatever's currently in the DB.
             return {
                 jsonl_content: row.transcript_jsonl ?? null,
                 ingested_at: (row.transcript_ingested_at as string | null) ?? null,
                 source: cli,
             };
         }
-        content = await fs.readFile(resolved.path, 'utf8');
-    } catch (err) {
-        const code = (err as NodeJS.ErrnoException).code;
-        if (code !== 'ENOENT') {
-            // EACCES / EISDIR / read errors get a single log line, no throw —
-            // the UI shows "transcript unavailable" rather than crashing.
-            // (Logging via console here because the service has no fastify
-            // logger; callers can wrap if they want to attach context.)
-            // eslint-disable-next-line no-console
-            console.warn(
-                `[cli-transcript-ingest] read failed for session ${sessionId}: ${(err as Error).message}`,
-            );
-        }
-        // File missing OR unreadable → return whatever's currently in the DB.
-        return {
-            jsonl_content: row.transcript_jsonl ?? null,
-            ingested_at: (row.transcript_ingested_at as string | null) ?? null,
-            source: cli,
-        };
     }
 
     const nowIso = new Date().toISOString();

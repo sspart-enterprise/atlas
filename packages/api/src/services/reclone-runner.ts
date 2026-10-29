@@ -100,11 +100,11 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
     const authB64 = Buffer.from(`${cred.username}:${token}`, 'utf8').toString('base64');
     const authHeader = `AUTHORIZATION: basic ${authB64}`;
     const recloneId = input.recloneId ?? randomUUID();
-    broadcastSSE({ type: 'reclone_status', recloneId, status: 'pending' });
+    broadcastSSE({ type: 'reclone_status', recloneId, status: 'pending' }, { projectId: repo.project_id });
 
     const redact = (line: string): string => line.split(authB64).join('***').split(token).join('***');
     const emit = (line: string): void => {
-        broadcastSSE({ type: 'reclone_output', recloneId, output: redact(line) });
+        broadcastSSE({ type: 'reclone_output', recloneId, output: redact(line) }, { projectId: repo.project_id });
     };
 
     let stashPath: string | null = null;
@@ -112,7 +112,7 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
     // The modal shows the error live; the notification is for an Owner who
     // closed it, and records that local changes may now sit in a stash.
     const fail = async (detail: string): Promise<void> => {
-        broadcastSSE({ type: 'reclone_error', recloneId, status: 'error', errorDetail: detail });
+        broadcastSSE({ type: 'reclone_error', recloneId, status: 'error', errorDetail: detail }, { projectId: repo.project_id });
         await notificationsService
             .create({
                 event_type: 'reclone_failed',
@@ -124,7 +124,7 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
             .catch(() => undefined);
     };
 
-    // Same clone as worktree provisioning and auto-fetch: serialize on the repo.
+    // Same clone as worktree provisioning: serialize on the repo.
     void withProjectGitLock(repo.id, async () => {
         try {
             // 1. Detect dirty working tree
@@ -274,7 +274,7 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
                 status: 'ready',
                 stashPath,
                 commitsPulled,
-            });
+            }, { projectId: repo.project_id });
         } catch (err) {
             await fail(redact(err instanceof Error ? err.message : String(err)));
         }

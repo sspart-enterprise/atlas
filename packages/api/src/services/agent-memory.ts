@@ -2,11 +2,14 @@ import { createHash } from 'crypto';
 import { spawn as nodeSpawn } from 'child_process';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
+import { serverWorkspacePath } from '../config.js';
 import { broadcastSSE } from '../routes/events.js';
 import { commentsService } from './comments.js';
 import { resolveSpawn } from './cli-model-naming.js';
 import { ollamaEnv } from './ollama-env.js';
-import { isClaudeDialect } from '@atlas/shared';
+import { isClaudeDialect, type IPromptOneshotResult } from '@atlas/shared';
+import { callRunner } from './runner-rpc.js';
+import { executionMode } from './runner-exec.js';
 import type {
     IAgent,
     IAgentMemory,
@@ -199,6 +202,38 @@ function buildMemoryPrompt(agent: IAgent, recent: IAgentRun[]): string {
     ].join('\n');
 }
 
+/**
+ * Memory regeneration always asks `claude`, whatever the agent's own CLI — a
+ * Copilot agent's memory is still written by Claude, hence `sonnet`. An
+ * Ollama agent's CLI IS that binary, so it keeps its own model.
+ */
+function memoryModel(agent: IAgent): string {
+    return isClaudeDialect(agent.cli) ? agent.model || (agent.cli === 'ollama' ? 'qwen3.5' : 'sonnet') : 'sonnet';
+}
+
+/**
+ * Spec §7.4 `prompt.oneshot`: in runner mode the regeneration runs on a
+ * runner with its user's own Claude login — the one named, or the one that
+ * ran the triggering run. Null = no runner to ask: the regeneration is skipped.
+ * A simulated runner (AI off there) gets the simulated body, as AI-off does here.
+ */
+async function runnerBody(agent: IAgent, recent: IAgentRun[], opts: RegenerateOpts): Promise<string | null> {
+    const runnerId =
+        opts.runnerId ??
+        (opts.runId ? (await db.selectFrom('agent_runs').select('runner_id').where('id', '=', opts.runId).executeTakeFirst())?.runner_id : null);
+    if (!runnerId) return null;
+    const answer = await callRunner<IPromptOneshotResult>(runnerId, 'prompt.oneshot', {
+        prompt: buildMemoryPrompt(agent, recent),
+        cli: agent.cli === 'ollama' ? 'ollama' : 'claude',
+        model: memoryModel(agent),
+        format: 'text',
+    });
+    if (answer.simulated) return simulatedBody(agent, recent);
+    const body = answer.text.trim();
+    if (!body) throw new Error('claude returned empty output');
+    return body;
+}
+
 /* v8 ignore start */
 function spawnClaudeForMemory(agent: IAgent, prompt: string, cwd: string): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -214,9 +249,7 @@ function spawnClaudeForMemory(agent: IAgent, prompt: string, cwd: string): Promi
         // Note the fallback differs per CLI: 'sonnet' is meaningless to an
         // Ollama server, so a null-model Ollama agent falls back to its own
         // default instead of a Claude model name.
-        const model = isClaudeDialect(agent.cli)
-            ? agent.model || (agent.cli === 'ollama' ? 'qwen3.5' : 'sonnet')
-            : 'sonnet';
+        const model = memoryModel(agent);
         const args = [
             '--print',
             '--model', model,
@@ -269,12 +302,7 @@ function spawnClaudeForMemory(agent: IAgent, prompt: string, cwd: string): Promi
 
 /* v8 ignore start */
 async function realCliBody(agent: IAgent, recent: IAgentRun[]): Promise<string> {
-    const settingsRow = await db
-        .selectFrom('settings')
-        .select(['workspace_path'])
-        .where('id', '=', 1)
-        .executeTakeFirst();
-    const cwd = (settingsRow?.workspace_path as string | null) || process.cwd();
+    const cwd = serverWorkspacePath();
 
     const prompt = buildMemoryPrompt(agent, recent);
     return spawnClaudeForMemory(agent, prompt, cwd);
@@ -320,7 +348,7 @@ async function recordRegenAudit(opts: {
         ...(opts.runId ? { runId: opts.runId } : {}),
         memoryRegenerationTrigger: opts.trigger,
         memoryVersion: opts.newVersion,
-    });
+    }, 'org');
 }
 
 // Append a lesson under `## Course corrections`. If the section is
@@ -386,6 +414,8 @@ async function findOwnerLessonOnItem(itemId: string): Promise<IComment | undefin
 export interface RegenerateOpts {
     runId?: string;
     trigger?: MemoryRegenerationTrigger;
+    /** Spec §11 item 5 (runner mode): the runner that asks the model. Default: the triggering run's runner. */
+    runnerId?: string;
 }
 
 export const agentMemoryService = {
@@ -451,8 +481,15 @@ export const agentMemoryService = {
             const lastRunId = recent[0]?.id ?? null;
 
             const before = await ensureRow(agentId);
-            const aiEnabled = process.env['ATLAS_AI_ENABLED'] === 'true';
-            const body = aiEnabled ? await realCliBody(agent, recent) : simulatedBody(agent, recent);
+            let body: string;
+            if (executionMode() === 'runner') {
+                const remote = await runnerBody(agent, recent, opts);
+                // No runner to ask (an automatic pass after an in-process run): keep the memory and the counter.
+                if (remote === null) return before;
+                body = remote;
+            } else {
+                body = process.env['ATLAS_AI_ENABLED'] === 'true' ? await realCliBody(agent, recent) : simulatedBody(agent, recent);
+            }
 
             await db
                 .updateTable('agent_memory')

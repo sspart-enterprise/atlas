@@ -34,9 +34,10 @@ import {
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
+import { itemScope, projectScope } from './sse-streams.js';
 import { eventsLog } from './events-log.js';
 import { notificationsService, plainNotice } from './notifications.js';
-import { sendExternalForNotification } from './external-notifications.js';
+import { sendExternalForEach } from './external-notifications.js';
 import { appLog } from './app-log.js';
 import { externalLinks, parseGithubPrUrl, fetchGithubPrTitle } from './external-links.js';
 import { commentsService } from './comments.js';
@@ -45,7 +46,7 @@ import { decideRunRouting } from './agent-runner-outcome-routing.js';
 import { runNamedCommand } from './verification-gate.js';
 import { recordGateResult } from './run-gate-results.js';
 import { checkLogPath, writeScriptStepLog } from './script-step-log.js';
-import { settingsService } from './settings.js';
+import { serverWorkspacePath } from '../config.js';
 import { recordRunEvent } from './workflow-run-events.js';
 import {
     WORKTREE_BRANCH_RE,
@@ -60,6 +61,10 @@ import { runRepos } from './run-repos.js';
 import { stageArgs } from './atlas-artifacts.js';
 import { spawnAgentRun, cancelRun } from './agent-runner.js';
 import { isRetryableStepError } from './step-error-retry.js';
+import { assertLicenseWritable, isLicenseWritable } from './license.js';
+import { executionMode, isRunnerGone, pickRunner, runnerCommand, runnerGitOp, runnerPrepare } from './runner-exec.js';
+import { isRunnerOnline } from './runner-rpc.js';
+import { RUNNER_LOST_MARKER } from './agent-runner-remote.js';
 
 const exec = promisify(execFile);
 
@@ -87,6 +92,7 @@ export class WorkflowStartError extends Error {
 
 interface RunRow {
     id: string;
+    started_by_user_id: string | null;
     workflow_id: string;
     item_id: string | null;
     project_id: string | null;
@@ -102,6 +108,8 @@ interface RunRow {
     worktree_path: string | null;
     setup_done: boolean;
     started_at: string;
+    /** Spec §7.5: the runner this run is pinned to; null = in-process. */
+    runner_id: string | null;
 }
 
 async function loadRun(runId: string): Promise<RunRow | undefined> {
@@ -113,10 +121,15 @@ async function loadWorkflow(workflowId: string) {
     return db.selectFrom('workflows').selectAll().where('id', '=', workflowId).executeTakeFirst();
 }
 
+/** A live run's workflow cannot be deleted (`workflowsService.remove`); 3 is the column default. */
+async function loopBudget(run: Pick<RunRow, 'workflow_id'>): Promise<number> {
+    return (await loadWorkflow(run.workflow_id))?.max_loops ?? 3;
+}
+
 async function loadItem(itemId: string) {
     return db
         .selectFrom('items')
-        .select(['id', 'type', 'title', 'status', 'project_id', 'worktree_branch'])
+        .select(['id', 'type', 'title', 'status', 'project_id', 'worktree_branch', 'owner_user_id'])
         .where('id', '=', itemId)
         .executeTakeFirst();
 }
@@ -125,12 +138,33 @@ function nodeById(graph: IWorkflowGraph, nodeId: string | null): IWorkflowNode |
     return graph.nodes.find((n) => n.id === nodeId);
 }
 
-function nextNodeId(graph: IWorkflowGraph, nodeId: string, kind: 'pass' | 'fail'): string | null {
+function nextNodeId(graph: IWorkflowGraph, nodeId: string | undefined, kind: 'pass' | 'fail'): string | null {
     return graph.edges.find((e) => e.source === nodeId && e.kind === kind)?.target ?? null;
 }
 
+// Every run's snapshot passed `validateWorkflowGraph` before it was frozen:
+// one Start, every step but End has exactly one pass connection, every
+// connection points at a node, every agent step names an agent and every
+// Sub-tasks step a sub-workflow. The helpers below lean on that instead of
+// carrying guards that can never fire.
+
+/** The node a connection or a run's own pointer names. */
+function snapshotNode(graph: IWorkflowGraph, nodeId: string): IWorkflowNode {
+    return nodeById(graph, nodeId) as IWorkflowNode;
+}
+
+/** Where a step's pass connection leads. */
+function passTarget(graph: IWorkflowGraph, nodeId: string): string {
+    return nextNodeId(graph, nodeId, 'pass') as string;
+}
+
+/** The step after Start. */
+function firstStep(graph: IWorkflowGraph): string {
+    return nextNodeId(graph, graph.nodes.find((n) => n.type === 'start')?.id, 'pass') as string;
+}
+
 function broadcastRun(
-    run: Pick<RunRow, 'id' | 'workflow_id' | 'item_id' | 'parent_workflow_run_id'>,
+    run: Pick<RunRow, 'id' | 'workflow_id' | 'item_id' | 'parent_workflow_run_id' | 'project_id'>,
     status: WorkflowRunStatus,
     nodeId: string | null,
 ): void {
@@ -142,20 +176,18 @@ function broadcastRun(
         nodeId,
         ...(run.item_id ? { issueId: run.item_id } : {}),
         ...(run.parent_workflow_run_id ? { parentWorkflowRunId: run.parent_workflow_run_id } : {}),
-    });
+    }, projectScope(run.project_id));
 }
 
 async function setItemStatus(
     itemId: string,
     to: string,
     detail: string,
-    opts: { clearAssignee?: boolean; assigneeAgentId?: string | null } = {},
+    opts: { clearAssignee?: boolean } = {},
 ): Promise<void> {
     const item = await loadItem(itemId);
     if (!item) return;
-    const assignee =
-        opts.clearAssignee === true ? { assignee_agent_id: null } :
-        opts.assigneeAgentId !== undefined ? { assignee_agent_id: opts.assigneeAgentId } : {};
+    const assignee = opts.clearAssignee === true ? { assignee_agent_id: null } : {};
     await db.updateTable('items').set({ status: to, ...assignee }).where('id', '=', itemId).execute();
     if (item.status !== to) {
         await eventsLog.record({
@@ -169,7 +201,7 @@ async function setItemStatus(
             detail,
         });
     }
-    broadcastSSE({ type: 'counts_changed', issueType: item.type as IssueType, issueId: itemId });
+    broadcastSSE({ type: 'counts_changed', issueType: item.type as IssueType, issueId: itemId }, itemScope(itemId));
 }
 
 type OwnerEventKey =
@@ -182,7 +214,7 @@ async function notifyOwner(
     run: RunRow,
     message: string,
     kind: 'needs_you' | 'update',
-    eventKey: OwnerEventKey | null,
+    eventKey: OwnerEventKey,
 ): Promise<void> {
     try {
         const item = run.item_id ? await loadItem(run.item_id) : undefined;
@@ -197,7 +229,7 @@ async function notifyOwner(
             // The run page says why it stopped and links the item to reply on.
             link_url: `/workflows/${run.workflow_id}/runs/${run.id}`,
         });
-        if (eventKey) await sendExternalForNotification(notification.id, notification.message, eventKey);
+        await sendExternalForEach(notification, eventKey);
     } catch (err) {
         // Best-effort (a notification must never wedge a run), but not silent.
         appLog().warn({ err, runId: run.id }, '[workflow] owner notification failed');
@@ -212,17 +244,14 @@ interface ParentStep {
     nodeId: string;
 }
 
-/** The Sub-tasks step reached first from Start along pass connections. */
+/**
+ * The Sub-tasks step reached first from Start along pass connections. Each
+ * step has exactly one pass connection and they form no loop (validated), so
+ * the walk is a chain that ends at End.
+ */
 function firstSubtasksStep(graph: IWorkflowGraph): string | null {
-    const start = graph.nodes.find((n) => n.type === 'start');
-    const seen = new Set<string>();
-    const queue = start ? [start.id] : [];
-    for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
-        if (seen.has(id)) continue;
-        seen.add(id);
+    for (let id: string | null = firstStep(graph); id !== null; id = nextNodeId(graph, id, 'pass')) {
         if (nodeById(graph, id)?.type === 'subtasks') return id;
-        const next = nextNodeId(graph, id, 'pass');
-        if (next) queue.push(next);
     }
     return null;
 }
@@ -231,25 +260,20 @@ export async function startWorkflowRun(
     workflowId: string,
     itemId: string | null,
     parent?: ParentStep,
-    opts: { fromSubtasks?: boolean; repoIds?: string[] } = {},
+    opts: { fromSubtasks?: boolean; repoIds?: string[]; startedByUserId?: string | null; runnerId?: string | null } = {},
 ): Promise<string> {
+    // Spec §4.2: a read-only install starts no new runs. A sub-task run is a
+    // step of a run already in flight, which is left to finish.
+    if (!parent) assertLicenseWritable();
     const workflow = await loadWorkflow(workflowId);
     if (!workflow) throw new WorkflowStartError('not_found', 'Workflow not found');
     const graph = workflow.graph;
-    const graphErrors = validateWorkflowGraph(graph);
-    if (graphErrors.length > 0) {
-        throw new WorkflowStartError('invalid', `Workflow graph is invalid: ${graphErrors[0]?.message ?? ''}`);
-    }
-    const start = graph.nodes.find((n) => n.type === 'start');
+    const [graphError] = validateWorkflowGraph(graph);
+    if (graphError) throw new WorkflowStartError('invalid', `Workflow graph is invalid: ${graphError.message}`);
     // Continuing a Task after review skips planning: its open sub-tasks run
     // on the branch the first run left, and End updates the same PR.
-    const firstNodeId = opts.fromSubtasks ? firstSubtasksStep(graph) : start ? nextNodeId(graph, start.id, 'pass') : null;
-    if (!firstNodeId) {
-        throw new WorkflowStartError(
-            'invalid',
-            opts.fromSubtasks ? 'This workflow has no Sub-tasks step to continue from' : 'Workflow Start is not connected',
-        );
-    }
+    const firstNodeId = opts.fromSubtasks ? firstSubtasksStep(graph) : firstStep(graph);
+    if (!firstNodeId) throw new WorkflowStartError('invalid', 'This workflow has no Sub-tasks step to continue from');
 
     if ((workflow.input_kind === 'sub_task') !== Boolean(parent)) {
         throw new WorkflowStartError('invalid', 'A sub-task workflow runs only from a Task workflow’s Sub-tasks step');
@@ -276,6 +300,20 @@ export async function startWorkflowRun(
         throw new WorkflowStartError('invalid', 'This workflow runs on the project, not on an item');
     }
 
+    // Spec §7.5: a Task runs only on its owner's runner; a project-level run on whoever started or scheduled it.
+    let runnerId: string | null = parent ? parent.run.runner_id : (opts.runnerId ?? null);
+    if (!parent && !runnerId && executionMode() === 'runner') {
+        const userId = item?.owner_user_id ?? opts.startedByUserId ?? workflow.run_as_user_id ?? null;
+        runnerId = await pickRunner(userId, workflow);
+        if (!runnerId) {
+            const who = userId ? (await db.selectFrom('users').select('display_name').where('id', '=', userId).executeTakeFirst())?.display_name : null;
+            throw new WorkflowStartError(
+                'conflict',
+                who ? `No runner online for ${who}. Start \`atlas-runner run\` on their machine.` : 'No runner online. Start `atlas-runner run` on your machine.',
+            );
+        }
+    }
+
     const runId = randomUUID();
     const projectId = item?.project_id ?? workflow.project_id;
     const itemBranch = item?.worktree_branch && WORKTREE_BRANCH_RE.test(item.worktree_branch) ? item.worktree_branch : null;
@@ -295,6 +333,13 @@ export async function startWorkflowRun(
                 project_id: projectId,
                 graph_snapshot: JSON.stringify(graph),
                 branch,
+                runner_id: runnerId,
+                // A sub-workflow acts for whoever started its parent run.
+                // A dispatch-started run acts for the Task's owner (spec §1
+                // default 3), a project-level one for whoever enabled it (§6.2).
+                started_by_user_id: parent
+                    ? parent.run.started_by_user_id
+                    : (opts.startedByUserId ?? item?.owner_user_id ?? workflow.run_as_user_id ?? null),
                 ...(opts.repoIds ? { repo_ids: JSON.stringify(opts.repoIds) } : {}),
                 ...(parent
                     ? {
@@ -308,7 +353,8 @@ export async function startWorkflowRun(
             .execute();
     } catch (err) {
         if ((err as { code?: string }).code === '23505') {
-            throw new WorkflowStartError('conflict', `Item ${itemId ?? ''} already has a live workflow run`);
+            // Only an item's run has a live-run index to collide with.
+            throw new WorkflowStartError('conflict', `Item ${String(itemId)} already has a live workflow run`);
         }
         throw err;
     }
@@ -323,16 +369,31 @@ export async function startWorkflowRun(
         }
     }
 
-    if (workflow.use_worktree && !parent) {
-        const failure = await prepareWorktree(run, pushesRunBranch(workflow));
-        if (failure) {
-            await parkFailed(run, firstNodeId, `Could not prepare the worktree: ${failure}`, 'setup_failed');
-            return runId;
+    const begin = async (): Promise<void> => {
+        if (workflow.use_worktree && !parent) {
+            const failure = await prepareWorktree(run, pushesRunBranch(workflow));
+            if (failure) {
+                await parkFailed(run, firstNodeId, `Could not prepare the worktree: ${failure.message}`, failureKind(failure));
+                return;
+            }
         }
+        await goTo(run, firstNodeId);
+    };
+    if (run.runner_id && !parent) {
+        // Spec §7.5: a remote checkout cannot be awaited inside the request
+        // that started the run; progress reaches the page over SSE.
+        void begin().catch((err: unknown) =>
+            parkFailed(run, firstNodeId, `Could not start the run: ${(err as Error).message}`, failureKind(err)).catch(() => undefined),
+        );
+        return runId;
     }
-
-    await goTo(run, firstNodeId);
+    await begin();
     return runId;
+}
+
+/** A failure caused by the run's runner going away parks as `runner_offline`. */
+function failureKind(err: unknown, otherwise: WorkflowParkKind = 'setup_failed'): WorkflowParkKind {
+    return isRunnerGone(err) ? 'runner_offline' : otherwise;
 }
 
 /** A workflow that pushes to the default branch never publishes its run branch. */
@@ -347,9 +408,19 @@ function pushesRunBranch(workflow: { push_code: boolean; push_to_default: boolea
  * null. ensureWorktree discards uncommitted files, so leftovers are committed
  * first.
  */
-async function prepareWorktree(run: RunRow, pushUpstream: boolean): Promise<string | null> {
+async function prepareWorktree(run: RunRow, pushUpstream: boolean): Promise<Error | null> {
     if (!run.branch || !run.project_id) return null;
     const branch = run.branch;
+    if (run.runner_id) {
+        try {
+            const prepared = await runnerPrepare(run, pushUpstream, run.worktree_path ? `chore(atlas): uncommitted changes from workflow run ${run.id.slice(0, 8)}` : null);
+            run.worktree_path = prepared.cwd;
+            await db.updateTable('workflow_runs').set({ worktree_path: prepared.cwd, updated_at: new Date().toISOString() }).where('id', '=', run.id).execute();
+            return null;
+        } catch (err) {
+            return err as Error;
+        }
+    }
     try {
         // ADR 0017 — one checkout per repo of the Task; several sit side by
         // side in one workspace, which becomes the run's worktree_path (cwd).
@@ -385,18 +456,14 @@ async function prepareWorktree(run: RunRow, pushUpstream: boolean): Promise<stri
         }
         return null;
     } catch (err) {
-        return (err as Error).message;
+        return err as Error;
     }
 }
 
 // ─── Moving through the graph ───────────────────────────────────────────────
 
 async function goTo(run: RunRow, nodeId: string, why?: string): Promise<void> {
-    const node = nodeById(run.graph_snapshot, nodeId);
-    if (!node) {
-        await park(run, run.current_node_id, `Workflow graph has no node ${nodeId}`, 'wiring_gap');
-        return;
-    }
+    const node = snapshotNode(run.graph_snapshot, nodeId);
     if (node.type === 'owner') {
         await park(run, node.id, why ? `Sent back to you: ${why}` : 'The workflow reached an Owner step — review and reply to continue', 'review_requested');
         return;
@@ -468,15 +535,36 @@ async function executeScriptCheck(run: RunRow, node: IWorkflowNode, command: str
     const stepLabel = node.label?.trim() || node.id;
     for (const { repo, path } of repos) {
         const tag = workspace ? `${repo.name}: ` : '';
-        const result = await runNamedCommand({ repoPath: path, projectId: repo.project_id, command });
+        let result: Awaited<ReturnType<typeof runNamedCommand>>;
+        let logPath: string | null = null;
+        if (run.runner_id) {
+            // Spec §7.4 `command.run`: the runner runs it in its checkout and keeps the log there.
+            try {
+                const r = await runnerCommand(run, repo, command, { step_id: node.id, step_label: stepLabel, ...(workspace ? { repo_name: repo.name } : {}) });
+                if (r.kind === 'unavailable') result = { kind: 'unavailable', reason: r.reason };
+                else {
+                    logPath = r.log_path;
+                    result =
+                        r.kind === 'fail' || r.kind === 'needs_review'
+                            ? { kind: r.kind, output: r.output, log: '', ...(r.exit_code !== undefined ? { exitCode: r.exit_code } : {}) }
+                            : r.kind === 'skipped'
+                              ? { kind: 'skipped', output: r.output, log: '' }
+                              : { kind: 'pass', ...(r.output ? { output: r.output } : {}) };
+                }
+            } catch (err) {
+                await parkFailed(run, node.id, `${tag}The check \`${command}\` could not run: ${(err as Error).message}`, failureKind(err, 'check_unavailable'));
+                return;
+            }
+        } else {
+            result = await runNamedCommand({ repoPath: path, projectId: repo.project_id, command });
+        }
 
         // One repo's log goes in the Task's workspace when there is one, so the
         // fixer finds every repo's output under the same folder.
         // The worktree is removed after delivery, so the copy the run page links to
         // lives in the workspace folder, keyed by run. The worktree copy is what the
         // fixer reads while the run is still going.
-        let logPath: string | null = null;
-        if (result.kind !== 'unavailable') {
+        if (result.kind !== 'unavailable' && !run.runner_id) {
             const entry = {
                 stepId: node.id,
                 stepLabel,
@@ -489,12 +577,9 @@ async function executeScriptCheck(run: RunRow, node: IWorkflowNode, command: str
             await writeScriptStepLog(workspace ?? path, entry).catch(() => null);
             // One folder per attempt, so a red run's log survives the green one that
             // follows it. The path is absolute: the run page opens it directly.
-            const workspacePath = (await settingsService.get()).workspace_path;
-            if (workspacePath) {
-                const attempt = join(workspacePath, 'check-logs', run.id, `${Date.now()}-${node.id}`);
-                const rel = await writeScriptStepLog(attempt, entry).catch(() => null);
-                logPath = rel ? join(attempt, rel) : null;
-            }
+            const attempt = join(serverWorkspacePath(), 'check-logs', run.id, `${Date.now()}-${node.id}`);
+            const rel = await writeScriptStepLog(attempt, entry).catch(() => null);
+            logPath = rel ? join(attempt, rel) : null;
         }
 
         await recordGateResult({
@@ -535,10 +620,10 @@ async function executeScriptCheck(run: RunRow, node: IWorkflowNode, command: str
                 await parkFailed(run, node.id, detail, 'gate_failed');
                 return;
             }
-            const workflow = await loadWorkflow(run.workflow_id);
+            const maxLoops = await loopBudget(run);
             const loops = run.loop_count + 1;
-            if (loops > (workflow?.max_loops ?? 3)) {
-                await park(run, node.id, `Loop limit reached (${workflow?.max_loops ?? 3}): ${detail}`, 'loop_limit');
+            if (loops > maxLoops) {
+                await park(run, node.id, `Loop limit reached (${maxLoops}): ${detail}`, 'loop_limit');
                 return;
             }
             await db.updateTable('workflow_runs').set({ loop_count: loops }).where('id', '=', run.id).execute();
@@ -563,15 +648,7 @@ async function executeScriptCheck(run: RunRow, node: IWorkflowNode, command: str
         }
     }
 
-    const pass = nextNodeId(run.graph_snapshot, node.id, 'pass');
-    /* v8 ignore next 4 -- unreachable by construction: every non-end node needs
-       exactly one pass connection to validate, and the run walks the frozen
-       snapshot that was validated before the first step. */
-    if (!pass) {
-        await park(run, node.id, 'No pass connection from this step', 'wiring_gap');
-        return;
-    }
-    await goTo(run, pass);
+    await goTo(run, passTarget(run.graph_snapshot, node.id));
 }
 
 /**
@@ -609,29 +686,24 @@ async function runNextSubtask(run: RunRow, node: IWorkflowNode): Promise<void> {
     run.current_node_id = node.id;
     run.status = 'running';
     broadcastRun(run, 'running', node.id);
-    const next = run.item_id ? await openSubtasksQuery(run.item_id, run.graph_snapshot, node).executeTakeFirst() : undefined;
+    // Only a Task workflow can have a Sub-tasks step, so the run has its Task.
+    const next = await openSubtasksQuery(run.item_id as string, run.graph_snapshot, node).executeTakeFirst();
     if (!next) {
-        const target = nextNodeId(run.graph_snapshot, node.id, 'pass');
-        if (!target) {
-            await park(run, node.id, 'No pass connection from this step', 'wiring_gap');
-            return;
-        }
-        await goTo(run, target);
+        await goTo(run, passTarget(run.graph_snapshot, node.id));
         return;
     }
     try {
-        await startWorkflowRun(node.sub_workflow_id ?? '', next.id, { run, nodeId: node.id });
+        await startWorkflowRun(node.sub_workflow_id as string, next.id, { run, nodeId: node.id });
     } catch (err) {
         await parkFailed(run, node.id, `Could not start sub-task ${next.id}: ${(err as Error).message}`, 'dispatch_failed');
     }
 }
 
 async function spawnNode(run: RunRow, node: IWorkflowNode, retryOf?: string): Promise<void> {
-    const agent = node.agent_id
-        ? await db.selectFrom('agents').select(['id', 'name', 'status']).where('id', '=', node.agent_id).executeTakeFirst()
-        : undefined;
+    const agentId = node.agent_id as string;
+    const agent = await db.selectFrom('agents').select(['id', 'name', 'status']).where('id', '=', agentId).executeTakeFirst();
     if (!agent || agent.status !== 'active') {
-        await parkFailed(run, node.id, `Agent ${node.agent_id ?? '(none)'} is missing or inactive`, 'missing_agent');
+        await parkFailed(run, node.id, `Agent ${agentId} is missing or inactive`, 'missing_agent');
         return;
     }
     await db
@@ -659,9 +731,10 @@ async function spawnNode(run: RunRow, node: IWorkflowNode, retryOf?: string): Pr
                 skipSetup: run.setup_done,
                 ...(retryOf ? { retryOf } : {}),
             },
+            runnerId: run.runner_id,
         });
     } catch (err) {
-        await parkFailed(run, node.id, `Could not start ${agent.name}: ${(err as Error).message}`, 'dispatch_failed');
+        await parkFailed(run, node.id, `Could not start ${agent.name}: ${(err as Error).message}`, failureKind(err, 'dispatch_failed'));
     }
 }
 
@@ -709,6 +782,11 @@ export async function onStepFinished(agentRunId: string): Promise<void> {
             .reverse()
             .find((l) => l.startsWith('[ERROR]') || l.startsWith('[watchdog]'));
         const detail = line?.replace(/^\[ERROR\]\s*/, '').slice(0, 300);
+        if (row?.output_text?.includes(RUNNER_LOST_MARKER)) {
+            // Spec §7.3: the job was lost with its runner; moving the run elsewhere is out of v1 (the worktree is there).
+            await parkFailed(run, step.node_id, 'The runner went offline during this step. Start it again, then resume the run.', 'runner_offline');
+            return;
+        }
         // One automatic retry per visit to the node. The retry carries the
         // crashed step in `parent_run_id`, so a step that has one IS the
         // retry: it parks. A later visit (a fail loop, the Owner's reply)
@@ -759,17 +837,15 @@ export async function onStepFinished(agentRunId: string): Promise<void> {
         return;
     }
     if (decision.kind === 'apply_on_pass') {
-        const target = nextNodeId(run.graph_snapshot, step.node_id, 'pass');
-        if (!target) {
-            await park(run, step.node_id, 'No pass connection from this step', 'wiring_gap');
-            return;
-        }
-        await goTo(run, target);
+        await goTo(run, passTarget(run.graph_snapshot, step.node_id));
         return;
     }
     const failTarget = nextNodeId(run.graph_snapshot, step.node_id, 'fail');
     if (!failTarget) {
-        const reasonPosted = Boolean(outcome?.reason) && decision.detail === outcome?.reason;
+        // A rejection's completion comment already carries its reason (the
+        // detail is "rejected: <reason>", so it never equals the reason itself).
+        // A checklist failure's detail is new information: post it.
+        const reasonPosted = outcome?.kind === 'rejected' && Boolean(outcome.reason?.trim());
         // A `done` routed to fail is a required checklist the agent left unticked.
         await park(
             run,
@@ -780,10 +856,10 @@ export async function onStepFinished(agentRunId: string): Promise<void> {
         );
         return;
     }
-    const workflow = await loadWorkflow(run.workflow_id);
+    const maxLoops = await loopBudget(run);
     const loops = run.loop_count + 1;
-    if (loops > (workflow?.max_loops ?? 3)) {
-        await park(run, step.node_id, `Loop limit reached (${workflow?.max_loops ?? 3}): ${decision.detail ?? 'rejected'}`, 'loop_limit');
+    if (loops > maxLoops) {
+        await park(run, step.node_id, `Loop limit reached (${maxLoops}): ${decision.detail ?? 'rejected'}`, 'loop_limit');
         return;
     }
     await db.updateTable('workflow_runs').set({ loop_count: loops }).where('id', '=', run.id).execute();
@@ -833,8 +909,7 @@ export async function retryStep(runId: string, nodeId: string, crashedStepId: st
         .where('status', 'in', ['queued', 'in_progress'])
         .executeTakeFirst();
     if (live) return;
-    const node = nodeById(run.graph_snapshot, nodeId);
-    if (node) await spawnNode(run, node, crashedStepId);
+    await spawnNode(run, snapshotNode(run.graph_snapshot, nodeId), crashedStepId);
 }
 
 // ─── Park / resume ──────────────────────────────────────────────────────────
@@ -892,7 +967,7 @@ async function park(
     } else {
         await notifyOwner(run, `${name} needs you: ${reason}`, 'needs_you', failed ? 'workflow.failed' : 'item.status_changed:waiting_for_info');
     }
-    if (run.parent_workflow_run_id) await waitOnChild(run, reason);
+    if (run.parent_workflow_run_id) await waitOnChild(run, run.parent_workflow_run_id, reason);
 }
 
 /**
@@ -900,10 +975,11 @@ async function park(
  * already carries the comment and the notification, so the Task only changes
  * status — replying on either one resumes both.
  */
-async function waitOnChild(child: RunRow, reason: string): Promise<void> {
-    const parent = child.parent_workflow_run_id ? await loadRun(child.parent_workflow_run_id) : undefined;
+async function waitOnChild(child: RunRow, parentId: string, reason: string): Promise<void> {
+    const parent = await loadRun(parentId);
     if (!parent || parent.status !== 'running') return;
-    const why = `Sub-task ${child.item_id ?? ''} is waiting for you: ${reason}`.slice(0, 1000);
+    // A sub-task's run always has its sub-task, and its parent its Task.
+    const why = `Sub-task ${String(child.item_id)} is waiting for you: ${reason}`.slice(0, 1000);
     await db
         .updateTable('workflow_runs')
         .set({ status: 'waiting_for_owner', parked_node_id: child.parent_node_id, current_node_id: child.parent_node_id, park_reason: why })
@@ -911,20 +987,20 @@ async function waitOnChild(child: RunRow, reason: string): Promise<void> {
         .execute();
     await recordRunEvent(parent.id, 'parked', why, 'subtask_waiting');
     broadcastRun(parent, 'waiting_for_owner', child.parent_node_id);
-    if (parent.item_id) {
-        await setItemStatus(parent.item_id, 'waiting_for_info', `workflow_parked: ${why}`.slice(0, 280), { clearAssignee: true });
-    }
+    await setItemStatus(parent.item_id as string, 'waiting_for_info', `workflow_parked: ${why}`.slice(0, 280), { clearAssignee: true });
 }
 
 /** Owner-initiated resume (project-level runs have no item to reply on). */
 export async function resumeWorkflowRun(runId: string): Promise<void> {
+    assertLicenseWritable();
+    await assertRunnerOnline(runId);
     const updated = await db
         .updateTable('workflow_runs')
         .set({ status: 'running', park_reason: null })
         .where('id', '=', runId)
         .where('status', '=', 'waiting_for_owner')
         .executeTakeFirst();
-    if (Number(updated.numUpdatedRows ?? 0) === 0) {
+    if (Number(updated.numUpdatedRows) === 0) {
         // Already running: a comment on the item may have resumed it a moment
         // ago. Asking again is harmless, so it is not an error (ADR 0029).
         const current = await db.selectFrom('workflow_runs').select('status').where('id', '=', runId).executeTakeFirst();
@@ -937,9 +1013,28 @@ export async function resumeWorkflowRun(runId: string): Promise<void> {
     await continueResumedRun(runId);
 }
 
+/** Spec §7.5: a pinned run resumes only on its runner, which holds its worktree. */
+async function assertRunnerOnline(runId: string): Promise<void> {
+    const row = await db
+        .selectFrom('workflow_runs as w')
+        .leftJoin('runners as r', 'r.id', 'w.runner_id')
+        .select(['w.runner_id', 'r.name'])
+        .where('w.id', '=', runId)
+        .executeTakeFirst();
+    if (row?.runner_id && !isRunnerOnline(row.runner_id)) {
+        throw new WorkflowStartError('conflict', `Waiting for runner ${row.name ?? row.runner_id}: start it, then resume the run.`);
+    }
+}
+
 export async function continueResumedRun(runId: string): Promise<void> {
     const run = await loadRun(runId);
     if (!run || run.status !== 'running') return;
+    if (run.runner_id && !isRunnerOnline(run.runner_id)) {
+        // A reply resumed it, but its runner is away: hold it until the runner is back.
+        const name = (await db.selectFrom('runners').select('name').where('id', '=', run.runner_id).executeTakeFirst())?.name ?? run.runner_id;
+        await parkFailed(run, run.parked_node_id ?? run.current_node_id, `Waiting for runner ${name}: start it, then resume the run.`, 'runner_offline');
+        return;
+    }
     if (run.parent_workflow_run_id) {
         // The Owner answered on the sub-task: its Task run is working again.
         const reopened = await db
@@ -949,7 +1044,7 @@ export async function continueResumedRun(runId: string): Promise<void> {
             .where('status', '=', 'waiting_for_owner')
             .executeTakeFirst();
         const parent = await loadRun(run.parent_workflow_run_id);
-        if (parent && Number(reopened.numUpdatedRows ?? 0) > 0) {
+        if (parent && Number(reopened.numUpdatedRows) > 0) {
             await recordRunEvent(parent.id, 'resumed');
             broadcastRun(parent, 'running', parent.current_node_id);
             if (parent.item_id) await setItemStatus(parent.item_id, 'in_progress', 'workflow_resumed');
@@ -957,9 +1052,9 @@ export async function continueResumedRun(runId: string): Promise<void> {
     }
     const parked = nodeById(run.graph_snapshot, run.parked_node_id);
     if (!parked) {
-        const start = run.graph_snapshot.nodes.find((n) => n.type === 'start');
-        const first = start ? nextNodeId(run.graph_snapshot, start.id, 'pass') : null;
-        if (first) await goTo(run, first);
+        // Parked before its first step (e.g. the API restarted while the
+        // worktree was being prepared): start from the beginning.
+        await goTo(run, firstStep(run.graph_snapshot));
         return;
     }
     broadcastRun(run, 'running', parked.id);
@@ -971,14 +1066,13 @@ export async function continueResumedRun(runId: string): Promise<void> {
         if (workflow?.use_worktree) {
             const failure = await prepareWorktree(run, pushesRunBranch(workflow));
             if (failure) {
-                await parkFailed(run, parked.id, `Could not refresh the worktree onto the latest default branch: ${failure}`, 'setup_failed');
+                await parkFailed(run, parked.id, `Could not refresh the worktree onto the latest default branch: ${failure.message}`, failureKind(failure));
                 return;
             }
         }
     }
     if (parked.type === 'owner') {
-        const next = nextNodeId(run.graph_snapshot, parked.id, 'pass');
-        if (next) await goTo(run, next);
+        await goTo(run, passTarget(run.graph_snapshot, parked.id));
         return;
     }
     if (parked.type === 'end') {
@@ -1053,7 +1147,68 @@ async function hasChanges(worktreePath: string, base: string): Promise<boolean> 
     }
 }
 
+type RunRepo = Awaited<ReturnType<typeof runRepos>>['repos'][number]['repo'];
+
+/**
+ * The git steps of delivery (spec §7.4 `git.op`). A runner-pinned run does
+ * them on its runner with the user's own git and `gh`; any other run does them
+ * here with the repo's credential, exactly as before P3.
+ */
+interface DeliveryOps {
+    commitPending(repo: RunRepo, path: string): Promise<string | null>;
+    hasChanges(repo: RunRepo, path: string, base: string): Promise<boolean>;
+    push(repo: RunRepo, path: string, target: string): Promise<{ pushed: boolean; alreadyUpToDate: boolean; error?: string | null | undefined }>;
+    openPr(repo: RunRepo, path: string, pr: { branch: string; base: string; title: string; body: string }): Promise<{ url: string | null; error?: string | null | undefined }>;
+    cleanup(repo: RunRepo, path: string, branch: string): Promise<string[]>;
+    removeWorkspace(workspace: string): void;
+}
+
+function deliveryOps(run: RunRow): DeliveryOps {
+    const leftovers = `chore(atlas): uncommitted changes from workflow run ${run.id.slice(0, 8)}`;
+    if (run.runner_id) {
+        return {
+            commitPending: async (repo) => (await runnerGitOp(run, repo.id, { op: 'commitPending', message: leftovers })).message ?? null,
+            hasChanges: async (repo, _path, base) => (await runnerGitOp(run, repo.id, { op: 'hasChanges', base })).changed ?? true,
+            push: async (repo, _path, target) => {
+                const r = await runnerGitOp(run, repo.id, { op: 'push', target });
+                return { pushed: r.pushed ?? false, alreadyUpToDate: r.already_up_to_date ?? false, error: r.message };
+            },
+            openPr: async (repo, _path, pr) => {
+                const r = await runnerGitOp(run, repo.id, { op: 'openPr', base: pr.base, title: pr.title, body: pr.body });
+                return { url: r.url ?? null, error: r.message };
+            },
+            cleanup: async (repo) => {
+                await runnerGitOp(run, repo.id, { op: 'cleanup' });
+                return [];
+            },
+            // The runner removes the workspace folder with its last checkout.
+            removeWorkspace: () => undefined,
+        };
+    }
+    return {
+        commitPending: (repo, path) => commitPending(path, repo.credential_id, run.id),
+        hasChanges: (_repo, path, base) => hasChanges(path, base),
+        push: (repo, path, target) => pushWorktree(path, target, repo.credential_id, repo.id),
+        openPr: (repo, path, pr) =>
+            openPullRequest({ worktreePath: path, branch: pr.branch, base: pr.base, title: pr.title, body: pr.body, credentialId: repo.credential_id, projectId: repo.id }),
+        cleanup: async (repo, path, branch) => {
+            if (!repo.git_path) return [];
+            const cleanup = await cleanupWorktreeAfterPush({
+                itemId: null,
+                projectId: repo.id,
+                repoGitPath: repo.git_path,
+                worktreePath: path,
+                branch,
+                credentialId: repo.credential_id,
+            });
+            return cleanup.warnings;
+        },
+        removeWorkspace: (workspace) => rmSync(workspace, { recursive: true, force: true }),
+    };
+}
+
 async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<DeliveryResult> {
+    const ops = deliveryOps(run);
     const log: string[] = [];
     const result: DeliveryResult = { pushed: false, prUrl: null, prUrls: [], failure: null, log };
     const workflow = await loadWorkflow(run.workflow_id);
@@ -1080,9 +1235,9 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
         const base = repo.default_branch?.trim() ? repo.default_branch : 'main';
         let pushOk = !workflow.push_code;
         if (workflow.push_code) {
-            const committed = await commitPending(path, repo.credential_id, run.id);
+            const committed = await ops.commitPending(repo, path);
             if (committed) log.push(tag + committed);
-            if (workspace && !(await hasChanges(path, base))) {
+            if (workspace && !(await ops.hasChanges(repo, path, base))) {
                 log.push(`${tag}no changes`);
                 continue;
             }
@@ -1092,7 +1247,7 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
             // push_to_default publishes straight onto the default branch; on a
             // non-fast-forward pushWorktree rebases onto it and retries once.
             const target = workflow.push_to_default ? base : branch;
-            const push = await pushWorktree(path, target, repo.credential_id, repo.id);
+            const push = await ops.push(repo, path, target);
             pushOk = push.pushed || push.alreadyUpToDate;
             if (push.pushed) result.pushed = true;
             log.push(pushOk ? `${tag}pushed ${target}` : `${tag}push failed: ${push.error ?? 'unknown'}`);
@@ -1101,15 +1256,7 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
         }
 
         if (opts.openPr && workflow.raises_pr && workflow.push_code && !workflow.push_to_default && pushOk) {
-            const pr = await openPullRequest({
-                worktreePath: path,
-                branch,
-                base,
-                title,
-                body,
-                credentialId: repo.credential_id,
-                projectId: repo.id,
-            });
+            const pr = await ops.openPr(repo, path, { branch, base, title, body });
             if (pr.url) {
                 opened.push({ repo, path, base, url: pr.url });
                 log.push(`${tag}pr: ${pr.url}`);
@@ -1147,15 +1294,7 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
     if (opened.length > 1) {
         for (const o of opened) {
             const siblings = opened.filter((x) => x !== o).map((x) => `- ${x.repo.name}: ${x.url}`);
-            await openPullRequest({
-                worktreePath: o.path,
-                branch,
-                base: o.base,
-                title,
-                body: [body, '', '**Also part of this Task:**', ...siblings].join('\n'),
-                credentialId: o.repo.credential_id,
-                projectId: o.repo.id,
-            });
+            await ops.openPr(o.repo, o.path, { branch, base: o.base, title, body: [body, '', '**Also part of this Task:**', ...siblings].join('\n') });
         }
     }
 
@@ -1163,19 +1302,8 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
     // from exactly this state. Without a push the worktree and its branch are
     // the only copy of the work ("keep local"), so they stay too.
     if (workflow.push_code && !result.failure) {
-        for (const { repo, path } of repos) {
-            if (!repo.git_path) continue;
-            const cleanup = await cleanupWorktreeAfterPush({
-                itemId: null,
-                projectId: repo.id,
-                repoGitPath: repo.git_path,
-                worktreePath: path,
-                branch,
-                credentialId: repo.credential_id,
-            });
-            log.push(...cleanup.warnings);
-        }
-        if (workspace) rmSync(workspace, { recursive: true, force: true });
+        for (const { repo, path } of repos) log.push(...(await ops.cleanup(repo, path, branch)));
+        if (workspace) ops.removeWorkspace(workspace);
     }
     return result;
 }
@@ -1193,7 +1321,13 @@ async function finishRun(run: RunRow, endNode: IWorkflowNode): Promise<void> {
         .where('id', '=', run.id)
         .execute();
     broadcastRun(run, 'running', endNode.id);
-    const delivery = await deliver(run, { openPr: true });
+    let delivery: DeliveryResult;
+    try {
+        delivery = await deliver(run, { openPr: true });
+    } catch (err) {
+        await parkFailed(run, endNode.id, `Delivery failed: ${(err as Error).message}. Resume the run to retry delivery.`, failureKind(err, 'delivery_failed'));
+        return;
+    }
     if (delivery.failure) {
         // Parked at End: fixing the cause (e.g. the project credential) and
         // resuming re-runs delivery against the kept worktree.
@@ -1250,10 +1384,10 @@ async function sendBackToSubtasks(run: RunRow, endNode: IWorkflowNode): Promise<
     for (const step of steps) {
         const open = await openSubtasksQuery(run.item_id, run.graph_snapshot, step).executeTakeFirst();
         if (!open) continue;
-        const workflow = await loadWorkflow(run.workflow_id);
+        const maxLoops = await loopBudget(run);
         const rounds = run.gate_rounds + 1;
-        if (rounds > (workflow?.max_loops ?? 3)) {
-            await park(run, endNode.id, `Sent back for late sub-tasks ${workflow?.max_loops ?? 3} times: sub-task ${open.id} is still open`, 'loop_limit');
+        if (rounds > maxLoops) {
+            await park(run, endNode.id, `Sent back for late sub-tasks ${maxLoops} times: sub-task ${open.id} is still open`, 'loop_limit');
             return true;
         }
         await db.updateTable('workflow_runs').set({ gate_rounds: rounds }).where('id', '=', run.id).execute();
@@ -1283,7 +1417,13 @@ async function sendBackToSubtasks(run: RunRow, endNode: IWorkflowNode): Promise<
 async function finishChildRun(run: RunRow, endNode: IWorkflowNode): Promise<void> {
     // The next sub-task starts from a clean tree, in every repo of the Task.
     if (run.worktree_path) {
-        for (const { repo, path } of (await runRepos(run)).repos) await commitPending(path, repo.credential_id, run.id);
+        const ops = deliveryOps(run);
+        try {
+            for (const { repo, path } of (await runRepos(run)).repos) await ops.commitPending(repo, path);
+        } catch (err) {
+            await parkFailed(run, endNode.id, `Could not commit the sub-task's changes: ${(err as Error).message}`, failureKind(err, 'delivery_failed'));
+            return;
+        }
     }
     await db
         .updateTable('workflow_runs')
@@ -1363,7 +1503,7 @@ export async function cancelWorkflowRun(runId: string): Promise<void> {
         .where('id', '=', runId)
         .where('status', 'in', ['running', 'waiting_for_owner'])
         .executeTakeFirst();
-    if (Number(updated.numUpdatedRows ?? 0) === 0) return;
+    if (Number(updated.numUpdatedRows) === 0) return;
     const run = (await loadRun(runId)) as RunRow;
     broadcastRun(run, 'cancelled', run.current_node_id);
 
@@ -1454,11 +1594,11 @@ export function computeNextWorkflowFire(cronExpr: string, from: Date, timezone?:
 }
 
 async function schedulingTimezone(): Promise<string | undefined> {
-    const row = await db.selectFrom('settings').select('quiet_hours_timezone').where('id', '=', 1).executeTakeFirst();
-    return row?.quiet_hours_timezone ?? undefined;
+    const row = await db.selectFrom('org_settings').select('scheduling_timezone').where('id', '=', 1).executeTakeFirst();
+    return row?.scheduling_timezone;
 }
 
-async function oldestReadyItem(workflowId: string, readyByLastFire: boolean): Promise<string | null> {
+async function oldestReadyItem(workflowId: string, readyByLastFire: boolean, skip: string[] = []): Promise<string | null> {
     let q = db
         .selectFrom('items as i')
         .select('i.id')
@@ -1506,6 +1646,7 @@ async function oldestReadyItem(workflowId: string, readyByLastFire: boolean): Pr
     if (readyByLastFire) {
         q = q.where(sql<boolean>`i.updated_at <= (SELECT w.last_run_at FROM workflows w WHERE w.id = ${workflowId})`);
     }
+    if (skip.length > 0) q = q.where('i.id', 'not in', skip);
     const row = await q.executeTakeFirst();
     return row?.id ?? null;
 }
@@ -1521,6 +1662,9 @@ export function tickWorkflowDispatch(now: Date = new Date()): Promise<number> {
 }
 
 async function dispatchPass(now: Date): Promise<number> {
+    // Read-only (spec §4.2): nothing starts, and nothing is reported as a
+    // failed dispatch either — the banner already says why.
+    if (!isLicenseWritable(now)) return 0;
     const workflows = await db
         .selectFrom('workflows')
         .selectAll()
@@ -1537,8 +1681,8 @@ async function dispatchPass(now: Date): Promise<number> {
                 .where('workflow_id', '=', wf.id)
                 .where('status', '=', 'running')
                 .where('parent_workflow_run_id', 'is', null)
-                .executeTakeFirst();
-            let free = wf.max_parallel_runs - Number(running?.n ?? 0);
+                .executeTakeFirstOrThrow();
+            let free = wf.max_parallel_runs - Number(running.n);
 
             if (wf.trigger === 'schedule') {
                 const due = wf.next_run_at !== null && new Date(wf.next_run_at).getTime() <= now.getTime();
@@ -1560,33 +1704,58 @@ async function dispatchPass(now: Date): Promise<number> {
                 if (free <= 0) continue;
                 if (wf.input_kind === 'none') {
                     if (due) {
-                        await startWorkflowRun(wf.id, null);
-                        started++;
+                        // Runner mode: a scheduled project run waits for its user's runner like a Task does.
+                        const runnerId = executionMode() === 'runner' ? await pickRunner(wf.run_as_user_id, wf) : null;
+                        if (executionMode() === 'local' || runnerId) {
+                            await startWorkflowRun(wf.id, null, undefined, { runnerId });
+                            started++;
+                        }
                     }
                     continue;
                 }
                 // A scheduled item workflow drains the items that were ready
                 // at its last fire; later arrivals wait for the next fire.
                 if (!wf.last_run_at || wf.input_kind !== 'item') continue;
-                for (; free > 0; free--) {
-                    const itemId = await oldestReadyItem(wf.id, true);
-                    if (!itemId) break;
-                    await startWorkflowRun(wf.id, itemId);
-                    started++;
-                }
+                started += await startReadyItems(wf, free, true);
                 continue;
             }
 
             if (wf.input_kind !== 'item') continue;
-            for (; free > 0; free--) {
-                const itemId = await oldestReadyItem(wf.id, false);
-                if (!itemId) break;
-                await startWorkflowRun(wf.id, itemId);
-                started++;
-            }
+            started += await startReadyItems(wf, free, false);
         } catch (err) {
             await reportDispatchFailure(wf, (err as Error).message);
         }
+    }
+    return started;
+}
+
+/**
+ * Start up to `free` ready Tasks of an item workflow. Spec §7.5: in runner mode
+ * a Task starts only when its owner has a runner with a free slot; one whose
+ * owner has none is skipped (it stays queued), so it never blocks the Tasks
+ * behind it.
+ */
+async function startReadyItems(
+    wf: { id: string; graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean },
+    free: number,
+    readyByLastFire: boolean,
+): Promise<number> {
+    let started = 0;
+    const skip: string[] = [];
+    while (started < free) {
+        const itemId = await oldestReadyItem(wf.id, readyByLastFire, skip);
+        if (!itemId) break;
+        let runnerId: string | null = null;
+        if (executionMode() === 'runner') {
+            const owner = (await db.selectFrom('items').select('owner_user_id').where('id', '=', itemId).executeTakeFirst())?.owner_user_id ?? null;
+            runnerId = await pickRunner(owner, wf);
+            if (!runnerId) {
+                skip.push(itemId);
+                continue;
+            }
+        }
+        await startWorkflowRun(wf.id, itemId, undefined, { runnerId });
+        started++;
     }
     return started;
 }
@@ -1619,7 +1788,7 @@ async function reportDispatchFailure(
             agent_id: null,
             link_url: `/workflows/${wf.id}`,
         });
-        await sendExternalForNotification(n.id, n.message, 'workflow.failed');
+        await sendExternalForEach(n, 'workflow.failed');
     } catch (err) {
         appLog().warn({ err, workflowId: wf.id }, '[workflow-dispatch] failure notification failed');
     }

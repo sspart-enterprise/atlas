@@ -49,7 +49,6 @@ This folder is the **single source of truth for application behavior** — what 
 - [`testing-mcp.md`](testing-mcp.md) — MCP smoke test + Inspector walkthrough
 
 ### Pages (one file per route)
-- [`pages/00-onboarding.md`](pages/00-onboarding.md) — `/onboarding`
 - [`pages/01-dashboard.md`](pages/01-dashboard.md) — `/`
 - [`pages/02-projects.md`](pages/02-projects.md) — `/projects`
 - [`pages/03-project-detail.md`](pages/03-project-detail.md) — `/projects/:id`
@@ -66,7 +65,7 @@ This folder is the **single source of truth for application behavior** — what 
 - [`pages/17-notifications.md`](pages/17-notifications.md) — `/notifications`
 - [`pages/18-guardrails.md`](pages/18-guardrails.md) — `/guardrails`
 - [`pages/19-settings.md`](pages/19-settings.md) — `/settings`
-- [`pages/20-credentials.md`](pages/20-credentials.md) — `/settings/credentials`
+- [`pages/20-credentials.md`](pages/20-credentials.md) — `/admin/credentials` (Service credentials)
 - [`pages/21-reminders.md`](pages/21-reminders.md) — `/reminders`
 - [`pages/22-scratch-pad.md`](pages/22-scratch-pad.md) — `/scratch-pad`
 - [`pages/23-terminal.md`](pages/23-terminal.md) — `/terminal`
@@ -85,6 +84,15 @@ This folder is the **single source of truth for application behavior** — what 
 - [`pages/34-workflow-detail.md`](pages/34-workflow-detail.md) — `/workflows/:id`
 - [`pages/35-workflow-run.md`](pages/35-workflow-run.md) — `/workflows/:id/runs/:runId`
 - [`pages/36-fleet-performance.md`](pages/36-fleet-performance.md) — `/agents/performance`
+- [`pages/37-setup.md`](pages/37-setup.md) — `/setup`
+- [`pages/38-login.md`](pages/38-login.md) — `/login`
+- [`pages/39-admin-license.md`](pages/39-admin-license.md) — `/admin/license`
+- [`pages/40-admin-users.md`](pages/40-admin-users.md) — `/admin/users`
+- [`pages/41-admin-audit.md`](pages/41-admin-audit.md) — `/admin/audit`
+- [`pages/42-runners.md`](pages/42-runners.md) — `/runners`, `/admin/runners`
+- [`pages/43-runner-connect.md`](pages/43-runner-connect.md) — `/runners/connect`
+- [`pages/44-admin-sso.md`](pages/44-admin-sso.md) — `/admin/sso`
+- [`pages/45-admin-org-settings.md`](pages/45-admin-org-settings.md) — `/admin/org`, `/admin/secrets`, `/admin/models`, `/admin/jira`
 
 ---
 

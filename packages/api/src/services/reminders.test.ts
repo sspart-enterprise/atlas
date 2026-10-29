@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
 // Mock notifications so in-app notification creation is traceable
 vi.mock('./notifications.js', () => ({
     notificationsService: {
-        create: vi.fn().mockResolvedValue({ id: 999 }),
+        create: vi.fn().mockResolvedValue([{ id: 999, message: 'm' }]),
         list: vi.fn().mockResolvedValue([]),
         markAllRead: vi.fn(),
         markRead: vi.fn(),
@@ -16,17 +16,29 @@ vi.mock('./notifications.js', () => ({
     },
 }));
 // Mock external notifications to prevent real HTTP calls
-vi.mock('./external-notifications.js', () => ({
-    sendExternalForNotification: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock('./external-notifications.js', () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    return {
+        sendExternalForNotification: send,
+        sendExternalForEach: async (rows: Array<{ id: number; message: string }>, key?: string) => { for (const r of rows) await (send)(r.id, r.message, key); },
+    };
+});
 
 import { sql } from 'kysely';
 import { remindersService } from './reminders.js';
 import { closeTestDb, testDb } from '../../tests/_pg-db.js';
 
+// Reminders belong to a user (Atlas Enterprise P0).
+const OWNER = 'reminder-owner';
+
 beforeEach(async () => {
     // Clear the reminders table before each test
     await sql`DELETE FROM reminders`.execute(testDb);
+    await testDb
+        .insertInto('users')
+        .values({ id: OWNER, email: 'owner@example.com', display_name: 'Owner', org_role: 'admin' })
+        .onConflict((oc) => oc.column('id').doNothing())
+        .execute();
 });
 
 afterAll(async () => {
@@ -39,6 +51,7 @@ describe('remindersService.create — schedule kind: once (encodeSchedule + comp
     it('creates a reminder with a once schedule', async () => {
         const at = new Date(Date.now() + 3_600_000).toISOString(); // 1 hour from now
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'RMS-once',
             body: 'One-shot reminder',
             schedule: { kind: 'once', at },
@@ -52,6 +65,7 @@ describe('remindersService.create — schedule kind: once (encodeSchedule + comp
 describe('remindersService.create — schedule kind: weekly (encodeSchedule + computeNextFire weekly branch)', () => {
     it('creates a reminder with a weekly schedule', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'RMS-weekly',
             body: 'Weekly reminder',
             schedule: { kind: 'weekly', time_of_day: '08:00', weekdays: [1, 3, 5] },
@@ -65,6 +79,7 @@ describe('remindersService.create — schedule kind: weekly (encodeSchedule + co
 describe('remindersService.create — schedule kind: cron (encodeSchedule + computeNextFire cron branch)', () => {
     it('creates a reminder with a cron schedule', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'RMS-cron',
             body: 'Cron reminder',
             schedule: { kind: 'cron', expr: '0 9 * * 1-5' },
@@ -79,6 +94,7 @@ describe('remindersService.create — schedule kind: cron (encodeSchedule + comp
 describe('remindersService.update — schedule change (computeNextFire re-run)', () => {
     it('updates schedule from daily to weekly and recomputes next_fire_at', async () => {
         const created = await remindersService.create({
+            user_id: OWNER,
             label: 'RMS-upd-sched',
             body: 'Updating schedule',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -99,6 +115,7 @@ describe('remindersService.update — schedule change (computeNextFire re-run)',
 
     it('throws when trying to update a cancelled reminder', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'RMS-cancel-upd',
             body: 'Will be cancelled',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -125,8 +142,8 @@ describe('remindersService.fireDueReminders — fires a due daily reminder (noti
     it('fires the reminder and returns count=1', async () => {
         // Insert a past next_fire_at so it fires
         await sql`
-            INSERT INTO reminders (label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
-            VALUES ('RMS-fire-daily', 'Fire me', 'daily', '09:00', 'notification', ${new Date(0).toISOString()}, 'active')
+            INSERT INTO reminders (user_id, label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
+            VALUES (${OWNER}, 'RMS-fire-daily', 'Fire me', 'daily', '09:00', 'notification', ${new Date(0).toISOString()}, 'active')
         `.execute(testDb);
 
         const count = await remindersService.fireDueReminders(new Date());
@@ -141,8 +158,8 @@ describe('remindersService.fireDueReminders — fires a due once reminder (parse
     it('marks a once reminder as completed after firing', async () => {
         const pastAt = new Date(0).toISOString();
         await sql`
-            INSERT INTO reminders (label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
-            VALUES ('RMS-fire-once', 'One shot', 'once', ${pastAt}, 'notification', ${new Date(0).toISOString()}, 'active')
+            INSERT INTO reminders (user_id, label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
+            VALUES (${OWNER}, 'RMS-fire-once', 'One shot', 'once', ${pastAt}, 'notification', ${new Date(0).toISOString()}, 'active')
         `.execute(testDb);
 
         const count = await remindersService.fireDueReminders(new Date());
@@ -155,8 +172,8 @@ describe('remindersService.fireDueReminders — fires a due once reminder (parse
 describe('remindersService.fireDueReminders — fires a due weekly reminder (parseSchedule weekly branch)', () => {
     it('fires and recomputes next fire for a weekly reminder', async () => {
         await sql`
-            INSERT INTO reminders (label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
-            VALUES ('RMS-fire-weekly', 'Weekly fire', 'weekly', '09:00|1,3,5', 'notification', ${new Date(0).toISOString()}, 'active')
+            INSERT INTO reminders (user_id, label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
+            VALUES (${OWNER}, 'RMS-fire-weekly', 'Weekly fire', 'weekly', '09:00|1,3,5', 'notification', ${new Date(0).toISOString()}, 'active')
         `.execute(testDb);
 
         const count = await remindersService.fireDueReminders(new Date());
@@ -175,8 +192,8 @@ describe('remindersService.fireDueReminders — fires with external channel (fir
         (sendExternalForNotification as ReturnType<typeof vi.fn>).mockClear();
 
         await sql`
-            INSERT INTO reminders (label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
-            VALUES ('RMS-fire-external', 'External msg', 'daily', '09:00', 'external', ${new Date(0).toISOString()}, 'active')
+            INSERT INTO reminders (user_id, label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
+            VALUES (${OWNER}, 'RMS-fire-external', 'External msg', 'daily', '09:00', 'external', ${new Date(0).toISOString()}, 'active')
         `.execute(testDb);
 
         await remindersService.fireDueReminders(new Date());
@@ -195,8 +212,8 @@ describe('remindersService.fireDueReminders — fires with both channel (fireOne
         (sendExternalForNotification as ReturnType<typeof vi.fn>).mockClear();
 
         await sql`
-            INSERT INTO reminders (label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
-            VALUES ('RMS-fire-both', 'Both channels', 'daily', '09:00', 'both', ${new Date(0).toISOString()}, 'active')
+            INSERT INTO reminders (user_id, label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
+            VALUES (${OWNER}, 'RMS-fire-both', 'Both channels', 'daily', '09:00', 'both', ${new Date(0).toISOString()}, 'active')
         `.execute(testDb);
 
         await remindersService.fireDueReminders(new Date());
@@ -212,8 +229,8 @@ describe('remindersService.fireDueReminders — fires reminder with empty body (
         (notificationsService.create as ReturnType<typeof vi.fn>).mockClear();
 
         await sql`
-            INSERT INTO reminders (label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
-            VALUES ('RMS-fire-empty-body', '', 'daily', '09:00', 'notification', ${new Date(0).toISOString()}, 'active')
+            INSERT INTO reminders (user_id, label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
+            VALUES (${OWNER}, 'RMS-fire-empty-body', '', 'daily', '09:00', 'notification', ${new Date(0).toISOString()}, 'active')
         `.execute(testDb);
 
         await remindersService.fireDueReminders(new Date());
@@ -226,8 +243,8 @@ describe('remindersService.fireDueReminders — fires reminder with empty body (
 describe('remindersService.fireDueReminders — cron reminder fires (parseSchedule cron + computeNextFire cron)', () => {
     it('fires and recomputes next fire for a cron reminder', async () => {
         await sql`
-            INSERT INTO reminders (label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
-            VALUES ('RMS-fire-cron', 'Cron fire', 'cron', '0 9 * * 1-5', 'notification', ${new Date(0).toISOString()}, 'active')
+            INSERT INTO reminders (user_id, label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
+            VALUES (${OWNER}, 'RMS-fire-cron', 'Cron fire', 'cron', '0 9 * * 1-5', 'notification', ${new Date(0).toISOString()}, 'active')
         `.execute(testDb);
 
         const count = await remindersService.fireDueReminders(new Date());
@@ -246,8 +263,8 @@ describe('remindersService.fireDueReminders — external channel + sendExternalF
         );
 
         await sql`
-            INSERT INTO reminders (label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
-            VALUES ('RMS-ext-throw', 'Should not throw', 'daily', '09:00', 'external', ${new Date(0).toISOString()}, 'active')
+            INSERT INTO reminders (user_id, label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
+            VALUES (${OWNER}, 'RMS-ext-throw', 'Should not throw', 'daily', '09:00', 'external', ${new Date(0).toISOString()}, 'active')
         `.execute(testDb);
 
         // Should not throw even if external notification fails
@@ -262,6 +279,7 @@ describe('remindersService.create — cron with no future fire (computeNextFire 
         // Feb 30th never exists, so croner.nextRun() returns null.
         await expect(
             remindersService.create({
+            user_id: OWNER,
                 label: 'RMS-cron-no-future',
                 body: '',
                 schedule: { kind: 'cron', expr: '0 0 30 2 *' },
@@ -273,6 +291,7 @@ describe('remindersService.create — cron with no future fire (computeNextFire 
 describe('remindersService.create — daily time_of_day with no minutes (computeNextFire daily mm fallback)', () => {
     it('defaults minutes to 0 when time_of_day has no colon', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'RMS-daily-no-mm',
             body: '',
             schedule: { kind: 'daily', time_of_day: '09' },
@@ -291,8 +310,8 @@ describe('remindersService.create — weekly schedule_value with no weekdays seg
         // fireOne -> parseSchedule) by inserting a weekly reminder whose
         // schedule_value has no `|` separator, then firing it.
         await sql`
-            INSERT INTO reminders (label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
-            VALUES ('RMS-weekly-no-weekdays', 'x', 'weekly', '09:00', 'notification', ${new Date(0).toISOString()}, 'active')
+            INSERT INTO reminders (user_id, label, body, schedule_kind, schedule_value, channel, next_fire_at, status)
+            VALUES (${OWNER}, 'RMS-weekly-no-weekdays', 'x', 'weekly', '09:00', 'notification', ${new Date(0).toISOString()}, 'active')
         `.execute(testDb);
 
         // With an empty weekdays set the equivalent cron has no day-of-week
@@ -311,6 +330,7 @@ describe('remindersService.create — weekly schedule landing on a Sunday (compu
             // Monday 2026-06-29T10:00:00Z.
             vi.setSystemTime(new Date('2026-06-29T10:00:00Z'));
             const r = await remindersService.create({
+            user_id: OWNER,
                 label: 'RMS-weekly-sunday',
                 body: '',
                 schedule: { kind: 'weekly', time_of_day: '09:00', weekdays: [7] },
@@ -331,6 +351,7 @@ describe('remindersService.create — weekly candidate slot already in the past 
             // so the offset=0 (today) candidate must be skipped.
             vi.setSystemTime(new Date('2026-06-29T10:00:00Z'));
             const r = await remindersService.create({
+            user_id: OWNER,
                 label: 'RMS-weekly-past-today',
                 body: '',
                 schedule: { kind: 'weekly', time_of_day: '09:00', weekdays: [1] },
@@ -346,6 +367,7 @@ describe('remindersService.create — weekly candidate slot already in the past 
 describe('remindersService.create — weekly time_of_day with no minutes (computeNextFire weekly mm fallback)', () => {
     it('defaults minutes to 0 for a weekly schedule when time_of_day has no colon', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'RMS-weekly-no-mm',
             body: '',
             schedule: { kind: 'weekly', time_of_day: '09', weekdays: [1, 2, 3, 4, 5, 6, 7] },
@@ -363,6 +385,7 @@ describe('remindersService.create — daily time_of_day already past today (comp
             // candidate must roll to tomorrow.
             vi.setSystemTime(new Date('2026-06-29T10:00:00Z'));
             const r = await remindersService.create({
+            user_id: OWNER,
                 label: 'RMS-daily-past-today',
                 body: '',
                 schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -386,6 +409,7 @@ describe('remindersService.update — reminder not found', () => {
 describe('remindersService.update — partial patch (only label, other fields omitted)', () => {
     it('leaves body/channel/schedule untouched when only label is patched', async () => {
         const created = await remindersService.create({
+            user_id: OWNER,
             label: 'RMS-partial-orig',
             body: 'orig body',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -404,6 +428,7 @@ describe('remindersService.update — partial patch (only label, other fields om
 describe('remindersService.update — patches body (patch.body !== undefined branch)', () => {
     it('updates only the body field', async () => {
         const created = await remindersService.create({
+            user_id: OWNER,
             label: 'RMS-patch-body',
             body: 'orig body',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -418,6 +443,7 @@ describe('remindersService.update — patches body (patch.body !== undefined bra
 describe('remindersService.update — patches channel (patch.channel !== undefined branch)', () => {
     it('updates only the channel field', async () => {
         const created = await remindersService.create({
+            user_id: OWNER,
             label: 'RMS-patch-channel',
             body: 'body',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -446,12 +472,14 @@ describe('remindersService.get — reminder not found', () => {
 describe('remindersService.list — filters', () => {
     it('filters by status, channel, and since', async () => {
         const a = await remindersService.create({
+            user_id: OWNER,
             label: 'RMS-list-a',
             body: '',
             schedule: { kind: 'daily', time_of_day: '09:00' },
             channel: 'notification',
         });
         const b = await remindersService.create({
+            user_id: OWNER,
             label: 'RMS-list-b',
             body: '',
             schedule: { kind: 'daily', time_of_day: '10:00' },

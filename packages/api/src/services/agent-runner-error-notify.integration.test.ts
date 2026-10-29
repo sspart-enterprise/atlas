@@ -2,7 +2,10 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 const sendExternal = vi.hoisted(() => vi.fn(async (_id: number, _m: string, _k?: string) => {}));
-vi.mock('./external-notifications.js', () => ({ sendExternalForNotification: sendExternal }));
+vi.mock('./external-notifications.js', () => ({
+    sendExternalForNotification: sendExternal,
+    sendExternalForEach: async (rows: Array<{ id: number; message: string }>, key?: string) => { for (const r of rows) await (sendExternal)(r.id, r.message, key); },
+}));
 vi.mock('./web-push.js', () => ({ sendWebPushForNotification: vi.fn().mockResolvedValue(undefined) }));
 
 import { spawnAgentRun } from './agent-runner.js';
@@ -16,6 +19,8 @@ const env = { ai: process.env['ATLAS_AI_ENABLED'], path: process.env['PATH'] };
 
 beforeEach(async () => {
     await truncateAll();
+    // P2: a notification needs a recipient; with no Task owner it is the org admins.
+    await testDb.insertInto('users').values({ id: 'notify-admin', email: 'notify-admin@test.atlas', display_name: 'Admin', org_role: 'admin' }).onConflict((oc) => oc.column('id').doNothing()).execute();
     sendExternal.mockClear();
     await insertProject('p1', 'ATL');
     await insertAgent({ id: 'agent-coder', status: 'active' });

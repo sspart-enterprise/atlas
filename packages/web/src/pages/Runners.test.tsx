@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import type { IRunner } from '@atlas/shared';
+import { server } from '../test-setup.js';
+import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { makeUser } from '../test-utils/factories.js';
+import { Runners } from './Runners.js';
+import { RunnerConnect } from './RunnerConnect.js';
+
+const BASE = 'http://localhost:3000/api';
+const me = makeUser({ id: 'u-1', org_role: 'member', display_name: 'Mia Member' });
+
+function runner(over: Partial<IRunner> = {}): IRunner {
+    return {
+        id: 'r-1',
+        user_id: 'u-1',
+        user_display_name: 'Mia Member',
+        name: 'laptop',
+        hostname: 'mia-mbp',
+        os: 'darwin',
+        version: '0.2.0',
+        capabilities: { claude: true, copilot: false, ollama: true, gh: true, git: true, versions: {}, logged_in: { gh: false }, simulated: false },
+        workspace_path: '/w',
+        max_parallel_jobs: 2,
+        status: 'online',
+        last_seen_at: '2026-10-28T10:00:00.000Z',
+        revoked_at: null,
+        created_at: '2026-10-28T09:00:00.000Z',
+        live_jobs: [
+            { id: 'j1', runner_id: 'r-1', type: 'agent.run', status: 'running', workflow_run_id: 'w1', agent_run_id: 'a1', created_at: '', started_at: null, finished_at: null },
+        ],
+        ...over,
+    };
+}
+
+describe('My runners', () => {
+    it('lists my runners with status, CLIs, current jobs and Revoke', async () => {
+        let revoked = '';
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/runners`, () => HttpResponse.json([runner()])),
+            http.delete(`${BASE}/runners/:id`, ({ params }) => {
+                revoked = String(params['id']);
+                return new HttpResponse(null, { status: 204 });
+            }),
+        );
+        renderWithProviders(<Runners />, { initialEntries: ['/runners'] });
+        const row = await screen.findByTestId('runner-row-laptop');
+        expect(within(row).getByText('Online')).toBeInTheDocument();
+        expect(within(row).getByText('claude')).toBeInTheDocument();
+        expect(within(row).getByText('agent.run')).toBeInTheDocument();
+        expect(within(row).getByText(/isn’t logged into GitHub/)).toBeInTheDocument();
+        expect(screen.getByText(/atlas-runner configure --url/)).toBeInTheDocument();
+        // Spec §7.1: installed from this server, at its own version.
+        expect(screen.getByText(new RegExp(`npm i -g --allow-scripts=node-pty,esbuild ${window.location.origin}/runner/atlas-runner.tgz`))).toBeInTheDocument();
+        await userEvent.click(within(row).getByRole('button', { name: 'Revoke' }));
+        await waitFor(() => expect(revoked).toBe('r-1'));
+    });
+
+    it('says no runner is online when none is', async () => {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/runners`, () => HttpResponse.json([runner({ status: 'offline', live_jobs: [] })])),
+        );
+        renderWithProviders(<Runners />, { initialEntries: ['/runners'] });
+        expect(await screen.findByText(/No runner online/)).toBeInTheDocument();
+        expect(within(screen.getByTestId('runner-row-laptop')).getByText('Idle')).toBeInTheDocument();
+    });
+
+    it('All runners shows every person’s runners to an admin, revoked and unconnected ones included', async () => {
+        const admin = makeUser({ id: 'u-a', org_role: 'admin', display_name: 'Ada Admin' });
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(admin)),
+            http.get(`${BASE}/admin/runners`, () =>
+                HttpResponse.json([
+                    runner({
+                        id: 'r-2',
+                        name: 'ci-box',
+                        user_display_name: 'Bob',
+                        hostname: null,
+                        os: null,
+                        status: 'offline',
+                        revoked_at: '2026-10-27T00:00:00.000Z',
+                        last_seen_at: null,
+                        capabilities: null,
+                        live_jobs: [],
+                    }),
+                    runner({
+                        id: 'r-3',
+                        name: 'sim',
+                        capabilities: { claude: false, copilot: true, ollama: false, gh: false, git: true, versions: {}, logged_in: { gh: false }, simulated: true },
+                        live_jobs: [],
+                    }),
+                ]),
+            ),
+        );
+        renderWithProviders(<Runners scope="all" />, { initialEntries: ['/admin/runners'] });
+        const revoked = await screen.findByTestId('runner-row-ci-box');
+        expect(screen.getByText('All runners')).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Person' })).toBeInTheDocument();
+        expect(within(revoked).getByText('Bob')).toBeInTheDocument();
+        expect(within(revoked).getByText('Revoked')).toBeInTheDocument();
+        expect(within(revoked).getByText('Not connected yet')).toBeInTheDocument();
+        expect(within(revoked).getByText('Never')).toBeInTheDocument();
+        expect(within(revoked).getAllByText('—')).toHaveLength(2);
+        expect(within(revoked).queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();
+        const sim = screen.getByTestId('runner-row-sim');
+        expect(within(sim).getByText('simulated')).toBeInTheDocument();
+        expect(within(sim).getByText('copilot')).toBeInTheDocument();
+        // gh not installed, so no "not logged into GitHub" nag.
+        expect(within(sim).queryByText(/isn’t logged into GitHub/)).not.toBeInTheDocument();
+        // The admin view has no Add runner card and no "none online" nag.
+        expect(screen.queryByText('Add runner')).not.toBeInTheDocument();
+        expect(screen.queryByText(/No runner online/)).not.toBeInTheDocument();
+    });
+
+    it('shows the error when the runner list fails to load', async () => {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/runners`, () => HttpResponse.json({ error: 'Runners are down' }, { status: 500 })),
+        );
+        renderWithProviders(<Runners />, { initialEntries: ['/runners'] });
+        expect(await screen.findByRole('alert')).toHaveTextContent('Runners are down');
+    });
+
+    it('All runners is Not found for a member', async () => {
+        server.use(http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)), http.get(`${BASE}/admin/runners`, () => HttpResponse.json([])));
+        renderWithProviders(<Runners scope="all" />, { initialEntries: ['/admin/runners'] });
+        expect(await screen.findByText(/not found/i)).toBeInTheDocument();
+    });
+});
+
+describe('Connect runner', () => {
+    it('shows the pending runner for the code in the link and approves it', async () => {
+        let body: unknown = null;
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/runners/connect-requests/:code`, () =>
+                HttpResponse.json({ user_code: 'KQ7M-2XPD', name: 'laptop', hostname: 'mia-mbp', os: 'darwin' }),
+            ),
+            http.post(`${BASE}/runners/approve`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json({ approved: true, runner_id: 'r-1' });
+            }),
+            http.get(`${BASE}/runners`, () => HttpResponse.json([])),
+        );
+        renderWithProviders(<RunnerConnect />, { initialEntries: ['/runners/connect?code=KQ7M-2XPD'] });
+        expect(await screen.findByText(/“laptop”/)).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
+        await waitFor(() => expect(body).toEqual({ user_code: 'KQ7M-2XPD', approve: true }));
+    });
+
+    it('denies a runner without a hostname and says it will not connect', async () => {
+        let body: unknown = null;
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/runners/connect-requests/:code`, () =>
+                HttpResponse.json({ user_code: 'KQ7M-2XPD', name: 'box', hostname: null, os: null }),
+            ),
+            http.post(`${BASE}/runners/approve`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json({ approved: false });
+            }),
+        );
+        renderWithProviders(<RunnerConnect />, { initialEntries: ['/runners/connect'] });
+        // No code in the link: type it (lower case is upper-cased for the user).
+        await userEvent.type(screen.getByRole('textbox', { name: 'Code' }), 'kq7m-2xpd');
+        expect(screen.getByRole('textbox', { name: 'Code' })).toHaveValue('KQ7M-2XPD');
+        expect((await screen.findByText(/to Mia Member\?/)).textContent).toBe('Connect runner “box” to Mia Member?');
+        expect(screen.getByText('KQ7M-2XPD · unknown OS')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Deny' }));
+        expect(await screen.findByText(/Denied. The runner will not connect./)).toBeInTheDocument();
+        expect(body).toEqual({ user_code: 'KQ7M-2XPD', approve: false });
+        expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument();
+    });
+
+    it('shows why an approval failed', async () => {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/runners/connect-requests/:code`, () =>
+                HttpResponse.json({ user_code: 'KQ7M-2XPD', name: 'laptop', hostname: 'mia-mbp', os: 'linux' }),
+            ),
+            http.post(`${BASE}/runners/approve`, () => HttpResponse.json({ error: 'Code already used' }, { status: 409 })),
+        );
+        renderWithProviders(<RunnerConnect />, { initialEntries: ['/runners/connect?code=KQ7M-2XPD'] });
+        await userEvent.click(await screen.findByRole('button', { name: 'Connect' }));
+        expect(await screen.findByText('Code already used')).toBeInTheDocument();
+    });
+
+    it('explains an unknown code', async () => {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/runners/connect-requests/:code`, () =>
+                HttpResponse.json({ error: 'This code is unknown or expired. Run atlas-runner configure again.', kind: 'not_found' }, { status: 404 }),
+            ),
+        );
+        renderWithProviders(<RunnerConnect />, { initialEntries: ['/runners/connect?code=AAAA-BBBB'] });
+        expect(await screen.findByText(/unknown or expired/)).toBeInTheDocument();
+    });
+});

@@ -1,11 +1,13 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { setupServer } from 'msw/node';
 import { http, HttpResponse } from 'msw';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeProjectRepo } from '../../test-utils/factories.js';
 import { SetupTab, scriptSummary } from './SetupTab.js';
 import { Toast } from '../../components/Toast.js';
+import * as apiModule from '../../api/api.js';
 
 const BASE = '/api';
 const PROJECT_ID = 'p1';
@@ -20,7 +22,10 @@ function mockRepos(rows: ReturnType<typeof makeProjectRepo>[]) {
 const server = setupServer();
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+    server.resetHandlers();
+    vi.restoreAllMocks();
+});
 afterAll(() => server.close());
 
 async function openRepo(name: string) {
@@ -167,5 +172,76 @@ describe('SetupTab — dialog', () => {
         const dialog = await openRepo('atlas');
         fireEvent.keyDown(dialog, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('opens a repo whose scripts were never set as two blank editors', async () => {
+        server.use(
+            mockRepos([
+                { ...repo(), setup_sh_body: null, setup_ps1_body: null } as unknown as ReturnType<
+                    typeof makeProjectRepo
+                >,
+            ])
+        );
+        renderWithProviders(<SetupTab projectId={PROJECT_ID} />);
+        const dialog = await openRepo('atlas');
+        expect(within(dialog).getByLabelText('Bash setup script')).toHaveValue('');
+        expect(within(dialog).getByLabelText('PowerShell setup script')).toHaveValue('');
+        expect(within(dialog).getByRole('button', { name: 'Save scripts' })).toBeDisabled();
+    });
+
+    it('a clean dialog follows scripts saved elsewhere; a dirty one keeps the edits', async () => {
+        let stored: Record<string, unknown> = { ...repo(), setup_sh_body: 'v1', setup_ps1_body: null };
+        server.use(http.get(`${BASE}/projects/${PROJECT_ID}/repos`, () => HttpResponse.json([stored])));
+        const queryClient = new QueryClient({
+            defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+        });
+        renderWithProviders(<SetupTab projectId={PROJECT_ID} />, { queryClient });
+        const dialog = await openRepo('atlas');
+        const sh = within(dialog).getByLabelText('Bash setup script');
+        expect(sh).toHaveValue('v1');
+
+        stored = { ...stored, setup_sh_body: 'v2', setup_ps1_body: null };
+        await act(() => queryClient.invalidateQueries());
+        await waitFor(() => expect(sh).toHaveValue('v2'));
+
+        fireEvent.change(sh, { target: { value: 'mine' } });
+        stored = { ...stored, setup_sh_body: 'v3\nmore' };
+        await act(() => queryClient.invalidateQueries());
+        // The list behind the dialog has the new script; the dialog keeps the edit.
+        await waitFor(() =>
+            expect(
+                screen.getByRole('button', { name: 'Edit setup scripts for atlas', hidden: true })
+            ).toHaveTextContent('.sh · 2 lines')
+        );
+        expect(sh).toHaveValue('mine');
+    });
+
+    it('shows Saving… while the save is in flight', async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((r) => (release = r));
+        server.use(
+            mockRepos([repo()]),
+            http.patch(`${BASE}/projects/${PROJECT_ID}/repos/r1`, async () => {
+                await gate;
+                return HttpResponse.json(repo({ setup_sh_body: 'x' }));
+            })
+        );
+        renderWithProviders(<SetupTab projectId={PROJECT_ID} />);
+        const dialog = await openRepo('atlas');
+        fireEvent.change(within(dialog).getByLabelText('Bash setup script'), { target: { value: 'x' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save scripts' }));
+        expect(await within(dialog).findByRole('button', { name: 'Saving…' })).toBeDisabled();
+        release();
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('a failed save with a non-Error reason says "unknown error"', async () => {
+        server.use(mockRepos([repo()]));
+        vi.spyOn(apiModule.api.projects, 'updateRepo').mockRejectedValueOnce('nope');
+        renderWithProviders(<SetupTab projectId={PROJECT_ID} />);
+        const dialog = await openRepo('atlas');
+        fireEvent.change(within(dialog).getByLabelText('Bash setup script'), { target: { value: 'x' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save scripts' }));
+        expect(await within(dialog).findByText(/Could not save: unknown error/)).toBeInTheDocument();
     });
 });

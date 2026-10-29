@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { Topbar } from './Topbar.js';
@@ -78,6 +78,15 @@ describe('Topbar', () => {
         // true. Whether MUI renders the content into a portal depends on
         // the version — the click alone exercises the setNotificationsAnchor
         // callback which is what coverage needs.
+    });
+
+    it('closes the Notifications status popover on Escape', async () => {
+        server.use(...topbarHandlers());
+        renderWithProviders(<Topbar />);
+        fireEvent.click(screen.getByText('Notifications'));
+        const popover = await screen.findByLabelText('Notifications status');
+        fireEvent.keyDown(popover, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByLabelText('Notifications status')).not.toBeInTheDocument());
     });
 
     it('opens the Notifications popover via Enter key on the chip', () => {

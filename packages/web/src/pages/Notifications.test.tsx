@@ -7,6 +7,7 @@ import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { Notifications } from './Notifications.js';
 import { useToast } from '../hooks/useToast.js';
 import { makeNotification } from '../test-utils/factories.js';
+import { makePreferences, makeUser } from '../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -84,13 +85,11 @@ describe('Notifications page', () => {
         expect(document.body).toBeTruthy();
     });
 
-    it('renders "not connected" text with "Settings → Notifications" link when external not configured', async () => {
+    it('renders "not connected" text with "Preferences → Notifications" link when external not configured', async () => {
         server.use(
             ...defaultHandlers,
             // No external_notification_token — externalConnected=false
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({ id: 1, owner_name: 'Owner', onboarding_complete: 1 })
-            )
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: 'Owner' })))
         );
         renderWithProviders(<Notifications />, { initialEntries: ['/notifications'] });
         await waitFor(
@@ -99,7 +98,7 @@ describe('Notifications page', () => {
             },
             { timeout: 3000 }
         );
-        // Click the "Settings → Notifications" link (onClick exercises navigate())
+        // Click the "Preferences → Notifications" link (onClick exercises navigate())
         const settingsLink = screen.queryByText(/settings.*notifications/i);
         if (settingsLink) {
             fireEvent.click(settingsLink);
@@ -131,15 +130,14 @@ describe('Notifications page', () => {
         // Put overrides FIRST so they win over defaultHandlers (MSW processes first-registered first)
         server.use(
             // Override settings: token configured (the API masks it to a _set flag) + chat_id + label
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    id: 1,
-                    owner_name: 'Owner',
-                    onboarding_complete: 1,
-                    external_notification_token_set: true,
-                    external_notification_chat_id: 'chat456',
-                    external_notification_endpoint_label: 'Telegram',
-                })
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(
+                    makePreferences({
+                        notify_token_set: true,
+                        notify_chat_id: 'chat456',
+                        notify_endpoint_label: 'Telegram',
+                    })
+                )
             ),
             // Override notifications — return the "sent" row for the recentSent query
             http.get(`${BASE}/notifications`, ({ request }) => {
@@ -178,15 +176,14 @@ describe('Notifications page', () => {
         // Put overrides FIRST so they win over defaultHandlers
         server.use(
             // Settings with token+chat_id so externalConnected=true — "never" is then visible
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    id: 1,
-                    owner_name: 'Owner',
-                    onboarding_complete: 1,
-                    external_notification_token_set: true,
-                    external_notification_chat_id: 'chat456',
-                    external_notification_endpoint_label: 'Slack',
-                })
+            http.get(`${BASE}/me/preferences`, () =>
+                HttpResponse.json(
+                    makePreferences({
+                        notify_token_set: true,
+                        notify_chat_id: 'chat456',
+                        notify_endpoint_label: 'Slack',
+                    })
+                )
             ),
             // Return empty array for any notifications request — no sent rows → lastDeliveryAt=null → "never"
             http.get(`${BASE}/notifications`, () => HttpResponse.json([])),

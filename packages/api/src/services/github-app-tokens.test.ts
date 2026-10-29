@@ -473,3 +473,37 @@ describe('refreshExpiring', () => {
         expect(result).toEqual({ refreshed: 0, errors: 0 });
     });
 });
+
+
+describe('non-Error failures are still reported by message', () => {
+    const NOW = Date.parse('2026-09-21T12:00:00.000Z');
+
+    beforeEach(async () => {
+        await truncateAll();
+    });
+
+    it('warns with the thrown value when the slug backfill rejects with a non-Error', async () => {
+        await insertAppCredential({ id: 'cred-str', pem: makePem(), app_slug: null });
+        installFetchStub((url) => {
+            if (url.endsWith('/app')) throw 'offline';
+            return jsonResponse({ token: 'ghs_ok', expires_at: '2026-09-21T19:00:00.000Z' });
+        });
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        await refreshCredential('cred-str');
+
+        expect(warnSpy.mock.calls.map((c) => String(c[0]))).toContain('[github-app-tokens] could not backfill app_slug for cred-str: offline');
+        expect((await readCredential('cred-str')).token_encrypted).toBe('enc(ghs_ok)');
+    });
+
+    it('counts a sweep failure that rejects with a non-Error', async () => {
+        await insertAppCredential({ id: 'cred-str2', pem: makePem(), app_installation_id: 93, app_slug: 's' });
+        installFetchStub(() => {
+            throw 'offline';
+        });
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        expect(await refreshExpiring(NOW)).toEqual({ refreshed: 0, errors: 1 });
+        expect(warnSpy.mock.calls.map((c) => String(c[0]))).toContain('[github-app-tokens] refresh of cred-str2 failed: offline');
+    });
+});

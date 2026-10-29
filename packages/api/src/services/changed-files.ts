@@ -70,7 +70,7 @@ export function renderChangedFiles(input: ChangedFilesInput): string {
         .filter(Boolean)
         .map((l) => {
             const parts = l.split(/\t+/);
-            const code = parts[0] ?? '';
+            const code = parts[0]!;
             // A rename row is `R096\told\tnew`; the destination is what exists now.
             const path = (parts.length > 2 ? parts[parts.length - 1] : parts[1]) ?? '';
             return { code, path };
@@ -127,8 +127,8 @@ async function git(cwd: string, args: string[]): Promise<string> {
  */
 export async function resolveBaseRef(cwd: string): Promise<string | null> {
     try {
-        const head = (await git(cwd, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])).trim();
-        if (head) return head;
+        // Exits non-zero when origin/HEAD is not set, so an answer is a ref.
+        return (await git(cwd, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])).trim();
     } catch {
         /* not set up — fall through to the conventional names */
     }
@@ -155,8 +155,8 @@ export async function writeChangedFiles(worktreePath: string): Promise<string | 
     try {
         const base = await resolveBaseRef(worktreePath);
         if (!base) return null;
+        // Exits non-zero (caught below) when there is no common ancestor.
         const mergeBase = (await git(worktreePath, ['merge-base', 'HEAD', base])).trim();
-        if (!mergeBase) return null;
 
         const [committed, stat, dirty] = await Promise.all([
             git(worktreePath, ['diff', '--name-status', `${mergeBase}..HEAD`]),

@@ -1,0 +1,120 @@
+import { useState } from 'react';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import type { IOrgSettings } from '@atlas/shared';
+import { PageHeader } from '../components/PageHeader.js';
+import { useSetPageTitle } from '../components/shell/index.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
+import { useSettings, useUpdateSso } from '../hooks/useSettings.js';
+import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { NotFound } from './NotFound.js';
+
+function SsoForm({ org }: { org: IOrgSettings }) {
+    const save = useUpdateSso();
+    const [issuer, setIssuer] = useState(org.oidc_issuer ?? '');
+    const [clientId, setClientId] = useState(org.oidc_client_id ?? '');
+    // Write-only: the API never returns the secret, only whether one is saved.
+    const [secret, setSecret] = useState('');
+    const [domains, setDomains] = useState(org.oidc_allowed_domains.join(', '));
+    const [adminGroup, setAdminGroup] = useState(org.oidc_admin_group ?? '');
+
+    const domainList = domains
+        .split(',')
+        .map((d) => d.trim())
+        .filter(Boolean);
+    const ready = issuer.trim() && clientId.trim() && adminGroup.trim() && domainList.length > 0;
+
+    return (
+        <Stack
+            component="form"
+            spacing={3}
+            onSubmit={(e) => {
+                e.preventDefault();
+                save.mutate(
+                    {
+                        issuer: issuer.trim(),
+                        client_id: clientId.trim(),
+                        allowed_domains: domainList,
+                        admin_group: adminGroup.trim(),
+                        ...(secret ? { client_secret: secret } : {}),
+                    },
+                    { onSuccess: () => setSecret('') }
+                );
+            }}
+        >
+            <TextField
+                label="Issuer URL"
+                required
+                value={issuer}
+                onChange={(e) => setIssuer(e.target.value)}
+                helperText="Your identity provider's OIDC issuer, e.g. https://login.example.com"
+            />
+            <TextField label="Client ID" required value={clientId} onChange={(e) => setClientId(e.target.value)} />
+            <TextField
+                label="Client secret"
+                type="password"
+                autoComplete="new-password"
+                value={secret}
+                onChange={(e) => setSecret(e.target.value)}
+                helperText={
+                    org.oidc_client_secret_set
+                        ? 'A secret is saved. Leave blank to keep it.'
+                        : 'No secret saved yet. Single sign-on needs one.'
+                }
+            />
+            <TextField
+                label="Allowed domains"
+                required
+                value={domains}
+                onChange={(e) => setDomains(e.target.value)}
+                helperText="Comma-separated email domains that may sign in, e.g. example.com"
+            />
+            <TextField
+                label="Admin group"
+                required
+                value={adminGroup}
+                onChange={(e) => setAdminGroup(e.target.value)}
+                helperText="Members of this group sign in as org admins."
+            />
+            {save.error && <Alert severity="error">{save.error.message}</Alert>}
+            {save.isSuccess && !save.isPending && <Alert severity="success">Single sign-on saved.</Alert>}
+            <Button
+                type="submit"
+                variant="contained"
+                sx={{ alignSelf: 'flex-start' }}
+                disabled={!ready || save.isPending}
+            >
+                Save
+            </Button>
+        </Stack>
+    );
+}
+
+/** Admin → SSO (spec §3.2, §9): the OIDC provider people sign in with. */
+export function AdminSso() {
+    useSetPageTitle('SSO');
+    const user = useCurrentUser();
+    const { data } = useSettings();
+
+    if (user && user.org_role !== 'admin') return <NotFound />;
+    return (
+        <Box sx={{ px: { xs: 3, md: 8 }, py: 4, maxWidth: 880 }}>
+            <PageHeader
+                icon="security"
+                title="SSO"
+                subtitle="The OpenID Connect provider people sign in with. Changes are audited."
+            />
+            {!user || !data ? (
+                <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
+                    <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+                </Box>
+            ) : (
+                <SsoForm org={data} />
+            )}
+        </Box>
+    );
+}

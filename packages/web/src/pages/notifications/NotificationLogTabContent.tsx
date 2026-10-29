@@ -8,12 +8,12 @@ import Tooltip from '@mui/material/Tooltip';
 import SendRounded from '@mui/icons-material/SendRounded';
 import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
-import type { INotification, NotificationDeliveryStatus, ISettings } from '@atlas/shared';
+import type { INotification, NotificationDeliveryStatus, IUserPreferences } from '@atlas/shared';
 import { useResendNotification, useCancelNotification } from '../../hooks/useNotifications.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { api } from '../../api/api.js';
-import { isExternalChannelConnected } from '../../hooks/useSettings.js';
+import { isExternalChannelConnected } from '../../hooks/usePreferences.js';
 import { FilterPill } from '../../components/filterPrimitives.js';
 import { HeroEmptyState } from '../../components/HeroEmptyState.js';
 import { KindIcon } from '../../components/KindIcon.js';
@@ -27,11 +27,11 @@ const MONO = '"JetBrains Mono", monospace';
 type Filter = 'all' | NotificationDeliveryStatus | 'skipped';
 
 interface Props {
-    settings: ISettings | undefined;
+    prefs: IUserPreferences | undefined;
     allRows: INotification[];
 }
 
-export function NotificationLogTabContent({ settings, allRows }: Props) {
+export function NotificationLogTabContent({ prefs, allRows }: Props) {
     const isMobile = useIsMobile();
     const [filter, setFilter] = useState<Filter>('all');
 
@@ -65,10 +65,10 @@ export function NotificationLogTabContent({ settings, allRows }: Props) {
     );
 
     // A held row goes out on the first minute tick after the window closes.
-    const heldUntil = settings?.quiet_hours_to ?? null;
+    const heldUntil = prefs?.quiet_hours_to ?? null;
 
     if (externalRows.length === 0) {
-        return <EmptyState settings={settings} />;
+        return <EmptyState prefs={prefs} />;
     }
 
     return (
@@ -119,7 +119,7 @@ export function NotificationLogTabContent({ settings, allRows }: Props) {
                         onClick={() => setFilter('skipped')}
                     />
                 </PillRow>
-                {settings?.external_notification_endpoint_label && isExternalChannelConnected(settings) && (
+                {prefs?.notify_endpoint_label && isExternalChannelConnected(prefs) && (
                     <Box
                         sx={{
                             display: 'inline-flex',
@@ -136,7 +136,7 @@ export function NotificationLogTabContent({ settings, allRows }: Props) {
                             ·
                         </Box>
                         <Box component="span" sx={{ fontFamily: MONO, color: ATLAS_PALETTE.slate }}>
-                            {settings.external_notification_endpoint_label}
+                            {prefs.notify_endpoint_label}
                         </Box>
                         <Box component="span" sx={{ color: ATLAS_PALETTE.slate30 }}>
                             ·
@@ -574,18 +574,18 @@ function StatusChip({
     );
 }
 
-function EmptyState({ settings }: { settings: ISettings | undefined }) {
+function EmptyState({ prefs }: { prefs: IUserPreferences | undefined }) {
     const toast = useToast();
     const queryClient = useQueryClient();
     const [testing, setTesting] = useState(false);
-    const endpointLabel = settings?.external_notification_endpoint_label ?? null;
-    const chatId = settings?.external_notification_chat_id ?? null;
-    const connected = isExternalChannelConnected(settings);
+    const endpointLabel = prefs?.notify_endpoint_label ?? null;
+    const chatId = prefs?.notify_chat_id ?? null;
+    const connected = isExternalChannelConnected(prefs);
 
     async function handleSendTest() {
         setTesting(true);
         try {
-            const r = await api.settings.testExternalNotification();
+            const r = await api.preferences.notifyTest();
             if (r.ok) toast.show({ message: 'Test message sent' });
             else
                 toast.show(
@@ -597,7 +597,7 @@ function EmptyState({ settings }: { settings: ISettings | undefined }) {
             toast.show({ message: 'Test failed', detail: err instanceof Error ? err.message : String(err) });
         } finally {
             // The test result moves the connection pill and endpoint label.
-            void queryClient.invalidateQueries({ queryKey: ['settings'] });
+            void queryClient.invalidateQueries({ queryKey: ['preferences'] });
             setTesting(false);
         }
     }

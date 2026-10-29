@@ -4,6 +4,8 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { MarketplaceAgentCard } from './MarketplaceAgentCard.js';
+import { Toast } from '../../components/Toast.js';
+import { api } from '../../api/api.js';
 import type { IMarketplaceAgentSummary } from '@atlas/shared';
 
 function makeSummary(overrides: Partial<IMarketplaceAgentSummary> = {}): IMarketplaceAgentSummary {
@@ -374,5 +376,66 @@ describe('MarketplaceAgentCard', () => {
         // The material-icon span should contain the fallback "smart_toy"
         const glyphSpan = document.querySelector('.material-symbols-rounded');
         expect(glyphSpan?.textContent).toBe('smart_toy');
+    });
+});
+
+describe('MarketplaceAgentCard — failed installs and closing', () => {
+    const BASE = 'http://localhost:3000/api';
+    function mount() {
+        renderWithProviders(
+            <>
+                <MarketplaceAgentCard agent={makeSummary()} onOpen={() => {}} onAfterInstall={() => {}} />
+                <Toast />
+            </>
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    }
+
+    it('says why an install failed when it is not a slug clash', async () => {
+        server.use(
+            http.post(`${BASE}/marketplace/agents/agent-coder/install`, () =>
+                HttpResponse.json({ error: "model 'haiku' is not in the registry" }, { status: 400 })
+            )
+        );
+        mount();
+        fireEvent.click(await screen.findByRole('button', { name: /add to my agents/i }));
+        expect(await screen.findByText("Couldn't install this agent")).toBeInTheDocument();
+        expect(screen.getByText("model 'haiku' is not in the registry")).toBeInTheDocument();
+    });
+
+    it('shows a non-Error install rejection as text', async () => {
+        const spy = vi.spyOn(api.marketplace, 'install').mockRejectedValueOnce('catalog offline');
+        try {
+            mount();
+            fireEvent.click(await screen.findByRole('button', { name: /add to my agents/i }));
+            expect(await screen.findByText('catalog offline')).toBeInTheDocument();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('closes on Cancel, but not while the install is in flight', async () => {
+        let release: () => void = () => {};
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        server.use(
+            http.post(`${BASE}/marketplace/agents/agent-coder/install`, async () => {
+                await gate;
+                return HttpResponse.json({ id: 'agent-coder' });
+            }),
+            http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([]))
+        );
+        mount();
+        fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByText(/add coder to your agents/i)).not.toBeInTheDocument());
+
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        fireEvent.click(await screen.findByRole('button', { name: /add to my agents/i }));
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled());
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+        expect(screen.getByText(/add coder to your agents/i)).toBeInTheDocument();
+        release();
+        await waitFor(() => expect(screen.queryByText(/add coder to your agents/i)).not.toBeInTheDocument());
     });
 });

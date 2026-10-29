@@ -1,12 +1,35 @@
 import { describe, expect, it, vi } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
+import { makeUser } from '../../test-utils/factories.js';
 import { MoreSheet } from './MoreSheet.js';
 import * as sidenavModule from '../../hooks/useSidenavCounts.js';
 
 describe('MoreSheet', () => {
+    it('gives an org admin the Admin pages too (sidenav parity)', async () => {
+        server.use(...defaultHandlers);
+        renderWithProviders(<MoreSheet open onClose={vi.fn()} />);
+        for (const label of ['Org settings', 'Service credentials', 'Shared secrets', 'Model registry', 'Jira', 'Users']) {
+            expect(await screen.findByText(label)).toBeInTheDocument();
+        }
+    });
+
+    it('hides the Admin pages from a member (hidden, not greyed)', async () => {
+        server.use(
+            http.get('http://localhost:3000/api/auth/me', () => HttpResponse.json(makeUser({ org_role: 'member' }))),
+            ...defaultHandlers,
+        );
+        renderWithProviders(<MoreSheet open onClose={vi.fn()} />);
+        expect(await screen.findByText('Preferences')).toBeInTheDocument();
+        await new Promise((r) => setTimeout(r, 50));
+        for (const label of ['Org settings', 'Shared secrets', 'Users', 'Audit log']) {
+            expect(screen.queryByText(label)).not.toBeInTheDocument();
+        }
+    });
+
     it('renders nav items when open', () => {
         server.use(...defaultHandlers);
         renderWithProviders(<MoreSheet open onClose={vi.fn()} />);
@@ -15,7 +38,7 @@ describe('MoreSheet', () => {
         // doesn't silently drop the entry.
         expect(document.body.textContent).toContain('Scratch Pad');
         expect(document.body.textContent).toContain('Projects');
-        expect(document.body.textContent).toContain('Settings');
+        expect(document.body.textContent).toContain('Preferences');
         // Sidenav-parity anchors — every sidenav destination must also be
         // reachable from the mobile More sheet. If one of these gets
         // dropped, a phone user loses access to the route entirely.

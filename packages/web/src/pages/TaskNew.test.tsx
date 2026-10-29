@@ -7,6 +7,7 @@ import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { TaskNew, taskNewBannerCopy } from './TaskNew.js';
 import { makeAgent, makeProject, makeProjectRepo, makeTask } from '../test-utils/factories.js';
 import { makeWorkflow } from '../test-utils/workflowFixtures.js';
+import { makeUser } from '../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -646,18 +647,16 @@ it('submit happy-path with non-OWNER assignee (line 130 cond-expr false + line 1
     expect(document.body).toBeTruthy();
 });
 
-it('ownerName falls back to "Owner" when settings returns null owner_name (L104 ?? false branch)', async () => {
+it('the Reporter defaults to the signed-in user', async () => {
     server.use(
-        http.get(`${BASE}/settings`, () =>
-            HttpResponse.json({ id: 1, owner_name: null, onboarding_complete: 1 })
-        ),
+        http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: 'Grace' }))),
         http.get(`${BASE}/projects`, () => HttpResponse.json([makeProject()])),
         http.get(`${BASE}/agents`, () => HttpResponse.json([])),
         http.get(`${BASE}/projects/:id/labels`, () => HttpResponse.json({ labels: [] }))
     );
     renderWithProviders(<TaskNew />, { initialEntries: ['/tasks/new'] });
     const reporter = await screen.findByRole('combobox', { name: 'Reporter' });
-    expect(reporter).toHaveTextContent('Owner (Owner)');
+    await waitFor(() => expect(reporter).toHaveTextContent('Grace (Owner)'));
 });
 
 it('assignee picker lists PO-role agents first under "Suggested"', async () => {

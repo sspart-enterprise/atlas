@@ -14,10 +14,11 @@ import { AgentSelect } from '../components/AgentSelect.js';
 import { RepoSelect } from '../components/RepoSelect.js';
 import { useCreateTask, useTransitionTask } from '../hooks/useTasks.js';
 import { useProjects } from '../hooks/useProjects.js';
+import { useProjectRoles } from '../hooks/useTeam.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useWorkflows } from '../hooks/useWorkflows.js';
 import { useAgents } from '../hooks/useAgents.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { useToast } from '../hooks/useToast.js';
 import { useDraftGuard } from '../hooks/useDraftGuard.js';
 import { MOBILE_SHELL, ATLAS_PALETTE } from '../theme/tokens.js';
@@ -58,9 +59,12 @@ export function TaskNew() {
     const [params] = useSearchParams();
     const defaultProjectName = params.get('project');
 
-    const { data: projects = [] } = useProjects();
+    const { data: allProjects = [] } = useProjects();
+    // Only projects the caller may create Tasks in (members and admins, spec §5.1).
+    const roleOf = useProjectRoles(allProjects.map((p) => p.id));
+    const projects = allProjects.filter((p) => roleOf(p.id).canWrite);
     const { data: agents = [] } = useAgents();
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
     const { data: workflows = [] } = useWorkflows();
     const createTask = useCreateTask();
     const transitionTask = useTransitionTask();
@@ -70,7 +74,8 @@ export function TaskNew() {
     // on a fresh load the projects arrive after the first render, and a value
     // copied into useState then stayed '' for good.
     const defaultProjectId = defaultProjectName
-        ? (projects.find((p) => p.id === defaultProjectName || p.name === defaultProjectName)?.id ?? '')
+        ? (projects.find((p) => p.id === defaultProjectName || p.name === defaultProjectName)?.id ??
+          '')
         : '';
 
     const activeAgents = useMemo(() => agents.filter((w) => w.status === 'active'), [agents]);
@@ -117,7 +122,9 @@ export function TaskNew() {
 
     useDraftGuard(Boolean(title.trim() || description.trim()));
 
-    const ownerName = settings?.owner_name ?? 'Owner';
+    // AgentSelect drops its Owner option (and becomes clearable) for an empty
+    // name; flipping that mid-mount while /auth/me loads broke the picker.
+    const ownerName = currentUser?.display_name || 'Owner';
     const projectMissing = projects.length === 0;
     // ADR 0018 — a Task always names at least one repo. Only gate once a
     // project is chosen: before that the form's own "X is required" validation
@@ -278,8 +285,8 @@ export function TaskNew() {
                             component="span"
                             sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}
                         >
-                            — what you're trying to do, why it matters, anything the work needs
-                            to know
+                            — what you're trying to do, why it matters, anything the work needs to
+                            know
                         </Box>
                     </Typography>
                     <TextField

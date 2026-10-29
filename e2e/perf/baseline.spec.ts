@@ -51,7 +51,7 @@ test.describe('perf baseline', () => {
         '/reminders',
         '/guardrails',
         '/settings',
-        '/settings/credentials',
+        '/admin/credentials',
         '/analytics',
         '/scratch-pad',
     ] as const;

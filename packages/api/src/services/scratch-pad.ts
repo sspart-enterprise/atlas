@@ -50,7 +50,7 @@ function rowToScratchPad(row: Record<string, unknown>): IScratchPad {
 }
 
 export const scratchPadService = {
-    async list(): Promise<IScratchPad[]> {
+    async list(userId: string): Promise<IScratchPad[]> {
         // Sweep tiles left blank (no body, title blank or the inferred
         // "Untitled") — the web editor deletes these on close, this catches
         // ones abandoned by navigating away. The age gate keeps a freshly
@@ -65,9 +65,15 @@ export const scratchPadService = {
         const rows = await db
             .selectFrom('scratch_pad')
             .selectAll()
+            .where('user_id', '=', userId)
             .orderBy('updated_at', 'desc')
             .execute();
         return rows.map((r) => rowToScratchPad(r as never));
+    },
+
+    async isOwnedBy(id: string, userId: string): Promise<boolean> {
+        const row = await db.selectFrom('scratch_pad').select('id').where('id', '=', id).where('user_id', '=', userId).executeTakeFirst();
+        return !!row;
     },
 
     async get(id: string): Promise<IScratchPad | undefined> {
@@ -79,7 +85,7 @@ export const scratchPadService = {
         return row ? rowToScratchPad(row as never) : undefined;
     },
 
-    async create(input: CreateInput): Promise<IScratchPad> {
+    async create(input: CreateInput, userId: string): Promise<IScratchPad> {
         const id = input.id ?? randomUUID();
         const title = input.title ?? '';
         const body_md = input.body_md ?? '';
@@ -87,6 +93,7 @@ export const scratchPadService = {
             .insertInto('scratch_pad')
             .values({
                 id,
+                user_id: userId,
                 title,
                 body_md,
             })

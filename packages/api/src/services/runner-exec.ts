@@ -1,0 +1,193 @@
+import {
+    CLI_DIALECT,
+    type AgentCli,
+    type ICheckoutPrepareResult,
+    type ICommandRunResult,
+    type IGitOpPayload,
+    type IGitOpResult,
+    type IProjectRepo,
+    type IRunnerCheckoutRef,
+    type IRunnerRepo,
+    type IWorkflowGraph,
+} from '@atlas/shared';
+import { sql } from 'kysely';
+import { db } from '../db/kysely-client.js';
+import { ApiError } from '../utils/errors.js';
+import { callRunner, onlineRunnerIds, runnerInfo, RunnerGoneError } from './runner-rpc.js';
+import { runRepos } from './run-repos.js';
+import { mergeSecrets } from './secret-substitution.js';
+import { environmentSecretsService } from './environment-secrets.js';
+import { projectEnvFileService } from './project-env-file.js';
+
+// Spec §7.5 — the engine's git and script steps for a run pinned to a runner.
+// Each wrapper names the run's repos and branch; the runner derives the
+// folders itself, so `workflow_runs.worktree_path` is a path on that runner.
+
+/** Spec §7.5 dispatch: `runner` pins runs to the Task owner's runner; `local` executes in-process (tests, single-machine dev). */
+export function executionMode(): 'runner' | 'local' {
+    return process.env['ATLAS_EXECUTION']?.trim().toLowerCase() === 'local' ? 'local' : 'runner';
+}
+
+export function isRunnerGone(err: unknown): err is RunnerGoneError {
+    return err instanceof RunnerGoneError;
+}
+
+export interface IRunRef {
+    id: string;
+    runner_id: string | null;
+    project_id: string | null;
+    item_id: string | null;
+    branch: string | null;
+}
+
+export function toRunnerRepo(repo: IProjectRepo): IRunnerRepo {
+    // A repo with no remote (the agent-test sample) is cloned from its server path: same machine only.
+    return { id: repo.id, name: repo.name, url: repo.git_url || repo.git_path, default_branch: repo.default_branch?.trim() || 'main' };
+}
+
+export async function checkoutRef(run: IRunRef): Promise<{ ref: IRunnerCheckoutRef; repos: IProjectRepo[] }> {
+    const { repos } = await runRepos({ project_id: run.project_id, item_id: run.item_id, branch: run.branch });
+    return { ref: { run_id: run.id, repos: repos.map((r) => toRunnerRepo(r.repo)), branch: run.branch ?? '' }, repos: repos.map((r) => r.repo) };
+}
+
+function runnerOf(run: IRunRef): string {
+    /* v8 ignore next -- callers branch on runner_id first */
+    if (!run.runner_id) throw new Error(`Workflow run ${run.id} is not pinned to a runner`);
+    return run.runner_id;
+}
+
+/** `checkout.prepare`; records where the runner keeps each clone (`runner_checkouts`). */
+export async function runnerPrepare(run: IRunRef, pushUpstream: boolean, commitMessage: string | null): Promise<ICheckoutPrepareResult> {
+    const { ref } = await checkoutRef(run);
+    if (ref.repos.length === 0) throw new Error('Project has no repository');
+    const result = await callRunner<ICheckoutPrepareResult>(
+        runnerOf(run),
+        'checkout.prepare',
+        { ...ref, push_upstream: pushUpstream, commit_message: commitMessage },
+        { workflowRunId: run.id },
+    );
+    const now = new Date().toISOString();
+    for (const repo of ref.repos) {
+        await db
+            .insertInto('runner_checkouts')
+            .values({ runner_id: runnerOf(run), repo_id: repo.id, path: result.paths[repo.id] ?? '', clone_status: 'ready', last_fetch_at: now })
+            .onConflict((oc) => oc.columns(['runner_id', 'repo_id']).doUpdateSet({ path: result.paths[repo.id] ?? '', clone_status: 'ready', last_fetch_at: now }))
+            .execute();
+    }
+    return result;
+}
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+type GitOp = DistributiveOmit<IGitOpPayload, keyof IRunnerCheckoutRef | 'repo_id'>;
+
+export async function runnerGitOp(run: IRunRef, repoId: string, op: GitOp): Promise<IGitOpResult> {
+    const { ref } = await checkoutRef(run);
+    return callRunner<IGitOpResult>(runnerOf(run), 'git.op', { ...ref, repo_id: repoId, ...op }, { workflowRunId: run.id, timeoutMs: 30 * 60_000 });
+}
+
+/** Every secret value a project's runs may print, for the runner to mask (never stored in runner_jobs). */
+export async function secretValues(projectId: string | null): Promise<string[]> {
+    const envSecrets = await environmentSecretsService.decryptAll();
+    const projectVars = projectId ? await projectEnvFileService.dbList(projectId) : [];
+    return [...mergeSecrets(envSecrets, new Map(projectVars.map((v) => [v.key, v.value]))).values()];
+}
+
+export async function runnerCommand(
+    run: IRunRef,
+    repo: IProjectRepo,
+    command: string,
+    log: { step_id: string; step_label: string; repo_name?: string },
+): Promise<ICommandRunResult> {
+    const { ref } = await checkoutRef(run);
+    let redact: string[];
+    try {
+        redact = await secretValues(repo.project_id);
+    } catch {
+        // Without the secret set nothing could be masked: report the step as not run (ADR 0020).
+        return { kind: 'unavailable', reason: 'the secret set could not be loaded to mask the output' };
+    }
+    const timeout = Number(process.env['ATLAS_GATE_TIMEOUT_MS']) || 600_000;
+    return callRunner<ICommandRunResult>(
+        runnerOf(run),
+        'command.run',
+        { ...ref, repo_id: repo.id, command, timeout_ms: timeout, redact, log },
+        { workflowRunId: run.id, timeoutMs: timeout + 60_000 },
+    );
+}
+
+/**
+ * Spec §7.5 dispatch: an online, non-revoked runner of `userId` with a free
+ * slot and the CLIs the workflow's agents need (plus `gh` when it raises a
+ * PR); the one with the fewest live runs wins. Null = the Task waits.
+ */
+export async function pickRunner(
+    userId: string | null,
+    workflow: { graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean },
+): Promise<string | null> {
+    const online = onlineRunnerIds();
+    if (!userId || online.length === 0) return null;
+    const rows = await db
+        .selectFrom('runners as r')
+        .select([
+            'r.id',
+            'r.max_parallel_jobs',
+            sql<string>`(select count(*) from workflow_runs w where w.runner_id = r.id and w.status = 'running' and w.parent_workflow_run_id is null)`.as('live'),
+        ])
+        .where('r.user_id', '=', userId)
+        .where('r.revoked_at', 'is', null)
+        .where('r.id', 'in', online)
+        .execute();
+    const agentIds = workflow.graph.nodes.flatMap((n) => (n.type === 'agent' && n.agent_id ? [n.agent_id] : []));
+    const clis = agentIds.length
+        ? (await db.selectFrom('agents').select('cli').where('id', 'in', agentIds).execute()).map((a) => a.cli as AgentCli)
+        : [];
+    const dialects = new Set(clis.map((c) => (c === 'ollama' ? 'ollama' : CLI_DIALECT[c])));
+    const fit = rows.filter((r) => {
+        if (Number(r.live) >= r.max_parallel_jobs) return false;
+        const caps = runnerInfo(r.id)?.capabilities;
+        if (!caps) return false;
+        if (caps.simulated) return true;
+        if ([...dialects].some((d) => !caps[d as 'claude' | 'copilot' | 'ollama'])) return false;
+        return !(workflow.raises_pr && workflow.push_code) || caps.gh;
+    });
+    fit.sort((a, b) => Number(a.live) - Number(b.live));
+    return fit[0]?.id ?? null;
+}
+
+const NO_RUNNER_MESSAGE = 'No runner online. Start `atlas-runner run` on your machine.';
+
+/**
+ * Spec §11 item 5: the runner that does a person's own work (a terminal,
+ * Run-now, an agent test, a memory regeneration). The named one must be
+ * theirs and online; otherwise their online runner with the fewest live jobs.
+ */
+export async function userRunner(userId: string | null, runnerId?: string | null): Promise<string> {
+    const online = onlineRunnerIds();
+    const rows = userId
+        ? await db
+              .selectFrom('runners as r')
+              .select([
+                  'r.id',
+                  'r.name',
+                  sql<string>`(select count(*) from runner_jobs j where j.runner_id = r.id and j.status in ('sent', 'running'))`.as('live'),
+              ])
+              .where('r.user_id', '=', userId)
+              .where('r.revoked_at', 'is', null)
+              .execute()
+        : [];
+    if (runnerId) {
+        const row = rows.find((r) => r.id === runnerId);
+        if (!row) throw new ApiError('not_found', 'Runner not found', 404);
+        if (!online.includes(row.id)) throw new ApiError('conflict', `Runner ${row.name} is offline. Start \`atlas-runner run --name ${row.name}\` on its machine.`, 409, { code: 'runner_offline' });
+        return row.id;
+    }
+    const live = rows.filter((r) => online.includes(r.id)).sort((a, b) => Number(a.live) - Number(b.live));
+    if (!live[0]) throw new ApiError('conflict', NO_RUNNER_MESSAGE, 409, { code: 'no_runner' });
+    return live[0].id;
+}
+
+/** A session or test pinned to a runner that is not connected right now. */
+export async function runnerOfflineError(runnerId: string): Promise<ApiError> {
+    const row = await db.selectFrom('runners').select('name').where('id', '=', runnerId).executeTakeFirst();
+    return new ApiError('conflict', `Waiting for runner ${row?.name ?? runnerId}: start it, then try again.`, 409, { code: 'runner_offline' });
+}

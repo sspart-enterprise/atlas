@@ -191,3 +191,27 @@ describe('empty input', () => {
         expect(buildSplitRows(file)).toEqual([]);
     });
 });
+
+describe('diffRows — large and lopsided change blocks', () => {
+    it('drops word-diff counterparts for a block over the cap, in both views', () => {
+        const body = [
+            ...Array.from({ length: 201 }, (_, i) => `-old${i}`),
+            ...Array.from({ length: 201 }, (_, i) => `+new${i}`),
+        ];
+        const file = fileFrom(body, '@@ -1,201 +1,201 @@');
+        const unified = buildUnifiedRows(file).filter((r): r is UnifiedRow => r.kind !== 'hunk');
+        expect(unified).toHaveLength(402);
+        expect(unified.every((r) => r.counterpart === null)).toBe(true);
+        expect(pairs(file).every((p) => !p.paired)).toBe(true);
+    });
+
+    it('gives extra additions no counterpart when a block adds more than it deletes', () => {
+        const file = fileFrom(['-a', '+A', '+B'], '@@ -1,1 +1,2 @@');
+        const unified = buildUnifiedRows(file) as UnifiedRow[];
+        expect(unified.map((r) => [r.kind, r.content, r.counterpart])).toEqual([
+            ['del', 'a', 'A'],
+            ['add', 'A', 'a'],
+            ['add', 'B', null],
+        ]);
+    });
+});

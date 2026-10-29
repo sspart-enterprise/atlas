@@ -6,7 +6,7 @@ import LinearProgress from '@mui/material/LinearProgress';
 import Link from '@mui/material/Link';
 import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
-import type { IWorkflowQueueEntry, IWorkflowRunSummary } from '@atlas/shared';
+import type { ITask, IWorkflowQueueEntry, IWorkflowRunSummary } from '@atlas/shared';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { itemPath } from '../../utils/itemPath.js';
 import { formatAbsolute } from '../../utils/time.js';
@@ -18,14 +18,17 @@ interface Props {
     entry: IWorkflowQueueEntry;
     projectName: string;
     agentsById: Map<string, AgentSummary>;
-    onToggleActive: (active: boolean) => void;
+    /** Omit when the viewer may not edit this workflow (spec §5.1). */
+    onToggleActive?: ((active: boolean) => void) | undefined;
     onStart: (taskId: string) => void;
+    /** Own-Task rule (spec §5.1): who may start this queued Task. */
+    mayStart: (task: ITask) => boolean;
     starting: boolean;
 }
 
 const NODE_LABEL = {
     start: 'Starting',
-    owner: 'Owner',
+    owner: 'Task owner',
     subtasks: 'Sub-tasks',
     // A Script step runs a command, not an agent, so the queue shows that a
     // command is running rather than who is working.
@@ -144,6 +147,7 @@ export function WorkflowQueueCard({
     agentsById,
     onToggleActive,
     onStart,
+    mayStart,
     starting,
 }: Props) {
     const { workflow: wf, running, waiting, queued } = entry;
@@ -198,12 +202,14 @@ export function WorkflowQueueCard({
                     >
                         {active ? 'Active' : 'Paused'}
                     </Typography>
-                    <Switch
-                        size="small"
-                        checked={active}
-                        onChange={(e) => onToggleActive(e.target.checked)}
-                        slotProps={{ input: { 'aria-label': `${wf.name} active` } }}
-                    />
+                    {onToggleActive && (
+                        <Switch
+                            size="small"
+                            checked={active}
+                            onChange={(e) => onToggleActive(e.target.checked)}
+                            slotProps={{ input: { 'aria-label': `${wf.name} active` } }}
+                        />
+                    )}
                 </Box>
             </Box>
 
@@ -296,7 +302,7 @@ export function WorkflowQueueCard({
                             {i + 1}
                         </Box>
                         <TaskRef id={t.id} title={t.title} />
-                        {free > 0 && (
+                        {free > 0 && mayStart(t) && (
                             <Button
                                 size="small"
                                 variant="outlined"

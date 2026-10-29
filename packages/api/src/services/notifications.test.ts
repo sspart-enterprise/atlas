@@ -7,8 +7,20 @@ import { broadcastSSE } from '../routes/events.js';
 import { closeTestDb, truncateAll, testDb } from '../../tests/_pg-db.js';
 import { insertItem, insertProject } from '../../tests/_items.js';
 
+
+// P2: create() returns one row per recipient; these tests have one recipient.
+async function createOne(data: Parameters<typeof notificationsService.create>[0]) {
+    const [row] = await notificationsService.create(data);
+    if (!row) throw new Error('no recipient for the notification');
+    return row;
+}
+
+const ADMIN = 'notify-admin';
+
 beforeEach(async () => {
     await truncateAll();
+    // P2: a notification needs a recipient; with no Task owner it is the org admins.
+    await testDb.insertInto('users').values({ id: 'notify-admin', email: 'notify-admin@test.atlas', display_name: 'Admin', org_role: 'admin' }).onConflict((oc) => oc.column('id').doNothing()).execute();
 });
 
 afterAll(async () => {
@@ -18,7 +30,7 @@ afterAll(async () => {
 describe('notificationsService', () => {
     describe('create / get / list', () => {
         it('creates with defaults and returns the inserted row', async () => {
-            const n = await notificationsService.create({
+            const n = await createOne({
                 event_type: 'epic_created',
                 message: 'New epic',
             });
@@ -31,13 +43,13 @@ describe('notificationsService', () => {
         });
 
         it('honors the kind enum (needs_you/update/system)', async () => {
-            const n = await notificationsService.create({
+            const n = await createOne({
                 event_type: 'ask',
                 message: 'need owner',
                 kind: 'needs_you',
             });
             expect(n.kind).toBe('needs_you');
-            const sys = await notificationsService.create({
+            const sys = await createOne({
                 event_type: 'boot',
                 message: 'sys',
                 kind: 'system',
@@ -46,7 +58,7 @@ describe('notificationsService', () => {
         });
 
         it('honors the external_status enum', async () => {
-            const n = await notificationsService.create({
+            const n = await createOne({
                 event_type: 'e',
                 message: 'm',
                 external_status: 'pending',
@@ -80,60 +92,60 @@ describe('notificationsService', () => {
 
         it('list returns the full set by default (limit 50)', async () => {
             for (let i = 0; i < 3; i++) {
-                await notificationsService.create({ event_type: 'e', message: `m${i}` });
+                await createOne({ event_type: 'e', message: `m${i}` });
             }
-            const list = await notificationsService.list();
+            const list = await notificationsService.list(ADMIN);
             expect(list).toHaveLength(3);
             expect(list.map((r) => r.message).sort()).toEqual(['m0', 'm1', 'm2']);
         });
 
         it('list filter by kind', async () => {
-            await notificationsService.create({ event_type: 'e', message: 'a', kind: 'update' });
-            await notificationsService.create({ event_type: 'e', message: 'b', kind: 'needs_you' });
-            const list = await notificationsService.list({ kind: 'needs_you' });
+            await createOne({ event_type: 'e', message: 'a', kind: 'update' });
+            await createOne({ event_type: 'e', message: 'b', kind: 'needs_you' });
+            const list = await notificationsService.list(ADMIN, { kind: 'needs_you' });
             expect(list).toHaveLength(1);
             expect(list[0]!.kind).toBe('needs_you');
         });
 
         it('list filter by external_status', async () => {
-            await notificationsService.create({
+            await createOne({
                 event_type: 'e',
                 message: 'a',
                 external_status: 'pending',
             });
-            await notificationsService.create({
+            await createOne({
                 event_type: 'e',
                 message: 'b',
                 external_status: 'sent',
             });
-            const list = await notificationsService.list({ external_status: 'sent' });
+            const list = await notificationsService.list(ADMIN, { external_status: 'sent' });
             expect(list).toHaveLength(1);
             expect(list[0]!.external_status).toBe('sent');
         });
 
         it('list filter combines kind + external_status', async () => {
-            await notificationsService.create({
+            await createOne({
                 event_type: 'e',
                 message: 'a',
                 kind: 'needs_you',
                 external_status: 'sent',
             });
-            await notificationsService.create({
+            await createOne({
                 event_type: 'e',
                 message: 'b',
                 kind: 'update',
                 external_status: 'sent',
             });
-            const list = await notificationsService.list({ kind: 'needs_you', external_status: 'sent' });
+            const list = await notificationsService.list(ADMIN, { kind: 'needs_you', external_status: 'sent' });
             expect(list).toHaveLength(1);
             expect(list[0]!.message).toBe('a');
         });
 
         it('list respects the limit param', async () => {
             for (let i = 0; i < 4; i++) {
-                await notificationsService.create({ event_type: 'e', message: `m${i}` });
+                await createOne({ event_type: 'e', message: `m${i}` });
             }
-            const list = await notificationsService.list({ limit: 2 });
+            const list = await notificationsService.list(ADMIN, { limit: 2 });
             expect(list).toHaveLength(2);
         });
 
@@ -145,7 +157,7 @@ describe('notificationsService', () => {
             // columns and are covered indirectly elsewhere; exercising their
             // "provided" branch would require seeding items/projects/agents
             // rows, which is out of scope for this targeted branch test.
-            const n = await notificationsService.create({
+            const n = await createOne({
                 event_type: 'terminal_idle',
                 message: 'idle',
                 link_url: '/terminal/abc',
@@ -158,7 +170,7 @@ describe('notificationsService', () => {
 
     describe('updateExternalStatus / markSent / cancel', () => {
         it('updates external_status and sent_external flag', async () => {
-            const n = await notificationsService.create({ event_type: 'e', message: 'x' });
+            const n = await createOne({ event_type: 'e', message: 'x' });
             await notificationsService.updateExternalStatus(n.id, 'sent');
             const got = (await notificationsService.get(n.id))!;
             expect(got.external_status).toBe('sent');
@@ -167,7 +179,7 @@ describe('notificationsService', () => {
         });
 
         it('updateExternalStatus failed leaves sent_external=0 and stamps failure_reason', async () => {
-            const n = await notificationsService.create({ event_type: 'e', message: 'x' });
+            const n = await createOne({ event_type: 'e', message: 'x' });
             await notificationsService.updateExternalStatus(n.id, 'failed', 'bad creds');
             const got = (await notificationsService.get(n.id))!;
             expect(got.external_status).toBe('failed');
@@ -176,13 +188,13 @@ describe('notificationsService', () => {
         });
 
         it('markSent is a convenience for updateExternalStatus(id, sent)', async () => {
-            const n = await notificationsService.create({ event_type: 'e', message: 'x' });
+            const n = await createOne({ event_type: 'e', message: 'x' });
             await notificationsService.markSent(n.id);
             expect((await notificationsService.get(n.id))!.external_status).toBe('sent');
         });
 
         it('cancel resets a pending notification', async () => {
-            const n = await notificationsService.create({
+            const n = await createOne({
                 event_type: 'e',
                 message: 'x',
                 external_status: 'pending',
@@ -200,7 +212,7 @@ describe('notificationsService', () => {
 
         it('cancel returns false when the row is missing or not pending', async () => {
             expect(await notificationsService.cancel(9999)).toBe(false);
-            const n = await notificationsService.create({ event_type: 'e', message: 'x' });
+            const n = await createOne({ event_type: 'e', message: 'x' });
             // default status is 'none', not pending
             expect(await notificationsService.cancel(n.id)).toBe(false);
         });
@@ -208,47 +220,47 @@ describe('notificationsService', () => {
 
     describe('markRead / markAllRead / countUnread', () => {
         it('countUnread counts rows with read_at IS NULL', async () => {
-            await notificationsService.create({ event_type: 'e', message: 'a' });
-            await notificationsService.create({ event_type: 'e', message: 'b' });
-            expect(await notificationsService.countUnread()).toBe(2);
-            await notificationsService.markAllRead();
-            expect(await notificationsService.countUnread()).toBe(0);
+            await createOne({ event_type: 'e', message: 'a' });
+            await createOne({ event_type: 'e', message: 'b' });
+            expect(await notificationsService.countUnread(ADMIN)).toBe(2);
+            await notificationsService.markAllRead(ADMIN);
+            expect(await notificationsService.countUnread(ADMIN)).toBe(0);
         });
 
         it('markAllRead returns the number of rows updated; subsequent calls return 0', async () => {
-            await notificationsService.create({ event_type: 'e', message: 'a' });
-            await notificationsService.create({ event_type: 'e', message: 'b' });
-            expect(await notificationsService.markAllRead()).toBe(2);
-            expect(await notificationsService.markAllRead()).toBe(0);
+            await createOne({ event_type: 'e', message: 'a' });
+            await createOne({ event_type: 'e', message: 'b' });
+            expect(await notificationsService.markAllRead(ADMIN)).toBe(2);
+            expect(await notificationsService.markAllRead(ADMIN)).toBe(0);
         });
 
         it('markRead toggles one row, returns true once, false if already read', async () => {
-            const n = await notificationsService.create({ event_type: 'e', message: 'a' });
-            expect(await notificationsService.markRead(n.id)).toBe(true);
-            expect(await notificationsService.markRead(n.id)).toBe(false);
+            const n = await createOne({ event_type: 'e', message: 'a' });
+            expect(await notificationsService.markRead(n.id, ADMIN)).toBe(true);
+            expect(await notificationsService.markRead(n.id, ADMIN)).toBe(false);
             expect((await notificationsService.get(n.id))!.read_at).toBeTruthy();
         });
 
         it('markRead returns false for missing id', async () => {
-            expect(await notificationsService.markRead(9999)).toBe(false);
+            expect(await notificationsService.markRead(9999, ADMIN)).toBe(false);
         });
     });
 
     describe('log-only rows (in_app = false)', () => {
         it('default to in_app; a log-only row stays out of the unread count and Mark All Read', async () => {
-            const feed = await notificationsService.create({ event_type: 'reminder', message: 'feed' });
+            const feed = await createOne({ event_type: 'reminder', message: 'feed' });
             vi.mocked(broadcastSSE).mockClear();
-            const logOnly = await notificationsService.create({ event_type: 'reminder', message: 'external only', in_app: false });
+            const logOnly = await createOne({ event_type: 'reminder', message: 'external only', in_app: false });
             expect(feed.in_app).toBe(true);
             expect(logOnly.in_app).toBe(false);
             // The log refreshes, but no badge changed.
             expect(vi.mocked(broadcastSSE).mock.calls.map((c) => c[0].type)).toEqual(['notification_created']);
-            await expect(notificationsService.countUnread()).resolves.toBe(1);
-            await expect(notificationsService.markAllRead()).resolves.toBe(1);
+            await expect(notificationsService.countUnread(ADMIN)).resolves.toBe(1);
+            await expect(notificationsService.markAllRead(ADMIN)).resolves.toBe(1);
             expect((await notificationsService.get(logOnly.id))!.read_at).toBeNull();
             // The Notification Log (no filter) still lists both.
-            expect((await notificationsService.list()).map((n) => n.message).sort()).toEqual(['external only', 'feed']);
-            expect((await notificationsService.list({ in_app: true })).map((n) => n.message)).toEqual(['feed']);
+            expect((await notificationsService.list(ADMIN)).map((n) => n.message).sort()).toEqual(['external only', 'feed']);
+            expect((await notificationsService.list(ADMIN, { in_app: true })).map((n) => n.message)).toEqual(['feed']);
         });
     });
 
@@ -264,14 +276,14 @@ describe('notificationsService', () => {
             await mk(null);
             // agent errors / terminal idle are not item-state prompts — must not be hidden
             await mk(moved, 'agent_error');
-            await notificationsService.create({ event_type: 'e', message: 'u', kind: 'update', issue_id: moved });
+            await createOne({ event_type: 'e', message: 'u', kind: 'update', issue_id: moved });
             await testDb.updateTable('items').set({ status: 'in_progress' }).where('id', '=', moved).execute();
             return { waiting, moved };
         }
 
         it('list hides agent_completed needs_you rows whose item is no longer awaiting the Owner', async () => {
             const { waiting, moved } = await seed();
-            const rows = await notificationsService.list();
+            const rows = await notificationsService.list(ADMIN);
             const needsYou = rows.filter((r) => r.kind === 'needs_you' && r.event_type === 'agent_completed');
             expect(needsYou.map((r) => r.issue_id).sort()).toEqual([waiting, null].sort());
             expect(rows.some((r) => r.event_type === 'agent_error' && r.issue_id === moved)).toBe(true);
@@ -281,29 +293,29 @@ describe('notificationsService', () => {
         it('the Notification Log (log: true) keeps a delivered row whose item moved on, and only lists rows with a send or a reason', async () => {
             await insertProject('p1');
             const item = await insertItem({ type: 'task', project_id: 'p1', status: 'waiting_for_info' });
-            const park = await notificationsService.create({ event_type: 'workflow_run', message: 'park', kind: 'needs_you', issue_id: item });
+            const park = await createOne({ event_type: 'workflow_run', message: 'park', kind: 'needs_you', issue_id: item });
             await notificationsService.updateExternalStatus(park.id, 'sent');
-            const skipped = await notificationsService.create({ event_type: 'ci_failed', message: 'skipped' });
+            const skipped = await createOne({ event_type: 'ci_failed', message: 'skipped' });
             await notificationsService.updateExternalStatus(skipped.id, 'none', 'Skipped: "CI Failed" is turned off in Settings');
-            await notificationsService.create({ event_type: 'jira_sync', message: 'in-app only' });
+            await createOne({ event_type: 'jira_sync', message: 'in-app only' });
             await testDb.updateTable('items').set({ status: 'done' }).where('id', '=', item).execute();
 
-            expect((await notificationsService.list()).some((r) => r.id === park.id)).toBe(false);
-            const log = await notificationsService.list({ log: true });
+            expect((await notificationsService.list(ADMIN)).some((r) => r.id === park.id)).toBe(false);
+            const log = await notificationsService.list(ADMIN, { log: true });
             expect(log.map((r) => r.message).sort()).toEqual(['park', 'skipped']);
         });
 
         it('countUnread excludes the same stale rows', async () => {
             await seed();
-            expect(await notificationsService.countUnread()).toBe(4);
+            expect(await notificationsService.countUnread(ADMIN)).toBe(4);
         });
 
         it('a workflow run needs_you goes stale once its item moves on', async () => {
             await insertProject('p1');
             const item = await insertItem({ type: 'task', project_id: 'p1', status: 'waiting_for_info' });
-            await notificationsService.create({ event_type: 'workflow_run', message: 'm', kind: 'needs_you', issue_id: item });
+            await createOne({ event_type: 'workflow_run', message: 'm', kind: 'needs_you', issue_id: item });
             await testDb.updateTable('items').set({ status: 'in_progress' }).where('id', '=', item).execute();
-            expect(await notificationsService.countUnread()).toBe(0);
+            expect(await notificationsService.countUnread(ADMIN)).toBe(0);
         });
 
         it('a newer needs_you on the same item supersedes the older one', async () => {
@@ -316,9 +328,9 @@ describe('notificationsService', () => {
                 notificationsService.create({ event_type: 'workflow_run', message, kind: 'needs_you', issue_id: item });
             await mk('needs you: open questions');
             await mk('finished: PR ready');
-            const live = (await notificationsService.list()).filter((r) => r.issue_id === item);
+            const live = (await notificationsService.list(ADMIN)).filter((r) => r.issue_id === item);
             expect(live.map((r) => r.message)).toEqual(['finished: PR ready']);
-            expect(await notificationsService.countUnread()).toBe(1);
+            expect(await notificationsService.countUnread(ADMIN)).toBe(1);
         });
     });
 
@@ -337,7 +349,7 @@ describe('notificationsService', () => {
 
     describe('updatePushStatus', () => {
         it('sets push_status and push_failure_reason on the row', async () => {
-            const n = await notificationsService.create({ event_type: 'e', message: 'x' });
+            const n = await createOne({ event_type: 'e', message: 'x' });
             await notificationsService.updatePushStatus(n.id, 'sent');
             const got = (await notificationsService.get(n.id))!;
             expect(got.push_status).toBe('sent');
@@ -345,7 +357,7 @@ describe('notificationsService', () => {
         });
 
         it('stamps push_failure_reason when push fails', async () => {
-            const n = await notificationsService.create({ event_type: 'e', message: 'x' });
+            const n = await createOne({ event_type: 'e', message: 'x' });
             await notificationsService.updatePushStatus(n.id, 'failed', 'token expired');
             const got = (await notificationsService.get(n.id))!;
             expect(got.push_status).toBe('failed');
@@ -359,16 +371,57 @@ describe('create stamps link_url', () => {
         await insertProject('p1', 'ATL');
         await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 't', status: 'ready' });
         await insertItem({ id: 'ATL-1-1', type: 'sub_task', project_id: 'p1', title: 's', status: 'ready', parent_id: 'ATL-1', parent_type: 'task' });
-        expect((await notificationsService.create({ event_type: 'ci_failed', message: 'm', issue_type: 'task', issue_id: 'ATL-1' })).link_url).toBe('/tasks/ATL-1');
-        expect((await notificationsService.create({ event_type: 'x', message: 'm', issue_id: 'ATL-1-1' })).link_url).toBe('/sub-tasks/ATL-1-1');
+        expect((await createOne({ event_type: 'ci_failed', message: 'm', issue_type: 'task', issue_id: 'ATL-1' })).link_url).toBe('/tasks/ATL-1');
+        expect((await createOne({ event_type: 'x', message: 'm', issue_id: 'ATL-1-1' })).link_url).toBe('/sub-tasks/ATL-1-1');
     });
 
     it('derives reminder, jira and project routes; keeps an explicit link; leaves the rest null', async () => {
         await insertProject('p9', 'PNN');
-        expect((await notificationsService.create({ event_type: 'reminder', message: 'm' })).link_url).toBe('/reminders');
-        expect((await notificationsService.create({ event_type: 'jira_sync', message: 'm' })).link_url).toBe('/settings?tab=jira');
-        expect((await notificationsService.create({ event_type: 'autofetch_failed', message: 'm', project_id: 'p9' })).link_url).toBe('/projects/p9');
-        expect((await notificationsService.create({ event_type: 'terminal.waiting_for_input', message: 'm', project_id: 'p9', link_url: '/terminal/s1' })).link_url).toBe('/terminal/s1');
-        expect((await notificationsService.create({ event_type: 'boot', message: 'm' })).link_url).toBeNull();
+        expect((await createOne({ event_type: 'reminder', message: 'm' })).link_url).toBe('/reminders');
+        expect((await createOne({ event_type: 'jira_sync', message: 'm' })).link_url).toBe('/admin/jira');
+        expect((await createOne({ event_type: 'reclone_failed', message: 'm', project_id: 'p9' })).link_url).toBe('/projects/p9');
+        expect((await createOne({ event_type: 'terminal.waiting_for_input', message: 'm', project_id: 'p9', link_url: '/terminal/s1' })).link_url).toBe('/terminal/s1');
+        expect((await createOne({ event_type: 'boot', message: 'm' })).link_url).toBeNull();
+    });
+});
+
+
+describe('who a system notification is for (spec §1 default 4)', () => {
+    async function user(id: string, status: 'active' | 'deactivated' = 'active') {
+        await testDb.insertInto('users').values({ id, email: `${id}@test.atlas`, display_name: id, org_role: 'member', status } as never).execute();
+    }
+    const recipients = async (data: { issue_id?: string; project_id?: string }) => {
+        const rows = await notificationsService.create({ event_type: 'agent_completed', message: 'm', ...data });
+        const users = await testDb.selectFrom('notifications').select('user_id').where('id', 'in', rows.map((n) => n.id)).execute();
+        return users.map((u) => u.user_id).sort();
+    };
+
+    beforeEach(async () => {
+        await insertProject('p1', 'ATL');
+        await user('owner');
+        await user('gone', 'deactivated');
+        await user('padmin');
+        await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: 'padmin', role: 'admin' }).execute();
+    });
+
+    it("tells the Task's owner, and a sub-task inherits its Task's owner", async () => {
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1' });
+        await insertItem({ id: 'ATL-2', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-1' });
+        await testDb.updateTable('items').set({ owner_user_id: 'owner' } as never).where('id', '=', 'ATL-1').execute();
+        expect(await recipients({ issue_id: 'ATL-1' })).toEqual(['owner']);
+        expect(await recipients({ issue_id: 'ATL-2' })).toEqual(['owner']);
+    });
+
+    it("falls back to the item's project admins when the owner is deactivated or there is none", async () => {
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1' });
+        await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1' });
+        await testDb.updateTable('items').set({ owner_user_id: 'gone' } as never).where('id', '=', 'ATL-1').execute();
+        expect(await recipients({ issue_id: 'ATL-1' })).toEqual(['padmin']);
+        expect(await recipients({ issue_id: 'ATL-3' })).toEqual(['padmin']);
+    });
+
+    it('falls back to the org admins for a project with no admins', async () => {
+        await insertProject('p2', 'OTH');
+        expect(await recipients({ project_id: 'p2' })).toEqual([ADMIN]);
     });
 });

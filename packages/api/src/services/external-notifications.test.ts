@@ -47,24 +47,44 @@ import {
     shouldSendForEvent,
     sendOwnerExternalMessage,
     sendExternalForNotification,
+    sendExternalForEach,
     STUCK_SEND_MS,
     deliverExternalNow,
     flushDeferredExternal,
     testExternalNotification,
     outwardGate,
+    userRecipients,
 } from './external-notifications.js';
 import { EXTERNAL_NOTIFICATION_EVENT_KEYS } from '@atlas/shared';
-import { settingsService } from './settings.js';
+import { createUser } from './users.js';
+import { gatingOf, updatePreferences, type IGatingPrefs } from './user-preferences.js';
 import { notificationsService, SKIPPED_WHILE_HELD, INTERRUPTED_TWICE, CANCELLED_BY_OWNER, SKIPPED_NO_CHANNEL } from './notifications.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 
-const baseGating = {
-    external_notification_event_toggles: '{}',
+
+// P2: create() returns one row per recipient; these tests have one recipient.
+async function createOne(data: Parameters<typeof notificationsService.create>[0]) {
+    const [row] = await notificationsService.create(data);
+    if (!row) throw new Error('no recipient for the notification');
+    return row;
+}
+
+const baseGating: IGatingPrefs = {
+    notify_event_toggles: {},
     quiet_hours_from: null,
     quiet_hours_to: null,
-    quiet_hours_timezone: null,
+    timezone: null,
     quiet_hours_enabled: 0,
 };
+
+// The signed-in user whose channel and prefs these tests drive (P0: every
+// active user with a channel is a recipient).
+let ownerId: string;
+
+async function gate(key: string | null, now: Date = new Date()): Promise<'off' | 'hold' | 'send'> {
+    const u = await testDb.selectFrom('users').selectAll().where('id', '=', ownerId).executeTakeFirstOrThrow();
+    return outwardGate(key, gatingOf(u), now);
+}
 
 beforeEach(async () => {
     await truncateAll();
@@ -74,6 +94,8 @@ beforeEach(async () => {
     mocks.teamsSend.mockClear();
     mocks.teamsTest.mockClear();
     mocks.teamsIsConfigured.mockClear().mockReturnValue(true);
+    ownerId = (await createUser({ email: 'owner@example.com', display_name: 'Owner', org_role: 'admin' })).id;
+    await updatePreferences(ownerId, { notify_token: '123:abc', notify_chat_id: '-100' });
 });
 
 afterAll(async () => {
@@ -87,7 +109,7 @@ describe('isInQuietHours', () => {
                 quiet_hours_enabled: 0,
                 quiet_hours_from: '00:00',
                 quiet_hours_to: '23:59',
-                quiet_hours_timezone: 'UTC',
+                timezone: 'UTC',
             }),
         ).toBe(false);
     });
@@ -100,7 +122,7 @@ describe('isInQuietHours', () => {
                     quiet_hours_enabled: 1,
                     quiet_hours_from: '13:00',
                     quiet_hours_to: '14:00',
-                    quiet_hours_timezone: 'UTC',
+                    timezone: 'UTC',
                 },
                 at,
             ),
@@ -115,7 +137,7 @@ describe('isInQuietHours', () => {
                     quiet_hours_enabled: 1,
                     quiet_hours_from: '22:00',
                     quiet_hours_to: '08:00',
-                    quiet_hours_timezone: 'UTC',
+                    timezone: 'UTC',
                 },
                 at,
             ),
@@ -129,7 +151,7 @@ describe('isInQuietHours', () => {
                 quiet_hours_enabled: 1,
                 quiet_hours_from: null,
                 quiet_hours_to: '08:00',
-                quiet_hours_timezone: 'UTC',
+                timezone: 'UTC',
             }),
         ).toBe(false);
     });
@@ -145,7 +167,7 @@ describe('isInQuietHours', () => {
                     quiet_hours_enabled: 1,
                     quiet_hours_from: '23:00',
                     quiet_hours_to: '05:00',
-                    quiet_hours_timezone: null,
+                    timezone: null,
                 },
                 at,
             ),
@@ -162,7 +184,7 @@ describe('shouldSendForEvent', () => {
         expect(
             shouldSendForEvent('agent.failed', {
                 ...baseGating,
-                external_notification_event_toggles: JSON.stringify({ 'agent.failed': false }),
+                notify_event_toggles: { 'agent.failed': false },
             }),
         ).toBe(false);
     });
@@ -177,22 +199,11 @@ describe('shouldSendForEvent', () => {
                     quiet_hours_enabled: 1,
                     quiet_hours_from: '13:00',
                     quiet_hours_to: '14:00',
-                    quiet_hours_timezone: 'UTC',
+                    timezone: 'UTC',
                 },
                 at,
             ),
         ).toBe(false);
-    });
-
-    it('corrupt JSON in toggles falls through to per-event defaults (JSON.parse catch branch)', () => {
-        // Covers the `catch { }` at line 80 when external_notification_event_toggles is invalid JSON.
-        // Corrupt JSON → toggles stays {} → no explicit toggle → fall through to default behavior.
-        expect(
-            shouldSendForEvent('agent.failed', {
-                ...baseGating,
-                external_notification_event_toggles: 'not-valid-json{{{',
-            }),
-        ).toBe(true); // agent.failed defaults to ON
     });
 
     it('default-OFF event (terminal.waiting_for_input) returns false when not explicitly toggled on', () => {
@@ -207,7 +218,7 @@ describe('shouldSendForEvent', () => {
         expect(
             shouldSendForEvent('terminal.waiting_for_input', {
                 ...baseGating,
-                external_notification_event_toggles: JSON.stringify({ 'terminal.waiting_for_input': true }),
+                notify_event_toggles: { 'terminal.waiting_for_input': true },
             }),
         ).toBe(true);
     });
@@ -220,26 +231,26 @@ describe('sendOwnerExternalMessage (MCP send-external) — dispatch', () => {
     // the transport's own. Assert it arrives, or a regression that drops it
     // would pass here and only surface as a double-fetch in production.
     it('routes to Telegram when provider is telegram (default)', async () => {
-        await sendOwnerExternalMessage('msg');
+        await sendOwnerExternalMessage('msg', undefined, ownerId);
         expect(mocks.telegramSend).toHaveBeenCalledWith(
             'msg',
-            expect.objectContaining({ external_notification_provider: 'telegram' }),
+            expect.objectContaining({ provider: 'telegram' }),
         );
         expect(mocks.teamsSend).not.toHaveBeenCalled();
     });
 
     it('routes to Teams when provider is teams', async () => {
-        await settingsService.updateExternalNotificationProvider('teams');
-        await sendOwnerExternalMessage('msg');
+        await updatePreferences(ownerId, { notify_provider: 'teams', notify_webhook: 'https://hook.invalid' });
+        await sendOwnerExternalMessage('msg', undefined, ownerId);
         expect(mocks.teamsSend).toHaveBeenCalledWith(
             'msg',
-            expect.objectContaining({ external_notification_provider: 'teams' }),
+            expect.objectContaining({ provider: 'teams' }),
         );
         expect(mocks.telegramSend).not.toHaveBeenCalled();
     });
 
     it('logs a tracked, log-only row: in the Notification Log, never in the feed or the unread count', async () => {
-        const r = await sendOwnerExternalMessage('digest');
+        const r = await sendOwnerExternalMessage('digest', undefined, ownerId);
         expect(r).toMatchObject({ external_status: 'sent', held: false });
         const row = (await notificationsService.get(r.notification_id))!;
         expect(row).toMatchObject({
@@ -254,16 +265,16 @@ describe('sendOwnerExternalMessage (MCP send-external) — dispatch', () => {
     });
 
     it('quiet hours HOLD it (no longer dropped) and the flush sends it', async () => {
-        await settingsService.updateNotifications({
-            quiet_hours_enabled: 1,
+        await updatePreferences(ownerId, {
+            quiet_hours_enabled: true,
             quiet_hours_from: '22:00',
             quiet_hours_to: '08:00',
-            quiet_hours_timezone: 'UTC',
+            timezone: 'UTC',
         });
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date('2026-10-16T23:30:00Z'));
         try {
-            const r = await sendOwnerExternalMessage('night digest', 'agent.daily-digest');
+            const r = await sendOwnerExternalMessage('night digest', 'agent.daily-digest', ownerId);
             expect(r).toMatchObject({ external_status: 'pending', held: true });
             expect(mocks.telegramSend).not.toHaveBeenCalled();
             await flushDeferredExternal(new Date('2026-10-17T08:00:00Z'));
@@ -275,10 +286,10 @@ describe('sendOwnerExternalMessage (MCP send-external) — dispatch', () => {
     });
 
     it('skips when its event toggle is off (a free-form MCP key)', async () => {
-        await settingsService.updateNotifications({
-            external_notification_event_toggles: { 'agent.daily-digest': false },
+        await updatePreferences(ownerId, {
+            notify_event_toggles: { 'agent.daily-digest': false },
         });
-        await expect(sendOwnerExternalMessage('msg', 'agent.daily-digest')).resolves.toMatchObject({
+        await expect(sendOwnerExternalMessage('msg', 'agent.daily-digest', ownerId)).resolves.toMatchObject({
             external_status: 'none',
             held: false,
         });
@@ -286,14 +297,14 @@ describe('sendOwnerExternalMessage (MCP send-external) — dispatch', () => {
     });
 
     it('skips when active transport is not configured', async () => {
-        mocks.telegramIsConfigured.mockReturnValue(false);
-        await expect(sendOwnerExternalMessage('msg')).resolves.toMatchObject({ external_status: 'none' });
+        await updatePreferences(ownerId, { notify_token: null });
+        await expect(sendOwnerExternalMessage('msg', undefined, ownerId)).resolves.toMatchObject({ external_status: 'none' });
         expect(mocks.telegramSend).not.toHaveBeenCalled();
     });
 
     it('a transport failure is reported on the row, not thrown', async () => {
         mocks.telegramSend.mockRejectedValueOnce(new Error('429'));
-        const r = await sendOwnerExternalMessage('msg');
+        const r = await sendOwnerExternalMessage('msg', undefined, ownerId);
         expect(r.external_status).toBe('failed');
         expect((await notificationsService.get(r.notification_id))!.failure_reason).toBe('429');
     });
@@ -301,30 +312,30 @@ describe('sendOwnerExternalMessage (MCP send-external) — dispatch', () => {
 
 describe('sendExternalForNotification — status flow', () => {
     it('pending → sent on success', async () => {
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(n.id, 'm');
         expect((await notificationsService.get(n.id))!.external_status).toBe('sent');
     });
 
     it('stays none (not sent) when the transport is not configured', async () => {
-        mocks.telegramIsConfigured.mockReturnValue(false);
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        await updatePreferences(ownerId, { notify_token: null });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(n.id, 'm');
         expect((await notificationsService.get(n.id))!.external_status).toBe('none');
     });
 
     it('stays none (not sent) when the event toggle is off', async () => {
-        await settingsService.updateNotifications({
-            external_notification_event_toggles: { 'agent.failed': false },
+        await updatePreferences(ownerId, {
+            notify_event_toggles: { 'agent.failed': false },
         });
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(n.id, 'm', 'agent.failed');
         expect((await notificationsService.get(n.id))!.external_status).toBe('none');
     });
 
     it('pending → failed and rethrows on transport error', async () => {
         mocks.telegramSend.mockRejectedValueOnce(new Error('boom'));
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await expect(sendExternalForNotification(n.id, 'm')).rejects.toThrow(/boom/);
         const got = (await notificationsService.get(n.id))!;
         expect(got.external_status).toBe('failed');
@@ -335,8 +346,8 @@ describe('sendExternalForNotification — status flow', () => {
         // Covers `err instanceof Error ? err.message : String(err)` false branch at line 132.
         // eslint-disable-next-line @typescript-eslint/only-throw-error
         mocks.telegramSend.mockRejectedValueOnce('non-error-transport-fail');
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
-        await expect(sendExternalForNotification(n.id, 'm')).rejects.toBe('non-error-transport-fail');
+        const n = await createOne({ event_type: 'e', message: 'm' });
+        await expect(sendExternalForNotification(n.id, 'm')).rejects.toThrow('non-error-transport-fail');
         const got = (await notificationsService.get(n.id))!;
         expect(got.external_status).toBe('failed');
         expect(got.failure_reason).toBe('non-error-transport-fail');
@@ -345,15 +356,15 @@ describe('sendExternalForNotification — status flow', () => {
 
 describe('testExternalNotification — provider delegation', () => {
     it('delegates to telegramTransport.test when provider is telegram', async () => {
-        const r = await testExternalNotification();
+        const r = await testExternalNotification(ownerId);
         expect(mocks.telegramTest).toHaveBeenCalledTimes(1);
         expect(mocks.teamsTest).not.toHaveBeenCalled();
         expect(r.endpoint_label).toBe('@AtlasBot');
     });
 
     it('delegates to teamsTransport.test when provider is teams', async () => {
-        await settingsService.updateExternalNotificationProvider('teams');
-        const r = await testExternalNotification();
+        await updatePreferences(ownerId, { notify_provider: 'teams', notify_webhook: 'https://hook.invalid' });
+        const r = await testExternalNotification(ownerId);
         expect(mocks.teamsTest).toHaveBeenCalledTimes(1);
         expect(mocks.telegramTest).not.toHaveBeenCalled();
         expect(r.endpoint_label).toBe('Microsoft Teams (Power Automate)');
@@ -362,11 +373,11 @@ describe('testExternalNotification — provider delegation', () => {
 
 // Quiet hours 22:00 → 08:00 UTC: the overnight, cross-midnight case.
 async function overnightQuietHours(): Promise<void> {
-    await settingsService.updateNotifications({
-        quiet_hours_enabled: 1,
+    await updatePreferences(ownerId, {
+        quiet_hours_enabled: true,
         quiet_hours_from: '22:00',
         quiet_hours_to: '08:00',
-        quiet_hours_timezone: 'UTC',
+        timezone: 'UTC',
     });
 }
 const at = (iso: string) => new Date(iso);
@@ -374,7 +385,7 @@ const at = (iso: string) => new Date(iso);
 describe('quiet hours defer outward sends (held → flushed)', () => {
     it('holds the send inside the window: pending + external_deferred_at, nothing sent', async () => {
         await overnightQuietHours();
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(n.id, 'm', undefined, at('2026-10-16T23:30:00Z'));
         const got = (await notificationsService.get(n.id))!;
         expect(got.external_status).toBe('pending');
@@ -384,7 +395,7 @@ describe('quiet hours defer outward sends (held → flushed)', () => {
 
     it('flush does nothing while the window is still open (07:59 the next morning)', async () => {
         await overnightQuietHours();
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(n.id, 'm', undefined, at('2026-10-16T23:30:00Z'));
         await expect(flushDeferredExternal(at('2026-10-17T07:59:00Z'))).resolves.toBe(0);
         expect((await notificationsService.get(n.id))!.external_status).toBe('pending');
@@ -393,8 +404,8 @@ describe('quiet hours defer outward sends (held → flushed)', () => {
 
     it('flush after the window sends every held row oldest first, prefixed with the original time', async () => {
         await overnightQuietHours();
-        const a = await notificationsService.create({ event_type: 'e', message: 'first' });
-        const b = await notificationsService.create({ event_type: 'e', message: 'second' });
+        const a = await createOne({ event_type: 'e', message: 'first' });
+        const b = await createOne({ event_type: 'e', message: 'second' });
         // Hold b before a; created_at decides the order, not hold order.
         await sendExternalForNotification(b.id, 'second', undefined, at('2026-10-16T23:40:00Z'));
         await sendExternalForNotification(a.id, 'first', undefined, at('2026-10-16T23:41:00Z'));
@@ -415,7 +426,7 @@ describe('quiet hours defer outward sends (held → flushed)', () => {
 
     it('Cancel while held means it is never sent', async () => {
         await overnightQuietHours();
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(n.id, 'm', undefined, at('2026-10-16T23:30:00Z'));
         await expect(notificationsService.cancel(n.id)).resolves.toBe(true);
         const got = (await notificationsService.get(n.id))!;
@@ -428,26 +439,26 @@ describe('quiet hours defer outward sends (held → flushed)', () => {
 
     it('a held row whose channel was removed meanwhile is Skipped with a reason, not dropped', async () => {
         await overnightQuietHours();
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(n.id, 'm', undefined, at('2026-10-16T23:30:00Z'));
-        mocks.telegramIsConfigured.mockReturnValue(false);
+        await updatePreferences(ownerId, { notify_token: null });
         await expect(flushDeferredExternal(at('2026-10-17T08:01:00Z'))).resolves.toBe(1);
         expect(await notificationsService.get(n.id)).toMatchObject({ external_status: 'none', failure_reason: SKIPPED_NO_CHANNEL });
     });
 
     it('turning quiet hours off releases held rows on the next flush', async () => {
         await overnightQuietHours();
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(n.id, 'm', undefined, at('2026-10-16T23:30:00Z'));
-        await settingsService.updateNotifications({ quiet_hours_enabled: 0 });
+        await updatePreferences(ownerId, { quiet_hours_enabled: false });
         await expect(flushDeferredExternal(at('2026-10-16T23:31:00Z'))).resolves.toBe(1);
         expect((await notificationsService.get(n.id))!.external_status).toBe('sent');
     });
 
     it('one failing held send is marked failed and the rest still go out', async () => {
         await overnightQuietHours();
-        const a = await notificationsService.create({ event_type: 'e', message: 'a' });
-        const b = await notificationsService.create({ event_type: 'e', message: 'b' });
+        const a = await createOne({ event_type: 'e', message: 'a' });
+        const b = await createOne({ event_type: 'e', message: 'b' });
         await sendExternalForNotification(a.id, 'a', undefined, at('2026-10-16T23:30:00Z'));
         await sendExternalForNotification(b.id, 'b', undefined, at('2026-10-16T23:30:00Z'));
         mocks.telegramSend.mockRejectedValueOnce(new Error('rate limited'));
@@ -458,10 +469,10 @@ describe('quiet hours defer outward sends (held → flushed)', () => {
 
     it('an event toggled off is not held (stays none)', async () => {
         await overnightQuietHours();
-        await settingsService.updateNotifications({
-            external_notification_event_toggles: { 'workflow.failed': false },
+        await updatePreferences(ownerId, {
+            notify_event_toggles: { 'workflow.failed': false },
         });
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(n.id, 'm', 'workflow.failed', at('2026-10-16T23:30:00Z'));
         const got = (await notificationsService.get(n.id))!;
         expect(got.external_status).toBe('none');
@@ -470,20 +481,20 @@ describe('quiet hours defer outward sends (held → flushed)', () => {
 
     it('nothing is held when no channel is configured', async () => {
         await overnightQuietHours();
-        mocks.telegramIsConfigured.mockReturnValue(false);
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        await updatePreferences(ownerId, { notify_token: null });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(n.id, 'm', undefined, at('2026-10-16T23:30:00Z'));
         expect((await notificationsService.get(n.id))!.external_status).toBe('none');
     });
 
     it('Resend (deliverExternalNow) ignores quiet hours — the Owner pressed it', async () => {
-        await settingsService.updateNotifications({
-            quiet_hours_enabled: 1,
+        await updatePreferences(ownerId, {
+            quiet_hours_enabled: true,
             quiet_hours_from: '00:00',
             quiet_hours_to: '23:59',
-            quiet_hours_timezone: 'UTC',
+            timezone: 'UTC',
         });
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await deliverExternalNow(n.id, 'm');
         expect((await notificationsService.get(n.id))!.external_status).toBe('sent');
     });
@@ -492,15 +503,15 @@ describe('quiet hours defer outward sends (held → flushed)', () => {
 describe('the flush re-checks the event toggle (turned off while held)', () => {
     it('a row whose toggle went off while held becomes none + "Skipped", never sent', async () => {
         await overnightQuietHours();
-        const off = await notificationsService.create({ event_type: 'workflow_run', message: 'run failed' });
-        const on = await notificationsService.create({ event_type: 'jira_sync', message: 'jira failed' });
+        const off = await createOne({ event_type: 'workflow_run', message: 'run failed' });
+        const on = await createOne({ event_type: 'jira_sync', message: 'jira failed' });
         await sendExternalForNotification(off.id, 'run failed', 'workflow.failed', at('2026-10-16T23:30:00Z'));
         await sendExternalForNotification(on.id, 'jira failed', 'jira.sync_failed', at('2026-10-16T23:30:00Z'));
         const [rawOff] = await testDb.selectFrom('notifications').select('external_event_key').where('id', '=', off.id).execute();
         expect(rawOff!.external_event_key).toBe('workflow.failed');
 
-        await settingsService.updateNotifications({
-            external_notification_event_toggles: { 'workflow.failed': false },
+        await updatePreferences(ownerId, {
+            notify_event_toggles: { 'workflow.failed': false },
         });
         await flushDeferredExternal(at('2026-10-17T08:00:00Z'));
 
@@ -516,10 +527,10 @@ describe('the flush re-checks the event toggle (turned off while held)', () => {
 
     it('a reminder (no event key) is never skipped by toggles', async () => {
         await overnightQuietHours();
-        const n = await notificationsService.create({ event_type: 'reminder', message: 'stand up' });
+        const n = await createOne({ event_type: 'reminder', message: 'stand up' });
         await sendExternalForNotification(n.id, 'stand up', undefined, at('2026-10-16T23:30:00Z'));
-        await settingsService.updateNotifications({
-            external_notification_event_toggles: Object.fromEntries(EXTERNAL_NOTIFICATION_EVENT_KEYS.map((k) => [k, false])),
+        await updatePreferences(ownerId, {
+            notify_event_toggles: Object.fromEntries(EXTERNAL_NOTIFICATION_EVENT_KEYS.map((k) => [k, false])),
         });
         await flushDeferredExternal(at('2026-10-17T08:00:00Z'));
         expect((await notificationsService.get(n.id))!.external_status).toBe('sent');
@@ -541,7 +552,7 @@ describe('stuck in-flight sends are recovered', () => {
             .executeTakeFirstOrThrow();
 
     it('every in-flight send stamps a claim; settling clears it', async () => {
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await notificationsService.updateExternalStatus(n.id, 'pending');
         expect((await raw(n.id)).external_claimed_at).not.toBeNull();
         await notificationsService.updateExternalStatus(n.id, 'sent');
@@ -550,7 +561,7 @@ describe('stuck in-flight sends are recovered', () => {
 
     it('the flush claim stamps it too, so a row the process never reached is not orphaned', async () => {
         await overnightQuietHours();
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(n.id, 'm', undefined, at('2026-10-16T23:30:00Z'));
         expect((await raw(n.id)).external_claimed_at).toBeNull();
         await notificationsService.claimDeferred(at('2026-10-17T08:00:00Z'));
@@ -558,7 +569,7 @@ describe('stuck in-flight sends are recovered', () => {
     });
 
     it('a claim older than 10 minutes is retried once, then marked failed', async () => {
-        const n = await notificationsService.create({ event_type: 'e', message: 'lost' });
+        const n = await createOne({ event_type: 'e', message: 'lost' });
         await claimAt(n.id, '2026-10-17T08:00:00Z');
         // 9 minutes: still in flight, left alone.
         await expect(flushDeferredExternal(at('2026-10-17T08:09:00Z'))).resolves.toBe(0);
@@ -583,7 +594,7 @@ describe('stuck in-flight sends are recovered', () => {
     });
 
     it('a successful retry is sent and settles', async () => {
-        const n = await notificationsService.create({ event_type: 'e', message: 'lost' });
+        const n = await createOne({ event_type: 'e', message: 'lost' });
         await claimAt(n.id, '2026-10-17T08:00:00Z');
         await expect(flushDeferredExternal(at('2026-10-17T08:11:00Z'))).resolves.toBe(1);
         expect(mocks.telegramSend).toHaveBeenCalledWith('lost', expect.anything());
@@ -592,14 +603,14 @@ describe('stuck in-flight sends are recovered', () => {
     });
 
     it('a held row is not "stuck" however long it waits', async () => {
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await notificationsService.holdExternal(n.id, at('2026-10-16T23:00:00Z'));
         await expect(notificationsService.reclaimStuck(at('2026-10-20T00:00:00Z'))).resolves.toEqual([]);
     });
 
     it('stuck recovery waits for quiet hours to end', async () => {
         await overnightQuietHours();
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         await claimAt(n.id, '2026-10-16T22:00:00Z');
         await expect(flushDeferredExternal(at('2026-10-16T23:30:00Z'))).resolves.toBe(0);
         expect((await notificationsService.get(n.id))!.external_status).toBe('pending');
@@ -607,7 +618,7 @@ describe('stuck in-flight sends are recovered', () => {
 });
 
 describe('quiet hours edge cases', () => {
-    const on = { ...baseGating, quiet_hours_enabled: 1, quiet_hours_timezone: 'UTC' };
+    const on: IGatingPrefs = { ...baseGating, quiet_hours_enabled: 1, timezone: 'UTC' };
 
     it('cross-midnight window: in at 22:00 and 07:59, out at 08:00 and 21:59', () => {
         const w = { ...on, quiet_hours_from: '22:00', quiet_hours_to: '08:00' };
@@ -625,7 +636,7 @@ describe('quiet hours edge cases', () => {
     });
 
     it('an invalid stored time zone falls back instead of throwing', () => {
-        const w = { ...on, quiet_hours_from: '22:00', quiet_hours_to: '08:00', quiet_hours_timezone: 'Mars/Olympus' };
+        const w = { ...on, quiet_hours_from: '22:00', quiet_hours_to: '08:00', timezone: 'Mars/Olympus' };
         expect(() => isInQuietHours(w, at('2026-10-16T12:00:00Z'))).not.toThrow();
     });
 
@@ -633,11 +644,11 @@ describe('quiet hours edge cases', () => {
         // The schema now rejects it, so write it the way a hand-edited row would.
         const { db } = await import('../db/kysely-client.js');
         await db
-            .updateTable('settings')
-            .set({ quiet_hours_enabled: 1, quiet_hours_from: '22:00', quiet_hours_to: '08:00', quiet_hours_timezone: 'Mars/Olympus' })
-            .where('id', '=', 1)
+            .updateTable('users')
+            .set({ quiet_hours_enabled: 1, quiet_hours_from: '22:00', quiet_hours_to: '08:00', timezone: 'Mars/Olympus' })
+            .where('id', '=', ownerId)
             .execute();
-        const n = await notificationsService.create({ event_type: 'e', message: 'm' });
+        const n = await createOne({ event_type: 'e', message: 'm' });
         // Noon server-local (UTC in tests) is outside the window: sent now.
         await sendExternalForNotification(n.id, 'm', undefined, at('2026-10-16T12:00:00Z'));
         expect((await notificationsService.get(n.id))!.external_status).toBe('sent');
@@ -646,65 +657,169 @@ describe('quiet hours edge cases', () => {
 
 describe('every event key honours its own toggle', () => {
     it.each(EXTERNAL_NOTIFICATION_EVENT_KEYS)('%s: off → none, on → sent', async (key) => {
-        await settingsService.updateNotifications({ external_notification_event_toggles: { [key]: false } });
-        const off = await notificationsService.create({ event_type: 'e', message: 'm' });
+        await updatePreferences(ownerId, { notify_event_toggles: { [key]: false } });
+        const off = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(off.id, 'm', key);
         expect((await notificationsService.get(off.id))!.external_status).toBe('none');
 
-        await settingsService.updateNotifications({ external_notification_event_toggles: { [key]: true } });
-        const on = await notificationsService.create({ event_type: 'e', message: 'm' });
+        await updatePreferences(ownerId, { notify_event_toggles: { [key]: true } });
+        const on = await createOne({ event_type: 'e', message: 'm' });
         await sendExternalForNotification(on.id, 'm', key);
         expect((await notificationsService.get(on.id))!.external_status).toBe('sent');
     });
 
     it('a send skipped by its toggle stays in the log with a reason naming the toggle', async () => {
-        await settingsService.updateNotifications({ external_notification_event_toggles: { 'ci.failed': false } });
-        const n = await notificationsService.create({ event_type: 'ci_failed', message: 'm' });
+        await updatePreferences(ownerId, { notify_event_toggles: { 'ci.failed': false } });
+        const n = await createOne({ event_type: 'ci_failed', message: 'm' });
         await sendExternalForNotification(n.id, 'm', 'ci.failed');
         const row = (await notificationsService.get(n.id))!;
         expect(row.external_status).toBe('none');
         expect(row.failure_reason).toBe('Skipped: "CI Failed" is turned off in Settings');
         // A free-form MCP key has no label: the key itself is named.
-        await settingsService.updateNotifications({ external_notification_event_toggles: { 'agent.digest': false } });
-        const m = await notificationsService.create({ event_type: 'mcp_external', message: 'm', in_app: false });
+        await updatePreferences(ownerId, { notify_event_toggles: { 'agent.digest': false } });
+        const m = await createOne({ event_type: 'mcp_external', message: 'm', in_app: false });
         await sendExternalForNotification(m.id, 'm', 'agent.digest');
         expect((await notificationsService.get(m.id))!.failure_reason).toBe('Skipped: agent.digest is turned off in Settings');
     });
 
     it('outwardGate: off by toggle, held in quiet hours, otherwise send', async () => {
-        expect(await outwardGate('ci.failed', at('2026-10-16T12:00:00Z'))).toBe('send');
-        expect(await outwardGate(null, at('2026-10-16T12:00:00Z'))).toBe('send');
-        await settingsService.updateNotifications({ external_notification_event_toggles: { 'ci.failed': false } });
-        expect(await outwardGate('ci.failed')).toBe('off');
+        expect(await gate('ci.failed', at('2026-10-16T12:00:00Z'))).toBe('send');
+        expect(await gate(null, at('2026-10-16T12:00:00Z'))).toBe('send');
+        await updatePreferences(ownerId, { notify_event_toggles: { 'ci.failed': false } });
+        expect(await gate('ci.failed')).toBe('off');
         // Default-off key needs an explicit true.
-        expect(await outwardGate('terminal.waiting_for_input')).toBe('off');
+        expect(await gate('terminal.waiting_for_input')).toBe('off');
         const { db } = await import('../db/kysely-client.js');
         await db
-            .updateTable('settings')
-            .set({ quiet_hours_enabled: 1, quiet_hours_from: '22:00', quiet_hours_to: '08:00', quiet_hours_timezone: 'UTC' })
-            .where('id', '=', 1)
+            .updateTable('users')
+            .set({ quiet_hours_enabled: 1, quiet_hours_from: '22:00', quiet_hours_to: '08:00', timezone: 'UTC' })
+            .where('id', '=', ownerId)
             .execute();
-        expect(await outwardGate(null, at('2026-10-16T23:30:00Z'))).toBe('hold');
-        expect(await outwardGate('workflow.failed', at('2026-10-16T00:00:00Z'))).toBe('hold');
-        expect(await outwardGate('workflow.failed', at('2026-10-16T08:00:00Z'))).toBe('send');
+        expect(await gate(null, at('2026-10-16T23:30:00Z'))).toBe('hold');
+        expect(await gate('workflow.failed', at('2026-10-16T00:00:00Z'))).toBe('hold');
+        expect(await gate('workflow.failed', at('2026-10-16T08:00:00Z'))).toBe('send');
         // A toggled-off event is off even inside quiet hours (nothing to hold).
-        expect(await outwardGate('ci.failed', at('2026-10-16T23:30:00Z'))).toBe('off');
+        expect(await gate('ci.failed', at('2026-10-16T23:30:00Z'))).toBe('off');
     });
 
     it('midnight is 00:00, never 24:00, so a window starting at 00:00 holds at midnight', async () => {
         const { db } = await import('../db/kysely-client.js');
         await db
-            .updateTable('settings')
-            .set({ quiet_hours_enabled: 1, quiet_hours_from: '00:00', quiet_hours_to: '06:00', quiet_hours_timezone: 'Asia/Kolkata' })
-            .where('id', '=', 1)
+            .updateTable('users')
+            .set({ quiet_hours_enabled: 1, quiet_hours_from: '00:00', quiet_hours_to: '06:00', timezone: 'Asia/Kolkata' })
+            .where('id', '=', ownerId)
             .execute();
         // 18:30Z = 00:00 in Kolkata.
-        expect(await outwardGate(null, at('2026-10-16T18:30:00Z'))).toBe('hold');
-        expect(await outwardGate(null, at('2026-10-16T18:29:00Z'))).toBe('send');
+        expect(await gate(null, at('2026-10-16T18:30:00Z'))).toBe('hold');
+        expect(await gate(null, at('2026-10-16T18:29:00Z'))).toBe('send');
     });
 
     it('the new failure keys default ON', () => {
         expect(shouldSendForEvent('jira.sync_failed', baseGating)).toBe(true);
         expect(shouldSendForEvent('workflow.failed', baseGating)).toBe(true);
+    });
+});
+
+// P2: a system event (no Task, no project) is one row per org admin; each row
+// is delivered to its own recipient under their own prefs.
+describe('per-recipient rows: each person gated by their own prefs', () => {
+    let second: string;
+    beforeEach(async () => {
+        second = (await createUser({ email: 'second@example.com', display_name: 'Second', org_role: 'admin' })).id;
+        await updatePreferences(second, { notify_token: '999:zzz', notify_chat_id: '-200' });
+    });
+    const sentTo = () => mocks.telegramSend.mock.calls.map((c) => (c[1] as unknown as { chat_id: string }).chat_id);
+
+    it("sends one copy per recipient, from that recipient's own row", async () => {
+        const rows = await notificationsService.create({ event_type: 'e', message: 'm' });
+        expect(rows).toHaveLength(2);
+        await sendExternalForEach(rows, undefined);
+        expect(sentTo().sort()).toEqual(['-100', '-200']);
+        for (const r of rows) expect((await notificationsService.get(r.id))!.external_status).toBe('sent');
+    });
+
+    it("skips only the user who turned the event off", async () => {
+        await updatePreferences(second, { notify_event_toggles: { 'ci.failed': false } });
+        const n = await createOne({ event_type: 'e', message: 'm' });
+        await sendExternalForNotification(n.id, 'm', 'ci.failed');
+        expect(sentTo()).toEqual(['-100']);
+    });
+
+    it('a user in quiet hours gets it at the flush; the other gets it now, and nobody twice', async () => {
+        await updatePreferences(second, { quiet_hours_enabled: true, quiet_hours_from: '22:00', quiet_hours_to: '08:00', timezone: 'UTC' });
+        const rows = await notificationsService.create({ event_type: 'e', message: 'm' });
+        for (const r of rows) await sendExternalForNotification(r.id, 'm', undefined, at('2026-10-16T23:30:00Z'));
+        expect(sentTo()).toEqual(['-100']);
+        await expect(flushDeferredExternal(at('2026-10-17T07:00:00Z'))).resolves.toBe(0);
+        await expect(flushDeferredExternal(at('2026-10-17T08:00:00Z'))).resolves.toBe(1);
+        expect(sentTo()).toEqual(['-100', '-200']);
+        expect(mocks.telegramSend.mock.calls[1]![0]).toMatch(/^Held during quiet hours · 23:30\nm$/);
+        await flushDeferredExternal(at('2026-10-17T09:00:00Z'));
+        expect(sentTo()).toHaveLength(2);
+        for (const r of rows) expect((await notificationsService.get(r.id))!.external_status).toBe('sent');
+    });
+
+    it("one person's failed send leaves the other's held row alone", async () => {
+        await updatePreferences(second, { quiet_hours_enabled: true, quiet_hours_from: '22:00', quiet_hours_to: '08:00', timezone: 'UTC' });
+        mocks.telegramSend.mockRejectedValueOnce(new Error('telegram 502'));
+        const rows = await notificationsService.create({ event_type: 'e', message: 'm' });
+        for (const r of rows) await sendExternalForNotification(r.id, 'm', undefined, at('2026-10-16T23:30:00Z')).catch(() => {});
+        const byUser = new Map<string, string>();
+        for (const r of rows) {
+            const row = await testDb.selectFrom('notifications').select(['user_id', 'external_status']).where('id', '=', r.id).executeTakeFirstOrThrow();
+            byUser.set(row.user_id, row.external_status);
+        }
+        expect(byUser.get(ownerId)).toBe('failed');
+        expect(byUser.get(second)).toBe('pending');
+    });
+
+    it('a deactivated user receives nothing', async () => {
+        await testDb.updateTable('users').set({ status: 'deactivated' }).where('id', '=', second).execute();
+        const n = await createOne({ event_type: 'e', message: 'm' });
+        await sendExternalForNotification(n.id, 'm');
+        expect(sentTo()).toEqual(['-100']);
+    });
+
+    it('a row addressed to a user goes only to that user, now and after a hold', async () => {
+        const n = await createOne({ event_type: 'reminder', message: 'mine', user_id: second });
+        await sendExternalForNotification(n.id, 'mine');
+        expect(sentTo()).toEqual(['-200']);
+        await updatePreferences(second, { quiet_hours_enabled: true, quiet_hours_from: '22:00', quiet_hours_to: '08:00', timezone: 'UTC' });
+        const held = await createOne({ event_type: 'reminder', message: 'later', user_id: second });
+        await sendExternalForNotification(held.id, 'later', undefined, at('2026-10-16T23:30:00Z'));
+        expect(sentTo()).toEqual(['-200']);
+        await flushDeferredExternal(at('2026-10-17T08:00:00Z'));
+        expect(sentTo()).toEqual(['-200', '-200']);
+    });
+
+    it('an MCP send-external goes only to the user it acts for', async () => {
+        const r = await sendOwnerExternalMessage('digest', undefined, second);
+        expect(r.external_status).toBe('sent');
+        expect(sentTo()).toEqual(['-200']);
+    });
+
+    it('userRecipients is just that user, and empty without a channel', async () => {
+        expect((await userRecipients(second)).map((x) => x.user_id)).toEqual([second]);
+        await updatePreferences(second, { notify_token: null });
+        expect(await userRecipients(second)).toEqual([]);
+    });
+
+    it('a stuck-send retry skips users who turned the event off', async () => {
+        await updatePreferences(second, { notify_event_toggles: { 'ci.failed': false } });
+        const n = await createOne({ event_type: 'ci_failed', message: 'lost' });
+        await testDb
+            .updateTable('notifications')
+            .set({ external_status: 'pending', external_deferred_at: null, external_claimed_at: '2026-10-17T08:00:00Z', external_event_key: 'ci.failed' })
+            .where('id', '=', n.id)
+            .execute();
+        await flushDeferredExternal(at('2026-10-17T08:11:00Z'));
+        expect(sentTo()).toEqual(['-100']);
+    });
+
+    it("testExternalNotification records the result on the caller's row only", async () => {
+        await testExternalNotification(second);
+        const rows = await testDb.selectFrom('users').select(['id', 'notify_last_test_ok', 'notify_endpoint_label']).execute();
+        expect(rows.find((r) => r.id === second)).toMatchObject({ notify_last_test_ok: 1, notify_endpoint_label: '@AtlasBot' });
+        expect(rows.find((r) => r.id === ownerId)).toMatchObject({ notify_last_test_ok: null });
     });
 });

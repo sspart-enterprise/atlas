@@ -10,7 +10,7 @@ import type {
     IWorkflowQueue,
 } from '@atlas/shared';
 import type { ProjectHealth } from '../api/types.js';
-import { makeProjectRepo } from './factories.js';
+import { makeOrgSettings, makePreferences, makeProjectRepo, makeUser } from './factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -29,7 +29,10 @@ export const defaultHandlers = [
     http.get(`${BASE}/tasks`, ok<ITaskListItem[]>([])),
     http.get(`${BASE}/sub-tasks`, ok<ISubTask[]>([])),
     http.get(`${BASE}/notifications`, ok<INotification[]>([])),
-    http.get(`${BASE}/settings`, ok({ id: 1, owner_name: 'Owner', onboarding_complete: 1 })),
+    http.get(`${BASE}/settings`, ok(makeOrgSettings())),
+    http.get(`${BASE}/setup/status`, ok({ needs_setup: false })),
+    http.get(`${BASE}/auth/me`, ok(makeUser())),
+    http.get(`${BASE}/me/preferences`, ok(makePreferences())),
     http.get(`${BASE}/counts`, ok({})),
     http.get(`${BASE}/counts/queue-by-agent`, ok({})),
     http.get(`${BASE}/dashboard`, ok({})),
@@ -37,10 +40,6 @@ export const defaultHandlers = [
         `${BASE}/issues/tree`,
         ok({ tree: [], projects: [], tasks: [] }),
     ),
-    // The Projects page calls `useEnabledSchedules` which hits this endpoint.
-    // Returning an empty list keeps the page rendering without an unhandled-request
-    // warning in MSW. Tests that need specific schedules override via `server.use(...)`.
-    http.get(`${BASE}/schedules`, ok([])),
     // RelatedItemsCard's PR-link section calls
     // /api/issues/<type>/<id>/external-links when no pre-loaded array was
     // passed via props. Any test that exercises a detail page without

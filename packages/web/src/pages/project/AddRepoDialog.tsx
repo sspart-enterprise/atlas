@@ -93,7 +93,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
 
     function manageCredentials() {
         onClose();
-        navigate('/settings/credentials');
+        navigate('/admin/credentials');
     }
 
     function handleFolderChange(next: string) {

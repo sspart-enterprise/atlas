@@ -12,6 +12,7 @@ import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
 import { WORKFLOW_TRIGGERS, type IAgent, type WorkflowTrigger } from '@atlas/shared';
 import { useProjects } from '../../hooks/useProjects.js';
+import { useProjectRoles } from '../../hooks/useTeam.js';
 import { useAgents } from '../../hooks/useAgents.js';
 import {
     useCreateWorkflow,
@@ -143,7 +144,10 @@ export function NewWorkflowDialog({
     templateId?: string;
 }) {
     const navigate = useNavigate();
-    const { data: projects = [] } = useProjects();
+    const { data: allProjects = [] } = useProjects();
+    // A project's workflows are its admins' to create (spec §5.1).
+    const roleOf = useProjectRoles(allProjects.map((p) => p.id));
+    const projects = allProjects.filter((p) => roleOf(p.id).canAdmin);
     const { data: agents = [] } = useAgents();
     const { data: templates = [] } = useWorkflowTemplates({ enabled: open });
     const createBlank = useCreateWorkflow();
@@ -233,7 +237,10 @@ export function NewWorkflowDialog({
                             selected={choice === t.id}
                             onClick={() => setChoice(t.id)}
                         >
-                            <AgentChips ids={templateAgentIds(t, templates)} agentsById={agentsById} />
+                            <AgentChips
+                                ids={templateAgentIds(t, templates)}
+                                agentsById={agentsById}
+                            />
                         </OptionCard>
                     ))}
                 </Box>

@@ -471,4 +471,24 @@ describe('SearchFilterBuilder', () => {
         // The add menu (which contains 'Type' menuitem) should NOT be in the document
         expect(screen.queryByRole('menuitem', { name: 'Type' })).toBeNull();
     });
+
+    it('keys other than Enter/Space on a pill or its X do nothing', () => {
+        const setFilters = vi.fn();
+        const { container } = renderWithProviders(
+            <SearchFilterBuilder
+                filters={{ ...EMPTY_FILTERS, types: ['task'] }}
+                setFilters={setFilters}
+                projects={[]}
+                resultCount={0}
+                resultTypeCount={0}
+            />
+        );
+        const buttons = Array.from(container.querySelectorAll('[role="button"]'));
+        const close = buttons.find((el) => el.textContent === 'close')!;
+        const pill = buttons.find((el) => el.querySelector('[role="button"]') !== null)!;
+        fireEvent.keyDown(close, { key: 'a' });
+        fireEvent.keyDown(pill, { key: 'Tab' });
+        expect(setFilters).not.toHaveBeenCalled();
+        expect(screen.queryByRole('menu')).toBeNull();
+    });
 }, 15000);

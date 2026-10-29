@@ -2,11 +2,14 @@ import type {
     IAgent,
     IComment,
     INotification,
+    IOrgSettings,
     IProject,
     IProjectRepo,
     ISubTask,
     ITask,
     ITaskListItem,
+    IUser,
+    IUserPreferences,
 } from '@atlas/shared';
 
 // Hand-rolled factories with deterministic defaults. Mirrors the api-side
@@ -24,7 +27,6 @@ export function makeProject(overrides: Partial<IProject> = {}): IProject {
         status: 'active',
         guardrails_md: '',
         default_workflow_id: null,
-        team_managed: false,
         jira_status_map: null,
         created_at: ISO,
         updated_at: ISO,
@@ -73,7 +75,6 @@ export function makeAgent(overrides: Partial<IAgent> = {}): IAgent {
         settings_json: {},
         marketplace_source_id: null,
         marketplace_pulled_version: null,
-        team_managed: false,
         created_at: ISO,
         updated_at: ISO,
         ...overrides,
@@ -162,6 +163,57 @@ export function makeNotification(overrides: Partial<INotification> = {}): INotif
         reminder_id: null,
         in_app: true,
         created_at: ISO,
+        ...overrides,
+    };
+}
+
+export function makeUser(overrides: Partial<IUser> = {}): IUser {
+    return {
+        id: 'u1',
+        email: 'ada@example.com',
+        display_name: 'Ada',
+        accent_color: '#007AC9',
+        org_role: 'admin',
+        status: 'active',
+        has_password: true,
+        has_sso: false,
+        last_login_at: ISO,
+        created_at: ISO,
+        ...overrides,
+    };
+}
+
+export function makeOrgSettings(overrides: Partial<IOrgSettings> = {}): IOrgSettings {
+    return {
+        org_name: 'Acme',
+        public_url: 'http://localhost:4000',
+        scheduling_timezone: 'UTC',
+        local_login_enabled: true,
+        oidc_issuer: null,
+        oidc_client_id: null,
+        oidc_client_secret_set: false,
+        oidc_allowed_domains: [],
+        oidc_admin_group: null,
+        guardrails_published_at: null,
+        ai_enabled: true,
+        ...overrides,
+    };
+}
+
+export function makePreferences(overrides: Partial<IUserPreferences> = {}): IUserPreferences {
+    return {
+        notify_provider: 'telegram',
+        notify_token_set: false,
+        notify_chat_id: null,
+        notify_webhook_set: false,
+        notify_event_toggles: {},
+        notify_last_test_ok: null,
+        notify_endpoint_label: null,
+        quiet_hours_from: null,
+        quiet_hours_to: null,
+        quiet_hours_enabled: false,
+        timezone: null,
+        terminal_idle_notify_seconds: 300,
         ...overrides,
     };
 }

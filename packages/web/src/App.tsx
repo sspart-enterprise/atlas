@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import { Sidenav, Topbar, ErrorBoundary } from './components/index.js';
 import { BrandedFallback } from './components/BrandedFallback.js';
@@ -18,7 +18,9 @@ import { ToastProvider } from './hooks/useToast.js';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts.js';
 import { DraftGuardProvider } from './hooks/useDraftGuard.js';
 import { MOBILE_SHELL, ATLAS_PALETTE } from './theme/tokens.js';
-import { useSettings } from './hooks/useSettings.js';
+import { AuthGate } from './components/AuthGate.js';
+import { useCurrentUser } from './hooks/useAuth.js';
+import { LicenseBanner } from './components/LicenseBanner.js';
 import { useSSE } from './hooks/useSSE.js';
 import { ShellScrollContext } from './hooks/useShellVirtualizer.js';
 
@@ -29,7 +31,16 @@ import { lazyNamed } from './utils/lazyNamed.js';
 
 const Dashboard = lazyNamed(() => import('./pages/Dashboard.js'), 'Dashboard');
 const ScratchPad = lazyNamed(() => import('./pages/ScratchPad.js'), 'ScratchPad');
-const Onboarding = lazyNamed(() => import('./pages/Onboarding.js'), 'Onboarding');
+const Setup = lazyNamed(() => import('./pages/Setup.js'), 'Setup');
+const Login = lazyNamed(() => import('./pages/Login.js'), 'Login');
+const AdminLicense = lazyNamed(() => import('./pages/AdminLicense.js'), 'AdminLicense');
+const AdminSso = lazyNamed(() => import('./pages/AdminSso.js'), 'AdminSso');
+const AdminOrg = lazyNamed(() => import('./pages/AdminOrg.js'), 'AdminOrg');
+const AdminUsers = lazyNamed(() => import('./pages/AdminUsers.js'), 'AdminUsers');
+const AdminAudit = lazyNamed(() => import('./pages/AdminAudit.js'), 'AdminAudit');
+const AdminSettings = lazyNamed(() => import('./pages/AdminSettings.js'), 'AdminSettings');
+const Runners = lazyNamed(() => import('./pages/Runners.js'), 'Runners');
+const RunnerConnect = lazyNamed(() => import('./pages/RunnerConnect.js'), 'RunnerConnect');
 const Projects = lazyNamed(() => import('./pages/Projects.js'), 'Projects');
 const ProjectDetail = lazyNamed(() => import('./pages/ProjectDetail.js'), 'ProjectDetail');
 const Tasks = lazyNamed(() => import('./pages/Tasks.js'), 'Tasks');
@@ -152,6 +163,7 @@ function AppShell() {
                         ) : (
                             <Topbar onShortcutsOpen={() => setShortcutsOpen(true)} />
                         )}
+                        <LicenseBanner />
                         <Box
                             ref={scrollRef}
                             // The page's landmark: screen readers jump here past the nav.
@@ -187,49 +199,16 @@ function AppShell() {
     );
 }
 
-function RouteGuard() {
-    const location = useLocation();
-    const { data: settings, isLoading } = useSettings();
-
-    // F-003 fix: use the BrandedFallback so the Atlas logo is visible
-    // during the settings fetch. The previous bare CircularProgress on
-    // pageBg looked like an outage in dark mode (#050505 surface, tiny
-    // green dot — no chrome, no brand).
-    //
-    // The route renders during the fetch too, hidden, so its code chunk and
-    // its API calls start now instead of after settings arrive (ADR 0030: on
-    // slow 4G that wait chained onto every cold load). The wrapper keeps the
-    // route at one position in the tree, so revealing it never remounts it;
-    // `display: contents` makes the wrapper invisible to layout.
-    let route = <Outlet />;
-    if (!isLoading && !settings?.onboarding_complete && location.pathname !== '/onboarding') {
-        route = <Navigate to="/onboarding" replace />;
-    } else if (!isLoading && settings?.onboarding_complete && location.pathname === '/onboarding') {
-        route = <Navigate to="/" replace />;
+function AdminOnly() {
+    const user = useCurrentUser();
+    if (user && user.org_role !== 'admin') {
+        return (
+            <Wrap name="NotFound">
+                <NotFound />
+            </Wrap>
+        );
     }
-    return (
-        <>
-            {isLoading && (
-                <Box
-                    sx={{
-                        minHeight: '100vh',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        background: ATLAS_PALETTE.pageBg,
-                    }}
-                >
-                    <BrandedFallback />
-                </Box>
-            )}
-            <Box
-                sx={{ display: isLoading ? 'none' : 'contents' }}
-                aria-hidden={isLoading || undefined}
-            >
-                {route}
-            </Box>
-        </>
-    );
+    return <Outlet />;
 }
 
 function Wrap({ name, children }: { name: string; children: React.ReactNode }) {
@@ -241,294 +220,328 @@ export function App() {
         <QueryClientProvider client={queryClient}>
             <BrowserRouter>
                 <Routes>
-                    <Route element={<RouteGuard />}>
+                    <Route
+                        path="/setup"
+                        element={
+                            <Wrap name="Setup">
+                                <Suspense fallback={<BrandedFallback />}>
+                                    <Setup />
+                                </Suspense>
+                            </Wrap>
+                        }
+                    />
+                    <Route
+                        path="/login"
+                        element={
+                            <Wrap name="Sign in">
+                                <Suspense fallback={<BrandedFallback />}>
+                                    <Login />
+                                </Suspense>
+                            </Wrap>
+                        }
+                    />
+                    <Route
+                        element={
+                            <AuthGate>
+                                <DraftGuardProvider>
+                                    <AppShell />
+                                </DraftGuardProvider>
+                            </AuthGate>
+                        }
+                    >
                         <Route
-                            path="/onboarding"
+                            path="/"
                             element={
-                                <Wrap name="Onboarding">
-                                    <Suspense fallback={<BrandedFallback />}>
-                                        <Onboarding />
-                                    </Suspense>
+                                <Wrap name="Dashboard">
+                                    <Dashboard />
                                 </Wrap>
                             }
                         />
                         <Route
+                            path="/scratch-pad"
                             element={
-                                <DraftGuardProvider>
-                                    <AppShell />
-                                </DraftGuardProvider>
+                                <Wrap name="Scratch Pad">
+                                    <ScratchPad />
+                                </Wrap>
                             }
-                        >
-                            <Route
-                                path="/"
-                                element={
-                                    <Wrap name="Dashboard">
-                                        <Dashboard />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/scratch-pad"
-                                element={
-                                    <Wrap name="Scratch Pad">
-                                        <ScratchPad />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/projects"
-                                element={
-                                    <Wrap name="Projects">
-                                        <Projects />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/projects/:id"
-                                element={
-                                    <Wrap name="Project">
-                                        <ProjectDetail />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/tasks"
-                                element={
-                                    <Wrap name="Tasks">
-                                        <Tasks />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/tasks/new"
-                                element={
-                                    <Wrap name="New Task">
-                                        <TaskNew />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/tasks/:id"
-                                element={
-                                    <Wrap name="Task">
-                                        <TaskDetail />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/sub-tasks/:id"
-                                element={
-                                    <Wrap name="Sub-task">
-                                        <SubTaskDetail />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/projects/:id/guard-rails"
-                                element={
-                                    <Wrap name="Project Guard-rails">
-                                        <ProjectGuardrails />
-                                    </Wrap>
-                                }
-                            />
-                            {/* No-hyphen alias matches the natural form; redirects through the
+                        />
+                        <Route
+                            path="/projects"
+                            element={
+                                <Wrap name="Projects">
+                                    <Projects />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/projects/:id"
+                            element={
+                                <Wrap name="Project">
+                                    <ProjectDetail />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/tasks"
+                            element={
+                                <Wrap name="Tasks">
+                                    <Tasks />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/tasks/new"
+                            element={
+                                <Wrap name="New Task">
+                                    <TaskNew />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/tasks/:id"
+                            element={
+                                <Wrap name="Task">
+                                    <TaskDetail />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/sub-tasks/:id"
+                            element={
+                                <Wrap name="Sub-task">
+                                    <SubTaskDetail />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/projects/:id/guard-rails"
+                            element={
+                                <Wrap name="Project Guard-rails">
+                                    <ProjectGuardrails />
+                                </Wrap>
+                            }
+                        />
+                        {/* No-hyphen alias matches the natural form; redirects through the
                                 same Navigate the canonical path renders. */}
-                            <Route
-                                path="/projects/:id/guardrails"
-                                element={
-                                    <Wrap name="Project Guard-rails">
-                                        <ProjectGuardrails />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/queue"
-                                element={
-                                    <Wrap name="Queue">
-                                        <Queue />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/search"
-                                element={
-                                    <Wrap name="Search">
-                                        <Search />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/terminal"
-                                element={
-                                    <Wrap name="Terminal">
-                                        <Terminal />
-                                    </Wrap>
-                                }
-                            />
-                            {/* Must precede `/terminal/:id` — otherwise the
+                        <Route
+                            path="/projects/:id/guardrails"
+                            element={
+                                <Wrap name="Project Guard-rails">
+                                    <ProjectGuardrails />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/queue"
+                            element={
+                                <Wrap name="Queue">
+                                    <Queue />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/search"
+                            element={
+                                <Wrap name="Search">
+                                    <Search />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/terminal"
+                            element={
+                                <Wrap name="Terminal">
+                                    <Terminal />
+                                </Wrap>
+                            }
+                        />
+                        {/* Must precede `/terminal/:id` — otherwise the
                                 param route swallows "standalone" as an id. */}
+                        <Route
+                            path="/terminal/standalone"
+                            element={
+                                <Wrap name="Standalone Terminals">
+                                    <TerminalStandalone />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/terminal/layout"
+                            element={
+                                <Wrap name="Terminal Layout">
+                                    <TerminalLayout />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/terminal/:id/history"
+                            element={
+                                <Wrap name="Terminal History">
+                                    <TerminalHistory />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/terminal/:id"
+                            element={
+                                <Wrap name="Terminal Session">
+                                    <TerminalSession />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/workflows"
+                            element={
+                                <Wrap name="Workflows">
+                                    <Workflows />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/workflows/:id"
+                            element={
+                                <Wrap name="Workflow">
+                                    <WorkflowBuilder />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/workflows/:id/runs/:runId"
+                            element={
+                                <Wrap name="Workflow run">
+                                    <WorkflowRunDetail />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/agents"
+                            element={
+                                <Wrap name="Agents">
+                                    <Agents />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/agents/mcp-tools"
+                            element={
+                                <Wrap name="MCP Tools">
+                                    <McpTools />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/agents/performance"
+                            element={
+                                <Wrap name="Fleet performance">
+                                    <FleetPerformance />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/agents/marketplace"
+                            element={
+                                <Wrap name="Marketplace">
+                                    <Marketplace />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/agents/marketplace/:id"
+                            element={
+                                <Wrap name="Marketplace agent">
+                                    <MarketplaceAgentDetail />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/agents/marketplace/workflows/:templateId"
+                            element={
+                                <Wrap name="Marketplace workflow">
+                                    <MarketplaceWorkflowDetail />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/agents/marketplace/workflows/published/:publishedId"
+                            element={
+                                <Wrap name="Marketplace workflow">
+                                    <MarketplaceWorkflowDetail />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/agents/:id"
+                            element={
+                                <Wrap name="Agent">
+                                    <AgentDetail />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/agents/:id/runs/:runId"
+                            element={
+                                <Wrap name="Run">
+                                    <AgentRunDetail />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/notifications"
+                            element={
+                                <Wrap name="Notifications">
+                                    <Notifications />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/reminders"
+                            element={
+                                <Wrap name="Reminders">
+                                    <Reminders />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/guardrails"
+                            element={
+                                <Wrap name="Guard-rails">
+                                    <Guardrails />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/settings"
+                            element={
+                                <Wrap name="Settings">
+                                    <Settings />
+                                </Wrap>
+                            }
+                        />
+                        {/* Spec §9: Credentials became Admin → Service credentials. */}
+                        <Route
+                            path="/settings/credentials"
+                            element={<Navigate to="/admin/credentials" replace />}
+                        />
+                        <Route
+                            path="/runners"
+                            element={
+                                <Wrap name="Runners">
+                                    <Runners />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/runners/connect"
+                            element={
+                                <Wrap name="RunnerConnect">
+                                    <RunnerConnect />
+                                </Wrap>
+                            }
+                        />
+                        {/* Spec §9: org admins only. A member gets Not found before the page mounts, so no admin-only request fires. */}
+                        <Route element={<AdminOnly />}>
                             <Route
-                                path="/terminal/standalone"
-                                element={
-                                    <Wrap name="Standalone Terminals">
-                                        <TerminalStandalone />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/terminal/layout"
-                                element={
-                                    <Wrap name="Terminal Layout">
-                                        <TerminalLayout />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/terminal/:id/history"
-                                element={
-                                    <Wrap name="Terminal History">
-                                        <TerminalHistory />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/terminal/:id"
-                                element={
-                                    <Wrap name="Terminal Session">
-                                        <TerminalSession />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/workflows"
-                                element={
-                                    <Wrap name="Workflows">
-                                        <Workflows />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/workflows/:id"
-                                element={
-                                    <Wrap name="Workflow">
-                                        <WorkflowBuilder />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/workflows/:id/runs/:runId"
-                                element={
-                                    <Wrap name="Workflow run">
-                                        <WorkflowRunDetail />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/agents"
-                                element={
-                                    <Wrap name="Agents">
-                                        <Agents />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/agents/mcp-tools"
-                                element={
-                                    <Wrap name="MCP Tools">
-                                        <McpTools />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/agents/performance"
-                                element={
-                                    <Wrap name="Fleet performance">
-                                        <FleetPerformance />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/agents/marketplace"
-                                element={
-                                    <Wrap name="Marketplace">
-                                        <Marketplace />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/agents/marketplace/:id"
-                                element={
-                                    <Wrap name="Marketplace agent">
-                                        <MarketplaceAgentDetail />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/agents/marketplace/workflows/:templateId"
-                                element={
-                                    <Wrap name="Marketplace workflow">
-                                        <MarketplaceWorkflowDetail />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/agents/marketplace/workflows/published/:publishedId"
-                                element={
-                                    <Wrap name="Marketplace workflow">
-                                        <MarketplaceWorkflowDetail />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/agents/:id"
-                                element={
-                                    <Wrap name="Agent">
-                                        <AgentDetail />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/agents/:id/runs/:runId"
-                                element={
-                                    <Wrap name="Run">
-                                        <AgentRunDetail />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/notifications"
-                                element={
-                                    <Wrap name="Notifications">
-                                        <Notifications />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/reminders"
-                                element={
-                                    <Wrap name="Reminders">
-                                        <Reminders />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/guardrails"
-                                element={
-                                    <Wrap name="Guard-rails">
-                                        <Guardrails />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/settings"
-                                element={
-                                    <Wrap name="Settings">
-                                        <Settings />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/settings/credentials"
+                                path="/admin/credentials"
                                 element={
                                     <Wrap name="Credentials">
                                         <Credentials />
@@ -536,38 +549,110 @@ export function App() {
                                 }
                             />
                             <Route
-                                path="/analytics"
+                                path="/admin/secrets"
                                 element={
-                                    <Wrap name="Analytics">
-                                        <AnalyticsPage />
+                                    <Wrap name="SharedSecrets">
+                                        <AdminSettings section="secrets" />
                                     </Wrap>
                                 }
                             />
                             <Route
-                                path="/analytics/project/:projectId"
+                                path="/admin/models"
                                 element={
-                                    <Wrap name="AnalyticsProject">
-                                        <AnalyticsProjectPage />
+                                    <Wrap name="ModelRegistry">
+                                        <AdminSettings section="models" />
                                     </Wrap>
                                 }
                             />
                             <Route
-                                path="/analytics/task/:taskId"
+                                path="/admin/jira"
                                 element={
-                                    <Wrap name="AnalyticsTask">
-                                        <AnalyticsTaskPage />
+                                    <Wrap name="Jira">
+                                        <AdminSettings section="jira" />
                                     </Wrap>
                                 }
                             />
                             <Route
-                                path="*"
+                                path="/admin/org"
                                 element={
-                                    <Wrap name="NotFound">
-                                        <NotFound />
+                                    <Wrap name="OrgSettings">
+                                        <AdminOrg />
+                                    </Wrap>
+                                }
+                            />
+                            <Route
+                                path="/admin/license"
+                                element={
+                                    <Wrap name="License">
+                                        <AdminLicense />
+                                    </Wrap>
+                                }
+                            />
+                            <Route
+                                path="/admin/sso"
+                                element={
+                                    <Wrap name="SSO">
+                                        <AdminSso />
+                                    </Wrap>
+                                }
+                            />
+                            <Route
+                                path="/admin/users"
+                                element={
+                                    <Wrap name="Users">
+                                        <AdminUsers />
+                                    </Wrap>
+                                }
+                            />
+                            <Route
+                                path="/admin/runners"
+                                element={
+                                    <Wrap name="AdminRunners">
+                                        <Runners scope="all" />
+                                    </Wrap>
+                                }
+                            />
+                            <Route
+                                path="/admin/audit"
+                                element={
+                                    <Wrap name="AuditLog">
+                                        <AdminAudit />
                                     </Wrap>
                                 }
                             />
                         </Route>
+                        <Route
+                            path="/analytics"
+                            element={
+                                <Wrap name="Analytics">
+                                    <AnalyticsPage />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/analytics/project/:projectId"
+                            element={
+                                <Wrap name="AnalyticsProject">
+                                    <AnalyticsProjectPage />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/analytics/task/:taskId"
+                            element={
+                                <Wrap name="AnalyticsTask">
+                                    <AnalyticsTaskPage />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="*"
+                            element={
+                                <Wrap name="NotFound">
+                                    <NotFound />
+                                </Wrap>
+                            }
+                        />
                     </Route>
                 </Routes>
             </BrowserRouter>

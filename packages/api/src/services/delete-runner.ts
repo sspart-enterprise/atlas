@@ -3,8 +3,9 @@ import { rm, access } from 'node:fs/promises';
 import { resolve as resolvePath, sep } from 'node:path';
 import { projectsService } from './projects.js';
 import { projectReposService } from './project-repos.js';
-import { settingsService } from './settings.js';
+import { serverWorkspacePath } from '../config.js';
 import { broadcastSSE } from '../routes/events.js';
+import { projectScope } from './sse-streams.js';
 import { notificationsService } from './notifications.js';
 
 export interface StartDeleteInput {
@@ -18,18 +19,18 @@ export interface StartDeleteInput {
 // success or `delete_error` on failure. Only steps that do work are emitted:
 // live runs are not stopped here (the CASCADE drops their rows) and there is
 // no credential lease to revoke.
-function emit(deleteId: string, line: string): void {
-    broadcastSSE({ type: 'delete_output', deleteId, output: line });
+function emit(deleteId: string, line: string, projectId: string): void {
+    broadcastSSE({ type: 'delete_output', deleteId, output: line }, projectScope(projectId));
 }
 
 export function startDelete(input: StartDeleteInput): string {
     const deleteId = input.deleteId ?? randomUUID();
-    broadcastSSE({ type: 'delete_status', deleteId, status: 'pending' });
+    broadcastSSE({ type: 'delete_status', deleteId, status: 'pending' }, projectScope(input.projectId));
 
     // The modal shows the error live; the notification is for an Owner who
     // closed it. A failed delete leaves the project in place, so it links there.
     const fail = async (detail: string): Promise<void> => {
-        broadcastSSE({ type: 'delete_error', deleteId, status: 'error', errorDetail: detail });
+        broadcastSSE({ type: 'delete_error', deleteId, status: 'error', errorDetail: detail }, projectScope(input.projectId));
         try {
             const project = await projectsService.get(input.projectId);
             await notificationsService.create({
@@ -47,18 +48,16 @@ export function startDelete(input: StartDeleteInput): string {
         emit(
             deleteId,
             `[delete-runner] ProjectId=${input.projectId}${modeFlag}`,
+            input.projectId,
         );
 
         if (input.mode === 'purge') {
             // Refuse to `rm -rf` any path that isn't strictly inside the
-            // Owner's configured workspace_path. Without this guard, a
+            // server workspace (ATLAS_WORKSPACE_PATH). Without this guard, a
             // caller who has already flipped `projects.git_path` to `C:\`,
             // `/`, or any other sensitive tree can turn a purge into an
             // arbitrary-directory wipe (confirm_name only catches typos).
-            const settings = await settingsService.get();
-            const workspaceRoot = settings.workspace_path
-                ? resolvePath(settings.workspace_path)
-                : '';
+            const workspaceRoot = resolvePath(serverWorkspacePath());
             const insideWorkspace = (target: string): boolean => {
                 const resolvedTarget = resolvePath(target);
                 return (
@@ -73,40 +72,40 @@ export function startDelete(input: StartDeleteInput): string {
                 .filter((path) => path.trim().length > 0);
             for (const repoPath of repoPaths) {
                 if (!insideWorkspace(repoPath)) {
-                    emit(deleteId, `Kept repo folder ${repoPath}: not under workspace root ${workspaceRoot || '<unset>'}`);
+                    emit(deleteId, `Kept repo folder ${repoPath}: not under workspace root ${workspaceRoot || '<unset>'}`, input.projectId);
                     continue;
                 }
-                emit(deleteId, `Removing repo folder ${repoPath} ...`);
+                emit(deleteId, `Removing repo folder ${repoPath} ...`, input.projectId);
                 try {
                     await access(repoPath);
                 } catch {
-                    emit(deleteId, `Repo folder not found at ${repoPath} ... skipped`);
+                    emit(deleteId, `Repo folder not found at ${repoPath} ... skipped`, input.projectId);
                     continue;
                 }
                 try {
                     await rm(repoPath, { recursive: true, force: true });
-                    emit(deleteId, `Removing repo folder ${repoPath} ... ok`);
+                    emit(deleteId, `Removing repo folder ${repoPath} ... ok`, input.projectId);
                 } catch (err) {
                     const msg = err instanceof Error ? err.message : String(err);
-                    emit(deleteId, `Removing repo folder failed: ${msg}`);
+                    emit(deleteId, `Removing repo folder failed: ${msg}`, input.projectId);
                     await fail(msg);
                     return;
                 }
             }
         } else {
-            emit(deleteId, 'Workspace folder kept on disk.');
+            emit(deleteId, 'Workspace folder kept on disk.', input.projectId);
         }
 
-        emit(deleteId, 'Unregistering project from Atlas...');
+        emit(deleteId, 'Unregistering project from Atlas...', input.projectId);
         try {
             await projectsService.delete(input.projectId);
-            emit(deleteId, 'Unregistering project from Atlas... ok');
+            emit(deleteId, 'Unregistering project from Atlas... ok', input.projectId);
             broadcastSSE({
                 type: 'delete_completed',
                 deleteId,
                 status: 'ready',
                 mode: input.mode,
-            });
+            }, projectScope(input.projectId));
         } catch (err) {
             await fail(err instanceof Error ? err.message : String(err));
         }

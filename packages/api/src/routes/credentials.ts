@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { auditFrom } from '../services/audit.js';
 import { CreateCredentialSchema, UpdateCredentialSchema } from '@atlas/shared';
 import {
     credentialsService,
@@ -6,7 +7,6 @@ import {
     CredentialValidationError,
 } from '../services/credentials.js';
 import { refreshCredential } from '../services/github-app-tokens.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 import { ApiError } from '../utils/errors.js';
 
 export async function credentialsRoutes(app: FastifyInstance) {
@@ -33,7 +33,7 @@ export async function credentialsRoutes(app: FastifyInstance) {
     // installation token that rotates on its own, so revealing it tells the
     // Owner nothing they can act on and would hand out a live credential
     // that outlives the click.
-    app.get('/api/credentials/:id/token', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.get('/api/credentials/:id/token', async (req, reply) => {
         const { id } = req.params as { id: string };
         const cred = await credentialsService.get(id);
         if (!cred) throw new ApiError('not_found', 'Credential not found', 404);
@@ -45,10 +45,11 @@ export async function credentialsRoutes(app: FastifyInstance) {
             { tag: 'secret_reveal', scope: 'credential', credential_id: id },
             'secret revealed'
         );
+        await auditFrom(req, 'credential.reveal', { type: 'credential', id });
         return reply.send({ id, value });
     });
 
-    app.post('/api/credentials', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/credentials', async (req, reply) => {
         const body = CreateCredentialSchema.parse(req.body);
         try {
             const cred =
@@ -77,6 +78,7 @@ export async function credentialsRoutes(app: FastifyInstance) {
                           human_email: body.human_email ?? null,
                           human_gh_login: body.human_gh_login ?? null,
                       });
+            await auditFrom(req, 'credential.create', { type: 'credential', id: cred.id }, { kind: cred.kind, host: cred.host, label: cred.label });
             return reply.status(201).send(stripSecretsForApi(cred));
         } catch (err) {
             if (err instanceof CredentialValidationError) {
@@ -86,13 +88,15 @@ export async function credentialsRoutes(app: FastifyInstance) {
         }
     });
 
-    app.patch('/api/credentials/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/credentials/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await credentialsService.get(id)))
             throw new ApiError('not_found', 'Credential not found', 404);
         const body = UpdateCredentialSchema.parse(req.body);
         try {
             const updated = await credentialsService.update(id, body);
+            // Field names only: a rotated token must not reach the log.
+            await auditFrom(req, 'credential.update', { type: 'credential', id }, { fields: Object.keys(body).sort() });
             return reply.send(stripSecretsForApi(updated));
         } catch (err) {
             if (err instanceof CredentialValidationError) {
@@ -102,11 +106,12 @@ export async function credentialsRoutes(app: FastifyInstance) {
         }
     });
 
-    app.delete('/api/credentials/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/credentials/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await credentialsService.get(id)))
             throw new ApiError('not_found', 'Credential not found', 404);
         await credentialsService.delete(id);
+        await auditFrom(req, 'credential.delete', { type: 'credential', id });
         return reply.status(204).send();
     });
 
@@ -115,7 +120,6 @@ export async function credentialsRoutes(app: FastifyInstance) {
     // UI can show the fresh expires_at without a separate GET.
     app.post(
         '/api/credentials/:id/refresh',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id } = req.params as { id: string };
             const cred = await credentialsService.get(id);
@@ -142,7 +146,7 @@ export async function credentialsRoutes(app: FastifyInstance) {
                 // Strip GitHub's raw response body from the caller-facing
                 // message; keep only the prefix + status so we don't echo
                 // installation topology or rate-limit correlation ids.
-                const safeMsg = msg.split(/:\s+/)[0] ?? msg;
+                const safeMsg = msg.split(/:\s+/)[0]!;
                 if (ghStatus === 401 || ghStatus === 403) {
                     throw new ApiError(
                         'validation_error',

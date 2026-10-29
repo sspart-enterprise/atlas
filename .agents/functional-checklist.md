@@ -61,7 +61,7 @@ Apply to every route. Route sections below list only what is route-specific.
 
 | # | Invariant | Why |
 |---|---|---|
-| X1 | No stored secret in a list/get response. Plaintext only via a `requireMcpToken` reveal endpoint that logs `{tag:'secret_reveal'}`. | `environment-secrets`, `projects/:id/env`, `credentials/:id/token`, `settings/external-notification/reveal-*` |
+| X1 | No stored secret in a list/get response. Plaintext only via a dedicated, signed-in reveal endpoint that logs `{tag:'secret_reveal'}`. | `environment-secrets`, `projects/:id/env`, `credentials/:id/token`, `settings/external-notification/reveal-*` |
 | X2 | Every writer into `agents` calls `assertModelInRegistry` first. | `agents(cli, model)` has a composite FK to `cli_models` with ON DELETE RESTRICT; skipping it yields an opaque 500 |
 | X3 | Agent-authored rows carry `agent_id` / `actor_agent_id`. A null renders as "Agent", or worse, as the Owner. | `commentsService.create` resolves from the item's live run |
 | X4 | Badge counts agree with the page they link to, or the difference is labelled. | Was violated by the Agents badge (active-only vs a page listing all) — fixed 2026-09-12; the rule is what caught it |
@@ -77,9 +77,10 @@ Wave letters match the sweep order (entity graph first, readers after).
 
 | Route | Route-specific checks |
 |---|---|
-| `/onboarding` | Owner name + accent + workspace folder survive `POST /settings/onboard` and a reload. Route guard: post-onboarding hit redirects to `/`; pre-onboarding hit on any other route redirects here. | *(2026-09-20: the accent only survives since campaign F-001 was fixed — before that the swatch wrote nowhere. It rides on a follow-up `PATCH /settings/profile`, not the onboard payload.)*
+| `/setup` | Fresh install only: setup token from the API log, break-glass admin (password ≥ 12), optional licence (paste or file; Skip = unlicensed, one seat), optional SSO, org name + timezone → signed in at `/`. A second `POST /api/setup` is 409. |
+| `/login` | Break-glass email/password; "Sign in with SSO" only when SSO is configured; each `?error=` code shows its copy; a signed-out visit to any route lands here. |
 | `/` (Dashboard) | KPI numbers equal the same figures on Projects / Tasks / Queue. "In motion" rows resolve agent names (`InMotionRow` reads `agent_name` denormalized by `counts.ts` — check it is populated, not falling back to "Unassigned"). AI-cost figures come from real `agent_runs` sums. |
-| `/projects` | Create → appears without reload (SSE `counts_changed`) and after one. Delete → gone from Projects, Dashboard, sidenav badge, and the NewProjectModal credential picker. Clone/reclone stream SSE and land in a terminal state, not a spinner. Auto-fetch schedule round-trips its cron. |
+| `/projects` | Create → appears without reload (SSE `counts_changed`) and after one. Delete → gone from Projects, Dashboard, sidenav badge, and the NewProjectModal credential picker. Clone/reclone stream SSE and land in a terminal state, not a spinner. |
 | `/projects/:id` (7 tabs: Overview, Tasks, Guard-rails, Repos, Jira, Setup, History) | **Manage Secrets**: write → reload → per-row Reveal returns the stored value (X1); Copy copies the real value; Reveal-all fans out one call per row; Save with an untouched row preserves it (`keep`) instead of blanking it; Save stays disabled until the stored set loads. Guard-rails tab writes reach `/projects/:id/guardrails`; the header pill and rail follow the rules. Setup: each repo's dialog round-trips both bodies. Jira **Sync now** touches only this project. A 500 on the project shows an error + Retry, not "Project not found". Tab state survives `?tab=` deep links. |
 | `/projects/:id/guard-rails` | Redirects to `?tab=guardrails`. Add / edit / toggle / delete persist; toggle is not local-only; delete asks first. |
 
@@ -107,8 +108,11 @@ Wave letters match the sweep order (entity graph first, readers after).
 
 | Route | Route-specific checks |
 |---|---|
-| `/settings` (5 tabs) | Profile round-trips. Env vars round-trip and Restart Server actually restarts. **Shared Secrets**: reveal returns the stored value (X1); save with untouched rows preserves them. Model Registry: removing a model still referenced by an agent or a catalog entry is refused with 409 and the reason is shown (X2). External notification: token/webhook reveal + test send. |
-| `/settings/credentials` | Fingerprint column is populated (not nulled server-side). Kind chip reflects `credential.kind`, not a literal. Edit-mode eye fetches the stored PAT; `github_app` reveal is refused. Blank token on save keeps the existing one. Delete is blocked or cascades sanely for projects/sessions referencing it. |
+| `/admin/org` | Admins only (members: Not found, no sidenav/More-sheet Admin group; `PATCH /api/settings` 403 and nothing changes). Org name + scheduling timezone round-trip and survive a reload; Save is disabled until something changed; only changed fields are sent and audited as `org.update` with from/to; an unknown zone is 400; a new zone re-times scheduled workflows' `next_run_at`. No licence or SSO fields. |
+| `/admin/license` | Admins only (members: Not found, no UserMenu entry). Seats `used of total`, expiry, install id; a bad key shows `License is not valid: …`; a good one shows "License installed." and updates the banner; Export usage report downloads `atlas-usage-<date>.json`. |
+| `/settings` (Preferences) | Only Profile, Notifications, Help & About. Profile round-trips. No Environment tab and no Reset Workspace (spec §9; `/api/settings/env`, `/api/settings/reset`, `/api/server/restart` 404). `?tab=secrets\|models\|jira` lands on the Admin page. External notification: token/webhook reveal + test send. |
+| `/admin/secrets`, `/admin/models`, `/admin/jira` | Admins only (members: Not found, no sidenav Admin group). **Shared secrets**: reveal returns the stored value (X1); save with untouched rows preserves them. **Model registry**: removing a model still referenced by an agent or a catalog entry is refused with 409 and the reason is shown (X2). |
+| `/admin/credentials` | Admins only (members: Not found); `/settings/credentials` redirects here. Fingerprint column is populated (not nulled server-side). Kind chip reflects `credential.kind`, not a literal. Edit-mode eye fetches the stored PAT; `github_app` reveal is refused. Blank token on save keeps the existing one. Delete is blocked or cascades sanely for projects/sessions referencing it. |
 | `/guardrails` | Create / update / delete / save persist. Known gap: Discard only resets the dirty counter, it does not roll edits back. |
 | `/notifications` | Unread count equals the sidenav badge. Mark-all-read clears both. Resend / cancel move `external_status`. Agent attribution on in-app rows resolves (2). |
 | `/reminders` | Create with a channel persists; fire delivers; cancel removes it from the list and the scheduler. |
@@ -197,10 +201,10 @@ routes: they have no direct GET endpoint and resolve by scanning story children.
 Their not-found states are correct too. **Re-creating those three fixtures is a
 prerequisite for re-testing these routes.**
 
-Redirect-only routes, verified as redirects: `/onboarding` → `/` (post-onboarding
-guard), `/projects/:id/guardrails` → `?tab=guardrails` (no-hyphen alias),
-`/terminal/:id` → `/:id/history` for a closed session, `*` → `/`. The onboarding
-**form** is still untested — that needs an un-onboarded workspace.
+Redirect-only routes, verified as redirects: any route while signed out → `/login`
+(auth gate), `/projects/:id/guardrails` → `?tab=guardrails` (no-hyphen alias),
+`/terminal/:id` → `/:id/history` for a closed session, `*` → `/`. The `/setup`
+wizard is covered by `e2e/global-setup.ts` (it completes setup for every run).
 
 **SSE live propagation — swept 2026-09-12.** Verified by holding an
 `EventSource` open (`curl -sN /api/events`) and watching pushes land, not by

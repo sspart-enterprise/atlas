@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -21,16 +22,16 @@ import {
 // in both modes — a real clone that lands in the workspace and closes the
 // dialog on its SSE, a clone that fails, a duplicate name, connect with a
 // matching folder, a mismatched origin, an unreachable remote and a missing
-// folder — then Pull from remote, auto-fetch (run now: success, a failure that
-// notifies, no credential), the Edit dialog's Cancel / Escape / manage link /
-// unchecked branch, the auto-fetch cards by keyboard, and a failed repo load.
+// folder — then Pull from remote, the Edit dialog's Cancel / Escape / manage
+// link / unchecked branch, and a failed repo load.
 // Project prefix RGH; every repo folder, credential and fake repo is removed.
 
 const NAME = 'Robin Repos';
 const CRED = 'e2e-fake-github';
-const WORKSPACE = '/tmp/atlas-e2e';
+// The in-process executor's folder: ATLAS_WORKSPACE_PATH from global-setup.
+const WORKSPACE = fileURLToPath(new URL('../../e2e-logs/data/workspace', import.meta.url));
 const CONNECT_DIR = join(tmpdir(), 'atlas-e2e-fixtures', 'rgh-connect');
-const FAKE = ['rgh-base', 'rgh-alpha', 'rgh-beta', 'rgh-other', 'rgh-fetch', 'rgh-gone'];
+const FAKE = ['rgh-base', 'rgh-alpha', 'rgh-beta', 'rgh-other'];
 let projectId = '';
 let credId = '';
 let credLabel = '';
@@ -41,7 +42,6 @@ async function cleanup(request: APIRequestContext) {
             if (path?.startsWith(WORKSPACE)) rmSync(path, { recursive: true, force: true });
         }
         sql(`DELETE FROM notifications WHERE project_id = '${id}'`);
-        sql(`DELETE FROM project_schedules WHERE project_id = '${id}'`);
         await deleteProject(request, id ?? '');
     }
     for (const [id] of sql(`SELECT id FROM credentials WHERE label = '${CRED}'`)) await request.delete(`${API}/api/credentials/${id}`);
@@ -55,7 +55,6 @@ test.beforeAll(async ({ request }) => {
     credId = await fakeGithubCredential(request, CRED);
     credLabel = `GitHub · ${CRED}`;
     projectId = (await createProject(request, NAME, 'RGH', 'Repos against a fake GitHub')).id;
-    expect(one(`SELECT workspace_path FROM settings WHERE id = 1`)).toBe(WORKSPACE);
     // "base": a real clone through the API, for the tests that need a cloned repo.
     const res = await request.post(`${API}/api/projects/${projectId}/repos`, {
         data: { mode: 'clone', name: 'base', repo_url: fakeGithubRepo('rgh-base'), credential_id: credId, default_branch: 'main' },
@@ -182,7 +181,7 @@ test.describe('Add repo, clone', () => {
         await manage.focus();
         await expect(manage).toBeFocused();
         await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(/\/settings\/credentials$/);
+        await expect(page).toHaveURL(/\/admin\/credentials$/);
         await expect(dialog).toHaveCount(0);
     });
 
@@ -261,7 +260,7 @@ test.describe('Add repo, connect an existing folder', () => {
         const dialog = await connect(page, CONNECT_DIR);
         await expect(dialog.getByText('Credential cannot reach remote')).toBeVisible({ timeout: 20_000 });
         await expect(dialog).toContainText('ls-remote failed');
-        await expect(dialog).toContainText('Update the PAT scope in Settings → Credentials');
+        await expect(dialog).toContainText('Update the PAT scope in Admin → Service credentials');
     });
 
     test('a folder that is not there: "Folder does not exist"; a plain folder: "Folder is not a git repository"', async ({ page }) => {
@@ -325,43 +324,8 @@ test.describe('Repo row', () => {
         await menu(page, 'base', /^Edit$/);
         dialog = page.getByRole('dialog', { name: 'Edit base' });
         await dialog.getByRole('button', { name: 'manage in Settings' }).click();
-        await expect(page).toHaveURL(/\/settings\/credentials$/);
+        await expect(page).toHaveURL(/\/admin\/credentials$/);
         await expect(dialog).toHaveCount(0);
-    });
-
-    test('the auto-fetch preset and conflict cards work by keyboard and save what was picked', async ({ page, request }) => {
-        const repoId = (await repos(request)).find((r) => r.name === 'base')?.id ?? '';
-        await goto(page, `/projects/${projectId}?tab=repos`);
-        await menu(page, 'base', /Auto-fetch schedule/);
-        const dialog = page.getByRole('dialog');
-        await dialog.getByRole('switch').or(dialog.getByRole('checkbox')).first().check();
-        const hourly = dialog.getByRole('button', { name: /^Every hour/ });
-        // Reach it by Tab from the control before it, so it is keyboard focus.
-        await dialog.getByRole('switch').or(dialog.getByRole('checkbox')).first().focus();
-        for (let i = 0; i < 10 && !(await hourly.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab');
-        await expect(hourly).toBeFocused();
-        await expect(hourly).toHaveCSS('outline-style', 'solid');
-        await page.keyboard.press('Enter');
-        await expect(hourly).toHaveAttribute('aria-pressed', 'true');
-        // Tab reaches the next card; Space presses it.
-        await page.keyboard.press('Tab');
-        const every4 = dialog.getByRole('button', { name: /^Every 4 hours/ });
-        await expect(every4).toBeFocused();
-        await page.keyboard.press(' ');
-        await expect(every4).toHaveAttribute('aria-pressed', 'true');
-        await expect(hourly).toHaveAttribute('aria-pressed', 'false');
-        const stash = dialog.getByRole('button', { name: /^Stash & merge/ });
-        await stash.focus();
-        await page.keyboard.press('Enter');
-        await expect(stash).toHaveAttribute('aria-pressed', 'true');
-        await expect(dialog.getByRole('button', { name: /^Skip & notify/ })).toHaveAttribute('aria-pressed', 'false');
-        await dialog.getByRole('button', { name: 'Save schedule' }).click();
-        await expect(dialog).toHaveCount(0);
-        const s = await apiGet<{ enabled: boolean | number; preset: string; conflict_policy: string }>(request, `/api/projects/${projectId}/repos/${repoId}/schedule`);
-        expect(s).toMatchObject({ preset: 'every_4h', conflict_policy: 'stash' });
-        expect(Boolean(s.enabled)).toBe(true);
-        await expect(row(page, 'base')).toContainText('Auto-fetch · every 4h');
-        await request.put(`${API}/api/projects/${projectId}/repos/${repoId}/schedule`, { data: { ...s, enabled: false, skip_if_dirty: true, pause_while_agents_active: false } });
     });
 
     test('a failed repo load says so with Retry; Retry recovers', async ({ page }) => {
@@ -375,62 +339,6 @@ test.describe('Repo row', () => {
         await page.getByRole('button', { name: 'Retry' }).click();
         await expect(row(page, 'base')).toBeVisible();
         await expect(page.getByText('Could not load the repos')).toHaveCount(0);
-    });
-});
-
-test.describe('auto-fetch, run now', () => {
-    const fire = (request: APIRequestContext, repoId: string) => request.post(`${API}/api/projects/${projectId}/repos/${repoId}/schedule/fire`, { data: {} });
-    async function enable(request: APIRequestContext, repoId: string) {
-        const current = await apiGet<Record<string, unknown>>(request, `/api/projects/${projectId}/repos/${repoId}/schedule`);
-        const res = await request.put(`${API}/api/projects/${projectId}/repos/${repoId}/schedule`, {
-            data: { enabled: true, preset: 'daily', time_of_day: '06:00', weekday: null, cron_expression: current['cron_expression'] || '0 6 * * *', skip_if_dirty: true, pause_while_agents_active: false, conflict_policy: 'skip' },
-        });
-        expect(res.status(), await res.text()).toBeLessThan(300);
-    }
-    const notes = (repo: string) => sql(`SELECT event_type, message FROM notifications WHERE project_id = '${projectId}' AND message LIKE '%${NAME}/${repo}%' ORDER BY id`);
-
-    test('a fetch after a push to GitHub fast-forwards the folder and leaves an autofetch_success note', async ({ request }) => {
-        const dest = join(tmpdir(), 'atlas-e2e-fixtures', 'rgh-fetch');
-        const url = fakeGithubClone('rgh-fetch', dest);
-        insertRepo(projectId, { id: `${projectId}-fetch`, name: 'fetch', git_path: dest, git_url: url, credential_id: credId, position: 2 });
-        await enable(request, `${projectId}-fetch`);
-        fakeGithubPush('rgh-fetch', 'fetched.txt');
-        expect((await fire(request, `${projectId}-fetch`)).status()).toBe(202);
-        await expect.poll(() => notes('fetch').map((n) => n[0]), { timeout: 20_000 }).toEqual(['autofetch_success']);
-        expect(existsSync(join(dest, 'fetched.txt'))).toBe(true);
-        await request.delete(`${API}/api/projects/${projectId}/repos/${projectId}-fetch`);
-        rmSync(dest, { recursive: true, force: true });
-    });
-
-    test('a fetch that fails leaves an autofetch_failed notification the Owner sees', async ({ page, request }) => {
-        const dest = join(tmpdir(), 'atlas-e2e-fixtures', 'rgh-gone');
-        const url = fakeGithubClone('rgh-gone', dest);
-        insertRepo(projectId, { id: `${projectId}-gone`, name: 'gone', git_path: dest, git_url: url, credential_id: credId, position: 3 });
-        await enable(request, `${projectId}-gone`);
-        removeFakeGithubRepo('rgh-gone');
-        expect((await fire(request, `${projectId}-gone`)).status()).toBe(202);
-        await expect.poll(() => notes('gone').map((n) => n[0]), { timeout: 20_000 }).toEqual(['autofetch_failed']);
-        const [[, message]] = notes('gone') as [[string, string]];
-        expect(message).toMatch(new RegExp(`^Auto-fetch on "${NAME}/gone": `));
-        expect(message).not.toContain('ghpE2E');
-        const s = await apiGet<{ last_run_status: string }>(request, `/api/projects/${projectId}/repos/${projectId}-gone/schedule`);
-        expect(s.last_run_status).toBe('failure');
-        await goto(page, '/notifications');
-        await page.getByRole('tab', { name: /In-App Feed/ }).click();
-        await expect(page.getByText(`Auto-fetch on "${NAME}/gone": fetch failed`).first()).toBeVisible();
-        await request.delete(`${API}/api/projects/${projectId}/repos/${projectId}-gone`);
-        rmSync(dest, { recursive: true, force: true });
-    });
-
-    test('a repo with no credential is skipped with a note saying so; a disabled schedule does nothing', async ({ request }) => {
-        insertRepo(projectId, { id: `${projectId}-nocred`, name: 'nocred', git_path: '/tmp/atlas-e2e-rgh-nocred', position: 4 });
-        expect((await fire(request, `${projectId}-nocred`)).status()).toBe(202);
-        // Off by default: firing an off schedule is a no-op.
-        await expect.poll(() => notes('nocred').length, { timeout: 3_000 }).toBe(0);
-        await enable(request, `${projectId}-nocred`);
-        await fire(request, `${projectId}-nocred`);
-        await expect.poll(() => notes('nocred'), { timeout: 10_000 }).toEqual([['autofetch_failed', `Auto-fetch skipped on "${NAME}/nocred": no credential attached.`]]);
-        await request.delete(`${API}/api/projects/${projectId}/repos/${projectId}-nocred`);
     });
 });
 

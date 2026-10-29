@@ -35,6 +35,7 @@
 //   * This module never touches the network. A stale `origin/main` is fine —
 //     same posture as `commitsAhead` in routes/cli-sessions.ts.
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync } from 'node:fs';
@@ -81,7 +82,7 @@ export class WorktreeDiffError extends Error {
     }
 }
 
-interface GitResult {
+export interface GitResult {
     code: number;
     stdout: Buffer;
     stderr: string;
@@ -92,7 +93,28 @@ interface GitResult {
  * exits 1 when the files differ, which IS the success path, and `rev-parse
  * --verify --quiet` exits 1 for a ref that simply doesn't exist.
  */
+/** Runs git in a checkout that lives on a runner (spec §7.4 `git.op exec`). */
+export type RemoteGit = (args: string[]) => Promise<GitResult>;
+
+const remoteGit = new AsyncLocalStorage<RemoteGit>();
+
+/**
+ * Everything this module (and `runWorktreeGit`) does inside `fn` runs its git
+ * on the runner instead of in `worktreePath` here: a runner-pinned terminal's
+ * Stop review reads the checkout on the user's machine.
+ */
+export function withRemoteGit<T>(run: RemoteGit, fn: () => Promise<T>): Promise<T> {
+    return remoteGit.run(run, fn);
+}
+
+/** Git in a session's checkout, local or on its runner; never rejects. */
+export async function runWorktreeGit(worktreePath: string, args: string[]): Promise<GitResult> {
+    return runGit(worktreePath, args);
+}
+
 async function runGit(worktreePath: string, args: string[]): Promise<GitResult> {
+    const remote = remoteGit.getStore();
+    if (remote) return remote(args);
     try {
         const res = await exec('git', ['-C', worktreePath, ...args], {
             encoding: 'buffer',
@@ -152,7 +174,7 @@ export function parseNumstatZ(buf: Buffer): NumstatEntry[] {
     const fields = splitNulFields(buf);
     const out: NumstatEntry[] = [];
     for (let i = 0; i < fields.length; i++) {
-        const rec = fields[i] ?? '';
+        const rec = fields[i]!;
         if (rec.length === 0) continue;
         const t1 = rec.indexOf('\t');
         const t2 = rec.indexOf('\t', t1 + 1);
@@ -214,9 +236,9 @@ export function parseNameStatusZ(buf: Buffer): NameStatusEntry[] {
     const fields = splitNulFields(buf);
     const out: NameStatusEntry[] = [];
     for (let i = 0; i < fields.length; i++) {
-        const token = fields[i] ?? '';
+        const token = fields[i]!;
         if (token.length === 0) continue;
-        const letter = token[0] ?? 'M';
+        const letter = token[0]!;
         if (letter === 'R' || letter === 'C') {
             const oldPath = fields[++i] ?? '';
             const path = fields[++i] ?? '';
@@ -245,7 +267,7 @@ export function parsePorcelainZ(buf: Buffer): PorcelainEntry[] {
     const fields = splitNulFields(buf);
     const out: PorcelainEntry[] = [];
     for (let i = 0; i < fields.length; i++) {
-        const raw = fields[i] ?? '';
+        const raw = fields[i]!;
         if (raw.length < 4) continue;
         const code = raw.slice(0, 2);
         const path = raw.slice(3);
@@ -295,7 +317,8 @@ function emptyScope(): CliSessionDiffScope {
 /** Sort, cap, and total a scope's files. Totals span the UNCAPPED set. */
 function finalizeScope(all: CliSessionDiffFile[]): CliSessionDiffScope {
     // Byte order, not locale — Windows dev and Linux CI must agree.
-    all.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    // Paths are unique (keyed maps), so there is no tie.
+    all.sort((a, b) => (a.path < b.path ? -1 : 1));
     let additions = 0;
     let deletions = 0;
     for (const f of all) {
@@ -364,6 +387,11 @@ async function describeUntracked(
             binary: false,
             too_large: false,
         };
+        // ponytail: on a runner the file is not here to count; it is listed with 0 lines. Count via git if that matters.
+        if (remoteGit.getStore()) {
+            out.push(base);
+            continue;
+        }
         try {
             const info = await stat(join(worktreePath, p));
             if (!info.isFile()) continue;

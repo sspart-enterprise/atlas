@@ -8,7 +8,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp, runAs } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 import { commentsService } from '../services/comments.js';
@@ -28,7 +28,7 @@ beforeEach(async () => {
     await insertAgent({ id: 'agent-reviewer' });
     await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'E' });
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });
@@ -412,10 +412,9 @@ describe('DELETE /api/issues/links/:linkId', () => {
         expect(res.statusCode).toBe(400);
     });
 
-    // MCP add_link / remove_link forward the calling agent as
-    // `x-atlas-agent-id`; recordLinkEvent used to write a null actor on
-    // both endpoints, so every agent link rendered as the Owner.
-    it('credits x-atlas-agent-id as the actor on link_created + link_deleted (both endpoints)', async () => {
+    // MCP add_link / remove_link run with the agent's run token; the link
+    // events on both endpoints credit that agent (spec §3.3).
+    it('credits the run token agent as the actor on link_created + link_deleted (both endpoints)', async () => {
         await insertItem({
             id: 'ATL-2',
             type: 'sub_task',
@@ -424,7 +423,7 @@ describe('DELETE /api/issues/links/:linkId', () => {
             parent_type: 'task',
             title: 'Story',
         });
-        const headers = { 'x-atlas-agent-id': 'agent-coder' };
+        const headers = await runAs('agent-coder');
         const createRes = await app.inject({
             method: 'POST',
             url: '/api/issues/sub_task/ATL-2/links',
@@ -670,11 +669,11 @@ describe('POST /api/issues/:type/:id/external-links', () => {
         expect(body.external_ref).toBe('42');
     });
 
-    it('credits x-atlas-agent-id as the actor on the external link_created event', async () => {
+    it('credits the run token agent as the actor on the external link_created event', async () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/issues/task/ATL-1/external-links',
-            headers: { 'x-atlas-agent-id': 'agent-coder' },
+            headers: await runAs('agent-coder'),
             payload: { link_kind: 'pull_request', url: 'https://github.com/foo/bar/pull/77', title: 'x' },
         });
         expect(res.statusCode).toBe(201);
@@ -953,9 +952,11 @@ describe('POST /api/issues/:type/:id/reply — agent author (CMNT-EXTRA)', () =>
 
 describe('POST /api/comments — agent author (CMNT-EXTRA)', () => {
     it('returns 201 with agent comment (CMNT-EXTRA-9)', async () => {
+        // P2: the run token, not the body, makes it the agent's comment.
         const res = await app.inject({
             method: 'POST',
             url: '/api/comments',
+            headers: await runAs('agent-coder'),
             payload: {
                 author: 'agent',
                 agent_id: 'agent-coder',
@@ -1076,5 +1077,62 @@ describe('agent comment attribution', () => {
             body: 'owner speaking',
         });
         expect(comment.agent_id).toBeNull();
+    });
+});
+
+
+describe('POST /api/issues/:type/:id/history/prune', () => {
+    const prune = (url: string, before_time: string) => app.inject({ method: 'POST', url, payload: { before_time } });
+    const longAgo = new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+    it('refuses an unknown type, a recent cutoff, a missing item and a type mismatch', async () => {
+        expect((await prune('/api/issues/nope/ATL-1/history/prune', longAgo)).statusCode).toBe(400);
+        const recent = await prune('/api/issues/task/ATL-1/history/prune', new Date(Date.now() - 60_000).toISOString());
+        expect(recent.statusCode).toBe(400);
+        expect(recent.json().error).toMatch(/at least 1 hour in the past/);
+        expect((await prune('/api/issues/task/ATL-404/history/prune', longAgo)).statusCode).toBe(404);
+        const mismatch = await prune('/api/issues/sub_task/ATL-1/history/prune', longAgo);
+        expect(mismatch.statusCode).toBe(400);
+        expect(mismatch.json().error).toBe('Item ATL-1 is a task, not sub_task');
+    });
+
+    it('hard-deletes old agent comments, keeps the owner ones, and reports the counts', async () => {
+        const old = new Date(Date.now() - 60 * 86_400_000).toISOString();
+        const agentNote = await commentsService.create({ author: 'agent', agent_id: 'agent-coder', issue_type: 'task', issue_id: 'ATL-1', body: 'noise' });
+        const ownerNote = await commentsService.create({ author: 'owner', issue_type: 'task', issue_id: 'ATL-1', body: 'keep me' });
+        await testDb.updateTable('comments').set({ created_at: old } as never).where('id', 'in', [agentNote.id, ownerNote.id]).execute();
+
+        const res = await prune('/api/issues/task/ATL-1/history/prune', longAgo);
+
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ comments_deleted: 1, owner_comments_preserved: 1 });
+        const left = (await testDb.selectFrom('comments').select('id').where('item_id', '=', 'ATL-1').execute()).map((r) => Number(r.id));
+        expect(left).toContain(Number(ownerNote.id));
+        expect(left).not.toContain(Number(agentNote.id));
+    });
+});
+
+describe('DELETE /api/comments/:id — lost race', () => {
+    it('answers 404 when the comment is soft-deleted between the read and the delete', async () => {
+        const c = await commentsService.create({ author: 'owner', issue_type: 'task', issue_id: 'ATL-1', body: 'x' });
+        const spy = vi.spyOn(commentsService, 'softDelete').mockResolvedValueOnce(false as never);
+        try {
+            expect((await app.inject({ method: 'DELETE', url: `/api/comments/${c.id}` })).statusCode).toBe(404);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+});
+
+describe('POST /api/issues/:type/:id/reply — as an agent run', () => {
+    it('posts as the run agent, whatever author the body claims', async () => {
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/issues/task/ATL-1/reply',
+            headers: await runAs('agent-coder'),
+            payload: { author: 'owner', body: 'from the run' },
+        });
+        expect(res.statusCode).toBe(201);
+        expect(res.json().comment).toMatchObject({ author: 'agent', agent_id: 'agent-coder' });
     });
 });

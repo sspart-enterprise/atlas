@@ -1,3 +1,4 @@
+import { useUserNames } from '../hooks/useTeam.js';
 import { useState, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
@@ -31,7 +32,7 @@ import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import { useActivity } from '../hooks/useActivity.js';
 import { useAgents } from '../hooks/useAgents.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { useCreateComment, useUpdateComment } from '../hooks/useComments.js';
 import { useDeleteComment } from '../hooks/useDeleteComment.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
@@ -98,18 +99,21 @@ function CommentRow({
     agentsById,
     ownerName,
     ownerAccent,
+    canChange,
 }: {
     comment: IComment;
     agentsById: Map<string, AgentSummary>;
     ownerName: string;
     ownerAccent: string;
+    canChange: boolean;
 }) {
     const agent = comment.agent_id ? agentsById.get(comment.agent_id) : null;
+    const personName = useUserNames();
     // An agent comment with no agent_id is the workflow itself speaking
     // (e.g. "waiting for you" when a run parks).
     const name =
         comment.author === 'owner'
-            ? ownerName
+            ? (personName(comment.author_user_id) ?? ownerName)
             : comment.agent_id
               ? (agent?.name ?? 'Agent')
               : 'Workflow';
@@ -230,7 +234,7 @@ function CommentRow({
                             </Typography>
                         </Tooltip>
                     ) : null}
-                    {!editing ? (
+                    {!editing && canChange ? (
                         <Box
                             className="comment-edit-affordance"
                             sx={{
@@ -433,7 +437,9 @@ function EventRow({
     ownerAccent: string;
 }) {
     const actor = event.actor_agent_id ? agentsById.get(event.actor_agent_id) : null;
-    const actorName = actor?.name ?? ownerName;
+    const personName = useUserNames();
+    // Spec §9 "Activity shows who did what": the person who acted, by name.
+    const actorName = actor?.name ?? personName(event.actor_user_id) ?? ownerName;
     const actorColor = actor?.accent_color ?? ownerAccent;
 
     let icon = <FiberManualRecordRounded sx={{ fontSize: 14, color: ATLAS_PALETTE.slate40 }} />;
@@ -680,10 +686,10 @@ function useActivityData(
     const { data: fetchedAgents = [] } = useAgents({ enabled: !propAgents });
     const items: IActivityItem[] = propActivity ?? fetchedActivity;
     const agents: AgentSummary[] = propAgents ?? fetchedAgents;
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
     const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w])), [agents]);
-    const ownerName = settings?.owner_name ?? 'Owner';
-    const ownerAccent = settings?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerName = currentUser?.display_name ?? '';
+    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
     return { items, agentsById, ownerName, ownerAccent };
 }
 
@@ -712,6 +718,10 @@ interface ConversationProps extends Props {
     status?: IssueStatus;
     assigneeAgentId?: string | null;
     runs?: IAgentRun[] | undefined;
+    /** Viewers read only: no composer (spec §9). */
+    canComment?: boolean | undefined;
+    /** Project admins edit or delete anyone's comment; others only their own. */
+    canModerate?: boolean | undefined;
 }
 
 /**
@@ -747,7 +757,10 @@ export function ConversationCard({
     status,
     assigneeAgentId,
     runs,
+    canComment = true,
+    canModerate = true,
 }: ConversationProps) {
+    const me = useCurrentUser();
     const { items, agentsById, ownerName, ownerAccent } = useActivityData(
         issueType,
         issueId,
@@ -806,7 +819,9 @@ export function ConversationCard({
                     mb: 3,
                 }}
             >
-                <Typography component="h2" sx={{ ...headerSx, mb: 0 }}>Conversation</Typography>
+                <Typography component="h2" sx={{ ...headerSx, mb: 0 }}>
+                    Conversation
+                </Typography>
                 <Typography
                     sx={{
                         fontSize: 11.5,
@@ -839,47 +854,55 @@ export function ConversationCard({
                             agentsById={agentsById}
                             ownerName={ownerName}
                             ownerAccent={ownerAccent}
+                            canChange={
+                                canModerate ||
+                                (canComment && Boolean(me) && it.data.author_user_id === me?.id)
+                            }
                         />
                     ))}
                 </Box>
             )}
 
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                <TextField
-                    multiline
-                    minRows={2}
-                    fullWidth
-                    placeholder="Comment on this item…"
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    helperText={
-                        resumesWorkflow ? 'Replying continues the waiting workflow run.' : undefined
-                    }
-                    slotProps={{
-                        input: {
-                            sx: {
-                                fontSize: 13,
-                                color: ATLAS_PALETTE.slate80,
-                                fontFamily: '"Inter", system-ui, sans-serif',
+            {canComment && (
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                    <TextField
+                        multiline
+                        minRows={2}
+                        fullWidth
+                        placeholder="Comment on this item…"
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        helperText={
+                            resumesWorkflow
+                                ? 'Replying continues the waiting workflow run.'
+                                : undefined
+                        }
+                        slotProps={{
+                            input: {
+                                sx: {
+                                    fontSize: 13,
+                                    color: ATLAS_PALETTE.slate80,
+                                    fontFamily: '"Inter", system-ui, sans-serif',
+                                },
                             },
-                        },
-                    }}
-                />
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <Button
-                        variant="contained"
-                        onClick={() => void submit()}
-                        disabled={createComment.isPending || !draft.trim()}
-                        sx={{
-                            height: 32,
-                            textTransform: 'none',
-                            fontSize: 12.5,
                         }}
-                    >
-                        Post
-                    </Button>
+                    />
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <Button
+                            variant="contained"
+                            onClick={() => void submit()}
+                            disabled={createComment.isPending || !draft.trim()}
+                            sx={{
+                                height: 32,
+                                textTransform: 'none',
+                                fontSize: 12.5,
+                            }}
+                        >
+                            Post
+                        </Button>
+                    </Box>
                 </Box>
-            </Box>
+            )}
         </Box>
     );
 }
@@ -914,7 +937,9 @@ export function ActivityLogCard({
     return (
         <Box sx={cardSx}>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 3 }}>
-                <Typography component="h2" sx={{ ...headerSx, mb: 0 }}>Activity log</Typography>
+                <Typography component="h2" sx={{ ...headerSx, mb: 0 }}>
+                    Activity log
+                </Typography>
                 <Typography
                     sx={{
                         fontSize: 11.5,

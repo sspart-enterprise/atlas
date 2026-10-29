@@ -20,7 +20,7 @@ import {
     type IReminder,
 } from '@atlas/shared';
 import { useCreateReminder, useUpdateReminder } from '../../hooks/useReminders.js';
-import { useSettings } from '../../hooks/useSettings.js';
+import { usePreferences } from '../../hooks/usePreferences.js';
 import { fromZonedInput, resolveZone, toZonedInput } from './snooze.js';
 import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
@@ -53,7 +53,7 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
     const mutation = isEdit ? updateReminder : createReminder;
     // Every schedule kind is in the Owner's zone: the server runs daily /
     // weekly / cron there, so "Once at 09:00" means 09:00 there too.
-    const zone = resolveZone(useSettings().data?.quiet_hours_timezone);
+    const zone = resolveZone(usePreferences().data?.timezone);
 
     const labelRef = useRef<HTMLInputElement | null>(null);
     const [label, setLabel] = useState('');

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { server } from '../../test-setup.js';
@@ -6,7 +6,7 @@ import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { Toast } from '../../components/Toast.js';
 import { ProfileTab } from './ProfileTab.js';
-import { makeProject } from '../../test-utils/factories.js';
+import { makePreferences, makeUser } from '../../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -14,33 +14,39 @@ function settingsHandlers(over: Record<string, unknown> = {}) {
     return [
         http.get(`${BASE}/settings`, () =>
             HttpResponse.json({
-                id: 1,
-                owner_name: 'Owner',
-                onboarding_complete: 1,
                 workspace_path: 'C:/work',
-                accent_color: '#0A0A0A',
                 ...over,
             })
         ),
         http.get(`${BASE}/credentials`, () => HttpResponse.json([])),
         http.get(`${BASE}/projects`, () => HttpResponse.json([])),
-        http.patch(`${BASE}/settings/profile`, async ({ request }) => {
+        http.patch(`${BASE}/settings`, async ({ request }) => {
             const body = (await request.json()) as Record<string, unknown>;
-            return HttpResponse.json({
-                id: 1,
-                owner_name: 'Owner',
-                onboarding_complete: 1,
-                workspace_path: 'C:/work',
-                accent_color: '#0A0A0A',
-                ...body,
-            });
+            return HttpResponse.json({ workspace_path: 'C:/work', ...body });
         }),
         // FolderPicker stats the workspace path on mount.
         http.get(`${BASE}/fs/stat`, () => HttpResponse.json({ exists: true, is_directory: true })),
     ];
 }
 
+function meHandler(over: Parameters<typeof makeUser>[0] = {}) {
+    return http.get(`${BASE}/auth/me`, () =>
+        HttpResponse.json(makeUser({ display_name: 'Owner', accent_color: '#0A0A0A', ...over }))
+    );
+}
+
+function prefsPatch(onBody: (body: Record<string, unknown>) => void = () => {}) {
+    return http.patch(`${BASE}/me/preferences`, async ({ request }) => {
+        onBody((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(makePreferences());
+    });
+}
+
 describe('ProfileTab', () => {
+    beforeEach(() => {
+        server.use(meHandler(), prefsPatch());
+    });
+
     it('mounts without crashing', () => {
         server.use(
             ...defaultHandlers,
@@ -50,92 +56,34 @@ describe('ProfileTab', () => {
         expect(container.firstChild).toBeInTheDocument();
     });
 
-    it('renders the Owner Profile and Reset sections', async () => {
+    it('renders the profile section, and no Reset Workspace even for an org admin (spec §9)', async () => {
         server.use(...settingsHandlers());
         renderWithProviders(<ProfileTab />);
         await waitFor(() => {
-            expect(screen.getByText('Owner Profile')).toBeInTheDocument();
+            expect(screen.getByText('Your profile')).toBeInTheDocument();
         });
         expect(screen.getByText('Display Name')).toBeInTheDocument();
         expect(screen.getByText('Accent Color')).toBeInTheDocument();
-        expect(screen.getByText('Workspace Folder')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Reset Workspace/i })).toBeInTheDocument();
+        // Spec §7.2: the workspace folder is each runner's own setting now.
+        expect(screen.queryByText('Workspace Folder')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Reset Workspace/i })).not.toBeInTheDocument();
+        // Org service credentials moved to Admin → Service credentials.
+        expect(screen.queryByText('Git Credentials')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Manage credentials/i })).not.toBeInTheDocument();
     });
 
-    it('Reset copy names credentials and the notification channel — POST /settings/reset wipes both', async () => {
-        server.use(...settingsHandlers());
-        renderWithProviders(<ProfileTab />);
-        expect(await screen.findByText(/saved credentials/i)).toBeInTheDocument();
-        expect(screen.getByText(/external notification channel/i)).toBeInTheDocument();
-    });
-
-    it('renders the credentials summary line when credentials exist', async () => {
-        server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    id: 1,
-                    owner_name: 'Owner',
-                    onboarding_complete: 1,
-                    workspace_path: 'C:/work',
-                    accent_color: '#0A0A0A',
-                })
-            ),
-            http.get(`${BASE}/projects`, () => HttpResponse.json([])),
-            http.get(`${BASE}/fs/stat`, () =>
-                HttpResponse.json({ exists: true, is_directory: true })
-            ),
-            http.get(`${BASE}/credentials`, () =>
-                HttpResponse.json([
-                    {
-                        id: 'c1',
-                        host: 'github',
-                        label: 'work-pat',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                    {
-                        id: 'c2',
-                        host: 'github',
-                        label: 'other',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                ])
-            )
-        );
-        renderWithProviders(<ProfileTab />);
-        await waitFor(() => {
-            // Text contains a "2 tokens stored" prefix joined with bullets.
-            expect(
-                screen.getAllByText((_c, el) => (el?.textContent ?? '').includes('2 tokens stored'))
-                    .length
-            ).toBeGreaterThan(0);
-        });
-    });
-
-    it('commits the owner name on blur when changed', async () => {
+    it('commits the display name on blur when changed', async () => {
         let patched = false;
         server.use(
             http.get(`${BASE}/settings`, () =>
                 HttpResponse.json({
-                    id: 1,
-                    owner_name: 'Owner',
-                    onboarding_complete: 1,
                     workspace_path: 'C:/work',
-                    accent_color: '#0A0A0A',
                 })
             ),
             http.get(`${BASE}/credentials`, () => HttpResponse.json([])),
             http.get(`${BASE}/projects`, () => HttpResponse.json([])),
-            http.patch(`${BASE}/settings/profile`, async () => {
-                patched = true;
-                return HttpResponse.json({
-                    id: 1,
-                    owner_name: 'New Name',
-                    onboarding_complete: 1,
-                    workspace_path: 'C:/work',
-                    accent_color: '#0A0A0A',
-                });
+            prefsPatch((body) => {
+                patched = body['display_name'] === 'New Name';
             })
         );
         renderWithProviders(<ProfileTab />);
@@ -159,68 +107,18 @@ describe('ProfileTab', () => {
         expect(nameInput).toBeInTheDocument();
     });
 
-    it('opens the reset confirmation when Reset Workspace is clicked', async () => {
-        server.use(...settingsHandlers());
-        renderWithProviders(<ProfileTab />);
-        const btn = await screen.findByRole('button', { name: /Reset Workspace/i });
-        fireEvent.click(btn);
-        // ResetWorkspaceModal is lazy-loaded; we just verify the click handler
-        // fires and setResetOpen(true) is exercised.
-        expect(btn).toBeInTheDocument();
-    });
-
-    it('navigates to /settings/credentials when "Manage credentials" is clicked', async () => {
-        server.use(...settingsHandlers());
-        renderWithProviders(<ProfileTab />);
-        const btn = await screen.findByRole('button', { name: /Manage credentials/i });
-        fireEvent.click(btn);
-    });
-
-    it('shows a warning alert when there are existing projects', async () => {
-        server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    id: 1,
-                    owner_name: 'Owner',
-                    onboarding_complete: 1,
-                    workspace_path: 'C:/work',
-                    accent_color: '#0A0A0A',
-                })
-            ),
-            http.get(`${BASE}/credentials`, () => HttpResponse.json([])),
-            http.get(`${BASE}/fs/stat`, () =>
-                HttpResponse.json({ exists: true, is_directory: true })
-            ),
-            http.get(`${BASE}/projects`, () =>
-                HttpResponse.json([makeProject({ id: 'p1', name: 'Atlas' })])
-            )
-        );
-        renderWithProviders(<ProfileTab />);
-        await waitFor(() => {
-            expect(
-                screen.getAllByText((_c, el) =>
-                    (el?.textContent ?? '').includes('Existing projects won')
-                ).length
-            ).toBeGreaterThan(0);
-        });
-    });
-
     it('display name: blank reverts, a rejected save says so and reverts', async () => {
         server.use(
             http.get(`${BASE}/settings`, () =>
                 HttpResponse.json({
-                    id: 1,
-                    owner_name: 'Owner',
-                    onboarding_complete: 1,
                     workspace_path: 'C:/work',
-                    accent_color: '#0A0A0A',
                 })
             ),
             http.get(`${BASE}/credentials`, () => HttpResponse.json([])),
             http.get(`${BASE}/projects`, () => HttpResponse.json([])),
             http.get(`${BASE}/fs/stat`, () => HttpResponse.json({ exists: true, is_directory: true })),
-            http.patch(`${BASE}/settings/profile`, () =>
-                HttpResponse.json({ error: 'owner_name too long' }, { status: 400 })
+            http.patch(`${BASE}/me/preferences`, () =>
+                HttpResponse.json({ error: 'display_name too long' }, { status: 400 })
             )
         );
         renderWithProviders(
@@ -240,126 +138,15 @@ describe('ProfileTab', () => {
         await waitFor(() => expect(name).toHaveValue('Owner'));
     });
 
-    it('saves the workspace folder once, after typing settles', async () => {
-        let patchedPath: string | null = null;
-        let patchCount = 0;
-        server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    id: 1,
-                    owner_name: 'Owner',
-                    onboarding_complete: 1,
-                    workspace_path: 'C:/work',
-                    accent_color: '#0A0A0A',
-                })
-            ),
-            http.get(`${BASE}/credentials`, () => HttpResponse.json([])),
-            http.get(`${BASE}/projects`, () => HttpResponse.json([])),
-            http.get(`${BASE}/fs/stat`, () =>
-                HttpResponse.json({ exists: true, is_directory: true })
-            ),
-            http.get(`${BASE}/fs/home`, () => HttpResponse.json({ path: 'C:/Users/test' })),
-            http.get(`${BASE}/fs/list`, () =>
-                HttpResponse.json({
-                    path: 'C:/Users/test',
-                    parent: 'C:/',
-                    entries: [{ name: 'projects', is_dir: true }],
-                })
-            ),
-            http.patch(`${BASE}/settings/profile`, async ({ request }) => {
-                const body = (await request.json()) as Record<string, unknown>;
-                patchCount += 1;
-                patchedPath = body['workspace_path'] as string;
-                return HttpResponse.json({
-                    id: 1,
-                    owner_name: 'Owner',
-                    onboarding_complete: 1,
-                    workspace_path: patchedPath,
-                    accent_color: '#0A0A0A',
-                });
-            })
-        );
-        renderWithProviders(<ProfileTab />);
-        const workspaceInput = await screen.findByDisplayValue('C:/work');
-        // Typing reports every keystroke; only the settled value is saved, once.
-        for (const v of ['C:/n', 'C:/ne', 'C:/new', 'C:/newpath']) {
-            fireEvent.change(workspaceInput, { target: { value: v } });
-        }
-        await waitFor(() => expect(patchedPath).toBe('C:/newpath'));
-        expect(patchCount).toBe(1);
-    });
-
-    it('shows credentials summary with +N more when more than 3 credentials exist', async () => {
-        server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    id: 1,
-                    owner_name: 'Owner',
-                    onboarding_complete: 1,
-                    workspace_path: 'C:/work',
-                    accent_color: '#0A0A0A',
-                })
-            ),
-            http.get(`${BASE}/projects`, () => HttpResponse.json([])),
-            http.get(`${BASE}/fs/stat`, () =>
-                HttpResponse.json({ exists: true, is_directory: true })
-            ),
-            http.get(`${BASE}/credentials`, () =>
-                HttpResponse.json([
-                    {
-                        id: 'c1',
-                        host: 'github',
-                        label: 'token1',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                    {
-                        id: 'c2',
-                        host: 'github',
-                        label: 'token2',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                    {
-                        id: 'c3',
-                        host: 'gitlab',
-                        label: 'token3',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                    {
-                        id: 'c4',
-                        host: 'bitbucket',
-                        label: 'token4',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                ])
-            )
-        );
-        renderWithProviders(<ProfileTab />);
-        await waitFor(() => {
-            expect(
-                screen.getAllByText((_c, el) => (el?.textContent ?? '').includes('+1 more')).length
-            ).toBeGreaterThan(0);
-        });
-    });
-
-    it('useEffect syncs state when settings changes (owner_name reflected in input)', async () => {
+    it('useEffect syncs state when the user loads (display_name reflected in input)', async () => {
         let resolveSettings: (v: unknown) => void;
         const settingsPromise = new Promise((res) => {
             resolveSettings = res;
         });
         server.use(
-            http.get(`${BASE}/settings`, async () => {
+            http.get(`${BASE}/auth/me`, async () => {
                 await settingsPromise;
-                return HttpResponse.json({
-                    id: 1,
-                    owner_name: 'DeferredOwner',
-                    onboarding_complete: 1,
-                    workspace_path: 'C:/work',
-                    accent_color: '#0A0A0A',
-                });
+                return HttpResponse.json(makeUser({ display_name: 'DeferredOwner' }));
             }),
             http.get(`${BASE}/credentials`, () => HttpResponse.json([])),
             http.get(`${BASE}/projects`, () => HttpResponse.json([])),
@@ -376,52 +163,12 @@ describe('ProfileTab', () => {
         await waitFor(() => expect(nameInput.value).toBe('DeferredOwner'));
     });
 
-    it('shows singular "1 token stored" when exactly 1 credential exists (line 59 branch)', async () => {
-        server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    id: 1,
-                    owner_name: 'Owner',
-                    onboarding_complete: 1,
-                    workspace_path: 'C:/work',
-                    accent_color: '#0A0A0A',
-                })
-            ),
-            http.get(`${BASE}/projects`, () => HttpResponse.json([])),
-            http.get(`${BASE}/fs/stat`, () =>
-                HttpResponse.json({ exists: true, is_directory: true })
-            ),
-            http.get(`${BASE}/credentials`, () =>
-                HttpResponse.json([
-                    {
-                        id: 'c1',
-                        host: 'github',
-                        label: 'only-token',
-                        username: 'me',
-                        created_at: '2026-01-01',
-                    },
-                ])
-            )
-        );
-        renderWithProviders(<ProfileTab />);
-        await waitFor(() => {
-            expect(
-                screen.getAllByText((_c, el) => (el?.textContent ?? '').includes('1 token stored'))
-                    .length
-            ).toBeGreaterThan(0);
-        });
-    });
-
     it('commitAccent is called when AccentColorPicker fires onChange — covers lines 72-76', async () => {
         let patchedAccent: string | null = null;
         server.use(
             http.get(`${BASE}/settings`, () =>
                 HttpResponse.json({
-                    id: 1,
-                    owner_name: 'Owner',
-                    onboarding_complete: 1,
                     workspace_path: 'C:/work',
-                    accent_color: '#0A0A0A',
                 })
             ),
             http.get(`${BASE}/credentials`, () => HttpResponse.json([])),
@@ -429,16 +176,8 @@ describe('ProfileTab', () => {
             http.get(`${BASE}/fs/stat`, () =>
                 HttpResponse.json({ exists: true, is_directory: true })
             ),
-            http.patch(`${BASE}/settings/profile`, async ({ request }) => {
-                const body = (await request.json()) as Record<string, unknown>;
+            prefsPatch((body) => {
                 patchedAccent = body['accent_color'] as string;
-                return HttpResponse.json({
-                    id: 1,
-                    owner_name: 'Owner',
-                    onboarding_complete: 1,
-                    workspace_path: 'C:/work',
-                    accent_color: patchedAccent,
-                });
             })
         );
         renderWithProviders(<ProfileTab />);
@@ -451,5 +190,40 @@ describe('ProfileTab', () => {
         expect(colorButton).toBeTruthy();
         fireEvent.click(colorButton!);
         await waitFor(() => expect(patchedAccent).not.toBeNull());
+    });
+});
+
+describe('ProfileTab — unchanged names and no session', () => {
+    it('does not save a name that did not change', async () => {
+        const bodies: Array<Record<string, unknown>> = [];
+        server.use(meHandler(), prefsPatch((b) => bodies.push(b)), ...settingsHandlers());
+        renderWithProviders(<ProfileTab />);
+        const name = await screen.findByDisplayValue('Owner');
+        fireEvent.change(name, { target: { value: ' Owner ' } });
+        fireEvent.blur(name);
+        await new Promise((r) => setTimeout(r, 50));
+        expect(bodies).toEqual([]);
+    });
+
+    it('reverts to an empty name when there is no signed-in user to fall back to', async () => {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json({ error: 'no session' }, { status: 500 })),
+            http.patch(`${BASE}/me/preferences`, () => HttpResponse.json({ error: 'nope' }, { status: 400 })),
+            ...settingsHandlers()
+        );
+        renderWithProviders(
+            <>
+                <ProfileTab />
+                <Toast />
+            </>
+        );
+        const name = await screen.findByRole('textbox', { name: /display name/i });
+        fireEvent.change(name, { target: { value: '  ' } });
+        fireEvent.blur(name);
+        expect(name).toHaveValue('');
+        fireEvent.change(name, { target: { value: 'Zed' } });
+        fireEvent.blur(name);
+        expect(await screen.findByText('Could not save')).toBeInTheDocument();
+        await waitFor(() => expect(name).toHaveValue(''));
     });
 });

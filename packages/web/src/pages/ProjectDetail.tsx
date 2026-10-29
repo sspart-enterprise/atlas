@@ -12,7 +12,8 @@ import Button from '@mui/material/Button';
 import { useProject } from '../hooks/useProjects.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useAgents } from '../hooks/useAgents.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
+import { useProjectRole } from '../hooks/useTeam.js';
 import { useProjectCounts } from '../hooks/useProjectCounts.js';
 import { useProjectGuardrails } from '../hooks/useProjectGuardrails.js';
 import { flattenIssueTree, useIssues } from '../hooks/useIssues.js';
@@ -26,13 +27,13 @@ import { OverviewTab } from './project/OverviewTab.js';
 import { TasksTab } from './project/TasksTab.js';
 import { GuardrailsTab } from './project/GuardrailsTab.js';
 import { HistoryTab } from './project/HistoryTab.js';
+import { MembersTab } from './project/MembersTab.js';
 import { SetupTab } from './project/SetupTab.js';
 import { DefaultWorkflowCard } from './project/DefaultWorkflowCard.js';
 import { JiraStatusMapCard } from './project/JiraStatusMapCard.js';
 import { ProjectJiraCard } from './project/ProjectJiraCard.js';
 import { AddRepoDialog } from './project/AddRepoDialog.js';
 import { ProjectReposCard } from './project/ProjectReposCard.js';
-import { ProjectTeamCard } from './project/ProjectTeamCard.js';
 const DeleteProjectModal = lazyNamed(
     () => import('./projects/DeleteProjectModal.js'),
     'DeleteProjectModal'
@@ -48,8 +49,18 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { relativeTime } from '../utils/time.js';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 
-type TabKey = 'overview' | 'tasks' | 'guardrails' | 'repos' | 'jira' | 'setup' | 'history';
-const TAB_KEYS = ['overview', 'tasks', 'guardrails', 'repos', 'jira', 'setup', 'history'] as const;
+type TabKey =
+    'overview' | 'tasks' | 'guardrails' | 'repos' | 'jira' | 'setup' | 'members' | 'history';
+const TAB_KEYS = [
+    'overview',
+    'tasks',
+    'guardrails',
+    'repos',
+    'jira',
+    'setup',
+    'members',
+    'history',
+] as const;
 
 // Module-scoped so the `repos` prop keeps a stable identity while the query
 // is still pending — `ProjectHeader` is memo'd.
@@ -58,7 +69,13 @@ const NO_REPOS: IProjectRepo[] = [];
 export function ProjectDetail() {
     const { id = '' } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const [currentTab, setTab] = useTabParam<TabKey>(TAB_KEYS, 'overview');
+    const [tabParam, setTab] = useTabParam<TabKey>(TAB_KEYS, 'overview');
+    // Jira and Setup are project settings: only project admins see them (spec §5.1).
+    const { role, canAdmin } = useProjectRole(id);
+    const currentTab: TabKey =
+        role !== null && !canAdmin && (tabParam === 'jira' || tabParam === 'setup')
+            ? 'overview'
+            : tabParam;
     // The project being deleted, held apart from the query: a finished delete
     // drops ['projects', id], so this page falls to its loading / not-found
     // branch — and the modal's success view must survive that.
@@ -96,22 +113,18 @@ export function ProjectDetail() {
         if (noRepos) setAddRepoOpen(true);
     }, [setTab, noRepos]);
     const { data: agents = [] } = useAgents();
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
     // Lifted from per-tab containers so tab swaps are pure-render. The fetches
     // happen once on page mount, the tab containers gate on `data === undefined`
     // and otherwise pass the data straight through.
-    const {
-        data: counts,
-        error: countsError,
-        refetch: refetchCounts,
-    } = useProjectCounts(id);
+    const { data: counts, error: countsError, refetch: refetchCounts } = useProjectCounts(id);
     const {
         data: issueTree,
         error: issueTreeError,
         refetch: refetchIssueTree,
-    // The whole tree is only the Tasks tab's: the tab count and Active agents
-    // come from `counts`, so the other tabs skip a download that grows with
-    // every Task in the project.
+        // The whole tree is only the Tasks tab's: the tab count and Active agents
+        // come from `counts`, so the other tabs skip a download that grows with
+        // every Task in the project.
     } = useIssues({ projectId: id, enabled: currentTab === 'tasks' });
     const subTasks = useMemo(
         () =>
@@ -153,8 +166,8 @@ export function ProjectDetail() {
         void queryClient.invalidateQueries({ queryKey: ['issues'] });
     }, [queryClient, id]);
 
-    const ownerName = settings?.owner_name ?? 'Owner';
-    const ownerAccent = settings?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerName = currentUser?.display_name ?? '';
+    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
 
     useSetPageTitle(project?.name ?? 'Project', project ? 'Project' : undefined);
 
@@ -197,13 +210,17 @@ export function ProjectDetail() {
                 <Skeleton variant="text" width={200} height={20} sx={{ mb: 3 }} />
                 <Skeleton variant="rectangular" height={80} sx={{ borderRadius: '12px', mb: 5 }} />
                 <Skeleton variant="rectangular" height={400} sx={{ borderRadius: '12px' }} />
-            </Box>,
+            </Box>
         );
     }
 
     // Only a 404 means the project is gone; a 500 or a dropped connection is a
     // failure to load, and says so.
-    if (!project && projectError && !(projectError instanceof AtlasApiError && projectError.status === 404)) {
+    if (
+        !project &&
+        projectError &&
+        !(projectError instanceof AtlasApiError && projectError.status === 404)
+    ) {
         return withDelete(
             <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
                 <ApiErrorAlert
@@ -215,7 +232,7 @@ export function ProjectDetail() {
                         </Button>
                     }
                 />
-            </Box>,
+            </Box>
         );
     }
 
@@ -226,7 +243,7 @@ export function ProjectDetail() {
                     Project not found
                 </Typography>
                 <Button onClick={() => navigate('/projects')}>Back to Projects</Button>
-            </Box>,
+            </Box>
         );
     }
 
@@ -256,7 +273,6 @@ export function ProjectDetail() {
                 // ADR 0018 — the scaffold reads a checkout: it needs at least one.
                 aiScaffoldEnabled={repos.some((r) => r.clone_status === 'ready')}
             />
-            <ProjectTeamCard project={project} />
 
             <Tabs
                 value={currentTab}
@@ -339,8 +355,42 @@ export function ProjectDetail() {
                     iconPosition="start"
                     label="Repos"
                 />
+                {canAdmin && (
+                    <Tab
+                        value="jira"
+                        icon={
+                            <Box
+                                component="span"
+                                className="material-symbols-rounded"
+                                aria-hidden="true"
+                                sx={{ fontSize: 16 }}
+                            >
+                                sync_alt
+                            </Box>
+                        }
+                        iconPosition="start"
+                        label="Jira"
+                    />
+                )}
+                {canAdmin && (
+                    <Tab
+                        value="setup"
+                        icon={
+                            <Box
+                                component="span"
+                                className="material-symbols-rounded"
+                                aria-hidden="true"
+                                sx={{ fontSize: 16 }}
+                            >
+                                terminal
+                            </Box>
+                        }
+                        iconPosition="start"
+                        label="Setup"
+                    />
+                )}
                 <Tab
-                    value="jira"
+                    value="members"
                     icon={
                         <Box
                             component="span"
@@ -348,26 +398,11 @@ export function ProjectDetail() {
                             aria-hidden="true"
                             sx={{ fontSize: 16 }}
                         >
-                            sync_alt
+                            group
                         </Box>
                     }
                     iconPosition="start"
-                    label="Jira"
-                />
-                <Tab
-                    value="setup"
-                    icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            terminal
-                        </Box>
-                    }
-                    iconPosition="start"
-                    label="Setup"
+                    label="Members"
                 />
                 <Tab
                     value="history"
@@ -432,6 +467,7 @@ export function ProjectDetail() {
                             <SetupTab projectId={id} />
                         </>
                     )}
+                    {currentTab === 'members' && <MembersTab projectId={id} />}
                     {currentTab === 'history' && <HistoryTab projectId={id} />}
                 </Box>
 
@@ -444,7 +480,6 @@ export function ProjectDetail() {
                     />
                 )}
             </Box>
-
 
             {secretsOpen && (
                 <Suspense fallback={null}>
@@ -471,6 +506,6 @@ export function ProjectDetail() {
                 open={aiScaffoldOpen}
                 onClose={() => setAiScaffoldOpen(false)}
             />
-        </Box>,
+        </Box>
     );
 }

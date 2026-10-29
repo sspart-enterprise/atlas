@@ -302,6 +302,19 @@ describe('useSSE', () => {
         expect(keys).toContainEqual(['workflow-run', 'wfr-1']);
     });
 
+    it('a sub-task run update also refreshes its Task run and the item runs', async () => {
+        const { result } = renderHook(() => useSSEWithSpy(), { wrapper: makeWrapper() });
+        const spy = result.current;
+
+        act(() => pushSse({ type: 'workflow_run_updated', parentWorkflowRunId: 'wfr-parent', issueId: 'ATL-7' }));
+
+        await waitFor(() => expect(spy).toHaveBeenCalled());
+        const keys = spy.mock.calls.map((c) => (c[0] as { queryKey?: unknown[] } | undefined)?.queryKey);
+        expect(keys).toContainEqual(['workflow-run', 'wfr-parent']);
+        expect(keys).toContainEqual(['item-workflow-runs', 'ATL-7']);
+        expect(keys).not.toContainEqual(expect.arrayContaining(['workflow-runs']));
+    });
+
     // ── notification_created ───────────────────────────────────────────────
     it('notification_created invalidates notifications, sidenav-counts, dashboard', async () => {
         const { result } = renderHook(() => useSSEWithSpy(), { wrapper: makeWrapper() });

@@ -5,7 +5,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Divider from '@mui/material/Divider';
 import SnoozeRounded from '@mui/icons-material/SnoozeRounded';
 import { useSnoozeReminder } from '../../hooks/useReminders.js';
-import { useSettings } from '../../hooks/useSettings.js';
+import { usePreferences } from '../../hooks/usePreferences.js';
 import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { snoozeOptions } from './snooze.js';
@@ -36,7 +36,7 @@ export function ReminderSnoozeButton({
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
     const snooze = useSnoozeReminder();
     const toast = useToast();
-    const tz = useSettings().data?.quiet_hours_timezone ?? null;
+    const tz = usePreferences().data?.timezone ?? null;
 
     function pick(minutes: number) {
         setAnchor(null);

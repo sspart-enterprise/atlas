@@ -16,7 +16,7 @@ vi.mock('./transports/telegram.js', () => ({
 }));
 
 import { computeNextFire, remindersService } from './reminders.js';
-import { settingsService } from './settings.js';
+import { updatePreferences } from './user-preferences.js';
 import { ApiError } from '../utils/errors.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 
@@ -26,13 +26,28 @@ vi.spyOn(console, 'warn').mockImplementation(() => {});
 const iso = (d: Date) => d.toISOString();
 
 async function setOwnerTz(tz: string | null) {
-    await settingsService.updateNotifications({ quiet_hours_timezone: tz });
+    await updatePreferences(OWNER, { timezone: tz });
+}
+
+// Reminders belong to a user; their zone and quiet hours are that user's
+// (Atlas Enterprise P0). The owner has a Telegram channel so external
+// reminders have a recipient.
+const OWNER = 'reminder-owner';
+
+async function ensureOwner(): Promise<void> {
+    await testDb
+        .insertInto('users')
+        .values({ id: OWNER, email: 'owner@example.com', display_name: 'Owner', org_role: 'admin' })
+        .onConflict((oc) => oc.column('id').doNothing())
+        .execute();
+    await updatePreferences(OWNER, { notify_token: '123:abc', notify_chat_id: '-100' });
 }
 
 beforeEach(async () => {
     await truncateAll();
+    await ensureOwner();
     await testDb.deleteFrom('reminders').execute();
-    await settingsService.updateNotifications({ quiet_hours_enabled: 0, quiet_hours_timezone: null });
+    await updatePreferences(OWNER, { quiet_hours_enabled: false, timezone: null });
     send.mockClear();
 });
 
@@ -41,7 +56,6 @@ afterEach(() => {
 });
 
 afterAll(async () => {
-    await settingsService.updateNotifications({ quiet_hours_enabled: 0, quiet_hours_timezone: null });
     await closeTestDb();
 });
 
@@ -123,6 +137,7 @@ describe('create / fire with the Owner zone from settings', () => {
         vi.setSystemTime(new Date('2026-10-16T00:00:00Z'));
         await setOwnerTz('Asia/Kolkata');
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'IST standup',
             body: '',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -140,6 +155,7 @@ describe('create / fire with the Owner zone from settings', () => {
 describe('pause / resume', () => {
     it('a paused reminder never fires; resume recomputes next_fire_at from now', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'Water',
             body: '',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -159,6 +175,7 @@ describe('pause / resume', () => {
 
     it('re-sending active to an active reminder leaves next_fire_at alone', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'Same',
             body: '',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -171,6 +188,7 @@ describe('pause / resume', () => {
 describe('claim CAS', () => {
     it('two overlapping ticks fire a due reminder once', async () => {
         await remindersService.create({
+            user_id: OWNER,
             label: 'Once only',
             body: '',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -188,6 +206,7 @@ describe('claim CAS', () => {
 describe('snooze', () => {
     it('revives a completed once-reminder, fires it, and completes it again', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'Call back',
             body: '',
             schedule: { kind: 'once', at: '2000-01-01T00:00:00.000Z' },
@@ -210,6 +229,7 @@ describe('snooze', () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date('2026-10-16T10:00:00Z'));
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'Stretch',
             body: '',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -227,6 +247,7 @@ describe('snooze', () => {
 
     it('snoozing a paused reminder makes it active', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'Paused',
             body: '',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -237,6 +258,7 @@ describe('snooze', () => {
 
     it('rejects a cancelled reminder (409) and a missing one (404)', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'Gone',
             body: '',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -251,6 +273,7 @@ describe('snooze', () => {
 describe('fire log', () => {
     it('each fire links its notification; fires() lists newest first with delivery status', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'Log me',
             body: 'twice',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -277,6 +300,7 @@ describe('fire log', () => {
 
     it('a new reminder has fire_count 0 and an empty log; a missing one 404s', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'Fresh',
             body: '',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -292,13 +316,14 @@ describe('quiet hours still hold reminder external sends', () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         // 23:00 IST = 17:30Z, inside 22:00 → 08:00 IST.
         vi.setSystemTime(new Date('2026-10-16T17:29:00Z'));
-        await settingsService.updateNotifications({
-            quiet_hours_enabled: 1,
+        await updatePreferences(OWNER, {
+            quiet_hours_enabled: true,
             quiet_hours_from: '22:00',
             quiet_hours_to: '08:00',
-            quiet_hours_timezone: 'Asia/Kolkata',
+            timezone: 'Asia/Kolkata',
         });
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'Night',
             body: '',
             schedule: { kind: 'daily', time_of_day: '23:00' },
@@ -318,6 +343,7 @@ describe('quiet hours still hold reminder external sends', () => {
 describe('hard delete', () => {
     it('refuses an active or paused reminder with 409', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'Live',
             body: '',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -330,6 +356,7 @@ describe('hard delete', () => {
 
     it('deletes a cancelled or completed reminder and keeps its notifications, unlinked', async () => {
         const r = await remindersService.create({
+            user_id: OWNER,
             label: 'Done',
             body: '',
             schedule: { kind: 'once', at: '2000-01-01T00:00:00.000Z' },
@@ -341,6 +368,7 @@ describe('hard delete', () => {
         expect(n.reminder_id).toBeNull();
 
         const c = await remindersService.create({
+            user_id: OWNER,
             label: 'Cancelled',
             body: '',
             schedule: { kind: 'daily', time_of_day: '09:00' },
@@ -355,7 +383,8 @@ describe('hard delete', () => {
 describe('status filter + paging', () => {
     it('filters by several statuses; history lists most recently finished first and pages', async () => {
         const mk = (label: string) =>
-            remindersService.create({ label, body: '', schedule: { kind: 'daily', time_of_day: '09:00' } });
+            remindersService.create({
+            user_id: OWNER, label, body: '', schedule: { kind: 'daily', time_of_day: '09:00' } });
         const a = await mk('a');
         const p = await mk('p');
         await remindersService.update(p.id, { status: 'paused' });
@@ -375,5 +404,23 @@ describe('status filter + paging', () => {
         expect((await remindersService.list({ status: ['cancelled', 'completed'], limit: 1, offset: 1 })).map((r) => r.label)).toEqual(['c2']);
         expect(await remindersService.list({ status: 'cancelled', limit: 1 })).toHaveLength(1);
         expect(await remindersService.list()).toHaveLength(4);
+    });
+});
+
+describe('reminders are personal (Atlas Enterprise P0)', () => {
+    it("a fired reminder's notification is addressed to its owner only", async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-10-16T09:00:00Z'));
+        await remindersService.create({
+            user_id: OWNER,
+            label: 'Mine',
+            body: '',
+            schedule: { kind: 'once', at: '2026-10-16T09:01:00Z' },
+            channel: 'both',
+        });
+        vi.setSystemTime(new Date('2026-10-16T09:01:30Z'));
+        expect(await remindersService.fireDueReminders()).toBe(1);
+        const row = await testDb.selectFrom('notifications').select('user_id').where('event_type', '=', 'reminder').executeTakeFirstOrThrow();
+        expect(row.user_id).toBe(OWNER);
     });
 });

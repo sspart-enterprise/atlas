@@ -55,7 +55,7 @@ const MAX_LOG = 1024 * 1024;
  * G-021 — the gate's failure output is persisted to the run log and rendered
  * to the Owner, and `redactSecretValues` masks only `environment_secrets` and
  * the project env file. The parent process carries `DATABASE_URL` (with the
- * password), `POSTGRES_PASSWORD` and `ATLAS_MCP_TOKEN`, none of which are in
+ * password), `POSTGRES_PASSWORD` and `ATLAS_MASTER_KEY`, none of which are in
  * that mask set — so a test that dumps its environment on failure, which is
  * common, wrote a live DB password into a stored log with nobody doing
  * anything wrong.
@@ -66,7 +66,12 @@ const MAX_LOG = 1024 * 1024;
  * have — inlined by the setup runner — not through here.
  */
 function gateEnv(): NodeJS.ProcessEnv {
-    const allow = ['PATH', 'HOME', 'SHELL', 'LANG', 'LC_ALL', 'TMPDIR', 'TERM', 'USER', 'LOGNAME'];
+    const allow = [
+        'PATH', 'HOME', 'SHELL', 'LANG', 'LC_ALL', 'TMPDIR', 'TERM', 'USER', 'LOGNAME',
+        // Windows: without PATHEXT PowerShell cannot resolve `cmd` or `pnpm`
+        // (pnpm.cmd) from PATH, and tools expect the profile and temp folders.
+        'PATHEXT', 'SystemRoot', 'ComSpec', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA',
+    ];
     const env: NodeJS.ProcessEnv = {};
     for (const key of allow) {
         const value = process.env[key];
@@ -150,7 +155,7 @@ function capLog(text: string): string {
  * output is persisted to `run_gate_results` and posted on the item. So:
  *
  *   - the child gets an environment ALLOWLIST, never `process.env` (G-021):
- *     `DATABASE_URL`, `POSTGRES_PASSWORD` and `ATLAS_MCP_TOKEN` are not in it,
+ *     `DATABASE_URL`, `POSTGRES_PASSWORD` and `ATLAS_MASTER_KEY` are not in it,
  *     so a suite that dumps its environment on failure cannot write a live
  *     password into a stored log;
  *   - output is secret-redacted before it is returned, and withheld entirely
@@ -181,15 +186,24 @@ export async function runNamedCommand(opts: {
     if (!command) {
         return { kind: 'unavailable', reason: 'no command to run' };
     }
-    const isWin = process.platform === 'win32';
     // `set -u` only. Not `set -e`: the command is one line and its exit status
     // is the script's, and a `set -e` here would change the meaning of a
     // pipeline the checker deliberately wrote.
-    const body = isWin
-        ? `$ErrorActionPreference = 'Continue'\n${command}\nexit $LASTEXITCODE\n`
-        : `set -u\n${command}\n`;
-    const scriptPath = join(tmpdir(), `atlas-gate-${randomUUID()}.${isWin ? 'ps1' : 'sh'}`);
-    await writeFile(scriptPath, body, { encoding: 'utf8', mode: 0o600 });
+    // PowerShell: exit with the line's own status, as bash does. `$LASTEXITCODE`
+    // alone is wrong both ways: a missing command or a failed cmdlet never sets
+    // it (so the gate passed a check that never ran), and a native command
+    // earlier on the line leaves it stale.
+    const shell =
+        process.platform === 'win32'
+            ? {
+                  ext: 'ps1',
+                  bin: 'powershell.exe',
+                  args: (script: string) => ['-NoProfile', '-NonInteractive', '-File', script],
+                  body: `$ErrorActionPreference = 'Continue'\n${command}\n$atlasOk = $?\n$atlasCode = $LASTEXITCODE\nif ($atlasOk) { exit 0 }\nif ($atlasCode) { exit $atlasCode }\nexit 1\n`,
+              }
+            : { ext: 'sh', bin: 'bash', args: (script: string) => [script], body: `set -u\n${command}\n` };
+    const scriptPath = join(tmpdir(), `atlas-gate-${randomUUID()}.${shell.ext}`);
+    await writeFile(scriptPath, shell.body, { encoding: 'utf8', mode: 0o600 });
 
     // Same secret set the setup runner masks with. Failing to load them must
     // not block delivery, but it does mean we cannot mask — in that case the
@@ -205,11 +219,9 @@ export async function runNamedCommand(opts: {
     }
 
     const timeoutMs = Number(process.env['ATLAS_GATE_TIMEOUT_MS']) || DEFAULT_TIMEOUT_MS;
-    const bin = isWin ? 'powershell.exe' : 'bash';
-    const args = isWin ? ['-NoProfile', '-NonInteractive', '-File', scriptPath] : [scriptPath];
 
     try {
-        const ok = await execFileAsync(bin, args, {
+        const ok = await execFileAsync(shell.bin, shell.args(scriptPath), {
             cwd: opts.repoPath,
             env: gateEnv(),
             timeout: timeoutMs,
@@ -222,7 +234,7 @@ export async function runNamedCommand(opts: {
         // is exactly `{ kind: 'pass' }`.
         // Redacted like a failure is: a passing command can print a secret too,
         // and this text is persisted to the step's log file.
-        const raw = `${ok.stdout ?? ''}`.trim();
+        const raw = ok.stdout.trim();
         const masked = secrets ? redactSecretValues(raw, secrets) : null;
         if (raw && masked === null) return { kind: 'pass', output: WITHHELD, log: WITHHELD };
         const said = tail(masked ?? '');
@@ -230,12 +242,14 @@ export async function runNamedCommand(opts: {
         if (said && SKIPPED_RE.test(said)) return { kind: 'skipped', output: said, log };
         return said ? { kind: 'pass', output: said, log } : { kind: 'pass' };
     } catch (err: unknown) {
+        // execFile without an `encoding` hands back strings; a numeric exit
+        // always carries both streams.
         const e = err as {
             code?: number | string;
             signal?: NodeJS.Signals;
             killed?: boolean;
-            stdout?: string | Buffer;
-            stderr?: string | Buffer;
+            stdout: string;
+            stderr: string;
         };
         // A timeout or a signal kill is not a red suite — we never learned the
         // answer. Same for a spawn failure, which surfaces as a string code
@@ -244,11 +258,9 @@ export async function runNamedCommand(opts: {
             return { kind: 'unavailable', reason: `the check timed out after ${timeoutMs}ms` };
         }
         if (typeof e.code !== 'number') {
-            return { kind: 'unavailable', reason: `could not run the check: ${String(e.code ?? 'unknown')}` };
+            return { kind: 'unavailable', reason: `could not run the check: ${String(e.code)}` };
         }
-        const stdout = e.stdout instanceof Buffer ? e.stdout.toString('utf8') : (e.stdout ?? '');
-        const stderr = e.stderr instanceof Buffer ? e.stderr.toString('utf8') : (e.stderr ?? '');
-        const raw = `${stdout}${stderr}`.trim();
+        const raw = `${e.stdout}${e.stderr}`.trim();
         const output = secrets ? redactSecretValues(raw, secrets) : WITHHELD;
         const clipped = tail(output);
         const log = capLog(output);

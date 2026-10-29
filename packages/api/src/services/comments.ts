@@ -1,10 +1,13 @@
+import { currentUserId } from './authz.js';
 import { db } from '../db/kysely-client.js';
 import type { Transaction } from 'kysely';
 import type { DB } from '../db/types.js';
 import type { IComment, IssueType } from '@atlas/shared';
 import { eventsLog } from './events-log.js';
 import { broadcastSSE } from '../routes/events.js';
+import { itemScope } from './sse-streams.js';
 import { recordRunEvent } from './workflow-run-events.js';
+import { isLicenseWritable } from './license.js';
 
 const RESUME_DETAIL = 'resumed_by_owner_reply';
 
@@ -64,6 +67,7 @@ function asComment(
         id: number;
         author: 'owner' | 'agent';
         agent_id: string | null;
+        author_user_id: string | null;
         item_id: string;
         body: string;
         edited_at: string | null;
@@ -75,6 +79,7 @@ function asComment(
         id: row.id,
         author: row.author,
         agent_id: row.agent_id,
+        author_user_id: row.author_user_id,
         issue_type,
         issue_id: row.item_id,
         body: row.body,
@@ -153,6 +158,8 @@ export const commentsService = {
                 .values({
                     author: data.author,
                     agent_id: agentId,
+                    // Spec §6.2: a person's comment carries who wrote it.
+                    author_user_id: data.author === 'owner' ? currentUserId() : null,
                     item_id: data.issue_id,
                     body: data.body,
                 })
@@ -175,11 +182,15 @@ export const commentsService = {
                 },
                 trx
             );
-            if (data.author === 'owner') resumedRunId = await claimParkedWorkflowRun(trx, data.issue_id, type);
+            // A read-only install (spec §4.2) keeps the reply but resumes
+            // nothing; the run waits for a Resume after a new licence.
+            if (data.author === 'owner' && isLicenseWritable()) {
+                resumedRunId = await claimParkedWorkflowRun(trx, data.issue_id, type);
+            }
             return row;
         });
         if (resumedRunId) {
-            broadcastSSE({ type: 'counts_changed', issueType: type, issueId: data.issue_id });
+            broadcastSSE({ type: 'counts_changed', issueType: type, issueId: data.issue_id }, itemScope(data.issue_id));
             const runId = resumedRunId;
             // After the commit, not inside it: a failed history insert inside
             // the transaction would abort the Owner's reply with it.

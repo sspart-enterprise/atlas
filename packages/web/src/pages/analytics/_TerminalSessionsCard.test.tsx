@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { TerminalSessionsCard } from './_TerminalSessionsCard.js';
 
@@ -91,8 +92,8 @@ describe('TerminalSessionsCard', () => {
             />
         );
         // Eyebrow + title for the populated state.
-        expect(screen.getByText(/Owner-driven runs/i)).toBeInTheDocument();
-        expect(screen.getByText(/Owner-driven runs/i)).toBeInTheDocument();
+        expect(screen.getByText(/Hands-on runs/i)).toBeInTheDocument();
+        expect(screen.getByText(/Hands-on runs/i)).toBeInTheDocument();
         // Three metric tile labels.
         expect(screen.getByText(/Sessions closed/i)).toBeInTheDocument();
         expect(screen.getByText(/Total spend/i)).toBeInTheDocument();
@@ -168,4 +169,152 @@ describe('TerminalSessionsCard', () => {
         expect(screen.getByText(/71\.4%/)).toBeInTheDocument();
         expect(screen.getByText(/28\.6%/)).toBeInTheDocument();
     });
+
+    it('says how long ago each session closed, and — for a missing or bad time (TSC-AGO)', () => {
+        const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+        const row = (id: string, closed_at: string) => ({ ...topSessions[0]!, session_id: id, title: id, closed_at });
+        const { unmount } = renderWithProviders(
+            <TerminalSessionsCard
+                summary={populatedSummary}
+                byCli={byCli}
+                topSessions={[
+                    row('mins', ago(5 * 60_000)),
+                    row('hours', ago(3 * 3_600_000)),
+                    row('days', ago(5 * 86_400_000)),
+                    row('empty', ''),
+                    row('bad', 'not a date'),
+                ]}
+                monthLabel="June"
+            />
+        );
+        expect(screen.getByText(/5m ago/)).toBeInTheDocument();
+        expect(screen.getByText(/3h ago/)).toBeInTheDocument();
+        expect(screen.getByText(/5d ago/)).toBeInTheDocument();
+        expect(screen.getAllByText(/Atlas · — ·/)).toHaveLength(2);
+        unmount();
+        renderWithProviders(
+            <TerminalSessionsCard
+                summary={populatedSummary}
+                byCli={byCli}
+                topSessions={[row('old', '2026-01-15T12:00:00.000Z')]}
+                monthLabel="June"
+            />
+        );
+        expect(screen.getByText(/Atlas · Jan 15 ·|Atlas · 15 Jan ·/)).toBeInTheDocument();
+    });
+
+    it('expands and collapses a standalone Copilot session with one unpriced subagent (TSC-SUBAGENT)', async () => {
+        const user = userEvent.setup();
+        renderWithProviders(
+            <TerminalSessionsCard
+                summary={populatedSummary}
+                byCli={byCli}
+                topSessions={[
+                    {
+                        ...topSessions[1]!,
+                        project_name: null,
+                        subagents: [
+                            {
+                                subagent_key: 'sa-1',
+                                source: 'copilot_list',
+                                agent_type: null,
+                                description: null,
+                                spawn_depth: null,
+                                input_tokens: null,
+                                output_tokens: null,
+                                cache_read_tokens: null,
+                                cache_creation_tokens: null,
+                                cost_usd: null,
+                                is_estimate: false,
+                            },
+                        ],
+                    },
+                ]}
+                monthLabel="June"
+            />
+        );
+        expect(screen.getByText(/Standalone ·.* · 1 subagent$/)).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Expand subagents' }));
+        // No agent type: the key names it; no cost: a dash; Copilot lists only.
+        expect(screen.getByText('sa-1')).toBeInTheDocument();
+        expect(screen.getByText('—')).toBeInTheDocument();
+        expect(screen.getByText(/does not record per-subagent token\/cost/)).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Collapse subagents' }));
+        expect(screen.queryByText('sa-1')).not.toBeInTheDocument();
+    });
+
+    it('names an untitled session by its id and lists priced Claude subagents (TSC-SUBAGENTS-CLAUDE)', async () => {
+        const user = userEvent.setup();
+        const sub = {
+            source: 'claude_jsonl' as const,
+            spawn_depth: 1,
+            cache_creation_tokens: 0,
+        };
+        renderWithProviders(
+            <TerminalSessionsCard
+                summary={populatedSummary}
+                byCli={byCli}
+                topSessions={[
+                    {
+                        ...topSessions[0]!,
+                        session_id: 'abcdef1234567890',
+                        title: '',
+                        subagents: [
+                            {
+                                ...sub,
+                                subagent_key: 'k1',
+                                agent_type: 'Explore',
+                                description: 'Find the cache code',
+                                input_tokens: 1_000,
+                                output_tokens: 200,
+                                cache_read_tokens: 300,
+                                cost_usd: 0.05,
+                                is_estimate: true,
+                            },
+                            {
+                                ...sub,
+                                subagent_key: 'k2',
+                                agent_type: 'Plan',
+                                description: null,
+                                input_tokens: 0,
+                                output_tokens: 0,
+                                cache_read_tokens: 0,
+                                cost_usd: 0,
+                                is_estimate: false,
+                            },
+                        ],
+                    },
+                ]}
+                monthLabel="June"
+            />
+        );
+        expect(screen.getByText('Session abcdef12')).toBeInTheDocument();
+        expect(screen.getByText(/ · 2 subagents$/)).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Expand subagents' }));
+        expect(screen.getByText('Explore')).toHaveTextContent('Explore~ estimate');
+        expect(screen.getByText('Find the cache code')).toBeInTheDocument();
+        expect(screen.getByText('$0.05')).toHaveTextContent('$0.05' + '1.5K tok');
+        // Nothing counted: a zero cost and no token tally.
+        expect(screen.getByText('$0.00')).not.toHaveTextContent('tok');
+        expect(screen.queryByText(/does not record per-subagent/)).not.toBeInTheDocument();
+    });
+
+    it('reads empty when there is no CLI breakdown, no cost and no top sessions (TSC-EMPTY-PARTS)', () => {
+        const { unmount } = renderWithProviders(
+            <TerminalSessionsCard summary={populatedSummary} byCli={[]} topSessions={[]} monthLabel="June" />
+        );
+        expect(screen.getByText('no CLI breakdown')).toBeInTheDocument();
+        expect(screen.getByText('no sessions yet')).toBeInTheDocument();
+        unmount();
+        renderWithProviders(
+            <TerminalSessionsCard
+                summary={populatedSummary}
+                byCli={byCli.map((r) => ({ ...r, total_cost_usd: 0 }))}
+                topSessions={[]}
+                monthLabel="June"
+            />
+        );
+        expect(screen.getAllByText(/0\.0%/)).toHaveLength(2);
+    });
 });
+

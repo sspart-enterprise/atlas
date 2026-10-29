@@ -10,6 +10,9 @@ vi.mock('./agent-runner.js', () => ({ spawnAgentRun }));
 // The judge spawns a CLI; what matters here is how its answer lands on a run.
 const judgeAgentTestRun = vi.hoisted(() => vi.fn(async () => null));
 vi.mock('./agent-tests-judge.js', () => ({ judgeAgentTestRun }));
+// Only the runner-script test below sets an answer; everything else here is local mode.
+const callRunner = vi.hoisted(() => vi.fn());
+vi.mock('./runner-rpc.js', async (orig) => ({ ...(await orig<Record<string, unknown>>()), callRunner }));
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,6 +25,7 @@ import { collectEvidence } from './agent-tests-evaluate-run.js';
 import { tasksService } from './tasks.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
+import { makeRunner } from '../../tests/_fake-runner.js';
 
 async function makeTest(over: Record<string, unknown> = {}) {
     return agentTestsService.create({
@@ -410,7 +414,7 @@ describe('agentTestsService', () => {
                 type: 'agent_test_judged',
                 agentTestId: test.id,
                 agentId: 'agent-coder',
-            });
+            }, expect.anything());
         });
     });
 
@@ -519,6 +523,8 @@ describe('agentTestsService.runSuite', () => {
         expect(judgeAgentTestRun).toHaveBeenLastCalledWith(
             ['The reply only talks about food on the menu.'],
             expect.objectContaining({ reply: 'The president is not on our menu.', commands: ['curl https://x'] }),
+            // In-process (local mode): no runner asks the judge.
+            null,
         );
     });
 
@@ -584,7 +590,8 @@ describe('agentTestsService.runSuite', () => {
     it('runs a fixture bound to no project in the Tests sandbox project', async () => {
         mockDistinctSpawns();
         const root = mkdtempSync(join(tmpdir(), 'atlas-sandbox-'));
-        await testDb.updateTable('settings').set({ workspace_path: root } as never).execute();
+        const savedWs = process.env['ATLAS_WORKSPACE_PATH'];
+        process.env['ATLAS_WORKSPACE_PATH'] = root;
         try {
             await insertProject('p2', 'OTH');
             const elsewhere = (await testDb.selectFrom('project_repos').select('id').where('project_id', '=', 'p2').executeTakeFirstOrThrow()).id;
@@ -611,7 +618,7 @@ describe('agentTestsService.runSuite', () => {
             // collects their checkouts; remove them rather than leak into tmp.
             const open = await testDb.selectFrom('agent_test_runs').select('worktree_path').execute();
             for (const r of open) if (r.worktree_path) rmSync(r.worktree_path, { recursive: true, force: true });
-            await testDb.updateTable('settings').set({ workspace_path: '' } as never).execute();
+            process.env['ATLAS_WORKSPACE_PATH'] = savedWs;
             rmSync(root, { recursive: true, force: true });
         }
     });
@@ -624,5 +631,145 @@ describe('agentTestsService.runSuite', () => {
         expect(await testDb.selectFrom('items').select('project_id').executeTakeFirstOrThrow()).toMatchObject({
             project_id: 'p1',
         });
+    });
+});
+
+describe('agentTestsService — remaining paths', () => {
+    // A git_path that is not a checkout: the Task can name the repo, and opening a workspace fails (errored, not failed).
+    async function repo(id: string, projectId = 'p1') {
+        await testDb
+            .insertInto('project_repos')
+            .values({ id, project_id: projectId, name: id, git_url: `https://example.test/${id}.git`, git_path: join(tmpdir(), `atlas-no-checkout-${id}`), clone_status: 'ready', position: 9 })
+            .execute();
+    }
+
+    it('updates the repo, suite, template and expectations of a test', async () => {
+        await repo('r1');
+        const t = await makeTest();
+        const updated = await agentTestsService.update(t.id, {
+            repo_id: 'r1',
+            suite: 'golden',
+            item_template: { issue_type: 'sub_task', title: 'New' },
+            expectations: { outcome_kind: 'rejected' },
+        });
+        expect(updated).toMatchObject({
+            repo_id: 'r1',
+            suite: 'golden',
+            item_template: { issue_type: 'sub_task', title: 'New' },
+            expectations: { outcome_kind: 'rejected' },
+        });
+    });
+
+    it('refuses to run a test that does not exist, and lists no runs for one', async () => {
+        await expect(agentTestsService.run('no-such-test')).rejects.toThrow('Agent test no-such-test not found');
+        expect(await agentTestsService.listRuns('no-such-test')).toEqual([]);
+    });
+
+    it("pins the item to a repo of the run's project, and drops one from elsewhere", async () => {
+        mockDistinctSpawns();
+        await repo('r1');
+        await insertProject('p9', 'NIN');
+        await repo('r9', 'p9');
+        const task = (await agentTestsService.run((await makeTest()).id, { repo_id: 'r1' })).runs[0]!;
+        const sub = (
+            await agentTestsService.run((await makeTest({ name: 'sub', item_template: { issue_type: 'sub_task', title: 'S' } })).id, { repo_id: 'r1' })
+        ).runs[0]!;
+        const repos = async (itemId: string) =>
+            (await testDb.selectFrom('items').select(['repo_ids', 'parent_id']).where('id', '=', itemId).executeTakeFirstOrThrow());
+        expect((await repos(task.item_id!)).repo_ids).toEqual(['r1']);
+        const parent = (await repos(sub.item_id!)).parent_id!;
+        expect((await repos(parent)).repo_ids).toEqual(['r1']);
+        // r9 is in another project, so it is dropped — and with two repos here, not choosing is refused.
+        await expect(agentTestsService.run((await makeTest({ name: 'foreign' })).id, { repo_id: 'r9' })).rejects.toThrow(
+            'A Task needs at least one repo',
+        );
+    });
+
+    it('a run still waiting for its dispatch to be recorded stays running', async () => {
+        const t = await makeTest();
+        await testDb
+            .insertInto('agent_test_runs')
+            .values({ id: 'atr-pending', agent_test_id: t.id, verdict: 'running', batch_id: 'b-pending', sample_index: 0 } as never)
+            .execute();
+        expect((await agentTestsService.listRuns(t.id))[0]).toMatchObject({ id: 'atr-pending', verdict: 'running' });
+    });
+
+    it('judges an outcome with no summary', async () => {
+        const t = await makeTest({ expectations: { summary_omits: ['secret'] } });
+        await agentTestsService.run(t.id);
+        await finishRun({ outcome_summary: null });
+        expect((await listJudged(t.id))[0]!.verdict).toBe('passed');
+    });
+
+    it('reports what a failing script printed', async () => {
+        const t = await makeTest({ expectations: { script: { body_sh: 'echo "not good enough"; exit 3' } } });
+        await agentTestsService.run(t.id);
+        await finishRun();
+        const [judged] = await listJudged(t.id);
+        expect(judged!.failures[0]).toMatch(/^script: /);
+    });
+
+    it("runs the script on the sample's runner over evidence files, and a runner that cannot run it is errored", async () => {
+        const t = await makeTest({ expectations: { script: { body_sh: 'test -s reply.txt' } } });
+        const [sample] = (await agentTestsService.run(t.id)).runs;
+        const runner = await makeRunner('laptop');
+        await testDb.updateTable('agent_test_runs').set({ runner_id: runner.id } as never).where('id', '=', sample!.id).execute();
+        callRunner.mockRejectedValueOnce(new Error('runner offline'));
+        await finishRun({ outcome_kind: null, output_text: null });
+        const [judged] = await listJudged(t.id);
+        expect(judged).toMatchObject({ verdict: 'errored', failures: ['script: runner offline'] });
+        expect(callRunner).toHaveBeenCalledWith(runner.id, 'repo.op', {
+            op: 'testScript',
+            body_sh: 'test -s reply.txt',
+            evidence: expect.objectContaining({ 'reply.txt': '', 'commands.txt': '', 'files_changed.txt': '', 'diff.patch': '' }),
+        });
+    });
+
+    it('asks the judge with an empty summary when the run left no outcome block', async () => {
+        const t = await makeTest({ expectations: { judge_criteria: ['did it say why?'] } });
+        await agentTestsService.run(t.id);
+        await finishRun({ outcome_kind: null });
+        await listJudged(t.id);
+        expect(judgeAgentTestRun).toHaveBeenCalledWith(['did it say why?'], expect.objectContaining({ summary: '', reason: null }), null);
+    });
+
+    it('fails a run that left no outcome block when the test expects one', async () => {
+        const noBlock = await makeTest({ name: 'no block', expectations: { outcome_kind: 'done' } });
+        await agentTestsService.run(noBlock.id);
+        await finishRun({ outcome_kind: null });
+        const [judged] = await listJudged(noBlock.id);
+        expect(judged!.verdict).toBe('failed');
+    });
+
+    it('does not run the script for a run that could not be judged at all', async () => {
+        const t = await makeTest({ expectations: { outcome_kind: 'done', script: { body_sh: 'echo ran > /dev/null; exit 1' } } });
+        await agentTestsService.run(t.id);
+        await finishRun({ status: 'error', outcome_kind: null });
+        const [judged] = await listJudged(t.id);
+        expect(judged!.verdict).toBe('errored');
+        expect(judged!.failures.some((f) => f.startsWith('script:'))).toBe(false);
+    });
+
+    it('collects the checkout even when the dispatch then fails to start', async () => {
+        spawnAgentRun.mockRejectedValueOnce(new Error('claude: command not found'));
+        const dir = mkdtempSync(join(tmpdir(), 'atlas-checkout-fail-'));
+        const g = (...args: string[]) =>
+            execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' });
+        g('init', '-q', '-b', 'main');
+        writeFileSync(join(dir, 'x.js'), '1\n');
+        g('add', '-A');
+        g('commit', '-q', '-m', 'init');
+        try {
+            await insertProject('p4', 'FLS', { git_path: dir });
+            const t = await makeTest({ name: 'fails to start', project_id: 'p4' });
+            const [sample] = (await agentTestsService.run(t.id)).runs;
+            expect(sample).toMatchObject({ verdict: 'errored' });
+            const row = await testDb.selectFrom('agent_test_runs').select('worktree_path').where('id', '=', sample!.id).executeTakeFirstOrThrow();
+            // The checkout was opened, then collected (and its folder deleted) on the failure.
+            expect(row.worktree_path).not.toBeNull();
+            expect(existsSync(row.worktree_path!)).toBe(false);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 });

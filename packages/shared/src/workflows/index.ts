@@ -102,8 +102,6 @@ export interface IWorkflow {
      * the workflow has no upstream.
      */
     upgrade_available: boolean;
-    /** Pulled from the team config repo; the next sync overwrites local edits. */
-    team_managed: boolean;
     created_at: string;
     updated_at: string;
 }
@@ -190,6 +188,8 @@ export interface IWorkflowRunStep {
 
 export interface IWorkflowRunDetail extends IWorkflowRunSummary {
     workflow_name: string;
+    /** Who owns the run's Task (a sub-task run: its own owner, else its Task's); null = nobody. */
+    item_owner_user_id: string | null;
     steps: IWorkflowRunStep[];
     /** The sub-task runs a Task run's Sub-tasks steps started, oldest first. */
     children: IWorkflowRunSummary[];
@@ -290,6 +290,11 @@ export interface IWorkflowQueue {
     workflows: IWorkflowQueueEntry[];
     /** Ready Tasks no workflow will pick up. */
     unassigned: ITask[];
+    /**
+     * Owners of queued Tasks who have no runner online (Atlas Enterprise §7.5):
+     * their Tasks wait. Empty when the server executes in-process.
+     */
+    owners_without_runner?: string[];
 }
 
 /** POST /api/workflows/import — a bundle unpacked into one project. */

@@ -7,6 +7,7 @@ import { makeAgent } from '../../test-utils/factories.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { server } from '../../test-setup.js';
 import { RunsTabContent } from './RunsTabContent.js';
+import { Route, Routes } from 'react-router-dom';
 import { Toast } from '../../components/Toast.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -381,5 +382,54 @@ describe('RunsTabContent', () => {
 
         // Resolve to clean up
         resolveDelete();
+    });
+});
+
+describe('RunsTabContent — keyboard on Delete, Escape and the phone card', () => {
+    beforeEach(() => {
+        server.use(...defaultHandlers);
+    });
+
+    function mount(runs: IAgentRun[]) {
+        renderWithProviders(
+            <Routes>
+                <Route path="/agents/:id" element={<RunsTabContent agent={makeAgent()} runs={runs} />} />
+                <Route path="/agents/:id/runs/:runId" element={<div>Run detail</div>} />
+            </Routes>,
+            { initialEntries: ['/agents/agent-coder'] }
+        );
+    }
+
+    it('a key pressed on Delete does not open the run, and Escape backs out of the confirm', async () => {
+        mount([makeRun()]);
+        const del = await screen.findByRole('button', { name: 'Delete run' });
+        fireEvent.keyDown(del, { key: 'Enter' });
+        expect(screen.queryByText('Run detail')).not.toBeInTheDocument();
+        fireEvent.click(del);
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.keyDown(dialog, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByText('Delete run?')).not.toBeInTheDocument());
+        expect(screen.queryByText('Run detail')).not.toBeInTheDocument();
+    });
+
+    it('shows a placeholder cost on the phone card when a run has no cost', async () => {
+        const orig = window.matchMedia;
+        window.matchMedia = ((query: string) => ({
+            matches: query.includes('max-width'),
+            media: query,
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+        })) as unknown as typeof window.matchMedia;
+        try {
+            mount([makeRun({ total_cost_usd: null as unknown as number })]);
+            expect(await screen.findByText('Completed')).toBeInTheDocument();
+            expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+        } finally {
+            window.matchMedia = orig;
+        }
     });
 });

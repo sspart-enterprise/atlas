@@ -109,7 +109,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
         return (
             <Card>
                 <ChartTitle
-                    title="Owner-driven runs"
+                    title="Hands-on runs"
                     sub={`No terminal session has closed here yet. Sessions you start from Terminal are counted when they close.`}
                 />
                 <Box
@@ -133,7 +133,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
     return (
         <Card>
             <ChartTitle
-                title="Owner-driven runs"
+                title="Hands-on runs"
                 sub={`Closed sessions for ${monthLabel}. Manual terminal usage parallels autonomous agent runs in this period.`}
             />
 

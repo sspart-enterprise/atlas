@@ -1,0 +1,174 @@
+import { randomUUID } from 'node:crypto';
+import type { FastifyRequest } from 'fastify';
+import { sql, type Kysely, type Selectable, type Transaction } from 'kysely';
+import type { IUser, OrgRole } from '@atlas/shared';
+import { db } from '../db/kysely-client.js';
+import type { DB, UsersTable } from '../db/types.js';
+import { ApiError } from '../utils/errors.js';
+import { auditFrom } from './audit.js';
+import { seatAvailable } from './license.js';
+import { hashPassword } from './passwords.js';
+import { deleteUserSessions } from './sessions.js';
+import { refreshStreamScopes } from './sse-streams.js';
+
+export type UserRow = Selectable<UsersTable>;
+
+type Executor = Kysely<DB> | Transaction<DB>;
+
+function iso(v: unknown): string {
+    return v instanceof Date ? v.toISOString() : String(v);
+}
+
+export function toPublicUser(row: UserRow): IUser {
+    return {
+        id: row.id,
+        email: row.email,
+        display_name: row.display_name,
+        accent_color: row.accent_color,
+        org_role: row.org_role,
+        status: row.status,
+        has_password: row.password_hash !== null,
+        has_sso: row.oidc_subject !== null,
+        last_login_at: row.last_login_at === null ? null : iso(row.last_login_at),
+        created_at: iso(row.created_at),
+    };
+}
+
+export async function findUserByEmail(email: string, ex: Executor = db): Promise<UserRow | undefined> {
+    return ex.selectFrom('users').selectAll().where('email', '=', email.trim().toLowerCase()).executeTakeFirst();
+}
+
+export async function findUserById(id: string, ex: Executor = db): Promise<UserRow | undefined> {
+    return ex.selectFrom('users').selectAll().where('id', '=', id).executeTakeFirst();
+}
+
+export async function countUsers(ex: Executor = db): Promise<number> {
+    const r = await ex.selectFrom('users').select((eb) => eb.fn.countAll<string>().as('n')).executeTakeFirstOrThrow();
+    return Number(r.n);
+}
+
+export async function createUser(
+    input: {
+        email: string;
+        display_name: string;
+        org_role: OrgRole;
+        password_hash?: string | null;
+        oidc_subject?: string | null;
+    },
+    ex: Executor = db,
+): Promise<UserRow> {
+    return ex
+        .insertInto('users')
+        .values({
+            id: randomUUID(),
+            email: input.email.trim().toLowerCase(),
+            display_name: input.display_name,
+            org_role: input.org_role,
+            password_hash: input.password_hash ?? null,
+            oidc_subject: input.oidc_subject ?? null,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+}
+
+export async function listUsers(opts: { activeOnly: boolean }): Promise<UserRow[]> {
+    return db
+        .selectFrom('users')
+        .selectAll()
+        .$if(opts.activeOnly, (q) => q.where('status', '=', 'active'))
+        .orderBy('display_name')
+        .execute();
+}
+
+/**
+ * Admin → Users "Add user" (spec §9). With a password it is a local account;
+ * without one it waits for the person's first SSO login, which links it by
+ * verified email. Takes a seat (spec §4.2), under the same row lock as JIT.
+ */
+export async function adminCreateUser(
+    req: FastifyRequest,
+    input: { email: string; display_name: string; org_role: OrgRole; password?: string | undefined },
+): Promise<UserRow> {
+    if (await findUserByEmail(input.email)) throw new ApiError('conflict', 'A user with that email already exists', 409);
+    const passwordHash = input.password ? await hashPassword(input.password) : null;
+    const user = await db.transaction().execute(async (trx) => {
+        await sql`SELECT id FROM org_settings WHERE id = 1 FOR UPDATE`.execute(trx);
+        if (!(await seatAvailable(trx))) {
+            throw new ApiError('conflict', 'No seat available: deactivate someone or add seats to the licence', 409);
+        }
+        return createUser(
+            { email: input.email, display_name: input.display_name, org_role: input.org_role, password_hash: passwordHash },
+            trx,
+        );
+    });
+    await auditFrom(req, 'user.create', { type: 'user', id: user.id }, {
+        email: user.email,
+        org_role: user.org_role,
+        local: passwordHash !== null,
+    });
+    return user;
+}
+
+async function activeAdminCount(ex: Executor): Promise<number> {
+    const r = await ex
+        .selectFrom('users')
+        .select((eb) => eb.fn.countAll<string>().as('n'))
+        .where('org_role', '=', 'admin')
+        .where('status', '=', 'active')
+        .executeTakeFirstOrThrow();
+    return Number(r.n);
+}
+
+/**
+ * Role change and (de)activation. Deactivating ends the person's sessions and
+ * open streams and frees their seat; their history and Tasks stay (spec §4.2).
+ * Reactivating takes a seat again. The last active admin cannot be demoted or
+ * deactivated, so the install never locks itself out.
+ */
+export async function adminUpdateUser(
+    req: FastifyRequest,
+    actor: UserRow,
+    id: string,
+    patch: { org_role?: OrgRole | undefined; status?: 'active' | 'deactivated' | undefined },
+): Promise<UserRow> {
+    const { before, row } = await db.transaction().execute(async (trx) => {
+        await sql`SELECT id FROM org_settings WHERE id = 1 FOR UPDATE`.execute(trx);
+        const prior = await findUserById(id, trx);
+        if (!prior) throw new ApiError('not_found', 'User not found', 404);
+        const losesAdmin =
+            prior.org_role === 'admin' &&
+            prior.status === 'active' &&
+            (patch.org_role === 'member' || patch.status === 'deactivated');
+        if (losesAdmin && (await activeAdminCount(trx)) <= 1) {
+            throw new ApiError('conflict', 'This is the last active org admin', 409);
+        }
+        if (patch.status === 'deactivated' && id === actor.id) {
+            throw new ApiError('conflict', 'You cannot deactivate yourself', 409);
+        }
+        if (patch.status === 'active' && prior.status !== 'active' && !(await seatAvailable(trx))) {
+            throw new ApiError('conflict', 'No seat available: deactivate someone or add seats to the licence', 409);
+        }
+        const next = await trx
+            .updateTable('users')
+            .set({
+                ...(patch.org_role ? { org_role: patch.org_role } : {}),
+                ...(patch.status ? { status: patch.status } : {}),
+            })
+            .where('id', '=', id)
+            .returningAll()
+            .executeTakeFirstOrThrow();
+        return { before: prior, row: next };
+    });
+    if (row.status === 'deactivated' && before.status !== 'deactivated') {
+        await deleteUserSessions(id);
+        // Spec §3.2: deactivating a user also revokes their runners.
+        const { revokeRunnersOf } = await import('./runners.js');
+        await revokeRunnersOf(id, actor.id);
+    }
+    await refreshStreamScopes(id);
+    const detail: Record<string, unknown> = {};
+    if (before.org_role !== row.org_role) detail['org_role'] = { from: before.org_role, to: row.org_role };
+    if (before.status !== row.status) detail['status'] = { from: before.status, to: row.status };
+    if (Object.keys(detail).length > 0) await auditFrom(req, 'user.update', { type: 'user', id }, detail);
+    return row;
+}

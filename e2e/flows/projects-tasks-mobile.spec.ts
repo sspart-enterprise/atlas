@@ -124,7 +124,7 @@ const DIALOGS: Array<{ name: string; open: (p: Page) => Promise<void> }> = [
     { name: 'Project Secrets', open: async (p) => { await goto(p, P); await projectAction(p, 'Manage Secrets'); } },
     { name: 'Add guard-rail', open: async (p) => { await goto(p, `${P}?tab=guardrails`); await p.getByRole('button', { name: 'Add rule' }).first().click(); } },
     { name: 'Add repo (connect)', open: async (p) => { await goto(p, `${P}?tab=repos`); await p.getByRole('button', { name: 'Add repo' }).click(); await p.getByRole('button', { name: 'Use existing folder' }).click(); } },
-    ...(['Edit', 'Auto-fetch schedule', 'Pull from remote'] as const).map((item) => ({
+    ...(['Edit', 'Pull from remote'] as const).map((item) => ({
         name: item,
         open: async (p: Page) => {
             await goto(p, `${P}?tab=repos`);

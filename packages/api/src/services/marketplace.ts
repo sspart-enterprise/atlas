@@ -392,7 +392,7 @@ export const marketplaceService = {
                     agent_id: targetId,
                     version: 1,
                     body_md: m.prompt_md,
-                    edited_by: 'Owner',
+                    edited_by_user_id: null,
                 })
                 .execute();
             await trx
@@ -500,7 +500,7 @@ export const marketplaceService = {
                         agent_id: localAgentId,
                         version: nextPromptVersion,
                         body_md: full.agent.prompt_md,
-                        edited_by: 'Marketplace',
+                        edited_by_user_id: null,
                     })
                     .execute();
             }
@@ -632,7 +632,7 @@ export const marketplaceService = {
                     agent_id: id,
                     version: 1,
                     body_md: bundle.prompt_md,
-                    edited_by: 'Import',
+                    edited_by_user_id: null,
                 })
                 .execute();
             await trx
@@ -681,7 +681,7 @@ export const marketplaceService = {
     /**
      * Has the Owner edited this agent's prompt since it was installed?
      *
-     * `install` seeds `agent_prompt_versions` v1 with `edited_by: 'Owner'`, and
+     * `install` seeds `agent_prompt_versions` v1 with `edited_by_user_id: null`, and
      * `acceptUpgrade` writes its rows as `'Marketplace'`, so the question is
      * exactly "is there an Owner row past v1". No content comparison and no new
      * column — and it stays correct across any number of upgrades, which a
@@ -697,7 +697,7 @@ export const marketplaceService = {
             .selectFrom('agent_prompt_versions')
             .select('id')
             .where('agent_id', '=', localAgentId)
-            .where('edited_by', '=', 'Owner')
+            .where('edited_by_user_id', 'is not', null)
             .where('version', '>', 1)
             .executeTakeFirst();
         if (row != null) return true;

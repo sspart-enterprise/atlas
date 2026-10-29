@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, fireEvent, act, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { server } from '../test-setup.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { MarketplaceAgentDetail } from './MarketplaceAgentDetail.js';
+import { Toast } from '../components/Toast.js';
+import { api } from '../api/api.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -783,3 +785,62 @@ describe('MarketplaceAgentDetail page', () => {
         expect(document.body).toBeTruthy();
     }, 30000);
 }, 15000);
+
+describe('MarketplaceAgentDetail — install failures and closing', () => {
+    beforeEach(() => {
+        server.use(
+            http.get(`${BASE}/cli/availability`, () => HttpResponse.json([])),
+            http.get(`${BASE}/agents`, () => HttpResponse.json([])),
+            http.get(`${BASE}/marketplace/agents/agent-coder`, () => HttpResponse.json(fullPayload)),
+            http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([summaryRow]))
+        );
+    });
+
+    function mount() {
+        renderWithProviders(
+            <>
+                <Routes>
+                    <Route path="/marketplace/:id" element={<MarketplaceAgentDetail />} />
+                </Routes>
+                <Toast />
+            </>,
+            { initialEntries: ['/marketplace/agent-coder'] }
+        );
+    }
+
+    it('shows a non-Error install rejection as text', async () => {
+        const spy = vi.spyOn(api.marketplace, 'install').mockRejectedValueOnce('catalog offline');
+        try {
+            mount();
+            fireEvent.click(await screen.findByRole('button', { name: /Add to my agents/i }));
+            const dialog = await screen.findByRole('dialog');
+            fireEvent.click(within(dialog).getByRole('button', { name: /add to my agents/i }));
+            expect(await screen.findByText("Couldn't install this agent")).toBeInTheDocument();
+            expect(screen.getByText('catalog offline')).toBeInTheDocument();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('ignores Escape while the install is in flight', async () => {
+        let release: () => void = () => {};
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        server.use(
+            http.post(`${BASE}/marketplace/agents/agent-coder/install`, async () => {
+                await gate;
+                return HttpResponse.json({ error: 'model not in registry' }, { status: 400 });
+            })
+        );
+        mount();
+        fireEvent.click(await screen.findByRole('button', { name: /Add to my agents/i }));
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: /add to my agents/i }));
+        await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled());
+        fireEvent.keyDown(dialog, { key: 'Escape' });
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        release();
+        expect(await screen.findByText('model not in registry')).toBeInTheDocument();
+    });
+});

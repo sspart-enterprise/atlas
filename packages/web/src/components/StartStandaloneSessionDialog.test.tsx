@@ -6,7 +6,7 @@
  * below are mostly about the exact payload shape.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { ICredential } from '@atlas/shared';
@@ -197,5 +197,132 @@ describe('StartStandaloneSessionDialog', () => {
 
         expect(await screen.findByText('Could not open terminal')).toBeInTheDocument();
         expect(onCreated).not.toHaveBeenCalled();
+    });
+
+    describe('runner mode (spec §9)', () => {
+        const RUNNER = { id: 'r-1', name: 'laptop', hostname: 'box', status: 'online', revoked_at: null };
+
+        function runnerMode(runners: unknown[]) {
+            server.use(
+                http.get(`${BASE}/auth/config`, () =>
+                    HttpResponse.json({ org_name: 'Acme', local_login_enabled: true, oidc_enabled: false, execution: 'runner' })
+                ),
+                http.get(`${BASE}/runners`, () => HttpResponse.json(runners)),
+                http.get(`${BASE}/runners/r-1/fs`, ({ request }) => {
+                    const path = new URL(request.url).searchParams.get('path') ?? '';
+                    return HttpResponse.json({ path, exists: true, is_directory: true });
+                })
+            );
+        }
+
+        it('says no runner is online and keeps Open disabled', async () => {
+            runnerMode([{ ...RUNNER, status: 'offline' }]);
+            renderDialog();
+            expect(await screen.findByText(/No runner online/)).toBeInTheDocument();
+            expect(screen.queryByRole('textbox', { name: /folder/i })).not.toBeInTheDocument();
+            expect(screen.getByRole('button', { name: /open terminal/i })).toBeDisabled();
+        });
+
+        it("picks a folder on the runner's machine and posts runner_id, not a credential", async () => {
+            runnerMode([RUNNER]);
+            renderDialog();
+            const folderInput = await screen.findByPlaceholderText("Pick a folder on the runner's machine");
+            expect(screen.queryByLabelText(/git credentials/i)).not.toBeInTheDocument();
+            await userEvent.type(folderInput, '/work/repo');
+            await userEvent.click(screen.getByRole('button', { name: /open terminal/i }));
+            await waitFor(() => expect(lastPayload).not.toBeNull());
+            expect(lastPayload).toEqual({ folder_path: '/work/repo', cli: 'claude', model: expect.any(String), runner_id: 'r-1' });
+        });
+
+        it("browses the runner's folders, not the server's, and uses the picked one", async () => {
+            runnerMode([RUNNER]);
+            const ops: string[] = [];
+            server.use(
+                http.get(`${BASE}/runners/r-1/fs`, ({ request }) => {
+                    const q = new URL(request.url).searchParams;
+                    const op = q.get('op') ?? '';
+                    ops.push(op);
+                    if (op === 'home') return HttpResponse.json({ path: '/home/dev' });
+                    if (op === 'join') return HttpResponse.json({ path: `${q.get('base')}/${q.get('name')}` });
+                    if (op === 'list') {
+                        const path = q.get('path') ?? '';
+                        return HttpResponse.json({
+                            path,
+                            parent: '/home',
+                            entries: path === '/home/dev' ? [{ name: 'repo' }] : [],
+                        });
+                    }
+                    return HttpResponse.json({ path: q.get('path'), exists: true, is_directory: true });
+                })
+            );
+            renderDialog();
+            await userEvent.click(await screen.findByRole('button', { name: /browse/i }));
+            await userEvent.click(await screen.findByText('repo'));
+            expect(await screen.findByText('No subfolders here.')).toBeInTheDocument();
+            await userEvent.click(screen.getByRole('button', { name: 'Use this folder' }));
+
+            expect(screen.getByRole('textbox', { name: /folder/i })).toHaveValue('/home/dev/repo');
+            expect(ops).toEqual(expect.arrayContaining(['home', 'list', 'join']));
+            await userEvent.click(screen.getByRole('button', { name: /open terminal/i }));
+            await waitFor(() => expect(lastPayload).toMatchObject({ folder_path: '/home/dev/repo', runner_id: 'r-1' }));
+        });
+    });
+
+    it("lists the CLI's registered models with their notes and sends the picked one", async () => {
+        server.use(
+            http.get(`${BASE}/cli-models`, () =>
+                HttpResponse.json([
+                    { id: 'm1', cli: 'claude', model_name: 'opus', note: 'smart' },
+                    { id: 'm2', cli: 'claude', model_name: 'haiku', note: null },
+                    { id: 'm3', cli: 'copilot', model_name: 'gpt-5', note: null },
+                ])
+            )
+        );
+        renderDialog();
+        await userEvent.click(await screen.findByRole('combobox', { name: /model/i }));
+        expect(await screen.findByRole('option', { name: 'opus — smart' })).toBeInTheDocument();
+        expect(screen.queryByRole('option', { name: 'gpt-5' })).not.toBeInTheDocument();
+        await userEvent.click(screen.getByRole('option', { name: 'haiku' }));
+
+        await userEvent.type(screen.getByPlaceholderText('Pick any folder on this machine'), '/tmp/x');
+        await userEvent.click(screen.getByRole('button', { name: /open terminal/i }));
+        await waitFor(() => expect(lastPayload).toMatchObject({ model: 'haiku' }));
+    });
+
+    it('pressing Enter in the folder field opens the terminal', async () => {
+        renderDialog();
+        await userEvent.type(
+            await screen.findByPlaceholderText('Pick any folder on this machine'),
+            '/tmp/x{Enter}'
+        );
+        await waitFor(() => expect(lastPayload).toMatchObject({ folder_path: '/tmp/x' }));
+    });
+
+    it('shows Opening… while the request is in flight and Escape cannot dismiss it', async () => {
+        server.use(http.post(`${BASE}/cli/sessions/standalone`, () => new Promise<never>(() => {})));
+        const onClose = vi.fn();
+        renderWithProviders(
+            <StartStandaloneSessionDialog open onClose={onClose} onCreated={vi.fn()} />
+        );
+        await userEvent.type(
+            await screen.findByPlaceholderText('Pick any folder on this machine'),
+            '/tmp/x'
+        );
+        await userEvent.click(screen.getByRole('button', { name: /open terminal/i }));
+        expect(await screen.findByRole('button', { name: /opening…/i })).toBeDisabled();
+
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+        expect(onClose).not.toHaveBeenCalled();
+        expect(screen.getByText('Open a standalone terminal')).toBeInTheDocument();
+    });
+
+    it('pressing Enter in an empty folder field sends nothing', async () => {
+        renderDialog();
+        await userEvent.type(
+            await screen.findByPlaceholderText('Pick any folder on this machine'),
+            '   {Enter}'
+        );
+        await new Promise((r) => setTimeout(r, 30));
+        expect(lastPayload).toBeNull();
     });
 });

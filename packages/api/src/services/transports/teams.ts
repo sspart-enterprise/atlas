@@ -1,4 +1,3 @@
-import { settingsService } from '../settings.js';
 import { TRANSPORT_TIMEOUT_MS, type ExternalNotificationTransport } from './types.js';
 
 // Transport adapter for Microsoft Teams via a Power Automate "When an HTTP
@@ -12,7 +11,7 @@ const TEAMS_ENDPOINT_LABEL = 'Microsoft Teams (Power Automate)';
 
 // Adaptive Cards v1.4 is the widest-supported version in Teams as of 2026.
 // `wrap: true` is required — otherwise multi-line messages from callers like
-// auto-fetch-runner get truncated to one line in the Teams chat.
+// the clone runners get truncated to one line in the Teams chat.
 function buildAdaptiveCard(message: string): object {
     return {
         type: 'AdaptiveCard',
@@ -36,31 +35,21 @@ async function postTeamsMessage(url: string, message: string): Promise<void> {
 }
 
 export const teamsTransport: ExternalNotificationTransport = {
-    isConfigured: (s) => !!s.external_notification_webhook_url,
+    isConfigured: (c) => !!c.webhook_url,
 
-    async send(message: string, s): Promise<void> {
-        // Settings arrive pre-decrypted from `transportSend`
-        // — no local DB roundtrip. See ExternalNotificationTransport.send
-        // for the rationale (single-fetch invariant + race-window fix).
-        if (!s.external_notification_webhook_url) return;
-        await postTeamsMessage(s.external_notification_webhook_url, message);
+    async send(message: string, c): Promise<void> {
+        if (!c.webhook_url) return;
+        await postTeamsMessage(c.webhook_url, message);
     },
 
-    async test() {
-        const s = await settingsService.getWithSecrets();
-        if (!s.external_notification_webhook_url) {
-            await settingsService.recordExternalNotificationTest(false, null);
+    async test(c) {
+        if (!c.webhook_url) {
             return { ok: false, error: 'No webhook URL configured' };
         }
         try {
-            await postTeamsMessage(
-                s.external_notification_webhook_url,
-                'Atlas test notification — external channel is connected.',
-            );
-            await settingsService.recordExternalNotificationTest(true, TEAMS_ENDPOINT_LABEL);
+            await postTeamsMessage(c.webhook_url, 'Atlas test notification — external channel is connected.');
             return { ok: true, endpoint_label: TEAMS_ENDPOINT_LABEL };
         } catch (err) {
-            await settingsService.recordExternalNotificationTest(false, null);
             return { ok: false, error: err instanceof Error ? err.message : String(err) };
         }
     },

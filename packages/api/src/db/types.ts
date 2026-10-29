@@ -8,6 +8,10 @@ import type {
     WorkflowRunStatus,
     WorkflowTrigger,
     WorkflowParkKind,
+    IRunnerCapabilities,
+    RunnerJobStatus,
+    RunnerJobType,
+    RunnerStatus,
 } from '@atlas/shared';
 
 // Helper aliases
@@ -27,40 +31,86 @@ export type ItemRelation = 'relates_to' | 'depends_on' | 'tested_by';
  *  "captured, but there is no baseline to diff against" answer. */
 export type GateVerdict = 'pass' | 'fail' | 'skipped' | 'unavailable' | 'needs_review';
 
-export interface SettingsTable {
-    id: number;
-    owner_name: Str;
-    workspace_path: Str;
-    constitution_md: Str;
-    external_notification_provider: ColumnType<
-        'telegram' | 'teams',
-        'telegram' | 'teams' | undefined,
-        'telegram' | 'teams'
-    >;
-    external_notification_token: StrN;
-    onboarding_complete: Int;
-    external_notification_chat_id: StrN;
-    external_notification_webhook_url: StrN;
+export type OrgRoleColumn = 'admin' | 'member';
+export type UserStatusColumn = 'active' | 'deactivated';
+
+// Enterprise P0 (spec §6.1). Personal preferences live on the user row.
+export interface UsersTable {
+    id: string;
+    email: string;
+    display_name: string;
     accent_color: Str;
-    external_notification_event_toggles: Str;
+    oidc_subject: StrN;
+    password_hash: StrN;
+    org_role: OrgRoleColumn;
+    status: ColumnType<UserStatusColumn, UserStatusColumn | undefined, UserStatusColumn>;
+    last_login_at: TSn;
+    created_at: CreatedAt;
+    notify_provider: ColumnType<'telegram' | 'teams', 'telegram' | 'teams' | undefined, 'telegram' | 'teams'>;
+    notify_token_enc: StrN;
+    notify_chat_id: StrN;
+    notify_webhook_enc: StrN;
+    notify_event_toggles: ColumnType<Record<string, boolean>, string | undefined, string>;
+    notify_last_test_ok: IntN;
+    notify_endpoint_label: StrN;
     quiet_hours_from: StrN;
     quiet_hours_to: StrN;
-    quiet_hours_timezone: StrN;
     quiet_hours_enabled: Int;
-    external_notification_last_test_ok: IntN;
-    external_notification_endpoint_label: StrN;
+    timezone: StrN;
+    terminal_idle_notify_seconds: Int;
+}
+
+export interface SessionsTable {
+    id_hash: string;
+    user_id: string;
+    created_at: CreatedAt;
+    last_seen_at: TS;
+    expires_at: string;
+    ip: StrN;
+    user_agent: StrN;
+}
+
+export interface ProjectMembersTable {
+    project_id: string;
+    user_id: string;
+    role: 'admin' | 'member' | 'viewer';
+}
+
+export interface OrgSettingsTable {
+    id: number;
+    org_name: Str;
+    public_url: StrN;
+    scheduling_timezone: Str;
+    license: StrN;
+    license_status: StrN;
+    install_id: StrN;
+    oidc_issuer: StrN;
+    oidc_client_id: StrN;
+    oidc_client_secret_enc: StrN;
+    oidc_allowed_domains: ColumnType<string[], string[] | undefined, string[]>;
+    oidc_admin_group: StrN;
+    local_login_enabled: ColumnType<boolean, boolean | undefined, boolean>;
     vapid_public_key: StrN;
-    vapid_private_key: StrN;
+    vapid_private_key_enc: StrN;
     guardrails_published_at: TSn;
-    terminal_idle_notify_seconds: ColumnType<number, number | undefined, number>;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
 
+export interface AuditLogTable {
+    id: Generated<string>;
+    user_id: StrN;
+    runner_id: StrN;
+    action: string;
+    target_type: StrN;
+    target_id: StrN;
+    detail: ColumnType<Record<string, unknown>, string | undefined, never>;
+    ip: StrN;
+    created_at: CreatedAt;
+}
+
 export interface AgentsTable {
     id: string;
-    // Migration 004 — row belongs to the team config repo.
-    team_managed: ColumnType<boolean, boolean | undefined, boolean>;
     name: Str;
     category: 'software-dev' | 'marketing' | 'content' | 'design';
     cli: AgentCli;
@@ -211,7 +261,7 @@ export interface AgentPromptVersionsTable {
     agent_id: string;
     version: number;
     body_md: string;
-    edited_by: Str;
+    edited_by_user_id: StrN;
     reverted_from: IntN;
     created_at: CreatedAt;
 }
@@ -274,8 +324,6 @@ export interface ProjectReposTable {
 
 export interface ProjectsTable {
     id: string;
-    // Migration 004 — row belongs to the team config repo.
-    team_managed: ColumnType<boolean, boolean | undefined, boolean>;
     name: string;
     issue_key_prefix: string;
     description: Str;
@@ -294,27 +342,6 @@ export interface ProjectsTable {
 export interface ProjectIssueCountersTable {
     project_id: string;
     last_seq: Int;
-}
-
-export interface ProjectSchedulesTable {
-    // Migration 045 — the key: auto-fetch is per repo, not per project.
-    repo_id: string;
-    project_id: string;
-    enabled: Bool0or1;
-    preset: Str;
-    cron_expression: string;
-    time_of_day: Str;
-    weekday: IntN;
-    skip_if_dirty: Bool0or1;
-    pause_while_agents_active: Bool0or1;
-    conflict_policy: 'skip' | 'stash' | 'abort';
-    last_run_at: TSn;
-    last_run_status: 'success' | 'skipped' | 'failure' | 'conflict' | null;
-    last_run_detail: StrN;
-    next_run_at: TSn;
-    auth_failure_count: Int;
-    created_at: CreatedAt;
-    updated_at: UpdatedAt;
 }
 
 export interface ProjectGuardrailsTable {
@@ -466,6 +493,8 @@ export interface ItemsTable {
     created_at: CreatedAt;
     updated_at: UpdatedAt;
     search_tsv: ColumnType<string, never, never>;
+    owner_user_id: StrN;
+    reporter_user_id: StrN;
 }
 
 export interface ItemLinksTable {
@@ -489,6 +518,7 @@ export interface JiraSourcesTable {
     workflow_id: StrN;
     repo_ids: ColumnType<string[], string | undefined, string>;
     created_at: Generated<string>;
+    owner_user_id: StrN;
 }
 
 export interface JiraConfigTable {
@@ -502,20 +532,6 @@ export interface JiraConfigTable {
     last_sync_at: TSD;
     last_sync_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
     last_sync_message: StrN;
-    updated_at: UpdatedAt;
-}
-
-export interface TeamConfigTable {
-    id: Generated<number>;
-    role: ColumnType<'off' | 'publisher' | 'subscriber', 'off' | 'publisher' | 'subscriber' | undefined, 'off' | 'publisher' | 'subscriber'>;
-    repo_url: StrN;
-    credential_id: StrN;
-    branch: Str;
-    interval_minutes: Int;
-    last_sync_at: TSD;
-    last_sync_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
-    last_sync_message: StrN;
-    last_commit: StrN;
     updated_at: UpdatedAt;
 }
 
@@ -660,6 +676,9 @@ export interface AgentRunsTable {
     // that finished before this shipped, and on one whose transcript was
     // unreadable; consumers must render that as "—", never as zero.
     trace_summary: ColumnType<RunTraceSummaryJson | null, string | null | undefined, string | null | undefined>;
+    triggered_by_user_id: StrN;
+    /** Migration 003 (P3) — the runner that executed the step. */
+    runner_id: StrN;
 }
 
 export interface CommentsTable {
@@ -674,6 +693,7 @@ export interface CommentsTable {
     // audit.
     deleted_at: TSn;
     created_at: CreatedAt;
+    author_user_id: StrN;
 }
 
 export interface NotificationsTable {
@@ -705,6 +725,8 @@ export interface NotificationsTable {
     // Migration 015.
     push_deferred_at: TSn;
     created_at: CreatedAt;
+    // The recipient (migration 002): one row per person.
+    user_id: string;
 }
 
 export interface PushSubscriptionsTable {
@@ -714,6 +736,7 @@ export interface PushSubscriptionsTable {
     user_agent: StrN;
     created_at: CreatedAt;
     last_seen_at: ColumnType<string, string | undefined, string | undefined>;
+    user_id: string;
 }
 
 export interface IssueEventsTable {
@@ -738,6 +761,7 @@ export interface IssueEventsTable {
     to_value: StrN;
     detail: StrN;
     created_at: CreatedAt;
+    actor_user_id: StrN;
 }
 
 export interface RemindersTable {
@@ -765,6 +789,7 @@ export interface RemindersTable {
     >;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
+    user_id: string;
 }
 
 // P12 — Scratch Pad. Free-form markdown tiles for the Owner; no FK back to
@@ -776,6 +801,7 @@ export interface ScratchPadTable {
     body_md: Str;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
+    user_id: string;
 }
 
 // ADR 0014 — see migration 035_workflows.ts. JSONB columns select as parsed
@@ -783,8 +809,6 @@ export interface ScratchPadTable {
 // as agent_runs.outcome_checklist).
 export interface WorkflowsTable {
     id: string;
-    // Migration 004 — row belongs to the team config repo.
-    team_managed: ColumnType<boolean, boolean | undefined, boolean>;
     project_id: StrN;
     name: string;
     description: StrN;
@@ -810,6 +834,7 @@ export interface WorkflowsTable {
     marketplace_pulled_at: TSn;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
+    run_as_user_id: StrN;
 }
 
 export interface WorkflowRunsTable {
@@ -839,6 +864,9 @@ export interface WorkflowRunsTable {
     started_at: CreatedAt;
     updated_at: UpdatedAt;
     finished_at: TSn;
+    started_by_user_id: StrN;
+    /** Migration 003 (P3) — the runner the run is pinned to; null = executed in-process. */
+    runner_id: StrN;
 }
 
 // Migration 024 — every park and resume of a workflow run. `park_reason` holds
@@ -866,6 +894,7 @@ export interface PublishedWorkflowsTable {
     version: Int;
     published_at: CreatedAt;
     updated_at: UpdatedAt;
+    published_by_user_id: StrN;
 }
 
 // Migration 011 — one row per deterministic gate execution. ADR 0020 made
@@ -957,12 +986,18 @@ export interface AgentTestRunsTable {
     workflow_run_id: StrN;
     /** Migration 003 — the throwaway checkout while the run is live; null once collected. */
     worktree_path: ColumnType<string | null, string | null | undefined, string | null | undefined>;
+    /** Migration 004 (P4) — the runner `worktree_path` is on; null = this server. */
+    runner_id: ColumnType<string | null, string | null | undefined, string | null>;
     /** Migration 003 — what the run changed (`AgentTestEvidence`), collected when it finished. */
     evidence: ColumnType<unknown, string | null | undefined, string | null | undefined>;
 }
 
 export interface DB {
-    settings: SettingsTable;
+    users: UsersTable;
+    sessions: SessionsTable;
+    project_members: ProjectMembersTable;
+    org_settings: OrgSettingsTable;
+    audit_log: AuditLogTable;
     workflows: WorkflowsTable;
     workflow_runs: WorkflowRunsTable;
     workflow_run_events: WorkflowRunEventsTable;
@@ -981,7 +1016,6 @@ export interface DB {
     projects: ProjectsTable;
     project_repos: ProjectReposTable;
     project_issue_counters: ProjectIssueCountersTable;
-    project_schedules: ProjectSchedulesTable;
     project_guardrails: ProjectGuardrailsTable;
     project_env_vars: ProjectEnvVarsTable;
     environment_secrets: EnvironmentSecretsTable;
@@ -996,7 +1030,6 @@ export interface DB {
     item_links: ItemLinksTable;
     item_external_links: ItemExternalLinksTable;
     jira_config: JiraConfigTable;
-    team_config: TeamConfigTable;
     jira_sources: JiraSourcesTable;
     jira_issues: JiraIssuesTable;
     jira_attachments: JiraAttachmentsTable;
@@ -1014,6 +1047,50 @@ export interface DB {
     agent_templates: AgentTemplatesTable;
     cli_sessions: CliSessionsTable;
     cli_session_subagents: CliSessionSubagentsTable;
+    runners: RunnersTable;
+    runner_checkouts: RunnerCheckoutsTable;
+    runner_jobs: RunnerJobsTable;
+}
+
+// Migration 003 (Enterprise P3, spec §6.1) — runners and what they run.
+export interface RunnersTable {
+    id: string;
+    user_id: string;
+    name: string;
+    hostname: StrN;
+    os: StrN;
+    version: StrN;
+    capabilities: ColumnType<IRunnerCapabilities | null, string | null | undefined, string | null>;
+    workspace_path: StrN;
+    token_hash: string;
+    max_parallel_jobs: Int;
+    status: ColumnType<RunnerStatus, RunnerStatus | undefined, RunnerStatus>;
+    last_seen_at: TSn;
+    revoked_at: TSn;
+    created_at: CreatedAt;
+}
+
+export interface RunnerCheckoutsTable {
+    runner_id: string;
+    repo_id: string;
+    path: string;
+    clone_status: ColumnType<'cloning' | 'ready' | 'failed', 'cloning' | 'ready' | 'failed' | undefined, 'cloning' | 'ready' | 'failed'>;
+    last_fetch_at: TSn;
+}
+
+export interface RunnerJobsTable {
+    id: string;
+    runner_id: string;
+    type: RunnerJobType;
+    status: ColumnType<RunnerJobStatus, RunnerJobStatus | undefined, RunnerJobStatus>;
+    payload_redacted: ColumnType<Record<string, unknown>, string | undefined, string>;
+    result: ColumnType<unknown, string | null | undefined, string | null>;
+    workflow_run_id: StrN;
+    agent_run_id: StrN;
+    cli_session_id: StrN;
+    created_at: CreatedAt;
+    started_at: TSn;
+    finished_at: TSn;
 }
 
 // 2026-06-22 — Terminal v1. PTY-backed Claude Code sessions hosted in
@@ -1028,6 +1105,8 @@ export interface CliSessionsTable {
     project_id: StrN;
     // Migration 045 — the repo of that project the session is checked out on.
     repo_id: StrN;
+    // Migration 004 (P4) — the runner hosting the PTY; null = in-process (local mode).
+    runner_id: ColumnType<string | null, string | null | undefined, string | null>;
     title: Str;
     status: ColumnType<
         'active' | 'paused' | 'closed' | 'errored',
@@ -1063,6 +1142,7 @@ export interface CliSessionsTable {
     output_tokens: IntN;
     cache_creation_tokens: IntN;
     cache_read_tokens: IntN;
+    user_id: StrN;
 }
 
 // 2026-07-03 — Terminal v4. One row per subagent invocation that a

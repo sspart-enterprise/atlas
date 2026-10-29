@@ -208,8 +208,6 @@ export interface IAgent {
      * route boundary.
      */
     settings_json: Record<string, unknown>;
-    /** Pulled from the team config repo; the next sync overwrites local edits. */
-    team_managed: boolean;
     /**
      * Marketplace back-link. Set when the agent was forked from a catalog
      * entry (either by the first-run auto-install or an explicit Add).
@@ -314,11 +312,6 @@ export interface IProject {
     // Computed at read time in projectsService.list/get — never persisted.
     last_activity_at: string;
     /**
-     * On a publisher: this project is published to the team config repo. On a
-     * subscriber: it arrived from there, and the next sync overwrites local edits.
-     */
-    team_managed: boolean;
-    /**
      * Jira bridge: which Jira status names mean each Atlas status, e.g.
      * `ready: ['Selected for Development']`. Null = unmapped (Jira status ignored).
      */
@@ -398,6 +391,8 @@ export interface ITask {
     /** ADR 0014 — the workflow this Task is queued for; null = unassigned. */
     workflow_id: string | null;
     reporter_agent_id: string | null;
+    /** Spec §6.2 — the human who owns the Task (its runs, its notifications). */
+    owner_user_id?: string | null;
     priority: IssuePriority;
     acceptance_criteria: string;
     /** Architect's spec for the whole Task (ADR 0015). */
@@ -433,6 +428,8 @@ export interface ISubTask {
     status: IssueStatus;
     assignee_agent_id: string | null;
     reporter_agent_id: string | null;
+    /** Inherited from the Task. */
+    owner_user_id?: string | null;
     priority: IssuePriority;
     acceptance_criteria: string;
     started_at: string | null;
@@ -710,44 +707,186 @@ export interface ITerminalCostSummary {
     session_count: number;
 }
 
-export interface ISettings {
-    id: number;
-    owner_name: string;
-    workspace_path: string;
-    constitution_md: string;
-    external_notification_provider: ExternalNotificationProvider;
-    // Batch-9 audit: `external_notification_token` and
-    // `external_notification_webhook_url` are ALWAYS null on the GET
-    // /api/settings response. The `_set` booleans below tell the UI
-    // whether a value is configured; the plaintext is fetched
-    // on-demand via POST /api/settings/external-notification/reveal-*.
-    external_notification_token: string | null;
-    external_notification_chat_id: string | null;
-    external_notification_webhook_url: string | null;
-    /** true when a token is stored (encrypted) in the settings row. */
-    external_notification_token_set?: boolean;
-    /** true when a webhook URL is stored (encrypted) in the settings row. */
-    external_notification_webhook_url_set?: boolean;
-    onboarding_complete: number;
+// ── Identity (Atlas Enterprise, spec §3 / §6) ────────────────────────────────
+
+export type OrgRole = 'admin' | 'member';
+export type UserStatus = 'active' | 'deactivated';
+
+/** Spec §5.1 — org admins hold `admin` on every project implicitly. */
+export type ProjectRole = 'admin' | 'member' | 'viewer';
+export const PROJECT_ROLES: readonly ProjectRole[] = ['admin', 'member', 'viewer'];
+
+/** One row of a project's Members tab. */
+export interface IProjectMember {
+    project_id: string;
+    user_id: string;
+    role: ProjectRole;
+    display_name: string;
+    email: string;
     accent_color: string;
-    external_notification_event_toggles: string;
-    quiet_hours_from: string | null;
-    quiet_hours_to: string | null;
-    quiet_hours_timezone: string | null;
-    // 1 = quiet hours active, 0 = disabled. Distinct from from/to nullness
-    // so the UI can toggle without wiping the saved time window.
-    quiet_hours_enabled: number;
-    external_notification_last_test_ok: number | null; // 1 = ok, 0 = failed, null = untested
-    external_notification_endpoint_label: string | null; // e.g. "@bot_handle" — channel-agnostic label of the configured endpoint
-    guardrails_published_at: string | null; // updated by POST /api/guardrails/save
-    // Seconds of total silence (no PTY output, no user keystrokes) before
-    // a Terminal session fires a 'waiting for input' notification.
-    // Default 300 (5 min); editable in Settings → Notifications.
-    terminal_idle_notify_seconds: number;
+    status: UserStatus;
+}
+
+/** A page of `GET /api/admin/audit`, newest first. */
+export interface IAuditPage {
+    entries: IAuditEntry[];
+    /** Pass as `before` for the next page; null on the last one. */
+    next_before: string | null;
+}
+
+/** A person who signs in to this Atlas install. Never carries credentials. */
+export interface IUser {
+    id: string;
+    email: string;
+    display_name: string;
+    accent_color: string;
+    org_role: OrgRole;
+    status: UserStatus;
+    /** Break-glass local account (has a password). */
+    has_password: boolean;
+    /** Linked to an OIDC subject. */
+    has_sso: boolean;
+    last_login_at: string | null;
     created_at: string;
-    updated_at: string;
+}
+
+/** Org-wide settings singleton (`org_settings`). Secrets surface only as `_set` flags. */
+export interface IOrgSettings {
+    org_name: string;
+    public_url: string | null;
+    scheduling_timezone: string;
+    local_login_enabled: boolean;
+    oidc_issuer: string | null;
+    oidc_client_id: string | null;
+    oidc_client_secret_set: boolean;
+    oidc_allowed_domains: string[];
+    oidc_admin_group: string | null;
+    guardrails_published_at: string | null;
     // Reflects ATLAS_AI_ENABLED env var at read time; never persisted.
     ai_enabled: boolean;
+}
+
+/** One user's personal preferences. Tokens surface only as `_set` flags. */
+export interface IUserPreferences {
+    notify_provider: ExternalNotificationProvider;
+    notify_token_set: boolean;
+    notify_chat_id: string | null;
+    notify_webhook_set: boolean;
+    notify_event_toggles: Record<string, boolean>;
+    notify_last_test_ok: number | null; // 1 = ok, 0 = failed, null = untested
+    notify_endpoint_label: string | null;
+    quiet_hours_from: string | null;
+    quiet_hours_to: string | null;
+    quiet_hours_enabled: boolean;
+    /** IANA zone used for quiet hours; null = the server's zone. */
+    timezone: string | null;
+    // Seconds of total silence before a Terminal session fires a
+    // 'waiting for input' notification.
+    terminal_idle_notify_seconds: number;
+}
+
+export type AuditAction =
+    | 'auth.login'
+    | 'auth.login_failed'
+    | 'auth.logout'
+    | 'setup.complete'
+    | 'sso.update'
+    | 'org.update'
+    | 'secret.update'
+    | 'secret.reveal'
+    | 'credential.create'
+    | 'credential.update'
+    | 'credential.delete'
+    | 'credential.reveal'
+    | 'project.delete'
+    | 'workflow.start'
+    | 'workflow.stop'
+    | 'status.override'
+    | 'license.update'
+    | 'user.create'
+    | 'user.update'
+    | 'member.add'
+    | 'member.update'
+    | 'member.remove'
+    | 'runner.register'
+    | 'runner.revoke';
+
+/** Append-only audit record (`audit_log`). Never carries a secret value. */
+export interface IAuditEntry {
+    id: string;
+    user_id: string | null;
+    runner_id: string | null;
+    action: AuditAction;
+    target_type: string | null;
+    target_id: string | null;
+    detail: Record<string, unknown>;
+    ip: string | null;
+    created_at: string;
+}
+
+// ── Licensing (Atlas Enterprise, spec §4) ───────────────────────────────────
+
+export type LicenseMode = 'online' | 'offline';
+
+/**
+ * `unlicensed`: none installed; `invalid`: the stored token failed
+ * verification. Both allow only the existing users (one seat). `expiring`:
+ * within 30 days of `expires_at`; `grace`: up to 14 days past it;
+ * `read_only`: after grace.
+ */
+export type LicenseState = 'unlicensed' | 'invalid' | 'valid' | 'expiring' | 'grace' | 'read_only';
+
+/** The banner the signed-in user should see, already filtered by role. */
+export type LicenseBanner = 'expiring' | 'grace' | 'read_only';
+
+/** Admin → License detail. Never carries the token. */
+export interface ILicenseDetail {
+    state: LicenseState;
+    /** Why the stored token was rejected, when `state` is `invalid`. */
+    error: string | null;
+    license_id: string | null;
+    customer_name: string | null;
+    org_name: string | null;
+    tier: string | null;
+    seats: number;
+    seats_used: number;
+    features: string[];
+    issued_at: string | null;
+    mode: LicenseMode | null;
+    install_id: string | null;
+    last_check_in_at: string | null;
+    last_check_in_error: string | null;
+}
+
+/** GET /api/license — members get the banner fields only; admins also get `detail`. */
+export interface ILicenseStatus {
+    banner: LicenseBanner | null;
+    read_only: boolean;
+    expires_at: string | null;
+    grace_ends_at: string | null;
+    detail: ILicenseDetail | null;
+}
+
+/** Body of the daily check-in and of the offline usage-report export (spec §4.3). */
+export interface ILicenseUsageReport {
+    license_id: string | null;
+    install_id: string;
+    version: string;
+    active_users: number;
+    runners_online_peak: number;
+}
+
+export interface ISetupStatus {
+    needs_setup: boolean;
+}
+
+/** What the login page may offer, readable before sign-in. */
+export interface IAuthConfig {
+    org_name: string;
+    local_login_enabled: boolean;
+    oidc_enabled: boolean;
+    /** Spec §7.5 `ATLAS_EXECUTION`: `runner` = work runs on the user's runner (pickers list its folders); `local` = on the server. */
+    execution?: 'runner' | 'local';
 }
 
 export interface ICliModel {
@@ -764,14 +903,6 @@ export interface IToolCatalogEntry {
     group_name: string;
     description: string;
     sort_order: number;
-}
-
-export interface IEnvVar {
-    key: string;
-    value: string;
-    secret: boolean;
-    restart_required: boolean;
-    description: string;
 }
 
 export interface IToolCatalogGroup {
@@ -792,7 +923,6 @@ export type ExternalNotificationEventKey =
     | 'workflow.finished'
     | 'agent.failed_no_item'
     | 'ci.failed'
-    | 'autofetch.failed'
     | 'reminder.fired';
 
 export const EXTERNAL_NOTIFICATION_EVENT_KEYS: ExternalNotificationEventKey[] = [
@@ -806,7 +936,6 @@ export const EXTERNAL_NOTIFICATION_EVENT_KEYS: ExternalNotificationEventKey[] = 
     'workflow.finished',
     'agent.failed_no_item',
     'ci.failed',
-    'autofetch.failed',
     'reminder.fired',
 ];
 
@@ -851,10 +980,6 @@ export const EXTERNAL_NOTIFICATION_EVENT_LABELS: Record<ExternalNotificationEven
         title: 'CI Failed',
         sub: "ci.failed · CI failed on a Task's pull request",
     },
-    'autofetch.failed': {
-        title: 'Auto-fetch Failed',
-        sub: 'autofetch.failed · a project auto-fetch failed, conflicted or was turned off after repeated failures',
-    },
     'reminder.fired': {
         title: 'Reminders',
         sub: 'reminder.fired · a reminder set to External or Both fired',
@@ -863,8 +988,10 @@ export const EXTERNAL_NOTIFICATION_EVENT_LABELS: Record<ExternalNotificationEven
 
 export interface IComment {
     id: number;
+    /** `owner` = a person (see `author_user_id`), kept from the single-user schema. */
     author: 'owner' | 'agent';
     agent_id: string | null;
+    author_user_id?: string | null;
     issue_type: IssueType;
     issue_id: string;
     body: string;
@@ -973,26 +1100,6 @@ export interface IJiraConfig {
     last_sync_message: string | null;
 }
 
-export type TeamConfigRole = 'off' | 'publisher' | 'subscriber';
-
-/**
- * Team config sync (singleton). A publisher pushes its team-managed projects —
- * with their repos, guardrails, scripts, Jira queries, workflows and the agents
- * those use — to one git repo; a subscriber pulls them in. Secrets never go
- * into the repo.
- */
-export interface ITeamConfig {
-    role: TeamConfigRole;
-    repo_url: string | null;
-    credential_id: string | null;
-    branch: string;
-    interval_minutes: number;
-    last_sync_at: string | null;
-    last_sync_ok: boolean | null;
-    last_sync_message: string | null;
-    last_commit: string | null;
-}
-
 export interface IJiraTestResult {
     ok: boolean;
     /** The Jira account the token belongs to. */
@@ -1078,6 +1185,8 @@ export interface IIssueEvent {
     issue_id: string;
     event_type: IssueEventType;
     actor_agent_id: string | null;
+    /** The person who did it; null with a null agent = the system. */
+    actor_user_id?: string | null;
     field: IssueEventField;
     from_value: string | null;
     to_value: string | null;
@@ -1313,10 +1422,6 @@ export interface SSEEvent {
         | 'reclone_output'
         | 'reclone_completed'
         | 'reclone_error'
-        | 'autofetch_status'
-        | 'autofetch_output'
-        | 'autofetch_completed'
-        | 'autofetch_error'
         | 'counts_changed'
         | 'notification_created'
         | 'notification_updated'
@@ -1352,24 +1457,21 @@ export interface SSEEvent {
     commitVerificationResult?: CommitVerificationResult;
     issueType?: IssueType;
     issueId?: string;
-    status?: RunStatus | CloneStatus | 'starting' | 'fetching' | 'merging' | 'skipped';
+    status?: RunStatus | CloneStatus | 'starting';
     output?: string;
     cloneId?: string;
     deleteId?: string;
     recloneId?: string;
-    autofetchId?: string;
     dryRunId?: string;
     stream?: 'stdout' | 'stderr';
     exitCode?: number;
     projectId?: string;
-    /** ADR 0018 — which repo of the project an auto-fetch / reclone event is about. */
+    /** ADR 0018 — which repo of the project a clone / reclone event is about. */
     repoId?: string;
     mode?: 'unregister' | 'purge';
     stashPath?: string | null;
     /** Set on `reclone_completed`: commits the fast-forward brought in (null when HEAD was unreadable). */
     commitsPulled?: number | null;
-    result?: ScheduleRunStatus;
-    detail?: string | null;
     project?: IProject;
     /** Set on `clone_completed`: the repo the clone registered. */
     repo?: IProjectRepo;
@@ -1398,30 +1500,6 @@ export interface SSEEvent {
 }
 
 export type SchedulePreset = 'hourly' | 'every_4h' | 'daily' | 'weekly' | 'custom';
-export type ScheduleConflictPolicy = 'skip' | 'stash' | 'abort';
-export type ScheduleRunStatus = 'success' | 'skipped' | 'failure' | 'conflict';
-
-export interface IProjectSchedule {
-    // ADR 0018 — auto-fetch is per repo; project_id rides along so the
-    // "pause while agents are active" guard resolves without a join.
-    repo_id: string;
-    project_id: string;
-    enabled: boolean;
-    preset: SchedulePreset;
-    cron_expression: string;
-    time_of_day: string;
-    weekday: number | null;
-    skip_if_dirty: boolean;
-    pause_while_agents_active: boolean;
-    conflict_policy: ScheduleConflictPolicy;
-    last_run_at: string | null;
-    last_run_status: ScheduleRunStatus | null;
-    last_run_detail: string | null;
-    next_run_at: string | null;
-    auth_failure_count: number;
-    created_at: string;
-    updated_at: string;
-}
 
 // Theme 07 — reminder runtime. The MCP `setReminder` tool inserts a row;
 // `agent-schedule-registry.tick()` fires due rows as external notifications
@@ -1498,6 +1576,8 @@ export interface ICliSession {
     project_id: string | null;
     /** ADR 0018 — the repo of that project the session is checked out on. Null on a standalone session. */
     repo_id: string | null;
+    /** Spec §7.4 — the runner whose machine hosts the PTY; null for an in-process (local mode) session. */
+    runner_id?: string | null;
     title: string;
     status: CliSessionStatus;
     /** Which CLI this session is running. The claude dialect (`claude`, `ollama`) supports `--resume`; `copilot` does not. */
@@ -1562,6 +1642,8 @@ export interface CliSessionCreateInput {
     item_id?: string;
     /** Which CLI to spawn. Defaults to `claude` server-side. */
     cli?: AgentCli;
+    /** Runner mode: which of my runners hosts the PTY (default: the least busy online one). */
+    runner_id?: string;
 }
 
 /**
@@ -1585,6 +1667,8 @@ export interface CliSessionStandaloneCreateInput {
     model?: string;
     /** Which CLI to spawn. Defaults to `claude` server-side. */
     cli?: AgentCli;
+    /** Runner mode: the runner whose machine `folder_path` is on. */
+    runner_id?: string;
 }
 
 /** One entry from `git status --porcelain -z` in the session worktree. */
@@ -1742,7 +1826,8 @@ export interface WorkflowRunDiffResponse {
 // alone are still tolerated; the web client defaults `kind` to
 // 'internal_error' when missing so round-trip back-compat holds.
 export type ApiErrorKind =
-    | 'unauthorized'           // missing/bad MCP token
+    | 'unauthorized'           // no session / invalid credentials
+    | 'forbidden'              // signed in, but not allowed (role, cross-origin write)
     | 'credentials_missing'    // user hasn't configured this integration yet
     | 'credentials_invalid'    // creds present but rejected by upstream (Jira/OpenAI/etc.)
     | 'rate_limited'           // upstream returned 429
@@ -1931,6 +2016,7 @@ export const WORKFLOW_PARK_KINDS = [
     'dispatch_failed',
     'wiring_gap',
     'subtask_waiting',
+    'runner_offline',
     'other',
 ] as const;
 export type WorkflowParkKind = (typeof WORKFLOW_PARK_KINDS)[number];

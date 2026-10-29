@@ -160,10 +160,8 @@ const PAGE_INDEXES = [
     'idx_cli_sessions_credential_id',
     'idx_cli_sessions_repo_id',
     'idx_project_repos_credential_id',
-    'idx_team_config_credential_id',
     'idx_agent_tests_project_id',
     'idx_agent_tests_repo_id',
-    'idx_project_schedules_project_id',
     'idx_agents_cli_model',
     'idx_projects_default_workflow_id',
     'idx_jira_sources_workflow_id',
@@ -213,9 +211,10 @@ const PLAN_SEED = `
         SELECT 'pls-' || g, 'plan-p', 'S' || g, CASE WHEN g % 5 = 0 THEN 'active' ELSE 'closed' END, 'm', 'claude',
                CASE WHEN g % 5 <> 0 THEN now() - g * interval '3 hours' END, 0.1
           FROM generate_series(1, 4000) g;
-    INSERT INTO notifications (event_type, message, item_id, kind, created_at)
+    INSERT INTO users (id, email, display_name, org_role) VALUES ('plan-n', 'plan-n@example.com', 'Reader', 'member');
+    INSERT INTO notifications (event_type, message, item_id, kind, created_at, user_id)
         SELECT (ARRAY['agent_completed','workflow_run','agent_error','reminder'])[1 + g % 4], 'n',
-               'pln-' || (1 + g % 4000), (ARRAY['needs_you','update','system'])[1 + g % 3], now() - g * interval '1 minute'
+               'pln-' || (1 + g % 4000), (ARRAY['needs_you','update','system'])[1 + g % 3], now() - g * interval '1 minute', 'plan-n'
           FROM generate_series(1, 6000) g;
     INSERT INTO issue_events (item_id, event_type, field, from_value, to_value, created_at)
         SELECT 'pln-' || (1 + g % 4000), CASE WHEN g % 3 = 0 THEN 'comment_added' ELSE 'status_changed' END,
@@ -407,8 +406,9 @@ const ANALYTICS_SEED = `
     INSERT INTO item_external_links (item_id, link_kind, url)
         SELECT 'pln-' || g, CASE WHEN g % 2 = 0 THEN 'pull_request' ELSE 'jira_issue' END, 'https://git.example/pr/' || g
           FROM generate_series(1, 4000) g;
-    INSERT INTO reminders (label, schedule_kind, schedule_value, next_fire_at, status, updated_at)
-        SELECT 'r' || g, 'once', 'x', now() + g * interval '1 hour',
+    INSERT INTO users (id, email, display_name, org_role) VALUES ('plan-u', 'plan@example.com', 'Plan', 'admin');
+    INSERT INTO reminders (user_id, label, schedule_kind, schedule_value, next_fire_at, status, updated_at)
+        SELECT 'plan-u', 'r' || g, 'once', 'x', now() + g * interval '1 hour',
                (ARRAY['active', 'paused', 'cancelled', 'completed'])[1 + g % 4], now() - g * interval '1 minute'
           FROM generate_series(1, 4000) g;
     ANALYZE items, agent_runs, item_external_links, reminders;

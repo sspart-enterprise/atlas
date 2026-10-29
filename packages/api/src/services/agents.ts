@@ -1,3 +1,4 @@
+import { visibleWhere } from './authz.js';
 import { db } from '../db/kysely-client.js';
 import { sql, type Transaction } from 'kysely';
 import type { DB } from '../db/types.js';
@@ -236,7 +237,7 @@ async function replaceChecklists(
 }
 
 const AGENT_SUMMARY_COLUMNS = [
-    'id', 'team_managed', 'name', 'category', 'cli', 'model', 'effort', 'framework', 'prompt_version', 'status',
+    'id', 'name', 'category', 'cli', 'model', 'effort', 'framework', 'prompt_version', 'status',
     'accent_color', 'sort_order', 'description', 'designation', 'role_id', 'glyph', 'memory_cadence', 'kind_slug',
     'settings_json', 'marketplace_source_id', 'marketplace_pulled_version', 'marketplace_upgradable_hash',
     'created_at', 'updated_at',
@@ -259,7 +260,7 @@ export const agentsService = {
         return row as unknown as IAgent | undefined;
     },
 
-    async create(data: IAgentCreateInput): Promise<IAgent> {
+    async create(data: IAgentCreateInput, editedByUserId: string | null = null): Promise<IAgent> {
         // Workstream #4 — block create when (cli, model) isn't in the
         // registry. Belt-and-suspenders alongside the composite FK
         // (migration 061): the FK gives correctness, this gives a clean
@@ -304,7 +305,7 @@ export const agentsService = {
                     agent_id: id,
                     version: (inserted as unknown as IAgent).prompt_version,
                     body_md: (inserted as unknown as IAgent).prompt_md,
-                    edited_by: 'Owner',
+                    edited_by_user_id: editedByUserId,
                 })
                 .execute();
 
@@ -322,11 +323,11 @@ export const agentsService = {
         // sidenav badge, the dashboard `activeAgents` KPI and any open
         // /agents list. Broadcast after the transaction commits, never inside
         // it — a rolled-back insert must not tell clients to refetch.
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, 'org');
         return created;
     },
 
-    async update(id: string, data: IAgentUpdateInput): Promise<IAgent> {
+    async update(id: string, data: IAgentUpdateInput, editedByUserId: string | null = null): Promise<IAgent> {
         // Workstream #4 — re-check the (cli, model) pair when either
         // changes. We need both sides to validate; if only one is in the
         // patch body, fetch the other from the existing row.
@@ -367,7 +368,7 @@ export const agentsService = {
                         agent_id: id,
                         version: row.prompt_version,
                         body_md: row.prompt_md,
-                        edited_by: 'Owner',
+                        edited_by_user_id: editedByUserId,
                     })
                     .execute();
             } else if (Object.keys(scalars).length > 0) {
@@ -394,21 +395,25 @@ export const agentsService = {
         // Same staleness as create: `status` flips active/inactive, which moves
         // the dashboard `activeAgents` KPI, and a rename changes every list
         // that shows the name.
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, 'org');
         return updated;
     },
 
     async listPromptVersions(agentId: string): Promise<IAgentPromptVersion[]> {
+        // `edited_by` is the editor's display name; system writes (install,
+        // upgrade, import, catalog sync) have no user and read as Atlas.
         const rows = await db
-            .selectFrom('agent_prompt_versions')
-            .selectAll()
-            .where('agent_id', '=', agentId)
-            .orderBy('version', 'desc')
+            .selectFrom('agent_prompt_versions as v')
+            .leftJoin('users as u', 'u.id', 'v.edited_by_user_id')
+            .select(['v.id', 'v.agent_id', 'v.version', 'v.body_md', 'v.reverted_from', 'v.created_at'])
+            .select(sql<string>`coalesce(u.display_name, 'Atlas')`.as('edited_by'))
+            .where('v.agent_id', '=', agentId)
+            .orderBy('v.version', 'desc')
             .execute();
         return rows as unknown as IAgentPromptVersion[];
     },
 
-    async revertPrompt(agentId: string, sourceVersion: number): Promise<IAgent> {
+    async revertPrompt(agentId: string, sourceVersion: number, editedByUserId: string | null = null): Promise<IAgent> {
         const agent = await this.get(agentId);
         if (!agent) throw new Error('Agent not found');
         const source = await db
@@ -432,7 +437,7 @@ export const agentsService = {
                     agent_id: agentId,
                     version: nextVersion,
                     body_md: source.body_md,
-                    edited_by: 'Owner',
+                    edited_by_user_id: editedByUserId,
                     reverted_from: sourceVersion,
                 })
                 .execute();
@@ -450,10 +455,11 @@ export const agentsService = {
             throw new ApiError('conflict', `Agent is used by workflow(s): ${names}`, 409);
         }
         await db.deleteFrom('agents').where('id', '=', id).execute();
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, 'org');
     },
 
-    async getRuns(agentId: string): Promise<IAgentRun[]> {
+    /** `visible` from `visibleProjectIds`; a project-less run is org-level and always listed. */
+    async getRuns(agentId: string, visible: readonly string[] | null = null): Promise<IAgentRun[]> {
         // List projection: drop prompt_snapshot entirely and truncate
         // output_text to head + tail. See `routes/run.ts` for full
         // rationale — same pattern, same trade-off. The Agent / Overview
@@ -482,6 +488,7 @@ export const agentsService = {
                 'r.total_cost_usd as total_cost_usd',
             ])
             .where('r.agent_id', '=', agentId)
+            .where(visibleWhere('coalesce((select it.project_id from items it where it.id = r.item_id), r.project_id)', visible, true))
             .orderBy('r.created_at', 'desc')
             .execute();
         return rows.map((r) => asAgentRun(r as never, (r.item_type as IssueType) ?? 'task'));

@@ -1,17 +1,17 @@
 import { test, expect } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
 
-test.describe('/settings/credentials', () => {
+test.describe('/admin/credentials', () => {
     test('renders without console errors — heading and Add credential CTA visible', async ({ page }) => {
-        await goto(page, '/settings/credentials');
+        await goto(page, '/admin/credentials');
         await expect(
-            page.getByRole('heading', { name: 'Git credentials', exact: true }),
+            page.getByRole('heading', { name: 'Service credentials', exact: true }),
         ).toBeVisible();
         await expect(page.getByRole('button', { name: /add credential/i }).first()).toBeVisible();
     });
 
     test('Add credential button opens CredentialModal with kind options, close with Esc', async ({ page }) => {
-        await goto(page, '/settings/credentials');
+        await goto(page, '/admin/credentials');
         await page.getByRole('button', { name: /add credential/i }).first().click();
         // Modal is lazy-loaded — wait for dialog to appear
         const dialog = page.getByRole('dialog');
@@ -29,7 +29,7 @@ test.describe('/settings/credentials', () => {
     });
 
     test('shows empty-state copy when no credentials exist', async ({ page }) => {
-        await goto(page, '/settings/credentials');
+        await goto(page, '/admin/credentials');
         // Seed has no credentials — empty state renders
         await expect(page.getByText('No credentials yet.')).toBeVisible();
         await expect(page.getByText('Add your first credential')).toBeVisible();

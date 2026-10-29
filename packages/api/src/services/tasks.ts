@@ -1,6 +1,8 @@
+import { scopeProjects } from './authz.js';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
+import { itemScope } from './sse-streams.js';
 import type { ITask, ITaskListItem, IssuePriority, IssueStatus } from '@atlas/shared';
 import { isValidTransition } from '@atlas/shared';
 import {
@@ -32,6 +34,8 @@ interface CreateInput {
     is_test?: boolean;
     /** Queue the new Task on this workflow, as the detail rail would. */
     workflow_id?: string | undefined;
+    /** Who owns it; unset = the person creating it (a Jira import passes its source's owner). */
+    owner_user_id?: string | null | undefined;
 }
 
 interface UpdateInput {
@@ -45,6 +49,23 @@ interface UpdateInput {
     worktree_branch?: string | null | undefined;
     labels?: string[] | undefined;
     repo_ids?: string[] | undefined;
+    owner_user_id?: string | undefined;
+}
+
+/** A Task owner must be an active person who can work on the project (spec §5.1). */
+async function assertOwnerEligible(projectId: string, userId: string): Promise<void> {
+    const user = await db.selectFrom('users').select(['status', 'org_role']).where('id', '=', userId).executeTakeFirst();
+    if (!user || user.status !== 'active') throw new ApiError('validation_error', 'The owner must be an active user', 400);
+    if (user.org_role === 'admin') return;
+    const m = await db
+        .selectFrom('project_members')
+        .select('role')
+        .where('project_id', '=', projectId)
+        .where('user_id', '=', userId)
+        .executeTakeFirst();
+    if (!m || m.role === 'viewer') {
+        throw new ApiError('validation_error', 'The owner must be a member or admin of this project', 400);
+    }
 }
 
 async function subTaskCounts(taskIds: string[]): Promise<Map<string, number>> {
@@ -84,13 +105,14 @@ async function resolveRepoIds(projectId: string, repoIds: string[] | undefined):
 export const tasksService = {
     // Open Tasks plus those done in the last 7 days. The archive is never
     // listed; older done Tasks are reachable only through `/api/search`.
-    async list(projectId?: string): Promise<ITaskListItem[]> {
+    async list(projectId?: string, visible: readonly string[] | null = null): Promise<ITaskListItem[]> {
         let q = db
             .selectFrom('items_live')
             .selectAll()
             .where('type', '=', 'task')
             .where(sql<boolean>`(status <> 'done' OR updated_at >= NOW() - INTERVAL '7 days')`);
         if (projectId) q = q.where('project_id', '=', projectId);
+        q = scopeProjects(q, 'project_id', visible);
         const rows = await q.orderBy('created_at', 'desc').execute();
         const tasks = rows.map((r) => rowToTask(r as never));
         const counts = await subTaskCounts(tasks.map((t) => t.id));
@@ -120,6 +142,7 @@ export const tasksService = {
             labels: data.labels ?? [],
             repo_ids: repoIds,
             ...(data.is_test ? { is_test: true } : {}),
+            ...(data.owner_user_id !== undefined ? { owner_user_id: data.owner_user_id } : {}),
         });
         const task = rowToTask(row);
         await eventsLog.record({
@@ -129,7 +152,7 @@ export const tasksService = {
             actor_agent_id: actorAgentId ?? data.reporter_agent_id ?? null,
             to_value: data.title,
         });
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, { projectId: data.project_id });
         if (!data.workflow_id) return task;
         await workflowsService.setItemWorkflow(task.id, data.workflow_id);
         return (await this.get(task.id))!;
@@ -153,7 +176,18 @@ export const tasksService = {
             }
             data = { ...data, repo_ids: await resolveRepoIds(before.project_id, data.repo_ids) };
         }
-        await patchItem(id, data);
+        const { owner_user_id: ownerUserId, ...rest } = data;
+        if (ownerUserId !== undefined && ownerUserId !== before.owner_user_id) {
+            await assertOwnerEligible(before.project_id, ownerUserId);
+            // Sub-tasks carry their Task's owner.
+            await db
+                .updateTable('items')
+                .set({ owner_user_id: ownerUserId })
+                .where((eb) => eb.or([eb('id', '=', id), eb('parent_id', '=', id)]))
+                .execute();
+        }
+        data = rest;
+        if (Object.keys(rest).some((k) => rest[k as keyof typeof rest] !== undefined)) await patchItem(id, rest);
         // `worktree_branch` isn't logged: it's operational metadata, not
         // user-visible content, and IssueEventField doesn't carry it.
         await eventsLog.logFieldUpdates(
@@ -190,7 +224,7 @@ export const tasksService = {
             to_value: newStatus,
             detail: detail ?? (override ? 'override' : null),
         });
-        broadcastSSE({ type: 'counts_changed', issueType: 'task', issueId: id });
+        broadcastSSE({ type: 'counts_changed', issueType: 'task', issueId: id }, itemScope(id));
         // A queued Task that turns Ready can start now; a Task reaching Done
         // may be the last blocker a Ready Task was waiting on.
         if ((newStatus === 'ready' && task.workflow_id) || newStatus === 'done') {
@@ -216,7 +250,7 @@ export const tasksService = {
             from_value: before.assignee_agent_id,
             to_value: agentId,
         });
-        broadcastSSE({ type: 'counts_changed', issueType: 'task', issueId: id });
+        broadcastSSE({ type: 'counts_changed', issueType: 'task', issueId: id }, itemScope(id));
         return (await this.get(id))!;
     },
 
@@ -244,7 +278,7 @@ export const tasksService = {
                 to_value: 'done',
                 detail,
             });
-            broadcastSSE({ type: 'counts_changed', issueType: 'sub_task', issueId: subId });
+            broadcastSSE({ type: 'counts_changed', issueType: 'sub_task', issueId: subId }, itemScope(subId));
         }
         return reviewed.length;
     },
@@ -264,7 +298,7 @@ export const tasksService = {
                 await trx.updateTable('items').set({ sort_order: i }).where('id', '=', subId).execute();
             }
         });
-        broadcastSSE({ type: 'counts_changed', issueType: 'task', issueId: id });
+        broadcastSSE({ type: 'counts_changed', issueType: 'task', issueId: id }, itemScope(id));
     },
 
     async delete(id: string): Promise<void> {
@@ -276,28 +310,31 @@ export const tasksService = {
             item_type: 'task',
             event_type: 'deleted',
         });
+        const scope = await itemScope(id);
         await deleteItem(id);
-        broadcastSSE({ type: 'counts_changed' });
+        broadcastSSE({ type: 'counts_changed' }, scope);
         void removeTaskCheckouts(checkouts).catch((err: unknown) => {
             appLog().warn({ err, taskId: id }, '[task-delete] worktree cleanup failed');
         });
     },
 
-    async count(): Promise<number> {
+    async count(visible: readonly string[] | null = null): Promise<number> {
         const r = await db
             .selectFrom('items_live')
             .select(({ fn }) => fn.countAll<string>().as('n'))
             .where('type', '=', 'task')
+            .$call((q) => scopeProjects(q, 'project_id', visible))
             .executeTakeFirst();
         return Number(r?.n ?? 0);
     },
 
-    async awaitingPickupCount(): Promise<number> {
+    async awaitingPickupCount(visible: readonly string[] | null = null): Promise<number> {
         const r = await db
             .selectFrom('items_live')
             .select(({ fn }) => fn.countAll<string>().as('n'))
             .where('type', '=', 'task')
             .where('status', '=', 'ready')
+            .$call((q) => scopeProjects(q, 'project_id', visible))
             .executeTakeFirst();
         return Number(r?.n ?? 0);
     },

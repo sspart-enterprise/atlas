@@ -75,7 +75,7 @@ export async function syncAgentDefaults(): Promise<void> {
                         agent_id: cat.id,
                         version: 1,
                         body_md: cat.prompt_md,
-                        edited_by: 'Owner (catalog sync)',
+                        edited_by_user_id: null,
                     })
                     .onConflict((oc) =>
                         oc.columns(['agent_id', 'version']).doUpdateSet({

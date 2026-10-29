@@ -229,8 +229,6 @@ export const UpdateProjectSchema = z
         guardrails_md: z.string().optional(),
         // null clears it. Must name an item-workflow of this project or a global one.
         default_workflow_id: z.string().min(1).nullable().optional(),
-        // Publisher only: include this project in the team config repo.
-        team_managed: z.boolean().optional(),
         // null clears it (back to "Jira status ignored").
         jira_status_map: JiraStatusMapSchema.nullable().optional(),
     })
@@ -288,6 +286,8 @@ export const UpdateTaskSchema = z
         worktree_branch: WORKTREE_BRANCH_SCHEMA.nullable().optional(),
         labels: ItemLabelsOptionalSchema,
         repo_ids: TaskRepoIdsSchema.optional(),
+        /** Spec §5.1: project admins reassign the Task owner (a person on the project). */
+        owner_user_id: z.string().min(1).optional(),
     })
     .strict();
 
@@ -374,10 +374,114 @@ export const PruneItemHistorySchema = z.object({
     before_time: z.string().datetime({ offset: true }),
 });
 
-export const OnboardingSchema = z.object({
-    owner_name: z.string().min(1).max(100),
-    workspace_path: z.string().min(1),
+// ── Identity (Atlas Enterprise, spec §3) ─────────────────────────────────────
+
+export const SsoConfigSchema = z.object({
+    issuer: z.url(),
+    client_id: z.string().min(1),
+    client_secret: z.string().min(1),
+    allowed_domains: z.array(z.string().trim().min(1)).min(1),
+    admin_group: z.string().min(1),
 });
+
+// Not `Intl.supportedValuesOf('timeZone')`: that list is canonical names only
+// and (Node 24 / V8) omits `UTC` and `Asia/Kolkata`, which browsers report.
+// The formatter accepts exactly the zones the quiet-hours math can use.
+function isValidTimeZone(tz: string): boolean {
+    try {
+        new Intl.DateTimeFormat('en-GB', { timeZone: tz });
+        return true;
+    } catch {
+        return false;
+    }
+}
+const TimeZoneSchema = z.string().refine(isValidTimeZone, 'Unknown IANA time zone');
+
+export const SetupSchema = z.object({
+    setup_token: z.string().min(1),
+    admin: z.object({
+        email: z.email(),
+        display_name: z.string().trim().min(1).max(100),
+        password: z.string().min(12).max(256),
+    }),
+    org_name: z.string().trim().min(1).max(200),
+    scheduling_timezone: TimeZoneSchema,
+    oidc: SsoConfigSchema.optional(),
+    license: z.string().trim().min(1).max(20_000).optional(),
+});
+
+/** PUT /api/admin/license — the signed licence token (file contents or pasted key). */
+export const LicenseUploadSchema = z.object({
+    license: z.string().trim().min(1).max(20_000),
+});
+
+/** POST /api/admin/users — no password = an SSO account, linked on its first verified login. */
+export const AdminCreateUserSchema = z.object({
+    email: z.email(),
+    display_name: z.string().trim().min(1).max(100),
+    org_role: z.enum(['admin', 'member']).default('member'),
+    password: z.string().min(12).max(256).optional(),
+});
+
+/** PATCH /api/admin/users/:id. */
+export const AdminUpdateUserSchema = z
+    .object({
+        org_role: z.enum(['admin', 'member']),
+        status: z.enum(['active', 'deactivated']),
+    })
+    .partial()
+    .strict();
+
+/** POST /api/projects/:id/members. */
+export const AddProjectMemberSchema = z.object({
+    user_id: z.string().min(1),
+    role: z.enum(['admin', 'member', 'viewer']),
+});
+
+/** PATCH /api/projects/:id/members/:userId. */
+export const UpdateProjectMemberSchema = z.object({
+    role: z.enum(['admin', 'member', 'viewer']),
+});
+
+export const LoginSchema = z.object({
+    email: z.email(),
+    password: z.string().min(1).max(256),
+});
+
+/** PUT /api/admin/sso — omit `client_secret` to keep the stored one. */
+export const UpdateSsoSchema = SsoConfigSchema.extend({
+    client_secret: z.string().min(1).optional(),
+    local_login_enabled: z.boolean().optional(),
+});
+
+export const UpdateOrgSettingsSchema = z
+    .object({
+        org_name: z.string().trim().min(1).max(200),
+        scheduling_timezone: TimeZoneSchema,
+    })
+    .partial()
+    .strict();
+
+const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Personal preferences. Token/webhook are plaintext in, encrypted at rest; null clears. */
+export const UpdatePreferencesSchema = z
+    .object({
+        display_name: z.string().trim().min(1).max(100),
+        accent_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+        notify_provider: z.enum(['telegram', 'teams']),
+        notify_token: z.string().min(1).nullable(),
+        notify_chat_id: z.string().min(1).nullable(),
+        notify_webhook: z.string().min(1).nullable(),
+        notify_event_toggles: z.record(z.string(), z.boolean()),
+        quiet_hours_from: z.string().regex(HH_MM).nullable(),
+        quiet_hours_to: z.string().regex(HH_MM).nullable(),
+        quiet_hours_enabled: z.boolean(),
+        timezone: z.string().min(1).nullable(),
+        terminal_idle_notify_seconds: z.number().int().min(60).max(3600),
+    })
+    .partial()
+    .strict();
 
 // `requested_by_agent_id` lets agent-driven assignments stamp the
 // activity-log row with the calling agent's id instead of leaving it
@@ -639,37 +743,10 @@ export const UpdateProjectRepoSchema = z
 const HexColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Expected hex color like #2E2E2E');
 const HHMMSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM 24-hour required');
 
-// Not `Intl.supportedValuesOf('timeZone')`: that list is canonical names only
-// and (Node 24 / V8) omits `UTC` and `Asia/Kolkata`, which browsers report.
-// The formatter accepts exactly the zones the quiet-hours math can use.
-function isValidTimeZone(tz: string): boolean {
-    try {
-        new Intl.DateTimeFormat('en-GB', { timeZone: tz });
-        return true;
-    } catch {
-        return false;
-    }
-}
-const TimeZoneSchema = z.string().refine(isValidTimeZone, 'Unknown IANA time zone');
-
 export const UpdateProfileSchema = z.object({
     owner_name: z.string().min(1).max(100).optional(),
     accent_color: HexColorSchema.optional(),
     workspace_path: z.string().min(1).optional(),
-});
-
-export const UpdateEnvSchema = z.object({
-    updates: z
-        .array(
-            z.object({
-                key: z
-                    .string()
-                    .min(1)
-                    .regex(/^[A-Z][A-Z0-9_]*$/, 'Env var keys must be UPPER_SNAKE_CASE'),
-                value: z.string(),
-            })
-        )
-        .min(1),
 });
 
 export const CreateCliModelSchema = z.object({
@@ -739,18 +816,6 @@ export const UpdateJiraConfigSchema = z
         api_token: z.string().max(2_000),
         poll_interval_minutes: z.number().int().min(5).max(10_080),
         extra_fields: z.array(z.string().trim().min(1).max(200)).max(50),
-    })
-    .partial()
-    .strict();
-
-/** PUT /api/team-config — partial. */
-export const UpdateTeamConfigSchema = z
-    .object({
-        role: z.enum(['off', 'publisher', 'subscriber']),
-        repo_url: z.string().trim().url().startsWith('https://', 'Use an https:// git URL').nullable(),
-        credential_id: z.string().min(1).nullable(),
-        branch: z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9._/-]+$/, 'Not a valid branch name'),
-        interval_minutes: z.number().int().min(5).max(10_080),
     })
     .partial()
     .strict();
@@ -888,19 +953,6 @@ export const NotificationFilterSchema = z.object({
 });
 
 export const SchedulePresetSchema = z.enum(['hourly', 'every_4h', 'daily', 'weekly', 'custom']);
-export const ScheduleConflictPolicySchema = z.enum(['skip', 'stash', 'abort']);
-
-export const ProjectScheduleSchema = z.object({
-    enabled: z.boolean(),
-    preset: SchedulePresetSchema,
-    time_of_day: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM 24-hour required'),
-    weekday: z.number().int().min(0).max(6).nullable(),
-    cron_expression: z.string().min(1).max(120),
-    skip_if_dirty: z.boolean(),
-    pause_while_agents_active: z.boolean(),
-    conflict_policy: ScheduleConflictPolicySchema,
-});
-export type ProjectScheduleInput = z.infer<typeof ProjectScheduleSchema>;
 
 // Theme 07 — reminder schemas. ReminderScheduleSchema is a discriminated
 // union; the runtime serializes to `schedule_value` per the convention
@@ -998,6 +1050,8 @@ export const CliSessionCreateSchema = z
         model: z.string().min(1).max(80).optional(),
         item_id: z.string().min(1).max(200).optional(),
         cli: AgentCliSchema.default('claude'),
+        // Spec §7.4 — which of the caller's runners hosts the PTY (runner mode); default: the least busy one.
+        runner_id: z.string().min(1).max(200).optional(),
     })
     .strict();
 
@@ -1018,6 +1072,8 @@ export const CliSessionStandaloneCreateSchema = z
         initial_prompt: z.string().max(8_000).optional(),
         model: z.string().min(1).max(80).optional(),
         cli: AgentCliSchema.default('claude'),
+        // Runner mode: the folder is on this runner's machine (picked through its `local.rpc`).
+        runner_id: z.string().min(1).max(200).optional(),
     })
     .strict();
 
@@ -1028,4 +1084,23 @@ export const AnalyticsQuerySchema = z
         tz: TimeZoneSchema.default('UTC'),
         window: z.enum(ANALYTICS_WINDOWS).default('month'),
     })
+    .strict();
+
+// ── Runners (Atlas Enterprise spec §7.2) ─────────────────────────────────────
+
+/** `atlas-runner configure` asks for a device code. */
+export const RunnerDeviceCodeSchema = z
+    .object({
+        name: z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9._-]+$/, 'Letters, digits, dot, dash and underscore only'),
+        hostname: z.string().max(255).optional(),
+        os: z.string().max(64).optional(),
+    })
+    .strict();
+
+/** The runner polls with its device code until the user approves. */
+export const RunnerDeviceTokenSchema = z.object({ device_code: z.string().min(1).max(200) }).strict();
+
+/** The signed-in user approves (or denies) the code the runner printed. */
+export const RunnerApproveSchema = z
+    .object({ user_code: z.string().trim().min(1).max(20), approve: z.boolean() })
     .strict();

@@ -18,7 +18,10 @@ import { subTasksService } from './sub-tasks.js';
 import { tasksService } from './tasks.js';
 import { projectReposService } from './project-repos.js';
 import { ensureTestProject } from './test-project.js';
-import { collectTestWorkspace, openTestWorkspace } from './agent-test-workspace.js';
+import { collectTestWorkspace, openTestWorkspace, type AgentTestEvidence } from './agent-test-workspace.js';
+import { callRunner } from './runner-rpc.js';
+import { toRunnerRepo } from './runner-exec.js';
+import type { IRepoOpResult } from '@atlas/shared';
 
 // Agent tests as product data (ADR 0023).
 //
@@ -67,6 +70,9 @@ const RUN_COLUMNS = [
     'judge_reason',
     'judge_cost_usd',
     'workflow_run_id',
+    // Without it a read-side judge of a runner-pinned sample ran its script and
+    // judge on this server instead of the runner.
+    'runner_id',
 ] as const;
 
 export interface RunTestOptions {
@@ -85,6 +91,8 @@ export interface RunTestOptions {
     repo_id?: string | null | undefined;
     /** Run in the Tests sandbox project even if the fixture is pinned elsewhere. */
     sandbox?: boolean | undefined;
+    /** Spec §11 item 5 (runner mode): the caller's runner checks out, runs and judges each sample. */
+    runner_id?: string | null | undefined;
 }
 
 
@@ -239,7 +247,7 @@ export const agentTestsService = {
         // and let `resolveRepoIds` pick this project's own.
         const repoId =
             wanted && (await projectReposService.list(projectId)).some((r) => r.id === wanted) ? wanted : null;
-        const binding = { projectId, repoId };
+        const binding = { projectId, repoId, runnerId: opts.runner_id ?? null };
         const samples = Math.min(MAX_SAMPLES, Math.max(1, Math.trunc(opts.n_runs ?? 1)));
         const batchId = randomUUID();
         const label = opts.label?.trim() || null;
@@ -360,8 +368,8 @@ export const agentTestsService = {
         ).map((r) => asRun(r as never));
         judgePendingInBackground(rows, new Map(tests.map((t) => [t.id, t])));
         for (const b of toBatches(rows)) {
-            const testId = b.runs[0]?.agent_test_id;
-            if (testId) out.set(testId, b);
+            // A batch is made of its runs, so it always has one.
+            out.set(b.runs[0]!.agent_test_id, b);
         }
         return out;
     },
@@ -416,7 +424,8 @@ export const agentTestsService = {
             .where('agent_test_id', 'in', testIds)
             .where('workflow_run_id', 'is not', null)
             .execute();
-        const runIds = runs.flatMap((r) => (r.workflow_run_id ? [r.workflow_run_id] : []));
+        // The select above filtered out the null ones.
+        const runIds = runs.map((r) => r.workflow_run_id!);
         if (runIds.length === 0) return [];
 
         // Two reads rather than one join: `workflow_run_id` is nullable, and
@@ -435,19 +444,20 @@ export const agentTestsService = {
 
         return runs
             .flatMap((r) => {
-                const wf = r.workflow_run_id ? byWorkflowRun.get(r.workflow_run_id) : undefined;
+                const wf = byWorkflowRun.get(r.workflow_run_id!);
                 if (!wf) return [];
                 return [
                     {
                         run_id: r.id,
                         agent_test_id: r.agent_test_id,
-                        test_name: nameOf.get(r.agent_test_id) ?? r.agent_test_id,
+                        // Both rows are this test's: the run's FK cascades from it.
+                        test_name: nameOf.get(r.agent_test_id)!,
                         workflow_run_id: wf.id,
-                        item_id: wf.item_id ?? null,
-                        parked_node_id: wf.parked_node_id ?? null,
-                        park_reason: wf.park_reason ?? null,
+                        item_id: wf.item_id,
+                        parked_node_id: wf.parked_node_id,
+                        park_reason: wf.park_reason,
                         // `timestamptz` arrives as a Date whatever Kysely says.
-                        started_at: String(wf.started_at ?? ''),
+                        started_at: String(wf.started_at),
                     },
                 ];
             })
@@ -474,6 +484,13 @@ export interface ParkedFixture {
     started_at: string;
 }
 
+/** Collect (and delete) a test checkout wherever it lives. */
+function collectWorkspace(workspace: { path: string; base_sha: string }, runnerId: string | null): Promise<AgentTestEvidence> {
+    return runnerId
+        ? (callRunner<IRepoOpResult>(runnerId, 'repo.op', { op: 'testCollect', path: workspace.path, base_sha: workspace.base_sha }) as Promise<AgentTestEvidence>)
+        : collectTestWorkspace(workspace.path, workspace.base_sha);
+}
+
 /** One sample: its own throwaway item, its own dispatch, its own row. */
 /**
  * Check out the first repo the Task works in, and record where on the run row.
@@ -485,14 +502,19 @@ async function openWorkspace(
     projectId: string,
     repoIds: string[],
     testRunId: string,
+    runnerId: string | null,
 ): Promise<{ path: string; base_sha: string } | null> {
     const [repo] = await projectReposService.forTask({ project_id: projectId, repo_ids: repoIds });
     if (!repo?.git_path) return null;
-    const workspace = await openTestWorkspace(repo, testRunId);
+    // On a runner: a detached checkout of the runner's own clone (`repo.op testOpen`).
+    const workspace = runnerId
+        ? ((await callRunner<IRepoOpResult>(runnerId, 'repo.op', { op: 'testOpen', repo: toRunnerRepo(repo), run_id: testRunId })) as { path: string; base_sha: string })
+        : await openTestWorkspace(repo, testRunId);
     await db
         .updateTable('agent_test_runs')
         .set({
             worktree_path: workspace.path,
+            runner_id: runnerId,
             evidence: JSON.stringify({ base_sha: workspace.base_sha }),
         } as never)
         .where('id', '=', testRunId)
@@ -505,7 +527,7 @@ async function runOneSample(
     batchId: string,
     sampleIndex: number,
     label: string | null,
-    binding: { projectId: string; repoId: string | null },
+    binding: { projectId: string; repoId: string | null; runnerId: string | null },
 ): Promise<AgentTestRunRow> {
     const t = test.item_template;
     const suffix = `[test] ${test.name}`;
@@ -573,13 +595,14 @@ async function runOneSample(
             // Migration 003 — a real checkout of the Task's repo, so an agent
             // that edits code has code to edit. Collected (diff kept, folder
             // deleted) when the run finishes, in `judgePendingRun`.
-            workspace = await openWorkspace(binding.projectId, taskRepoIds, id);
+            workspace = await openWorkspace(binding.projectId, taskRepoIds, id, binding.runnerId);
             const runId = await spawnAgentRun({
                 agentId: test.agent_id as string,
                 issueType: t.issue_type,
                 issueId: itemId,
                 projectId: binding.projectId,
                 ...(workspace ? { workingDir: workspace.path } : {}),
+                ...(binding.runnerId ? { runnerId: binding.runnerId } : {}),
             });
             await db.updateTable('agent_test_runs').set({ agent_run_id: runId } as never).where('id', '=', id).execute();
         }
@@ -587,7 +610,7 @@ async function runOneSample(
         // The dispatch never happened — a missing CLI, a bad model, a repo
         // that would not check out. That is a broken environment, not a
         // failing agent, so it is `errored`.
-        if (workspace) await collectTestWorkspace(workspace.path, workspace.base_sha).catch(() => undefined);
+        if (workspace) await collectWorkspace(workspace, binding.runnerId).catch(() => undefined);
         await db
             .updateTable('agent_test_runs')
             .set({

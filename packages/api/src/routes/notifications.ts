@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { NotificationFilterSchema } from '@atlas/shared';
 import { z } from 'zod';
 import { notificationsService } from '../services/notifications.js';
-import { channelConfigured, deliverExternalNow, sendOwnerExternalMessage } from '../services/external-notifications.js';
+import { deliverExternalNow, sendOwnerExternalMessage, userRecipients } from '../services/external-notifications.js';
+import { actingUserId, requireUser } from '../services/principal.js';
 
 // A09 — body shape for the MCP-callable external-notification passthrough.
 // Manual validation here avoids adding a zod dep to @atlas/api just for one
@@ -45,7 +46,7 @@ export async function notificationsRoutes(app: FastifyInstance) {
     app.get('/api/notifications', async (req, reply) => {
         /* v8 ignore next */
         const filter = ListQuerySchema.parse(req.query ?? {});
-        return reply.send(await notificationsService.list(filter));
+        return reply.send(await notificationsService.list(await actingUserId(req), filter));
     });
 
     // Guard against `?id=abc`: Number('abc') is NaN, Kysely's
@@ -61,6 +62,7 @@ export async function notificationsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         const n = parseId(id);
         if (n === null) return reply.status(400).send({ error: 'invalid id', kind: 'validation_error' });
+        if (!(await notificationsService.get(n, await actingUserId(req)))) return reply.status(404).send({ error: 'Notification not found' });
         await notificationsService.markSent(n);
         return reply.status(204).send();
     });
@@ -69,19 +71,21 @@ export async function notificationsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         const n = parseId(id);
         if (n === null) return reply.status(400).send({ error: 'invalid id', kind: 'validation_error' });
-        const row = await notificationsService.get(n);
+        const row = await notificationsService.get(n, await actingUserId(req));
         if (!row) return reply.status(404).send({ error: 'Notification not found' });
-        // Without a channel the send can only end at `none`: the toast would
-        // say "Resent" and the row would drop out of the log.
-        if (!(await channelConfigured())) {
+        // Resend/Retry acts for whoever pressed it: their own channel only,
+        // never every colleague's. Without one the send could only end at
+        // `none` and the toast would lie, so refuse.
+        const mine = await userRecipients(requireUser(req).id);
+        if (mine.length === 0) {
             return reply.status(409).send({
-                error: 'No external channel is connected. Set one up in Settings → Notifications.',
+                error: 'No external channel is connected. Set one up in Preferences → Notifications.',
                 kind: 'credentials_missing',
             });
         }
         try {
             // The Owner pressed Resend/Retry: send now, quiet hours or not.
-            await deliverExternalNow(row.id, row.message);
+            await deliverExternalNow(row.id, row.message, null, mine);
             return reply.send(await notificationsService.get(row.id));
         } catch (err) {
             return reply.status(502).send({
@@ -95,14 +99,15 @@ export async function notificationsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         const n = parseId(id);
         if (n === null) return reply.status(400).send({ error: 'invalid id', kind: 'validation_error' });
+        if (!(await notificationsService.get(n, await actingUserId(req)))) return reply.status(404).send({ error: 'Notification not found' });
         const ok = await notificationsService.cancel(n);
         if (!ok)
             return reply.status(409).send({ error: 'Only pending deliveries can be cancelled' });
         return reply.send(await notificationsService.get(n));
     });
 
-    app.post('/api/notifications/mark-all-read', async (_req, reply) => {
-        const changed = await notificationsService.markAllRead();
+    app.post('/api/notifications/mark-all-read', async (req, reply) => {
+        const changed = await notificationsService.markAllRead(await actingUserId(req));
         return reply.send({ ok: true, changed });
     });
 
@@ -110,7 +115,7 @@ export async function notificationsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         const n = parseId(id);
         if (n === null) return reply.status(400).send({ error: 'invalid id', kind: 'validation_error' });
-        const changed = await notificationsService.markRead(n);
+        const changed = await notificationsService.markRead(n, await actingUserId(req));
         return reply.send({ ok: true, changed });
     });
 
@@ -129,7 +134,9 @@ export async function notificationsRoutes(app: FastifyInstance) {
         // `sent: false` + `held: true` = quiet hours, it goes out when the
         // window ends. `sent: false` + `held: false` = toggle off, no channel,
         // or the transport failed (`external_status` says which).
-        const r = await sendOwnerExternalMessage(body.message, body.event_key);
+        // Delivered to the user the caller acts for (a run's user, or the
+        // signed-in one) — not broadcast to the org.
+        const r = await sendOwnerExternalMessage(body.message, body.event_key, await actingUserId(req));
         return reply.status(202).send({ ok: true, sent: r.external_status === 'sent', ...r });
     });
 }

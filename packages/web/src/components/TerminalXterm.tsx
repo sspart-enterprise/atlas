@@ -520,6 +520,8 @@ export function TerminalXterm({ sessionId, sessionLive }: Props) {
             if (fontFitTimer) clearTimeout(fontFitTimer);
             fontFitTimer = setTimeout(() => {
                 fontFitTimer = null;
+                // termRef is only nulled on unmount, and unmount clears this timer first.
+                /* v8 ignore else */
                 if (termRef.current) fitFontToHost(termRef.current, host);
             }, FONT_FIT_DEBOUNCE_MS);
         });

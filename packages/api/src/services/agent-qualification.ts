@@ -271,10 +271,10 @@ export async function agentQualification(agentId?: string): Promise<AgentQualifi
                 if (r.created_at <= ranAtWhen) continue;
                 ranAtWhen = r.created_at as unknown as string;
                 ranAt = {
-                    cli: (r.ran_cli as string | null) ?? null,
-                    model: (r.ran_model as string | null) ?? null,
-                    effort: (r.ran_effort as string | null) ?? null,
-                    prompt_version: (r.ran_prompt_version as number | null) ?? null,
+                    cli: r.ran_cli as string | null,
+                    model: r.ran_model as string | null,
+                    effort: r.ran_effort as string | null,
+                    prompt_version: r.ran_prompt_version as number | null,
                 };
             }
 

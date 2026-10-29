@@ -28,4 +28,30 @@ describe('costTotals', () => {
             )
         ).toEqual({ usd: 4.5, runs: 7, tokens: 166 });
     });
+
+    it('fills a missing summary or field with zero', () => {
+        expect(
+            costTotals(undefined, {
+                total_cost_usd: 2,
+                session_count: 1,
+                input_tokens: 5,
+                output_tokens: 6,
+                cache_read_tokens: 7,
+                cache_creation_tokens: 0,
+            })
+        ).toEqual({ usd: 2, runs: 0, tokens: 18 });
+        expect(
+            costTotals(
+                {
+                    total_cost_usd: 1,
+                    run_count: 3,
+                    input_tokens: 4,
+                    output_tokens: 0,
+                    cache_read_tokens: 0,
+                    cache_creation_tokens: 0,
+                },
+                undefined
+            )
+        ).toEqual({ usd: 1, runs: 3, tokens: 4 });
+    });
 });

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -12,6 +12,8 @@ import {
     makeWorkflow,
     stubReactFlowDom,
 } from '../test-utils/workflowFixtures.js';
+import type { IPublishedWorkflowDetail } from '@atlas/shared';
+import { Toast } from '../components/Toast.js';
 import { MarketplaceWorkflowDetail } from './MarketplaceWorkflowDetail.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -189,5 +191,161 @@ describe('MarketplaceWorkflowDetail — published by you', () => {
     it('says so when the entry does not exist', async () => {
         mountPublished(false);
         expect(await screen.findByText('Marketplace workflow not found.')).toBeInTheDocument();
+    });
+});
+
+describe('MarketplaceWorkflowDetail — edges', () => {
+    const CATALOG = [
+        { id: 'agent-po-writer', name: 'PO Writer', accent_color: '#123456', cli: 'claude' },
+    ];
+
+    function mountAt(path: string, cli: unknown[] = [], published: Partial<IPublishedWorkflowDetail> = {}) {
+        server.use(
+            http.get(`${BASE}/workflows/templates`, () => HttpResponse.json(makeTemplates())),
+            http.get(`${BASE}/agents`, () =>
+                HttpResponse.json([makeAgent({ id: 'agent-coder', name: 'Coder', cli: 'claude' })])
+            ),
+            http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json(CATALOG)),
+            http.get(`${BASE}/cli/availability`, () => HttpResponse.json(cli)),
+            http.get(`${BASE}/projects`, () =>
+                HttpResponse.json([makeProject({ id: 'p1', name: 'Atlas' })])
+            ),
+            http.get(`${BASE}/marketplace/workflows/pw-1`, () =>
+                HttpResponse.json(makePublishedWorkflow(published))
+            )
+        );
+        renderWithProviders(
+            <>
+                <Toast />
+                <Routes>
+                    <Route
+                        path="/agents/marketplace/workflows/:templateId"
+                        element={<MarketplaceWorkflowDetail />}
+                    />
+                    <Route
+                        path="/agents/marketplace/workflows/published/:publishedId"
+                        element={<MarketplaceWorkflowDetail />}
+                    />
+                    <Route path="/agents/marketplace" element={<p>Marketplace page</p>} />
+                    <Route path="/workflows/:id" element={<p>Builder page</p>} />
+                </Routes>
+            </>,
+            { initialEntries: [path] }
+        );
+    }
+
+    const CLAUDE_MISSING = [
+        { cli: 'claude', binary: 'claude', available: false, version: null },
+        { cli: 'codex', binary: 'codex', available: true, version: '1.0' },
+    ];
+
+    it('warns when one roster agent runs on a CLI this machine lacks', async () => {
+        mountAt('/agents/marketplace/workflows/build', CLAUDE_MISSING);
+        expect(
+            await screen.findByText(/Coder runs on claude\. claude is not installed on this machine/)
+        ).toBeInTheDocument();
+        expect(screen.getByText(/switch the agent to codex after installing/)).toBeInTheDocument();
+    });
+
+    it('counts the agents on a missing CLI when there are several', async () => {
+        mountAt('/agents/marketplace/workflows/delivery', CLAUDE_MISSING);
+        expect(
+            await screen.findByText(/2 of these agents run on a CLI that isn.t installed/)
+        ).toBeInTheDocument();
+    });
+
+    it('opens a starter sub-workflow from the list', async () => {
+        mountAt('/agents/marketplace/workflows/delivery');
+        await userEvent.click(await screen.findByRole('button', { name: 'Build sub-task' }));
+        expect(await screen.findByRole('heading', { name: 'Build sub-task' })).toBeInTheDocument();
+        expect(screen.getByText('Coder builds one sub-task.')).toBeInTheDocument();
+    });
+
+    it('keeps the entry and says why when unpublishing fails; Cancel closes the confirm', async () => {
+        server.use(
+            http.delete(`${BASE}/marketplace/workflows/pw-1`, () =>
+                HttpResponse.json({ error: 'Still in use' }, { status: 409 })
+            )
+        );
+        mountAt('/agents/marketplace/workflows/published/pw-1', [], { description: null });
+        await userEvent.click(await screen.findByRole('button', { name: 'Unpublish' }));
+        let dialog = await screen.findByRole('dialog');
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(screen.queryByText('Plans, then builds.')).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Unpublish' }));
+        dialog = await screen.findByRole('dialog');
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Unpublish' }));
+        expect(await screen.findByText('Could not unpublish workflow')).toBeInTheDocument();
+        expect(screen.getByText(/Still in use/)).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(screen.getByRole('heading', { name: 'My delivery' })).toBeInTheDocument();
+    });
+
+    it('shows why adding a published workflow failed, and Cancel closes the dialog', async () => {
+        server.use(
+            http.post(`${BASE}/marketplace/workflows/pw-1/use`, () =>
+                HttpResponse.json({ error: 'Project not found' }, { status: 404 })
+            )
+        );
+        mountAt('/agents/marketplace/workflows/published/pw-1');
+        await userEvent.click(await screen.findByRole('button', { name: 'Use in a project' }));
+        const dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByRole('button', { name: 'Add workflow' })).toBeDisabled();
+        await userEvent.click(within(dialog).getByRole('combobox', { name: 'Project' }));
+        await userEvent.click(await screen.findByRole('option', { name: 'Atlas' }));
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Add workflow' }));
+        expect(await within(dialog).findByText('Project not found')).toBeInTheDocument();
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('toasts what an added published workflow installed, saying Adding… meanwhile', async () => {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        server.use(
+            http.post(`${BASE}/marketplace/workflows/pw-1/use`, async () => {
+                await gate;
+                return HttpResponse.json(
+                    {
+                        workflow: makeWorkflow({ id: 'wf-new', name: 'My delivery' }),
+                        sub_workflows: [],
+                        installed_agents: ['agent-po-writer'],
+                        reused_agents: [],
+                        agents: { installed: [], upgraded: [], skipped_edited: [], unchanged: [], paused: [] },
+                    },
+                    { status: 201 }
+                );
+            })
+        );
+        mountAt('/agents/marketplace/workflows/published/pw-1');
+        await userEvent.click(await screen.findByRole('button', { name: 'Use in a project' }));
+        const dialog = await screen.findByRole('dialog');
+        await userEvent.click(within(dialog).getByRole('combobox', { name: 'Project' }));
+        await userEvent.click(await screen.findByRole('option', { name: 'Atlas' }));
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Add workflow' }));
+        expect(await within(dialog).findByRole('button', { name: 'Adding…' })).toBeDisabled();
+        expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+        release();
+        expect(await screen.findByText('Builder page')).toBeInTheDocument();
+        expect(await screen.findByText('Imported My delivery')).toBeInTheDocument();
+        expect(screen.getByText('Installed agent-po-writer')).toBeInTheDocument();
+    });
+
+    it('closes the template "Use in a project" dialog with Cancel', async () => {
+        mountAt('/agents/marketplace/workflows/delivery');
+        await userEvent.click(await screen.findByRole('button', { name: 'Use in a project' }));
+        const dialog = await screen.findByRole('dialog');
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('goes back to the marketplace from a missing entry', async () => {
+        mountAt('/agents/marketplace/workflows/nope');
+        await userEvent.click(await screen.findByRole('button', { name: 'Back to marketplace' }));
+        expect(await screen.findByText('Marketplace page')).toBeInTheDocument();
     });
 });

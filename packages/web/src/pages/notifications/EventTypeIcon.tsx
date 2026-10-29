@@ -20,7 +20,6 @@ const ok = { color: ATLAS_PALETTE.success, bg: ATLAS_PALETTE.successSoft };
 const bad = { color: ATLAS_PALETTE.error, bg: ATLAS_PALETTE.dangerSoft };
 const warn = { color: ATLAS_PALETTE.gold, bg: ATLAS_PALETTE.warnSoft };
 const info = { color: ATLAS_PALETTE.brandBlue, bg: ATLAS_PALETTE.accentSoft };
-const quiet = { color: ATLAS_PALETTE.slate60, bg: ATLAS_PALETTE.slate08 };
 
 // One entry per event_type the API produces (grep `event_type:` / `eventType:`
 // in packages/api/src/services). `agent_completed` is no longer produced but
@@ -37,11 +36,6 @@ const EVENT_META: Record<string, IconMeta> = {
     // MCP sendExternalNotification: a message Claude sent on the Owner's behalf (log only).
     mcp_external: { icon: 'send', label: 'Sent by Claude', ...info },
     'terminal.waiting_for_input': { icon: 'terminal', label: 'Terminal Waiting', ...warn },
-    autofetch_success: { icon: 'sync', label: 'Auto-fetch Success', ...ok },
-    autofetch_skipped: { icon: 'sync_disabled', label: 'Auto-fetch Skipped', ...quiet },
-    autofetch_failed: { icon: 'cloud_off', label: 'Auto-fetch Failed', ...bad },
-    autofetch_conflict: { icon: 'merge_type', label: 'Auto-fetch Conflict', ...warn },
-    autofetch_disabled: { icon: 'block', label: 'Auto-fetch Disabled', ...bad },
     reclone_failed: { icon: 'cloud_off', label: 'Pull Failed', ...bad },
     project_delete_failed: { icon: 'delete', label: 'Project Delete Failed', ...bad },
 };

@@ -9,18 +9,23 @@ import { join } from 'node:path';
 // server; with it they load only project/local settings (so the worktree's
 // `.claude/commands/atlas-*` still resolve) and the Atlas MCP server.
 describe('claudeIsolationArgs', () => {
-    it('restricts settings to project+local and MCP to the Atlas HTTP server only', () => {
-        const args = claudeIsolationArgs(true);
+    const atlasWithToken = {
+        mcpServers: { atlas: { type: 'http', url: 'http://127.0.0.1:4500/mcp', headers: { Authorization: 'Bearer atr_tok' } } },
+    };
+
+    it('restricts settings to project+local and MCP to the Atlas HTTP server, carrying the run token', () => {
+        const args = claudeIsolationArgs(true, 'atr_tok');
         expect(args.slice(0, 3)).toEqual(['--setting-sources', 'project,local', '--strict-mcp-config']);
         expect(args[3]).toBe('--mcp-config');
-        expect(JSON.parse(args[4] ?? '')).toEqual({
-            mcpServers: { atlas: { type: 'http', url: 'http://127.0.0.1:4500/mcp' } },
-        });
+        expect(JSON.parse(args[4] ?? '')).toEqual(atlasWithToken);
         expect(args).toHaveLength(5);
     });
 
-    it('leaves freedom-mode scouts on the Owner config so their Playwright / claude.ai connectors still load', () => {
-        expect(claudeIsolationArgs(false)).toEqual([]);
+    it('leaves freedom-mode scouts on the Owner config, overriding only the atlas entry so it authenticates', () => {
+        const args = claudeIsolationArgs(false, 'atr_tok');
+        expect(args).toHaveLength(2);
+        expect(args[0]).toBe('--mcp-config');
+        expect(JSON.parse(args[1] ?? '')).toEqual(atlasWithToken);
     });
 });
 

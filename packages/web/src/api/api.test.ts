@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { server } from '../test-setup.js';
 import { api } from './api.js';
@@ -77,30 +77,6 @@ describe('api.health', () => {
     });
 });
 
-describe('api.fs', () => {
-    it('encodes list query', async () => {
-        const cap = captureGet('/fs/list', { path: '/', parent: null, entries: [] });
-        await api.fs.list('/tmp');
-        expect(cap.url).toContain('/fs/list?path=%2Ftmp');
-    });
-    it('encodes stat query', async () => {
-        const cap = captureGet('/fs/stat', { path: '/', exists: true, is_directory: true });
-        await api.fs.stat('/x');
-        expect(cap.url).toContain('/fs/stat?path=%2Fx');
-    });
-    it('encodes join query', async () => {
-        const cap = captureGet('/fs/join', { path: '/a/b' });
-        await api.fs.join('/a', 'b');
-        expect(cap.url).toContain('base=%2Fa');
-        expect(cap.url).toContain('name=b');
-    });
-    it('GETs home', async () => {
-        const cap = captureGet('/fs/home', { path: '/home' });
-        await api.fs.home();
-        expect(cap.url).toMatch(/\/fs\/home$/);
-    });
-});
-
 describe('api.counts', () => {
     it('GET /counts for sidenav', async () => {
         const cap = captureGet('/counts', { projects: 1 });
@@ -120,57 +96,72 @@ describe('api.settings', () => {
         captureGet('/settings', { id: 1 });
         await api.settings.get();
     });
-    it('POST /settings/onboard with body', async () => {
-        const cap = captureMethod('post', '/settings/onboard', {});
-        await api.settings.onboard({ owner_name: 'Bob', workspace_path: '/ws' });
-        expect(cap.body).toEqual({ owner_name: 'Bob', workspace_path: '/ws' });
-        expect(cap.contentType).toContain('application/json');
-    });
-    it('PATCH /settings/profile', async () => {
-        const cap = captureMethod('patch', '/settings/profile', {});
-        await api.settings.updateProfile({ owner_name: 'Bob' });
-        expect(cap.body).toEqual({ owner_name: 'Bob' });
-    });
-    it('PATCH /settings/constitution wraps in object', async () => {
-        const cap = captureMethod('patch', '/settings/constitution', {});
-        await api.settings.updateConstitution('text');
-        expect(cap.body).toEqual({ constitution_md: 'text' });
-    });
-    it('PATCH /settings/external-notification', async () => {
-        captureMethod('patch', '/settings/external-notification', {});
-        await api.settings.updateExternalNotification({ external_notification_token: 't' });
-    });
-    it('POST /settings/external-notification/test', async () => {
-        captureMethod('post', '/settings/external-notification/test', { ok: true });
-        const r = await api.settings.testExternalNotification();
-        expect(r.ok).toBe(true);
-    });
-    it('PATCH /settings/notifications', async () => {
-        captureMethod('patch', '/settings/notifications', {});
-        await api.settings.updateNotifications({});
-    });
-    it('GET /settings/env', async () => {
-        captureGet('/settings/env', { vars: [] });
-        await api.settings.getEnv();
-    });
-    it('PATCH /settings/env wraps updates', async () => {
-        const cap = captureMethod('patch', '/settings/env', { vars: [] });
-        await api.settings.updateEnv([{ key: 'A', value: 'B' }]);
-        expect(cap.body).toEqual({ updates: [{ key: 'A', value: 'B' }] });
-    });
-    it('POST /settings/reset', async () => {
-        captureMethod('post', '/settings/reset', { ok: true });
-        await api.settings.reset();
+    it('PATCH /settings for org fields', async () => {
+        const cap = captureMethod('patch', '/settings', {});
+        await api.settings.updateOrg({ org_name: 'Acme' });
+        expect(cap.body).toEqual({ org_name: 'Acme' });
     });
 });
 
-describe('api.server', () => {
-    it('POST /server/restart', async () => {
-        captureMethod('post', '/server/restart', { ok: true, supervised: false });
-        const r = await api.server.restart();
-        expect(r.ok).toBe(true);
+describe('api.auth / setup / preferences', () => {
+    it('POST /auth/login with credentials', async () => {
+        const cap = captureMethod('post', '/auth/login', {});
+        await api.auth.login({ email: 'a@b.co', password: 'pw' });
+        expect(cap.body).toEqual({ email: 'a@b.co', password: 'pw' });
+    });
+    it('PATCH /me/preferences', async () => {
+        const cap = captureMethod('patch', '/me/preferences', {});
+        await api.preferences.update({ quiet_hours_enabled: true });
+        expect(cap.body).toEqual({ quiet_hours_enabled: true });
+    });
+    it('POST /me/preferences/reveal-webhook', async () => {
+        captureMethod('post', '/me/preferences/reveal-webhook', { value: 'https://x' });
+        expect((await api.preferences.revealWebhook()).value).toBe('https://x');
     });
 });
+
+describe('401 handling', () => {
+    // jsdom's location.assign is non-configurable, so swap the whole object.
+    function stubAssign() {
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, pathname: '/', assign });
+        return assign;
+    }
+
+    function unauthorized(method: 'get' | 'post', path: string) {
+        server.use(
+            http[method](`http://localhost:3000/api${path}`, () =>
+                HttpResponse.json({ error: 'no', kind: 'unauthorized' }, { status: 401 }),
+            ),
+        );
+    }
+
+    it('sends the browser to /login when a session expires', async () => {
+        const assign = stubAssign();
+        unauthorized('get', '/projects');
+        await expect(api.projects.list()).rejects.toMatchObject({ status: 401 });
+        expect(assign).toHaveBeenCalledWith('/login');
+        vi.unstubAllGlobals();
+    });
+
+    it('leaves /auth and /setup 401s to the caller', async () => {
+        const assign = stubAssign();
+        unauthorized('get', '/auth/me');
+        unauthorized('post', '/setup');
+        await expect(api.auth.me()).rejects.toMatchObject({ status: 401 });
+        await expect(
+            api.setup.complete({
+                setup_token: 't',
+                admin: { email: 'a@b.co', display_name: 'A', password: 'x'.repeat(12) },
+                org_name: 'O',
+                scheduling_timezone: 'UTC',
+            }),
+        ).rejects.toMatchObject({ status: 401 });
+        expect(assign).not.toHaveBeenCalled();
+        vi.unstubAllGlobals();
+    });
+});
+
 
 describe('api.cliModels', () => {
     it('list/create/update/remove', async () => {
@@ -245,30 +236,6 @@ describe('api.projects', () => {
         await api.projects.saveEnv('p1', []);
     });
 
-});
-
-describe('api.schedules', () => {
-    it('list/get/save/delete/fire', async () => {
-        captureGet('/schedules', []);
-        await api.schedules.listEnabled();
-        captureGet('/projects/p1/repos/r1/schedule', {});
-        await api.schedules.get('p1', 'r1');
-        captureMethod('put', '/projects/p1/repos/r1/schedule', {});
-        await api.schedules.save('p1', 'r1', {
-            enabled: true,
-            preset: 'daily',
-            time_of_day: '09:00',
-            weekday: null,
-            cron_expression: '',
-            skip_if_dirty: false,
-            pause_while_agents_active: false,
-            conflict_policy: 'skip',
-        });
-        captureMethod('delete', '/projects/p1/repos/r1/schedule', {});
-        await api.schedules.delete('p1', 'r1');
-        captureMethod('post', '/projects/p1/repos/r1/schedule/fire', { autofetch_id: 'a' });
-        await api.schedules.fire('p1', 'r1');
-    });
 });
 
 describe('api.credentials', () => {

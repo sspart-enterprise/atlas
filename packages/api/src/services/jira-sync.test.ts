@@ -9,7 +9,10 @@ vi.mock('../routes/events.js', () => ({
 }));
 
 const sendExternal = vi.hoisted(() => vi.fn(async (_id: number, _m: string, _k?: string) => {}));
-vi.mock('./external-notifications.js', () => ({ sendExternalForNotification: sendExternal }));
+vi.mock('./external-notifications.js', () => ({
+    sendExternalForNotification: sendExternal,
+    sendExternalForEach: async (rows: Array<{ id: number; message: string }>, key?: string) => { for (const r of rows) await (sendExternal)(r.id, r.message, key); },
+}));
 
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
@@ -58,6 +61,10 @@ let extraCommentPage: FakeComment[];
 // Makes the fake report more comments than it hands back, as real Jira does
 // when one is deleted between the search and the follow-up fetch.
 let commentTotalOverride: number | null;
+// Pages the search answer by nextPageToken, as real Jira does past 100 issues.
+let searchPageSize: number | null;
+// Fails only posting a comment (pull still works), with this status.
+let failCommentPost: number | null;
 
 function issue(key: string, labels: string[], comments: FakeComment[] = []) {
     return {
@@ -117,6 +124,12 @@ const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
         const hits = issues.filter(
             (i) => !label || (i.fields['labels'] as string[]).includes(label)
         );
+        if (searchPageSize) {
+            const start = Number(url.searchParams.get('nextPageToken') ?? 0);
+            const page = hits.slice(start, start + searchPageSize);
+            const next = start + searchPageSize <= hits.length ? { nextPageToken: String(start + searchPageSize) } : {};
+            return json({ ...(page.length > 0 ? { issues: structuredClone(page) } : {}), ...next });
+        }
         return json({ issues: structuredClone(hits) });
     }
     const one = url.pathname.match(/^\/rest\/api\/2\/issue\/([^/]+)$/);
@@ -128,6 +141,7 @@ const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
     if (m) {
         const key = decodeURIComponent(m[1] ?? '');
         if (m[2] === 'comment' && method === 'POST') {
+            if (failCommentPost) return json({ errorMessages: ['nope'] }, failCommentPost);
             const body = adfText((JSON.parse(String(init?.body)) as { body: AdfNode }).body);
             posted.push({ key, body });
             const c = jiraComment(body, 'Sam Owner');
@@ -137,7 +151,7 @@ const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
         }
         if (m[2] === 'comment' && method === 'GET') {
             const target = issues.find((i) => i.key === key);
-            const first = (target?.fields['comment'] as { comments: FakeComment[] }).comments;
+            const first = (target?.fields['comment'] as { comments?: FakeComment[] }).comments ?? [];
             const all = [...first, ...extraCommentPage];
             const startAt = Number(url.searchParams.get('startAt'));
             return json({ comments: all.slice(startAt), total: commentTotalOverride ?? all.length });
@@ -257,6 +271,8 @@ async function setStatus(itemId: string, status: string) {
 
 beforeEach(async () => {
     await truncateAll();
+    // P2: a notification needs a recipient; with no Task owner it is the org admins.
+    await testDb.insertInto('users').values({ id: 'notify-admin', email: 'notify-admin@test.atlas', display_name: 'Admin', org_role: 'admin' }).onConflict((oc) => oc.column('id').doNothing()).execute();
     await insertProject('p1', 'SDB');
     await insertWorkflow('wf-dev');
     issues = [];
@@ -270,6 +286,8 @@ beforeEach(async () => {
     offerDone = true;
     extraCommentPage = [];
     commentTotalOverride = null;
+    searchPageSize = null;
+    failCommentPost = null;
     fakeFetch.mockClear();
     vi.stubGlobal('fetch', fakeFetch);
 });
@@ -806,7 +824,7 @@ describe('jira bridge failures', () => {
         expect(cfg.last_sync_at).not.toBeNull();
     });
 
-    it('a new sync failure opens Settings → Jira and goes outward as jira.sync_failed, once', async () => {
+    it('a new sync failure opens Admin → Jira and goes outward as jira.sync_failed, once', async () => {
         await configure();
         sendExternal.mockClear();
         failStatus = 401;
@@ -817,7 +835,7 @@ describe('jira bridge failures', () => {
             .where('event_type', '=', 'jira_sync')
             .execute();
         expect(rows).toHaveLength(1);
-        expect(rows[0]?.link_url).toBe('/settings?tab=jira');
+        expect(rows[0]?.link_url).toBe('/admin/jira');
         expect(sendExternal).toHaveBeenCalledWith(Number(rows[0]?.id), rows[0]?.message, 'jira.sync_failed');
         // The same failure again is not news.
         await expect(jiraSync.syncNow()).rejects.toBeTruthy();
@@ -2066,3 +2084,416 @@ describe('jiraErrorText', () => {
     });
 });
 
+
+// ── Sparse Jira data, config edges, and the push's failure paths ──────────
+describe('jira bridge — sparse Jira data', () => {
+    it('renders a comment with no author, body or dates, and a reply to an anonymous one', () => {
+        const i = issue('ATL-1', []);
+        (i.fields['comment'] as { comments: unknown[] }).comments = [
+            { id: '1' },
+            { id: '2', parentId: 1, updated: '2026-09-20T00:00:00.000+0000', body: '!shot.png! and [^spec.pdf]' },
+        ];
+        const files = [
+            { id: 'a1', filename: 'shot.png', url: null, image: true },
+            { id: 'a2', filename: 'spec.pdf', url: null, image: false },
+        ];
+        const out = composeCommentsSection(i as never, new Set(), files);
+        expect(out).toContain('**Someone** · \n\n> ');
+        // No created date, so an updated one is not an edit.
+        expect(out).toContain('↳ **Someone** replied to **Someone** · ');
+        expect(out).not.toContain('edited');
+        // Files Atlas never copied keep their Jira wiki references.
+        expect(out).toContain('> !shot.png! and [^spec.pdf]');
+    });
+
+    it('lists a file it could not copy without a note or link, and Jira attachments without names', () => {
+        const i = issue('ATL-1', []);
+        expect(composeFilesSection(i as never, [{ id: 'a', filename: 'big.bin', url: null, image: false }])).toBe(
+            '## Attachments from Jira\n\n- big.bin: not copied — open in Jira: '
+        );
+        (i.fields as Record<string, unknown>)['attachment'] = [{}];
+        expect(composeFilesSection(i as never)).toBe('## Attachments from Jira\n\n- file: ');
+    });
+
+    it('renders an unrecognised object field as JSON, a parent, and links with no type', () => {
+        const i = issue('ATL-1', []);
+        const f = i.fields as Record<string, unknown>;
+        f['customfield_9'] = { weird: 1 };
+        f['parent'] = { key: 'ATL-0' };
+        delete f['subtasks'];
+        f['issuelinks'] = [
+            { outwardIssue: { key: 'ATL-5', fields: {} } },
+            { inwardIssue: { key: 'ATL-6', fields: { status: { name: 'Done' } } } },
+        ];
+        const out = composeTaskDescription(i as never, SITE, [{ id: 'customfield_9', name: 'Weird' }]);
+        expect(out).toContain('> {"weird":1}');
+        expect(out).toContain('- **Parent:** ATL-0 ');
+        expect(out).not.toContain('## Sub-tasks');
+        expect(out).toContain('> - relates to ATL-5 ');
+        expect(out).toContain('> - relates to ATL-6  (Done)');
+    });
+
+    it('reads Jira field errors when there are no error messages', () => {
+        expect(jiraErrorText(JSON.stringify({ errorMessages: 'not a list', errors: { jql: 'bad query' } }))).toBe(
+            'jql: bad query'
+        );
+    });
+
+    it('imports an issue with no labels, an unknown priority, no summary and no updated time', async () => {
+        const i = issue('ATL-1', []);
+        const f = i.fields as Record<string, unknown>;
+        delete f['labels'];
+        delete f['updated'];
+        f['summary'] = '';
+        f['priority'] = { name: 'Critical-ish' };
+        issues = [i];
+        await configure();
+        // No label filter: the fake reads labels to answer one.
+        await setSources({ jql: 'project = ATL' });
+        await jiraSync.syncNow();
+        const t = await taskFor('ATL-1');
+        expect(t).toMatchObject({ title: '[ATL-1] ', priority: 'normal' });
+        expect(t.labels).toEqual([]);
+        const row = await testDb
+            .selectFrom('jira_issues')
+            .select('jira_updated_at')
+            .where('jira_key', '=', 'ATL-1')
+            .executeTakeFirstOrThrow();
+        expect(row.jira_updated_at).toBeNull();
+        const link = await testDb
+            .selectFrom('item_external_links')
+            .select('title')
+            .where('item_id', '=', t.id)
+            .executeTakeFirstOrThrow();
+        expect(link.title).toBeNull();
+    });
+
+    it('reads every page of a search past the first', async () => {
+        searchPageSize = 2;
+        issues = ['ATL-1', 'ATL-2', 'ATL-3', 'ATL-4'].map((k) => issue(k, ['development']));
+        await configure();
+        const r = await jiraSync.syncNow();
+        expect(r.imported).toBe(4);
+    });
+
+    it('drops an extra field Jira does not know', async () => {
+        issues = [issue('ATL-1', [])];
+        await configure();
+        await jiraSync.saveConfig({ extra_fields: ['No Such Field'] });
+        await jiraSync.syncNow();
+        expect((await taskFor('ATL-1')).description).not.toContain('## No Such Field');
+    });
+
+    it('copies an attachment Jira describes with nothing but an id and a link', async () => {
+        const i = issue('ATL-1', []);
+        (i.fields as Record<string, unknown>)['attachment'] = [
+            { id: 77, filename: '', content: `${SITE}/secure/attachment/77/x` },
+            { id: 78, content: `${SITE}/secure/attachment/78/y` },
+        ];
+        issues = [i];
+        await configure();
+        await jiraSync.syncNow();
+        const row = await testDb
+            .selectFrom('jira_attachments')
+            .selectAll()
+            .where('id', '=', '77')
+            .executeTakeFirstOrThrow();
+        expect(row).toMatchObject({ filename: '', mime_type: 'application/octet-stream', skipped_reason: null });
+        expect(row.path).toMatch(/77-file$/);
+        const unnamed = await testDb.selectFrom('jira_attachments').select('filename').where('id', '=', '78').executeTakeFirstOrThrow();
+        expect(unnamed.filename).toBe('file');
+    });
+
+    it('fetches comments when Jira gives only a total, and handles an issue with no comment field', async () => {
+        const a = issue('ATL-1', []);
+        (a.fields as Record<string, unknown>)['comment'] = { total: 1 };
+        const b = issue('ATL-2', []);
+        delete (b.fields as Record<string, unknown>)['comment'];
+        issues = [a, b];
+        extraCommentPage = [jiraComment('Only via the follow-up fetch')];
+        await configure();
+        await setSources({ jql: 'project = ATL' });
+        await jiraSync.syncNow();
+        expect((await taskFor('ATL-1')).description).toContain('Only via the follow-up fetch');
+        expect((await taskFor('ATL-2')).description).not.toContain('## Comments from Jira');
+    });
+
+    it('tests the saved connection when nothing is saved: credentials missing', async () => {
+        await expect(jiraSync.testConnection({})).rejects.toMatchObject({ kind: 'credentials_missing' });
+    });
+
+    it('brings in a Jira comment with no author, date or body as a Task comment once work started', async () => {
+        issues = [issue('ATL-1', ['development'])];
+        await configure();
+        await jiraSync.syncNow();
+        const t = await taskFor('ATL-1');
+        await setStatus(t.id, 'in_progress');
+        (issues[0]?.fields['comment'] as { comments: unknown[] }).comments.push({ id: '9001' });
+        await jiraSync.syncNow();
+        const c = await testDb.selectFrom('comments').select('body').where('item_id', '=', t.id).execute();
+        expect(c.map((r) => r.body)).toContain('**Jira · Someone** ()\n\n> ');
+    });
+});
+
+describe('jira bridge — config and sources', () => {
+    it('reads back a token stored before encryption as it is', async () => {
+        await testDb
+            .insertInto('jira_config')
+            .values({ id: 1, site_url: SITE, email: 'me@acme.test', api_token_encrypted: 'plain-legacy' } as never)
+            .execute();
+        await expect(jiraSync.revealToken()).resolves.toBe('plain-legacy');
+    });
+
+    it('refuses a sync with no credentials, and one while switched off', async () => {
+        await expect(jiraSync.syncNow()).rejects.toMatchObject({ kind: 'credentials_missing' });
+        await configure();
+        await jiraSync.saveConfig({ enabled: false });
+        await expect(jiraSync.syncNow()).rejects.toMatchObject({ name: 'JiraSyncDisabledError' });
+    });
+
+    it('stores a new poll interval', async () => {
+        await configure();
+        expect((await jiraSync.saveConfig({ poll_interval_minutes: 15 })).poll_interval_minutes).toBe(15);
+    });
+
+    it("updates a source's workflow and repos, and answers null / false for one that isn't there", async () => {
+        await configure();
+        await insertWorkflow('wf-2');
+        const [src] = await jiraSync.listSources('p1');
+        const updated = await jiraSync.updateSource('p1', src!.id, { workflow_id: 'wf-2', repo_ids: [] });
+        expect(updated).toMatchObject({ workflow_id: 'wf-2', repo_ids: [] });
+        expect(await jiraSync.updateSource('p1', 999_999, { jql: 'project = ATL' })).toBeNull();
+        expect(await jiraSync.deleteSource('p1', src!.id)).toBe(true);
+        expect(await jiraSync.deleteSource('p1', src!.id)).toBe(false);
+    });
+
+    it('caps a project at 50 sources', async () => {
+        await configure();
+        await testDb
+            .insertInto('jira_sources')
+            .values(Array.from({ length: 48 }, () => ({ project_id: 'p1', jql: 'x', workflow_id: null, repo_ids: '[]' })))
+            .execute();
+        await expect(
+            jiraSync.createSource('p1', { jql: 'project = ATL', workflow_id: null, repo_ids: [] })
+        ).rejects.toMatchObject({ status: 409 });
+    });
+
+    it('tests a new site with a new token, and names the account by email when Jira gives no name', async () => {
+        fakeFetch.mockImplementationOnce(async () => new Response(JSON.stringify({}), { status: 200 }));
+        await expect(
+            jiraSync.testConnection({ site_url: SITE, email: 'new@acme.test', api_token: 't' })
+        ).resolves.toEqual({ ok: true, display_name: 'new@acme.test' });
+        await expect(jiraSync.testConnection({ site_url: SITE, email: 'new@acme.test' })).rejects.toMatchObject({
+            kind: 'credentials_missing',
+        });
+    });
+
+    it('a project sync on a project with no source of its own says to add one', async () => {
+        await configure();
+        await insertProject('p2', 'WEB');
+        await expect(jiraSync.syncNow({ id: 'p2', name: 'Web' })).rejects.toThrow(
+            'Add a Jira source on this project first'
+        );
+    });
+
+    it('reports a non-Error fetch failure as unreachable', async () => {
+        await configure();
+        fakeFetch.mockImplementationOnce(async () => {
+            throw 'socket hang up';
+        });
+        await expect(jiraSync.syncNow()).rejects.toThrow('Jira is unreachable: socket hang up');
+    });
+});
+
+describe('jira bridge — push edges', () => {
+    it('a ready milestone with no workflow says queued, and nothing more', async () => {
+        issues = [issue('ATL-1', ['design'])];
+        await configure();
+        await jiraSync.syncNow();
+        const t = await taskFor('ATL-1');
+        await setStatus(t.id, 'ready');
+        posted = [];
+        await jiraSync.tick(new Date());
+        expect(posted.map((p) => p.body)).toEqual([`Atlas ${t.id}: queued.`]);
+    });
+
+    it('the digest names a sub-task, falls back to "Agent", cuts long comments and drops what will not fit', async () => {
+        issues = [issue('ATL-1', ['development'])];
+        await configure();
+        await jiraSync.syncNow();
+        const t = await taskFor('ATL-1');
+        posted = [];
+        const sub = `${t.id}-S1`;
+        await testDb
+            .insertInto('items')
+            .values({ id: sub, type: 'sub_task', parent_id: t.id, project_id: 'p1', title: 'Child', status: 'draft' } as never)
+            .execute();
+        await insertAgent({ id: 'agent-named', name: 'Builder' });
+        await commentsService.create({ author: 'agent', agent_id: 'agent-named', issue_type: 'sub_task', issue_id: sub, body: 'x'.repeat(600) });
+        for (let n = 0; n < 45; n++) {
+            await commentsService.create({
+                author: 'owner',
+                issue_type: 'task',
+                issue_id: t.id,
+                body: `${n} ${'y'.repeat(495)}`,
+            });
+        }
+        await jiraSync.syncNow();
+        expect(posted).toHaveLength(1);
+        const body = posted[0]!.body;
+        expect(body).toMatch(/Builder on \S+ "Child": x{500}…/);
+        expect(body).toMatch(/…and \d+ more update\(s\) in Atlas\./);
+    });
+
+    it('advances past Jira-only comments without posting', async () => {
+        issues = [issue('ATL-1', ['development'])];
+        await configure();
+        await jiraSync.syncNow();
+        const t = await taskFor('ATL-1');
+        await setStatus(t.id, 'in_progress');
+        await jiraSync.syncNow();
+        (issues[0]?.fields['comment'] as { comments: FakeComment[] }).comments.push(jiraComment('From a teammate'));
+        posted = [];
+        await jiraSync.syncNow();
+        expect(posted).toEqual([]);
+        const row = await testDb
+            .selectFrom('jira_issues')
+            .select('pushed_comment_id')
+            .where('jira_key', '=', 'ATL-1')
+            .executeTakeFirstOrThrow();
+        const newest = await testDb
+            .selectFrom('comments')
+            .select((eb) => eb.fn.max('id').as('m'))
+            .where('item_id', '=', t.id)
+            .executeTakeFirstOrThrow();
+        expect(Number(row.pushed_comment_id)).toBe(Number(newest.m));
+    });
+
+    it('rejected credentials while posting stop the pass at the first issue', async () => {
+        issues = [issue('ATL-1', ['development']), issue('ATL-2', ['development'])];
+        await configure();
+        failCommentPost = 401;
+        await expect(jiraSync.syncNow()).resolves.toMatchObject({ comments_posted: 0 });
+        const cfg = await jiraSync.getConfig();
+        expect(cfg.last_sync_ok).toBe(false);
+        expect(cfg.last_sync_message?.match(/rejected the credentials/g)).toHaveLength(1);
+    });
+
+    it('rejected credentials moving a Draft Task back stop the pass too', async () => {
+        const MAP = { draft: ['Backlog'], ready: ['Selected for Development'] };
+        await testDb
+            .updateTable('projects')
+            .set({ jira_status_map: JSON.stringify(MAP) } as never)
+            .where('id', '=', 'p1')
+            .execute();
+        board = ['Backlog', 'Selected for Development'];
+        issues = [issue('ATL-1', ['development']), issue('ATL-2', ['development'])];
+        await configure();
+        await jiraSync.syncNow();
+        for (const k of ['ATL-1', 'ATL-2']) await setStatus((await taskFor(k)).id, 'draft');
+        const real = fakeFetch.getMockImplementation()!;
+        fakeFetch.mockImplementation(async (input, init) =>
+            /\/issue\/[^/]+$/.test(new URL(String(input)).pathname)
+                ? new Response(JSON.stringify({ errorMessages: ['no'] }), { status: 401 })
+                : real(input, init)
+        );
+        try {
+            await jiraSync.tick(new Date());
+        } finally {
+            fakeFetch.mockImplementation(real);
+        }
+        const cfg = await jiraSync.getConfig();
+        expect(cfg.last_sync_message?.match(/rejected the credentials/g)).toHaveLength(1);
+    });
+
+    it('any other failure moving a Draft Task back is reported and the pass goes on', async () => {
+        const MAP = { draft: ['Backlog'], ready: ['Selected for Development'] };
+        await testDb
+            .updateTable('projects')
+            .set({ jira_status_map: JSON.stringify(MAP) } as never)
+            .where('id', '=', 'p1')
+            .execute();
+        board = ['Backlog', 'Selected for Development'];
+        issues = [issue('ATL-1', ['development']), issue('ATL-2', ['development'])];
+        await configure();
+        await jiraSync.syncNow();
+        for (const k of ['ATL-1', 'ATL-2']) await setStatus((await taskFor(k)).id, 'draft');
+        const real = fakeFetch.getMockImplementation()!;
+        fakeFetch.mockImplementation(async (input, init) =>
+            /\/issue\/[^/]+$/.test(new URL(String(input)).pathname)
+                ? new Response(JSON.stringify({ errorMessages: ['no'] }), { status: 500 })
+                : real(input, init)
+        );
+        try {
+            await jiraSync.tick(new Date());
+        } finally {
+            fakeFetch.mockImplementation(real);
+        }
+        const cfg = await jiraSync.getConfig();
+        expect(cfg.last_sync_message?.match(/Jira 500/g)).toHaveLength(2);
+    });
+
+    it('tick skips while a sync is running, and between polls does nothing without credentials', async () => {
+        issues = [issue('ATL-1', ['development'])];
+        await configure();
+        const sync = jiraSync.syncNow();
+        await vi.waitFor(() => expect(fakeFetch).toHaveBeenCalled());
+        const before = fakeFetch.mock.calls.length;
+        await jiraSync.tick(new Date());
+        await sync;
+        expect(fakeFetch.mock.calls.length).toBeGreaterThanOrEqual(before);
+        const calls = fakeFetch.mock.calls.length;
+        await testDb.updateTable('jira_config').set({ api_token_encrypted: null }).execute();
+        await jiraSync.tick(new Date());
+        expect(fakeFetch.mock.calls.length).toBe(calls);
+    });
+});
+
+describe('jira bridge — following Jira status, edges', () => {
+    const MAP = { draft: ['Backlog'], ready: ['Selected for Development'], done: ['Done'] };
+    beforeEach(async () => {
+        board = ['Backlog', 'Selected for Development', 'Done'];
+        await testDb
+            .updateTable('projects')
+            .set({ jira_status_map: JSON.stringify(MAP) } as never)
+            .where('id', '=', 'p1')
+            .execute();
+    });
+    const setJira = (key: string, status: string) => {
+        issues.find((i) => i.key === key)!.fields['status'] = { name: status };
+    };
+
+    it('a Jira move to the status the Task already has changes nothing and says nothing', async () => {
+        const i = issue('ATL-1', ['design']);
+        i.fields['status'] = { name: 'Backlog' };
+        issues = [i];
+        await configure();
+        await jiraSync.syncNow();
+        const t = await taskFor('ATL-1');
+        await setStatus(t.id, 'ready');
+        setJira('ATL-1', 'Selected for Development');
+        await jiraSync.syncNow();
+        expect((await taskFor('ATL-1')).status).toBe('ready');
+        const moved = await testDb
+            .selectFrom('notifications')
+            .select('message')
+            .where('message', 'like', '%moved to%')
+            .execute();
+        expect(moved).toHaveLength(0);
+    });
+
+    it("reopening a Done Task with no workflow of its own goes through Draft onto the source's workflow", async () => {
+        const i = issue('ATL-1', ['development']);
+        i.fields['status'] = { name: 'Selected for Development' };
+        issues = [i];
+        await configure();
+        await jiraSync.syncNow();
+        const t = await taskFor('ATL-1');
+        await testDb.updateTable('items').set({ status: 'done', workflow_id: null }).where('id', '=', t.id).execute();
+        setJira('ATL-1', 'Done');
+        await jiraSync.syncNow();
+        setJira('ATL-1', 'Selected for Development');
+        await jiraSync.syncNow();
+        expect(await taskFor('ATL-1')).toMatchObject({ status: 'ready', workflow_id: 'wf-dev' });
+    });
+});

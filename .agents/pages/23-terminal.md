@@ -40,7 +40,7 @@ List every PTY-backed Claude Code, GitHub Copilot, or Ollama CLI session scoped 
 - **Start Session in the header** — the most frequent action; the dialog itself stays callback-driven so other pages (the multi-pane workspace, future deep-links) can reuse it inline.
 
 ## Modals / drawers
-- `StartSessionDialog` (`packages/web/src/components/StartSessionDialog.tsx`) — CLI toggle, project select, model select, item picker, title/branch/initial-prompt inputs. Calls `POST /api/cli/sessions` and emits `onCreated(session)` so the caller decides what to do next (this page navigates to the new session's deep link; the multi-pane workspace would set the new id into a pane slot).
+- `StartSessionDialog` (`packages/web/src/components/StartSessionDialog.tsx`) — CLI toggle, project select, model select, item picker, title/branch/initial-prompt inputs. Calls `POST /api/cli/sessions` and emits `onCreated(session)` so the caller decides what to do next (this page navigates to the new session's deep link; the multi-pane workspace would set the new id into a pane slot). In runner mode (Atlas Enterprise P4) it shows a **Runner** select (`RunnerPicker`) and posts `runner_id`; the session's checkout and PTY are on that runner and the terminal stream is relayed through the server. No runner online → "No runner online" alert and Start disabled.
 - `StopSessionModal` (`packages/web/src/components/StopSessionModal.tsx`) — "Stop session — review & finalize", reached from any session's Stop control. A full-height two-pane review, and the gate before Atlas commits + pushes + (optionally) opens a PR.
   - **Two scope tabs**: *Uncommitted* (worktree vs HEAD, incl. untracked — these carry the staging checkboxes) and *Committed on branch* (merge-base..HEAD, read-only). Together they are what the PR will contain.
   - **Left panel** `DiffFileList`: status letter, dir-dimmed path, `+N −M`, `← old/path` on renames, `bin` for binaries. **Right pane** `DiffFilePane`: split (default) or unified, per-file lazy patch fetch, hunk separators that expand context `3 → 25`, and gates on binary / too-large / >5 000-line diffs.
@@ -61,6 +61,7 @@ List every PTY-backed Claude Code, GitHub Copilot, or Ollama CLI session scoped 
 - (Indirectly via `StopSessionModal`) `POST /api/cli/sessions/:id/preflight-stop`, `GET /api/cli/sessions/:id/diff`, `GET /api/cli/sessions/:id/diff/file`, `POST /api/cli/sessions/:id/stop`
 
 ## Permissions / guards
+- The Start-session dialog's project list holds only projects where the caller is a member or admin (`useProjectRoles`).
 - Post-onboarding only.
 - The dialog requires a project — Start is disabled until one is picked.
 

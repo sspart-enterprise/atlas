@@ -45,7 +45,7 @@ const ROUTES = [
     '/reminders',
     '/guardrails',
     '/settings',
-    '/settings/credentials',
+    '/admin/credentials',
     '/analytics',
 ] as const;
 

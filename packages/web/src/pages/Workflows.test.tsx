@@ -237,3 +237,59 @@ describe('Workflows page', () => {
         ).toBeInTheDocument();
     });
 });
+
+describe('Workflows page — edges', () => {
+    beforeEach(() => {
+        isMobile = false;
+    });
+
+    it('counts a one-agent workflow in the singular and names unknown or missing projects', async () => {
+        const one = makeWorkflow().graph;
+        mount([
+            makeWorkflow({
+                id: 'wf-a',
+                name: 'Solo',
+                project_id: 'p-gone',
+                graph: { nodes: one.nodes.filter((n) => n.id !== 'review'), edges: [] },
+            }),
+            makeWorkflow({ id: 'wf-b', name: 'Orgwide', project_id: null }),
+        ]);
+        const solo = (await screen.findByText('Solo')).closest('[role="button"]') as HTMLElement;
+        await waitFor(() => expect(within(solo).getByText(/Unknown project/)).toBeInTheDocument());
+        expect(within(solo).getByText(/agent$/)).toBeInTheDocument();
+        const org = screen.getByText('Orgwide').closest('[role="button"]') as HTMLElement;
+        expect(within(org).getByText(/No project/)).toBeInTheDocument();
+        expect(within(org).getByText(/agents$/)).toBeInTheDocument();
+    });
+
+    it('says when the workflows could not load', async () => {
+        server.use(
+            http.get(`${BASE}/workflows`, () =>
+                HttpResponse.json({ error: 'Database is locked' }, { status: 500 })
+            )
+        );
+        renderWithProviders(<Workflows />);
+        expect(await screen.findByText(/Couldn.t load workflows: Database is locked/)).toBeInTheDocument();
+    });
+
+    it('browses the marketplace from the empty state', async () => {
+        server.use(http.get(`${BASE}/workflows`, () => HttpResponse.json([])));
+        renderWithProviders(
+            <Routes>
+                <Route path="/workflows" element={<Workflows />} />
+                <Route path="/agents/marketplace" element={<p>Marketplace page</p>} />
+            </Routes>,
+            { initialEntries: ['/workflows'] }
+        );
+        await userEvent.click(await screen.findByRole('button', { name: 'Browse marketplace' }));
+        expect(await screen.findByText('Marketplace page')).toBeInTheDocument();
+    });
+
+    it('closes the new-workflow dialog with Cancel', async () => {
+        mount();
+        await userEvent.click(await screen.findByRole('button', { name: /New workflow/ }));
+        const dialog = await screen.findByRole('dialog');
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+});

@@ -103,4 +103,4 @@ None.
 
 ## Also on this page, previously undocumented
 
-- **Stop run** and **Open workflow run** hero buttons (`AgentRunDetail.tsx:475-481`).
+- **Stop run** and **Open workflow run** hero buttons (`AgentRunDetail.tsx:475-481`). **Stop run** (and the phone bar's **Stop**) is hidden from a viewer on the run's project (spec §9, `useProjectRole(run.project_id)`); a project-less run always offers it. A member's own-Task limit (§5.1) is enforced by the API alone (403 + "Stop failed" toast): the run row carries no Task owner.

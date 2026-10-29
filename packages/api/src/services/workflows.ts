@@ -1,3 +1,4 @@
+import { scopeProjectsOrNull } from './authz.js';
 // Workflow CRUD, starter templates and run read-models (ADR 0014). Execution
 // lives in `workflow-engine.ts`.
 
@@ -26,6 +27,7 @@ import { computeNextWorkflowFire, kickWorkflowDispatch } from './workflow-engine
 import { marketplaceService } from './marketplace.js';
 import { eventsLog } from './events-log.js';
 import { broadcastSSE } from '../routes/events.js';
+import { itemScope } from './sse-streams.js';
 
 const TEMPLATES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'marketplace', 'workflows');
 let templatesCache: IWorkflowTemplate[] | null = null;
@@ -67,7 +69,6 @@ function asWorkflow(row: Record<string, unknown>): IWorkflow {
         // Filled in by `withUpgradeFlags`; resolving the source's current
         // version needs a lookup the row mapper has no business doing.
         upgrade_available: false,
-        team_managed: Boolean(row['team_managed']),
         created_at: row['created_at'] as string,
         updated_at: new Date(row['updated_at'] as string).toISOString(),
     };
@@ -126,9 +127,8 @@ async function assertValidGraph(
             else if (sub.project_id !== w.project_id) errors.push({ node_id: node.id, message: 'The sub-workflow belongs to a different project' });
         }
     }
-    if (errors.length > 0) {
-        throw new ApiError('validation_error', errors[0]?.message ?? 'Invalid workflow graph', 400, { graph_errors: errors });
-    }
+    const [first] = errors;
+    if (first) throw new ApiError('validation_error', first.message, 400, { graph_errors: errors });
 }
 
 /** Rules across the scalar fields; `w` is the workflow as it will be saved. */
@@ -168,9 +168,24 @@ async function resolveSchedule(s: ScheduleFields): Promise<{ cron_expr: string |
     } catch (err) {
         throw new ApiError('validation_error', (err as Error).message, 400);
     }
-    const settings = await db.selectFrom('settings').select('quiet_hours_timezone').where('id', '=', 1).executeTakeFirst();
-    const next = computeNextWorkflowFire(cron, new Date(), settings?.quiet_hours_timezone ?? undefined);
+    const org = await db.selectFrom('org_settings').select('scheduling_timezone').where('id', '=', 1).executeTakeFirst();
+    const next = computeNextWorkflowFire(cron, new Date(), org?.scheduling_timezone ?? undefined);
     return { cron_expr: cron, next_run_at: next?.toISOString() ?? null };
+}
+
+/** The org scheduling timezone changed: re-time every scheduled workflow on the new clock. */
+export async function rescheduleWorkflows(timezone: string): Promise<void> {
+    const rows = await db
+        .selectFrom('workflows')
+        .select(['id', 'cron_expr'])
+        .where('trigger', '=', 'schedule')
+        .where('cron_expr', 'is not', null)
+        .execute();
+    const now = new Date();
+    for (const row of rows) {
+        const next = computeNextWorkflowFire(row.cron_expr as string, now, timezone);
+        await db.updateTable('workflows').set({ next_run_at: next?.toISOString() ?? null }).where('id', '=', row.id).execute();
+    }
 }
 
 function assertProjectRule(w: Pick<IWorkflow, 'project_id' | 'input_kind' | 'use_worktree'>): void {
@@ -190,7 +205,7 @@ function emptyGraph(): IWorkflowGraph {
 }
 
 function broadcastWorkflowsChanged(): void {
-    broadcastSSE({ type: 'counts_changed', scope: 'sidenav' });
+    broadcastSSE({ type: 'counts_changed', scope: 'sidenav' }, 'org');
 }
 
 /** Cost of every agent step across the given workflow runs. */
@@ -204,44 +219,33 @@ async function runCost(runIds: string[]): Promise<number> {
 }
 
 export const workflowsService = {
-    async list(projectId?: string): Promise<IWorkflow[]> {
+    /** Project-less (org) workflows stay visible to everyone. */
+    async list(projectId?: string, visible: readonly string[] | null = null): Promise<IWorkflow[]> {
         let q = db.selectFrom('workflows').selectAll().orderBy('name', 'asc');
         if (projectId) q = q.where('project_id', '=', projectId);
+        q = scopeProjectsOrNull(q, 'project_id', visible);
         return this.withUpgradeFlags((await q.execute()).map((r) => asWorkflow(r as never)));
     },
 
     async get(id: string): Promise<IWorkflow | null> {
         const row = await db.selectFrom('workflows').selectAll().where('id', '=', id).executeTakeFirst();
         if (!row) return null;
-        const [one] = await this.withUpgradeFlags([asWorkflow(row as never)]);
-        return one ?? null;
+        // One in, one out: withUpgradeFlags maps the list it is given.
+        return (await this.withUpgradeFlags([asWorkflow(row as never)]))[0] as IWorkflow;
     },
 
     /**
-     * The version a marketplace source is currently at, or null when the id
-     * names nothing we can resolve (a deleted published entry, a template that
-     * shipped out of the catalog). Null means "cannot tell", and the caller
-     * treats that as "no upgrade" — never as "upgrade to nothing".
+     * Batch-resolves `upgrade_available` so a list costs one query per source.
      *
-     * Three shapes of id, because a sub-workflow imported from a published
-     * entry belongs to that entry rather than being one itself:
+     * A source version that resolves to nothing (a deleted published entry, a
+     * template that shipped out of the catalog) means "cannot tell", which is
+     * "no upgrade" — never "upgrade to nothing". Three shapes of source id,
+     * because a sub-workflow imported from a published entry belongs to that
+     * entry rather than being one itself:
      *   `delivery`              a shipped template
      *   `<uuid>`                a published entry
      *   `<uuid>:<bundle-ref>`   a sub-workflow inside a published entry
      */
-    async sourceVersion(sourceId: string): Promise<number | null> {
-        const entryId = sourceId.includes(':') ? sourceId.slice(0, sourceId.indexOf(':')) : sourceId;
-        const template = this.listTemplates().find((t) => t.id === entryId);
-        if (template) return template.version;
-        const row = await db
-            .selectFrom('published_workflows')
-            .select('version')
-            .where('id', '=', entryId)
-            .executeTakeFirst();
-        return row?.version ?? null;
-    },
-
-    /** Batch-resolves `upgrade_available` so a list costs one query per source. */
     async withUpgradeFlags(workflows: IWorkflow[]): Promise<IWorkflow[]> {
         const sourceIds = [...new Set(workflows.flatMap((w) => (w.marketplace_source_id ? [w.marketplace_source_id] : [])))];
         if (sourceIds.length === 0) return workflows;
@@ -257,7 +261,6 @@ export const workflowsService = {
                 .execute();
             for (const r of rows) publishedVersions.set(r.id, r.version);
         }
-        // Same resolution as `sourceVersion`, one query for the whole list.
         const versions = new Map(
             sourceIds.map((id) => [id, templates.get(entryOf(id)) ?? publishedVersions.get(entryOf(id)) ?? null]),
         );
@@ -388,7 +391,7 @@ export const workflowsService = {
             throw new ApiError('conflict', `Used as a sub-workflow by ${users.map((u) => u.name).join(', ')} — remove it from there first`, 409);
         }
         const res = await db.deleteFrom('workflows').where('id', '=', id).executeTakeFirst();
-        if (Number(res.numDeletedRows ?? 0) === 0) throw new ApiError('not_found', 'Workflow not found', 404);
+        if (Number(res.numDeletedRows) === 0) throw new ApiError('not_found', 'Workflow not found', 404);
         broadcastWorkflowsChanged();
     },
 
@@ -643,8 +646,11 @@ export const workflowsService = {
             .selectFrom('workflow_runs as wr')
             .innerJoin('workflows as w', 'w.id', 'wr.workflow_id')
             .leftJoin('items as i', 'i.id', 'wr.item_id')
+            .leftJoin('items as pi', 'pi.id', 'i.parent_id')
             .selectAll('wr')
             .select(['i.title as item_title', 'w.name as workflow_name'])
+            // authz-routes `ownerOf`: a sub-task's own owner, else its Task's.
+            .select((eb) => eb.fn.coalesce('i.owner_user_id', 'pi.owner_user_id').as('item_owner_user_id'))
             .where('wr.id', '=', runId)
             .executeTakeFirst();
         if (!row) return null;
@@ -681,6 +687,7 @@ export const workflowsService = {
         return {
             ...asRunSummary(row as never),
             workflow_name: row.workflow_name,
+            item_owner_user_id: row.item_owner_user_id ?? null,
             children: children.map((c) => asRunSummary(c as never)),
             total_cost_usd: await runCost([runId, ...children.map((c) => c.id)]),
             steps: steps.map((s) => ({
@@ -729,7 +736,7 @@ export const workflowsService = {
         if (workflowId) {
             // ADR 0018 — a Task's repos can be removed out from under it; a run
             // with nothing to check out would fail at worktree provisioning.
-            if ((item.repo_ids ?? []).length === 0) {
+            if (item.repo_ids.length === 0) {
                 throw new ApiError('conflict', 'This Task has no repos — add one to the project first', 409);
             }
             // Sub-tasks run inside their Task's workflow run (ADR 0015).
@@ -756,7 +763,7 @@ export const workflowsService = {
                 detail: `queued_for_workflow: ${workflowId}`,
             });
         }
-        broadcastSSE({ type: 'counts_changed', issueType: item.type as IssueType, issueId: itemId });
+        broadcastSSE({ type: 'counts_changed', issueType: item.type as IssueType, issueId: itemId }, itemScope(itemId));
         // Start it now if its workflow picks up Ready Tasks, instead of up to
         // a minute later on the tick.
         if (workflowId) void kickWorkflowDispatch('task_queued');

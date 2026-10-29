@@ -21,7 +21,7 @@ async function openRowMenu(page: Page, label: string) {
 }
 
 test('PAT: add, edit twice, replace and reveal the token, delete', async ({ page, request }) => {
-    await goto(page, '/settings/credentials');
+    await goto(page, '/admin/credentials');
     await page.getByRole('button', { name: /Add credential/ }).first().click();
     await page.getByRole('button', { name: 'Continue' }).click();
     const d = page.getByRole('dialog');
@@ -67,7 +67,7 @@ test('PAT: add, edit twice, replace and reveal the token, delete', async ({ page
 });
 
 test('Add credential is a floating button on phones @mobile', async ({ page }) => {
-    await goto(page, '/settings/credentials');
+    await goto(page, '/admin/credentials');
     const fab = page.locator('.MuiFab-root');
     await expect(fab).toBeVisible();
     await expect(fab).toHaveAccessibleName('Add credential');
@@ -76,7 +76,7 @@ test('Add credential is a floating button on phones @mobile', async ({ page }) =
 });
 
 test('PAT form validation and the edit Cancel button', async ({ page, request }) => {
-    await goto(page, '/settings/credentials');
+    await goto(page, '/admin/credentials');
     await page.getByRole('button', { name: /Add credential/ }).first().click();
     await page.getByRole('button', { name: 'Continue' }).click();
     const d = page.getByRole('dialog');
@@ -104,7 +104,7 @@ test('GitHub App: a missing folder and a corrupt key are refused before anything
     writeFileSync(join(dir, 'app-config.json'), JSON.stringify({ id: 1, slug: 'e2e-bad' }));
     writeFileSync(join(dir, 'bad.pem'), '-----BEGIN RSA PRIVATE KEY-----\nnot-a-key\n-----END RSA PRIVATE KEY-----\n');
     const tryFolder = async (folder: string) => {
-        await goto(page, '/settings/credentials', { allow: [/400 \(Bad Request\)/] });
+        await goto(page, '/admin/credentials', { allow: [/400 \(Bad Request\)/] });
         await page.getByRole('button', { name: /Add credential/ }).first().click();
         await page.getByRole('radio', { name: /GitHub App/i }).click();
         await page.getByRole('button', { name: 'Continue' }).click();
@@ -122,21 +122,9 @@ test('GitHub App: a missing folder and a corrupt key are refused before anything
     rmSync(dir, { recursive: true, force: true });
 });
 
-test('deleting the credential team config syncs with warns first', async ({ page, request }) => {
-    const created = await (await request.post(`${API}/api/credentials`, { data: { label: 'e2e-pat-team', kind: 'pat', token: 'ghp_e2eFAKEtoken0000000005' } })).json() as Cred;
-    await request.put(`${API}/api/team-config`, { data: { role: 'publisher', repo_url: 'https://github.com/acme/team.git', credential_id: created.id } });
-    await goto(page, '/settings/credentials');
-    await openRowMenu(page, 'e2e-pat-team');
-    await page.getByRole('menuitem', { name: /Delete credential/ }).click();
-    await expect(page.getByText(/Team config syncs with this credential/)).toBeVisible();
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-    await expect.poll(async () => (await apiGet<{ credential_id: string | null }>(request, '/api/team-config')).credential_id).toBeNull();
-    await request.put(`${API}/api/team-config`, { data: { role: 'off', repo_url: null } });
-});
-
 test('credentials are cards on phones: label and actions reachable without sideways scroll @mobile', async ({ page, request }) => {
     await request.post(`${API}/api/credentials`, { data: { label: 'e2e-pat-card', kind: 'pat', token: 'ghp_e2eFAKEtoken0000000006' } });
-    await goto(page, '/settings/credentials');
+    await goto(page, '/admin/credentials');
     const menu = page.getByRole('button', { name: 'Credential actions' }).first();
     const box = await menu.boundingBox();
     expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);

@@ -62,7 +62,7 @@ describe('WorkflowInspector', () => {
     it('titles each node type', () => {
         const titles: Array<[WorkflowNodeType, string]> = [
             ['agent', 'Agent step'],
-            ['owner', 'Owner'],
+            ['owner', 'Task owner'],
             ['subtasks', 'Sub-tasks step'],
             ['script', 'Script step'],
             ['end', 'End'],

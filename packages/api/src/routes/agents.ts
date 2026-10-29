@@ -1,4 +1,5 @@
-import type { FastifyInstance } from 'fastify';
+import { visibleProjectIds, visibleWhere } from '../services/authz.js';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/kysely-client.js';
 import {
@@ -7,6 +8,13 @@ import {
     RoleNotInCatalogError,
 } from '../services/agents.js';
 import { agentMemoryService } from '../services/agent-memory.js';
+import { actingUserId } from '../services/principal.js';
+import { executionMode, userRunner } from '../services/runner-exec.js';
+
+/** Spec §11 item 5: in runner mode the caller's runner does it (none online → 409). */
+async function callerRunner(req: FastifyRequest): Promise<string | null> {
+    return executionMode() === 'runner' ? userRunner(await actingUserId(req)) : null;
+}
 import { compilePromptFor } from '../services/compile-prompt.js';
 import {
     marketplaceService,
@@ -14,7 +22,6 @@ import {
     MarketplaceNotFoundError,
 } from '../services/marketplace.js';
 import { unpackAgentBundle, AgentBundleParseError } from '../services/agent-bundle.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 import {
     agentTestsService,
     AgentTestSuiteBusyError,
@@ -177,10 +184,10 @@ export async function agentsRoutes(app: FastifyInstance) {
         return reply.send(agent);
     });
 
-    app.post('/api/agents', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/agents', async (req, reply) => {
         const body = CreateAgentSchema.parse(req.body);
         try {
-            return reply.status(201).send(await agentsService.create(body));
+            return reply.status(201).send(await agentsService.create(body, await actingUserId(req)));
         } catch (err) {
             if (err instanceof ModelNotInRegistryError || err instanceof RoleNotInCatalogError) {
                 return reply.status(400).send({ error: err.message, code: err.code });
@@ -190,13 +197,13 @@ export async function agentsRoutes(app: FastifyInstance) {
         }
     });
 
-    app.patch('/api/agents/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/agents/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await agentsService.get(id)))
             return reply.status(404).send({ error: 'Agent not found' });
         const body = UpdateAgentSchema.parse(req.body);
         try {
-            return reply.send(await agentsService.update(id, body));
+            return reply.send(await agentsService.update(id, body, await actingUserId(req)));
         } catch (err) {
             if (err instanceof ModelNotInRegistryError || err instanceof RoleNotInCatalogError) {
                 return reply.status(400).send({ error: err.message, code: err.code });
@@ -206,7 +213,7 @@ export async function agentsRoutes(app: FastifyInstance) {
         }
     });
 
-    app.delete('/api/agents/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/agents/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await agentsService.get(id)))
             return reply.status(404).send({ error: 'Agent not found' });
@@ -216,7 +223,7 @@ export async function agentsRoutes(app: FastifyInstance) {
 
     app.get('/api/agents/:id/runs', async (req, reply) => {
         const { id } = req.params as { id: string };
-        return reply.send(await agentsService.getRuns(id));
+        return reply.send(await agentsService.getRuns(id, await visibleProjectIds(req)));
     });
 
     app.get('/api/agents/:id/checklists', async (req, reply) => {
@@ -224,7 +231,7 @@ export async function agentsRoutes(app: FastifyInstance) {
         return reply.send(await agentsService.getChecklists(id));
     });
 
-    app.put('/api/agents/:id/checklists', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.put('/api/agents/:id/checklists', async (req, reply) => {
         const { id } = req.params as { id: string };
         const body = AgentChecklistsPutSchema.parse(req.body);
         await agentsService.setChecklists(id, body.items);
@@ -238,7 +245,7 @@ export async function agentsRoutes(app: FastifyInstance) {
         return reply.send(await agentMemoryService.get(id));
     });
 
-    app.put('/api/agents/:id/memory', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.put('/api/agents/:id/memory', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await agentsService.get(id)))
             return reply.status(404).send({ error: 'Agent not found' });
@@ -254,12 +261,12 @@ export async function agentsRoutes(app: FastifyInstance) {
 
     app.post(
         '/api/agents/:id/memory/regenerate',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id } = req.params as { id: string };
             if (!(await agentsService.get(id)))
                 return reply.status(404).send({ error: 'Agent not found' });
-            const next = await agentMemoryService.regenerate(id, { trigger: 'manual' });
+            const runnerId = await callerRunner(req);
+            const next = await agentMemoryService.regenerate(id, { trigger: 'manual', ...(runnerId ? { runnerId } : {}) });
             return reply.status(202).send(next);
         }
     );
@@ -297,6 +304,13 @@ export async function agentsRoutes(app: FastifyInstance) {
             .selectFrom('commit_verifications')
             .selectAll()
             .where('agent_id', '=', id)
+            .where(
+                visibleWhere(
+                    '(select coalesce(it.project_id, ar.project_id) from agent_runs ar left join items it on it.id = ar.item_id where ar.id = commit_verifications.run_id)',
+                    await visibleProjectIds(req),
+                    true,
+                ),
+            )
             .orderBy('checked_at', 'desc')
             .limit(n)
             .execute();
@@ -380,8 +394,9 @@ export async function agentsRoutes(app: FastifyInstance) {
         // The spread was always in the same 20 rows and always thrown away. A
         // mean alone reads as a promise; a range reads as what it is.
         const sorted = [...costs].sort((a, b) => a - b);
+        // Only called on a non-empty list, so the index is always in range.
         const at = (q: number) =>
-            sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))];
+            sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))]!;
         const round = (v: number) => Number(v.toFixed(4));
         return reply.send({
             // Null rather than 0: "we do not know yet" and "it is free" are
@@ -396,7 +411,7 @@ export async function agentsRoutes(app: FastifyInstance) {
             estimated_range_usd:
                 sorted.length === 0
                     ? null
-                    : [round((at(0.25) ?? 0) * samples), round((at(0.75) ?? 0) * samples)],
+                    : [round(at(0.25) * samples), round(at(0.75) * samples)],
         });
     });
 
@@ -436,7 +451,7 @@ export async function agentsRoutes(app: FastifyInstance) {
 
     // Registered as a static path, so Fastify matches it ahead of `/api/agents/:id`.
     app.get('/api/agents/performance', async (req, reply) => {
-        const { days } = FleetQuerySchema.parse(req.query ?? {});
+        const { days } = FleetQuerySchema.parse(req.query);
         return reply.send(await fleetPerformance({ since: defaultSince(Number(days)) }));
     });
 
@@ -453,7 +468,7 @@ export async function agentsRoutes(app: FastifyInstance) {
         );
     });
 
-    app.post('/api/agents/:id/tests', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/agents/:id/tests', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await agentsService.get(id)))
             return reply.status(404).send({ error: 'Agent not found' });
@@ -470,7 +485,7 @@ export async function agentsRoutes(app: FastifyInstance) {
         );
     });
 
-    app.patch('/api/agent-tests/:testId', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/agent-tests/:testId', async (req, reply) => {
         const { testId } = req.params as { testId: string };
         if (!(await agentTestsService.get(testId)))
             return reply.status(404).send({ error: 'Agent test not found' });
@@ -478,7 +493,7 @@ export async function agentsRoutes(app: FastifyInstance) {
         return reply.send(await agentTestsService.update(testId, body));
     });
 
-    app.delete('/api/agent-tests/:testId', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/agent-tests/:testId', async (req, reply) => {
         const { testId } = req.params as { testId: string };
         await agentTestsService.remove(testId);
         return reply.status(204).send();
@@ -508,7 +523,6 @@ export async function agentsRoutes(app: FastifyInstance) {
 
     app.post(
         '/api/agent-tests/:testId/run',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { testId } = req.params as { testId: string };
             if (!(await agentTestsService.get(testId)))
@@ -524,6 +538,7 @@ export async function agentsRoutes(app: FastifyInstance) {
                     ...(body.project_id !== undefined ? { project_id: body.project_id } : {}),
                     ...(body.repo_id !== undefined ? { repo_id: body.repo_id } : {}),
                     ...(body.sandbox !== undefined ? { sandbox: body.sandbox } : {}),
+                    runner_id: await callerRunner(req),
                 })
             );
         }
@@ -542,7 +557,6 @@ export async function agentsRoutes(app: FastifyInstance) {
      */
     app.post(
         '/api/agents/:id/test-suite/runs',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id } = req.params as { id: string };
             if (!(await agentsService.get(id)))
@@ -556,6 +570,7 @@ export async function agentsRoutes(app: FastifyInstance) {
                         ...(body.project_id !== undefined ? { project_id: body.project_id } : {}),
                         ...(body.repo_id !== undefined ? { repo_id: body.repo_id } : {}),
                         ...(body.sandbox !== undefined ? { sandbox: body.sandbox } : {}),
+                        runner_id: await callerRunner(req),
                     })
                 );
             } catch (err) {
@@ -582,7 +597,7 @@ export async function agentsRoutes(app: FastifyInstance) {
      * makes a per-agent verdict safe where a cross-agent number is not.
      */
     app.get('/api/agent-qualification', async (req, reply) => {
-        const q = QualificationQuerySchema.parse(req.query ?? {});
+        const q = QualificationQuerySchema.parse(req.query);
         if (q.agent_id && !(await agentsService.get(q.agent_id))) {
             return reply.status(404).send({ error: 'Agent not found' });
         }
@@ -591,7 +606,6 @@ export async function agentsRoutes(app: FastifyInstance) {
 
     app.post(
         '/api/agents/:id/prompt-versions/:version/revert',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id, version } = req.params as { id: string; version: string };
             if (!(await agentsService.get(id)))
@@ -601,7 +615,7 @@ export async function agentsRoutes(app: FastifyInstance) {
                 return reply.status(400).send({ error: 'Invalid version' });
             }
             try {
-                const next = await agentsService.revertPrompt(id, v);
+                const next = await agentsService.revertPrompt(id, v, await actingUserId(req));
                 return reply.send(next);
             } catch (e) {
                 return reply.status(404).send({ error: (e as Error).message });
@@ -617,7 +631,6 @@ export async function agentsRoutes(app: FastifyInstance) {
 
     app.post(
         '/api/agents/:id/accept-upgrade',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id } = req.params as { id: string };
             /* v8 ignore next */
@@ -635,7 +648,6 @@ export async function agentsRoutes(app: FastifyInstance) {
 
     app.post(
         '/api/agents/:id/dismiss-upgrade',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id } = req.params as { id: string };
             try {
@@ -649,7 +661,7 @@ export async function agentsRoutes(app: FastifyInstance) {
         }
     );
 
-    app.post('/api/agents/:id/detach', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/agents/:id/detach', async (req, reply) => {
         const { id } = req.params as { id: string };
         try {
             return reply.send(await marketplaceService.detach(id));
@@ -676,7 +688,7 @@ export async function agentsRoutes(app: FastifyInstance) {
         }
     });
 
-    app.post('/api/agents/import', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/agents/import', async (req, reply) => {
         // Two upload modes: multipart for browser uploads (file picker) and
         // raw application/zip for curl / MCP. We accept either to keep the
         // ergonomics open.

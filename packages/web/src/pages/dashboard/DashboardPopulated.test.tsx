@@ -5,6 +5,7 @@ import { server } from '../../test-setup.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { DashboardPopulated } from './DashboardPopulated.js';
+import { makeUser } from '../../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -40,9 +41,7 @@ describe('DashboardPopulated', () => {
     it('uses fallback "there" when owner_name is empty', async () => {
         server.use(
             ...defaultHandlers,
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({ id: 1, owner_name: '', onboarding_complete: 1 })
-            )
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: '' })))
         );
         renderWithProviders(
             <DashboardPopulated data={{ awaiting: [], queue: [], kpis: baseKpis }} />
@@ -56,9 +55,7 @@ describe('DashboardPopulated', () => {
     it('uses fallback "there" when owner_name is whitespace-only', async () => {
         server.use(
             ...defaultHandlers,
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({ id: 1, owner_name: '   ', onboarding_complete: 1 })
-            )
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: '   ' })))
         );
         renderWithProviders(
             <DashboardPopulated data={{ awaiting: [], queue: [], kpis: baseKpis }} />

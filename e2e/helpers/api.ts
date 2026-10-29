@@ -3,9 +3,7 @@ import { expect, type APIRequestContext } from '@playwright/test';
 // Direct calls to the e2e API (global-setup.ts) for seeding what a spec needs.
 
 export const API = 'http://127.0.0.1:6001';
-// Mirrors global-setup.ts: the env file the e2e API reads and writes, and the
-// port its Telegram calls go to.
-export const E2E_ENV_FILE = new URL('../../e2e-logs/e2e.env', import.meta.url).pathname;
+// Mirrors global-setup.ts: the port the e2e API's Telegram calls go to.
 export const FAKE_TELEGRAM_PORT = 6091;
 // The e2e seed's only project (fixtures/run-seed.ts).
 const PROJECT_ID = 'e2e-terminal-project';
@@ -54,4 +52,29 @@ export function createWorkflow(
 
 export function createTask(request: APIRequestContext, title: string) {
     return apiPost<{ id: string; status: string }>(request, '/api/tasks', { project_id: PROJECT_ID, title });
+}
+
+// Atlas Enterprise P0: name/accent live on the signed-in user, the
+// notification channel, toggles and quiet hours on their preferences.
+export type Me = { id: string; display_name: string; accent_color: string; org_role: string };
+export type Prefs = {
+    notify_provider: 'telegram' | 'teams';
+    notify_token_set: boolean;
+    notify_chat_id: string | null;
+    notify_webhook_set: boolean;
+    notify_event_toggles: Record<string, boolean>;
+    notify_last_test_ok: number | null;
+    quiet_hours_from: string | null;
+    quiet_hours_to: string | null;
+    quiet_hours_enabled: boolean;
+    timezone: string | null;
+    terminal_idle_notify_seconds: number;
+};
+export const getMe = (request: APIRequestContext) => apiGet<Me>(request, '/api/auth/me');
+export const getPrefs = (request: APIRequestContext) => apiGet<Prefs>(request, '/api/me/preferences');
+
+export async function setPrefs(request: APIRequestContext, data: Record<string, unknown>): Promise<Prefs> {
+    const res = await request.patch(`${API}/api/me/preferences`, { data });
+    expect(res.status(), `PATCH /api/me/preferences: ${await res.text()}`).toBe(200);
+    return (await res.json()) as Prefs;
 }

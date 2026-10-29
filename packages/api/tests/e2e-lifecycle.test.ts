@@ -17,7 +17,7 @@ vi.mock('../src/routes/events.js', () => ({
 }));
 
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../src/server.js';
+import { buildTestApp } from './_auth.js';
 import { testDb, truncateAll, closeTestDb } from './_pg-db.js';
 import { seedFullTree } from './_items.js';
 
@@ -45,7 +45,7 @@ beforeEach(async () => {
         .values({ from_id: 'ATL-2', to_id: 'ATL-3', relation_type: 'relates_to' })
         .execute();
 
-    app = await buildApp({ logger: false });
+    app = await buildTestApp({ logger: false });
     await app.ready();
 });
 

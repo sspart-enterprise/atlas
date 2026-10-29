@@ -5,7 +5,9 @@
             "entry": [
                 "src/scripts/*.ts",
                 "src/db/migrations/*.ts",
-                "vitest.powershell.config.ts"
+                "vitest.powershell.config.ts",
+                "tests/runner-e2e/*.e2e.ts",
+                "tests/runner-e2e/fake-claude.mjs"
             ],
             "ignore": [
                 "src/db/types.ts"
@@ -34,8 +36,6 @@
         "duplicates": "off"
     },
     "ignoreBinaries": [
-        "where.exe",
-        "reg",
-        "icacls"
+        "where.exe"
     ]
 }

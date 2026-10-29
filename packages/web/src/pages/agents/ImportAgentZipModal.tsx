@@ -50,9 +50,9 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
     };
 
     const handleSubmit = async () => {
-        /* v8 ignore next */
         // Defensive guard only — the Import button's disabled={!file || uploading}
         // means handleSubmit can never fire while file is null.
+        /* v8 ignore next */
         if (!file) return;
         setUploading(true);
         setError(null);

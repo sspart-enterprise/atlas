@@ -3,32 +3,23 @@ import { screen, waitFor, fireEvent } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { makeOrgSettings, makePreferences } from '../test-utils/factories.js';
 import { Settings } from './Settings.js';
 
 const BASE = 'http://localhost:3000/api';
 
 function baseHandlers() {
     return [
-        // Override default /api/settings to include workspace_path='' so FolderPicker doesn't crash
-        http.get(`${BASE}/settings`, () =>
-            HttpResponse.json({
-                id: 1,
-                owner_name: 'Owner',
-                onboarding_complete: 1,
-                workspace_path: '',
-                server_root: '',
-                accent_color: null,
-            })
-        ),
+        http.get(`${BASE}/settings`, () => HttpResponse.json(makeOrgSettings())),
         ...defaultHandlers,
         http.get(`${BASE}/cli-models`, () => HttpResponse.json([])),
         http.get(`${BASE}/tool-catalog`, () => HttpResponse.json({ groups: [] })),
         http.get(`${BASE}/tools/matrix`, () => HttpResponse.json({})),
-        http.get(`${BASE}/settings/env`, () => HttpResponse.json({ vars: [] })),
         // Sub-tab queries — silence MSW unhandled-request errors for tab content components
         http.get(`${BASE}/credentials`, () => HttpResponse.json([])),
-        http.patch(`${BASE}/settings/notifications`, () => HttpResponse.json({})),
+        http.patch(`${BASE}/me/preferences`, () => HttpResponse.json(makePreferences())),
     ];
 }
 
@@ -41,13 +32,34 @@ describe('Settings page', () => {
         expect(container.firstChild).toBeInTheDocument();
     });
 
-    it('renders the Settings heading', async () => {
+    it('is "Preferences" with only the personal tabs (spec §9)', async () => {
         server.use(...baseHandlers());
         renderWithProviders(<Settings />, { initialEntries: ['/settings'] });
-        await waitFor(() => {
-            expect(screen.getByText('Settings')).toBeInTheDocument();
-        });
+        expect(await screen.findByRole('heading', { name: 'Preferences' })).toBeInTheDocument();
+        expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+            'Profile',
+            'Notifications',
+            'Help & About',
+        ]);
     });
+
+    it.each(['secrets', 'models', 'jira'])(
+        'sends the old ?tab=%s to its Admin page',
+        async (tab) => {
+            server.use(...baseHandlers());
+            function Where() {
+                return <>at:{useLocation().pathname}</>;
+            }
+            renderWithProviders(
+                <Routes>
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="/admin/:section" element={<Where />} />
+                </Routes>,
+                { initialEntries: [`/settings?tab=${tab}`] }
+            );
+            expect(await screen.findByText(`at:/admin/${tab}`)).toBeInTheDocument();
+        }
+    );
 
     it('renders tab bar with all 6 tabs visible', async () => {
         server.use(...baseHandlers());
@@ -74,35 +86,9 @@ describe('Settings page', () => {
             { timeout: 8000 }
         );
         const tabs = screen.queryAllByRole('tab');
-        // Click the second tab (index 1 = Environment) to exercise setTab(non-profile)
+        // Click the second tab to exercise setTab(non-profile)
         if (tabs[1]) fireEvent.click(tabs[1]);
         expect(document.body).toBeTruthy();
-    });
-
-    it('exercises setTab profile branch (params.delete) via URL — no click needed', async () => {
-        server.use(...baseHandlers());
-        // Start on models tab so the tab bar renders; profile tab is already selected by default
-        // when URL has no ?tab — this test just verifies initial rendering with models tab selected
-        renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=models'] });
-        await waitFor(
-            () => {
-                expect(screen.queryAllByRole('tab').length).toBeGreaterThan(0);
-            },
-            { timeout: 8000 }
-        );
-        // Exercises the params.set('tab', next) path by clicking a non-profile tab
-        const tabs = screen.queryAllByRole('tab');
-        // Click the last tab (help, index 5) — exercises setTab with a non-default value
-        const lastTab = tabs[tabs.length - 1];
-        if (lastTab) fireEvent.click(lastTab);
-        expect(document.body).toBeTruthy();
-    });
-
-    it('initialises to secrets tab when ?tab=secrets is in URL (isTabKey valid path)', async () => {
-        server.use(...baseHandlers());
-        renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=secrets'] });
-        const secretsTab = await screen.findByRole('tab', { name: /shared secrets/i });
-        expect(secretsTab).toHaveAttribute('aria-selected', 'true');
     });
 
     it('coerces legacy ?tab=telegram to notifications tab (coerceTab branch)', async () => {
@@ -141,38 +127,17 @@ describe('Settings page', () => {
         });
     });
 
-    it('falls back to "Owner" label when owner_name is null (settings?.owner_name || branch)', async () => {
-        // Covers the `settings?.owner_name || 'Owner'` falsy branch
-        server.use(
-            ...baseHandlers(),
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({
-                    id: 1,
-                    owner_name: null,
-                    onboarding_complete: 1,
-                    workspace_path: '',
-                    server_root: '',
-                    accent_color: null,
-                })
-            )
-        );
-        renderWithProviders(<Settings />, { initialEntries: ['/settings'] });
-        // When owner_name is null → ownerName = 'Owner' (the fallback)
-        await waitFor(
-            () => {
-                expect(screen.queryAllByRole('tab').length).toBeGreaterThan(0);
-            },
-            { timeout: 8000 }
-        );
-        // The subtitle "Owner · local app · ..." should render with the fallback
-        const ownerText = document.body.textContent ?? '';
-        expect(ownerText).toMatch(/Owner/);
+    it('has no Environment tab, even for an org admin (spec §9: deployment env lives in the container)', async () => {
+        server.use(...baseHandlers());
+        renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=environment'] });
+        expect(await screen.findByRole('tab', { name: /Profile/ })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.queryByRole('tab', { name: /Environment/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('tab', { name: /Team config/ })).not.toBeInTheDocument();
     });
 
     it('navigates back to profile tab from another tab (setTab profile branch — params.delete)', async () => {
         server.use(...baseHandlers());
-        // Start on environment tab
-        renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=environment'] });
+        renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=notifications'] });
         await waitFor(
             () => {
                 expect(screen.queryAllByRole('tab').length).toBeGreaterThan(0);
@@ -180,7 +145,7 @@ describe('Settings page', () => {
             { timeout: 8000 }
         );
         const tabs = screen.queryAllByRole('tab');
-        // Click the Profile tab (index 0) while already on environment → exercises params.delete branch
+        // Click the Profile tab (index 0) while already on notifications → exercises params.delete branch
         if (tabs[0]) fireEvent.click(tabs[0]);
         expect(document.body).toBeTruthy();
     });

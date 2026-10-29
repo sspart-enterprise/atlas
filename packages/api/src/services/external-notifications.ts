@@ -1,37 +1,38 @@
 import { db } from '../db/kysely-client.js';
-import { settingsService } from './settings.js';
 import { notificationsService, SKIPPED_NO_CHANNEL, SKIPPED_WHILE_HELD } from './notifications.js';
 import { telegramTransport } from './transports/telegram.js';
 import { teamsTransport } from './transports/teams.js';
 import { flushDeferredPush } from './web-push.js';
+import {
+    getNotifyChannel,
+    listNotifyRecipients,
+    recordNotifyTest,
+    type IGatingPrefs,
+    type INotifyRecipient,
+} from './user-preferences.js';
 import { EXTERNAL_NOTIFICATION_EVENT_LABELS } from '@atlas/shared';
-import type {
-    ISettings,
-    ExternalNotificationEventKey,
-    ExternalNotificationProvider,
-} from '@atlas/shared';
+import type { ExternalNotificationEventKey, ExternalNotificationProvider } from '@atlas/shared';
 import type { ExternalNotificationTransport } from './transports/types.js';
 
-// Orchestrator for the channel-agnostic external-notification surface.
-// Owns the gating (quiet hours + per-event toggles) and dispatches to the
-// active transport (Telegram or Teams) selected by
-// `settings.external_notification_provider`.
+// Orchestrator for the channel-agnostic external-notification surface. Owns
+// the gating (quiet hours + per-event toggles) and dispatches each recipient's
+// copy to that user's transport (Telegram or Teams).
+//
+// Recipients (Atlas Enterprise P0, owner ruling 2026-10-27): until P2 picks
+// recipients per event, every active user with a working channel gets every
+// external notification, each gated by their OWN toggles and quiet hours.
+// A notification row still carries one delivery state, so a quiet-hours hold
+// is aggregate: users outside quiet hours get it at once; the row is held for
+// the users who were inside quiet hours when it was raised, and the flush
+// sends it to exactly those users once every one of them is out — nobody gets
+// it twice. P2 replaces this with one row per recipient.
 
 const transports: Record<ExternalNotificationProvider, ExternalNotificationTransport> = {
     telegram: telegramTransport,
     teams: teamsTransport,
 };
 
-type GatingSettings = Pick<
-    ISettings,
-    | 'external_notification_event_toggles'
-    | 'quiet_hours_from'
-    | 'quiet_hours_to'
-    | 'quiet_hours_timezone'
-    | 'quiet_hours_enabled'
->;
-
-// The Owner's wall-clock HH:MM. A zone the formatter rejects (a hand-edited
+// A user's wall-clock HH:MM. A zone the formatter rejects (a hand-edited
 // row, an engine without that zone) falls back to server-local time: a bad
 // zone must never make every send throw.
 function localHHMM(now: Date, tz: string | null): string {
@@ -52,44 +53,30 @@ function localHHMM(now: Date, tz: string | null): string {
     return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 }
 
-// True iff `now` falls within the configured quiet-hours window AND the
-// feature is currently enabled. With the toggle off, the window is ignored
-// even if from/to are still populated — that's the whole point of
-// separating the boolean from the time fields. `from == to` is an empty
-// window (off), not "all day".
+// True iff `now` falls within the user's quiet-hours window AND the feature is
+// enabled. With the toggle off, the window is ignored even if from/to are
+// still populated. `from == to` is an empty window (off), not "all day".
 export function isInQuietHours(
-    settings: Pick<
-        GatingSettings,
-        'quiet_hours_enabled' | 'quiet_hours_from' | 'quiet_hours_to' | 'quiet_hours_timezone'
-    >,
+    g: Pick<IGatingPrefs, 'quiet_hours_enabled' | 'quiet_hours_from' | 'quiet_hours_to' | 'timezone'>,
     now: Date = new Date(),
 ): boolean {
-    if (settings.quiet_hours_enabled !== 1) return false;
-    const { quiet_hours_from: from, quiet_hours_to: to, quiet_hours_timezone: tz } = settings;
+    if (g.quiet_hours_enabled !== 1) return false;
+    const { quiet_hours_from: from, quiet_hours_to: to } = g;
     if (!from || !to || from === to) return false;
-
-    const local = localHHMM(now, tz);
+    const local = localHHMM(now, g.timezone);
     // Wrap-around windows (22:00 → 08:00) are the common overnight case.
     if (from < to) return local >= from && local < to;
     return local >= from || local < to;
 }
 
-// Events that default to OFF (must be explicitly toggled on by the Owner
-// in Settings → Notifications). Most events default to ON; opt-out events
-// like the high-volume Terminal idle pings stay quiet until requested.
-const DEFAULT_OFF_EVENT_KEYS = new Set<ExternalNotificationEventKey>([
-    'terminal.waiting_for_input',
-]);
+// Events that default to OFF (must be explicitly toggled on). Most events
+// default to ON; opt-out events like the high-volume Terminal idle pings stay
+// quiet until requested.
+const DEFAULT_OFF_EVENT_KEYS = new Set<ExternalNotificationEventKey>(['terminal.waiting_for_input']);
 
-function isEventEnabled(eventKey: string, settings: GatingSettings): boolean {
-    let toggles: Record<string, boolean> = {};
-    try {
-        toggles = JSON.parse(settings.external_notification_event_toggles || '{}');
-    } catch {
-        // Corrupt JSON: treat as "no opinion, fall back to per-event defaults".
-    }
+function isEventEnabled(eventKey: string, g: Pick<IGatingPrefs, 'notify_event_toggles'>): boolean {
+    const toggles = g.notify_event_toggles ?? {};
     if (toggles[eventKey] === false) return false;
-    // Default-off events require an explicit `true` toggle.
     if (toggles[eventKey] !== true && DEFAULT_OFF_EVENT_KEYS.has(eventKey as ExternalNotificationEventKey)) return false;
     return true;
 }
@@ -99,63 +86,71 @@ function skippedTurnedOff(eventKey: string): string {
     return `Skipped: ${label ? `"${label}"` : eventKey} is turned off in Settings`;
 }
 
-/** One rule for every channel the Owner is pinged on: off, held, or send now. */
-export async function outwardGate(eventKey: string | null, now: Date = new Date()): Promise<'off' | 'hold' | 'send'> {
-    const gating = await loadGatingSettings();
-    if (eventKey && !isEventEnabled(eventKey, gating)) return 'off';
-    return isInQuietHours(gating, now) ? 'hold' : 'send';
+/** One rule for every channel a user is pinged on: off, held, or send now. */
+export function outwardGate(eventKey: string | null, g: IGatingPrefs, now: Date = new Date()): 'off' | 'hold' | 'send' {
+    if (eventKey && !isEventEnabled(eventKey, g)) return 'off';
+    return isInQuietHours(g, now) ? 'hold' : 'send';
 }
 
 export function shouldSendForEvent(
     eventKey: ExternalNotificationEventKey,
-    settings: GatingSettings,
+    g: IGatingPrefs,
     now: Date = new Date(),
 ): boolean {
     // Quiet hours are the global mute — checked first so neither toggle
     // override nor missing toggle can punch through it.
-    if (isInQuietHours(settings, now)) return false;
-    return isEventEnabled(eventKey, settings);
-}
-
-async function loadGatingSettings(): Promise<GatingSettings> {
-    return (await db
-        .selectFrom('settings')
-        .select([
-            'external_notification_event_toggles',
-            'quiet_hours_from',
-            'quiet_hours_to',
-            'quiet_hours_timezone',
-            'quiet_hours_enabled',
-        ])
-        .where('id', '=', 1)
-        .executeTakeFirstOrThrow()) as unknown as GatingSettings;
-}
-
-// The transport hop alone, no gating. False = no channel configured.
-async function transportSend(message: string): Promise<boolean> {
-    // getWithSecrets: `transport.isConfigured(settings)` reads
-    // external_notification_webhook_url (teams) and
-    // external_notification_token / _chat_id (telegram). The redacted
-    // `.get()` returns null for those, so isConfigured() would always
-    // return false and every notification would be silently dropped.
-    const settings = await settingsService.getWithSecrets();
-    const transport = transports[settings.external_notification_provider];
-    if (!transport.isConfigured(settings)) return false;
-    // Pass the already-decrypted settings down so the transport doesn't
-    // hit the DB a second time, and so the isConfigured check above and the
-    // send use the same snapshot. See ExternalNotificationTransport.send.
-    await transport.send(message, settings);
-    return true;
-}
-
-export async function channelConfigured(): Promise<boolean> {
-    const settings = await settingsService.getWithSecrets();
-    return transports[settings.external_notification_provider].isConfigured(settings);
+    if (isInQuietHours(g, now)) return false;
+    return isEventEnabled(eventKey, g);
 }
 
 /**
- * Deliver a notification row now, ignoring quiet hours — Resend/Retry (the
- * Owner pressed it) and the deferred flush. pending → sent | none | failed.
+ * Who a held row is waiting for: recipients enabled for its event who were in
+ * quiet hours when it was held. Judged with today's prefs, so if someone
+ * since turned quiet hours off nobody matches; then everyone enabled and not
+ * in quiet hours now gets it, rather than the row being dropped.
+ */
+// ponytail: prefs edited while a row is held can re-send to a user who got it
+// immediately; P2's one-row-per-recipient removes the guesswork.
+function heldFor(recipients: INotifyRecipient[], eventKey: string | null, heldAt: Date, now: Date): INotifyRecipient[] {
+    const held = recipients.filter((r) => outwardGate(eventKey, r.gating, heldAt) === 'hold');
+    return held.length > 0 ? held : recipients.filter((r) => outwardGate(eventKey, r.gating, now) === 'send');
+}
+
+/** Send to each recipient; true if at least one copy went out. Every recipient is tried before a failure is raised. */
+async function sendTo(recipients: INotifyRecipient[], message: string): Promise<boolean> {
+    const errors: string[] = [];
+    let delivered = false;
+    for (const r of recipients) {
+        try {
+            await transports[r.channel.provider].send(message, r.channel);
+            delivered = true;
+        } catch (err) {
+            errors.push(err instanceof Error ? err.message : String(err));
+        }
+    }
+    if (errors.length > 0) throw new Error(errors.join('; '));
+    return delivered;
+}
+
+/** Recipients for one row: its addressee only, or (system events) everyone with a channel. */
+function addressed(recipients: INotifyRecipient[], userId: string | null): INotifyRecipient[] {
+    return userId ? recipients.filter((r) => r.user_id === userId) : recipients;
+}
+
+async function rowUserId(notificationId: number): Promise<string | null> {
+    const row = await db.selectFrom('notifications').select('user_id').where('id', '=', notificationId).executeTakeFirst();
+    return row?.user_id ?? null;
+}
+
+/** One user's channel as a recipient list ([] when they have none) — Resend and Send Test act for the caller. */
+export async function userRecipients(userId: string): Promise<INotifyRecipient[]> {
+    return addressed(await listNotifyRecipients(), userId);
+}
+
+/**
+ * Deliver a notification row to the given recipients now, ignoring quiet
+ * hours — Resend/Retry (a user pressed it) and the deferred flush.
+ * pending → sent | none | failed.
  */
 export async function deliverExternalNow(
     notificationId: number,
@@ -164,13 +159,13 @@ export async function deliverExternalNow(
     // keeps a reason so the log shows it Skipped (with Send now) instead of
     // the hold silently vanishing.
     noChannelReason: string | null = null,
+    recipients?: INotifyRecipient[],
 ): Promise<void> {
     await notificationsService.updateExternalStatus(notificationId, 'pending');
     try {
-        // An unconfigured skip is not a delivery — revert to 'none' (the
-        // schema's "no external delivery" value) so the Notification Log
-        // never claims "Sent" with no channel connected.
-        const delivered = await transportSend(message);
+        // An unconfigured skip is not a delivery — revert to 'none' so the
+        // Notification Log never claims "Sent" with no channel connected.
+        const delivered = await sendTo(recipients ?? addressed(await listNotifyRecipients(), await rowUserId(notificationId)), message);
         await notificationsService.updateExternalStatus(
             notificationId,
             delivered ? 'sent' : 'none',
@@ -187,10 +182,10 @@ export async function deliverExternalNow(
 }
 
 /**
- * The outward send for a notification row. An event toggled off leaves the
- * row at `none`. Inside quiet hours the row is HELD (`pending` +
- * `external_deferred_at`) and `flushDeferredExternal` sends it once the window
- * ends — nothing is dropped. Otherwise it is delivered now.
+ * The outward send for a notification row. A user with the event toggled off
+ * is skipped; users inside quiet hours are held (the row becomes `pending` +
+ * `external_deferred_at`, see `flushDeferredExternal`); everyone else gets it
+ * now. Nothing is dropped.
  */
 export async function sendExternalForNotification(
     notificationId: number,
@@ -200,82 +195,147 @@ export async function sendExternalForNotification(
     eventKey?: ExternalNotificationEventKey | string,
     now: Date = new Date(),
 ): Promise<void> {
-    const gating = await loadGatingSettings();
-    if (eventKey && !isEventEnabled(eventKey, gating)) {
-        // Leave a reason so the Notification Log shows it Skipped (with Send
-        // now) — a bare `none` hides the row and "why didn't I get it?" has no
-        // answer anywhere in the UI.
-        await notificationsService.updateExternalStatus(notificationId, 'none', skippedTurnedOff(eventKey));
+    const recipients = addressed(await listNotifyRecipients(), await rowUserId(notificationId));
+    const key = eventKey ?? null;
+    const sendNow = recipients.filter((r) => outwardGate(key, r.gating, now) === 'send');
+    const held = recipients.filter((r) => outwardGate(key, r.gating, now) === 'hold');
+    if (key && recipients.length > 0 && sendNow.length === 0 && held.length === 0) {
+        // Everyone turned it off. Leave a reason so the Notification Log shows
+        // it Skipped (with Send now) — a bare `none` hides the row.
+        await notificationsService.updateExternalStatus(notificationId, 'none', skippedTurnedOff(key));
         return;
     }
-    if (isInQuietHours(gating, now)) {
-        // Holding for a channel that isn't there would show "Held" for a send
-        // that can never happen.
-        if (await channelConfigured()) {
-            await notificationsService.holdExternal(notificationId, now, eventKey ?? null);
+    let partialFailure: string | null = null;
+    if (sendNow.length > 0 || held.length === 0) {
+        try {
+            await deliverExternalNow(notificationId, message, null, sendNow);
+        } catch (err) {
+            if (held.length === 0) throw err;
+            partialFailure = `Partly failed: ${err instanceof Error ? err.message : String(err)}`;
         }
-        return;
     }
-    await deliverExternalNow(notificationId, message);
+    if (held.length > 0) await notificationsService.holdExternal(notificationId, now, key, partialFailure);
+}
+
+/** `sendExternalForNotification` for each recipient's row of one event; every row is tried before a failure is raised. */
+export async function sendExternalForEach(
+    rows: ReadonlyArray<{ id: number; message: string }>,
+    eventKey?: ExternalNotificationEventKey | string,
+): Promise<void> {
+    let first: unknown = null;
+    for (const n of rows) {
+        try {
+            await sendExternalForNotification(n.id, n.message, eventKey);
+        } catch (err) {
+            first ??= err;
+        }
+    }
+    if (first) throw first;
 }
 
 /** A claim older than this is a send whose process died mid-flight. */
 export const STUCK_SEND_MS = 10 * 60_000;
 
 /**
- * Minute tick, once quiet hours are over:
- * - every held row goes out oldest first, prefixed with when it was raised —
- *   unless its event was toggled off while it was held (→ `none`, "Skipped");
+ * Minute tick:
+ * - a held row goes out once every user it was held for is out of quiet
+ *   hours, to exactly those users, prefixed with when it was raised (in each
+ *   user's zone); users who turned the event off meanwhile are skipped;
  * - a send stuck in flight for 10 minutes (the process died mid-send) is
  *   retried once more; stuck again, it is marked failed.
  * Returns how many rows were claimed. A failed send marks its row `failed`
  * (Retry is on the log) and the sweep carries on.
  */
 export async function flushDeferredExternal(now: Date = new Date()): Promise<number> {
-    const gating = await loadGatingSettings();
-    if (isInQuietHours(gating, now)) return 0;
     await flushDeferredPush(now);
-    const held = await notificationsService.claimDeferred(now);
-    const stuck = await notificationsService.reclaimStuck(new Date(now.getTime() - STUCK_SEND_MS), now);
-    const jobs = [
-        ...held.map((row) => ({
-            row,
-            text: `Held during quiet hours · ${localHHMM(new Date(row.created_at), gating.quiet_hours_timezone)}\n${row.message}`,
-        })),
-        ...stuck.map((row) => ({ row, text: row.message })),
-    ];
-    for (const { row, text } of jobs) {
-        if (row.external_event_key && !isEventEnabled(row.external_event_key, gating)) {
-            await notificationsService.updateExternalStatus(row.id, 'none', SKIPPED_WHILE_HELD);
+    const recipients = await listNotifyRecipients();
+    const deferred = await notificationsService.listDeferred();
+    const heldAt = new Map(deferred.map((d) => [d.id, new Date(d.held_at)]));
+    const owner = new Map(deferred.map((d) => [d.id, d.user_id]));
+    const ready = deferred.filter((row) =>
+        heldFor(addressed(recipients, row.user_id), row.external_event_key, new Date(row.held_at), now).every(
+            (r) => !isInQuietHours(r.gating, now),
+        ),
+    );
+    const held = await notificationsService.claimDeferred(
+        now,
+        ready.map((r) => r.id),
+    );
+    // A stuck send was an immediate one; retry it once someone can receive it.
+    const allQuiet = recipients.length > 0 && recipients.every((r) => isInQuietHours(r.gating, now));
+    const stuck = allQuiet ? [] : await notificationsService.reclaimStuck(new Date(now.getTime() - STUCK_SEND_MS), now);
+    let claimed = 0;
+    for (const row of held) {
+        claimed += 1;
+        const targets = heldFor(
+            addressed(recipients, owner.get(row.id) ?? row.user_id),
+            row.external_event_key,
+            heldAt.get(row.id) ?? new Date(row.created_at),
+            now,
+        );
+        if (targets.length === 0) {
+            await notificationsService.updateExternalStatus(
+                row.id,
+                'none',
+                row.external_event_key ? SKIPPED_WHILE_HELD : SKIPPED_NO_CHANNEL,
+            );
             continue;
         }
         try {
-            await deliverExternalNow(row.id, text, SKIPPED_NO_CHANNEL);
+            await notificationsService.updateExternalStatus(row.id, 'pending');
+            const errors: string[] = [];
+            for (const r of targets) {
+                const text = `Held during quiet hours · ${localHHMM(heldAt.get(row.id) ?? new Date(row.created_at), r.gating.timezone)}\n${row.message}`;
+                try {
+                    await transports[r.channel.provider].send(text, r.channel);
+                } catch (err) {
+                    errors.push(err instanceof Error ? err.message : String(err));
+                }
+            }
+            if (errors.length > 0) throw new Error(errors.join('; '));
+            await notificationsService.updateExternalStatus(row.id, 'sent', null);
+        } catch (err) {
+            await notificationsService.updateExternalStatus(row.id, 'failed', err instanceof Error ? err.message : String(err));
+        }
+    }
+    for (const row of stuck) {
+        claimed += 1;
+        try {
+            // Re-gate: a retry must not reach someone who turned the event off.
+            const eligible = addressed(recipients, row.user_id).filter(
+                (r) => outwardGate(row.external_event_key, r.gating, now) !== 'off',
+            );
+            await deliverExternalNow(row.id, row.message, SKIPPED_NO_CHANNEL, eligible);
         } catch {
             /* row is marked failed; keep flushing the rest */
         }
     }
-    return jobs.length;
+    return claimed;
 }
 
 /**
- * An outward message Claude sends on the Owner's behalf (MCP
+ * An outward message Claude sends on a user's behalf (MCP
  * `sendExternalNotification`). It gets a log-only row (`in_app: false`) so it
  * is held through quiet hours, gated by its event toggle and tracked in the
  * Notification Log like every other send — but never lands in the feed.
  */
 export async function sendOwnerExternalMessage(
     message: string,
-    eventKey?: string,
+    eventKey: string | undefined,
+    // Only the user the caller acts for: a run's user, or the signed-in one.
+    userId: string,
 ): Promise<{ notification_id: number; external_status: string; held: boolean }> {
-    const n = await notificationsService.create({
+    const [n] = await notificationsService.create({
         event_type: 'mcp_external',
+        user_id: userId,
         message,
         kind: 'system',
         agent_id: null,
         link_url: '/notifications?tab=external',
         in_app: false,
     });
+    /* v8 ignore next -- an addressed create always returns its one row */
+    if (!n) throw new Error('notification row was not created');
     try {
         await sendExternalForNotification(n.id, message, eventKey);
     } catch {
@@ -287,18 +347,14 @@ export async function sendOwnerExternalMessage(
     return { notification_id: n.id, external_status: status, held: status === 'pending' && row?.external_deferred_at != null };
 }
 
-export async function testExternalNotification(): Promise<{
+/** The Send Test button: tests the caller's own channel and records the result on their row. */
+export async function testExternalNotification(userId: string): Promise<{
     ok: boolean;
     error?: string;
     endpoint_label?: string | null;
 }> {
-    // Use `getWithSecrets` for consistency with `transportSend`
-    // above — this helper currently only reads `external_notification_provider`
-    // (which is present on both accessors), so the switch is defensive.
-    // The 2026-07-03 audit flagged the redacted-accessor call as a
-    // landmine: a later change reading token/webhook via `settings` here
-    // would silently see null and report every configured provider as
-    // 'unconfigured', breaking the Send Test button.
-    const settings = await settingsService.getWithSecrets();
-    return transports[settings.external_notification_provider].test();
+    const channel = await getNotifyChannel(userId);
+    const result = await transports[channel.provider].test(channel);
+    await recordNotifyTest(userId, result.ok, result.endpoint_label ?? null);
+    return result;
 }

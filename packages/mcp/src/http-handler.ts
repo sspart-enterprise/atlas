@@ -33,7 +33,11 @@ export async function createHttpMcpHandler(config: IMcpConfig): Promise<IHttpMcp
     // tear them down when the response closes.
     return {
         handle: async (req, res, parsedBody) => {
-            const server = createServer(config);
+            // One listener serves every agent run, so the identity comes with
+            // each request: the run token the CLI was given in --mcp-config.
+            const auth = req.headers?.authorization;
+            const bearerToken = typeof auth === 'string' && auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+            const server = createServer({ ...config, bearerToken });
             const transport = new StreamableHTTPServerTransport({});
             res.on('close', () => {
                 void transport.close().catch(() => undefined);

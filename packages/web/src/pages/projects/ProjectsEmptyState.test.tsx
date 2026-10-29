@@ -21,11 +21,11 @@ describe('ProjectsEmptyState', () => {
         expect(screen.getByText(/You.ll add its repos/)).toBeInTheDocument();
     });
 
-    it('"Settings → Credentials" is a real, focusable link', () => {
+    it('"Admin → Service credentials" is a real, focusable link', () => {
         renderWithProviders(<ProjectsEmptyState onNewProject={vi.fn()} />);
-        expect(screen.getByRole('link', { name: 'Settings → Credentials' })).toHaveAttribute(
+        expect(screen.getByRole('link', { name: 'Admin → Service credentials' })).toHaveAttribute(
             'href',
-            '/settings/credentials'
+            '/admin/credentials'
         );
     });
 });

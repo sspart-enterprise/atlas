@@ -83,6 +83,9 @@ export function AcceptUpgradeModal({
             await queryClient.invalidateQueries({ queryKey: ['marketplace'] });
             setConfirmAccept(false);
             onAccepted();
+        } catch (err) {
+            setConfirmAccept(false);
+            setError(err instanceof Error ? err.message : 'Failed to accept the upgrade');
         } finally {
             setSubmitting(false);
         }
@@ -97,6 +100,9 @@ export function AcceptUpgradeModal({
             await queryClient.invalidateQueries({ queryKey: ['marketplace'] });
             setConfirmDismiss(false);
             onDismissed();
+        } catch (err) {
+            setConfirmDismiss(false);
+            setError(err instanceof Error ? err.message : 'Failed to dismiss the upgrade');
         } finally {
             setSubmitting(false);
         }

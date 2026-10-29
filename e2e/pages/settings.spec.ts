@@ -4,18 +4,20 @@ import { goto } from '../helpers/nav.js';
 test.describe('/settings', () => {
     test('renders without console errors', async ({ page }) => {
         await goto(page, '/settings');
-        await expect(page.getByRole('heading', { name: /Settings/i }).first()).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Preferences' }).first()).toBeVisible();
     });
 
-    test('clicking the Environment tab updates the URL or panel', async ({ page }) => {
+    // Spec §9: the org-level tabs moved under Admin; an old link follows them.
+    test('the old ?tab=secrets link lands on Admin → Shared secrets', async ({ page }) => {
+        await goto(page, '/settings?tab=secrets');
+        await expect(page).toHaveURL(/\/admin\/secrets$/);
+        await expect(page.getByRole('heading', { name: 'Shared secrets' }).first()).toBeVisible();
+    });
+
+    // Spec §9: deployment env lives in the container, so there is no Environment tab.
+    test('has no Environment tab', async ({ page }) => {
         await goto(page, '/settings');
-        const envTab = page.getByRole('tab', { name: /Environment/i }).first();
-        if (await envTab.isVisible().catch(() => false)) {
-            await envTab.click();
-            // Don't make a hard URL assertion — Settings may use
-            // internal state for the active tab. The visible panel
-            // is the contract.
-            await expect(page.getByText(/ATLAS_|environment variables/i).first()).toBeVisible();
-        }
+        await expect(page.getByRole('tab', { name: /Profile/ })).toBeVisible();
+        await expect(page.getByRole('tab', { name: /Environment/i })).toHaveCount(0);
     });
 });

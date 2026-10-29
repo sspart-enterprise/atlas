@@ -18,11 +18,13 @@ vi.mock('../services/compile-prompt.js', () => ({
     compilePromptFor: vi.fn().mockResolvedValue({ prompt: 'compiled', tokens: 100 }),
 }));
 
-import { buildApp } from '../server.js';
+import { buildTestApp } from '../../tests/_auth.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
 import { packAgentBundle } from '../services/agent-bundle.js';
 import { marketplaceService } from '../services/marketplace.js';
+import { agentsService, ModelNotInRegistryError } from '../services/agents.js';
+import { agentTestsService, AgentTestSuiteBusyError } from '../services/agent-tests.js';
 
 let app: FastifyInstance;
 
@@ -76,7 +78,7 @@ beforeEach(async () => {
     await truncateAll();
     await ensureCliModelsBaseline();
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 });
@@ -703,22 +705,11 @@ describe('POST /api/agents — unexpected DB error is re-thrown (lines 64-65)', 
 });
 
 describe('PATCH /api/agents/:id — unexpected DB error is re-thrown (lines 81-82)', () => {
-    it('propagates a non-ModelNotInRegistry error from update', async () => {
-        // Patch with a negative sort_order to trigger a CHECK constraint violation
-        // (or similar) — sort_order column has no DB constraint, but we can use
-        // a status value that's outside the enum to force a DB error.
+    it('propagates a non-ModelNotInRegistry error from update as a 500', async () => {
         await insertAgent({ id: 'agent-patch-err' });
-        const res = await app.inject({
-            method: 'PATCH',
-            url: '/api/agents/agent-patch-err',
-            // Patch category to an invalid enum value — bypasses Zod (UpdateAgentSchema
-            // uses .passthrough or optional fields), but the DB cast rejects it.
-            // If Zod catches it first we just accept a 400; the test still exercises
-            // the update path.
-            payload: { category: 'invalid-category-xyz' },
-        });
-        // Either Zod 400 or DB 500 — either way the route processed the PATCH
-        expect([400, 500]).toContain(res.statusCode);
+        vi.spyOn(agentsService, 'update').mockRejectedValueOnce(new Error('connection reset'));
+        const res = await app.inject({ method: 'PATCH', url: '/api/agents/agent-patch-err', payload: { name: 'x' } });
+        expect(res.statusCode).toBe(500);
     });
 });
 
@@ -735,7 +726,7 @@ describe('POST /api/agents/:id/prompt-versions/:version/revert — happy path', 
                 agent_id: 'agent-revert',
                 version: 1,
                 body_md: 'original prompt text',
-                edited_by: 'Owner',
+                edited_by_user_id: null,
                 reverted_from: null,
             })
             .execute();
@@ -1460,5 +1451,97 @@ describe('POST /api/agents/:id/test-suite/runs', () => {
             payload: {},
         });
         expect(res.statusCode).toBe(404);
+    });
+});
+
+describe('agent routes — remaining request shapes', () => {
+    const template = { issue_type: 'task', title: 'Add a stats endpoint' };
+
+    it('a garbled history or verification limit falls back to the default', async () => {
+        await insertAgent({ id: 'agent-coder' });
+        for (const url of ['/api/agents/agent-coder/memory/history?limit=abc', '/api/agents/agent-coder/commit-verifications?limit=abc']) {
+            const res = await app.inject({ method: 'GET', url });
+            expect(res.statusCode).toBe(200);
+        }
+    });
+
+    it('a cost estimate with a garbled n prices one run', async () => {
+        await insertAgent({ id: 'agent-coder' });
+        const res = await app.inject({ method: 'GET', url: '/api/agents/agent-coder/cost-estimate?n=zz' });
+        expect(res.json()).toMatchObject({ n_runs: 1, estimated_cost_usd: null, estimated_range_usd: null });
+    });
+
+    it('a test POSTed with no body is a 400, not a crash', async () => {
+        await insertAgent({ id: 'agent-coder' });
+        const res = await app.inject({ method: 'POST', url: '/api/agents/agent-coder/tests' });
+        expect(res.statusCode).toBe(400);
+    });
+
+    it('creates a test with no expectations and no repo, and 404s an unknown one on every per-test route', async () => {
+        await insertProject('p1', 'ATL');
+        await insertAgent({ id: 'agent-coder' });
+        const created = await app.inject({
+            method: 'POST',
+            url: '/api/agents/agent-coder/tests',
+            payload: { name: 'bare', item_template: template },
+        });
+        expect(created.statusCode).toBe(201);
+        expect(created.json()).toMatchObject({ project_id: null, repo_id: null, expectations: {} });
+        // A PATCH with no body changes nothing.
+        const untouched = await app.inject({ method: 'PATCH', url: `/api/agent-tests/${created.json().id as string}` });
+        expect(untouched.json()).toMatchObject({ name: 'bare' });
+
+        expect((await app.inject({ method: 'PATCH', url: '/api/agent-tests/nope' })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'GET', url: '/api/agent-tests/nope/runs' })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'GET', url: '/api/agent-tests/nope/batches' })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'POST', url: '/api/agent-tests/nope/run' })).statusCode).toBe(404);
+    });
+
+    it('passes every run option through to the service', async () => {
+        await insertProject('p1', 'ATL');
+        await insertAgent({ id: 'agent-coder' });
+        const id = (
+            await app.inject({ method: 'POST', url: '/api/agents/agent-coder/tests', payload: { name: 't', item_template: template } })
+        ).json().id as string;
+        const run = vi.spyOn(agentTestsService, 'run').mockResolvedValueOnce({ batch_id: 'b' } as never);
+        const opts = { n_runs: 2, label: 'x', project_id: 'p1', repo_id: null, sandbox: true };
+        const res = await app.inject({ method: 'POST', url: `/api/agent-tests/${id}/run`, payload: opts });
+        expect(res.statusCode).toBe(202);
+        expect(run).toHaveBeenCalledWith(id, { ...opts, runner_id: null });
+
+        const suite = vi.spyOn(agentTestsService, 'runSuite').mockResolvedValueOnce([]);
+        const s = await app.inject({ method: 'POST', url: '/api/agents/agent-coder/test-suite/runs', payload: opts });
+        expect(s.statusCode).toBe(202);
+        expect(suite).toHaveBeenCalledWith('agent-coder', { ...opts, runner_id: null });
+    });
+
+    it('a suite run while one is in flight is a 409; anything else unexpected is a 500', async () => {
+        await insertAgent({ id: 'agent-coder' });
+        vi.spyOn(agentTestsService, 'runSuite').mockRejectedValueOnce(new AgentTestSuiteBusyError());
+        expect((await app.inject({ method: 'POST', url: '/api/agents/agent-coder/test-suite/runs' })).statusCode).toBe(409);
+        vi.spyOn(agentTestsService, 'runSuite').mockRejectedValueOnce(new Error('db down'));
+        expect((await app.inject({ method: 'POST', url: '/api/agents/agent-coder/test-suite/runs' })).statusCode).toBe(500);
+    });
+
+    it('an import whose bundle names a model not in the registry is a 400; any other failure a 500', async () => {
+        const bundle = await packAgentBundle({ manifest: MINIMAL_MANIFEST, prompt_md: 'p', memory_md: '', checklists: [] });
+        vi.spyOn(marketplaceService, 'importBundle').mockRejectedValueOnce(new ModelNotInRegistryError('model nope is not in the registry'));
+        const bad = await app.inject({ method: 'POST', url: '/api/agents/import', headers: { 'content-type': 'application/zip' }, payload: bundle });
+        expect(bad.statusCode).toBe(400);
+        vi.spyOn(marketplaceService, 'importBundle').mockRejectedValueOnce(new Error('disk full'));
+        const boom = await app.inject({ method: 'POST', url: '/api/agents/import', headers: { 'content-type': 'application/zip' }, payload: bundle });
+        expect(boom.statusCode).toBe(500);
+    });
+
+    it('in runner mode, regenerating memory with no runner online is a 409', async () => {
+        await insertAgent({ id: 'agent-coder' });
+        const saved = process.env['ATLAS_EXECUTION'];
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        try {
+            const res = await app.inject({ method: 'POST', url: '/api/agents/agent-coder/memory/regenerate' });
+            expect(res.statusCode).toBe(409);
+        } finally {
+            process.env['ATLAS_EXECUTION'] = saved;
+        }
     });
 });

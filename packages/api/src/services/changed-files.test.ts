@@ -47,6 +47,12 @@ describe('renderChangedFiles', () => {
         expect(out).toContain('`src/odd.ts` — X');
     });
 
+    it('drops a status line that carries no path', () => {
+        const out = renderChangedFiles({ base: 'origin/main', committed: 'M\nA\tsrc/kept.ts', stat: '', dirty: '' });
+        expect(out).toContain('`src/kept.ts`');
+        expect(out.match(/^- /gm)).toHaveLength(1);
+    });
+
     it('says so plainly when the branch has committed nothing', () => {
         const out = renderChangedFiles({ base: 'origin/main', committed: '', stat: '', dirty: '' });
         expect(out).toContain('_Nothing yet._');

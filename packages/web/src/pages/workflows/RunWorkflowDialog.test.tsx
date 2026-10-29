@@ -115,4 +115,40 @@ describe('RunWorkflowDialog', () => {
         expect(onClose).not.toHaveBeenCalled();
         expect(navigate).not.toHaveBeenCalled();
     });
+
+    it('says so when the project has no ready task, and runs a project-less workflow', async () => {
+        server.use(
+            http.get(`${BASE}/issues/tree`, () =>
+                HttpResponse.json({ projects: [], agents: [], tree: [], tasks: [] })
+            )
+        );
+        renderWithProviders(
+            <RunWorkflowDialog workflow={makeWorkflow({ project_id: null })} onClose={vi.fn()} />
+        );
+        expect(await screen.findByText(/No ready tasks in this project/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled();
+    });
+
+    it('shows Starting… while the run is being created', async () => {
+        const workflow = makeWorkflow();
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        seedOneReadyTask(workflow.id);
+        server.use(
+            http.post(`${BASE}/workflows/${workflow.id}/runs`, async () => {
+                await gate;
+                return HttpResponse.json({ run_id: 'wfr-9' }, { status: 202 });
+            })
+        );
+        renderWithProviders(<RunWorkflowDialog workflow={workflow} onClose={vi.fn()} />);
+        await userEvent.click(await screen.findByRole('combobox', { name: 'Ready task' }));
+        await userEvent.click(await screen.findByRole('option', { name: /ATL-3/ }));
+        await userEvent.click(screen.getByRole('button', { name: 'Start run' }));
+        expect(await screen.findByRole('button', { name: 'Starting…' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+        release();
+        await waitFor(() => expect(navigate).toHaveBeenCalledWith(`/workflows/${workflow.id}/runs/wfr-9`));
+    });
 });

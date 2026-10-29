@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { db } from '../../packages/api/src/db/kysely-client.js';
 import { marketplaceService, MarketplaceSlugTakenError } from '../../packages/api/src/services/marketplace.js';
 
@@ -33,7 +34,7 @@ if (!/\/atlas_e2e(\?|$)/.test(url)) {
     throw new Error(`analytics-seed only writes to atlas_e2e, got ${url || '(unset)'}`);
 }
 
-const ROOT = new URL('../..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const INSTALLED_FILE = join(ROOT, 'e2e-logs', 'analytics-seed-agents.json');
 
 const PROJECTS = [
@@ -447,6 +448,7 @@ async function seed(): Promise<void> {
         missing_agent: 'Agent agent-perf-fixer is missing or inactive',
         dispatch_failed: 'Could not start Coder: no free slot',
         wiring_gap: 'No pass connection from this step',
+        runner_offline: 'The runner went offline during this step. Start it again, then resume the run.',
     };
     const RARE = Object.keys(KIND_REASON).filter((k) => k !== 'question');
     const COMMON = ['question', 'question', 'question', 'question', 'review_requested', 'checklist_failed', 'gate_failed', 'loop_limit', 'no_outcome', 'step_error'];

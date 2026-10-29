@@ -1,0 +1,388 @@
+// The runner gateway driven through a fake socket: the protocol edges the
+// in-process integration test (runner-integration.test.ts) cannot provoke on
+// purpose — refusals, a second process, heartbeats lapsing, grace expiry,
+// timeouts and cancels.
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { RUNNER_CLOSE, RUNNER_PROTOCOL_VERSION } from '@atlas/shared';
+import { FakeSocket, SIMULATED_CAPS, connectFake, helloMsg, makeRunner, until } from '../../tests/_fake-runner.js';
+import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { insertAgent } from '../../tests/_items.js';
+import {
+    RunnerGoneError,
+    attachRunnerSocket,
+    callRunner,
+    cancelAgentRunJob,
+    disconnectRunner,
+    isRunnerOnline,
+    onlineRunnerIds,
+    resetRunnerGateway,
+    runnerInfo,
+    runnerTimings,
+    sendToRunner,
+    takeRunnersOnlinePeak,
+    terminalHooks,
+} from './runner-rpc.js';
+import type { RunnerRow } from './runners.js';
+
+const CAPS = SIMULATED_CAPS;
+const saved = { ...runnerTimings };
+
+class TerminatingSocket extends FakeSocket {
+    terminated = false;
+    terminate(): void {
+        this.terminated = true;
+        this.close();
+    }
+}
+
+let runner: RunnerRow;
+
+const connect = (r: RunnerRow = runner, over: Record<string, unknown> = {}, sock?: FakeSocket) => connectFake(r, over, sock);
+const hello = helloMsg;
+
+async function jobRow(id: string) {
+    return testDb.selectFrom('runner_jobs').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
+}
+
+beforeEach(async () => {
+    await truncateAll();
+    resetRunnerGateway();
+    runner = await makeRunner();
+});
+afterEach(() => {
+    resetRunnerGateway();
+    Object.assign(runnerTimings, saved);
+    terminalHooks.message = null;
+    terminalHooks.hello = null;
+    terminalHooks.drop = null;
+});
+afterAll(async () => {
+    await closeTestDb();
+});
+
+describe('hello', () => {
+    it('welcomes a runner, records what it reported and marks it online', async () => {
+        const sock = await connect();
+        expect(sock.of('welcome')[0]).toEqual({ type: 'welcome', runner_id: runner.id, name: 'laptop' });
+        expect(isRunnerOnline(runner.id)).toBe(true);
+        expect(onlineRunnerIds()).toEqual([runner.id]);
+        expect(runnerInfo(runner.id)).toEqual({ os: 'linux', capabilities: CAPS });
+        expect(runnerInfo('nope')).toBeNull();
+        const row = await testDb.selectFrom('runners').selectAll().where('id', '=', runner.id).executeTakeFirstOrThrow();
+        expect(row).toMatchObject({ status: 'online', hostname: 'box', version: '1.2.3', workspace_path: '/work' });
+    });
+
+    it('refuses a runner speaking another protocol version', async () => {
+        const sock = await connect(runner, { protocol: RUNNER_PROTOCOL_VERSION + 1 });
+        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version' });
+        expect(sock.closed).toEqual({ code: RUNNER_CLOSE.refused, reason: 'version' });
+        expect(isRunnerOnline(runner.id)).toBe(false);
+    });
+
+    it('refuses a second process using the same runner', async () => {
+        const first = await connect();
+        const second = await connect(runner, { instance: 'inst-2' });
+        expect(second.of('refused')[0]).toMatchObject({ reason: 'already_connected' });
+        expect(second.closed?.code).toBe(RUNNER_CLOSE.refused);
+        expect(first.closed).toBeNull();
+    });
+
+    it('replaces the old socket when the same process reconnects', async () => {
+        const first = await connect();
+        const second = await connect();
+        expect(first.closed).toEqual({ code: RUNNER_CLOSE.replaced, reason: 'replaced' });
+        expect(second.of('welcome')).toHaveLength(1);
+        // The replaced socket's close does not take the new connection down.
+        expect(isRunnerOnline(runner.id)).toBe(true);
+    });
+
+    it('closes a socket that never says hello', async () => {
+        runnerTimings.helloTimeoutMs = 20;
+        const sock = new FakeSocket();
+        attachRunnerSocket(sock, runner);
+        await until(() => sock.closed !== null, 'hello timeout');
+        expect(sock.closed).toEqual({ code: 1008, reason: 'no hello' });
+    });
+
+    it('ignores garbage and anything before hello', async () => {
+        const sock = new FakeSocket();
+        attachRunnerSocket(sock, runner);
+        sock.receive('{not json');
+        sock.receive({ type: 'heartbeat', live_jobs: [], live_sessions: [] });
+        expect(sock.sent).toEqual([]);
+        sock.close();
+    });
+
+    it('runs the terminal hello hook and survives it failing', async () => {
+        const seen: string[][] = [];
+        terminalHooks.hello = async (_id, live) => {
+            seen.push(live);
+            throw new Error('reconcile broke');
+        };
+        const sock = await connect(runner, { live_sessions: ['s1'] });
+        expect(seen).toEqual([['s1']]);
+        expect(sock.of('welcome')).toHaveLength(1);
+    });
+
+    it('handles traffic and a close that arrive while the hello is still reconciling', async () => {
+        // Regression: the connection used to be wired only after the hello
+        // hook finished, so frames sent right after `welcome` were dropped and
+        // a socket closing meanwhile stayed "online" until the lease sweep.
+        let release = () => {};
+        terminalHooks.hello = () => new Promise<void>((r) => (release = r));
+        const frames: unknown[] = [];
+        terminalHooks.message = (_id, msg) => frames.push(msg);
+        const sock = new FakeSocket();
+        attachRunnerSocket(sock, runner);
+        sock.receive(hello());
+        await until(() => sock.of('welcome').length > 0, 'welcome');
+        sock.receive({ type: 'pty.data', session_id: 's', data: 'aGk=', viewers: [] });
+        expect(frames).toHaveLength(1);
+        sock.close();
+        expect(isRunnerOnline(runner.id)).toBe(false);
+        release();
+    });
+
+    it('a socket that closes while its row is written gets no welcome', async () => {
+        const sock = new FakeSocket();
+        attachRunnerSocket(sock, runner);
+        sock.receive(hello());
+        sock.close();
+        await until(async () => (await testDb.selectFrom('runners').select('last_seen_at').where('id', '=', runner.id).executeTakeFirstOrThrow()).last_seen_at !== null, 'row written', 30_000);
+        await new Promise((r) => setTimeout(r, 50));
+        expect(sock.of('welcome')).toHaveLength(0);
+        expect(isRunnerOnline(runner.id)).toBe(false);
+    });
+
+    it('logs a hello that fails to persist instead of throwing', async () => {
+        const sock = new FakeSocket();
+        // Postgres rejects a NUL byte in text, so the hello's runners update throws.
+        attachRunnerSocket(sock, runner);
+        sock.receive(hello({ workspace_path: '\u0000' }));
+        await until(() => isRunnerOnline(runner.id), 'connection');
+        await new Promise((r) => setTimeout(r, 50));
+        expect(sock.of('welcome')).toHaveLength(0);
+    });
+});
+
+describe('traffic', () => {
+    it('relays PTY frames to the terminal hook and refreshes the lease on heartbeat', async () => {
+        const frames: unknown[] = [];
+        terminalHooks.message = (_id, msg) => frames.push(msg);
+        const sock = await connect();
+        sock.receive({ type: 'pty.data', session_id: 's', data: 'aGk=', viewers: [] });
+        sock.receive({ type: 'session.status', session_id: 's', status: 'exited' });
+        expect(frames).toHaveLength(2);
+        await testDb.updateTable('runners').set({ status: 'offline' }).where('id', '=', runner.id).execute();
+        sock.receive({ type: 'heartbeat', live_jobs: [], live_sessions: [] });
+        await until(async () => (await testDb.selectFrom('runners').select('status').where('id', '=', runner.id).executeTakeFirstOrThrow()).status === 'online', 'heartbeat write');
+    });
+
+    it('sendToRunner reaches a connected runner only', async () => {
+        const sock = await connect();
+        expect(sendToRunner(runner.id, { type: 'ack', job_id: 'x' })).toBe(true);
+        expect(sock.of('ack')).toHaveLength(1);
+        expect(sendToRunner('offline-runner', { type: 'ack', job_id: 'x' })).toBe(false);
+    });
+
+    it('a send that throws is swallowed', async () => {
+        const sock = await connect();
+        sock.throwOnSend = true;
+        expect(sendToRunner(runner.id, { type: 'ack', job_id: 'x' })).toBe(true);
+    });
+
+    it('reports the online peak since the last read', async () => {
+        const other = await makeRunner('desk');
+        await connect();
+        const sock2 = await connect(other);
+        sock2.close();
+        expect(takeRunnersOnlinePeak()).toBe(2);
+        expect(takeRunnersOnlinePeak()).toBe(1);
+    });
+});
+
+describe('callRunner', () => {
+    it('rejects at once when the runner is offline, naming it', async () => {
+        await expect(callRunner(runner.id, 'command.run', {})).rejects.toThrow('Runner laptop is offline');
+        await expect(callRunner('ghost', 'command.run', {})).rejects.toBeInstanceOf(RunnerGoneError);
+        await expect(callRunner('ghost', 'command.run', {})).rejects.toThrow('Runner ghost is offline');
+    });
+
+    it('stores a redacted payload, streams events, and resolves on the result', async () => {
+        const sock = await connect();
+        const events: Array<[string, string[]]> = [];
+        const call = callRunner<{ out: string }>(runner.id, 'command.run', { cmd: 'ls', run_token: 'secret', prompt: 'p' }, {
+            onEvent: (s, l) => events.push([s, l]),
+            workflowRunId: null,
+        });
+        await until(() => sock.of('job.start').length > 0, 'job.start');
+        const start = sock.of('job.start')[0]!;
+        expect(start.payload).toEqual({ cmd: 'ls', run_token: 'secret', prompt: 'p' });
+        expect((await jobRow(start.job_id)).payload_redacted).toEqual({ cmd: 'ls' });
+
+        sock.receive({ type: 'job.event', job_id: start.job_id, stream: 'stdout', lines: ['a'] });
+        await until(async () => (await jobRow(start.job_id)).status === 'running', 'running');
+        sock.receive({ type: 'job.event', job_id: start.job_id, stream: 'stdout', lines: ['b'] });
+        sock.receive({ type: 'job.result', job_id: start.job_id, ok: true, result: { out: 'done' } });
+        await expect(call).resolves.toEqual({ out: 'done' });
+        expect(events).toEqual([['stdout', ['a']], ['stdout', ['b']]]);
+        await until(async () => (await jobRow(start.job_id)).status === 'done', 'done');
+        expect(sock.of('ack').map((a) => a.job_id)).toEqual([start.job_id]);
+    });
+
+    it('keeps only the exit code of an agent run and rejects on a failed result', async () => {
+        const sock = await connect();
+        const run = callRunner(runner.id, 'agent.run', null);
+        const fail = callRunner(runner.id, 'command.run', 'not-an-object').catch((e: Error) => e);
+        await until(() => sock.of('job.start').length === 2, 'two starts');
+        const [a, b] = sock.of('job.start');
+        sock.receive({ type: 'job.result', job_id: a!.job_id, ok: true, result: { exit: 0, transcript: 'long' } });
+        sock.receive({ type: 'job.result', job_id: b!.job_id, ok: false, error: 'boom' });
+        await expect(run).resolves.toEqual({ exit: 0, transcript: 'long' });
+        expect(((await fail) as Error).message).toBe('boom');
+        await until(async () => (await jobRow(b!.job_id)).status === 'failed', 'failed');
+        expect((await jobRow(a!.job_id)).result).toEqual({ exit: 0 });
+        expect((await jobRow(b!.job_id)).result).toEqual({ error: 'boom' });
+        expect((await jobRow(a!.job_id)).payload_redacted).toEqual({});
+    });
+
+    it('an agent result without an exit code stores null; a job event for an unknown job is ignored', async () => {
+        const sock = await connect();
+        const run = callRunner(runner.id, 'agent.run', {});
+        await until(() => sock.of('job.start').length > 0, 'start');
+        const id = sock.of('job.start')[0]!.job_id;
+        sock.receive({ type: 'job.event', job_id: 'unknown', stream: 'stdout', lines: ['x'] });
+        sock.receive({ type: 'job.result', job_id: id, ok: true, result: {} });
+        await run;
+        await until(async () => (await jobRow(id)).status === 'done', 'done');
+        expect((await jobRow(id)).result).toEqual({ exit: null });
+    });
+
+    it('acknowledges a result for a job it no longer knows', async () => {
+        const sock = await connect();
+        sock.receive({ type: 'job.result', job_id: 'stale', ok: true, result: null });
+        await until(() => sock.of('ack').length > 0, 'ack');
+        expect(sock.of('ack')[0]).toEqual({ type: 'ack', job_id: 'stale' });
+    });
+
+    it('times out, cancels the job on the runner and marks it failed', async () => {
+        const sock = await connect();
+        const call = callRunner(runner.id, 'command.run', {}, { timeoutMs: 30 });
+        await expect(call).rejects.toThrow('did not answer within 30 ms');
+        const id = sock.of('job.start')[0]!.job_id;
+        expect(sock.of('job.cancel')).toEqual([{ type: 'job.cancel', job_id: id }]);
+        await until(async () => (await jobRow(id)).status === 'failed', 'failed');
+    });
+
+    it('times out after the runner has gone without sending a cancel', async () => {
+        runnerTimings.graceMs = 60_000;
+        const sock = await connect();
+        const call = callRunner(runner.id, 'command.run', {}, { timeoutMs: 40 });
+        await until(() => sock.of('job.start').length > 0, 'start');
+        sock.close();
+        await expect(call).rejects.toThrow('did not answer');
+        expect(sock.of('job.cancel')).toHaveLength(0);
+    });
+});
+
+describe('cancelAgentRunJob', () => {
+    it('cancels the job running an agent run, and reports false when there is none', async () => {
+        const agentId = await insertAgent();
+        await testDb.insertInto('agent_runs').values({ id: 'ar-1', agent_id: agentId, status: 'in_progress' } as never).execute();
+        const sock = await connect();
+        expect(cancelAgentRunJob('no-run')).toBe(false);
+        void callRunner(runner.id, 'command.run', {}).catch(() => undefined);
+        void callRunner(runner.id, 'agent.run', {}, { agentRunId: 'ar-1' }).catch(() => undefined);
+        await until(() => sock.of('job.start').length === 2, 'starts');
+        const id = sock.of('job.start')[1]!.job_id;
+        expect(cancelAgentRunJob('ar-1')).toBe(true);
+        expect(sock.of('job.cancel')).toEqual([{ type: 'job.cancel', job_id: id }]);
+        await until(async () => (await jobRow(id)).status === 'cancelled', 'cancelled');
+    });
+
+    it('marks the job cancelled even when its runner has dropped', async () => {
+        runnerTimings.graceMs = 60_000;
+        const agentId = await insertAgent();
+        await testDb.insertInto('agent_runs').values({ id: 'ar-2', agent_id: agentId, status: 'in_progress' } as never).execute();
+        const sock = await connect();
+        void callRunner(runner.id, 'agent.run', {}, { agentRunId: 'ar-2' }).catch(() => undefined);
+        await until(() => sock.of('job.start').length === 1, 'start');
+        sock.close();
+        expect(cancelAgentRunJob('ar-2')).toBe(true);
+        expect(sock.of('job.cancel')).toHaveLength(0);
+    });
+});
+
+describe('drops, grace and revoke', () => {
+    it('a dropped runner goes offline; its job reattaches and is resent when the runner comes back without it', async () => {
+        const drops: string[] = [];
+        terminalHooks.drop = (id) => drops.push(id);
+        const sock = await connect();
+        const call = callRunner(runner.id, 'command.run', { n: 1 });
+        await until(() => sock.of('job.start').length > 0, 'start');
+        const id = sock.of('job.start')[0]!.job_id;
+        sock.close();
+        expect(isRunnerOnline(runner.id)).toBe(false);
+        expect(drops).toEqual([runner.id]);
+        await until(async () => (await testDb.selectFrom('runners').select('status').where('id', '=', runner.id).executeTakeFirstOrThrow()).status === 'offline', 'offline');
+
+        const back = await connect();
+        expect(back.of('job.start')).toEqual([{ type: 'job.start', job_id: id, job_type: 'command.run', payload: { n: 1 } }]);
+        back.receive({ type: 'job.result', job_id: id, ok: true, result: 7 });
+        await expect(call).resolves.toBe(7);
+    });
+
+    it('a job the runner still holds is not resent on reconnect', async () => {
+        const sock = await connect();
+        const call = callRunner(runner.id, 'command.run', {});
+        await until(() => sock.of('job.start').length > 0, 'start');
+        const id = sock.of('job.start')[0]!.job_id;
+        sock.close();
+        const back = await connect(runner, { live_jobs: [id] });
+        expect(back.of('job.start')).toHaveLength(0);
+        back.receive({ type: 'job.result', job_id: id, ok: true, result: 1 });
+        await expect(call).resolves.toBe(1);
+    });
+
+    it('a job whose runner does not return within the grace period is lost', async () => {
+        runnerTimings.graceMs = 30;
+        const sock = await connect();
+        const call = callRunner(runner.id, 'command.run', {});
+        await until(() => sock.of('job.start').length > 0, 'start');
+        const id = sock.of('job.start')[0]!.job_id;
+        sock.close();
+        await expect(call).rejects.toBeInstanceOf(RunnerGoneError);
+        await until(async () => (await jobRow(id)).status === 'lost', 'lost');
+    });
+
+    it('revoking closes the socket and fails its jobs at once', async () => {
+        const sock = await connect();
+        const call = callRunner(runner.id, 'command.run', {});
+        await until(() => sock.of('job.start').length > 0, 'start');
+        disconnectRunner(runner.id, 'revoked');
+        await expect(call).rejects.toThrow('The runner was revoked');
+        expect(sock.of('refused')[0]).toMatchObject({ reason: 'revoked' });
+        expect(sock.closed?.code).toBe(RUNNER_CLOSE.refused);
+        // Revoking a runner that is not connected is a no-op.
+        disconnectRunner('ghost', 'revoked');
+    });
+
+    it('the sweeper drops a runner whose heartbeats stopped (terminate when available, close otherwise)', async () => {
+        runnerTimings.sweepMs = 10;
+        runnerTimings.leaseMs = 30;
+        const other = await makeRunner('desk');
+        const a = await connect(runner, {}, new TerminatingSocket());
+        const b = await connect(other);
+        await until(() => !isRunnerOnline(runner.id) && !isRunnerOnline(other.id), 'sweep');
+        expect(a.terminated).toBe(true);
+        expect(b.closed).not.toBeNull();
+    });
+
+    it('the sweeper leaves a runner with a fresh heartbeat alone', async () => {
+        runnerTimings.sweepMs = 10;
+        runnerTimings.leaseMs = 60_000;
+        await connect();
+        await new Promise((r) => setTimeout(r, 50));
+        expect(isRunnerOnline(runner.id)).toBe(true);
+    });
+});

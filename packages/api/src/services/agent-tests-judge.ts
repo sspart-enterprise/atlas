@@ -11,6 +11,8 @@ import { resolveSpawn } from './cli-model-naming.js';
 import { parseClaudeCostFromOutput } from './claude-cost-parser.js';
 import { parseRunOutcome } from './run-outcome-parser.js';
 import type { JudgeVerdict } from '../db/types.js';
+import type { IPromptOneshotResult } from '@atlas/shared';
+import { callRunner } from './runner-rpc.js';
 
 // Custom LLM-as-a-Judge for an agent test (ADR 0023).
 //
@@ -167,13 +169,25 @@ function spawnJudge(prompt: string): Promise<string> {
 export async function judgeAgentTestRun(
     criteria: string[] | undefined,
     evidence: JudgeEvidence,
+    /** Spec §7.4 `prompt.oneshot`: the test's runner asks, with its user's own Claude login. */
+    runnerId: string | null = null,
 ): Promise<JudgeResult | null> {
     if (!criteria || criteria.length === 0) return null;
-    if (process.env['ATLAS_AI_ENABLED'] !== 'true') return null;
+    if (!runnerId && process.env['ATLAS_AI_ENABLED'] !== 'true') return null;
 
     let raw: string;
     try {
-        raw = await spawnJudge(buildPrompt(criteria, evidence));
+        if (runnerId) {
+            const answer = await callRunner<IPromptOneshotResult>(runnerId, 'prompt.oneshot', {
+                prompt: buildPrompt(criteria, evidence),
+                cli: 'claude',
+                model: JUDGE_MODEL,
+                format: 'stream-json',
+            }, { timeoutMs: JUDGE_TIMEOUT_MS + 30_000 });
+            // AI is off on the runner: nothing was asked, exactly as when it is off here.
+            if (answer.simulated) return null;
+            raw = answer.text;
+        } else raw = await spawnJudge(buildPrompt(criteria, evidence));
     } catch (err) {
         return { verdict: 'abstained', reason: (err as Error).message, cost_usd: null };
     }

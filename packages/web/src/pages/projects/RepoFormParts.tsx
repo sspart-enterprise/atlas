@@ -41,7 +41,7 @@ interface CredentialSelectProps {
     credentials: ICredential[];
     value: string;
     onChange: (id: string) => void;
-    /** Leaves the form for Settings → Credentials. */
+    /** Leaves the form for Admin → Service credentials. */
     onManage: () => void;
 }
 
@@ -357,7 +357,7 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                           ]
                         : error.error_kind === 'auth_failed'
                           ? [
-                                'Update the PAT scope in Settings → Credentials',
+                                'Update the PAT scope in Admin → Service credentials',
                                 'Pick a different credential',
                                 'Verify the URL is reachable from your machine',
                             ]

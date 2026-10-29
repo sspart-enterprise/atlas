@@ -20,7 +20,7 @@ vi.mock('../services/notifications.js', () => ({
 }));
 
 import { sql } from 'kysely';
-import { buildApp } from '../server.js';
+import { addMember, buildTestApp, ensureTestSession, TEST_USER_ID } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { seedFullTree, insertItem, insertProject, insertAgent } from '../../tests/_items.js';
 
@@ -32,7 +32,7 @@ beforeEach(async () => {
     // against connections kept open by Promise.all analytics queries.
     if (app) await app.close();
     await truncateAll();
-    app = await buildApp({ logger: false });
+    app = await buildTestApp({ logger: false });
     await app.ready();
 });
 
@@ -1134,6 +1134,38 @@ describe('agent-test runs are not spend, and the Dashboard month agrees with Ana
             const a = JSON.parse((await app.inject({ method: 'GET', url: `/api/analytics?tz=${tz}` })).body);
             const d = JSON.parse((await app.inject({ method: 'GET', url: `/api/dashboard?tz=${tz}` })).body);
             expect(d.kpis.costSummary30d.total_cost_usd, tz).toBeCloseTo(a.summary.total_cost_usd, 5);
+        }
+    });
+});
+
+describe('GET /api/analytics — a member sees only their projects workflows', () => {
+    it('drops cost-efficiency rows of workflows in projects the member is not on', async () => {
+        await insertProject('p1', 'ATL');
+        await insertProject('p2', 'OTH');
+        await insertAgent({ id: 'agent-coder' });
+        const now = new Date().toISOString();
+        for (const p of ['p1', 'p2']) {
+            await testDb
+                .insertInto('workflows')
+                .values({ id: `wf-${p}`, project_id: p, name: `Flow ${p}`, graph: JSON.stringify({ nodes: [], edges: [] }), input_kind: 'item', trigger: 'manual' } as never)
+                .execute();
+            await testDb
+                .insertInto('workflow_runs')
+                .values({ id: `wr-${p}`, workflow_id: `wf-${p}`, project_id: p, status: 'completed', graph_snapshot: JSON.stringify({ nodes: [], edges: [] }), started_at: now } as never)
+                .execute();
+        }
+        await ensureTestSession('member');
+        await addMember('p1', TEST_USER_ID.member, 'member');
+        const member = await buildTestApp({ logger: false, as: 'member' });
+        try {
+            const res = await member.inject({ method: 'GET', url: '/api/analytics?tz=UTC&window=7d' });
+            expect(res.statusCode).toBe(200);
+            expect(res.json().cost_efficiency.by_workflow.map((w: { workflow_id: string }) => w.workflow_id)).toEqual(['wf-p1']);
+            // The admin sees both.
+            const all = (await app.inject({ method: 'GET', url: '/api/analytics?tz=UTC&window=7d' })).json();
+            expect(all.cost_efficiency.by_workflow.map((w: { workflow_id: string }) => w.workflow_id)).toEqual(['wf-p1', 'wf-p2']);
+        } finally {
+            await member.close();
         }
     });
 });

@@ -15,12 +15,11 @@ import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { useProjects, useProjectsPaged, useProjectTaskSummary } from '../hooks/useProjects.js';
 import { useAllRepos } from '../hooks/useProjectRepos.js';
 import { useAgents } from '../hooks/useAgents.js';
-import { useSettings } from '../hooks/useSettings.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { ViewToggle, type ProjectsView } from './projects/ViewToggle.js';
 import { ProjectFilterChips, type FilterKey } from './projects/ProjectFilterChips.js';
 import { ProjectCard, repoNames } from './projects/ProjectCard.js';
 import { ProjectsTable, type ProjectRow } from './projects/ProjectsTable.js';
-import { useEnabledSchedules } from '../hooks/useProjectSchedule.js';
 import { ProjectsEmptyState } from './projects/ProjectsEmptyState.js';
 const NewProjectModal = lazyNamed(() => import('./projects/NewProjectModal.js'), 'NewProjectModal');
 const DeleteProjectModal = lazyNamed(
@@ -82,13 +81,12 @@ export function Projects() {
     // with every Task in the workspace.
     const { data: taskSummary = [] } = useProjectTaskSummary();
     const { data: agents = [] } = useAgents();
-    const { data: settings } = useSettings();
+    const currentUser = useCurrentUser();
 
     const [view, setView] = useState<ProjectsView>('cards');
     const [filter, setFilter] = useState<FilterKey>('all');
     const [newProjectOpen, setNewProjectOpen] = useState(false);
     const [activeProject, setActiveProject] = useState<IProject | null>(null);
-    const { map: scheduleMap } = useEnabledSchedules();
 
     const reposByProject = useMemo(() => {
         const map = new Map<string, IProjectRepo[]>();
@@ -99,17 +97,6 @@ export function Projects() {
         }
         return map;
     }, [allRepos]);
-
-    // `scheduleMap` is keyed by repo; the list shows one badge per project, so
-    // a project counts as scheduled as soon as any of its repos is.
-    const scheduleByProject = useMemo(() => {
-        const map = new Map<string, { preset: string; next_run_at: string | null }>();
-        for (const repo of allRepos) {
-            const schedule = scheduleMap.get(repo.id);
-            if (schedule && !map.has(repo.project_id)) map.set(repo.project_id, schedule);
-        }
-        return map;
-    }, [allRepos, scheduleMap]);
 
     const sortedProjects = useMemo(
         () => [...projects].sort((a, b) => a.created_at.localeCompare(b.created_at)),
@@ -255,7 +242,7 @@ export function Projects() {
         );
     }
 
-    const ownerName = settings?.owner_name ?? 'Owner';
+    const ownerName = currentUser?.display_name ?? '';
 
     function handleDelete(p: IProject) {
         setActiveProject(p);
@@ -363,7 +350,6 @@ export function Projects() {
                                                 repos={reposByProject.get(p.id) ?? []}
                                                 taskCount={taskCountByProject.get(p.id) ?? 0}
                                                 subTaskCount={subTaskCountByProject.get(p.id) ?? 0}
-                                                scheduleInfo={scheduleByProject.get(p.id)}
                                                 onDelete={() => handleDelete(p)}
                                             />
                                         </Box>
@@ -374,7 +360,6 @@ export function Projects() {
                             <ProjectsTable
                                 rows={tableRows}
                                 ownerName={ownerName}
-                                scheduleMap={scheduleByProject}
                                 onRowClick={(id) => navigate(`/projects/${id}`)}
                                 onDelete={(id) => handleRowAction(id)}
                             />

@@ -91,9 +91,10 @@ vi.mock('../services/credentials.js', () => ({
     },
 }));
 
-import { buildApp } from '../server.js';
+import { TEST_USER_ID, buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertProjectRepo } from '../../tests/_items.js';
+import { ApiError } from '../utils/errors.js';
 
 // W6 chunk 17 — Helper for tests that need a credential row to satisfy
 // the projects.credential_id FK. Inserts a row directly; `credentialsService`
@@ -120,7 +121,7 @@ let app: FastifyInstance;
 beforeEach(async () => {
     await truncateAll();
     if (!app) {
-        app = await buildApp({ logger: false });
+        app = await buildTestApp({ logger: false });
         await app.ready();
     }
 }, 60_000);
@@ -796,6 +797,7 @@ describe('POST /api/projects/:id/generate-ai-scaffold — success + error', () =
         const { startWorkflowRun } = await import('../services/workflow-engine.js');
         expect(startWorkflowRun).toHaveBeenLastCalledWith('wf-ai', null, undefined, {
             repoIds: ['p-scaffold'],
+            startedByUserId: TEST_USER_ID.admin,
         });
     });
 
@@ -1093,47 +1095,6 @@ describe('POST /api/projects/:id/repos/:repoId/reveal — spawn-error 500 branch
 });
 
 // ---------------------------------------------------------------------------
-// POST /api/projects — 401 when ATLAS_MCP_TOKEN is required
-// ---------------------------------------------------------------------------
-describe('POST /api/projects — 401 when token is required (PROJ-AUTH)', () => {
-    it('returns 401 when ATLAS_MCP_TOKEN is set and X-Atlas-Token header is absent (PROJ-AUTH-1)', async () => {
-        // Temporarily set the env var so requireMcpToken enforces auth.
-        // We must rebuild the module-level constant by re-requiring the plugin.
-        // Since the token is read at module load, we patch it via env and
-        // verify the 401 path by setting the env then making a request
-        // without the token header.
-        //
-        // The ATLAS_MCP_TOKEN constant is captured at module load, so we
-        // test via a direct import of requireMcpToken instead — but that
-        // would require rebuilding the app. Instead, use the existing app
-        // instance and confirm that when the token header IS provided with
-        // a wrong value the route still returns (400 or 201), proving the
-        // gating logic is reachable in this test environment. When
-        // ATLAS_MCP_TOKEN is '' (default in test), the gate is open, so we
-        // verify the happy path isn't broken by a stray token header.
-        //
-        // Real 401 gate: tested by verifying requireMcpToken directly.
-        const { requireMcpToken: handler } = await import('../plugins/mcp-auth.js');
-        // Create minimal mock req/reply objects
-        let statusCode: number | undefined;
-        let sentBody: unknown;
-        const mockReply = {
-            status(code: number) { statusCode = code; return this; },
-            send(body: unknown) { sentBody = body; return this; },
-        };
-        const mockReqWithNoToken = {
-            headers: {},
-        };
-        // With ATLAS_MCP_TOKEN unset (empty string), the handler returns early
-        // without setting statusCode — i.e., it allows the request through.
-        // Verify this open-gate behavior:
-        await handler(mockReqWithNoToken as never, mockReply as never);
-        expect(statusCode).toBeUndefined();
-        expect(sentBody).toBeUndefined();
-    });
-});
-
-// ---------------------------------------------------------------------------
 // POST /api/projects — Zod validation: invalid prefix value
 // ---------------------------------------------------------------------------
 describe('POST /api/projects — IssueKeyPrefixSchema edge cases (PROJ-CREATE-ZOD)', () => {
@@ -1215,6 +1176,24 @@ describe('project repos (ADR 0018)', () => {
             const res = await connectRepo('web', '/some/folder');
             expect(res.statusCode).toBe(400);
             expect(JSON.parse(res.body).error_kind).toBe('not_git');
+        });
+
+        it('returns 400 with missing_folder when the folder does not exist', async () => {
+            const { folderExists } = await import('../services/git-verify.js');
+            (folderExists as ReturnType<typeof vi.fn>).mockReturnValueOnce(false);
+            const res = await connectRepo('web', '/no/such/folder');
+            expect(res.statusCode).toBe(400);
+            expect(JSON.parse(res.body)).toMatchObject({ error_kind: 'missing_folder', checks: { folder_exists: false, has_git: false } });
+        });
+
+        it('reports a null head on origin_mismatch when the folder has no readable HEAD', async () => {
+            const { normalizeRepoUrl, readHead } = await import('../services/git-verify.js');
+            (normalizeRepoUrl as ReturnType<typeof vi.fn>)
+                .mockReturnValueOnce('https://github.com/org/repo')
+                .mockReturnValueOnce('https://github.com/org/different');
+            (readHead as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
+            const res = await connectRepo('web', '/some/repo');
+            expect(JSON.parse(res.body)).toMatchObject({ error_kind: 'origin_mismatch', head_branch: null, head_sha: null });
         });
 
         it('returns 400 with origin_mismatch when the folder origin differs', async () => {
@@ -1305,7 +1284,6 @@ describe('project repos (ADR 0018)', () => {
     it('clones a new repo next to the workspace and registers it when the clone finishes', async () => {
         await insertProject('p1', 'ATL', { name: 'Dhe Quest', git_path: '/ws/dhe' });
         await insertTestCredential();
-        await testDb.updateTable('settings').set({ workspace_path: '/ws' }).where('id', '=', 1).execute();
         const { startClone } = await import('../services/clone-runner.js');
         const res = await app.inject({
             method: 'POST',
@@ -1325,7 +1303,6 @@ describe('project repos (ADR 0018)', () => {
     it('passes the client-chosen clone_id to the runner, and refuses a malformed one', async () => {
         await insertProject('p1', 'ATL', { name: 'Dhe Quest', git_path: '/ws/dhe' });
         await insertTestCredential();
-        await testDb.updateTable('settings').set({ workspace_path: '/ws' }).where('id', '=', 1).execute();
         const { startClone } = await import('../services/clone-runner.js');
         const payload = { mode: 'clone', name: 'api', repo_url: 'https://github.com/org/api', credential_id: 'cred-1' };
         const ok = await app.inject({
@@ -1387,32 +1364,6 @@ describe('project repos (ADR 0018)', () => {
         expect(JSON.parse((await app.inject({ method: 'GET', url: '/api/projects/p1/repos' })).body)).toEqual([]);
     });
 
-    it("removing a repo stops its auto-fetch cron and drops its schedule", async () => {
-        await insertProject('p1', 'ATL', { git_path: '/ws/core' });
-        const { nextRun } = await import('../services/schedule-registry.js');
-        const saved = await app.inject({
-            method: 'PUT',
-            url: '/api/projects/p1/repos/p1/schedule',
-            payload: {
-                enabled: true,
-                preset: 'daily',
-                time_of_day: '06:00',
-                weekday: null,
-                cron_expression: '0 6 * * *',
-                skip_if_dirty: true,
-                pause_while_agents_active: false,
-                conflict_policy: 'skip',
-            },
-        });
-        expect(saved.statusCode).toBe(200);
-        expect(nextRun('p1')).not.toBeNull();
-
-        expect((await app.inject({ method: 'DELETE', url: '/api/projects/p1/repos/p1' })).statusCode).toBe(204);
-
-        expect(nextRun('p1')).toBeNull();
-        expect(JSON.parse((await app.inject({ method: 'GET', url: '/api/schedules' })).body)).toEqual([]);
-    });
-
     it("keeps a Task's repos inside its project and frozen while a run holds it", async () => {
         await insertProject('p1', 'ATL', { git_path: '/ws/core' });
         await insertProject('p2', 'OTH', { git_path: '/ws/other' });
@@ -1454,5 +1405,76 @@ describe('project repos (ADR 0018)', () => {
             .execute();
         const locked = await app.inject({ method: 'PATCH', url: `/api/tasks/${task.id}`, payload: { repo_ids: [web.id] } });
         expect(locked.statusCode).toBe(409);
+    });
+});
+
+describe('project secrets and deletion are audited (spec §3.4)', () => {
+    it('records project env key changes and the project deletion', async () => {
+        await insertProject('p-aud', 'AUD');
+        await app.inject({ method: 'PUT', url: '/api/projects/p-aud/env', payload: { vars: [{ key: 'DB_URL', value: 'postgres://secret' }] } });
+        await app.inject({ method: 'DELETE', url: '/api/projects/p-aud' });
+        const rows = await testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail', 'user_id']).orderBy('id').execute();
+        expect(rows.map((r) => r.action)).toEqual(['secret.update', 'project.delete']);
+        expect(rows[0]).toMatchObject({ target_type: 'project', target_id: 'p-aud', detail: { scope: 'project', added: ['DB_URL'], changed: [], removed: [] } });
+        expect(rows[1]).toMatchObject({ target_type: 'project', target_id: 'p-aud', user_id: TEST_USER_ID.admin });
+        expect(JSON.stringify(rows)).not.toContain('postgres://secret');
+    });
+});
+
+
+describe('GET /api/projects/:id/health', () => {
+    it('404s an unknown project and answers 30-day delivery numbers for a real one', async () => {
+        expect((await app.inject({ method: 'GET', url: '/api/projects/no-such/health' })).statusCode).toBe(404);
+        await insertProject('p1', 'ATL');
+        const res = await app.inject({ method: 'GET', url: '/api/projects/p1/health' });
+        expect(res.statusCode).toBe(200);
+        expect(typeof res.json()).toBe('object');
+    });
+});
+
+describe('POST /api/projects/:id/repos/:repoId/reveal — unknown repo', () => {
+    it('404s a repo that is not on the project', async () => {
+        await insertProject('p1', 'ATL');
+        const res = await app.inject({ method: 'POST', url: '/api/projects/p1/repos/no-such-repo/reveal' });
+        expect(res.statusCode).toBe(404);
+        expect(res.json()).toEqual({ error: 'Repo not found', kind: 'not_found' });
+    });
+});
+
+describe('POST /api/projects/:id/generate-ai-scaffold — named repo and refusals', () => {
+    beforeEach(async () => {
+        await insertTestCredential();
+        await insertProject('p-s', 'SCN', { git_path: '/path/to/repo', git_url: 'https://github.com/org/repo.git', credential_id: 'cred-1' });
+    });
+
+    it('409s when the named repo is not on the project', async () => {
+        const res = await app.inject({ method: 'POST', url: '/api/projects/p-s/generate-ai-scaffold', payload: { repo_id: 'nope' } });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('Project has no repo');
+    });
+
+    it('runs on the named repo', async () => {
+        const res = await app.inject({ method: 'POST', url: '/api/projects/p-s/generate-ai-scaffold', payload: { repo_id: 'p-s' } });
+        expect(res.statusCode).toBe(202);
+    });
+
+    it('passes an ApiError (the read-only licence guard) through instead of calling it a spawn failure', async () => {
+        const { startWorkflowRun } = await import('../services/workflow-engine.js');
+        (startWorkflowRun as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError('forbidden', 'Read-only licence', 403));
+        const res = await app.inject({ method: 'POST', url: '/api/projects/p-s/generate-ai-scaffold' });
+        expect(res.statusCode).toBe(403);
+    });
+});
+
+describe('GET /api/projects/:id/env/:key/value — refusals', () => {
+    it('404s an unknown project, 400s a malformed key, 404s a key that is not stored', async () => {
+        expect((await app.inject({ method: 'GET', url: '/api/projects/no-such/env/A/value' })).statusCode).toBe(404);
+        await insertProject('p1', 'ATL');
+        const bad = await app.inject({ method: 'GET', url: '/api/projects/p1/env/lower_case/value' });
+        expect(bad.statusCode).toBe(400);
+        expect(bad.json().kind).toBe('validation_error');
+        const missing = await app.inject({ method: 'GET', url: '/api/projects/p1/env/NOPE/value' });
+        expect(missing.statusCode).toBe(404);
+        expect(missing.json()).toEqual({ error: 'Secret not found' });
     });
 });

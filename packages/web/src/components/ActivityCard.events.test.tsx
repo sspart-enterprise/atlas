@@ -180,8 +180,8 @@ describe('ActivityCard event-type rendering', () => {
         setupEvent(baseEvent({ event_type: 'created', actor_agent_id: null }));
         renderWithProviders(<ActivityCard issueType="task" issueId="S1" />);
         await waitFor(() => expect(screen.getByText(/created the item/i)).toBeInTheDocument());
-        // Default Owner name in mock-handlers.ts is "Owner".
-        expect(screen.getByText('Owner')).toBeInTheDocument();
+        // Default user in mock-handlers.ts is "Ada".
+        expect(await screen.findByText('Ada')).toBeInTheDocument();
     });
 });
 

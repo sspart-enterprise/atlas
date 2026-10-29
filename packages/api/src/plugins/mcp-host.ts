@@ -29,7 +29,6 @@ export const ATLAS_MCP_URL = `http://${MCP_HOST_BIND}:${MCP_HOST_PORT}${MCP_HOST
 
 export interface IStartMcpHostOptions {
     apiBase: string;
-    mcpToken: string;
     log: FastifyBaseLogger;
     port?: number;
     host?: string;
@@ -51,7 +50,8 @@ export async function startMcpHost(opts: IStartMcpHostOptions): Promise<IMcpHost
 
     const mcp = await createHttpMcpHandler({
         apiBase: opts.apiBase,
-        mcpToken: opts.mcpToken,
+        // Per request: http-handler takes each run's token from its Authorization header.
+        bearerToken: '',
         requestTimeoutMs: 15_000,
         // In-process MCP host: there is no bound agent identity here, and
         // there cannot be one — this single listener serves every agent.

@@ -4,12 +4,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import Skeleton from '@mui/material/Skeleton';
 import { useAgents } from '../hooks/useAgents.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useToast } from '../hooks/useToast.js';
+import { useProjectRoles, useUserNames } from '../hooks/useTeam.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
+import type { ITask } from '@atlas/shared';
 import { useWorkflowQueue } from '../hooks/useWorkflowQueue.js';
 import {
     useSetItemWorkflow,
@@ -39,6 +43,14 @@ export function Queue() {
     const updateWorkflow = useUpdateWorkflow();
     const startRun = useStartWorkflowRun();
     const setItemWorkflow = useSetItemWorkflow();
+    const me = useCurrentUser();
+    const roleOf = useProjectRoles(projects.map((p) => p.id));
+    // Mirrors the API (authz-routes ownTask): admins start any Task, members their own or an unowned one.
+    const mayStart = (t: ITask) => {
+        const r = roleOf(t.project_id);
+        const owner = t.owner_user_id ?? null;
+        return r.canAdmin || (r.canWrite && (owner === null || !me || owner === me.id));
+    };
 
     const agentsById = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
     const projectName = useMemo(() => {
@@ -48,6 +60,9 @@ export function Queue() {
 
     const entries = data?.workflows ?? [];
     const unassigned = data?.unassigned ?? [];
+    const nameOf = useUserNames();
+    // Spec §7.5: a queued Task runs only on its owner's runner; with none online it waits.
+    const waitingOwners = (data?.owners_without_runner ?? []).map((id) => nameOf(id) ?? 'Someone');
     const total = (k: 'running' | 'queued' | 'waiting') =>
         entries.reduce((n, e) => n + e[k].length, 0);
     const stats = [
@@ -90,6 +105,16 @@ export function Queue() {
                 }
             />
 
+            {waitingOwners.length > 0 && (
+                <Alert severity="info" sx={{ mb: 3 }}>
+                    {waitingOwners.map((n) => `Waiting for ${n}’s runner`).join(' · ')}. Their
+                    queued Tasks start when a runner is online (
+                    <Link component={RouterLink} to="/runners">
+                        My runners
+                    </Link>
+                    ).
+                </Alert>
+            )}
             {error ? (
                 <Alert severity="error">Couldn&apos;t load the queue: {error.message}</Alert>
             ) : isLoading ? (
@@ -133,14 +158,18 @@ export function Queue() {
                             projectName={projectName(entry.workflow.project_id)}
                             agentsById={agentsById}
                             starting={startRun.isPending}
-                            onToggleActive={(active) =>
-                                updateWorkflow.mutate(
-                                    {
-                                        id: entry.workflow.id,
-                                        input: { status: active ? 'active' : 'inactive' },
-                                    },
-                                    mutateOpts('Could not change the workflow')
-                                )
+                            mayStart={mayStart}
+                            onToggleActive={
+                                roleOf(entry.workflow.project_id).canAdmin
+                                    ? (active) =>
+                                          updateWorkflow.mutate(
+                                              {
+                                                  id: entry.workflow.id,
+                                                  input: { status: active ? 'active' : 'inactive' },
+                                              },
+                                              mutateOpts('Could not change the workflow')
+                                          )
+                                    : undefined
                             }
                             onStart={(taskId) =>
                                 startRun.mutate(
@@ -157,6 +186,7 @@ export function Queue() {
                 tasks={unassigned}
                 workflows={entries.map((e) => e.workflow).filter((w) => w.input_kind === 'item')}
                 projectName={projectName}
+                mayPick={(t) => roleOf(t.project_id).canWrite}
                 onPick={(itemId, workflowId) =>
                     setItemWorkflow.mutate(
                         { itemId, workflowId },

@@ -5,6 +5,7 @@ import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { Credentials } from './Credentials.js';
+import { makeUser } from '../test-utils/factories.js';
 import type { CredentialHost, ICredential } from '@atlas/shared';
 
 let isMobileValue = false;
@@ -69,14 +70,21 @@ describe('Credentials page', () => {
         if (btns[0]) fireEvent.click(btns[0]);
     });
 
-    it('navigates back via the Settings breadcrumb', async () => {
+    // Spec §9: the Credentials page became Admin → Service credentials.
+    it('is Admin → Service credentials: no Settings breadcrumb, Not found for a member', async () => {
         server.use(
             ...defaultHandlers,
             http.get(`${BASE}/credentials`, () => HttpResponse.json([]))
         );
-        renderWithProviders(<Credentials />, { initialEntries: ['/credentials'] });
-        const crumb = await screen.findByText('Settings');
-        fireEvent.click(crumb);
+        const { unmount } = renderWithProviders(<Credentials />, { initialEntries: ['/admin/credentials'] });
+        expect(await screen.findByRole('heading', { name: 'Service credentials' })).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
+        unmount();
+
+        server.use(http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ org_role: 'member' }))));
+        renderWithProviders(<Credentials />, { initialEntries: ['/admin/credentials'] });
+        expect(await screen.findByText(/not found/i)).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Service credentials' })).not.toBeInTheDocument();
     });
 
     it('renders the credentials table when rows exist + plural count copy', async () => {
@@ -147,36 +155,6 @@ describe('Credentials page', () => {
                 b.textContent === '' || b.getAttribute('aria-label')?.toLowerCase().includes('edit')
         );
         if (editBtn) fireEvent.click(editBtn);
-    });
-
-    it('warns in the delete dialog only for the credential team config uses', async () => {
-        server.use(
-            ...defaultHandlers,
-            http.get(`${BASE}/credentials`, () =>
-                HttpResponse.json([
-                    makeCredential({ id: 'cred-team', label: 'team-bot' }),
-                    makeCredential({ id: 'cred-other', label: 'other-bot' }),
-                ])
-            ),
-            http.get(`${BASE}/team-config`, () =>
-                HttpResponse.json({ role: 'publisher', credential_id: 'cred-team' })
-            )
-        );
-        renderWithProviders(<Credentials />, { initialEntries: ['/credentials'] });
-        // Rows render in API order: team-bot, then other-bot.
-        const openDelete = async (label: string) => {
-            await screen.findByText(label);
-            const menus = screen.getAllByRole('button', { name: 'Credential actions' });
-            fireEvent.click(menus[label === 'team-bot' ? 0 : 1]!);
-            fireEvent.click(await screen.findByRole('menuitem', { name: /delete/i }));
-            await screen.findByText(/Delete credential\?/i);
-        };
-        await openDelete('other-bot');
-        expect(screen.queryByText(/Team config syncs with this credential/)).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
-        await waitFor(() => expect(screen.queryByText(/Delete credential\?/i)).not.toBeInTheDocument());
-        await openDelete('team-bot');
-        expect(await screen.findByText(/Team config syncs with this credential/)).toBeInTheDocument();
     });
 
     it('opens the row-action menu and clicks Delete → opens confirmation dialog', async () => {
@@ -412,7 +390,7 @@ describe('Credentials page', () => {
         );
         renderWithProviders(<Credentials />, { initialEntries: ['/credentials'] });
         // CredentialsEmptyState renders — wait for the page title to confirm load
-        await screen.findByText(/Git credentials/i);
+        await screen.findByText(/Service credentials/i);
         // Header summary does NOT render the count line (rows.length > 0 branch is false)
         expect(screen.queryByText(/host/i)).not.toBeInTheDocument();
     });
@@ -429,7 +407,7 @@ describe('Credentials page', () => {
         // CircularProgress renders while isPending — container should have elements
         expect(container.firstChild).toBeTruthy();
         // No form content visible yet (query not resolved)
-        expect(screen.queryByText(/Git credentials/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Service credentials/i)).not.toBeInTheDocument();
     });
 
     it('deleteMut.onSuccess with cred not found shows fallback toast (line 61 null branch)', async () => {

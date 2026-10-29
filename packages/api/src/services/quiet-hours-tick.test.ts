@@ -20,7 +20,7 @@ vi.mock('./transports/telegram.js', () => ({
 
 import { tickAgentScheduler } from './agent-schedule-registry.js';
 import { remindersService } from './reminders.js';
-import { settingsService } from './settings.js';
+import { updatePreferences } from './user-preferences.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 
 vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -33,17 +33,32 @@ const reminderRow = () =>
         .where('event_type', '=', 'reminder')
         .executeTakeFirstOrThrow();
 
+// Reminders belong to a user; their zone and quiet hours are that user's
+// (Atlas Enterprise P0). The owner has a Telegram channel so external
+// reminders have a recipient.
+const OWNER = 'reminder-owner';
+
+async function ensureOwner(): Promise<void> {
+    await testDb
+        .insertInto('users')
+        .values({ id: OWNER, email: 'owner@example.com', display_name: 'Owner', org_role: 'admin' })
+        .onConflict((oc) => oc.column('id').doNothing())
+        .execute();
+    await updatePreferences(OWNER, { notify_token: '123:abc', notify_chat_id: '-100' });
+}
+
 beforeEach(async () => {
     await truncateAll();
+    await ensureOwner();
     // truncateAll keeps reminders; another file's leftovers would fire here.
     await testDb.deleteFrom('reminders').execute();
     send.mockClear();
     vi.useFakeTimers({ toFake: ['Date'] });
-    await settingsService.updateNotifications({
-        quiet_hours_enabled: 1,
+    await updatePreferences(OWNER, {
+        quiet_hours_enabled: true,
         quiet_hours_from: '22:00',
         quiet_hours_to: '08:00',
-        quiet_hours_timezone: 'UTC',
+        timezone: 'UTC',
     });
 });
 
@@ -59,6 +74,7 @@ describe('minute tick × quiet hours', () => {
     it('holds a reminder fired at 23:30 and sends it on the first tick after 08:00', async () => {
         vi.setSystemTime(new Date('2026-10-16T23:29:00Z'));
         await remindersService.create({
+            user_id: OWNER,
             label: 'Stand-up notes',
             body: 'send them',
             schedule: { kind: 'once', at: '2026-10-16T23:30:00.000Z' },
@@ -98,6 +114,7 @@ describe('minute tick × quiet hours', () => {
     it('a reminder outside quiet hours goes out on its own tick, unprefixed', async () => {
         vi.setSystemTime(new Date('2026-10-16T11:59:00Z'));
         await remindersService.create({
+            user_id: OWNER,
             label: 'Lunch',
             body: '',
             schedule: { kind: 'once', at: '2026-10-16T12:00:00.000Z' },

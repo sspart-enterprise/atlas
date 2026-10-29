@@ -5,6 +5,7 @@ import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { Dashboard } from './Dashboard.js';
+import { makeUser } from '../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -34,9 +35,7 @@ describe('Dashboard page', () => {
     it('renders the empty-state with the owner first name when no projects exist', async () => {
         server.use(
             ...defaultHandlers,
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({ id: 1, owner_name: 'Ada Lovelace', onboarding_complete: 1 })
-            ),
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: 'Ada Lovelace' }))),
             http.get(`${BASE}/dashboard`, () => HttpResponse.json({ kpis: { projectCount: 0 } }))
         );
         renderWithProviders(<Dashboard />, { initialEntries: ['/dashboard'] });
@@ -50,9 +49,7 @@ describe('Dashboard page', () => {
     it('falls back to "there" when owner_name is missing on the empty-state path', async () => {
         server.use(
             ...defaultHandlers,
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({ id: 1, onboarding_complete: 1 })
-            ),
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: '' }))),
             http.get(`${BASE}/dashboard`, () => HttpResponse.json({ kpis: { projectCount: 0 } }))
         );
         renderWithProviders(<Dashboard />, { initialEntries: ['/dashboard'] });
@@ -91,9 +88,7 @@ describe('Dashboard page', () => {
         // settings.owner_name is null → settings?.owner_name?.trim() is undefined → ?? '' fires.
         // Overrides placed BEFORE defaultHandlers so they win (MSW first-match).
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({ id: 1, owner_name: null, onboarding_complete: 1 })
-            ),
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: '' }))),
             http.get(`${BASE}/dashboard`, () => HttpResponse.json({ kpis: { projectCount: 0 } })),
             ...defaultHandlers
         );
@@ -107,9 +102,7 @@ describe('Dashboard page', () => {
         // settings.owner_name is empty string → fullName = '' → split()[0] = '' → || 'there' branch
         // Overrides placed BEFORE defaultHandlers so they win (MSW first-match).
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({ id: 1, owner_name: '', onboarding_complete: 1 })
-            ),
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: '' }))),
             http.get(`${BASE}/dashboard`, () => HttpResponse.json({ kpis: { projectCount: 0 } })),
             ...defaultHandlers
         );
@@ -124,9 +117,7 @@ describe('Dashboard page', () => {
         // Place dashboard and settings overrides BEFORE defaultHandlers so they win
         // (MSW v2 processes handlers in array-insertion order; first match wins).
         server.use(
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({ id: 1, owner_name: 'Zephyr Test', onboarding_complete: 1 })
-            ),
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: 'Zephyr Test' }))),
             http.get(`${BASE}/dashboard`, () =>
                 HttpResponse.json({
                     kpis: { projectCount: 5 },
@@ -145,9 +136,7 @@ describe('Dashboard page', () => {
         // Covers the `data.kpis?.projectCount ?? 0` branch where kpis is undefined
         server.use(
             ...defaultHandlers,
-            http.get(`${BASE}/settings`, () =>
-                HttpResponse.json({ id: 1, owner_name: 'Sam Test', onboarding_complete: 1 })
-            ),
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: 'Sam Test' }))),
             http.get(`${BASE}/dashboard`, () =>
                 HttpResponse.json({
                     // kpis intentionally omitted → data.kpis is undefined

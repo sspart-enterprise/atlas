@@ -412,3 +412,126 @@ describe('TerminalSessionControls — standalone session', () => {
         expect(stopBody).toEqual({ files_to_stage: [], open_pull_request: false });
     });
 });
+
+// ── useTerminalStopModal + stop toasts ────────────────────────────────────
+
+function StopHarness({ session, onStopped }: { session: ICliSession; onStopped?: () => void }) {
+    const { stopRequest, stopModalElement } = useTerminalStopModal(session, onStopped);
+    return (
+        <>
+            <button type="button" onClick={stopRequest}>
+                request stop
+            </button>
+            {stopModalElement}
+            <Toast />
+        </>
+    );
+}
+
+function stopResponse(over: Record<string, unknown>) {
+    return HttpResponse.json({
+        session: makeSession({ status: 'closed' }),
+        pushed: false,
+        committed: false,
+        finalize_pr_url: null,
+        ...over,
+    });
+}
+
+describe('TerminalSessionControls — what the stop toast reports', () => {
+    beforeEach(() => {
+        server.use(
+            http.post(`${BASE}/cli/sessions/sess-1/preflight-stop`, () =>
+                HttpResponse.json({ unstaged: [], current_branch: 'feature', ahead_of_remote: 1 })
+            )
+        );
+    });
+
+    it('a stop through the hook-owned modal that opened a PR says so and links it', async () => {
+        server.use(
+            http.post(`${BASE}/cli/sessions/sess-1/stop`, () =>
+                stopResponse({ pushed: true, committed: true, finalize_pr_url: 'https://gh/pr/7' })
+            )
+        );
+        const onStopped = vi.fn();
+        renderWithProviders(<StopHarness session={makeSession()} onStopped={onStopped} />);
+        fireEvent.click(screen.getByRole('button', { name: 'request stop' }));
+        fireEvent.click(await screen.findByRole('button', { name: /^Stop session/i }));
+
+        expect(await screen.findByText('Session stopped + PR opened')).toBeInTheDocument();
+        expect(screen.getByText('https://gh/pr/7')).toBeInTheDocument();
+        expect(onStopped).toHaveBeenCalled();
+    });
+
+    it('a stop that only pushed the branch says the branch was pushed', async () => {
+        server.use(
+            http.post(`${BASE}/cli/sessions/sess-1/stop`, () => stopResponse({ pushed: true }))
+        );
+        renderControls(makeSession());
+        fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+        fireEvent.click(await screen.findByRole('button', { name: /^Stop session/i }));
+
+        expect(await screen.findByText('Session stopped + branch pushed')).toBeInTheDocument();
+    });
+});
+
+describe('useTerminalStopModal — standalone session', () => {
+    const standalone = (over: Record<string, unknown> = {}) =>
+        makeSession({ project_id: null, worktree_branch: null, worktree_path: null, ...over });
+
+    it('falls back to "The folder" when the session has no path, and Cancel closes', async () => {
+        renderWithProviders(<StopHarness session={standalone()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'request stop' }));
+        expect(await screen.findByText(/The folder is left exactly as it is/)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByText('Close terminal?')).not.toBeInTheDocument());
+    });
+
+    it('confirming closes it and reports a plain stop', async () => {
+        server.use(
+            http.post(`${BASE}/cli/sessions/sess-1/stop`, () =>
+                stopResponse({ session: standalone({ status: 'closed' }) })
+            )
+        );
+        const onStopped = vi.fn();
+        renderWithProviders(<StopHarness session={standalone()} onStopped={onStopped} />);
+        fireEvent.click(screen.getByRole('button', { name: 'request stop' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Close terminal' }));
+
+        expect(await screen.findByText('Session stopped')).toBeInTheDocument();
+        expect(onStopped).toHaveBeenCalled();
+    });
+
+    it('a failed close toasts the server error and keeps the confirm open', async () => {
+        server.use(
+            http.post(`${BASE}/cli/sessions/sess-1/stop`, () =>
+                HttpResponse.json({ error: 'pty is gone' }, { status: 500 })
+            )
+        );
+        renderWithProviders(<StopHarness session={standalone()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'request stop' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Close terminal' }));
+
+        expect(await screen.findByText('Could not close')).toBeInTheDocument();
+        expect(screen.getByText('Close terminal?')).toBeInTheDocument();
+    });
+});
+
+describe('TerminalSessionControls — in-flight labels', () => {
+    const hang = () => new Promise<never>(() => {});
+
+    it.each([false, true])('shows Pausing… while pause is in flight (compact=%s)', async (compact) => {
+        server.use(http.post(`${BASE}/cli/sessions/sess-1/pause`, hang));
+        renderControls(makeSession(), { compact, onStopRequest: vi.fn() });
+        fireEvent.click(screen.getByText('Pause'));
+        expect(await screen.findByText('Pausing…')).toBeInTheDocument();
+    });
+
+    it.each([false, true])('shows Resuming… while resume is in flight (compact=%s)', async (compact) => {
+        server.use(http.post(`${BASE}/cli/sessions/sess-1/resume`, hang));
+        renderControls(makeSession({ status: 'paused' }), { compact, onStopRequest: vi.fn() });
+        fireEvent.click(screen.getByText('Resume'));
+        expect(await screen.findByText('Resuming…')).toBeInTheDocument();
+    });
+});

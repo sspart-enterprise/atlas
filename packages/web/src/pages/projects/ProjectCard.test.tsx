@@ -62,39 +62,6 @@ describe('ProjectCard', () => {
         expect(screen.getAllByText('No repos').length).toBeGreaterThan(0);
     });
 
-    it('renders scheduleInfo icon when scheduleInfo is provided with next_run_at', () => {
-        renderWithProviders(
-            <ProjectCard
-                project={makeProject({ id: 'p1', name: 'Acme' })}
-                {...defaultProps}
-                scheduleInfo={{ preset: 'daily', next_run_at: '2026-06-28T09:00:00.000Z' }}
-            />
-        );
-        expect(screen.getByLabelText('Auto-fetch enabled')).toBeInTheDocument();
-    });
-
-    it('renders scheduleInfo icon when next_run_at is null', () => {
-        renderWithProviders(
-            <ProjectCard
-                project={makeProject({ id: 'p1', name: 'Acme' })}
-                {...defaultProps}
-                scheduleInfo={{ preset: 'weekly', next_run_at: null }}
-            />
-        );
-        expect(screen.getByLabelText('Auto-fetch enabled')).toBeInTheDocument();
-    });
-
-    it('does not render schedule icon when scheduleInfo is undefined', () => {
-        renderWithProviders(
-            <ProjectCard
-                project={makeProject({ id: 'p1', name: 'Acme' })}
-                {...defaultProps}
-                scheduleInfo={undefined}
-            />
-        );
-        expect(screen.queryByLabelText('Auto-fetch enabled')).not.toBeInTheDocument();
-    });
-
     it('renders em-dash in Counter when taskCount is null (Counter value === null branch)', () => {
         renderWithProviders(
             <ProjectCard

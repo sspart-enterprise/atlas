@@ -3,7 +3,7 @@ import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 
 import { scratchPadService, inferTitle } from './scratch-pad.js';
-import { truncateAll, closeTestDb } from '../../tests/_pg-db.js';
+import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 
@@ -12,8 +12,12 @@ import { db } from '../db/kysely-client.js';
 // proves the server-side title fill kicks in even when the client (or an
 // MCP caller) skips it.
 
+// Tiles belong to a user (Atlas Enterprise P0).
+const OWNER = 'pad-owner';
+
 beforeEach(async () => {
     await truncateAll();
+    await testDb.insertInto('users').values({ id: OWNER, email: 'pad@example.com', display_name: 'Pad', org_role: 'member' }).execute();
 });
 
 afterAll(async () => {
@@ -58,7 +62,7 @@ describe('inferTitle', () => {
 
 describe('scratchPadService update — title backstop', () => {
     it('applies inferTitle when the PATCH ships an empty title alongside a body', async () => {
-        const created = await scratchPadService.create({});
+        const created = await scratchPadService.create({}, OWNER);
         const updated = await scratchPadService.update(created.id, {
             title: '',
             body_md: 'Refactor the autosave debounce path',
@@ -71,14 +75,14 @@ describe('scratchPadService update — title backstop', () => {
         const created = await scratchPadService.create({
             title: '',
             body_md: 'A thought worth keeping forever',
-        });
+        }, OWNER);
         const updated = await scratchPadService.update(created.id, { title: '' });
         expect(updated?.title).toBe('A thought worth');
         expect(updated?.body_md).toBe('A thought worth keeping forever');
     });
 
     it('persists "Untitled" when both title and body are empty', async () => {
-        const created = await scratchPadService.create({});
+        const created = await scratchPadService.create({}, OWNER);
         const updated = await scratchPadService.update(created.id, {
             title: '',
             body_md: '',
@@ -87,7 +91,7 @@ describe('scratchPadService update — title backstop', () => {
     });
 
     it('leaves a non-blank title untouched', async () => {
-        const created = await scratchPadService.create({});
+        const created = await scratchPadService.create({}, OWNER);
         const updated = await scratchPadService.update(created.id, {
             title: 'Explicit title',
             body_md: 'long body that should be ignored for naming',
@@ -101,7 +105,7 @@ describe('scratchPadService update — title backstop', () => {
     });
 
     it('does not touch the title when the patch omits it entirely', async () => {
-        const created = await scratchPadService.create({ title: 'Keep me', body_md: 'x' });
+        const created = await scratchPadService.create({ title: 'Keep me', body_md: 'x' }, OWNER);
         const updated = await scratchPadService.update(created.id, { body_md: 'y' });
         expect(updated?.title).toBe('Keep me');
         expect(updated?.body_md).toBe('y');
@@ -122,14 +126,14 @@ describe('scratchPadService CRUD', () => {
             id: 'client-minted-id-42',
             title: 'Hi',
             body_md: 'ho',
-        });
+        }, OWNER);
         expect(created.id).toBe('client-minted-id-42');
         expect(created.title).toBe('Hi');
         expect(created.body_md).toBe('ho');
     });
 
     it('create mints a UUID when id is omitted', async () => {
-        const created = await scratchPadService.create({});
+        const created = await scratchPadService.create({}, OWNER);
         // UUID v4 shape
         expect(created.id).toMatch(
             /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
@@ -140,7 +144,7 @@ describe('scratchPadService CRUD', () => {
     });
 
     it('get returns the row when present and undefined when missing', async () => {
-        const created = await scratchPadService.create({ title: 'hi' });
+        const created = await scratchPadService.create({ title: 'hi' }, OWNER);
         const got = await scratchPadService.get(created.id);
         expect(got?.id).toBe(created.id);
         expect(got?.title).toBe('hi');
@@ -150,27 +154,27 @@ describe('scratchPadService CRUD', () => {
 
     it('list purges blank tiles older than a day and keeps everything else', async () => {
         const stale = { title: '', body_md: '  \n ' };
-        await scratchPadService.create({ id: 'old-blank', ...stale });
-        await scratchPadService.create({ id: 'old-untitled', title: 'Untitled', body_md: '' });
-        await scratchPadService.create({ id: 'old-titled', title: 'Keep me', body_md: '' });
-        await scratchPadService.create({ id: 'fresh-blank', ...stale });
+        await scratchPadService.create({ id: 'old-blank', ...stale }, OWNER);
+        await scratchPadService.create({ id: 'old-untitled', title: 'Untitled', body_md: '' }, OWNER);
+        await scratchPadService.create({ id: 'old-titled', title: 'Keep me', body_md: '' }, OWNER);
+        await scratchPadService.create({ id: 'fresh-blank', ...stale }, OWNER);
         await db
             .updateTable('scratch_pad')
             .set({ updated_at: sql<string>`now() - interval '2 days'` })
             .where('id', 'in', ['old-blank', 'old-untitled', 'old-titled'])
             .execute();
 
-        const ids = (await scratchPadService.list()).map((t) => t.id).sort();
+        const ids = (await scratchPadService.list(OWNER)).map((t) => t.id).sort();
         expect(ids).toEqual(['fresh-blank', 'old-titled']);
     });
 
     it('list returns rows ordered by updated_at desc', async () => {
-        const first = await scratchPadService.create({ title: 'first' });
+        const first = await scratchPadService.create({ title: 'first' }, OWNER);
         // Small delay so updated_at ordering is deterministic.
         await new Promise((r) => setTimeout(r, 5));
-        const second = await scratchPadService.create({ title: 'second' });
+        const second = await scratchPadService.create({ title: 'second' }, OWNER);
 
-        const rows = await scratchPadService.list();
+        const rows = await scratchPadService.list(OWNER);
         expect(rows.length).toBeGreaterThanOrEqual(2);
         const idx1 = rows.findIndex((r) => r.id === first.id);
         const idx2 = rows.findIndex((r) => r.id === second.id);
@@ -178,7 +182,7 @@ describe('scratchPadService CRUD', () => {
     });
 
     it('delete returns true when a row is removed', async () => {
-        const created = await scratchPadService.create({ title: 'goodbye' });
+        const created = await scratchPadService.create({ title: 'goodbye' }, OWNER);
         expect(await scratchPadService.delete(created.id)).toBe(true);
         // Row is gone.
         expect(await scratchPadService.get(created.id)).toBeUndefined();

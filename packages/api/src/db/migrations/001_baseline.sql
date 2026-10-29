@@ -3,8 +3,8 @@
 --
 
 
--- Dumped from database version 16.14 (Debian 16.14-1.pgdg12+1)
--- Dumped by pg_dump version 16.14 (Debian 16.14-1.pgdg12+1)
+-- Dumped from database version 16.15 (Debian 16.15-1.pgdg12+2)
+-- Dumped by pg_dump version 16.15 (Debian 16.15-1.pgdg12+2)
 
 
 --
@@ -47,6 +47,19 @@ CREATE FUNCTION public.atlas_set_updated_at() RETURNS trigger
             RETURN NEW;
         END;
         $$;
+
+
+--
+-- Name: audit_log_append_only(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.audit_log_append_only() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'audit_log is append-only';
+END;
+$$;
 
 
 --
@@ -143,9 +156,9 @@ CREATE TABLE public.agent_prompt_versions (
     agent_id text NOT NULL,
     version integer NOT NULL,
     body_md text NOT NULL,
-    edited_by text DEFAULT 'Owner'::text NOT NULL,
     reverted_from integer,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    edited_by_user_id text
 );
 
 
@@ -202,6 +215,7 @@ CREATE TABLE public.agent_runs (
     effort text,
     prompt_version integer,
     trace_summary jsonb,
+    triggered_by_user_id text,
     CONSTRAINT agent_runs_outcome_kind_check CHECK (((outcome_kind IS NULL) OR ((outcome_kind)::text = ANY (ARRAY[('done'::character varying)::text, ('rejected'::character varying)::text, ('asked_question'::character varying)::text])))),
     CONSTRAINT agent_runs_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'in_progress'::text, 'completed'::text, 'error'::text, 'cancelled'::text, 'setup_failed'::text])))
 );
@@ -243,6 +257,8 @@ CREATE TABLE public.agent_test_runs (
     judge_reason text,
     judge_cost_usd numeric(12,6),
     workflow_run_id text,
+    worktree_path text,
+    evidence jsonb,
     CONSTRAINT agent_test_runs_judge_verdict_check CHECK (((judge_verdict IS NULL) OR (judge_verdict = ANY (ARRAY['pass'::text, 'fail'::text, 'abstained'::text])))),
     CONSTRAINT agent_test_runs_verdict_check CHECK ((verdict = ANY (ARRAY['running'::text, 'passed'::text, 'failed'::text, 'errored'::text])))
 );
@@ -305,6 +321,42 @@ CREATE TABLE public.agents (
     CONSTRAINT agents_memory_cadence_check CHECK (((memory_cadence >= 1) AND (memory_cadence <= 100))),
     CONSTRAINT agents_status_check CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text])))
 );
+
+
+--
+-- Name: audit_log; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.audit_log (
+    id bigint NOT NULL,
+    user_id text,
+    runner_id text,
+    action text NOT NULL,
+    target_type text,
+    target_id text,
+    detail jsonb DEFAULT '{}'::jsonb NOT NULL,
+    ip text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: audit_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.audit_log_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: audit_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.audit_log_id_seq OWNED BY public.audit_log.id;
 
 
 --
@@ -377,6 +429,7 @@ CREATE TABLE public.cli_sessions (
     cache_read_tokens integer,
     credential_id text,
     repo_id text,
+    user_id text,
     CONSTRAINT cli_sessions_cli_check CHECK ((cli = ANY (ARRAY['claude'::text, 'copilot'::text, 'ollama'::text]))),
     CONSTRAINT cli_sessions_status_check CHECK ((status = ANY (ARRAY['active'::text, 'paused'::text, 'closed'::text, 'errored'::text])))
 );
@@ -395,6 +448,7 @@ CREATE TABLE public.comments (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     edited_at timestamp with time zone,
     deleted_at timestamp with time zone,
+    author_user_id text,
     CONSTRAINT comments_author_check CHECK ((author = ANY (ARRAY['owner'::text, 'agent'::text])))
 );
 
@@ -545,6 +599,7 @@ CREATE TABLE public.issue_events (
     to_value text,
     detail text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    actor_user_id text,
     CONSTRAINT issue_events_event_type_check CHECK ((event_type = ANY (ARRAY['created'::text, 'status_changed'::text, 'assigned'::text, 'field_updated'::text, 'unblocked'::text, 'comment_added'::text, 'link_created'::text, 'link_deleted'::text, 'rounds_reset'::text, 'dispatch_blocked'::text, 'deleted'::text, 'history_pruned'::text])))
 );
 
@@ -679,6 +734,8 @@ CREATE TABLE public.items (
     sort_order integer,
     repo_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
     is_test boolean DEFAULT false NOT NULL,
+    owner_user_id text,
+    reporter_user_id text,
     CONSTRAINT items_parent_type_check CHECK (((parent_type IS NULL) OR (parent_type = 'task'::text))),
     CONSTRAINT items_priority_check CHECK (((priority IS NULL) OR (priority = ANY (ARRAY['low'::text, 'normal'::text, 'high'::text, 'urgent'::text])))),
     CONSTRAINT items_type_check CHECK ((type = ANY (ARRAY['task'::text, 'sub_task'::text])))
@@ -715,9 +772,27 @@ CREATE VIEW public.items_live AS
     workflow_id,
     sort_order,
     repo_ids,
-    is_test
-   FROM public.items
-  WHERE (NOT is_test);
+    is_test,
+    owner_user_id,
+    reporter_user_id
+   FROM public.items;
+
+
+--
+-- Name: jira_attachments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.jira_attachments (
+    id text NOT NULL,
+    jira_key text NOT NULL,
+    item_id text,
+    filename text NOT NULL,
+    mime_type text DEFAULT 'application/octet-stream'::text NOT NULL,
+    size bigint DEFAULT 0 NOT NULL,
+    path text,
+    skipped_reason text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
 
 
 --
@@ -758,7 +833,9 @@ CREATE TABLE public.jira_issues (
     pushed_comment_id bigint DEFAULT 0 NOT NULL,
     pushed_status text,
     done_synced_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    synced_title text,
+    synced_description text
 );
 
 
@@ -772,7 +849,8 @@ CREATE TABLE public.jira_sources (
     jql text NOT NULL,
     workflow_id text,
     repo_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    owner_user_id text
 );
 
 
@@ -924,6 +1002,14 @@ CREATE TABLE public.notifications (
     push_status text DEFAULT 'none'::text NOT NULL,
     push_failure_reason text,
     link_url text,
+    external_deferred_at timestamp with time zone,
+    reminder_id bigint,
+    external_event_key text,
+    external_claimed_at timestamp with time zone,
+    external_reclaimed boolean DEFAULT false NOT NULL,
+    in_app boolean DEFAULT true NOT NULL,
+    push_deferred_at timestamp with time zone,
+    user_id text,
     CONSTRAINT notifications_external_status_check CHECK ((external_status = ANY (ARRAY['none'::text, 'pending'::text, 'sent'::text, 'failed'::text]))),
     CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['needs_you'::text, 'update'::text, 'system'::text]))),
     CONSTRAINT notifications_push_status_check CHECK ((push_status = ANY (ARRAY['none'::text, 'pending'::text, 'sent'::text, 'failed'::text])))
@@ -947,6 +1033,34 @@ CREATE SEQUENCE public.notifications_id_seq
 --
 
 ALTER SEQUENCE public.notifications_id_seq OWNED BY public.notifications.id;
+
+
+--
+-- Name: org_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.org_settings (
+    id smallint NOT NULL,
+    org_name text DEFAULT ''::text NOT NULL,
+    public_url text,
+    scheduling_timezone text DEFAULT 'UTC'::text NOT NULL,
+    license text,
+    license_status text,
+    install_id text,
+    oidc_issuer text,
+    oidc_client_id text,
+    oidc_client_secret_enc text,
+    oidc_allowed_domains text[] DEFAULT '{}'::text[] NOT NULL,
+    oidc_admin_group text,
+    local_login_enabled boolean DEFAULT true NOT NULL,
+    vapid_public_key text,
+    vapid_private_key_enc text,
+    guardrails_published_at timestamp with time zone,
+    workspace_path text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT org_settings_id_check CHECK ((id = 1))
+);
 
 
 --
@@ -1008,6 +1122,18 @@ CREATE TABLE public.project_issue_counters (
 
 
 --
+-- Name: project_members; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.project_members (
+    project_id text NOT NULL,
+    user_id text NOT NULL,
+    role text NOT NULL,
+    CONSTRAINT project_members_role_check CHECK ((role = ANY (ARRAY['admin'::text, 'member'::text, 'viewer'::text])))
+);
+
+
+--
 -- Name: project_repos; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1024,7 +1150,6 @@ CREATE TABLE public.project_repos (
     setup_ps1_body text DEFAULT ''::text NOT NULL,
     "position" integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    verify_command text DEFAULT ''::text NOT NULL,
     CONSTRAINT project_repos_clone_status_check CHECK ((clone_status = ANY (ARRAY['pending'::text, 'cloning'::text, 'ready'::text, 'error'::text]))),
     CONSTRAINT project_repos_name_check CHECK ((name ~ '^[a-z0-9][a-z0-9-]{0,39}$'::text))
 );
@@ -1072,6 +1197,8 @@ CREATE TABLE public.projects (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     default_workflow_id text,
+    is_test_sandbox boolean DEFAULT false NOT NULL,
+    jira_status_map jsonb,
     CONSTRAINT projects_issue_key_prefix_check CHECK ((issue_key_prefix ~ '^[A-Z]{3}$'::text))
 );
 
@@ -1088,7 +1215,8 @@ CREATE TABLE public.published_workflows (
     bundle bytea NOT NULL,
     published_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    version integer DEFAULT 1 NOT NULL
+    version integer DEFAULT 1 NOT NULL,
+    published_by_user_id text
 );
 
 
@@ -1102,7 +1230,8 @@ CREATE TABLE public.push_subscriptions (
     auth text NOT NULL,
     user_agent text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    last_seen_at timestamp with time zone DEFAULT now() NOT NULL
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    user_id text NOT NULL
 );
 
 
@@ -1123,6 +1252,7 @@ CREATE TABLE public.reminders (
     status text DEFAULT 'active'::text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    user_id text NOT NULL,
     CONSTRAINT reminders_channel_check CHECK ((channel = ANY (ARRAY['external'::text, 'notification'::text, 'both'::text]))),
     CONSTRAINT reminders_kind_check CHECK ((schedule_kind = ANY (ARRAY['once'::text, 'daily'::text, 'weekly'::text, 'cron'::text]))),
     CONSTRAINT reminders_status_check CHECK ((status = ANY (ARRAY['active'::text, 'paused'::text, 'cancelled'::text, 'completed'::text])))
@@ -1180,6 +1310,7 @@ CREATE TABLE public.run_gate_results (
     output_tail text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     command text,
+    log_path text,
     CONSTRAINT run_gate_results_verdict_check CHECK ((verdict = ANY (ARRAY['pass'::text, 'fail'::text, 'skipped'::text, 'unavailable'::text, 'needs_review'::text])))
 );
 
@@ -1193,40 +1324,23 @@ CREATE TABLE public.scratch_pad (
     title text DEFAULT ''::text NOT NULL,
     body_md text DEFAULT ''::text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    user_id text NOT NULL
 );
 
 
 --
--- Name: settings; Type: TABLE; Schema: public; Owner: -
+-- Name: sessions; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.settings (
-    id smallint NOT NULL,
-    owner_name text DEFAULT 'Owner'::text NOT NULL,
-    workspace_path text DEFAULT ''::text NOT NULL,
-    constitution_md text DEFAULT ''::text NOT NULL,
-    external_notification_token text,
-    onboarding_complete integer DEFAULT 0 NOT NULL,
-    external_notification_chat_id text,
-    accent_color text DEFAULT '#2E2E2E'::text NOT NULL,
-    external_notification_event_toggles text DEFAULT '{}'::text NOT NULL,
-    quiet_hours_from text,
-    quiet_hours_to text,
-    quiet_hours_timezone text,
-    external_notification_last_test_ok integer,
-    external_notification_endpoint_label text,
-    guardrails_published_at timestamp with time zone,
+CREATE TABLE public.sessions (
+    id_hash text NOT NULL,
+    user_id text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    quiet_hours_enabled integer DEFAULT 0 NOT NULL,
-    vapid_public_key text,
-    vapid_private_key text,
-    external_notification_provider text DEFAULT 'telegram'::text NOT NULL,
-    external_notification_webhook_url text,
-    terminal_idle_notify_seconds integer DEFAULT 300 NOT NULL,
-    CONSTRAINT settings_external_notification_provider_check CHECK ((external_notification_provider = ANY (ARRAY['telegram'::text, 'teams'::text]))),
-    CONSTRAINT settings_id_check CHECK ((id = 1))
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    ip text,
+    user_agent text
 );
 
 
@@ -1243,6 +1357,40 @@ CREATE TABLE public.tool_catalog (
 
 
 --
+-- Name: users; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.users (
+    id text NOT NULL,
+    email text NOT NULL,
+    display_name text NOT NULL,
+    accent_color text DEFAULT '#2E2E2E'::text NOT NULL,
+    oidc_subject text,
+    password_hash text,
+    org_role text NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    last_login_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    notify_provider text DEFAULT 'telegram'::text NOT NULL,
+    notify_token_enc text,
+    notify_chat_id text,
+    notify_webhook_enc text,
+    notify_event_toggles jsonb DEFAULT '{}'::jsonb NOT NULL,
+    notify_last_test_ok integer,
+    notify_endpoint_label text,
+    quiet_hours_from text,
+    quiet_hours_to text,
+    quiet_hours_enabled integer DEFAULT 0 NOT NULL,
+    timezone text,
+    terminal_idle_notify_seconds integer DEFAULT 300 NOT NULL,
+    CONSTRAINT users_email_check CHECK ((email = lower(email))),
+    CONSTRAINT users_notify_provider_check CHECK ((notify_provider = ANY (ARRAY['telegram'::text, 'teams'::text]))),
+    CONSTRAINT users_org_role_check CHECK ((org_role = ANY (ARRAY['admin'::text, 'member'::text]))),
+    CONSTRAINT users_status_check CHECK ((status = ANY (ARRAY['active'::text, 'deactivated'::text])))
+);
+
+
+--
 -- Name: workflow_run_events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1254,7 +1402,9 @@ CREATE TABLE public.workflow_run_events (
     node_id text,
     reason text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT workflow_run_events_kind_check CHECK ((kind = ANY (ARRAY['parked'::text, 'resumed'::text])))
+    park_kind text,
+    CONSTRAINT workflow_run_events_kind_check CHECK ((kind = ANY (ARRAY['parked'::text, 'resumed'::text]))),
+    CONSTRAINT workflow_run_events_park_kind_check CHECK ((((kind = 'parked'::text) = (park_kind IS NOT NULL)) AND ((park_kind IS NULL) OR (park_kind = ANY (ARRAY['question'::text, 'no_outcome'::text, 'review_requested'::text, 'rejected'::text, 'checklist_failed'::text, 'gate_failed'::text, 'check_unavailable'::text, 'loop_limit'::text, 'step_error'::text, 'setup_failed'::text, 'delivery_failed'::text, 'lost_step'::text, 'missing_agent'::text, 'dispatch_failed'::text, 'wiring_gap'::text, 'subtask_waiting'::text, 'other'::text])))))
 );
 
 
@@ -1284,6 +1434,8 @@ CREATE TABLE public.workflow_runs (
     parent_node_id text,
     gate_rounds integer DEFAULT 0 NOT NULL,
     pr_urls jsonb DEFAULT '[]'::jsonb NOT NULL,
+    repo_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    started_by_user_id text,
     CONSTRAINT workflow_runs_status_check CHECK ((status = ANY (ARRAY['running'::text, 'waiting_for_owner'::text, 'completed'::text, 'cancelled'::text, 'error'::text])))
 );
 
@@ -1318,6 +1470,7 @@ CREATE TABLE public.workflows (
     marketplace_source_id text,
     marketplace_pulled_version integer,
     marketplace_pulled_at timestamp with time zone,
+    run_as_user_id text,
     CONSTRAINT workflows_input_kind_check CHECK ((input_kind = ANY (ARRAY['item'::text, 'none'::text, 'sub_task'::text]))),
     CONSTRAINT workflows_max_loops_check CHECK (((max_loops >= 1) AND (max_loops <= 20))),
     CONSTRAINT workflows_max_parallel_runs_check CHECK (((max_parallel_runs >= 1) AND (max_parallel_runs <= 10))),
@@ -1340,6 +1493,13 @@ ALTER TABLE ONLY public.agent_checklists ALTER COLUMN id SET DEFAULT nextval('pu
 --
 
 ALTER TABLE ONLY public.agent_prompt_versions ALTER COLUMN id SET DEFAULT nextval('public.agent_prompt_versions_id_seq'::regclass);
+
+
+--
+-- Name: audit_log id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_log ALTER COLUMN id SET DEFAULT nextval('public.audit_log_id_seq'::regclass);
 
 
 --
@@ -1485,6 +1645,14 @@ ALTER TABLE ONLY public.agents
 
 
 --
+-- Name: audit_log audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_log
+    ADD CONSTRAINT audit_log_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: cli_models cli_models_cli_model_name_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1621,6 +1789,14 @@ ALTER TABLE ONLY public.items
 
 
 --
+-- Name: jira_attachments jira_attachments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.jira_attachments
+    ADD CONSTRAINT jira_attachments_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: jira_config jira_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1685,6 +1861,14 @@ ALTER TABLE ONLY public.notifications
 
 
 --
+-- Name: org_settings org_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_settings
+    ADD CONSTRAINT org_settings_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: project_env_vars project_env_vars_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1705,7 +1889,7 @@ ALTER TABLE ONLY public.project_env_vars
 --
 
 ALTER TABLE ONLY public.project_guardrail_scripts
-    ADD CONSTRAINT project_guardrail_scripts_pkey PRIMARY KEY (id);
+    ADD CONSTRAINT project_guardrail_scripts_pkey PRIMARY KEY (project_id, id);
 
 
 --
@@ -1722,6 +1906,14 @@ ALTER TABLE ONLY public.project_guardrails
 
 ALTER TABLE ONLY public.project_issue_counters
     ADD CONSTRAINT project_issue_counters_pkey PRIMARY KEY (project_id);
+
+
+--
+-- Name: project_members project_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.project_members
+    ADD CONSTRAINT project_members_pkey PRIMARY KEY (project_id, user_id);
 
 
 --
@@ -1821,11 +2013,11 @@ ALTER TABLE ONLY public.scratch_pad
 
 
 --
--- Name: settings settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: sessions sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.settings
-    ADD CONSTRAINT settings_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.sessions
+    ADD CONSTRAINT sessions_pkey PRIMARY KEY (id_hash);
 
 
 --
@@ -1834,6 +2026,30 @@ ALTER TABLE ONLY public.settings
 
 ALTER TABLE ONLY public.tool_catalog
     ADD CONSTRAINT tool_catalog_pkey PRIMARY KEY (tool_name);
+
+
+--
+-- Name: users users_email_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_email_key UNIQUE (email);
+
+
+--
+-- Name: users users_oidc_subject_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_oidc_subject_key UNIQUE (oidc_subject);
+
+
+--
+-- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_pkey PRIMARY KEY (id);
 
 
 --
@@ -1952,10 +2168,17 @@ CREATE INDEX idx_agent_checklists_agent ON public.agent_checklists USING btree (
 
 
 --
--- Name: idx_agent_prompt_versions_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_memory_last_run_id; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_agent_prompt_versions_agent ON public.agent_prompt_versions USING btree (agent_id, version DESC);
+CREATE INDEX idx_agent_memory_last_run_id ON public.agent_memory USING btree (last_run_id);
+
+
+--
+-- Name: idx_agent_prompt_versions_edited_by_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_agent_prompt_versions_edited_by_user ON public.agent_prompt_versions USING btree (edited_by_user_id);
 
 
 --
@@ -1973,6 +2196,13 @@ CREATE INDEX idx_agent_runs_agent_status ON public.agent_runs USING btree (agent
 
 
 --
+-- Name: idx_agent_runs_completed_cover; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_agent_runs_completed_cover ON public.agent_runs USING btree (completed_at) INCLUDE (total_cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, agent_id, project_id, item_id, cli, model) WHERE ((status = 'completed'::text) AND (completed_at IS NOT NULL));
+
+
+--
 -- Name: idx_agent_runs_created_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1984,6 +2214,13 @@ CREATE INDEX idx_agent_runs_created_at ON public.agent_runs USING btree (created
 --
 
 CREATE INDEX idx_agent_runs_item ON public.agent_runs USING btree (item_id, created_at DESC);
+
+
+--
+-- Name: idx_agent_runs_item_completed_cover; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_agent_runs_item_completed_cover ON public.agent_runs USING btree (item_id) INCLUDE (total_cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, completed_at) WHERE (status = 'completed'::text);
 
 
 --
@@ -2008,13 +2245,6 @@ CREATE INDEX idx_agent_runs_status ON public.agent_runs USING btree (status);
 
 
 --
--- Name: idx_agent_runs_status_completed_at; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_agent_runs_status_completed_at ON public.agent_runs USING btree (status, completed_at DESC) WHERE ((status = 'completed'::text) AND (completed_at IS NOT NULL));
-
-
---
 -- Name: idx_agent_runs_status_started_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2026,6 +2256,41 @@ CREATE INDEX idx_agent_runs_status_started_at ON public.agent_runs USING btree (
 --
 
 CREATE INDEX idx_agent_runs_total_cost ON public.agent_runs USING btree (total_cost_usd DESC) WHERE ((status = 'completed'::text) AND (total_cost_usd IS NOT NULL));
+
+
+--
+-- Name: idx_agent_runs_triggered_by_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_agent_runs_triggered_by_user ON public.agent_runs USING btree (triggered_by_user_id);
+
+
+--
+-- Name: idx_agent_test_runs_item_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_agent_test_runs_item_id ON public.agent_test_runs USING btree (item_id);
+
+
+--
+-- Name: idx_agent_tests_project_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_agent_tests_project_id ON public.agent_tests USING btree (project_id);
+
+
+--
+-- Name: idx_agent_tests_repo_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_agent_tests_repo_id ON public.agent_tests USING btree (repo_id);
+
+
+--
+-- Name: idx_agents_cli_model; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_agents_cli_model ON public.agents USING btree (cli, model);
 
 
 --
@@ -2064,6 +2329,20 @@ CREATE INDEX idx_agents_status ON public.agents USING btree (status);
 
 
 --
+-- Name: idx_audit_log_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_audit_log_created ON public.audit_log USING btree (created_at DESC, id DESC);
+
+
+--
+-- Name: idx_audit_log_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_audit_log_user ON public.audit_log USING btree (user_id);
+
+
+--
 -- Name: idx_cli_models_cli; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2071,10 +2350,17 @@ CREATE INDEX idx_cli_models_cli ON public.cli_models USING btree (cli, sort_orde
 
 
 --
--- Name: idx_cli_session_subagents_session; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_cli_sessions_closed_cover; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_cli_session_subagents_session ON public.cli_session_subagents USING btree (cli_session_id);
+CREATE INDEX idx_cli_sessions_closed_cover ON public.cli_sessions USING btree (closed_at) INCLUDE (total_cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, cli, model, project_id) WHERE ((status = 'closed'::text) AND (closed_at IS NOT NULL));
+
+
+--
+-- Name: idx_cli_sessions_credential_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_cli_sessions_credential_id ON public.cli_sessions USING btree (credential_id);
 
 
 --
@@ -2099,10 +2385,31 @@ CREATE INDEX idx_cli_sessions_project_status ON public.cli_sessions USING btree 
 
 
 --
+-- Name: idx_cli_sessions_repo_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_cli_sessions_repo_id ON public.cli_sessions USING btree (repo_id);
+
+
+--
+-- Name: idx_cli_sessions_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_cli_sessions_user ON public.cli_sessions USING btree (user_id);
+
+
+--
 -- Name: idx_comments_agent; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_comments_agent ON public.comments USING btree (agent_id);
+
+
+--
+-- Name: idx_comments_author_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comments_author_user ON public.comments USING btree (author_user_id);
 
 
 --
@@ -2141,6 +2448,13 @@ CREATE INDEX idx_issue_events_actor_agent ON public.issue_events USING btree (ac
 
 
 --
+-- Name: idx_issue_events_actor_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_issue_events_actor_user ON public.issue_events USING btree (actor_user_id);
+
+
+--
 -- Name: idx_issue_events_item; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2155,6 +2469,20 @@ CREATE INDEX idx_issue_events_item_agent_event ON public.issue_events USING btre
 
 
 --
+-- Name: idx_issue_events_item_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_issue_events_item_status ON public.issue_events USING btree (item_id, created_at) INCLUDE (from_value, to_value) WHERE (field = 'status'::text);
+
+
+--
+-- Name: idx_issue_events_status_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_issue_events_status_created_at ON public.issue_events USING btree (created_at) INCLUDE (item_id, from_value, to_value) WHERE (field = 'status'::text);
+
+
+--
 -- Name: idx_item_external_links_created_by_run_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2162,10 +2490,10 @@ CREATE INDEX idx_item_external_links_created_by_run_id ON public.item_external_l
 
 
 --
--- Name: idx_item_external_links_item_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_item_external_links_pr_url; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_item_external_links_item_id ON public.item_external_links USING btree (item_id);
+CREATE INDEX idx_item_external_links_pr_url ON public.item_external_links USING btree (url) WHERE (link_kind = 'pull_request'::text);
 
 
 --
@@ -2190,6 +2518,20 @@ CREATE INDEX idx_items_assignee_status ON public.items USING btree (assignee_age
 
 
 --
+-- Name: idx_items_is_test; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_items_is_test ON public.items USING btree (id) WHERE is_test;
+
+
+--
+-- Name: idx_items_owner_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_items_owner_user ON public.items USING btree (owner_user_id);
+
+
+--
 -- Name: idx_items_parent; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2201,13 +2543,6 @@ CREATE INDEX idx_items_parent ON public.items USING btree (parent_id);
 --
 
 CREATE INDEX idx_items_parent_updated_at ON public.items USING btree (parent_id, updated_at DESC) WHERE (parent_id IS NOT NULL);
-
-
---
--- Name: idx_items_project_type; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_items_project_type ON public.items USING btree (project_id, type);
 
 
 --
@@ -2232,6 +2567,13 @@ CREATE INDEX idx_items_reporter_agent ON public.items USING btree (reporter_agen
 
 
 --
+-- Name: idx_items_reporter_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_items_reporter_user ON public.items USING btree (reporter_user_id);
+
+
+--
 -- Name: idx_items_search_tsv; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2239,10 +2581,10 @@ CREATE INDEX idx_items_search_tsv ON public.items USING gin (search_tsv);
 
 
 --
--- Name: idx_items_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_items_status_updated_at; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_items_status ON public.items USING btree (status);
+CREATE INDEX idx_items_status_updated_at ON public.items USING btree (status, updated_at DESC);
 
 
 --
@@ -2253,10 +2595,10 @@ CREATE INDEX idx_items_type_created_at ON public.items USING btree (type, create
 
 
 --
--- Name: idx_items_type_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_items_type_status_updated_at; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_items_type_status ON public.items USING btree (type, status);
+CREATE INDEX idx_items_type_status_updated_at ON public.items USING btree (type, status, updated_at);
 
 
 --
@@ -2267,10 +2609,31 @@ CREATE INDEX idx_items_updated_at ON public.items USING btree (updated_at DESC);
 
 
 --
+-- Name: idx_jira_attachments_key_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_jira_attachments_key_created ON public.jira_attachments USING btree (jira_key, created_at, id);
+
+
+--
+-- Name: idx_jira_sources_owner_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_jira_sources_owner_user ON public.jira_sources USING btree (owner_user_id);
+
+
+--
 -- Name: idx_jira_sources_project_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_jira_sources_project_id ON public.jira_sources USING btree (project_id);
+
+
+--
+-- Name: idx_jira_sources_workflow_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_jira_sources_workflow_id ON public.jira_sources USING btree (workflow_id);
 
 
 --
@@ -2295,10 +2658,10 @@ CREATE INDEX idx_notifications_agent ON public.notifications USING btree (agent_
 
 
 --
--- Name: idx_notifications_created_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_notifications_created_id; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_notifications_created_at ON public.notifications USING btree (created_at DESC);
+CREATE INDEX idx_notifications_created_id ON public.notifications USING btree (created_at DESC, id DESC);
 
 
 --
@@ -2330,6 +2693,13 @@ CREATE INDEX idx_notifications_kind ON public.notifications USING btree (kind, c
 
 
 --
+-- Name: idx_notifications_needs_you_item; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_notifications_needs_you_item ON public.notifications USING btree (item_id, id) WHERE ((kind = 'needs_you'::text) AND (event_type = ANY (ARRAY['agent_completed'::text, 'workflow_run'::text])));
+
+
+--
 -- Name: idx_notifications_project; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2344,17 +2714,10 @@ CREATE INDEX idx_notifications_unread ON public.notifications USING btree (creat
 
 
 --
--- Name: idx_project_env_vars_project; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_notifications_user; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_project_env_vars_project ON public.project_env_vars USING btree (project_id);
-
-
---
--- Name: idx_project_guardrail_scripts_project_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_project_guardrail_scripts_project_id ON public.project_guardrail_scripts USING btree (project_id);
+CREATE INDEX idx_notifications_user ON public.notifications USING btree (user_id);
 
 
 --
@@ -2365,10 +2728,17 @@ CREATE INDEX idx_project_guardrails_project ON public.project_guardrails USING b
 
 
 --
--- Name: idx_project_repos_project_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_project_members_user; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_project_repos_project_id ON public.project_repos USING btree (project_id);
+CREATE INDEX idx_project_members_user ON public.project_members USING btree (user_id);
+
+
+--
+-- Name: idx_project_repos_credential_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_project_repos_credential_id ON public.project_repos USING btree (credential_id);
 
 
 --
@@ -2379,6 +2749,13 @@ CREATE INDEX idx_project_schedules_enabled ON public.project_schedules USING btr
 
 
 --
+-- Name: idx_project_schedules_project_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_project_schedules_project_id ON public.project_schedules USING btree (project_id);
+
+
+--
 -- Name: idx_projects_created_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2386,10 +2763,52 @@ CREATE INDEX idx_projects_created_at ON public.projects USING btree (created_at 
 
 
 --
+-- Name: idx_projects_default_workflow_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_projects_default_workflow_id ON public.projects USING btree (default_workflow_id);
+
+
+--
+-- Name: idx_published_workflows_published_by_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_published_workflows_published_by_user ON public.published_workflows USING btree (published_by_user_id);
+
+
+--
+-- Name: idx_push_subscriptions_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_push_subscriptions_user ON public.push_subscriptions USING btree (user_id);
+
+
+--
+-- Name: idx_reminders_history; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_reminders_history ON public.reminders USING btree (updated_at DESC, id DESC) WHERE (status = ANY (ARRAY['cancelled'::text, 'completed'::text]));
+
+
+--
 -- Name: idx_reminders_next_fire_active; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_reminders_next_fire_active ON public.reminders USING btree (next_fire_at) WHERE (status = 'active'::text);
+
+
+--
+-- Name: idx_reminders_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_reminders_user ON public.reminders USING btree (user_id);
+
+
+--
+-- Name: idx_run_gate_results_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_run_gate_results_created_at ON public.run_gate_results USING btree (created_at);
 
 
 --
@@ -2414,10 +2833,52 @@ CREATE INDEX idx_scratch_pad_updated_at ON public.scratch_pad USING btree (updat
 
 
 --
+-- Name: idx_scratch_pad_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_scratch_pad_user ON public.scratch_pad USING btree (user_id);
+
+
+--
+-- Name: idx_sessions_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_sessions_user ON public.sessions USING btree (user_id);
+
+
+--
 -- Name: idx_tool_catalog_group; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_tool_catalog_group ON public.tool_catalog USING btree (group_name, sort_order);
+
+
+--
+-- Name: idx_workflow_run_events_parked_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_workflow_run_events_parked_created_at ON public.workflow_run_events USING btree (created_at) WHERE (kind = 'parked'::text);
+
+
+--
+-- Name: idx_workflow_runs_item_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_workflow_runs_item_id ON public.workflow_runs USING btree (item_id);
+
+
+--
+-- Name: idx_workflow_runs_started_by_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_workflow_runs_started_by_user ON public.workflow_runs USING btree (started_by_user_id);
+
+
+--
+-- Name: idx_workflow_runs_top_started_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_workflow_runs_top_started_at ON public.workflow_runs USING btree (started_at) WHERE (parent_workflow_run_id IS NULL);
 
 
 --
@@ -2428,17 +2889,24 @@ CREATE INDEX idx_workflows_marketplace_source_id ON public.workflows USING btree
 
 
 --
+-- Name: idx_workflows_project_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_workflows_project_id ON public.workflows USING btree (project_id);
+
+
+--
+-- Name: idx_workflows_run_as_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_workflows_run_as_user ON public.workflows USING btree (run_as_user_id);
+
+
+--
 -- Name: items_labels_gin; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX items_labels_gin ON public.items USING gin (labels jsonb_path_ops);
-
-
---
--- Name: items_not_test_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX items_not_test_idx ON public.items USING btree (project_id, type) WHERE (NOT is_test);
 
 
 --
@@ -2453,6 +2921,55 @@ CREATE INDEX items_repo_ids_gin ON public.items USING gin (repo_ids jsonb_path_o
 --
 
 CREATE INDEX items_workflow_status_idx ON public.items USING btree (workflow_id, status) WHERE (workflow_id IS NOT NULL);
+
+
+--
+-- Name: jira_attachments_item_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX jira_attachments_item_idx ON public.jira_attachments USING btree (item_id);
+
+
+--
+-- Name: notifications_external_claimed_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX notifications_external_claimed_idx ON public.notifications USING btree (external_claimed_at) WHERE ((external_status = 'pending'::text) AND (external_claimed_at IS NOT NULL));
+
+
+--
+-- Name: notifications_external_deferred_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX notifications_external_deferred_idx ON public.notifications USING btree (external_deferred_at) WHERE (external_deferred_at IS NOT NULL);
+
+
+--
+-- Name: notifications_push_deferred_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX notifications_push_deferred_idx ON public.notifications USING btree (push_deferred_at) WHERE (push_deferred_at IS NOT NULL);
+
+
+--
+-- Name: notifications_reminder_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX notifications_reminder_id_idx ON public.notifications USING btree (reminder_id, created_at DESC) WHERE (reminder_id IS NOT NULL);
+
+
+--
+-- Name: projects_one_test_sandbox; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX projects_one_test_sandbox ON public.projects USING btree (is_test_sandbox) WHERE is_test_sandbox;
+
+
+--
+-- Name: reminders_status_next_fire_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reminders_status_next_fire_idx ON public.reminders USING btree (status, next_fire_at);
 
 
 --
@@ -2495,6 +3012,13 @@ CREATE TRIGGER agent_memory_set_updated_at BEFORE UPDATE ON public.agent_memory 
 --
 
 CREATE TRIGGER agents_set_updated_at BEFORE UPDATE ON public.agents FOR EACH ROW EXECUTE FUNCTION public.atlas_set_updated_at();
+
+
+--
+-- Name: audit_log audit_log_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_log_append_only BEFORE DELETE OR UPDATE ON public.audit_log FOR EACH ROW EXECUTE FUNCTION public.audit_log_append_only();
 
 
 --
@@ -2547,13 +3071,6 @@ CREATE TRIGGER projects_set_updated_at BEFORE UPDATE ON public.projects FOR EACH
 
 
 --
--- Name: settings settings_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER settings_set_updated_at BEFORE UPDATE ON public.settings FOR EACH ROW EXECUTE FUNCTION public.atlas_set_updated_at();
-
-
---
 -- Name: workflow_runs workflow_runs_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -2600,6 +3117,14 @@ ALTER TABLE ONLY public.agent_prompt_versions
 
 
 --
+-- Name: agent_prompt_versions agent_prompt_versions_edited_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.agent_prompt_versions
+    ADD CONSTRAINT agent_prompt_versions_edited_by_user_id_fkey FOREIGN KEY (edited_by_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: agent_runs agent_runs_agent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2621,6 +3146,14 @@ ALTER TABLE ONLY public.agent_runs
 
 ALTER TABLE ONLY public.agent_runs
     ADD CONSTRAINT agent_runs_parent_run_id_fkey FOREIGN KEY (parent_run_id) REFERENCES public.agent_runs(id) ON DELETE CASCADE;
+
+
+--
+-- Name: agent_runs agent_runs_triggered_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.agent_runs
+    ADD CONSTRAINT agent_runs_triggered_by_user_id_fkey FOREIGN KEY (triggered_by_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -2712,6 +3245,14 @@ ALTER TABLE ONLY public.agents
 
 
 --
+-- Name: audit_log audit_log_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_log
+    ADD CONSTRAINT audit_log_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: cli_session_subagents cli_session_subagents_cli_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2752,11 +3293,27 @@ ALTER TABLE ONLY public.cli_sessions
 
 
 --
+-- Name: cli_sessions cli_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cli_sessions
+    ADD CONSTRAINT cli_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: comments comments_agent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.comments
     ADD CONSTRAINT comments_agent_id_fkey FOREIGN KEY (agent_id) REFERENCES public.agents(id) ON DELETE SET NULL;
+
+
+--
+-- Name: comments comments_author_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.comments
+    ADD CONSTRAINT comments_author_user_id_fkey FOREIGN KEY (author_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -2773,6 +3330,14 @@ ALTER TABLE ONLY public.comments
 
 ALTER TABLE ONLY public.issue_events
     ADD CONSTRAINT issue_events_actor_agent_id_fkey FOREIGN KEY (actor_agent_id) REFERENCES public.agents(id) ON DELETE SET NULL;
+
+
+--
+-- Name: issue_events issue_events_actor_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.issue_events
+    ADD CONSTRAINT issue_events_actor_user_id_fkey FOREIGN KEY (actor_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -2824,6 +3389,14 @@ ALTER TABLE ONLY public.items
 
 
 --
+-- Name: items items_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.items
+    ADD CONSTRAINT items_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: items items_parent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2848,6 +3421,14 @@ ALTER TABLE ONLY public.items
 
 
 --
+-- Name: items items_reporter_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.items
+    ADD CONSTRAINT items_reporter_user_id_fkey FOREIGN KEY (reporter_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: items items_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2856,11 +3437,27 @@ ALTER TABLE ONLY public.items
 
 
 --
+-- Name: jira_attachments jira_attachments_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.jira_attachments
+    ADD CONSTRAINT jira_attachments_item_id_fkey FOREIGN KEY (item_id) REFERENCES public.items(id) ON DELETE CASCADE;
+
+
+--
 -- Name: jira_issues jira_issues_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.jira_issues
     ADD CONSTRAINT jira_issues_item_id_fkey FOREIGN KEY (item_id) REFERENCES public.items(id) ON DELETE SET NULL;
+
+
+--
+-- Name: jira_sources jira_sources_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.jira_sources
+    ADD CONSTRAINT jira_sources_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -2912,6 +3509,22 @@ ALTER TABLE ONLY public.notifications
 
 
 --
+-- Name: notifications notifications_reminder_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_reminder_id_fkey FOREIGN KEY (reminder_id) REFERENCES public.reminders(id) ON DELETE SET NULL;
+
+
+--
+-- Name: notifications notifications_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: project_env_vars project_env_vars_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2941,6 +3554,22 @@ ALTER TABLE ONLY public.project_guardrails
 
 ALTER TABLE ONLY public.project_issue_counters
     ADD CONSTRAINT project_issue_counters_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: project_members project_members_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.project_members
+    ADD CONSTRAINT project_members_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: project_members project_members_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.project_members
+    ADD CONSTRAINT project_members_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -2984,6 +3613,14 @@ ALTER TABLE ONLY public.projects
 
 
 --
+-- Name: published_workflows published_workflows_published_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.published_workflows
+    ADD CONSTRAINT published_workflows_published_by_user_id_fkey FOREIGN KEY (published_by_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: published_workflows published_workflows_source_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2992,11 +3629,43 @@ ALTER TABLE ONLY public.published_workflows
 
 
 --
+-- Name: push_subscriptions push_subscriptions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_subscriptions
+    ADD CONSTRAINT push_subscriptions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: reminders reminders_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reminders
+    ADD CONSTRAINT reminders_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: run_gate_results run_gate_results_workflow_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.run_gate_results
     ADD CONSTRAINT run_gate_results_workflow_run_id_fkey FOREIGN KEY (workflow_run_id) REFERENCES public.workflow_runs(id) ON DELETE CASCADE;
+
+
+--
+-- Name: scratch_pad scratch_pad_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.scratch_pad
+    ADD CONSTRAINT scratch_pad_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: sessions sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sessions
+    ADD CONSTRAINT sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -3024,6 +3693,14 @@ ALTER TABLE ONLY public.workflow_runs
 
 
 --
+-- Name: workflow_runs workflow_runs_started_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workflow_runs
+    ADD CONSTRAINT workflow_runs_started_by_user_id_fkey FOREIGN KEY (started_by_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: workflow_runs workflow_runs_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3040,12 +3717,11 @@ ALTER TABLE ONLY public.workflows
 
 
 --
--- PostgreSQL database dump
+-- Name: workflows workflows_run_as_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-
--- Dumped from database version 16.14 (Debian 16.14-1.pgdg12+1)
--- Dumped by pg_dump version 16.14 (Debian 16.14-1.pgdg12+1)
+ALTER TABLE ONLY public.workflows
+    ADD CONSTRAINT workflows_run_as_user_id_fkey FOREIGN KEY (run_as_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -3066,15 +3742,14 @@ INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at
 INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-ollama-qwen3-5', 'ollama', 'qwen3.5', 'Local. Ollama’s default coding pick — set a 64k+ context window for large repos.', 1, '2026-09-20 07:32:01.238202+00');
 INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-ollama-kimi-k2-7-code', 'ollama', 'kimi-k2.7-code:cloud', 'Cloud. Code-tuned; runs without downloading weights.', 2, '2026-09-20 07:32:01.238202+00');
 INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-ollama-gemma4', 'ollama', 'gemma4:cloud', 'Cloud. General-purpose; good for research and non-code work.', 3, '2026-09-20 07:32:01.238202+00');
-INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-opus-4-7', 'claude', 'claude-opus-4-7', 'Strongest reasoning. Best for plans, designs, complex refactors.', 5, '2026-06-02 16:51:18.805809+00');
-INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-opus-4-7-1m', 'claude', 'claude-opus-4-7[1m]', 'Opus 4.7 with 1M context. Pick for very large repos or long histories.', 6, '2026-06-02 16:51:18.805809+00');
-INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-opus-4-6', 'claude', 'claude-opus-4-6', 'Previous-gen Opus. Capable but superseded by 4-7.', 7, '2026-06-02 16:51:18.805809+00');
-INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-sonnet-4-6', 'claude', 'claude-sonnet-4-6', 'Fast and accurate at code. Default for the Coder agent.', 8, '2026-06-02 16:51:18.805809+00');
-INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-haiku', 'claude', 'haiku', 'Cheapest and fastest. Short, well-scoped tasks only.', 9, '2026-06-02 16:51:18.805809+00');
-INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-opus-5', 'claude', 'claude-opus-5', 'Strongest general model. Best default for plans, designs and complex refactors.', 1, '2026-09-27 19:51:27.112667+00');
-INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-opus-5[1m]', 'claude', 'claude-opus-5[1m]', 'Opus 5 with 1M context. Pick for very large repos or long histories.', 2, '2026-09-27 19:51:27.112667+00');
-INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-sonnet-5', 'claude', 'claude-sonnet-5', 'Faster and cheaper than Opus 5. Good for routine sub-tasks and reviewers.', 3, '2026-09-27 19:51:27.112667+00');
-INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-fable-5-1', 'claude', 'claude-fable-5-1', 'Most capable, and the most expensive. For the hardest reasoning and long-horizon work.', 4, '2026-09-27 19:51:27.112667+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-opus-5-5', 'claude', 'claude-opus-5-5', 'Strongest general model and the default. Plans, designs, complex refactors.', 1, '2026-10-26 19:42:39.171068+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-opus-5-5-1m', 'claude', 'claude-opus-5-5[1m]', 'Opus 5.5 with 1M context. Pick for very large repos or long histories.', 2, '2026-10-26 19:42:39.171068+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-sonnet-5-5', 'claude', 'claude-sonnet-5-5', 'Faster and cheaper than Opus. Good for routine sub-tasks and reviews.', 3, '2026-10-26 19:42:39.171068+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-haiku-5-5', 'claude', 'claude-haiku-5-5', 'Cheapest and fastest. Short, well-scoped tasks only.', 4, '2026-10-26 19:42:39.171068+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-fable-5-1', 'claude', 'claude-fable-5-1', 'Most capable, and the most expensive. For the hardest reasoning and long-horizon work.', 5, '2026-09-27 19:51:27.112667+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-opus-5', 'claude', 'claude-opus-5', 'Strongest general model. Best default for plans, designs and complex refactors.', 6, '2026-09-27 19:51:27.112667+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-opus-5[1m]', 'claude', 'claude-opus-5[1m]', 'Opus 5 with 1M context. Pick for very large repos or long histories.', 7, '2026-09-27 19:51:27.112667+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-sonnet-5', 'claude', 'claude-sonnet-5', 'Faster and cheaper than Opus 5. Good for routine sub-tasks and reviewers.', 8, '2026-09-27 19:51:27.112667+00');
 
 
 --
@@ -3095,6 +3770,13 @@ INSERT INTO public.guardrail_rules (id, category, rule_text, detail, severity, s
 INSERT INTO public.guardrail_rules (id, category, rule_text, detail, severity, sort_order, created_at, updated_at) VALUES ('seed-esc-scope-expansion', 'escalation_scope', 'Expanding the run scope beyond the assigned issue requires Owner confirmation.', 'An agent on Story X must not silently address Story Y. If the change scope grows, pause and ask.', 'ask_owner', 3, '2026-06-02 16:51:18.805809+00', '2026-06-02 16:51:18.805809+00');
 INSERT INTO public.guardrail_rules (id, category, rule_text, detail, severity, sort_order, created_at, updated_at) VALUES ('seed-esc-spec-discrepancy', 'escalation_scope', 'If a Coder agent finds a Spec discrepancy, it must pause and ask the Owner - never silently rewrite the Spec.', 'Spec ownership belongs to the Spec Writer / Owner, not to Coder.', 'ask_owner', 4, '2026-06-02 16:51:18.805809+00', '2026-06-02 16:51:18.805809+00');
 INSERT INTO public.guardrail_rules (id, category, rule_text, detail, severity, sort_order, created_at, updated_at) VALUES ('seed-net-no-test-execution', 'side_effects_network', 'Run the project test suite only inside the worktree Atlas provisioned for the item you are working on. Never run it anywhere else, and never treat a local pass as the merge gate.', 'Test runners (pnpm test, vitest, jest, mocha, playwright test, cypress, pytest, go test, cargo test, rspec, phpunit) are ALLOWED inside your own item worktree, so a reviewer can confirm tests execute green rather than merely parse. They stay BLOCKED everywhere else: never against the main checkout, another item worktree, or any deployed environment. A local pass is evidence for your checklist, not the merge gate - that remains .github/workflows/test.yml.', 'block', 6, '2026-06-03 00:00:00+00', '2026-09-27 19:51:27.112667+00');
+
+
+--
+-- Data for Name: org_settings; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+INSERT INTO public.org_settings (id, org_name, public_url, scheduling_timezone, license, license_status, install_id, oidc_issuer, oidc_client_id, oidc_client_secret_enc, oidc_allowed_domains, oidc_admin_group, local_login_enabled, vapid_public_key, vapid_private_key_enc, guardrails_published_at, workspace_path, created_at, updated_at) VALUES (1, '', NULL, 'UTC', NULL, NULL, NULL, NULL, NULL, NULL, '{}', NULL, true, NULL, NULL, NULL, '', '2026-10-26 19:42:43.338098+00', '2026-10-26 19:42:43.338098+00');
 
 
 --
@@ -3603,19 +4285,6 @@ INSERT INTO public.roles (id, label, description, default_prompt_md, default_sta
 INSERT INTO public.roles (id, label, description, default_prompt_md, default_status, sort_order, created_at, updated_at) VALUES ('security', 'Security Review Lead', 'Lint, types, secrets and debug residue: the hygiene a branch must clear before it ships.', '', 'active', 9, '2026-09-27 19:51:27.112667+00', '2026-09-27 19:51:27.112667+00');
 INSERT INTO public.roles (id, label, description, default_prompt_md, default_status, sort_order, created_at, updated_at) VALUES ('designer', 'UX/Visual Designer', 'Reads captured screens across viewports and themes, and owns the visual baseline.', '', 'active', 10, '2026-09-27 19:51:27.112667+00', '2026-09-27 19:51:27.112667+00');
 INSERT INTO public.roles (id, label, description, default_prompt_md, default_status, sort_order, created_at, updated_at) VALUES ('docs', 'Technical Writer', 'Documents what a branch actually shipped, verified against the diff rather than the request.', '', 'active', 11, '2026-09-27 19:51:27.112667+00', '2026-09-27 19:51:27.112667+00');
-
-
---
--- Data for Name: settings; Type: TABLE DATA; Schema: public; Owner: -
---
-
-INSERT INTO public.settings (id, owner_name, workspace_path, constitution_md, external_notification_token, onboarding_complete, external_notification_chat_id, accent_color, external_notification_event_toggles, quiet_hours_from, quiet_hours_to, quiet_hours_timezone, external_notification_last_test_ok, external_notification_endpoint_label, guardrails_published_at, created_at, updated_at, quiet_hours_enabled, vapid_public_key, vapid_private_key, external_notification_provider, external_notification_webhook_url, terminal_idle_notify_seconds) VALUES (1, 'Owner', '', '', NULL, 0, NULL, '#2E2E2E', '{}', NULL, NULL, NULL, NULL, NULL, NULL, '2026-09-20 07:32:01.238202+00', '2026-09-20 07:32:01.238202+00', 0, NULL, NULL, 'telegram', NULL, 300);
-
-
---
--- PostgreSQL database dump complete
---
-
 
 
 --

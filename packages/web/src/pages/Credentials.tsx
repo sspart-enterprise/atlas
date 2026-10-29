@@ -13,7 +13,6 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCredentials } from '../hooks/useCredentials.js';
-import { useTeamConfig } from '../hooks/useTeamConfig.js';
 import { useToast } from '../hooks/useToast.js';
 import { api } from '../api/api.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
@@ -26,19 +25,18 @@ const CredentialModal = lazyNamed(
 );
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
+import { NotFound } from './NotFound.js';
 
 export function Credentials() {
-    useSetPageTitle('Git credentials');
+    useSetPageTitle('Service credentials');
+    const user = useCurrentUser();
     const qc = useQueryClient();
     const toast = useToast();
     const { data: rows = [], isPending } = useCredentials();
     const [modalOpen, setModalOpen] = useState(false);
     const [modalMode, setModalMode] = useState<CredentialModalMode>({ kind: 'add' });
     const [deleteId, setDeleteId] = useState<string | null>(null);
-    const { data: teamConfig } = useTeamConfig();
-    // Deleting the team-config credential unsets it server-side (and stops sync).
-    const deletingTeamCredential =
-        deleteId !== null && teamConfig?.credential_id === deleteId && teamConfig.role !== 'off';
 
     const expiringSoon = useMemo(
         () => rows.filter((c) => daysUntilExpiry(c) !== null).length,
@@ -52,7 +50,6 @@ export function Credentials() {
         onSuccess: (_data, id) => {
             const cred = rows.find((c) => c.id === id);
             void qc.invalidateQueries({ queryKey: ['credentials'] });
-            void qc.invalidateQueries({ queryKey: ['team-config'] });
             setDeleteId(null);
             toast.show({
                 message: cred ? `Credential "${cred.label}" deleted` : 'Credential deleted',
@@ -66,6 +63,8 @@ export function Credentials() {
         },
     });
 
+    // Spec §9: Admin → Service credentials; members never see it.
+    if (user && user.org_role !== 'admin') return <NotFound />;
     if (isPending) {
         return (
             <Box
@@ -96,10 +95,9 @@ export function Credentials() {
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
             <PageHeader
-                icon="key"
-                title="Git credentials"
+                icon="password"
+                title="Service credentials"
                 hideActionsOnMobile
-                breadcrumbs={[{ label: 'Settings', to: '/settings' }, { label: 'Credentials' }]}
                 subtitle={
                     rows.length > 0 ? (
                         <>
@@ -173,13 +171,6 @@ export function Credentials() {
                         This will not affect projects already cloned — but new clones using this
                         credential will fail until you replace it.
                     </Typography>
-                    {deletingTeamCredential && (
-                        <Alert severity="warning" sx={{ mt: 2, fontSize: 13 }}>
-                            Team config syncs with this credential. Deleting it unsets the team
-                            config credential and stops syncing until you pick another one in
-                            Settings → Team config.
-                        </Alert>
-                    )}
                 </DialogContent>
                 <DialogActions sx={{ p: 4 }}>
                     <Button

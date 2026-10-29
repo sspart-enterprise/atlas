@@ -47,6 +47,8 @@ const subtasks = () => testDb.selectFrom('items').selectAll().where('parent_id',
 
 beforeEach(async () => {
     await truncateAll();
+    // P2: a notification needs a recipient; with no Task owner it is the org admins.
+    await testDb.insertInto('users').values({ id: 'notify-admin', email: 'notify-admin@test.atlas', display_name: 'Admin', org_role: 'admin' }).onConflict((oc) => oc.column('id').doNothing()).execute();
     vi.mocked(startWorkflowRun).mockClear();
     vi.mocked(startWorkflowRun).mockResolvedValue('run-new');
     headSha = 'sha1';

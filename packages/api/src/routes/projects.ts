@@ -1,14 +1,20 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
+import { auditFrom, keyDiff } from '../services/audit.js';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { workflowsService } from '../services/workflows.js';
 import { startWorkflowRun } from '../services/workflow-engine.js';
+import { ApiError } from '../utils/errors.js';
+import { actingUserId, requireUser } from '../services/principal.js';
+import { executionMode } from '../services/runner-exec.js';
+import { revealOnRunner } from '../services/runner-local.js';
+import { keepVisible, visibleProjectIds } from '../services/authz.js';
 import { projectsService, PrefixCollisionError } from '../services/projects.js';
 import { projectReposService } from '../services/project-repos.js';
 import { projectHealth } from '../services/agent-scorecard.js';
 import { GenerateAiScaffoldSchema, IssueKeyPrefixSchema } from '@atlas/shared';
 import type { IProjectRepo } from '@atlas/shared';
-import { settingsService } from '../services/settings.js';
+import { serverWorkspacePath } from '../config.js';
 import { startClone, injectToken } from '../services/clone-runner.js';
 import { startDelete } from '../services/delete-runner.js';
 import { startReclone } from '../services/reclone-runner.js';
@@ -31,14 +37,14 @@ import {
     RecloneProjectSchema,
     UpdateProjectSchema,
 } from '@atlas/shared';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
-import { unregisterOne } from '../services/schedule-registry.js';
 
 /** The Health card's window; its label says "30 d". */
 const PROJECT_HEALTH_DAYS = 30;
 
 export async function projectsRoutes(app: FastifyInstance) {
-    app.get('/api/projects', async (_req, reply) => reply.send(await projectsService.list()));
+    app.get('/api/projects', async (req, reply) =>
+        reply.send(keepVisible(await projectsService.list(), await visibleProjectIds(req), (p) => p.id)),
+    );
 
     // Page-scoped variant for the visible /projects table. Defaults to
     // page=1&limit=20; max limit=100. Response shape matches the
@@ -47,11 +53,11 @@ export async function projectsRoutes(app: FastifyInstance) {
         const q = req.query as { page?: string; limit?: string };
         const page = parseInt(q.page ?? '1', 10) || 1;
         const limit = parseInt(q.limit ?? '20', 10) || 20;
-        return reply.send(await projectsService.listPaged({ page, limit }));
+        return reply.send(await projectsService.listPaged({ page, limit }, await visibleProjectIds(req)));
     });
 
-    app.get('/api/projects/task-summary', async (_req, reply) =>
-        reply.send(await projectsService.taskSummary())
+    app.get('/api/projects/task-summary', async (req, reply) =>
+        reply.send(keepVisible(await projectsService.taskSummary(), await visibleProjectIds(req), (r) => r.project_id)),
     );
 
     app.get('/api/projects/:id', async (req, reply) => {
@@ -70,10 +76,10 @@ export async function projectsRoutes(app: FastifyInstance) {
         return reply.send(await projectHealth(id, since));
     });
 
-    app.post('/api/projects', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/projects', async (req, reply) => {
         const body = CreateProjectSchema.parse(req.body);
         try {
-            return reply.status(201).send(await projectsService.create(body));
+            return reply.status(201).send(await projectsService.create(body, requireUser(req).id));
         } catch (err) {
             if (err instanceof PrefixCollisionError) {
                 return reply.status(409).send({
@@ -98,8 +104,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         return reply.send({
             available: false,
             reason: result.reason,
-            /* v8 ignore next */
-            conflict: result.conflict ?? null,
+            conflict: result.conflict,
         });
     });
 
@@ -123,10 +128,15 @@ export async function projectsRoutes(app: FastifyInstance) {
         return repo;
     }
 
-    app.post('/api/projects/:id/repos/:repoId/reveal', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/projects/:id/repos/:repoId/reveal', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };
         const repo = await repoOr404(id, repoId, reply);
         if (!repo) return reply;
+        // Spec §7.4 `local.rpc reveal`: the clone that matters is on my runner, opened on its machine.
+        if (executionMode() === 'runner') {
+            const opened = await revealOnRunner(await actingUserId(req), repo.id);
+            return reply.send({ ok: true, ...opened });
+        }
         // `opened_in` names the app so the toast can say what really happened.
         const opener: { bin: string; opened_in: string } | null =
             process.platform === 'win32'
@@ -166,7 +176,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         }
     });
 
-    app.post('/api/projects/:id/repos/:repoId/reclone', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/projects/:id/repos/:repoId/reclone', async (req, reply) => {
         /* v8 ignore next */
         const body = RecloneProjectSchema.parse(req.body ?? {});
         const { id, repoId } = req.params as { id: string; repoId: string };
@@ -309,8 +319,8 @@ export async function projectsRoutes(app: FastifyInstance) {
     }
 
     // ADR 0018 — a project's repos, all equal; none is primary.
-    app.get('/api/repos', async (_req, reply) => {
-        return reply.send(await projectReposService.listAll());
+    app.get('/api/repos', async (req, reply) => {
+        return reply.send(keepVisible(await projectReposService.listAll(), await visibleProjectIds(req), (r) => r.project_id));
     });
 
     app.get('/api/projects/:id/repos', async (req, reply) => {
@@ -318,7 +328,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         return reply.send(await projectReposService.list(id));
     });
 
-    app.post('/api/projects/:id/repos', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/projects/:id/repos', async (req, reply) => {
         const { id } = req.params as { id: string };
         const body = CreateProjectRepoSchema.parse(req.body);
         await projectReposService.assertNameFree(id, body.name);
@@ -336,10 +346,6 @@ export async function projectsRoutes(app: FastifyInstance) {
             await credentialsService.markUsed(body.credential_id);
             return reply.status(201).send(repo);
         }
-        const settings = await settingsService.get();
-        if (!settings.workspace_path) {
-            return reply.status(400).send({ error: 'Workspace path is not set. Finish onboarding first.' });
-        }
         const project = await projectsService.get(id);
         /* v8 ignore next -- assertNameFree already 404s a missing project */
         if (!project) return reply.status(404).send({ error: 'Project not found' });
@@ -347,7 +353,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         // repo name already carries it. Both parts are slugs, so the folder
         // can't escape the workspace.
         const destination = join(
-            settings.workspace_path,
+            serverWorkspacePath(),
             projectReposService.repoFolderName(project.name, body.name),
         );
         const cloneId = await startClone(
@@ -359,6 +365,7 @@ export async function projectsRoutes(app: FastifyInstance) {
                 default_branch: body.default_branch,
                 destination,
                 clone_id: body.clone_id,
+                scope: { projectId: id },
             },
             async (clone) => ({
                 repo: await projectReposService.insert({
@@ -373,21 +380,19 @@ export async function projectsRoutes(app: FastifyInstance) {
         return reply.status(202).send({ clone_id: cloneId, destination });
     });
 
-    app.patch('/api/projects/:id/repos/:repoId', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/projects/:id/repos/:repoId', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };
         const body = UpdateProjectRepoSchema.parse(req.body);
         return reply.send(await projectReposService.update(id, repoId, body));
     });
 
-    app.delete('/api/projects/:id/repos/:repoId', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/projects/:id/repos/:repoId', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };
         await projectReposService.remove(id, repoId);
-        // The row went with the repo (FK cascade, migration 018); stop its cron too.
-        unregisterOne(repoId);
         return reply.status(204).send();
     });
 
-    app.post('/api/projects/:id/delete', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.post('/api/projects/:id/delete', async (req, reply) => {
         const { id } = req.params as { id: string };
         const body = DeleteProjectSchema.parse(req.body);
         const project = await projectsService.get(id);
@@ -408,17 +413,18 @@ export async function projectsRoutes(app: FastifyInstance) {
         }
     });
 
-    app.patch('/api/projects/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.patch('/api/projects/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await projectsService.get(id))) return reply.status(404).send({ error: 'Project not found' });
         const body = UpdateProjectSchema.parse(req.body);
         return reply.send(await projectsService.update(id, body));
     });
 
-    app.delete('/api/projects/:id', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.delete('/api/projects/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await projectsService.get(id))) return reply.status(404).send({ error: 'Project not found' });
         await projectsService.delete(id);
+        await auditFrom(req, 'project.delete', { type: 'project', id });
         return reply.status(204).send();
     });
 
@@ -429,7 +435,6 @@ export async function projectsRoutes(app: FastifyInstance) {
     // the UI can surface clear failure messages.
     app.post(
         '/api/projects/:id/generate-ai-scaffold',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id } = req.params as { id: string };
             const project = await projectsService.get(id);
@@ -464,9 +469,15 @@ export async function projectsRoutes(app: FastifyInstance) {
                 const templateName = workflowsService.listTemplates().find((t) => t.id === 'ai-readiness')?.name;
                 const existing = (await workflowsService.list(id)).find((w) => w.name === templateName);
                 const workflow = existing ?? (await workflowsService.createFromTemplate('ai-readiness', id));
-                const runId = await startWorkflowRun(workflow.id, null, undefined, { repoIds: [repo.id] });
+                const runId = await startWorkflowRun(workflow.id, null, undefined, {
+                    repoIds: [repo.id],
+                    startedByUserId: req.principal?.kind === 'user' ? req.principal.user.id : null,
+                });
+                await auditFrom(req, 'workflow.start', { type: 'workflow_run', id: runId }, { workflow_id: workflow.id, item_id: null });
                 return reply.status(202).send({ run_id: runId, workflow_id: workflow.id });
             } catch (err) {
+                // The read-only licence guard answers 403, not a spawn failure.
+                if (err instanceof ApiError) throw err;
                 return reply.status(500).send({
                     error: 'Failed to spawn AI-readiness run',
                     detail: (err as Error).message,
@@ -488,7 +499,6 @@ export async function projectsRoutes(app: FastifyInstance) {
     // On-demand reveal for a single project env var.
     app.get(
         '/api/projects/:id/env/:key/value',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id, key } = req.params as { id: string; key: string };
             const project = await projectsService.get(id);
@@ -508,11 +518,12 @@ export async function projectsRoutes(app: FastifyInstance) {
                 { tag: 'secret_reveal', scope: 'project', project_id: project.id, key },
                 'secret revealed',
             );
+            await auditFrom(req, 'secret.reveal', { type: 'project', id: project.id }, { scope: 'project', key });
             return reply.send({ key, value });
         },
     );
 
-    app.put('/api/projects/:id/env', { preHandler: requireMcpToken }, async (req, reply) => {
+    app.put('/api/projects/:id/env', async (req, reply) => {
         const { id } = req.params as { id: string };
         const project = await projectsService.get(id);
         if (!project) return reply.status(404).send({ error: 'Project not found' });
@@ -545,6 +556,8 @@ export async function projectsRoutes(app: FastifyInstance) {
             next.push(hasKeep ? { key: v.key, keep: v.keep as string } : { key: v.key, value: v.value as string });
         }
 
+        const before = await projectEnvFileService.dbList(project.id);
+        const oldValue = new Map(before.map((v) => [v.key, v.value]));
         try {
             await projectEnvFileService.dbUpsert(project.id, next);
         } catch (err) {
@@ -556,6 +569,9 @@ export async function projectsRoutes(app: FastifyInstance) {
                     error: err instanceof Error ? err.message : 'Could not save project secrets',
                 });
         }
+        // dbUpsert refused any keep of an unknown key above, so each one has a stored value.
+        const after = next.map((r) => ('keep' in r ? { key: r.key, value: oldValue.get(r.keep)! } : r));
+        await auditFrom(req, 'secret.update', { type: 'project', id: project.id }, { scope: 'project', ...keyDiff(before, after) });
         // Metadata-only post-write response — see the GET route above.
         return reply.send({ vars: await projectEnvFileService.dbListMetadata(project.id) });
     });

@@ -15,21 +15,24 @@ export default defineConfig({
                 'postgres://atlas:atlas@localhost:5500/atlas_test',
             // Silence Fastify pino during tests.
             ATLAS_LOG_LEVEL: 'error',
-            // Force the MCP-write gate into degraded/open mode so route-
-            // level tests can call POST/PATCH/DELETE without supplying a
-            // token. The real .env's token must NOT leak in here.
-            ATLAS_MCP_TOKEN: '',
-            ATLAS_MCP_TOKEN_OPEN: '1',
+            // A fixed, obviously-fake deployment key (32 ASCII bytes) and the
+            // origin the principal hook's Origin check compares against.
+            ATLAS_MASTER_KEY: Buffer.from('test-master-key-for-atlas-tests!').toString('base64'),
+            ATLAS_PUBLIC_URL: 'http://localhost:4000',
             // Pin the server timezone. `computeNextFire` in services/reminders.ts
             // schedules in the Owner's zone (settings.quiet_hours_timezone) and
             // falls back to server time when none is set; the tz tests set the
             // Owner zone explicitly and assert against this UTC server clock.
             TZ: 'UTC',
-            // Every on-disk side effect (team-config clone, Jira attachment
+            // Every on-disk side effect (Jira attachment
             // copies, the encryption key) goes to a scratch dir, never the
             // developer's ~/.config/Atlas — Reset Workspace's test deletes
-            // <dataDir>/team-config and <dataDir>/jira-attachments for real.
+            // <dataDir>/jira-attachments for real.
             ATLAS_DATA_DIR: join(tmpdir(), 'atlas-api-test-data'),
+            // Spec §7.5: tests execute in-process unless they start a runner
+            // themselves (runner-integration.test.ts switches to `runner`).
+            ATLAS_EXECUTION: 'local',
+            ATLAS_WORKSPACE_PATH: join(tmpdir(), 'atlas-api-test-workspace'),
         },
         globalSetup: ['./tests/_global-setup.ts'],
         // Run test files serially so they share one PG connection pool
@@ -86,7 +89,6 @@ export default defineConfig({
                 'tests/**/*.test.ts',
                 // Subprocess wrappers — covered by integration smoke, not unit tests.
                 'src/services/agent-runner.ts',
-                'src/services/auto-fetch-runner.ts',
                 // git-credentials.ts — filesystem utility mocked in every test that
                 // uses it (worktree-orchestrator, cli-sessions). Same exclusion
                 // category as worktree-orchestrator.ts.
@@ -134,11 +136,9 @@ export default defineConfig({
                 'src/db/types.ts',
                 'src/db/run-migrations.ts',
                 // W6 — route integration tests now cover all REST routes.
-                // Only the two non-REST infrastructure files remain excluded:
+                // Only the non-REST infrastructure file remains excluded:
                 //   events.ts  — SSE streaming; mocked in every test
-                //   server.ts  — process.exit(0) — untestable safely
                 'src/routes/events.ts',
-                'src/routes/server.ts',
                 // W2 — mcp-auth covered by mcp-auth.test.ts (chunk N).
                 // 'src/plugins/mcp-auth.ts',
                 // MCP HTTP host — bootstrap surface that binds a node:http
@@ -242,17 +242,17 @@ export default defineConfig({
             // tolerate a slow slide. The other three sit ~0.5 below measured so
             // ordinary jitter does not trip the build.
             //
-            // `branches` at 87.3 is a documented ceiling, not a target. Reaching
-            // 95 would need ~450 more covered branches, and the ones left are
-            // defensive guards — `if (!row) return`, `?? null`, catch arms that
-            // are unreachable in practice. Tests for those assert that nothing
-            // happens, cost maintenance forever, and catch nothing; `pnpm e2e`
-            // already walks the real paths. See ADR 0009.
+            // 2026-10-29 (Enterprise coverage push). Most of the uncovered
+            // defensive guards were deleted as unreachable rather than tested
+            // (Rulings in the p5-cleanup ledger), and the rest got behaviour
+            // tests. Measured on a full run of 217 files / 4437 tests:
+            //   lines 98.92 / stmts 98.32 / funcs 97.45 / branches 96.12
+            // Thresholds are measured-minus-0.5pp (v8 jitter).
             thresholds: {
-                lines: 95.5,
-                statements: 95,
-                functions: 96,
-                branches: 87.3,
+                lines: 98.4,
+                statements: 97.8,
+                functions: 96.9,
+                branches: 95.6,
             },
         },
     },

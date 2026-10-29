@@ -80,7 +80,7 @@ export const guardrailsService = {
     async markSaved(): Promise<string> {
         const now = new Date().toISOString();
         await db
-            .updateTable('settings')
+            .updateTable('org_settings')
             .set({ guardrails_published_at: now })
             .where('id', '=', 1)
             .execute();

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { parseUnifiedDiff } from './parseUnifiedDiff.js';
@@ -251,5 +251,67 @@ describe('hunk separator', () => {
         );
         fireEvent.click(screen.getByText(/17 unchanged lines/));
         expect(onExpand).not.toHaveBeenCalled();
+    });
+});
+
+describe('SplitDiffView — separators and fillers', () => {
+    const SPLIT = [
+        'diff --git a/src/foo.ts b/src/foo.ts',
+        '--- a/src/foo.ts',
+        '+++ b/src/foo.ts',
+        '@@ -1,1 +1,2 @@',
+        '-a',
+        '+A',
+        '+extra',
+        '@@ -2,1 +3,1 @@',
+        '-b',
+        '+B',
+        '@@ -4,1 +5,1 @@',
+        '-c',
+        '+C',
+    ].join('\n');
+
+    it('labels an adjacent hunk with its header, counts one skipped line, and fills the short side', () => {
+        const { container } = renderWithProviders(
+            <SplitDiffView
+                rows={buildSplitRows(fileOf(SPLIT))}
+                path="src/foo.ts"
+                wrap={false}
+                onExpandContext={undefined}
+                canExpand={false}
+            />
+        );
+        // No gap before hunk 2: the separator shows git's own header.
+        expect(screen.getByText('@@ -2,1 +3,1 @@')).toBeInTheDocument();
+        // One line between hunk 2 and hunk 3, singular.
+        expect(screen.getByText('⋯ 1 unchanged line')).toBeInTheDocument();
+        // `+extra` has no deletion to pair with: its row still renders, with
+        // the left-hand cell empty.
+        expect(container.textContent).toContain('extra');
+    });
+});
+
+describe('windowed rendering with a real viewport', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('paints only the rows in view once the scroller has a height', () => {
+        // react-virtual sizes the viewport from offsetHeight/offsetWidth.
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800);
+        const body = Array.from({ length: 600 }, (_, i) => `+row${i}`).join('\n');
+        const file = fileOf(
+            ['diff --git a/big.txt b/big.txt', '--- a/big.txt', '+++ b/big.txt', '@@ -0,0 +1,600 @@', body].join('\n')
+        );
+        renderWithProviders(
+            <UnifiedDiffView
+                rows={buildUnifiedRows(file)}
+                path="big.txt"
+                wrap={false}
+                onExpandContext={undefined}
+                canExpand={false}
+            />
+        );
+        expect(screen.getByText('row0')).toBeInTheDocument();
+        expect(screen.queryByText('row599')).not.toBeInTheDocument();
     });
 });

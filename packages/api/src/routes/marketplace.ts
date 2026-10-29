@@ -6,7 +6,6 @@ import {
     MarketplaceNotFoundError,
 } from '../services/marketplace.js';
 import { ModelNotInRegistryError } from '../services/agents.js';
-import { requireMcpToken } from '../plugins/mcp-auth.js';
 import { broadcastSSE } from './events.js';
 import type { AgentCategory, AgentKindSlug } from '@atlas/shared';
 
@@ -57,7 +56,6 @@ export async function marketplaceRoutes(app: FastifyInstance) {
 
     app.post(
         '/api/marketplace/agents/:id/install',
-        { preHandler: requireMcpToken },
         async (req, reply) => {
             const { id } = req.params as { id: string };
             /* v8 ignore next */
@@ -71,7 +69,7 @@ export async function marketplaceRoutes(app: FastifyInstance) {
                 // ['sidenav-counts'] (which feeds the sidenav "Agents" badge)
                 // on this event — without it the badge sits at the stale
                 // count until a hard refresh.
-                broadcastSSE({ type: 'counts_changed' });
+                broadcastSSE({ type: 'counts_changed' }, 'org');
                 return reply.status(201).send(installed);
             } catch (err) {
                 if (err instanceof MarketplaceSlugTakenError) {

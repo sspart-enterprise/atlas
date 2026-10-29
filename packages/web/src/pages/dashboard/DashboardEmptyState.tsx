@@ -90,10 +90,10 @@ export function DashboardEmptyState({
                                 Add a Personal Access Token or GitHub App in{' '}
                                 <Box
                                     component="a"
-                                    onClick={() => navigate('/settings/credentials')}
+                                    onClick={() => navigate('/admin/credentials')}
                                     sx={linkSx}
                                 >
-                                    Settings → Credentials
+                                    Admin → Service credentials
                                 </Box>{' '}
                                 first. Atlas encrypts them with AES-256-GCM and never writes them to
                                 disk in plaintext.

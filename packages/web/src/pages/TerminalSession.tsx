@@ -82,6 +82,7 @@ export function TerminalSession() {
     const sessionLive = session.status === 'active';
 
     function copySessionId() {
+        /* v8 ignore next -- the Copy button only renders when claude_session_id is set */
         if (!session?.claude_session_id) return;
         try {
             void navigator.clipboard.writeText(session.claude_session_id);
