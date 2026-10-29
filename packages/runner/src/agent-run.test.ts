@@ -182,6 +182,7 @@ describe('agent.run with the real CLI', () => {
         expect(h.calls[0]?.cmd).toBe('copilot');
         expect(args.join(' ')).toContain('--deny-tool github-mcp-server --deny-tool jira');
         expect(args).not.toContain('atlas');
+        expect(args[args.indexOf('--additional-mcp-config') + 1]).toMatch(/^"?@.*mcp-config\.json"?$/);
         expect(args).toContain('--effort');
         // On Windows the prompt (spaces) is quoted for cmd.exe.
         if (isWin) expect(args[1]?.startsWith('"Execute the atlas-coder agent')).toBe(true);
