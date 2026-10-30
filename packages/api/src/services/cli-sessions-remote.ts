@@ -139,7 +139,7 @@ export async function createSessionOnRunner(reply: FastifyReply, c: IRemoteCreat
             await db.deleteFrom('cli_sessions').where('id', '=', c.sessionId).execute();
             return reply.status(400).send({ error: message, kind: 'project_setup_failed' });
         }
-        await db.updateTable('cli_sessions').set({ status: 'errored', updated_at: new Date().toISOString() }).where('id', '=', c.sessionId).execute();
+        await db.updateTable('cli_sessions').set({ status: 'errored', updated_at: new Date().toISOString(), closed_at: new Date().toISOString() }).where('id', '=', c.sessionId).execute();
         return reply.status(500).send({ error: message, kind: /not on PATH/.test(message) ? 'cli_not_installed' : 'internal_error' });
     }
     emitStatus(c.sessionId, 'active');
@@ -200,7 +200,7 @@ export async function createStandaloneOnRunner(
             await db.deleteFrom('cli_sessions').where('id', '=', c.sessionId).execute();
             return reply.status(400).send({ error: message, kind: 'validation_error' });
         }
-        await db.updateTable('cli_sessions').set({ status: 'errored', updated_at: new Date().toISOString() }).where('id', '=', c.sessionId).execute();
+        await db.updateTable('cli_sessions').set({ status: 'errored', updated_at: new Date().toISOString(), closed_at: new Date().toISOString() }).where('id', '=', c.sessionId).execute();
         return reply.status(500).send({ error: message, kind: /not on PATH/.test(message) ? 'cli_not_installed' : 'internal_error' });
     }
     if (result.cwd) await db.updateTable('cli_sessions').set({ worktree_path: result.cwd }).where('id', '=', c.sessionId).execute();

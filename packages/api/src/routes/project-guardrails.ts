@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { auditFrom } from '../services/audit.js';
 import { projectGuardrailsService } from '../services/projectGuardrails.js';
 import {
     CreateProjectGuardrailSchema,
@@ -29,7 +30,9 @@ export async function projectGuardrailsRoutes(app: FastifyInstance) {
         if (!(await projectExists(projectId)))
             return reply.status(404).send({ error: 'Project not found' });
         const body = CreateProjectGuardrailSchema.parse(req.body);
-        return reply.status(201).send(await projectGuardrailsService.create(projectId, body));
+        const created = await projectGuardrailsService.create(projectId, body);
+        await auditFrom(req, 'guardrail.create', { type: 'guardrail', id: created.id }, { scope: 'project', project_id: projectId });
+        return reply.status(201).send(created);
     });
 
     app.patch('/api/projects/:projectId/guardrails/:id', async (req, reply) => {
@@ -37,7 +40,9 @@ export async function projectGuardrailsRoutes(app: FastifyInstance) {
         if ((await projectGuardrailsService.get(id))?.project_id !== projectId)
             return reply.status(404).send({ error: 'Rule not found' });
         const body = UpdateProjectGuardrailSchema.parse(req.body);
-        return reply.send(await projectGuardrailsService.update(id, body));
+        const updated = await projectGuardrailsService.update(id, body);
+        await auditFrom(req, 'guardrail.update', { type: 'guardrail', id }, { scope: 'project', project_id: projectId });
+        return reply.send(updated);
     });
 
     app.patch('/api/projects/:projectId/guardrails/:id/toggle', async (req, reply) => {
@@ -45,7 +50,9 @@ export async function projectGuardrailsRoutes(app: FastifyInstance) {
         if ((await projectGuardrailsService.get(id))?.project_id !== projectId)
             return reply.status(404).send({ error: 'Rule not found' });
         const { enabled } = ToggleProjectGuardrailSchema.parse(req.body);
-        return reply.send(await projectGuardrailsService.toggle(id, enabled));
+        const toggled = await projectGuardrailsService.toggle(id, enabled);
+        await auditFrom(req, 'guardrail.update', { type: 'guardrail', id }, { scope: 'project', project_id: projectId, enabled });
+        return reply.send(toggled);
     });
 
     app.delete('/api/projects/:projectId/guardrails/:id', async (req, reply) => {
@@ -53,6 +60,7 @@ export async function projectGuardrailsRoutes(app: FastifyInstance) {
         if ((await projectGuardrailsService.get(id))?.project_id !== projectId)
             return reply.status(404).send({ error: 'Rule not found' });
         await projectGuardrailsService.delete(id);
+        await auditFrom(req, 'guardrail.delete', { type: 'guardrail', id }, { scope: 'project', project_id: projectId });
         return reply.status(204).send();
     });
 }

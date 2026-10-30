@@ -254,6 +254,8 @@ export interface MemoryRegenerationsTable {
     // as a list of slugs (`item_id`, `agent_id`, `project_id`, `run_id`).
     // Empty array on clean writes; the Memory tab badges non-empty rows.
     boundary_flags: ColumnType<string[], string[] | undefined, string[]>;
+    // Migration 007 — what the rewrite cost (null: simulated, or unparseable).
+    cost_usd: ColumnType<number | null, number | null | undefined, number | null | undefined>;
     created_at: CreatedAt;
 }
 
@@ -614,7 +616,10 @@ export interface RunTraceSummaryJson {
 
 export interface AgentRunsTable {
     id: string;
-    agent_id: string;
+    // Migration 007: ON DELETE SET NULL, so a deleted agent's runs (and their
+    // spend) survive; `agent_name` (stamped by an insert trigger) still names it.
+    agent_id: ColumnType<string | null, string, string | null>;
+    agent_name: ColumnType<string | null, string | null | undefined, string | null | undefined>;
     item_id: StrN;
     // Theme 09b — third run lifecycle: project-scope. item_id and
     // project_id are mutually exclusive in practice but the column

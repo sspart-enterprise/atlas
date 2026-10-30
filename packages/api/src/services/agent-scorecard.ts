@@ -100,7 +100,8 @@ export interface ScorecardScope {
 
 export type RoutedStep = {
     id: string;
-    agent_id: string;
+    /** Null once the agent is deleted (migration 007): its cost still counts toward delivery, it scores no agent. */
+    agent_id: string | null;
     node_id: string | null;
     workflow_run_id: string | null;
     status: string;
@@ -281,7 +282,7 @@ export async function scoreAgents(scope: ScorecardScope = {}): Promise<Scorecard
             : null;
         const decision = decideRunRouting({
             outcome,
-            requiredChecklist: requiredByAgent.get(s.agent_id) ?? [],
+            requiredChecklist: (s.agent_id && requiredByAgent.get(s.agent_id)) || [],
         });
         return { ...s, routing: decision.kind };
     });
@@ -291,6 +292,7 @@ export async function scoreAgents(scope: ScorecardScope = {}): Promise<Scorecard
     const byAgent = new Map<string, AgentScore>();
     const stepGroups = new Map<string, Routed[]>();
     for (const r of routed) {
+        if (r.agent_id === null) continue;
         // Every dispatch here was selected by its workflow run.
         const key = `${r.workflow_run_id}::${r.node_id ?? r.agent_id}`;
         const list = stepGroups.get(key) ?? [];
@@ -314,7 +316,8 @@ export async function scoreAgents(scope: ScorecardScope = {}): Promise<Scorecard
     // Each group holds at least one dispatch, and every dispatch scored its agent above.
     for (const group of stepGroups.values()) {
         const first = group[0]!;
-        const score = byAgent.get(first.agent_id)!;
+        // Grouped above only when agent_id was set.
+        const score = byAgent.get(first.agent_id!)!;
         score.steps += 1;
         score.loops += group.length - 1;
         if (first.routing === 'apply_on_pass') score.pass_at_1 += 1;
@@ -323,13 +326,13 @@ export async function scoreAgents(scope: ScorecardScope = {}): Promise<Scorecard
     // 6. Attribute each red gate to whoever last said the work was fine. That
     //    agent is the one whose `done` the gate just contradicted.
     const completedPasses = routed
-        .filter((r) => r.routing === 'apply_on_pass' && r.completed_at)
+        .filter((r): r is Routed & { agent_id: string } => r.routing === 'apply_on_pass' && !!r.completed_at && r.agent_id !== null)
         .sort((a, b) => a.completed_at!.localeCompare(b.completed_at!));
     // Gates and dispatches were both selected by run id from `rootOf`'s keys.
     for (const gate of gateRows) {
         if (gate.verdict !== 'fail') continue;
         const tree = rootOf.get(gate.workflow_run_id);
-        let culprit: Routed | null = null;
+        let culprit: (typeof completedPasses)[number] | null = null;
         for (const r of completedPasses) {
             if (rootOf.get(r.workflow_run_id!) !== tree) continue;
             if (r.completed_at! > gate.created_at) break;
@@ -866,6 +869,7 @@ export async function fleetPerformance(scope: ScorecardScope = {}): Promise<Flee
     const card = await scoreAgents(scope);
     const byAgent = new Map<string, RoutedStep[]>();
     for (const r of card.routed) {
+        if (r.agent_id === null) continue;
         const list = byAgent.get(r.agent_id) ?? [];
         list.push(r);
         byAgent.set(r.agent_id, list);
@@ -951,7 +955,7 @@ export async function projectHealth(projectId: string, since: string): Promise<P
     // exactly what "first try" excludes.
     const firstReview = new Map<string, RoutedStep>();
     for (const r of card.routed) {
-        if (!reviewers.has(r.agent_id)) continue;
+        if (r.agent_id === null || !reviewers.has(r.agent_id)) continue;
         const root = card.rootOf.get(r.workflow_run_id!)!;
         if (!firstReview.has(root)) firstReview.set(root, r);
     }

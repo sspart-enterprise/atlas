@@ -7,7 +7,9 @@ import { broadcastSSE } from '../routes/events.js';
 import { commentsService } from './comments.js';
 import { resolveSpawn } from './cli-model-naming.js';
 import { ollamaEnv } from './ollama-env.js';
-import { isClaudeDialect, type IPromptOneshotResult } from '@atlas/shared';
+import { isClaudeDialect, type AgentCli, type IPromptOneshotResult } from '@atlas/shared';
+import { parseClaudeCostFromOutput } from './claude-cost-parser.js';
+import { extractClaudeResultText } from './run-outcome-parser.js';
 import { callRunner } from './runner-rpc.js';
 import { executionMode } from './runner-exec.js';
 import type {
@@ -211,13 +213,30 @@ function memoryModel(agent: IAgent): string {
     return isClaudeDialect(agent.cli) ? agent.model || (agent.cli === 'ollama' ? 'qwen3.5' : 'sonnet') : 'sonnet';
 }
 
+interface MemoryAnswer {
+    body: string;
+    cost_usd: number | null;
+}
+
+/**
+ * The rewrite is asked for as stream-json so it can be priced like a run: the
+ * text is the `result` event's, the cost is the existing parser's. Ollama is
+ * free, the same rule `parseCostFromOutput` applies to an Ollama run.
+ */
+export function memoryAnswer(raw: string, cli: AgentCli): MemoryAnswer {
+    const body = (extractClaudeResultText(raw) ?? '').trim();
+    if (!body) throw new Error('claude returned empty output');
+    const cost = parseClaudeCostFromOutput(raw)?.total_cost_usd ?? null;
+    return { body, cost_usd: cli === 'ollama' && cost !== null ? 0 : cost };
+}
+
 /**
  * `prompt.oneshot`: in runner mode the regeneration runs on a
  * runner with its user's own Claude login — the one named, or the one that
  * ran the triggering run. Null = no runner to ask: the regeneration is skipped.
  * A simulated runner (AI off there) gets the simulated body, as AI-off does here.
  */
-async function runnerBody(agent: IAgent, recent: IAgentRun[], opts: RegenerateOpts): Promise<string | null> {
+async function runnerBody(agent: IAgent, recent: IAgentRun[], opts: RegenerateOpts): Promise<MemoryAnswer | null> {
     const runnerId =
         opts.runnerId ??
         (opts.runId ? (await db.selectFrom('agent_runs').select('runner_id').where('id', '=', opts.runId).executeTakeFirst())?.runner_id : null);
@@ -226,20 +245,18 @@ async function runnerBody(agent: IAgent, recent: IAgentRun[], opts: RegenerateOp
         prompt: buildMemoryPrompt(agent, recent),
         cli: agent.cli === 'ollama' ? 'ollama' : 'claude',
         model: memoryModel(agent),
-        format: 'text',
+        format: 'stream-json',
     });
-    if (answer.simulated) return simulatedBody(agent, recent);
-    const body = answer.text.trim();
-    if (!body) throw new Error('claude returned empty output');
-    return body;
+    if (answer.simulated) return { body: simulatedBody(agent, recent), cost_usd: null };
+    return memoryAnswer(answer.text, agent.cli);
 }
 
 /* v8 ignore start */
 function spawnClaudeForMemory(agent: IAgent, prompt: string, cwd: string): Promise<string> {
     return new Promise((resolve, reject) => {
         // `--tools` was dropped from Claude Code CLI on 2026-05-27 (see
-        // routes/tool-catalog.ts:7). Memory regeneration just wants a single
-        // text reply, so plain `--print --output-format text` is enough.
+        // routes/tool-catalog.ts:7). Memory regeneration wants a single
+        // reply; stream-json (which needs --verbose) carries its cost too.
         //
         // Memory regeneration always spawns `claude`, whatever the agent's own
         // CLI is — a Copilot agent's memory is still written by Claude, hence
@@ -253,7 +270,8 @@ function spawnClaudeForMemory(agent: IAgent, prompt: string, cwd: string): Promi
         const args = [
             '--print',
             '--model', model,
-            '--output-format', 'text',
+            '--output-format', 'stream-json',
+            '--verbose',
         ];
 
         let child;
@@ -278,12 +296,7 @@ function spawnClaudeForMemory(agent: IAgent, prompt: string, cwd: string): Promi
         child.on('error', (err) => reject(err));
         child.on('close', (code) => {
             if (code === 0) {
-                const body = stdout.trim();
-                if (!body) {
-                    reject(new Error('claude returned empty output'));
-                } else {
-                    resolve(body);
-                }
+                resolve(stdout);
             } else {
                 const tail = (stderr || stdout).trim().slice(-400);
                 reject(new Error(`claude exited with code ${code ?? 'unknown'}${tail ? `: ${tail}` : ''}`));
@@ -301,11 +314,11 @@ function spawnClaudeForMemory(agent: IAgent, prompt: string, cwd: string): Promi
 /* v8 ignore stop */
 
 /* v8 ignore start */
-async function realCliBody(agent: IAgent, recent: IAgentRun[]): Promise<string> {
+async function realCliBody(agent: IAgent, recent: IAgentRun[]): Promise<MemoryAnswer> {
     const cwd = serverWorkspacePath();
 
     const prompt = buildMemoryPrompt(agent, recent);
-    return spawnClaudeForMemory(agent, prompt, cwd);
+    return memoryAnswer(await spawnClaudeForMemory(agent, prompt, cwd), agent.cli);
 }
 /* v8 ignore stop */
 
@@ -318,6 +331,7 @@ async function recordRegenAudit(opts: {
     newVersion: number;
     prevBody: string;
     newBody: string;
+    costUsd?: number | null;
 }): Promise<void> {
     const { added, removed } = diffMetrics(opts.prevBody, opts.newBody);
     // A06 — soft boundary-rule filter. We tag the audit row with any
@@ -340,6 +354,7 @@ async function recordRegenAudit(opts: {
             chars_added: added,
             chars_removed: removed,
             boundary_flags: JSON.stringify(boundaryFlags) as unknown as MemoryBoundaryFlag[],
+            cost_usd: opts.costUsd ?? null,
         })
         .execute();
     broadcastSSE({
@@ -481,15 +496,19 @@ export const agentMemoryService = {
             const lastRunId = recent[0]?.id ?? null;
 
             const before = await ensureRow(agentId);
-            let body: string;
+            let answer: MemoryAnswer;
             if (executionMode() === 'runner') {
                 const remote = await runnerBody(agent, recent, opts);
                 // No runner to ask (an automatic pass after an in-process run): keep the memory and the counter.
                 if (remote === null) return before;
-                body = remote;
+                answer = remote;
             } else {
-                body = process.env['ATLAS_AI_ENABLED'] === 'true' ? await realCliBody(agent, recent) : simulatedBody(agent, recent);
+                answer =
+                    process.env['ATLAS_AI_ENABLED'] === 'true'
+                        ? await realCliBody(agent, recent)
+                        : { body: simulatedBody(agent, recent), cost_usd: null };
             }
+            const body = answer.body;
 
             await db
                 .updateTable('agent_memory')
@@ -512,6 +531,7 @@ export const agentMemoryService = {
                 newVersion: after.version,
                 prevBody: before.body_md,
                 newBody: after.body_md,
+                costUsd: answer.cost_usd,
             });
 
             return after;

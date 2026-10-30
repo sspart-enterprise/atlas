@@ -218,6 +218,10 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
             if ('setup_failed' in result) return await failSetup(result.setup_failed);
             if (result.exit === 0) await completeRun(runId, agent.id, issueType, issueId, result.output);
             else await errorRun(runId, agent.id, issueType, issueId, `CLI exited with code ${result.exit ?? 'unknown'}\n\n${result.output}`);
+        } catch (err) {
+            // The runner went away mid-run: store what it streamed so `errorRun` keeps it, and prices it.
+            await db.updateTable('agent_runs').set({ output_text: output }).where('id', '=', runId).execute().catch(() => undefined);
+            throw err;
         } finally {
             clearInterval(flush);
             runOutputRegistry.delete(runId);

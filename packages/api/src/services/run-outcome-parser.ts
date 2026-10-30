@@ -39,7 +39,7 @@ const FENCE_RE = /```atlas-outcome\s*\n([\s\S]*?)\n```/g;
 // Copilot CLI emits plain text to stdout, so the fallback path (return null,
 // scan raw output verbatim) keeps Copilot agents and the plaintext unit-test
 // fixtures working unchanged.
-function extractClaudeResultText(outputText: string): string | null {
+export function extractClaudeResultText(outputText: string): string | null {
     const lines = outputText.split(/\r?\n/);
     for (let i = lines.length - 1; i >= 0; i--) {
         // reason: `i` is always within [0, lines.length) here, so

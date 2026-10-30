@@ -10,6 +10,8 @@
 // carry token usage without any USD cost; we don't try to surface that
 // (see the migration `014_cli_sessions_drop_cost_columns.ts` rationale).
 
+import { parseClaudePtyUsage } from './pty-transcript-usage.js';
+
 export interface CostFields {
     input_tokens: number | null;
     output_tokens: number | null;
@@ -20,9 +22,11 @@ export interface CostFields {
 }
 
 // Scans an NDJSON-flavoured string backward for the Claude CLI's final
-// `result` event and extracts token counts + cost. Returns null when the
-// input contains no parseable result event (simulated runs, CLI crashes
-// before the result line, plain-text output, etc.).
+// `result` event and extracts token counts + cost. A run that ended without
+// one (crash, kill, lost runner) was still billed for every turn it streamed:
+// fall back to summing the assistant events' usage against the price table
+// (`parseClaudePtyUsage`, deduped by message id). Null when there is neither
+// (simulated runs, plain-text output, etc.).
 export function parseClaudeCostFromOutput(output: string): CostFields | null {
     const lines = output.split(/\r?\n/);
     for (let i = lines.length - 1; i >= 0; i--) {
@@ -46,5 +50,5 @@ export function parseClaudeCostFromOutput(output: string): CostFields | null {
             /* keep searching */
         }
     }
-    return null;
+    return parseClaudePtyUsage(output, '');
 }

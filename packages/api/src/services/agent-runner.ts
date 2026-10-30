@@ -36,7 +36,8 @@ import { notificationsService } from './notifications.js';
 import { agentMemoryService } from './agent-memory.js';
 import { verifyRunCommits } from './commit-verifier.js';
 import { buildWorktreePreamble } from './worktree-orchestrator.js';
-import { runProjectSetup } from './project-setup-runner.js';
+import { redactSecretValues, runProjectSetup } from './project-setup-runner.js';
+import { secretValues } from './runner-exec.js';
 import { parseRunOutcome } from './run-outcome-parser.js';
 import { parseRunTrace } from './run-trace-parser.js';
 import { evaluateAgentTestRun } from './agent-tests-evaluate-run.js';
@@ -645,17 +646,22 @@ export async function errorRun(
     // W4 — prepend the classification marker so the run-detail page can
     // parse the kind out of `output_text` and render a typed banner.
     const marker = classification ? `${formatErrorMarker(classification)} ` : '';
-    const errOutput = `[ERROR] ${marker}${errorMsg}`;
-    const errAgent = await getAgent(agentId);
-    const errCli: AgentCli = errAgent?.cli ?? 'claude';
-    const errCost = parseCostFromOutput(errorMsg, errCli);
     // Preserve `cancelled` the same way completeRun does: the crash that
     // follows SIGTERM must not flip the row back to `error`.
     const errCurrentRow = await db
         .selectFrom('agent_runs')
-        .select('status')
+        .select(['status', 'output_text'])
         .where('id', '=', runId)
         .executeTakeFirst();
+    // Keep what the run streamed (the periodic flush) ahead of the error,
+    // unless the message already carries it (the exit-code path does): the
+    // transcript is the evidence, and its turns are what the run cost.
+    const streamed = errCurrentRow?.output_text ?? '';
+    const kept = streamed && !errorMsg.includes(streamed) ? `${streamed.trimEnd()}\n` : '';
+    const errOutput = `${kept}[ERROR] ${marker}${errorMsg}`;
+    const errAgent = await getAgent(agentId);
+    const errCli: AgentCli = errAgent?.cli ?? 'claude';
+    const errCost = parseCostFromOutput(errOutput, errCli);
     const errWasCancelled = (errCurrentRow?.status as string | undefined) === 'cancelled';
     await db
         .updateTable('agent_runs')
@@ -872,6 +878,8 @@ function simulateRun(
 interface SpawnCliOptions {
     agent: IAgent;
     runId: string;
+    /** Org + project secret values, masked out of every line before it is streamed or stored (as a runner masks). */
+    redact: readonly string[];
     /** Signed run token: the CLI's MCP calls and `.atlas/scripts` authenticate with it. */
     runToken: string;
     issueType: IssueType | null;
@@ -1044,6 +1052,7 @@ function spawnCli(opts: SpawnCliOptions): void {
         artefactTmpRoot,
         copilotUserAgentPath,
         runToken,
+        redact,
     } = opts;
     // One helper for both the exit and the error handler below, so they can
     // never drift on which dirs get removed.
@@ -1328,8 +1337,9 @@ function spawnCli(opts: SpawnCliOptions): void {
     runOutputRegistry.set(runId, '');
     const scope = runScope(runId);
 
-    function emit(line: string): void {
-        if (!line) return;
+    function emit(raw: string): void {
+        if (!raw) return;
+        const line = redactSecretValues(raw, redact);
         output += line + '\n';
         runOutputRegistry.set(runId, output);
         broadcastSSE({ type: 'agent_output', agentId: agent.id, runId, output: line }, scope);
@@ -1536,7 +1546,7 @@ function spawnCli(opts: SpawnCliOptions): void {
         // attach the typed kind + details.binary so the UI can show the
         // "<bin> CLI isn't on your PATH" alert.
         const classification = classifyRunError(err as NodeJS.ErrnoException, bin);
-        void errorRun(runId, agent.id, issueType, issueId, err.message, classification);
+        void errorRun(runId, agent.id, issueType, issueId, output ? `${err.message}\n\n${output}` : err.message, classification);
     });
 
     try {
@@ -1975,6 +1985,7 @@ export async function spawnAgentRun(
                 spawnCli({
                     agent,
                     runId,
+                    redact: await secretValues(effectiveProjectId),
                     runToken: mintRunToken(
                         { run_id: runId, agent_id: agentId, user_id: triggeredByUserId, project_id: effectiveProjectId },
                         RUN_TOKEN_TTL_MS,

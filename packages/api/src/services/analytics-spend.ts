@@ -9,14 +9,14 @@ import type {
 import { db } from '../db/kysely-client.js';
 import { runSpendCols, spendWhere, type ISpendScope } from './authz.js';
 import { shippedTaskBuckets } from './analytics-delivery.js';
-import { notTestRun, ratio, trendOf, windowBuckets } from './analytics-window.js';
+import { finishedRun, finishedSession, notTestRun, ratio, trendOf, windowBuckets } from './analytics-window.js';
 import { lookupClaudePrices } from './claude-model-pricing.js';
 
 // The Spend tab's trends and cost efficiency. The rest of `GET /api/analytics`
 // (summary, daily, by agent / project / model, top runs) stays in the route.
 //
 // Definitions (stated next to each number on the page):
-//   spend            — completed agent runs + closed terminal sessions in the window (agent tests left out)
+//   spend            — finished agent runs + finished terminal sessions in the window (agent tests left out; `finishedRun`)
 //   cost per Task    — that spend ÷ Tasks first moved into Done in the window
 //   cache savings    — cached tokens × (fresh-input price − cache-read price), per model; unpriced models left out
 //   cache hit rate   — agent runs' cache reads ÷ (cache reads + fresh input)
@@ -48,7 +48,7 @@ async function windowFacts(start: string, end: string, tz: string, unit: 'day' |
                    SUM(total_cost_usd)::text AS cost, SUM(input_tokens)::text AS input_tokens,
                    SUM(cache_read_tokens)::text AS cache_read_tokens
               FROM agent_runs
-             WHERE status = 'completed' AND ${notTestRun('agent_runs.item_id')} AND ${spendWhere(scope, ...runSpendCols('agent_runs'))}
+             WHERE ${finishedRun()} AND ${notTestRun('agent_runs.item_id')} AND ${spendWhere(scope, ...runSpendCols('agent_runs'))}
                AND completed_at >= ${start}::timestamptz AND completed_at < ${end}::timestamptz
              GROUP BY 1, 2
         `.execute(db),
@@ -56,7 +56,7 @@ async function windowFacts(start: string, end: string, tz: string, unit: 'day' |
             SELECT to_char(date_trunc(${unit}, closed_at AT TIME ZONE ${tz}), 'YYYY-MM-DD') AS bucket, model,
                    SUM(total_cost_usd)::text AS cost, SUM(cache_read_tokens)::text AS cache_read_tokens
               FROM cli_sessions
-             WHERE status = 'closed' AND ${spendWhere(scope, 'cli_sessions.user_id', 'cli_sessions.project_id')}
+             WHERE ${finishedSession()} AND ${spendWhere(scope, 'cli_sessions.user_id', 'cli_sessions.project_id')}
                AND closed_at >= ${start}::timestamptz AND closed_at < ${end}::timestamptz
              GROUP BY 1, 2
         `.execute(db),

@@ -1,6 +1,7 @@
 import { sql, type RawBuilder } from 'kysely';
 import { ISSUE_TYPES } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
+import { finishedRun } from './analytics-window.js';
 import type { ItemType } from '../db/types.js';
 
 // Per-item cost rollup over the `items.parent_id` tree. The analytics
@@ -22,8 +23,9 @@ import type { ItemType } from '../db/types.js';
 // SQL shape mirrors the recursive-CTE pattern already proven for cycle
 // detection in `item-links.ts:73`. The walk traverses `items.parent_id`
 // downward starting at `rootItemId`; the leaf query LEFT JOINs
-// `agent_runs` filtered to `status = 'completed'` so failed / cancelled
-// / in-flight runs don't inflate the rollup.
+// `agent_runs` filtered to finished runs (`finishedRun`: completed, error,
+// cancelled, setup_failed — a failed step was still paid for); in-flight
+// runs are left out until they end.
 
 interface CostTotals {
     total_cost_usd: number;
@@ -156,7 +158,7 @@ export async function costRollupForRoot(
             COUNT(r.id)::text AS run_count
           FROM tree t
           LEFT JOIN agent_runs r
-            ON r.item_id = t.id AND r.status = 'completed' AND ${seen}
+            ON r.item_id = t.id AND ${finishedRun('r.status')} AND ${seen}
          GROUP BY t.id, t.type, t.title, t.project_id, t.parent_id
     `.execute(db);
 
@@ -311,7 +313,7 @@ export async function costRowsForRoot(
                 MAX(r.completed_at) AS last_run_at_ts
               FROM tree t
               LEFT JOIN agent_runs r
-                ON r.item_id = t.id AND r.status = 'completed' AND ${seen}
+                ON r.item_id = t.id AND ${finishedRun('r.status')} AND ${seen}
              WHERE (${typeFilter}::text IS NULL OR t.type::text = ${typeFilter}::text)
              GROUP BY t.id, t.type, t.title, t.parent_id, t.depth
             HAVING t.id <> ${rootItemId} OR COUNT(r.id) > 0
