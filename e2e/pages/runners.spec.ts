@@ -36,7 +36,7 @@ test.describe('My runners', () => {
                 JSON.stringify({
                     type: 'hello',
                     version: '0.2.0',
-                    protocol: 1,
+                    protocol: 2, // RUNNER_PROTOCOL_VERSION
                     instance: 'e2e',
                     os: 'linux',
                     hostname: 'e2e-box',
