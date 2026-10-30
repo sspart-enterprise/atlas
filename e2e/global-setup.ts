@@ -1,8 +1,8 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { promisify } from 'util';
-import { writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync } from 'node:fs';
+import { writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync, linkSync, copyFileSync } from 'node:fs';
 import { resolve, join, dirname, delimiter } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fakeGithubGitEnv } from './helpers/fake-github.js';
 
 const execFileP = promisify(execFile);
@@ -230,6 +230,28 @@ export function startApi(
         process.env['ATLAS_COPILOT_BINARY'] && process.env['ATLAS_COPILOT_BINARY'].length > 0
             ? process.env['ATLAS_COPILOT_BINARY']
             : fakeCopilotPath;
+    // The API runs `gh` without a shell, which on Windows finds only an .exe —
+    // the real gh.exe, past fixtures/fake-gh. So there the fake is node.exe
+    // linked as gh.exe, with gh.mjs preloaded (it is a no-op in other node).
+    const fakeGhDir = join(REPO_ROOT, 'e2e', 'fixtures', 'fake-gh');
+    const ghPath = [fakeGhDir];
+    const ghEnv: Record<string, string> = {};
+    if (process.platform === 'win32') {
+        const bin = join(o.dataDir, 'fake-gh-bin');
+        mkdirSync(bin, { recursive: true });
+        const exe = join(bin, 'gh.exe');
+        if (!existsSync(exe)) {
+            try {
+                linkSync(process.execPath, exe);
+            } catch {
+                copyFileSync(process.execPath, exe);
+            }
+        }
+        ghPath.unshift(bin);
+        ghEnv['NODE_OPTIONS'] = `${process.env['NODE_OPTIONS'] ?? ''} --import ${pathToFileURL(join(fakeGhDir, 'gh.mjs')).href}`.trim();
+    }
+    // Windows keeps PATH as `Path`; one key, so the child cannot pick the stale one.
+    const { Path: winPath, ...parentEnv } = process.env;
     const child = spawn(
         'pnpm',
         // ATLAS_E2E_NO_WATCH=1: run without `tsx watch`, so edits to packages/api
@@ -240,7 +262,8 @@ export function startApi(
         {
             cwd: REPO_ROOT,
             env: {
-                ...process.env,
+                ...parentEnv,
+                ...ghEnv,
                 API_PORT: String(o.port),
                 ...(o.mcpPort ? { ATLAS_MCP_PORT: String(o.mcpPort) } : {}),
                 WEB_PORT: String(WEB_PORT),
@@ -265,7 +288,7 @@ export function startApi(
                 ...fakeGithubGitEnv(),
                 // ...and their workflows' "open a PR" step reaches a fake `gh`
                 // (fixtures/fake-gh) instead of api.github.com.
-                PATH: `${o.extraPath ? `${o.extraPath}${delimiter}` : ''}${join(REPO_ROOT, 'e2e', 'fixtures', 'fake-gh')}${delimiter}${process.env['PATH'] ?? ''}`,
+                PATH: [...(o.extraPath ? [o.extraPath] : []), ...ghPath, process.env['PATH'] ?? winPath ?? ''].join(delimiter),
             },
             shell: process.platform === 'win32',
             // POSIX: lead a process group so teardown can stop pnpm AND the
