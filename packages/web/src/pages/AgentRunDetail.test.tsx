@@ -168,6 +168,24 @@ describe('AgentRunDetail page', () => {
         expect(await screen.findByText(/Run not found/i)).toBeInTheDocument();
     });
 
+    it('opens a run whose agent was deleted, without Re-run', async () => {
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/run/${RUN_ID}`, () =>
+                HttpResponse.json({ ...makeRun({ agent_id: '' }), ...PROJECT_RUN })
+            )
+        );
+        renderWithProviders(
+            <Routes>
+                <Route path="/agents/:id/runs/:runId" element={<AgentRunDetail />} />
+            </Routes>,
+            { initialEntries: [`/agents/-/runs/${RUN_ID}`] }
+        );
+        expect((await screen.findAllByText('Deleted agent')).length).toBeGreaterThan(0);
+        expect(screen.queryByText(/Run not found/i)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Re-run/i })).not.toBeInTheDocument();
+    });
+
     it('clicks "Re-run with same inputs" — POSTs /run and shows the toast', async () => {
         let posted = false;
         const NEW_ID = 'aaaaaaaa-1111-2222-3333-444444444444';

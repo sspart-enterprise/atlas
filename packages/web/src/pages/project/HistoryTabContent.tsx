@@ -16,8 +16,8 @@ import { KindIcon } from '../../components/KindIcon.js';
 import { relativeTime } from '../../utils/time.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import type { IAgentRun, RunStatus } from '@atlas/shared';
-import { itemPath } from '../../utils/itemPath.js';
 import { ShowMoreButton, usePaged } from '../../components/ShowMore.js';
+import { itemPath, agentRunPath } from '../../utils/itemPath.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -145,7 +145,7 @@ function RunRow({
                 <Tooltip title="View run" arrow placement="top">
                     <IconButton
                         component={RouterLink}
-                        to={`/agents/${run.agent_id}/runs/${run.id}`}
+                        to={agentRunPath(run.agent_id, run.id)}
                         size="small"
                         aria-label="View run"
                         sx={{

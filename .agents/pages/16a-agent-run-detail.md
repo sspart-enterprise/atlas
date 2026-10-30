@@ -104,3 +104,7 @@ None.
 ## Also on this page, previously undocumented
 
 - **Stop run** and **Open workflow run** hero buttons (`AgentRunDetail.tsx:475-481`). **Stop run** (and the phone bar's **Stop**) is hidden from a viewer on the run's project (`useProjectRole(run.project_id)`); a project-less run always offers it. A member's own-Task limit is enforced by the API alone (403 + "Stop failed" toast): the run row carries no Task owner.
+
+## Deleted agent
+
+A run outlives its agent (migration 007: `agent_runs.agent_id` ON DELETE SET NULL; the API returns `agent_id: ''`). Links to such a run use `/agents/-/runs/:runId` (`agentRunPath`, `utils/itemPath.ts`); the page skips the agent fetch, shows **Deleted agent** in the header and breadcrumb (no agent links), and hides Re-run. The transcript renders as stream-json even if the agent was a Copilot agent.

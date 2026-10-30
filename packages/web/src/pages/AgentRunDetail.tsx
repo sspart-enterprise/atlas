@@ -31,7 +31,7 @@ import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { runStatusPaletteEntry } from '../theme/runStatusPalette.js';
 import { relativeTime } from './agents/agentViewModel.js';
-import { itemPath } from '../utils/itemPath.js';
+import { itemPath, DELETED_AGENT_SEGMENT } from '../utils/itemPath.js';
 
 // Run-status colour previously lived inline as `RUN_STATUS_COLOR` here,
 // pulling Mercury brand-hue slots (`ATLAS_PALETTE.green` / `.cerulean`)
@@ -135,7 +135,8 @@ export function AgentRunDetail() {
     const toast = useToast();
     const isMobile = useIsMobile();
 
-    const { data: agent, isLoading: agentLoading } = useAgent(id);
+    const { data: agent, isLoading: agentLoading } = useAgent(id === DELETED_AGENT_SEGMENT ? '' : id);
+    const agentName = agent?.name ?? 'Deleted agent';
     const { data: run, isLoading: runLoading } = useAgentRun(runId);
     const { aiEnabled } = useAiEnabled();
 
@@ -247,7 +248,7 @@ export function AgentRunDetail() {
     const workflowRunHref = workflowRun.data
         ? `/workflows/${workflowRun.data.workflow_id}/runs/${workflowRun.data.id}`
         : null;
-    const canRerun = Boolean(run && !run.workflow_run_id && !run.issue_id);
+    const canRerun = Boolean(agent && run && !run.workflow_run_id && !run.issue_id);
 
     // Workstream #6 — Stop-a-run kill switch. Only enabled while the
     // run is queued or in_progress (the button is hidden otherwise).
@@ -332,7 +333,7 @@ export function AgentRunDetail() {
         );
     }
 
-    if (!run || !agent) {
+    if (!run || (!agent && id !== DELETED_AGENT_SEGMENT)) {
         return (
             <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
                 <Typography sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }}>
@@ -354,8 +355,12 @@ export function AgentRunDetail() {
             <Breadcrumb
                 items={[
                     { label: 'Agents', to: '/agents' },
-                    { label: agent.name, to: `/agents/${agent.id}` },
-                    { label: 'Runs', to: `/agents/${agent.id}?tab=runs` },
+                    ...(agent
+                        ? [
+                              { label: agent.name, to: `/agents/${agent.id}` },
+                              { label: 'Runs', to: `/agents/${agent.id}?tab=runs` },
+                          ]
+                        : [{ label: agentName }]),
                     { label: runId.slice(0, 8), mono: true },
                 ]}
             />
@@ -407,7 +412,7 @@ export function AgentRunDetail() {
                             aiEnabled
                         ) && <SimulatedBadge size="sm" />}
                         <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                            {agent.name}
+                            {agentName}
                         </Typography>
                         <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
                             Started {run.started_at ? relativeTime(run.started_at) : '—'}
@@ -651,7 +656,7 @@ export function AgentRunDetail() {
                     {isLive && (
                         <LiveDot
                             size={7}
-                            hex={agent.accent_color ?? ATLAS_PALETTE.cerulean}
+                            hex={agent?.accent_color ?? ATLAS_PALETTE.cerulean}
                             label="Live"
                         />
                     )}
@@ -713,7 +718,7 @@ export function AgentRunDetail() {
             {(isStreaming || run.status === 'completed' || run.status === 'error') && (
                 <RunEventViewer
                     content={isStreaming ? liveContent : (run.output_text ?? null)}
-                    source={agent.cli === 'copilot' ? 'copilot' : 'agent-stream-json'}
+                    source={agent?.cli === 'copilot' ? 'copilot' : 'agent-stream-json'}
                     resetKey={runId}
                     {...(isStreaming && {
                         emptyPlaceholder: isLive ? 'Waiting for output…' : 'No output recorded.',
