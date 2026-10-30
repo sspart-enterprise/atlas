@@ -1330,7 +1330,8 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
                             itemId: item.id,
                             url: pr.url,
                             linkKind: 'pull_request',
-                            title: await fetchGithubPrTitle(pr.url).catch(() => null),
+                            // The server's gh may not see the repo (runner mode, no credential): the title we opened it with stands in.
+                            title: (await fetchGithubPrTitle(pr.url).catch(() => null)) ?? title,
                             externalRef: parsed?.number ?? null,
                             createdByRunId: null,
                             actorAgentId: null,
