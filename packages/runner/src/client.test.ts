@@ -187,6 +187,7 @@ describe('runner client', () => {
             peer.send({ type: 'welcome', runner_id: 'r-1', name: 'laptop' });
             expect(await runner.ready).toBe('r-1');
             expect(lines).toContain('[runner] laptop is online');
+            expect(lines.some((l) => l.startsWith('[runner] SIMULATED'))).toBe(true);
             await until(() => peer.messages.some((m) => m.type === 'heartbeat'));
             runner.disconnect(10);
             const again = await srv.next();
@@ -457,10 +458,10 @@ describe('runner client', () => {
         srv.server.close();
     });
 
-    it('defaults: probes the machine, reads ATLAS_AI_ENABLED, keeps state under the runner folder and logs to stdout', async () => {
+    it('defaults: probes the machine, runs real AI unless ATLAS_AI_ENABLED=false, keeps state under the runner folder and logs to stdout', async () => {
         const srv = await wsServer();
         process.env['ATLAS_RUNNER_HOME'] = join(root, 'home');
-        process.env['ATLAS_AI_ENABLED'] = 'true';
+        delete process.env['ATLAS_AI_ENABLED'];
         const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
         try {
             const runner = await startRunner({ url: srv.url, token: 't', name: 'desk', workspace: join(root, 'ws2'), proxyPort: 0 });

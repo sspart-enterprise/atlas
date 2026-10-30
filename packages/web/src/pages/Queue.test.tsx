@@ -94,10 +94,10 @@ function setup(queue: IWorkflowQueue, ...extra: Parameters<typeof server.use>) {
 describe('Queue page', () => {
     it('says whose runner a queued Task waits for', async () => {
         setup(
-            { ...busy, owners_without_runner: ['u-bob'] },
+            { ...busy, owners_without_runner: ['u-bob'], runner_wait_reasons: { 'u-bob': 'missing CLI copilot' } },
             http.get(`${BASE}/users`, () => HttpResponse.json([{ id: 'u-bob', display_name: 'Bob', email: 'b@x.io', accent_color: '#000000', org_role: 'member', status: 'active', has_password: false, has_sso: true, last_login_at: null, created_at: '' }])),
         );
-        expect(await screen.findByText(/Waiting for Bob’s runner/)).toBeInTheDocument();
+        expect(await screen.findByText(/Waiting for Bob’s runner: missing CLI copilot\./)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'My runners' })).toHaveAttribute('href', '/runners');
     });
 

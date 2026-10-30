@@ -291,10 +291,12 @@ export interface IWorkflowQueue {
     /** Ready Tasks no workflow will pick up. */
     unassigned: ITask[];
     /**
-     * Owners of queued Tasks who have no runner online (Atlas Enterprise):
-     * their Tasks wait. Empty when the server executes in-process.
+     * Owners of queued Tasks none of whose runners can start them now (Atlas
+     * Enterprise): their Tasks wait. Empty when the server executes in-process.
      */
     owners_without_runner?: string[];
+    /** Why each of `owners_without_runner` waits, by user id ("no runner online", "missing CLI copilot", …). */
+    runner_wait_reasons?: Record<string, string>;
 }
 
 /** POST /api/workflows/import — a bundle unpacked into one project. */

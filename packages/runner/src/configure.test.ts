@@ -57,6 +57,7 @@ describe('atlas-runner configure', () => {
         const config = await configureRunner({ url: `${base}//`, name: 'laptop', workspace: 'rel-ws', intervalMs: 5, clis: { claude: false, copilot: false }, log: (l) => lines.push(l) });
         expect(config).toEqual({ url: base, name: 'laptop', runner_id: 'r-1', token: 'atrn_secret', workspace: resolve('rel-ws'), proxy_port: 4500 });
         expect(lines[0]).toBe(`Open ${base}/runners/connect and enter code  ABCD-1234`);
+        expect(lines.at(-2)).toMatch(/real AI CLIs .*ATLAS_AI_ENABLED=false/);
         expect(lines.at(-1)).toBe('Start it with: atlas-runner run --name laptop');
         expect(bodies[0]).toMatchObject({ url: '/api/runners/device-code', body: { name: 'laptop', os: process.platform } });
         expect(bodies[1]).toEqual({ url: '/api/runners/device-code/token', body: { device_code: 'dev-1' } });

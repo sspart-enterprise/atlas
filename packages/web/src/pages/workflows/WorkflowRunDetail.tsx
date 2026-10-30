@@ -287,6 +287,21 @@ function ChildRow({ child, onOpen }: { child: IWorkflowRunSummary; onOpen: () =>
     );
 }
 
+/**
+ * The run payload names no runner, so this reads the steps: a simulated
+ * agent step (runner started with ATLAS_AI_ENABLED=false, or AI off on the
+ * server) always reports the summary "Simulated run.".
+ */
+function SimulatedBanner({ run }: { run: IWorkflowRunDetail }) {
+    if (!run.steps.some((s) => s.outcome_summary?.startsWith('Simulated run'))) return null;
+    return (
+        <Alert severity="warning" sx={{ mb: 3 }}>
+            Simulated run: its agent steps did not call a real AI CLI. The runner was started with{' '}
+            <Box component="code">ATLAS_AI_ENABLED=false</Box>; restart it without that to do real work.
+        </Alert>
+    );
+}
+
 function RunBanner({ run, itemPath }: { run: IWorkflowRunDetail; itemPath: string | null }) {
     if (run.status === 'waiting_for_owner') {
         return (
@@ -493,6 +508,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                 </Box>
             </Box>
 
+            <SimulatedBanner run={run} />
             <RunBanner run={run} itemPath={itemPath} />
 
             <Box

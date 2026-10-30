@@ -161,7 +161,8 @@ export function TaskNew() {
                 ...(mode === 'submit' && workflow ? { workflow_id: workflow.id } : {}),
             });
             if (mode === 'submit' && workflow) {
-                toast.show({ message: `Submitted — ${workflow.name} is starting` });
+                // It starts only when a runner can take it (the Queue says why it waits), so "queued", not "starting".
+                toast.show({ message: `Submitted — queued for ${workflow.name}` });
             } else if (mode === 'submit') {
                 try {
                     await transitionTask.mutateAsync({ id: created.id, status: 'ready' });

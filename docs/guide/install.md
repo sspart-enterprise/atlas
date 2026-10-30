@@ -113,7 +113,7 @@ with your server's address filled in:
 ```sh
 npm i -g --allow-scripts=node-pty,esbuild https://atlas.acme.com/runner/atlas-runner.tgz
 atlas-runner configure --url https://atlas.acme.com --name laptop --workspace ~/atlas-work
-ATLAS_AI_ENABLED=true atlas-runner run --name laptop
+atlas-runner run --name laptop
 ```
 
 - The package comes from your server, at your server's version. Re-run the `npm i -g` line after
@@ -123,8 +123,9 @@ ATLAS_AI_ENABLED=true atlas-runner run --name laptop
   the runner is now yours, and its token is saved under `~/.atlas-runner/<name>/`.
 - `run` connects outbound over one WebSocket to `wss://<your server>/api/runners/connect`, so the
   machine needs no inbound port. The runner shows **Online** on My runners, with the CLIs it found.
-- Set `ATLAS_AI_ENABLED=true` when you start it: without it the runner simulates agent runs (useful
-  for a dry run of the setup, not for real work).
+- Agent steps run the AI CLIs on that machine. Start it with `ATLAS_AI_ENABLED=false` only for a dry
+  run of the setup: the runner then simulates agent runs, says so when it comes online, and shows a
+  `simulated` chip on My runners.
 - The runner hosts the Atlas MCP endpoint for its agents on `127.0.0.1:4500` (`--proxy-port` on
   `configure` changes it). `configure` also registers that endpoint as the `atlas` MCP server for
   the AI CLIs it finds: `~/.claude.json` for Claude Code (and Ollama, which runs it;

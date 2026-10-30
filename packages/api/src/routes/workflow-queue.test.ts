@@ -9,7 +9,9 @@ vi.mock('../routes/events.js', () => ({
 
 import { buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { insertItem, insertProject } from '../../tests/_items.js';
+import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
+import { SIMULATED_CAPS, connectFake, makeRunner } from '../../tests/_fake-runner.js';
+import { resetRunnerGateway } from '../services/runner-rpc.js';
 
 let app: FastifyInstance;
 
@@ -275,8 +277,38 @@ describe('GET /api/dashboard pipelines', () => {
             const { user } = await createTestUser({ org_role: 'member' });
             await testDb.insertInto('runners').values({ id: 'runner-off', user_id: user.id, name: 'laptop', token_hash: 'h-off' }).execute();
             await testDb.updateTable('items').set({ owner_user_id: user.id }).where('id', '=', 'ATL-1').execute();
-            expect((await getQueue()).owners_without_runner).toEqual([user.id]);
+            expect(await getQueue()).toMatchObject({ owners_without_runner: [user.id], runner_wait_reasons: { [user.id]: 'no runner online' } });
         } finally {
+            process.env['ATLAS_EXECUTION'] = prev;
+        }
+    });
+
+    it('in runner mode, says why an online runner cannot take the Task: busy, or missing a CLI', async () => {
+        const prev = process.env['ATLAS_EXECUTION'];
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        try {
+            await insertAgent({ id: 'ag-copilot', cli: 'copilot', model: 'gpt-5.4' });
+            await workflow('wf-dev', 'p1');
+            await testDb
+                .updateTable('workflows')
+                .set({ graph: JSON.stringify({ nodes: [{ id: 'n1', type: 'agent', agent_id: 'ag-copilot', position: { x: 0, y: 0 } }], edges: [] }) })
+                .where('id', '=', 'wf-dev')
+                .execute();
+            const { user } = await createTestUser({ org_role: 'member' });
+            await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'Queued', status: 'ready' });
+            await testDb.updateTable('items').set({ owner_user_id: user.id, workflow_id: 'wf-dev' }).where('id', '=', 'ATL-1').execute();
+
+            const runner = await makeRunner('laptop', user.id);
+            await connectFake(runner, { capabilities: { ...SIMULATED_CAPS, simulated: false, claude: true } });
+            expect(await getQueue()).toMatchObject({ owners_without_runner: [user.id], runner_wait_reasons: { [user.id]: 'missing CLI copilot' } });
+
+            resetRunnerGateway();
+            await connectFake(runner);
+            await testDb.updateTable('runners').set({ max_parallel_jobs: 1 }).where('id', '=', runner.id).execute();
+            await run('r-busy', 'wf-dev', null, 'running', { runner_id: runner.id });
+            expect(await getQueue()).toMatchObject({ owners_without_runner: [user.id], runner_wait_reasons: { [user.id]: 'all runners busy (max_parallel_jobs)' } });
+        } finally {
+            resetRunnerGateway();
             process.env['ATLAS_EXECUTION'] = prev;
         }
     });

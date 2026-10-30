@@ -85,7 +85,7 @@ export const terminalHooks: {
     hello: ((runnerId: string, liveSessions: string[]) => Promise<void>) | null;
     drop: ((runnerId: string) => void) | null;
 } = { message: null, hello: null, drop: null };
-/** Set by `workflow-engine.ts`: continues the runs a runner's absence parked. */
+/** Set by `workflow-engine.ts`: continues the runs a runner's absence parked, then kicks dispatch. */
 export const workflowHooks: { online: ((runnerId: string) => Promise<void>) | null } = { online: null };
 let sweeper: NodeJS.Timeout | null = null;
 

@@ -462,7 +462,21 @@ async function prepareWorktree(run: RunRow, pushUpstream: boolean): Promise<Erro
 
 // ─── Moving through the graph ───────────────────────────────────────────────
 
+export const RUNNER_REMOVED_REASON = "This run's runner was removed — stop and restart the run";
+
+/**
+ * In runner mode every run is pinned at start, so a null `runner_id` means its
+ * runner row was deleted (ON DELETE SET NULL). Its worktree lived on that
+ * machine: park instead of running git or agent steps on the server.
+ */
+async function parkIfRunnerRemoved(run: RunRow, nodeId: string | null): Promise<boolean> {
+    if (executionMode() !== 'runner' || run.runner_id) return false;
+    await parkFailed(run, nodeId, RUNNER_REMOVED_REASON, 'dispatch_failed');
+    return true;
+}
+
 async function goTo(run: RunRow, nodeId: string, why?: string): Promise<void> {
+    if (await parkIfRunnerRemoved(run, nodeId)) return;
     const node = snapshotNode(run.graph_snapshot, nodeId);
     if (node.type === 'owner') {
         await park(run, node.id, why ? `Sent back to you: ${why}` : 'The workflow reached an Owner step — review and reply to continue', 'review_requested');
@@ -909,6 +923,7 @@ export async function retryStep(runId: string, nodeId: string, crashedStepId: st
         .where('status', 'in', ['queued', 'in_progress'])
         .executeTakeFirst();
     if (live) return;
+    if (await parkIfRunnerRemoved(run, nodeId)) return;
     await spawnNode(run, snapshotNode(run.graph_snapshot, nodeId), crashedStepId);
 }
 
@@ -1047,7 +1062,15 @@ export async function resumeRunnerParkedRuns(runnerId: string): Promise<void> {
         }
     }
 }
-workflowHooks.online = resumeRunnerParkedRuns;
+// A Task queued while its owner's runner was away starts now, not on the
+// next minute tick. After the resume, so resumed runs already hold their slots.
+workflowHooks.online = async (runnerId) => {
+    try {
+        await resumeRunnerParkedRuns(runnerId);
+    } finally {
+        if (executionMode() === 'runner') void kickWorkflowDispatch('runner_online');
+    }
+};
 
 /** A pinned run resumes only on its runner, which holds its worktree. */
 async function assertRunnerOnline(runId: string): Promise<void> {
@@ -1057,6 +1080,7 @@ async function assertRunnerOnline(runId: string): Promise<void> {
         .select(['w.runner_id', 'r.name'])
         .where('w.id', '=', runId)
         .executeTakeFirst();
+    if (row && !row.runner_id && executionMode() === 'runner') throw new WorkflowStartError('conflict', RUNNER_REMOVED_REASON);
     if (row?.runner_id && !isRunnerOnline(row.runner_id)) {
         throw new WorkflowStartError('conflict', `Waiting for runner ${row.name ?? row.runner_id}: the run continues when it is back.`);
     }
@@ -1071,6 +1095,7 @@ export async function continueResumedRun(runId: string): Promise<void> {
         await parkFailed(run, run.parked_node_id ?? run.current_node_id, `Waiting for runner ${name}: the run continues when it is back.`, 'runner_offline');
         return;
     }
+    if (await parkIfRunnerRemoved(run, run.parked_node_id ?? run.current_node_id)) return;
     if (run.parent_workflow_run_id) {
         // The Owner answered on the sub-task: its Task run is working again.
         const reopened = await db
@@ -1568,8 +1593,9 @@ export async function cancelWorkflowRun(runId: string): Promise<void> {
     }
 
     // Keep what the agents committed, but a stopped run opens no PR. A
-    // sub-task's run owns no delivery of its own.
-    if (!run.parent_workflow_run_id) {
+    // sub-task's run owns no delivery of its own. A run whose runner was
+    // removed has its worktree on that machine, not here.
+    if (!run.parent_workflow_run_id && (run.runner_id || executionMode() === 'local')) {
         try {
             await deliver(run, { openPr: false });
         } catch {
@@ -1772,7 +1798,7 @@ async function dispatchPass(now: Date): Promise<number> {
  * behind it.
  */
 async function startReadyItems(
-    wf: { id: string; graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean },
+    wf: { id: string; name: string; graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean },
     free: number,
     readyByLastFire: boolean,
 ): Promise<number> {
@@ -1781,17 +1807,23 @@ async function startReadyItems(
     while (started < free) {
         const itemId = await oldestReadyItem(wf.id, readyByLastFire, skip);
         if (!itemId) break;
+        const item = await db.selectFrom('items').select(['owner_user_id', 'project_id']).where('id', '=', itemId).executeTakeFirst();
         let runnerId: string | null = null;
         if (executionMode() === 'runner') {
-            const owner = (await db.selectFrom('items').select('owner_user_id').where('id', '=', itemId).executeTakeFirst())?.owner_user_id ?? null;
-            runnerId = await pickRunner(owner, wf);
+            runnerId = await pickRunner(item?.owner_user_id ?? null, wf);
             if (!runnerId) {
                 skip.push(itemId);
                 continue;
             }
         }
-        await startWorkflowRun(wf.id, itemId, undefined, { runnerId });
-        started++;
+        try {
+            await startWorkflowRun(wf.id, itemId, undefined, { runnerId });
+            started++;
+        } catch (err) {
+            // Told to the Task's owner, and the Tasks behind it still start.
+            await reportDispatchFailure(wf, (err as Error).message, { item_id: itemId, project_id: item?.project_id ?? null });
+            skip.push(itemId);
+        }
     }
     return started;
 }
@@ -1810,18 +1842,24 @@ const DISPATCH_FAILURE_REARM_MS = 60 * 60 * 1000;
 async function reportDispatchFailure(
     wf: { id: string; name: string },
     message: string,
+    item: { item_id: string; project_id: string | null } | null = null,
 ): Promise<void> {
-    const seen = lastDispatchFailure.get(wf.id);
+    const key = item ? `${wf.id}:${item.item_id}` : wf.id;
+    const seen = lastDispatchFailure.get(key);
     const now = Date.now();
     if (seen && seen.message === message && now - seen.at < DISPATCH_FAILURE_REARM_MS) return;
-    lastDispatchFailure.set(wf.id, { message, at: now });
+    lastDispatchFailure.set(key, { message, at: now });
     try {
         const n = await notificationsService.create({
             event_type: 'workflow_run',
             event_key: 'workflow.failed',
-            message: `${wf.name}: could not start a queued item — ${message}`,
+            message: `${wf.name}: could not start ${item ? item.item_id : 'a queued item'} — ${message}`,
             kind: 'needs_you',
             agent_id: null,
+            // The Task owner hears about their Task; only a workflow-level failure goes to admins.
+            issue_type: item ? 'task' : null,
+            issue_id: item?.item_id ?? null,
+            project_id: item?.project_id ?? null,
             link_url: `/workflows/${wf.id}`,
         });
         await sendExternalForEach(n, 'workflow.failed');

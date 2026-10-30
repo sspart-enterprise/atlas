@@ -115,17 +115,27 @@ export async function runnerCommand(
     );
 }
 
+/** Why a user's Task cannot start on any of their runners right now (the Queue shows it). */
+export const RUNNER_WAIT = {
+    none: 'no runner online',
+    busy: 'all runners busy (max_parallel_jobs)',
+    gh: 'GitHub CLI not logged in',
+    cli: (name: string) => `missing CLI ${name}`,
+} as const;
+
 /**
  * Dispatch: an online, non-revoked runner of `userId` with a free
- * slot and the CLIs the workflow's agents need (plus `gh` when it raises a
- * PR); the one with the fewest live runs wins. Null = the Task waits.
+ * slot and the CLIs the workflow's agents need (plus a logged-in `gh` when it
+ * raises a PR); the one with the fewest live runs wins. Otherwise the reason
+ * the Task waits: a capable but busy runner wins over a missing CLI, since the
+ * Task starts as soon as that runner frees up.
  */
-export async function pickRunner(
+export async function runnerFit(
     userId: string | null,
     workflow: { graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean },
-): Promise<string | null> {
+): Promise<{ runner_id: string } | { reason: string }> {
     const online = onlineRunnerIds();
-    if (!userId || online.length === 0) return null;
+    if (!userId || online.length === 0) return { reason: RUNNER_WAIT.none };
     const rows = await db
         .selectFrom('runners as r')
         .select([
@@ -141,17 +151,30 @@ export async function pickRunner(
     const clis = agentIds.length
         ? (await db.selectFrom('agents').select('cli').where('id', 'in', agentIds).execute()).map((a) => a.cli as AgentCli)
         : [];
-    const dialects = new Set(clis.map((c) => (c === 'ollama' ? 'ollama' : CLI_DIALECT[c])));
-    const fit = rows.filter((r) => {
-        if (Number(r.live) >= r.max_parallel_jobs) return false;
-        const caps = runnerInfo(r.id)?.capabilities;
-        if (!caps) return false;
-        if (caps.simulated) return true;
-        if ([...dialects].some((d) => !caps[d as 'claude' | 'copilot' | 'ollama'])) return false;
-        return !(workflow.raises_pr && workflow.push_code) || caps.gh;
-    });
-    fit.sort((a, b) => Number(a.live) - Number(b.live));
-    return fit[0]?.id ?? null;
+    const dialects = [...new Set(clis.map((c) => (c === 'ollama' ? 'ollama' : CLI_DIALECT[c])))] as Array<'claude' | 'copilot' | 'ollama'>;
+    const missing = (runnerId: string): string | null => {
+        const caps = runnerInfo(runnerId)?.capabilities;
+        if (!caps) return RUNNER_WAIT.none;
+        if (caps.simulated) return null;
+        const cli = dialects.find((d) => !caps[d]);
+        if (cli) return RUNNER_WAIT.cli(cli);
+        return workflow.raises_pr && workflow.push_code && !caps.logged_in.gh ? RUNNER_WAIT.gh : null;
+    };
+    const reasons = rows.map((r) => missing(r.id));
+    const capable = rows.filter((_, i) => reasons[i] === null);
+    const fit = capable.filter((r) => Number(r.live) < r.max_parallel_jobs).sort((a, b) => Number(a.live) - Number(b.live));
+    if (fit[0]) return { runner_id: fit[0].id };
+    if (capable.length > 0) return { reason: RUNNER_WAIT.busy };
+    return { reason: reasons.find((r) => r !== null) ?? RUNNER_WAIT.none };
+}
+
+/** `runnerFit` without the reason. Null = the Task waits. */
+export async function pickRunner(
+    userId: string | null,
+    workflow: { graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean },
+): Promise<string | null> {
+    const fit = await runnerFit(userId, workflow);
+    return 'runner_id' in fit ? fit.runner_id : null;
 }
 
 const NO_RUNNER_MESSAGE = 'No runner online. Start `atlas-runner run` on your machine.';

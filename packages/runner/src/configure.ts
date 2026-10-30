@@ -109,6 +109,7 @@ export async function configureRunner(opts: IConfigureOptions): Promise<IRunnerC
         const file = saveConfig(config);
         await registerMcp(config, opts, log);
         log(`Runner "${config.name}" is connected to your account. Config: ${file}`);
+        log('Agent steps run your real AI CLIs (set ATLAS_AI_ENABLED=false when you start it to simulate them).');
         log(`Start it with: atlas-runner run --name ${config.name}`);
         return config;
     }

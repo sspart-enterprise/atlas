@@ -451,7 +451,7 @@ test.describe('/tasks', () => {
         await page.getByRole('button', { name: 'Table' }).click();
     });
 
-    test('/tasks/new: Workflow, Reporter and Assignee are stored; Submit with a workflow says it is starting', async ({ page, request }) => {
+    test('/tasks/new: Workflow, Reporter and Assignee are stored; Submit with a workflow says it is queued', async ({ page, request }) => {
         const wf = await apiPost<{ id: string; name: string }>(request, '/api/workflows', {
             name: 'Stoat flow',
             project_id: projectId,
@@ -475,7 +475,7 @@ test.describe('/tasks', () => {
         await page.getByRole('option', { name: new RegExp(agentName) }).click();
         await page.getByRole('button', { name: 'Submit' }).first().click();
         await expect(page).toHaveURL(/\/tasks\/STA-\d+$/);
-        await expect(toast(page, 'Submitted — Stoat flow is starting')).toBeVisible();
+        await expect(toast(page, 'Submitted — queued for Stoat flow')).toBeVisible();
         const id = /STA-\d+/.exec(page.url())?.[0] ?? '';
         const t = await apiGet<{ workflow_id: string | null; reporter_agent_id?: string | null; reporter?: string | null; assignee_agent_id: string | null }>(request, `/api/tasks/${id}`);
         expect(t.workflow_id).toBe(wf.id);

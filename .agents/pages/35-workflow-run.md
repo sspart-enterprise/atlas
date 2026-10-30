@@ -20,6 +20,7 @@ Watch one workflow run move node-by-node: the run's `graph_snapshot` on a read-o
 - **Pull request** (outlined) when `pr_url` is set.
 
 **Banner**
+- Any step whose `outcome_summary` starts with "Simulated run" → warning "Simulated run: its agent steps did not call a real AI CLI. The runner was started with `ATLAS_AI_ENABLED=false`…" above the status banner (the run payload names no runner, so the steps are the signal).
 - `waiting_for_owner` → warning led by `park_reason`, then "The run is waiting for you. Reply on the item to continue — open {item}." (project runs: "Resume it when you are ready."). A Task run held by a parked sub-task reads `Sub-task <id> is waiting for you: <reason>`; replying on either the sub-task or the Task resumes both.
 - `completed` with a PR → success "Delivered — open the pull request".
 - `error` → "The run stopped on an error. Check the failed step's log."

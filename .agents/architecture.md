@@ -296,7 +296,7 @@ user opens /runners/connect?code=… ──POST /api/runners/approve──▶ ru
 atlas-runner run ──WS /api/runners/connect (Bearer atrn_…)──▶ hello → welcome, heartbeat 15 s
 
 dispatch (ATLAS_EXECUTION=runner, default)
-   pickRunner(Task owner, workflow) → online · not revoked · live runs < max_parallel_jobs · CLIs (+gh)
+   pickRunner(Task owner, workflow) → online · not revoked · live runs < max_parallel_jobs · CLIs (+gh logged in)
    none → Task stays queued, next Task tried · manual start → 409 "No runner online for …"
    startWorkflowRun(runnerId) → workflow_runs.runner_id (pinned for life; sub-task runs inherit)
    prepare + first step continue in the background (the start request returns at once)
