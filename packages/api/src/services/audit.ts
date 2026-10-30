@@ -1,4 +1,4 @@
-import type { Kysely, Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 import type { FastifyRequest } from 'fastify';
 import type { AuditAction, IAuditEntry, IAuditPage } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
@@ -55,7 +55,8 @@ export function keyDiff(
     };
 }
 
-/** Admin → Audit log: newest first, keyset-paged on `created_at` (pass the last page's `next_before`). */
+/** Admin → Audit log: newest first, keyset-paged on (`created_at`, `id`). `next_before` is the last
+ *  row's id, so the cursor keeps Postgres's microseconds and breaks ties (one transaction shares `now()`). */
 export async function listAuditPage(opts: {
     limit: number;
     before?: string;
@@ -65,7 +66,9 @@ export async function listAuditPage(opts: {
     const rows = await db
         .selectFrom('audit_log')
         .selectAll()
-        .$if(opts.before !== undefined, (q) => q.where('created_at', '<', opts.before as string))
+        .$if(opts.before !== undefined, (q) =>
+            q.where(sql<boolean>`(created_at, id) < (SELECT created_at, id FROM audit_log WHERE id = ${opts.before})`),
+        )
         .$if(opts.action !== undefined, (q) => q.where('action', '=', opts.action as string))
         .$if(opts.user_id !== undefined, (q) => q.where('user_id', '=', opts.user_id as string))
         .orderBy('created_at', 'desc')
@@ -85,5 +88,5 @@ export async function listAuditPage(opts: {
         created_at: iso(r.created_at),
     }));
     const last = entries[entries.length - 1];
-    return { entries, next_before: rows.length > opts.limit && last ? last.created_at : null };
+    return { entries, next_before: rows.length > opts.limit && last ? last.id : null };
 }

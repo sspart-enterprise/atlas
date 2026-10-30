@@ -121,12 +121,36 @@ describe('Admin → Users', () => {
             .execute();
         const all = (await app.inject({ method: 'GET', url: '/api/admin/audit?limit=2' })).json();
         expect(all.entries.map((e: { action: string }) => e.action)).toEqual(['auth.login', 'member.add']);
-        expect(all.next_before).toBe(all.entries[1].created_at);
+        expect(all.next_before).toBe(all.entries[1].id);
         const next = (await app.inject({ method: 'GET', url: `/api/admin/audit?limit=2&before=${encodeURIComponent(all.next_before)}` })).json();
         expect(next.entries).toHaveLength(1);
         const filtered = (await app.inject({ method: 'GET', url: '/api/admin/audit?action=member.add' })).json();
         expect(filtered.entries).toHaveLength(1);
         expect(filtered.entries[0].detail).toEqual({ role: 'viewer' });
+    });
+
+    it('pages through rows that share a timestamp without dropping or repeating any', async () => {
+        await ensureTestSession('admin');
+        // One transaction shares now(): same created_at, microseconds included.
+        const at = '2026-01-01T00:00:00.123456Z';
+        await testDb
+            .insertInto('audit_log')
+            .values(['auth.login', 'member.add', 'auth.logout', 'repo.add'].map((action) => ({ user_id: null, action, detail: '{}', created_at: at })) as never)
+            .execute();
+        const seen: string[] = [];
+        let before: string | null = null;
+        do {
+            const page = (await app.inject({ method: 'GET', url: `/api/admin/audit?limit=1${before ? `&before=${before}` : ''}` })).json();
+            seen.push(...page.entries.map((e: { id: string }) => e.id));
+            before = page.next_before;
+        } while (before);
+        expect(seen).toHaveLength(4);
+        expect(new Set(seen).size).toBe(4);
+    });
+
+    it('refuses a cursor that is not a row id', async () => {
+        const res = await app.inject({ method: 'GET', url: '/api/admin/audit?before=2026-01-01T00:00:00Z', headers: { cookie: await ensureTestSession('admin') } });
+        expect(res.statusCode).toBe(400);
     });
 });
 
