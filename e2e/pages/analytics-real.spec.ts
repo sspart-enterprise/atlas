@@ -81,12 +81,12 @@ function successRate(w: Win): string {
     return rate(Number(row?.[0]), Number(row?.[1]));
 }
 
-/** Completed agent runs (agent tests out) + closed terminal sessions in the window. */
+/** Finished agent runs (agent tests out) + finished terminal sessions in the window: every penny spent. */
 function spendUsd(w: Win): number {
     return Number(
         one(`SELECT COALESCE((SELECT SUM(r.total_cost_usd) FROM agent_runs r LEFT JOIN items i ON i.id = r.item_id
-                               WHERE r.status = 'completed' AND NOT COALESCE(i.is_test, false) AND r.completed_at >= ${start(w)}), 0)
-                  + COALESCE((SELECT SUM(total_cost_usd) FROM cli_sessions WHERE status = 'closed' AND closed_at >= ${start(w)}), 0)`),
+                               WHERE r.status IN ('completed', 'error', 'cancelled', 'setup_failed') AND NOT COALESCE(i.is_test, false) AND r.completed_at >= ${start(w)}), 0)
+                  + COALESCE((SELECT SUM(total_cost_usd) FROM cli_sessions WHERE status IN ('closed', 'errored') AND closed_at >= ${start(w)}), 0)`),
     );
 }
 const spend = (w: Win): string => usd(spendUsd(w));
@@ -341,14 +341,14 @@ test.describe('/analytics over the realistic seed, against the real API', () => 
 
     test('agent-test runs are not spend, and the Dashboard month spend is Analytics month spend less the terminals of others', async ({ page, request }) => {
         // The seed's agent-test Tasks did spend: that is what the exclusion is for.
-        const testSpend = Number(one(`SELECT COALESCE(SUM(r.total_cost_usd), 0) FROM agent_runs r JOIN items i ON i.id = r.item_id WHERE i.is_test AND r.status = 'completed' AND r.completed_at >= ${start('90d')}`));
+        const testSpend = Number(one(`SELECT COALESCE(SUM(r.total_cost_usd), 0) FROM agent_runs r JOIN items i ON i.id = r.item_id WHERE i.is_test AND r.status IN ('completed', 'error', 'cancelled', 'setup_failed') AND r.completed_at >= ${start('90d')}`));
         expect(testSpend).toBeGreaterThan(0);
         await goto(page, '/analytics?tab=spend');
         const month = await tile(page, 'Spend');
         expect(month).toBe(spend('month'));
         // Terminal sessions are personal: the Dashboard counts only the caller's; Analytics counts the org's.
         const me = (await (await request.get(`${API}/api/auth/me`)).json()) as { id: string };
-        const others = Number(one(`SELECT COALESCE(SUM(total_cost_usd), 0) FROM cli_sessions WHERE status = 'closed' AND closed_at >= ${start('month')} AND user_id IS DISTINCT FROM '${me.id}'`));
+        const others = Number(one(`SELECT COALESCE(SUM(total_cost_usd), 0) FROM cli_sessions WHERE status IN ('closed', 'errored') AND closed_at >= ${start('month')} AND user_id IS DISTINCT FROM '${me.id}'`));
         await goto(page, '/');
         await expect(page.getByText(usd(spendUsd('month') - others), { exact: true }).first()).toBeVisible();
     });

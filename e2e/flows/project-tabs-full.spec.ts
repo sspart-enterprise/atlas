@@ -72,7 +72,7 @@ test.describe('Overview + Tasks', () => {
         const ready = n(`status = 'ready'`);
         const inFlight = n(`status IN ('in_progress', 'in_review')`);
         const waiting = n(`status = 'waiting_for_info'`);
-        const cost = Number(one(`SELECT sum(total_cost_usd) FROM agent_runs r JOIN items i ON i.id = r.item_id WHERE i.project_id = '${projectId}' AND r.status = 'completed'`));
+        const cost = Number(one(`SELECT sum(total_cost_usd) FROM agent_runs r JOIN items i ON i.id = r.item_id WHERE i.project_id = '${projectId}' AND r.status IN ('completed', 'error', 'cancelled', 'setup_failed')`));
 
         await openTab(page, 'overview');
         await expect(tab(page, /Overview/)).toHaveAttribute('aria-selected', 'true');
