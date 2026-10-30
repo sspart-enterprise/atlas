@@ -27,8 +27,9 @@ function psql(sql: string): void {
 
 function makeRepo(): void {
     const git = (...args: string[]) => execFileSync('git', args, { stdio: 'pipe' });
-    rmSync(WEB_BARE, { recursive: true, force: true });
-    rmSync(WEB_CLONE, { recursive: true, force: true });
+    // Windows: a just-exited git child can still hold the folder for a moment.
+        rmSync(WEB_BARE, { recursive: true, force: true, maxRetries: 10 });
+    rmSync(WEB_CLONE, { recursive: true, force: true, maxRetries: 10 });
     mkdirSync(FIX_DIR, { recursive: true });
     git('init', '--bare', '-b', 'main', WEB_BARE);
     git('clone', WEB_BARE, WEB_CLONE);
@@ -58,8 +59,9 @@ test.describe('multi-repo Task (ADR 0017/0018)', () => {
         if (taskId) await request.delete(`${API}/api/tasks/${taskId}`);
         if (workflowId) await request.delete(`${API}/api/workflows/${workflowId}`);
         psql(`DELETE FROM project_repos WHERE id = '${REPO_ID}'`);
-        rmSync(WEB_BARE, { recursive: true, force: true });
-        rmSync(WEB_CLONE, { recursive: true, force: true });
+        // Windows: a just-exited git child can still hold the folder for a moment.
+        rmSync(WEB_BARE, { recursive: true, force: true, maxRetries: 10 });
+        rmSync(WEB_CLONE, { recursive: true, force: true, maxRetries: 10 });
     });
 
     test('a Task picks both repos and one run checks them out side by side', async ({
