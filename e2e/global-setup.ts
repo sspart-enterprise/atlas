@@ -3,6 +3,7 @@ import { promisify } from 'util';
 import { writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync, linkSync, copyFileSync } from 'node:fs';
 import { resolve, join, dirname, delimiter } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from '@playwright/test';
 import { fakeGithubGitEnv } from './helpers/fake-github.js';
 
 const execFileP = promisify(execFile);
@@ -107,8 +108,9 @@ export async function seed(dbName = E2E_DB, fixtureDir?: string): Promise<void> 
 }
 
 /**
- * Complete first-boot setup with the token the API printed to its log, and
- * save the admin's session as the suite's storage state.
+ * Complete first-boot setup through the /setup stepper in a browser (the
+ * golden path's G2), with the token the API printed to its log, and save the
+ * admin's session as the suite's storage state.
  */
 async function bootstrapAdmin(apiLog: string): Promise<void> {
     const { readFileSync } = await import('node:fs');
@@ -119,14 +121,27 @@ async function bootstrapAdmin(apiLog: string): Promise<void> {
         if (!token) await new Promise((r) => setTimeout(r, 250));
     }
     if (!token) throw new Error(`[e2e] the API never printed a setup token (see ${apiLog})`);
-    const res = await fetch(`http://127.0.0.1:${API_PORT}/api/setup`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', origin: E2E_ORIGIN },
-        body: JSON.stringify({ setup_token: token, admin: E2E_ADMIN, org_name: 'E2E Org', scheduling_timezone: 'UTC' }),
-    });
-    if (res.status !== 201) throw new Error(`[e2e] /api/setup answered ${res.status}: ${await res.text()}`);
-    const cookie = /atlas_session=([^;]+)/.exec(res.headers.get('set-cookie') ?? '')?.[1];
-    if (!cookie) throw new Error('[e2e] /api/setup set no session cookie');
+    const browser = await chromium.launch();
+    let cookie: string | undefined;
+    try {
+        const page = await (await browser.newContext({ timezoneId: 'UTC' })).newPage();
+        await page.goto(`${E2E_ORIGIN}/setup`);
+        await page.getByLabel('Setup token').fill(token);
+        await page.getByRole('button', { name: 'Next' }).click();
+        await page.getByLabel('Email').fill(E2E_ADMIN.email);
+        await page.getByLabel('Your name').fill(E2E_ADMIN.display_name);
+        await page.getByLabel(/^Password/).fill(E2E_ADMIN.password);
+        await page.getByRole('button', { name: 'Next' }).click();
+        await page.getByRole('button', { name: 'Skip' }).click(); // licence
+        await page.getByRole('button', { name: 'Skip' }).click(); // SSO
+        await page.getByLabel('Organisation name').fill('E2E Org');
+        await page.getByRole('button', { name: 'Finish setup' }).click();
+        await page.waitForURL(`${E2E_ORIGIN}/`, { timeout: 30_000 });
+        cookie = (await page.context().cookies()).find((c) => c.name === 'atlas_session')?.value;
+    } finally {
+        await browser.close();
+    }
+    if (!cookie) throw new Error('[e2e] the /setup stepper ended with no session cookie');
     writeFileSync(
         E2E_AUTH_STATE,
         JSON.stringify({
