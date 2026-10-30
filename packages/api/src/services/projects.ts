@@ -8,7 +8,8 @@ import { projectReposService } from './project-repos.js';
 import { workflowsService } from './workflows.js';
 import { randomUUID } from 'crypto';
 import { broadcastSSE } from '../routes/events.js';
-import { refreshStreamScopes } from './sse-streams.js';
+import { refreshStreamScopes, refreshTeamStreams } from './sse-streams.js';
+import { ApiError } from '../utils/errors.js';
 
 /**
  * Reject any workspace / git path that contains a path-traversal component
@@ -37,6 +38,8 @@ const LAST_ACTIVITY_SQL = sql<string>`
       COALESCE((SELECT MAX(updated_at) FROM items_live i WHERE i.project_id = p.id), p.updated_at)
     )
 `;
+
+const TEAM_NAME_SQL = sql<string | null>`(SELECT t.name FROM teams t WHERE t.id = p.team_id)`;
 
 // 074 dropped the `retired` reason. A prefix is now either live (still
 // attached to an existing project) or free for reuse — deletion no longer
@@ -79,6 +82,8 @@ function projectFromRow(r: Record<string, unknown>): IProject {
         updated_at: r['updated_at'] as string,
         // Every reader selects LAST_ACTIVITY_SQL, a GREATEST over non-null timestamps.
         last_activity_at: r['last_activity_at'] as string,
+        team_id: (r['team_id'] as string | null) ?? null,
+        team_name: (r['team_name'] as string | null) ?? null,
     };
 }
 
@@ -98,6 +103,8 @@ export const projectsService = {
                 'p.created_at',
                 'p.updated_at',
                 LAST_ACTIVITY_SQL.as('last_activity_at'),
+                'p.team_id',
+                TEAM_NAME_SQL.as('team_name'),
             ])
             .orderBy('p.created_at', 'desc')
             .execute();
@@ -133,6 +140,8 @@ export const projectsService = {
                     'p.created_at',
                     'p.updated_at',
                     LAST_ACTIVITY_SQL.as('last_activity_at'),
+                    'p.team_id',
+                    TEAM_NAME_SQL.as('team_name'),
                 ])
                 .$call((q) => scopeProjects(q, 'p.id', visible))
                 .orderBy('p.created_at', 'desc')
@@ -203,6 +212,8 @@ export const projectsService = {
                 'p.created_at',
                 'p.updated_at',
                 LAST_ACTIVITY_SQL.as('last_activity_at'),
+                'p.team_id',
+                TEAM_NAME_SQL.as('team_name'),
             ])
             .where('p.id', '=', id)
             .executeTakeFirst();
@@ -257,6 +268,7 @@ export const projectsService = {
             guardrails_md?: string | undefined;
             default_workflow_id?: string | null | undefined;
             jira_status_map?: IProject['jira_status_map'] | undefined;
+            team_id?: string | null | undefined;
         },
     ): Promise<IProject> {
         const keys = Object.keys(data).filter((k) => data[k as keyof typeof data] !== undefined);
@@ -264,6 +276,14 @@ export const projectsService = {
         // Same rule the Task rail enforces, so the form never preselects a
         // workflow that would then refuse the Task it just created.
         if (data.default_workflow_id) await workflowsService.assertTakesTasks(data.default_workflow_id, id);
+        if (data.team_id && !(await db.selectFrom('teams').select('id').where('id', '=', data.team_id).executeTakeFirst())) {
+            throw new ApiError('validation_error', 'No team with that id', 400);
+        }
+        // Who gains or loses access through a team: the old team's people and the new one's.
+        const before =
+            data.team_id !== undefined
+                ? ((await db.selectFrom('projects').select('team_id').where('id', '=', id).executeTakeFirst())?.team_id ?? null)
+                : null;
         const { jira_status_map, ...rest } = data;
         await db
             .updateTable('projects')
@@ -275,6 +295,9 @@ export const projectsService = {
             } as never)
             .where('id', '=', id)
             .execute();
+        if (data.team_id !== undefined && data.team_id !== before) {
+            await refreshTeamStreams([before, data.team_id]);
+        }
         // A rename changes the project label on every page that shows it.
         broadcastSSE({ type: 'counts_changed' }, { projectId: id });
         return (await this.get(id))!;

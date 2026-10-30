@@ -19,11 +19,13 @@ List all projects with cards or table view; create new ones (name + key + descri
 
 **Filter chips (`ProjectFilterChips`)** — All / My queue / Software dev queue / Marketing queue / Content queue / Design queue. Every chip's count is over the **full** project list (`useProjects()`), so "All N" matches the subtitle's server total. A category chip filters the full list too and hides the pagination footer; All / My queue show the current page.
 
+**Team filter** — a **Team** select beside the chips (All teams / each team a listed project belongs to / No team), shown only when some project has a team (`team_id` / `team_name` on `IProject`). Like a category chip it filters the full list and hides the pagination footer; it combines with the chips.
+
 **Card grid (`ProjectCard`)** — for each project:
 - Folder icon + name
 - Display ID chip (e.g., `ATL`) — taken straight from `p.issue_key_prefix`, the prefix picked at project-create time, NOT derived from creation order. This is what keeps the project tag aligned with the issue ids it produces (ATL-1, ATL-2, …).
 - **Repos** — every repo the project holds, by name (`repoNames`, ProjectCard). A project holds 0..N equal repos (ADR 0018), so the card names them all instead of printing repos[0]'s remote as if it were the project's one repo. `No repos` when it has none.
-- Counters: tasks, sub-tasks
+- Counters: tasks, sub-tasks, and the project's **team** chip (`aria-label="Team <name>"`) when it has one
 - Last activity timestamp
 - **Open →** link → `RouterLink` to `/projects/:id`
 - **Menu** button → opens `ProjectRowMenu`
@@ -32,7 +34,7 @@ List all projects with cards or table view; create new ones (name + key + descri
 - ~~**Copy repo URL**~~ — **removed.** It copied repos[0]'s `git_url`, which is wrong for every project with more than one repo. Per-repo copy belongs on Project Detail's **Repos** tab, which owns every repo action. The menu now holds only **Delete project…**.
 - **Delete** → opens `DeleteProjectModal` (its chip lists every repo folder, or "No repos")
 
-**Table view (`ProjectsTable`)** — columns ID, Project, **Repos** (every repo name, comma-joined; "No repos"), Tasks, Sub-tasks, Last Activity, Owner, actions. Sortable headers are `TableSortLabel` buttons; the active one carries `aria-sort`. Row click navigates to `/projects/:id`; the project name is a real link to the same place, which is the keyboard path.
+**Table view (`ProjectsTable`)** — columns ID, Project (with the team chip), **Repos** (every repo name, comma-joined; "No repos"), Tasks, Sub-tasks, Last Activity, Owner, actions. Sortable headers are `TableSortLabel` buttons; the active one carries `aria-sort`. Row click navigates to `/projects/:id`; the project name is a real link to the same place, which is the keyboard path.
 
 **Pagination footer** — renders only when `totalProjects > limit` and no category chip is active:
 - Range label: `Showing {(page-1)*limit + 1}–{min(page*limit, total)} of {total}` (mono caption).

@@ -229,7 +229,7 @@ async function recipientsFor(issueId: string | null, projectId: string | null): 
     }
     if (pid) {
         const admins = await db
-            .selectFrom('project_members as m')
+            .selectFrom('project_access as m')
             .innerJoin('users as u', 'u.id', 'm.user_id')
             .select('u.id')
             .where('m.project_id', '=', pid)

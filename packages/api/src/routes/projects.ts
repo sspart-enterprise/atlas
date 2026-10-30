@@ -420,9 +420,14 @@ export async function projectsRoutes(app: FastifyInstance) {
 
     app.patch('/api/projects/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
-        if (!(await projectsService.get(id))) return reply.status(404).send({ error: 'Project not found' });
+        const before = await projectsService.get(id);
+        if (!before) return reply.status(404).send({ error: 'Project not found' });
         const body = UpdateProjectSchema.parse(req.body);
-        return reply.send(await projectsService.update(id, body));
+        const project = await projectsService.update(id, body);
+        if (body.team_id !== undefined && body.team_id !== before.team_id) {
+            await auditFrom(req, 'project.team', { type: 'project', id }, { from: before.team_id, to: project.team_id });
+        }
+        return reply.send(project);
     });
 
     app.delete('/api/projects/:id', async (req, reply) => {

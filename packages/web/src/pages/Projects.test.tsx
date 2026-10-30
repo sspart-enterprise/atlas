@@ -46,6 +46,32 @@ function baseHandlers(projects = [makeProject()]) {
 }
 
 describe('Projects page', () => {
+    it("shows each project's team and filters by team", async () => {
+        const core = makeProject({ id: 'p1', name: 'Atlas', team_id: 't1', team_name: 'Platform' });
+        const loose = makeProject({ id: 'p2', name: 'Loose', issue_key_prefix: 'LOS' });
+        server.use(...baseHandlers([core, loose]));
+        renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
+        // Generous waits: the full list and the paged list load separately.
+        expect(await screen.findByLabelText('Team Platform', {}, { timeout: 5000 })).toBeInTheDocument();
+        await screen.findByLabelText('Team', {}, { timeout: 5000 });
+        expect(screen.getByText('Loose')).toBeInTheDocument();
+        fireEvent.mouseDown(screen.getByLabelText('Team'));
+        fireEvent.click(await screen.findByRole('option', { name: 'Platform' }));
+        await waitFor(() => expect(screen.queryByText('Loose')).toBeNull(), { timeout: 5000 });
+        expect(screen.getByText('Atlas')).toBeInTheDocument();
+        fireEvent.mouseDown(screen.getByLabelText('Team'));
+        fireEvent.click(await screen.findByRole('option', { name: 'No team' }));
+        await waitFor(() => expect(screen.queryByText('Atlas')).toBeNull(), { timeout: 5000 });
+        expect(screen.getByText('Loose')).toBeInTheDocument();
+    });
+
+    it('offers no team filter when no project has a team', async () => {
+        server.use(...baseHandlers());
+        renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
+        await screen.findByText('Atlas');
+        expect(screen.queryByLabelText('Team')).toBeNull();
+    });
+
     it('mounts the loading state without throwing', () => {
         server.use(...defaultHandlers);
         const { container } = renderWithProviders(<Projects />, {

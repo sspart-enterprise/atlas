@@ -1,6 +1,7 @@
 import { useMemo, useState, type MouseEvent } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
 import Paper from '@mui/material/Paper';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -26,6 +27,8 @@ export interface ProjectRow {
     subTasks: number;
     lastActivity: string;
     updatedAt: string;
+    /** The project's team name, shown as a chip beside the name. */
+    team?: string;
 }
 
 type SortKey = keyof ProjectRow;
@@ -202,6 +205,14 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
                                         >
                                             {row.name}
                                         </Box>
+                                        {row.team && (
+                                            <Chip
+                                                size="small"
+                                                label={row.team}
+                                                aria-label={`Team ${row.team}`}
+                                                sx={{ bgcolor: ATLAS_PALETTE.slate08, color: ATLAS_PALETTE.slate70, height: 22 }}
+                                            />
+                                        )}
                                     </Stack>
                                 </TableCell>
                                 <TableCell

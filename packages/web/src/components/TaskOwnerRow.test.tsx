@@ -17,6 +17,7 @@ const out = makeUser({ id: 'u-out', display_name: 'Otto Outsider', org_role: 'me
 
 const member = (u: typeof ann, role: IProjectMember['role']): IProjectMember => ({
     project_id: 'p1',
+    team_id: null,
     user_id: u.id,
     role,
     display_name: u.display_name,

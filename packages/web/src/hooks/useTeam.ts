@@ -5,7 +5,7 @@ import {
     useQuery,
     useQueryClient,
 } from '@tanstack/react-query';
-import type { IUser, OrgRole, ProjectRole, UserStatus } from '@atlas/shared';
+import { PROJECT_ROLES, type IUser, type OrgRole, type ProjectRole, type UserStatus } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { useCurrentUser } from './useAuth.js';
 
@@ -14,6 +14,8 @@ import { useCurrentUser } from './useAuth.js';
 const USERS_KEY = ['users'] as const;
 const ADMIN_USERS_KEY = ['admin', 'users'] as const;
 const membersKey = (projectId: string) => ['projects', projectId, 'members'] as const;
+const TEAMS_KEY = ['teams'] as const;
+const ADMIN_TEAMS_KEY = ['admin', 'teams'] as const;
 
 /** Every active person (pickers, activity names). */
 export function useUsers() {
@@ -152,7 +154,9 @@ export function useProjectRoles(
     return (projectId) => {
         if (isOrgAdmin) return access('admin');
         const i = projectId ? ids.indexOf(projectId) : -1;
-        return access(results[i]?.data?.find((m) => m.user_id === me?.id)?.role ?? null);
+        // A person can hold a direct and a team grant; the higher wins (as on the server).
+        const mine = (results[i]?.data ?? []).filter((m) => m.user_id === me?.id).map((m) => m.role);
+        return access(PROJECT_ROLES.find((r) => mine.includes(r)) ?? null);
     };
 }
 
@@ -162,4 +166,68 @@ export function useProjectRoles(
  */
 export function useProjectRole(projectId: string | undefined): IProjectAccess {
     return useProjectRoles([projectId])(projectId);
+}
+
+/** Team names, for the project Team picker. */
+export function useTeams() {
+    return useQuery({ queryKey: TEAMS_KEY, queryFn: () => api.teams.list() });
+}
+
+/** Admin → Teams: every team with its people and projects. */
+export function useAdminTeams() {
+    return useQuery({ queryKey: ADMIN_TEAMS_KEY, queryFn: () => api.admin.teams() });
+}
+
+// A team change moves who can open which project: members lists and roles too.
+function useInvalidateTeams() {
+    const qc = useQueryClient();
+    return () => {
+        void qc.invalidateQueries({ queryKey: ADMIN_TEAMS_KEY });
+        void qc.invalidateQueries({ queryKey: TEAMS_KEY });
+        void qc.invalidateQueries({ queryKey: ['projects'] });
+    };
+}
+
+export function useCreateTeam() {
+    const invalidate = useInvalidateTeams();
+    return useMutation({ mutationFn: (name: string) => api.admin.createTeam(name), onSuccess: invalidate });
+}
+
+export function useRenameTeam() {
+    const invalidate = useInvalidateTeams();
+    return useMutation({
+        mutationFn: ({ id, name }: { id: string; name: string }) => api.admin.renameTeam(id, name),
+        onSuccess: invalidate,
+    });
+}
+
+export function useDeleteTeam() {
+    const invalidate = useInvalidateTeams();
+    return useMutation({ mutationFn: (id: string) => api.admin.deleteTeam(id), onSuccess: invalidate });
+}
+
+export function useSetTeamMember() {
+    const invalidate = useInvalidateTeams();
+    return useMutation({
+        mutationFn: ({ teamId, userId, role }: { teamId: string; userId: string; role: ProjectRole }) =>
+            api.admin.setTeamMember(teamId, userId, role),
+        onSuccess: invalidate,
+    });
+}
+
+export function useRemoveTeamMember() {
+    const invalidate = useInvalidateTeams();
+    return useMutation({
+        mutationFn: ({ teamId, userId }: { teamId: string; userId: string }) => api.admin.removeTeamMember(teamId, userId),
+        onSuccess: invalidate,
+    });
+}
+
+/** Move a project into a team (or out, with null). */
+export function useSetProjectTeam(projectId: string) {
+    const invalidate = useInvalidateTeams();
+    return useMutation({
+        mutationFn: (teamId: string | null) => api.projects.update(projectId, { team_id: teamId }),
+        onSuccess: invalidate,
+    });
 }

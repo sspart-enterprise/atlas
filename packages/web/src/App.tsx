@@ -38,6 +38,7 @@ const AdminLicense = lazyNamed(() => import('./pages/AdminLicense.js'), 'AdminLi
 const AdminSso = lazyNamed(() => import('./pages/AdminSso.js'), 'AdminSso');
 const AdminOrg = lazyNamed(() => import('./pages/AdminOrg.js'), 'AdminOrg');
 const AdminUsers = lazyNamed(() => import('./pages/AdminUsers.js'), 'AdminUsers');
+const AdminTeams = lazyNamed(() => import('./pages/AdminTeams.js'), 'AdminTeams');
 const AdminAudit = lazyNamed(() => import('./pages/AdminAudit.js'), 'AdminAudit');
 const AdminSettings = lazyNamed(() => import('./pages/AdminSettings.js'), 'AdminSettings');
 const Runners = lazyNamed(() => import('./pages/Runners.js'), 'Runners');
@@ -607,6 +608,14 @@ export function App() {
                                 element={
                                     <Wrap name="Users">
                                         <AdminUsers />
+                                    </Wrap>
+                                }
+                            />
+                            <Route
+                                path="/admin/teams"
+                                element={
+                                    <Wrap name="Teams">
+                                        <AdminTeams />
                                     </Wrap>
                                 }
                             />

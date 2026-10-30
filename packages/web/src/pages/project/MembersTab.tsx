@@ -17,9 +17,12 @@ import {
     useProjectMembers,
     useProjectRole,
     useRemoveMember,
+    useSetProjectTeam,
+    useTeams,
     useUpdateMember,
     useUsers,
 } from '../../hooks/useTeam.js';
+import { useProject } from '../../hooks/useProjects.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
@@ -36,18 +39,47 @@ export function MembersTab({ projectId }: { projectId: string }) {
     const add = useAddMember(projectId);
     const update = useUpdateMember(projectId);
     const remove = useRemoveMember(projectId);
+    const { data: project } = useProject(projectId);
+    const { data: teams = [] } = useTeams();
+    const setTeam = useSetProjectTeam(projectId);
     const [userId, setUserId] = useState('');
     const [role, setRole] = useState<ProjectRole>('member');
-    const candidates = users.filter((u) => u.org_role !== 'admin' && !members.some((m) => m.user_id === u.id));
-    const error = add.error ?? update.error ?? remove.error;
+    // A team member can still be added directly (to hold a higher role here).
+    const candidates = users.filter((u) => u.org_role !== 'admin' && !members.some((m) => m.user_id === u.id && !m.team_id));
+    const error = add.error ?? update.error ?? remove.error ?? setTeam.error;
+    const teamId = project?.team_id ?? '';
 
     return (
         <Stack spacing={3}>
             <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
                 Org admins can open every project, so they are not listed here. Viewers read everything; members also
-                create and work Tasks; admins also change project settings and members.
+                create and work Tasks; admins also change project settings and members. People on the project's team hold
+                their team role here; a direct role can raise it, and the higher one counts.
             </Typography>
             {error && <Alert severity="error">{error.message}</Alert>}
+            {canAdmin ? (
+                <TextField
+                    select
+                    size="small"
+                    label="Team"
+                    value={teams.some((t) => t.id === teamId) ? teamId : ''}
+                    disabled={setTeam.isPending || !project}
+                    onChange={(e) => setTeam.mutate(e.target.value || null)}
+                    helperText="Everyone on the team holds their team role on this project."
+                    sx={{ maxWidth: 320 }}
+                >
+                    <MenuItem value="">No team</MenuItem>
+                    {teams.map((t) => (
+                        <MenuItem key={t.id} value={t.id}>
+                            {t.name}
+                        </MenuItem>
+                    ))}
+                </TextField>
+            ) : (
+                project?.team_name && (
+                    <Typography sx={{ fontSize: 13 }}>Team: {project.team_name}</Typography>
+                )
+            )}
             {canAdmin && (
                 <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
                     <TextField
@@ -105,7 +137,10 @@ export function MembersTab({ projectId }: { projectId: string }) {
                     </TableHead>
                     <TableBody>
                         {members.map((m) => (
-                            <TableRow key={m.user_id} data-testid={`member-row-${m.email}`}>
+                            <TableRow
+                                key={`${m.user_id}:${m.team_id ?? ''}`}
+                                data-testid={m.team_id ? `team-member-row-${m.email}` : `member-row-${m.email}`}
+                            >
                                 <TableCell>
                                     <Typography sx={{ fontSize: 13, fontWeight: 500 }}>
                                         {m.display_name}
@@ -114,7 +149,15 @@ export function MembersTab({ projectId }: { projectId: string }) {
                                     <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{m.email}</Typography>
                                 </TableCell>
                                 <TableCell>
-                                    {canAdmin ? (
+                                    {m.team_id ? (
+                                        <Typography sx={{ fontSize: 13 }}>
+                                            {ROLE_LABEL[m.role]}
+                                            <Box component="span" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                                                {' '}
+                                                · via team {project?.team_name ?? ''}
+                                            </Box>
+                                        </Typography>
+                                    ) : canAdmin ? (
                                         <TextField
                                             select
                                             size="small"
@@ -135,7 +178,7 @@ export function MembersTab({ projectId }: { projectId: string }) {
                                     )}
                                 </TableCell>
                                 <TableCell align="right">
-                                    {canAdmin && (
+                                    {canAdmin && !m.team_id && (
                                         <Button size="small" color="error" onClick={() => remove.mutate(m.user_id)}>
                                             Remove
                                         </Button>

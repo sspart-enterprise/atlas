@@ -44,7 +44,7 @@ export async function loadScope(s: IStream): Promise<void> {
         return;
     }
     s.orgAdmin = user.org_role === 'admin';
-    const rows = await db.selectFrom('project_members').select('project_id').where('user_id', '=', s.userId).execute();
+    const rows = await db.selectFrom('project_access').select('project_id').where('user_id', '=', s.userId).execute();
     s.projects = new Set(rows.map((r) => r.project_id));
 }
 
@@ -52,6 +52,14 @@ export async function loadScope(s: IStream): Promise<void> {
 export async function refreshStreamScopes(userId: string): Promise<void> {
     const mine = [...streams].filter((s) => s.userId === userId);
     await Promise.all(mine.map((s) => loadScope(s).catch(() => {})));
+}
+
+/** Re-read the scopes of everyone on these teams (a team's people or projects changed). */
+export async function refreshTeamStreams(teamIds: readonly (string | null)[]): Promise<void> {
+    const ids = teamIds.filter((t): t is string => Boolean(t));
+    if (ids.length === 0) return;
+    const rows = await db.selectFrom('team_members').select('user_id').distinct().where('team_id', 'in', ids).execute();
+    await Promise.all(rows.map((r) => refreshStreamScopes(r.user_id)));
 }
 
 /** A project's members, or org-wide for a project-less row (ad-hoc agent runs, org workflows). */

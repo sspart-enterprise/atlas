@@ -231,6 +231,8 @@ export const UpdateProjectSchema = z
         default_workflow_id: z.string().min(1).nullable().optional(),
         // null clears it (back to "Jira status ignored").
         jira_status_map: JiraStatusMapSchema.nullable().optional(),
+        // null takes the project out of its team.
+        team_id: z.string().min(1).nullable().optional(),
     })
     .strict();
 
@@ -441,6 +443,14 @@ export const AddProjectMemberSchema = z.object({
 
 /** PATCH /api/projects/:id/members/:userId. */
 export const UpdateProjectMemberSchema = z.object({
+    role: z.enum(['admin', 'member', 'viewer']),
+});
+
+/** POST /api/admin/teams, PATCH /api/admin/teams/:id. */
+export const TeamSchema = z.object({ name: z.string().trim().min(1).max(100) }).strict();
+
+/** PUT /api/admin/teams/:id/members/:userId. */
+export const SetTeamMemberSchema = z.object({
     role: z.enum(['admin', 'member', 'viewer']),
 });
 

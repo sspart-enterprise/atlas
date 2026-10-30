@@ -77,6 +77,26 @@ export interface ProjectMembersTable {
     role: 'admin' | 'member' | 'viewer';
 }
 
+// Migration 008 — teams. project_access is a view: the effective role per
+// (project, user), the higher of the direct and the team grant.
+export interface TeamsTable {
+    id: string;
+    name: string;
+    created_at: CreatedAt;
+}
+
+export interface TeamMembersTable {
+    team_id: string;
+    user_id: string;
+    role: 'admin' | 'member' | 'viewer';
+}
+
+export interface ProjectAccessView {
+    project_id: string;
+    user_id: string;
+    role: 'admin' | 'member' | 'viewer';
+}
+
 export interface OrgSettingsTable {
     id: number;
     org_name: Str;
@@ -338,6 +358,8 @@ export interface ProjectsTable {
     is_test_sandbox: ColumnType<boolean, boolean | undefined, boolean | undefined>;
     // Migration 009 — Jira status names per Atlas status; null = unmapped.
     jira_status_map: ColumnType<Record<string, string[]> | null, string | null | undefined, string | null>;
+    // Migration 008 — the project's team; its members inherit their team role here.
+    team_id: StrN;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
@@ -1002,6 +1024,9 @@ export interface DB {
     users: UsersTable;
     sessions: SessionsTable;
     project_members: ProjectMembersTable;
+    teams: TeamsTable;
+    team_members: TeamMembersTable;
+    project_access: ProjectAccessView;
     org_settings: OrgSettingsTable;
     audit_log: AuditLogTable;
     workflows: WorkflowsTable;

@@ -30,6 +30,7 @@ vi.mock('./pages/AdminLicense.js', () => stub('AdminLicense'));
 vi.mock('./pages/AdminSso.js', () => stub('AdminSso'));
 vi.mock('./pages/AdminOrg.js', () => stub('AdminOrg'));
 vi.mock('./pages/AdminUsers.js', () => stub('AdminUsers'));
+vi.mock('./pages/AdminTeams.js', () => stub('AdminTeams'));
 vi.mock('./pages/AdminAudit.js', () => stub('AdminAudit'));
 vi.mock('./pages/AdminSettings.js', () => stub('AdminSettings'));
 vi.mock('./pages/Runners.js', () => stub('Runners'));
@@ -134,6 +135,7 @@ describe('App routes', () => {
         ['/admin/sso', 'AdminSso'],
         ['/admin/org', 'AdminOrg'],
         ['/admin/users', 'AdminUsers'],
+        ['/admin/teams', 'AdminTeams'],
         ['/runners', 'Runners'],
         ['/runners/connect', 'RunnerConnect'],
         ['/admin/runners', 'Runners:all'],
@@ -161,6 +163,7 @@ describe('App routes', () => {
         for (const path of [
             '/admin/org',
             '/admin/users',
+            '/admin/teams',
             '/admin/sso',
             '/admin/runners',
             '/admin/credentials',

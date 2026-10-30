@@ -59,6 +59,8 @@ import {
     SnoozeReminderSchema,
     UpdateScratchPadSchema,
     ReplyToItemSchema,
+    TeamSchema,
+    SetTeamMemberSchema,
 } from './index.js';
 import { ANALYTICS_WINDOWS } from '../types/index.js';
 
@@ -250,6 +252,25 @@ describe('CreateProjectSchema / UpdateProjectSchema', () => {
         expect(
             UpdateProjectSchema.safeParse({ name: 'X', injected: 'y' }).success
         ).toBe(false);
+    });
+
+    it('UpdateProjectSchema takes a team id, or null to leave the team', () => {
+        expect(UpdateProjectSchema.parse({ team_id: 't1' })).toEqual({ team_id: 't1' });
+        expect(UpdateProjectSchema.parse({ team_id: null })).toEqual({ team_id: null });
+        expect(UpdateProjectSchema.safeParse({ team_id: '' }).success).toBe(false);
+    });
+});
+
+describe('TeamSchema / SetTeamMemberSchema', () => {
+    it('trims a team name and refuses a blank or unknown field', () => {
+        expect(TeamSchema.parse({ name: '  Platform ' })).toEqual({ name: 'Platform' });
+        expect(TeamSchema.safeParse({ name: '   ' }).success).toBe(false);
+        expect(TeamSchema.safeParse({ name: 'X', id: 'y' }).success).toBe(false);
+    });
+
+    it('takes a project role', () => {
+        expect(SetTeamMemberSchema.parse({ role: 'viewer' })).toEqual({ role: 'viewer' });
+        expect(SetTeamMemberSchema.safeParse({ role: 'owner' }).success).toBe(false);
     });
 });
 

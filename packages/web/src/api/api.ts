@@ -37,6 +37,8 @@ import type {
     IRunner,
     IRunnerConnectRequest,
     IProjectMember,
+    ITeam,
+    ITeamDetail,
     OrgRole,
     ProjectRole,
     UserStatus,
@@ -428,6 +430,19 @@ export const api = {
             return get<IAuditPage>(`/admin/audit${s ? `?${s}` : ''}`);
         },
         updateSso: (data: UpdateSsoInput) => put<IOrgSettings>('/admin/sso', data),
+        teams: () => get<ITeamDetail[]>('/admin/teams'),
+        createTeam: (name: string) => post<ITeam>('/admin/teams', { name }),
+        renameTeam: (id: string, name: string) => patch<ITeam>(`/admin/teams/${encodeURIComponent(id)}`, { name }),
+        deleteTeam: (id: string) => del(`/admin/teams/${encodeURIComponent(id)}`),
+        setTeamMember: (teamId: string, userId: string, role: ProjectRole) =>
+            put<void>(`/admin/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`, { role }),
+        removeTeamMember: (teamId: string, userId: string) =>
+            del(`/admin/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`),
+    },
+
+    /** Team names, for the project Team picker. */
+    teams: {
+        list: () => get<ITeam[]>('/teams'),
     },
 
     // My runners, Admin → Runners, and the device-code approval page.

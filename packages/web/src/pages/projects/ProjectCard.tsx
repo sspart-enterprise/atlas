@@ -162,9 +162,17 @@ export function ProjectCard({
             </Tooltip>
 
             {/* Counters */}
-            <Stack direction="row" spacing={4} sx={{ mt: 4 }}>
+            <Stack direction="row" spacing={4} alignItems="center" sx={{ mt: 4 }}>
                 <Counter value={taskCount} label="tasks" />
                 <Counter value={subTaskCount} label="sub-tasks" />
+                {project.team_name && (
+                    <Chip
+                        size="small"
+                        label={project.team_name}
+                        aria-label={`Team ${project.team_name}`}
+                        sx={{ ml: 'auto !important', bgcolor: ATLAS_PALETTE.slate08, color: ATLAS_PALETTE.slate70, height: 22 }}
+                    />
+                )}
             </Stack>
 
             {/* Divider */}

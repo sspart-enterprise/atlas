@@ -32,7 +32,7 @@ Org admins manage who can sign in to this install ("Users & seats"): list everyo
 - Deactivating someone ends their sessions and open live-update streams immediately.
 
 ## Connectivity
-- **Pages**: [Admin → License](39-admin-license.md) (seat count), [Admin → Audit log](41-admin-audit.md), Project Detail → Members ([03-project-detail.md](03-project-detail.md)).
+- **Pages**: [Admin → License](39-admin-license.md) (seat count), [Admin → Teams](46-admin-teams.md) (give people a role on a group of projects), [Admin → Audit log](41-admin-audit.md), Project Detail → Members ([03-project-detail.md](03-project-detail.md)).
 - **Entities**: `users`, `sessions`, `audit_log` — see `data-model.md`.
 
 ## Coming soon on this page
