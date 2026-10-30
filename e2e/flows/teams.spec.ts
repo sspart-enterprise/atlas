@@ -48,7 +48,7 @@ test.describe('Teams: access to a group of projects', () => {
             await card.getByLabel('Role', { exact: true }).click();
             await page.getByRole('option', { name: 'Viewer' }).click();
             await card.getByRole('button', { name: 'Add to team' }).click();
-            await expect(card.getByText(`Tia${stamp}`)).toBeVisible();
+            await expect(card.getByText(`Tia${stamp}`, { exact: true })).toBeVisible();
             const teamId = one(`SELECT id FROM teams WHERE name = '${teamName}'`);
 
             // Project → Members: put the project in the team.
