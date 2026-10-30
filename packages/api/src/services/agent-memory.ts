@@ -80,6 +80,20 @@ function hashBody(body: string): string {
     return createHash('sha256').update(body).digest('hex');
 }
 
+/**
+ * A rewrite is spend. Charge it to the run that prompted it (a manual one: the
+ * agent's latest run), so every total that scopes runs by user and project
+ * counts it. `memory_regenerations.cost_usd` keeps the rewrite's own price.
+ */
+export async function chargeRegenToRun(runId: string | null, costUsd: number | null): Promise<void> {
+    if (!runId || !costUsd) return;
+    await db
+        .updateTable('agent_runs')
+        .set({ total_cost_usd: sql<number>`coalesce(total_cost_usd, 0) + ${costUsd}` })
+        .where('id', '=', runId)
+        .execute();
+}
+
 // Diff metrics for memory_regenerations.{chars_added,chars_removed}.
 // chars_added = new − overlap; chars_removed = old − overlap. We
 // approximate overlap by the longest common prefix to avoid pulling in
@@ -533,6 +547,7 @@ export const agentMemoryService = {
                 newBody: after.body_md,
                 costUsd: answer.cost_usd,
             });
+            await chargeRegenToRun(opts.runId ?? lastRunId, answer.cost_usd);
 
             return after;
         } finally {

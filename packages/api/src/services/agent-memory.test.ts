@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, afterAll } from 'vitest';
 import { agentsService } from './agents.js';
 import {
     agentMemoryService,
+    chargeRegenToRun,
     detectBoundaryViolations,
     MEMORY_BOUNDARY_RULE,
     memoryAnswer,
@@ -99,6 +100,16 @@ describe('agentMemoryService', () => {
         // A simulated rewrite cost nothing anyone was billed for: recorded as unknown, not 0.
         const audit = await testDb.selectFrom('memory_regenerations').select('cost_usd').where('agent_id', '=', a.id).executeTakeFirstOrThrow();
         expect(audit.cost_usd).toBeNull();
+    });
+
+    it('a priced rewrite is charged to its run, so spend totals count it', async () => {
+        const agentId = await insertAgent({ id: 'agent-charged' });
+        await testDb.insertInto('agent_runs').values({ id: 'r-paid', agent_id: agentId, status: 'completed', total_cost_usd: 0.5 } as never).execute();
+        await chargeRegenToRun('r-paid', 0.02);
+        await chargeRegenToRun('r-paid', null);
+        await chargeRegenToRun(null, 0.02);
+        const run = await testDb.selectFrom('agent_runs').select('total_cost_usd').where('id', '=', 'r-paid').executeTakeFirstOrThrow();
+        expect(Number(run.total_cost_usd)).toBeCloseTo(0.52);
     });
 
     it('memoryAnswer reads the rewrite and its price out of stream-json; Ollama is free', () => {
