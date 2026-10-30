@@ -502,26 +502,27 @@ export async function completeRun(
     // whatever it did, so its trace is worth as much as its cost.
     const trace = parseRunTrace(output, cli, startedAtOf(currentRow));
     const traceCol = trace ? { trace_summary: JSON.stringify(trace) } : {};
+    // Persisted for every run shape: the workflow engine routes on these
+    // columns, including project-level runs that have no item. Written in the
+    // same update as the status so no reader sees `completed` without them.
+    const outcome = parseRunOutcome(output);
+    const outcomeCols = runOutcomeColumns(outcome);
     await db
         .updateTable('agent_runs')
         .set({
             ...(wasCancelled
-                ? { output_text: output, ...(cost ?? {}), ...traceCol }
+                ? { output_text: output, ...(cost ?? {}), ...traceCol, ...outcomeCols }
                 : {
                       status: 'completed',
                       output_text: output,
                       completed_at: now,
                       ...(cost ?? {}),
                       ...traceCol,
+                      ...outcomeCols,
                   }),
         })
         .where('id', '=', runId)
         .execute();
-
-    // Persisted for every run shape: the workflow engine routes on these
-    // columns, including project-level runs that have no item.
-    const outcome = parseRunOutcome(output);
-    await persistRunOutcome(runId, outcome);
 
     if (wasCancelled) {
         broadcastSSE({ type: 'run_completed', agentId, runId, status: 'cancelled' }, runScope(runId));
@@ -2009,27 +2010,17 @@ export async function spawnAgentRun(
     return runId;
 }
 
-// T1 — read the run's outcome columns. After the CLI exits, exactly
-// one of these will be non-NULL on the row (or both NULL if the agent
-// forgot to call either MCP tool, which `completeRun` treats as an
-// error):
 // Task 12 — persist a parsed `atlas-outcome` block into the unified
 // `outcome_*` columns. NULL outcome leaves all four columns at NULL
 // (the row's default), which the runner treats as "agent did not
 // signal" and the UI surfaces as such.
-async function persistRunOutcome(runId: string, outcome: IRunOutcome | null): Promise<void> {
-    if (outcome === null) return;
-    await db
-        .updateTable('agent_runs')
-        .set({
-            outcome_kind: outcome.kind,
-            ...(outcome.summary !== undefined ? { outcome_summary: outcome.summary } : {}),
-            ...(outcome.reason !== undefined ? { outcome_reason: outcome.reason } : {}),
-            ...(outcome.checklist !== undefined
-                ? { outcome_checklist: JSON.stringify(outcome.checklist) }
-                : {}),
-        })
-        .where('id', '=', runId)
-        .execute();
+function runOutcomeColumns(outcome: IRunOutcome | null) {
+    if (outcome === null) return {};
+    return {
+        outcome_kind: outcome.kind,
+        ...(outcome.summary !== undefined ? { outcome_summary: outcome.summary } : {}),
+        ...(outcome.reason !== undefined ? { outcome_reason: outcome.reason } : {}),
+        ...(outcome.checklist !== undefined ? { outcome_checklist: JSON.stringify(outcome.checklist) } : {}),
+    };
 }
 

@@ -212,8 +212,10 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             });
             break;
         } catch (err) {
-            const lockTimedOut = (err as { code?: string }).code === '55P03';
-            if (!lockTimedOut) throw err;
+            // 55P03 lock timeout; 40P01 Postgres picked the TRUNCATE as a
+            // deadlock victim against a straggler — both clear on a retry.
+            const code = (err as { code?: string }).code;
+            if (code !== '55P03' && code !== '40P01') throw err;
             if (attempt >= attempts) {
                 const blockers = await sql<{ pid: number; state: string | null; query: string }>`
                     SELECT pid, state, left(query, 200) AS query
