@@ -234,9 +234,12 @@ describe('runner integration', () => {
         await until('an agent step on the runner', async () => handle.liveJobs().length > 0 && (await testDb.selectFrom('agent_runs').select('id').where('status', '=', 'in_progress').executeTakeFirst()));
         await handle.kill();
 
+        // park() writes the status, then the event: wait for the event.
         const run = await until('the park', async () => {
             const r = await runOf(itemId);
-            return r?.status === 'waiting_for_owner' ? r : null;
+            if (r?.status !== 'waiting_for_owner') return null;
+            const e = await testDb.selectFrom('workflow_run_events').select('id').where('workflow_run_id', '=', r.id).where('kind', '=', 'parked').executeTakeFirst();
+            return e ? r : null;
         });
         const events = await testDb.selectFrom('workflow_run_events').select(['kind', 'park_kind']).where('workflow_run_id', '=', run.id).execute();
         expect(events).toContainEqual({ kind: 'parked', park_kind: 'runner_offline' });
