@@ -172,5 +172,6 @@ describe('MobileTaskList paging', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Show 20 more of 20' }));
         expect(screen.getAllByRole('button', { name: /Task \d+/ })).toHaveLength(120);
         expect(screen.queryByRole('button', { name: /more of/ })).not.toBeInTheDocument();
-    });
+        // Role queries over 120 cards take ~20s alone under coverage.
+    }, 90_000);
 });
