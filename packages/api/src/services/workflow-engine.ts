@@ -1068,7 +1068,7 @@ workflowHooks.online = async (runnerId) => {
     try {
         await resumeRunnerParkedRuns(runnerId);
     } finally {
-        if (executionMode() === 'runner') void kickWorkflowDispatch('runner_online');
+        if (executionMode() === 'runner') await kickWorkflowDispatch('runner_online');
     }
 };
 

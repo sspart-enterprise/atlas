@@ -274,7 +274,13 @@ async function onHello(
         if (!conn.liveJobs.has(job.id)) send(socket, { type: 'job.start', job_id: job.id, job_type: job.type, payload: job.payload });
     }
     // Not awaited: resuming spawns steps, and the hello must not wait on them.
-    void (workflowHooks.online?.(runner.id) ?? Promise.resolve()).catch((err: unknown) => appLog().warn({ err }, '[runner] resuming parked runs failed'));
+    onlineWork = (workflowHooks.online?.(runner.id) ?? Promise.resolve()).catch((err: unknown) => appLog().warn({ err }, '[runner] resuming parked runs failed'));
+}
+
+let onlineWork: Promise<void> = Promise.resolve();
+/** Tests: the last hello's resume + dispatch kick, so a test starts from a settled runner. */
+export function runnerOnlineSettled(): Promise<void> {
+    return onlineWork;
 }
 
 async function onResult(socket: ISocket, msg: Extract<RunnerToServer, { type: 'job.result' }>): Promise<void> {

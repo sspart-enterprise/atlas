@@ -2,7 +2,7 @@
 // behind `/api/runners/connect`, minus the WebSocket. Tests read what the
 // server sent (`of`) and answer as the runner would (`receive`, `autoReply`).
 import { RUNNER_PROTOCOL_VERSION, type IRunnerCapabilities, type ServerToRunner } from '@atlas/shared';
-import { attachRunnerSocket } from '../src/services/runner-rpc.js';
+import { attachRunnerSocket, runnerOnlineSettled } from '../src/services/runner-rpc.js';
 import type { RunnerRow } from '../src/services/runners.js';
 import { createTestUser } from './_auth.js';
 import { testDb } from './_pg-db.js';
@@ -100,5 +100,6 @@ export async function connectFake(runner: RunnerRow, over: Record<string, unknow
     attachRunnerSocket(sock, runner);
     sock.receive(helloMsg(over));
     await until(() => sock.of('welcome').length > 0 || sock.closed !== null, 'welcome');
+    await runnerOnlineSettled();
     return sock;
 }
