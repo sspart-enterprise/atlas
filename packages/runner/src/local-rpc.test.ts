@@ -17,6 +17,11 @@ vi.mock('node:child_process', async (importOriginal) => {
             setImmediate(() => (h.fail ? child.emit('error', new Error(`spawn ${bin} ENOENT`)) : child.emit('spawn')));
             return child;
         },
+        // `gh` too: promisify of a plain callback function resolves the second argument.
+        execFile: (bin: string, args: string[], _opts: unknown, cb: (err: Error | null, out: { stdout: string; stderr: string }) => void) => {
+            h.calls.push({ bin, args });
+            cb(null, { stdout: '{"state":"MERGED"}', stderr: '' });
+        },
     };
 });
 
@@ -53,6 +58,15 @@ describe('local.rpc folder picker', () => {
         expect(await localRpc(root, { op: 'fs.stat', path: join(root, 'nope') }, noOpen)).toMatchObject({ exists: false, is_directory: false });
         expect(await localRpc(root, { op: 'fs.stat', path: root }, noOpen)).toMatchObject({ exists: true, is_directory: true });
         expect(await localRpc(root, { op: 'fs.join', base: 'D:\\', name: 'src' }, noOpen)).toEqual({ path: 'D:\\src' });
+    });
+});
+
+describe('local.rpc gh.prView', () => {
+    it('runs gh pr view with the asked fields and returns its JSON; refuses anything but a URL', async () => {
+        const url = 'https://github.com/foo/bar/pull/1';
+        expect(await localRpc(root, { op: 'gh.prView', url, fields: ['state', 'headRefOid'] }, noOpen)).toEqual({ json: '{"state":"MERGED"}' });
+        expect(h.calls.at(-1)).toEqual({ bin: 'gh', args: ['pr', 'view', url, '--json', 'state,headRefOid'] });
+        await expect(localRpc(root, { op: 'gh.prView', url: '--web', fields: ['state'] }, noOpen)).rejects.toThrow('Not a pull request URL');
     });
 });
 

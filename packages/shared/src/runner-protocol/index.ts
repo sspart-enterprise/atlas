@@ -4,7 +4,7 @@
 // forgotten on the other.
 
 /** Bumped on an incompatible change; the server refuses a runner whose major differs. */
-export const RUNNER_PROTOCOL_VERSION = 1;
+export const RUNNER_PROTOCOL_VERSION = 2;
 
 /** What a runner found on its machine (`hello`). */
 export interface IRunnerCapabilities {
@@ -248,13 +248,17 @@ export type ILocalRpcPayload =
     | { op: 'fs.join'; base: string; name: string }
     | { op: 'fs.home' }
     /** Open the runner's clone of a repo in the machine's file browser. */
-    | { op: 'reveal'; repo_id: string };
+    | { op: 'reveal'; repo_id: string }
+    /** `gh pr view <url> --json <fields>` with the user's own `gh` login (a repo with no server credential). */
+    | { op: 'gh.prView'; url: string; fields: string[] };
 
 export type ILocalRpcResult =
     | { path: string; parent: string | null; entries: IFsEntry[] }
     | { path: string; exists: boolean; is_directory: boolean }
     | { path: string }
-    | { path: string; opened_in: string };
+    | { path: string; opened_in: string }
+    /** gh.prView: gh's stdout, the JSON it printed. */
+    | { json: string };
 
 /** `repo.op` (agent-test workspace): a detached checkout of the runner's clone. */
 export type IRepoOpPayload =

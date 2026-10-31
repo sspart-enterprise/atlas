@@ -1627,8 +1627,9 @@ describe('workflow engine — delivery edges', () => {
 
         expect(git.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({ base: 'main' }));
         expect(await runOf(runId)).toMatchObject({ status: 'completed', pr_url: 'https://gitlab.example/o/r/-/merge_requests/3' });
-        const link = await testDb.selectFrom('item_external_links').select(['url', 'external_ref']).where('item_id', '=', 'ATL-2').executeTakeFirstOrThrow();
-        expect(link).toEqual({ url: 'https://gitlab.example/o/r/-/merge_requests/3', external_ref: null });
+        const link = await testDb.selectFrom('item_external_links').select(['url', 'external_ref', 'title']).where('item_id', '=', 'ATL-2').executeTakeFirstOrThrow();
+        // No title from gh: the link carries the one the PR was opened with.
+        expect(link).toEqual({ url: 'https://gitlab.example/o/r/-/merge_requests/3', external_ref: null, title: git.openPullRequest.mock.calls[0]![0].title });
     });
 
     it('a push or a PR that fails without saying why still parks, as an unknown error', async () => {
