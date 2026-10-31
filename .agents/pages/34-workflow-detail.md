@@ -80,7 +80,7 @@ Design one workflow on a ReactFlow canvas (`@xyflow/react`, lazy chunk), list it
 
 ## Permissions / guards
 - Role gating (`useProjectRole(workflow.project_id)`; an org workflow is org admins' only): non-admins get a read-only canvas (no palette, inspector or Tidy up; full width) and no Save / Upgrade / Publish / Delete or schedule editing; **Run now** needs a member of the project; **Publish** also needs an org admin (marketplace publish is org-admin).
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - An agent node whose agent isn't installed shows its raw id and "not installed"; saving returns a server graph error for it.

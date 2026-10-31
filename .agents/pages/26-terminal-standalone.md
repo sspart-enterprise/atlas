@@ -49,7 +49,7 @@ Spend is still tracked: `ingestTranscript` resolves the CLI's on-disk JSONL from
 - `GET /api/runners/:id/fs` (via `FolderPicker`, runner mode only)
 
 ## Permissions / guards
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 - `POST /api/cli/sessions/standalone` takes an arbitrary server-side path and spawns a process there; like every route it needs a signed-in session and a same-origin `Origin` (principal hook). The session row records `user_id`, and only that user can attach to its WebSocket.
 - The server rejects a non-absolute `folder_path`, a path that does not exist, and a path that is not a directory — all 400 `validation_error`.
 

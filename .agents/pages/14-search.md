@@ -56,7 +56,7 @@ None.
 - `GET /api/labels?workspace=true` — workspace-scope labels for the Labels chip.
 
 ## Permissions / guards
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - Switching modes resets the query parse state but keeps active filters in their respective pills.

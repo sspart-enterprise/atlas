@@ -83,7 +83,7 @@ What the agent did, beside what it said it did. Reads `run.trace_summary` (migra
 - `POST /api/run` (Re-run with same inputs)
 
 ## Permissions / guards
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - `output_text` may be `null` for queued or in-progress runs. The viewer renders the SSE tail instead in those states; the hero's Copy / Download buttons still toast "Nothing to copy/download yet" because `output_text` isn't populated until the run terminates.

@@ -76,7 +76,7 @@ None.
 - `GET /api/agents`
 
 ## Permissions / guards
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 - Quiet hours (settings) affect delivery timing on the API side, not the listing here.
 
 ## Notification dispatch model

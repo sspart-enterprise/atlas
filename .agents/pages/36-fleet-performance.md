@@ -42,7 +42,7 @@ Every agent that took a workflow step in the window, side by side, plus what the
 - `GET /api/agents/performance?days=30|90` — see `api-surface.md`.
 
 ## Permissions / guards
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - Agent-test items (`items.is_test`) are excluded from the delivery tiles but not from the agent rows — the same scope as the Performance tab, which counts any workflow step. (Analytics → Workflows leaves them out of its agent rows via `exclude_test_items`; this page does not.)

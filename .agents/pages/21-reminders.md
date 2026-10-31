@@ -63,7 +63,7 @@ One-page reminder list with create, edit, pause / resume, snooze, cancel and del
 - An in-app feed card for a reminder fire (`notifications.reminder_id` set) carries a **Snooze reminder** button instead of the chevron: the same three snooze choices plus **Open Reminders**. Snoozing marks the card read. The card itself isn't a button there (it holds one). Older reminder rows without `reminder_id` stay plain link cards.
 
 ## Permissions / guards
-- Post-onboarding only.
+- Signed-in users only (`AuthGate`).
 - Writes need a signed-in session and a same-origin `Origin` (principal hook).
 - Only `active` rows fire; paused rows are skipped and the claim CAS also requires `status='active'`.
 

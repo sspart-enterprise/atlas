@@ -53,7 +53,7 @@ The panels are read-only listings; clicking a row navigates to `/tasks/:id` or `
 - `GET /api/dashboard` — the composite endpoint backing `useDashboard()` (KPIs, awaiting, queue, and `pipelines` for Running now in one payload — `pipelines` comes from `workflowQueueService.dashboardSummary()`, which counts waiting Tasks instead of sending them, so a large backlog doesn't bloat the home page; `kpis.todaysPass` is still sent but the dashboard no longer renders it). Route handler: `packages/api/src/routes/counts.ts:14`. (Note: historical docs called this `/api/counts/dashboard`; the actual path is `/api/dashboard`.)
 
 ## Permissions / guards
-- Post-onboarding only (route guard).
+- Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
 - Empty state takes over when `(data.kpis?.projectCount ?? 0) === 0`. The loading branch beats both — `isPending || data === undefined` always renders `<BrandedFallback />` first, even if `useSettings` has data ready.

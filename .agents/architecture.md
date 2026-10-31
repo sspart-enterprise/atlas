@@ -236,7 +236,7 @@ goTo(node after Start)
    │     runner: completeRun / errorRun / setup_failed / stop / sweep / reaper → onStepFinished
    │        done (+ required checklist passed) → pass connection → goTo(next)   (no tick wait)
    │        NB the checklist is the agent's own self-report. Since ADR 0020 the
-   │        binding check is the verification gate at End, not this block.
+   │        binding check is the workflow's Script steps (ADR 0028), not this block.
    │        rejected / checklist failed        → fail connection, loop_count+1 (past max_loops → park)
    │        asked_question / no outcome / error → park
    │        error that looks transient, first try at this visit → retry the same node once after 30 s
@@ -252,10 +252,9 @@ goTo(node after Start)
    │     none left → pass connection
    └─ end node → End gate (Task runs with Sub-tasks nodes): open claimed sub-task → back to its
                   Sub-tasks node (loop_count+1) · open unclaimed sub-task → park
-                  finishRun: commit leftovers · ADR 0020/0024 verification gate per repo (runs
-                  `project_repos.verify_command` in that checkout; fail, needs_review OR
-                  unavailable — including an unset command — skips the repo and parks at End
-                  with its output) · push run branch (push_code)
+                  finishRun: commit leftovers · (no End gate: verification is the workflow's own
+                  Script steps, ADR 0028; a workflow with none pushes unverified work)
+                  · push run branch (push_code)
                   or default branch (push_to_default) · PR (raises_pr; body lists the sub-tasks)
                   · cleanup
                   Task → in_review (PR or any sub-task not done) | done · kick dispatch
