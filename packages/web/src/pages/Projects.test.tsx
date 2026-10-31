@@ -55,11 +55,11 @@ describe('Projects page', () => {
         expect(await screen.findByLabelText('Team Platform', {}, { timeout: 5000 })).toBeInTheDocument();
         await screen.findByLabelText('Team', {}, { timeout: 5000 });
         expect(screen.getByText('Loose')).toBeInTheDocument();
-        fireEvent.mouseDown(screen.getByLabelText('Team'));
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Team' }));
         fireEvent.click(await screen.findByRole('option', { name: 'Platform' }));
         await waitFor(() => expect(screen.queryByText('Loose')).toBeNull(), { timeout: 5000 });
         expect(screen.getByText('Atlas')).toBeInTheDocument();
-        fireEvent.mouseDown(screen.getByLabelText('Team'));
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Team' }));
         fireEvent.click(await screen.findByRole('option', { name: 'No team' }));
         await waitFor(() => expect(screen.queryByText('Atlas')).toBeNull(), { timeout: 5000 });
         expect(screen.getByText('Loose')).toBeInTheDocument();

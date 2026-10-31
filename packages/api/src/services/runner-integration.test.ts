@@ -234,9 +234,12 @@ describe('runner integration', () => {
         await until('an agent step on the runner', async () => handle.liveJobs().length > 0 && (await testDb.selectFrom('agent_runs').select('id').where('status', '=', 'in_progress').executeTakeFirst()));
         await handle.kill();
 
+        // park() writes the status, then the event: wait for the event.
         const run = await until('the park', async () => {
             const r = await runOf(itemId);
-            return r?.status === 'waiting_for_owner' ? r : null;
+            if (r?.status !== 'waiting_for_owner') return null;
+            const e = await testDb.selectFrom('workflow_run_events').select('id').where('workflow_run_id', '=', r.id).where('kind', '=', 'parked').executeTakeFirst();
+            return e ? r : null;
         });
         const events = await testDb.selectFrom('workflow_run_events').select(['kind', 'park_kind']).where('workflow_run_id', '=', run.id).execute();
         expect(events).toContainEqual({ kind: 'parked', park_kind: 'runner_offline' });
@@ -475,8 +478,11 @@ describe('remaining execution on the runner', () => {
         expect((row.evidence as { base_sha?: string }).base_sha).toMatch(/^[0-9a-f]{40}$/);
         // A simulated runner asks the judge nothing: the same answer a local AI-off judge gives.
         expect(row.failures).toContain('judge: this test has criteria to grade, but AI is not enabled here');
-        const jobs = await testDb.selectFrom('runner_jobs').select(['type', 'status', 'payload_redacted']).where('runner_id', '=', runnerId).execute();
-        expect(jobs.filter((j) => j.status !== 'done')).toEqual([]);
+        // The run also starts a memory regeneration in the background: wait for it too.
+        const jobs = await until('every job to finish', async () => {
+            const all = await testDb.selectFrom('runner_jobs').select(['type', 'status', 'payload_redacted']).where('runner_id', '=', runnerId).execute();
+            return all.every((j) => j.status === 'done') ? all : null;
+        });
         const ops = jobs.filter((j) => j.type === 'repo.op').map((j) => (j.payload_redacted as { op: string }).op);
         expect(new Set(ops)).toEqual(new Set(['testOpen', 'testCollect', 'testScript']));
         expect(jobs.map((j) => j.type)).toEqual(expect.arrayContaining(['agent.run', 'prompt.oneshot']));

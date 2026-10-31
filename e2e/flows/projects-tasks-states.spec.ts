@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -26,10 +27,20 @@ let git = { origin: '', clone: '' };
 // The in-process executor's folder: ATLAS_WORKSPACE_PATH from global-setup.
 const WORKSPACE = fileURLToPath(new URL('../../e2e-logs/data/workspace', import.meta.url));
 const LOCKED = join(WORKSPACE, 'sta-locked');
+// A folder nothing can be deleted from. Windows ignores directory modes, so
+// deny delete / delete-child to Everyone (S-1-1-0) instead.
+function lockDir(dir: string): void {
+    if (process.platform === 'win32') execFileSync('icacls', [dir, '/deny', '*S-1-1-0:(OI)(CI)(DE,DC)'], { stdio: 'pipe' });
+    else chmodSync(dir, 0o555);
+}
+function unlockDir(dir: string): void {
+    if (process.platform === 'win32') execFileSync('icacls', [dir, '/remove:d', '*S-1-1-0', '/T'], { stdio: 'pipe' });
+    else chmodSync(dir, 0o755);
+}
 
 async function cleanup(request: APIRequestContext) {
     try {
-        chmodSync(LOCKED, 0o755);
+        unlockDir(LOCKED);
     } catch {
         /* not there */
     }
@@ -219,7 +230,7 @@ test.describe('delete project failures', () => {
         // Inside the workspace but in a read-only parent: the purge step fails.
         mkdirSync(join(LOCKED, 'repo'), { recursive: true });
         writeFileSync(join(LOCKED, 'repo', 'file.txt'), 'x');
-        chmodSync(LOCKED, 0o555);
+        lockDir(LOCKED);
         const doomed = await createProject(request, 'Stoat Locked', 'STL');
         insertRepo(doomed.id, { id: `${doomed.id}-r`, name: 'locked', git_path: join(LOCKED, 'repo') });
         await goto(page, `/projects/${doomed.id}`);
@@ -233,7 +244,7 @@ test.describe('delete project failures', () => {
         await expect(dialog.getByRole('button', { name: 'Try again' })).toBeVisible();
         expect(existsSync(join(LOCKED, 'repo', 'file.txt'))).toBe(true);
         await dialog.getByRole('button', { name: 'Close' }).last().click();
-        chmodSync(LOCKED, 0o755);
+        unlockDir(LOCKED);
 
         // A repo folder outside the workspace root survives a purge.
         const outside = join(tmpdir(), 'atlas-e2e-fixtures', 'sta-outside');

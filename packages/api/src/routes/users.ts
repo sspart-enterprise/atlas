@@ -8,7 +8,7 @@ import { toPublicUser } from '../services/users.js';
 import { requireOrgAdmin } from '../services/principal.js';
 
 const AuditQuerySchema = z.object({
-    before: z.string().optional(),
+    before: z.string().regex(/^\d+$/).optional(),
     action: z.string().max(64).optional(),
     user_id: z.string().max(64).optional(),
     limit: z.coerce.number().int().min(1).max(200).default(50),

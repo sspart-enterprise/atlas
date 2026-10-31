@@ -1,8 +1,9 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { promisify } from 'util';
-import { writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync } from 'node:fs';
+import { writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync, linkSync, copyFileSync } from 'node:fs';
 import { resolve, join, dirname, delimiter } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from '@playwright/test';
 import { fakeGithubGitEnv } from './helpers/fake-github.js';
 
 const execFileP = promisify(execFile);
@@ -107,8 +108,9 @@ export async function seed(dbName = E2E_DB, fixtureDir?: string): Promise<void> 
 }
 
 /**
- * Complete first-boot setup with the token the API printed to its log, and
- * save the admin's session as the suite's storage state.
+ * Complete first-boot setup through the /setup stepper in a browser (the
+ * golden path's G2), with the token the API printed to its log, and save the
+ * admin's session as the suite's storage state.
  */
 async function bootstrapAdmin(apiLog: string): Promise<void> {
     const { readFileSync } = await import('node:fs');
@@ -119,14 +121,27 @@ async function bootstrapAdmin(apiLog: string): Promise<void> {
         if (!token) await new Promise((r) => setTimeout(r, 250));
     }
     if (!token) throw new Error(`[e2e] the API never printed a setup token (see ${apiLog})`);
-    const res = await fetch(`http://127.0.0.1:${API_PORT}/api/setup`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', origin: E2E_ORIGIN },
-        body: JSON.stringify({ setup_token: token, admin: E2E_ADMIN, org_name: 'E2E Org', scheduling_timezone: 'UTC' }),
-    });
-    if (res.status !== 201) throw new Error(`[e2e] /api/setup answered ${res.status}: ${await res.text()}`);
-    const cookie = /atlas_session=([^;]+)/.exec(res.headers.get('set-cookie') ?? '')?.[1];
-    if (!cookie) throw new Error('[e2e] /api/setup set no session cookie');
+    const browser = await chromium.launch();
+    let cookie: string | undefined;
+    try {
+        const page = await (await browser.newContext({ timezoneId: 'UTC' })).newPage();
+        await page.goto(`${E2E_ORIGIN}/setup`);
+        await page.getByLabel('Setup token').fill(token);
+        await page.getByRole('button', { name: 'Next' }).click();
+        await page.getByLabel('Email').fill(E2E_ADMIN.email);
+        await page.getByLabel('Your name').fill(E2E_ADMIN.display_name);
+        await page.getByLabel(/^Password/).fill(E2E_ADMIN.password);
+        await page.getByRole('button', { name: 'Next' }).click();
+        await page.getByRole('button', { name: 'Skip' }).click(); // licence
+        await page.getByRole('button', { name: 'Skip' }).click(); // SSO
+        await page.getByLabel('Organisation name').fill('E2E Org');
+        await page.getByRole('button', { name: 'Finish setup' }).click();
+        await page.waitForURL(`${E2E_ORIGIN}/`, { timeout: 30_000 });
+        cookie = (await page.context().cookies()).find((c) => c.name === 'atlas_session')?.value;
+    } finally {
+        await browser.close();
+    }
+    if (!cookie) throw new Error('[e2e] the /setup stepper ended with no session cookie');
     writeFileSync(
         E2E_AUTH_STATE,
         JSON.stringify({
@@ -230,6 +245,28 @@ export function startApi(
         process.env['ATLAS_COPILOT_BINARY'] && process.env['ATLAS_COPILOT_BINARY'].length > 0
             ? process.env['ATLAS_COPILOT_BINARY']
             : fakeCopilotPath;
+    // The API runs `gh` without a shell, which on Windows finds only an .exe —
+    // the real gh.exe, past fixtures/fake-gh. So there the fake is node.exe
+    // linked as gh.exe, with gh.mjs preloaded (it is a no-op in other node).
+    const fakeGhDir = join(REPO_ROOT, 'e2e', 'fixtures', 'fake-gh');
+    const ghPath = [fakeGhDir];
+    const ghEnv: Record<string, string> = {};
+    if (process.platform === 'win32') {
+        const bin = join(o.dataDir, 'fake-gh-bin');
+        mkdirSync(bin, { recursive: true });
+        const exe = join(bin, 'gh.exe');
+        if (!existsSync(exe)) {
+            try {
+                linkSync(process.execPath, exe);
+            } catch {
+                copyFileSync(process.execPath, exe);
+            }
+        }
+        ghPath.unshift(bin);
+        ghEnv['NODE_OPTIONS'] = `${process.env['NODE_OPTIONS'] ?? ''} --import ${pathToFileURL(join(fakeGhDir, 'gh.mjs')).href}`.trim();
+    }
+    // Windows keeps PATH as `Path`; one key, so the child cannot pick the stale one.
+    const { Path: winPath, ...parentEnv } = process.env;
     const child = spawn(
         'pnpm',
         // ATLAS_E2E_NO_WATCH=1: run without `tsx watch`, so edits to packages/api
@@ -240,7 +277,8 @@ export function startApi(
         {
             cwd: REPO_ROOT,
             env: {
-                ...process.env,
+                ...parentEnv,
+                ...ghEnv,
                 API_PORT: String(o.port),
                 ...(o.mcpPort ? { ATLAS_MCP_PORT: String(o.mcpPort) } : {}),
                 WEB_PORT: String(WEB_PORT),
@@ -265,7 +303,7 @@ export function startApi(
                 ...fakeGithubGitEnv(),
                 // ...and their workflows' "open a PR" step reaches a fake `gh`
                 // (fixtures/fake-gh) instead of api.github.com.
-                PATH: `${o.extraPath ? `${o.extraPath}${delimiter}` : ''}${join(REPO_ROOT, 'e2e', 'fixtures', 'fake-gh')}${delimiter}${process.env['PATH'] ?? ''}`,
+                PATH: [...(o.extraPath ? [o.extraPath] : []), ...ghPath, process.env['PATH'] ?? winPath ?? ''].join(delimiter),
             },
             shell: process.platform === 'win32',
             // POSIX: lead a process group so teardown can stop pnpm AND the
