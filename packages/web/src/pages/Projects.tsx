@@ -85,6 +85,8 @@ export function Projects() {
 
     const [view, setView] = useState<ProjectsView>('cards');
     const [filter, setFilter] = useState<FilterKey>('all');
+    // '' = every team; '-' = projects with no team.
+    const [teamFilter, setTeamFilter] = useState('');
     const [newProjectOpen, setNewProjectOpen] = useState(false);
     const [activeProject, setActiveProject] = useState<IProject | null>(null);
 
@@ -154,16 +156,23 @@ export function Projects() {
 
     // The page holds only `limit` rows, so a category filter (and every chip's
     // count) reads the full project list — the same total the subtitle shows.
-    const categoryFilter = filter !== 'all' && filter !== 'mine';
+    // A team filter reads the full list the same way.
+    const categoryFilter = (filter !== 'all' && filter !== 'mine') || teamFilter !== '';
     const everyProject = allProjectsForEmpty.length > 0 ? allProjectsForEmpty : sortedProjects;
+    const teamOptions = useMemo(() => {
+        const byId = new Map<string, string>();
+        for (const p of everyProject) if (p.team_id && p.team_name) byId.set(p.team_id, p.team_name);
+        return [...byId].sort((a, b) => a[1].localeCompare(b[1]));
+    }, [everyProject]);
     const filteredProjects = useMemo(
         () =>
             categoryFilter
                 ? [...everyProject]
                       .sort((a, b) => a.created_at.localeCompare(b.created_at))
                       .filter((p) => matchesFilter(p.id))
+                      .filter((p) => teamFilter === '' || (p.team_id ?? '-') === teamFilter)
                 : sortedProjects,
-        [categoryFilter, everyProject, sortedProjects, filter, categoriesByProject]
+        [categoryFilter, everyProject, sortedProjects, filter, teamFilter, categoriesByProject]
     );
 
     const counts: Record<FilterKey, number> = useMemo(() => {
@@ -207,6 +216,7 @@ export function Projects() {
                     // ADR 0018 — name every repo instead of showing repos[0]'s
                     // remote as if it were the project's one repo.
                     gitPath: repos.length > 0 ? repoNames(repos) : '',
+                    ...(p.team_name ? { team: p.team_name } : {}),
                     tasks: taskCountByProject.get(p.id) ?? 0,
                     subTasks: subTaskCountByProject.get(p.id) ?? 0,
                     lastActivity: relativeTime(p.updated_at),
@@ -304,8 +314,27 @@ export function Projects() {
                     />
 
                     {/* Filter chips */}
-                    <Box sx={{ mt: 5 }}>
+                    <Box sx={{ mt: 5, display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
                         <ProjectFilterChips value={filter} onChange={setFilter} counts={counts} />
+                        {teamOptions.length > 0 && (
+                            <FormControl size="small" sx={{ minWidth: 160 }}>
+                                <InputLabel id="projects-team-filter">Team</InputLabel>
+                                <Select
+                                    labelId="projects-team-filter"
+                                    label="Team"
+                                    value={teamFilter}
+                                    onChange={(e) => setTeamFilter(String(e.target.value))}
+                                >
+                                    <MenuItem value="">All teams</MenuItem>
+                                    {teamOptions.map(([id, name]) => (
+                                        <MenuItem key={id} value={id}>
+                                            {name}
+                                        </MenuItem>
+                                    ))}
+                                    <MenuItem value="-">No team</MenuItem>
+                                </Select>
+                            </FormControl>
+                        )}
                     </Box>
 
                     {/* Cards or Table */}

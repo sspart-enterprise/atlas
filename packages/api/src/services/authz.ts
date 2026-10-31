@@ -8,7 +8,8 @@ import { PUBLIC_ROUTES, isGatedPath, type IRunClaims } from './principal.js';
 import { ROUTE_RULES, type IProjectRule, type RouteRule } from './authz-routes.js';
 
 // One helper decides who may touch what. Org admins hold `admin` on
-// every project; everyone else holds what `project_members` says. A run token
+// every project; everyone else holds what `project_access` says (the higher of a
+// direct `project_members` role and the role on the project's team). A run token
 // acts as its run's user, confined to the run's project.
 
 const RANK: Record<ProjectRole, number> = { viewer: 0, member: 1, admin: 2 };
@@ -57,7 +58,7 @@ async function projectRole(subject: ISubject, projectId: string): Promise<Projec
     // (no project either, e.g. a scout) works across projects as before P2.
     if (!subject.userId) return subject.run && (!subject.run.project_id || subject.run.project_id === projectId) ? 'member' : null;
     const row = await db
-        .selectFrom('project_members')
+        .selectFrom('project_access')
         .select('role')
         .where('project_id', '=', projectId)
         .where('user_id', '=', subject.userId)
@@ -85,7 +86,7 @@ export async function visibleProjectIds(req: FastifyRequest): Promise<string[] |
     if (s.run?.project_id) return (await projectRole(s, s.run.project_id)) ? [s.run.project_id] : [];
     if (s.orgAdmin || (s.run && !s.userId)) return null;
     if (!s.userId) return [];
-    const rows = await db.selectFrom('project_members').select('project_id').where('user_id', '=', s.userId).execute();
+    const rows = await db.selectFrom('project_access').select('project_id').where('user_id', '=', s.userId).execute();
     return rows.map((r) => r.project_id);
 }
 
@@ -110,7 +111,7 @@ export async function spendScope(req: FastifyRequest): Promise<ISpendScope | nul
             UNION
             SELECT u.id FROM users u JOIN team t ON u.manager_id = t.id
         )
-        SELECT DISTINCT pm.project_id FROM project_members pm JOIN team t ON t.id = pm.user_id WHERE pm.role = 'admin'
+        SELECT DISTINCT pm.project_id FROM project_access pm JOIN team t ON t.id = pm.user_id WHERE pm.role = 'admin'
     `.execute(db);
     return { userId: s.userId, projectIds: rows.map((r) => r.project_id) };
 }

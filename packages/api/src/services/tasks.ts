@@ -58,7 +58,7 @@ async function assertOwnerEligible(projectId: string, userId: string): Promise<v
     if (!user || user.status !== 'active') throw new ApiError('validation_error', 'The owner must be an active user', 400);
     if (user.org_role === 'admin') return;
     const m = await db
-        .selectFrom('project_members')
+        .selectFrom('project_access')
         .select('role')
         .where('project_id', '=', projectId)
         .where('user_id', '=', userId)

@@ -29,6 +29,8 @@ function projectFromRow(r: Record<string, unknown>): IProject {
         created_at: r['created_at'] as string,
         updated_at: r['updated_at'] as string,
         last_activity_at: r['updated_at'] as string,
+        team_id: (r['team_id'] as string | null) ?? null,
+        team_name: (r['team_name'] as string | null) ?? null,
     };
 }
 
@@ -54,7 +56,10 @@ export async function buildIssueTree(opts: BuildOpts = {}): Promise<IIssueTreeRe
     }
 
     // 2. Projects — just the one when scoped, else the (small) table in full.
-    let projectsQ = db.selectFrom('projects').selectAll();
+    let projectsQ = db
+        .selectFrom('projects')
+        .selectAll('projects')
+        .select(sql<string | null>`(SELECT t.name FROM teams t WHERE t.id = projects.team_id)`.as('team_name'));
     if (projectId) projectsQ = projectsQ.where('id', '=', projectId);
     projectsQ = scopeProjects(projectsQ, 'id', visible);
     const projectRows = await projectsQ.execute();

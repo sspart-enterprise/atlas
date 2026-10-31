@@ -29,6 +29,7 @@ const project = makeProject({ id: 'p1', name: 'Proj' });
 
 const memberRow = (u: typeof me, role: ProjectRole): IProjectMember => ({
     project_id: 'p1',
+    team_id: null,
     user_id: u.id,
     role,
     display_name: u.display_name,

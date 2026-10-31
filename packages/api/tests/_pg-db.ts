@@ -62,6 +62,9 @@ const TRUNCATE_TABLES = [
     'audit_log',
     'sessions',
     'project_members',
+    // Migration 008 — teams.
+    'team_members',
+    'teams',
     // Enterprise P3 — runner_jobs references workflow/agent runs and terminals.
     'runner_jobs',
     'runner_checkouts',

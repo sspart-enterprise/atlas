@@ -31,6 +31,8 @@ export function makeProject(overrides: Partial<IProject> = {}): IProject {
         created_at: ISO,
         updated_at: ISO,
         last_activity_at: ISO,
+        team_id: null,
+        team_name: null,
         ...overrides,
     };
 }

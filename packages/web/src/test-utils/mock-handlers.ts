@@ -77,6 +77,8 @@ export const defaultHandlers = [
     http.get(`${BASE}/items/:id/workflow-runs`, () => HttpResponse.json([])),
     // The projects list reads every repo in one round trip.
     http.get(`${BASE}/repos`, () => HttpResponse.json([makeProjectRepo()])),
+    // Project Detail → Members' Team picker.
+    http.get(`${BASE}/teams`, () => HttpResponse.json([])),
 ];
 
 // Convenience factories so tests can express "this endpoint returns X" in one line.

@@ -103,6 +103,7 @@ test.describe('Team model: what each role sees and may do', () => {
             for (const path of [
                 '/admin/org',
                 '/admin/users',
+                '/admin/teams',
                 '/admin/sso',
                 '/admin/runners',
                 '/admin/credentials',
@@ -120,6 +121,7 @@ test.describe('Team model: what each role sees and may do', () => {
                 ['get', '/api/admin/users', undefined],
                 ['post', '/api/admin/users', { email: 'sneaky@e2e.atlas', display_name: 'Sneaky' }],
                 ['get', '/api/admin/audit', undefined],
+                ['post', '/api/admin/teams', { name: 'Sneaky team' }],
                 ['patch', '/api/settings', { org_name: 'Hijacked' }],
                 ['put', '/api/admin/sso', { issuer: 'https://evil.example', client_id: 'x', allowed_domains: ['evil.example'], admin_group: 'g' }],
                 ['put', '/api/environment-secrets', { secrets: [] }],

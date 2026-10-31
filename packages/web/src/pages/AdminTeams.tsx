@@ -1,0 +1,261 @@
+import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import { PROJECT_ROLES, type ITeamDetail, type IUser, type ProjectRole } from '@atlas/shared';
+import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
+import { PageHeader } from '../components/PageHeader.js';
+import { useSetPageTitle } from '../components/shell/index.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
+import {
+    useAdminTeams,
+    useAdminUsers,
+    useCreateTeam,
+    useDeleteTeam,
+    useRemoveTeamMember,
+    useRenameTeam,
+    useSetTeamMember,
+} from '../hooks/useTeam.js';
+import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { NotFound } from './NotFound.js';
+
+const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
+
+/** Create and rename share one dialog: a name, nothing else. */
+function TeamNameDialog({ team, open, onClose }: { team: ITeamDetail | null; open: boolean; onClose: () => void }) {
+    const create = useCreateTeam();
+    const rename = useRenameTeam();
+    const [name, setName] = useState(team?.name ?? '');
+    const busy = create.isPending || rename.isPending;
+    const error = create.error ?? rename.error;
+    const close = () => {
+        create.reset();
+        rename.reset();
+        onClose();
+    };
+    const submit = () => {
+        const trimmed = name.trim();
+        if (team) rename.mutate({ id: team.id, name: trimmed }, { onSuccess: close });
+        else create.mutate(trimmed, { onSuccess: close });
+    };
+    return (
+        <Dialog open={open} onClose={close} fullWidth maxWidth="xs">
+            <DialogTitle>{team ? 'Rename team' : 'New team'}</DialogTitle>
+            <DialogContent>
+                <Stack spacing={2} sx={{ pt: 1 }}>
+                    <TextField label="Team name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
+                    {error && <Alert severity="error">{error.message}</Alert>}
+                </Stack>
+            </DialogContent>
+            <DialogActions>
+                <Button onClick={close}>Cancel</Button>
+                <Button variant="contained" onClick={submit} disabled={!name.trim() || busy}>
+                    {team ? 'Save' : 'Create team'}
+                </Button>
+            </DialogActions>
+        </Dialog>
+    );
+}
+
+function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
+    const setMember = useSetTeamMember();
+    const removeMember = useRemoveTeamMember();
+    const del = useDeleteTeam();
+    const [renaming, setRenaming] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [userId, setUserId] = useState('');
+    const [role, setRole] = useState<ProjectRole>('member');
+    const candidates = users.filter((u) => u.status === 'active' && !team.members.some((m) => m.user_id === u.id));
+    const error = setMember.error ?? removeMember.error ?? del.error;
+
+    return (
+        <Paper variant="outlined" sx={{ p: 3 }} data-testid={`team-${team.name}`}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, flex: 1 }}>
+                    {team.name}
+                </Typography>
+                <Button size="small" onClick={() => setRenaming(true)}>
+                    Rename
+                </Button>
+                <Button size="small" color="error" onClick={() => setDeleting(true)}>
+                    Delete
+                </Button>
+            </Box>
+            {error && (
+                <Alert severity="error" sx={{ mb: 2 }}>
+                    {error.message}
+                </Alert>
+            )}
+
+            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 1 }}>People</Typography>
+            {team.members.length === 0 ? (
+                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 1 }}>No one on this team yet.</Typography>
+            ) : (
+                <Table size="small" aria-label={`${team.name} people`} sx={{ mb: 2 }}>
+                    <TableBody>
+                        {team.members.map((m) => (
+                            <TableRow key={m.user_id}>
+                                <TableCell>
+                                    <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{m.display_name}</Typography>
+                                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{m.email}</Typography>
+                                </TableCell>
+                                <TableCell>
+                                    <TextField
+                                        select
+                                        size="small"
+                                        value={m.role}
+                                        disabled={setMember.isPending}
+                                        onChange={(e) =>
+                                            setMember.mutate({ teamId: team.id, userId: m.user_id, role: e.target.value as ProjectRole })
+                                        }
+                                        slotProps={{ htmlInput: { 'aria-label': `Team role for ${m.display_name}` } }}
+                                    >
+                                        {PROJECT_ROLES.map((r) => (
+                                            <MenuItem key={r} value={r}>
+                                                {ROLE_LABEL[r]}
+                                            </MenuItem>
+                                        ))}
+                                    </TextField>
+                                </TableCell>
+                                <TableCell align="right">
+                                    <Button
+                                        size="small"
+                                        color="error"
+                                        onClick={() => removeMember.mutate({ teamId: team.id, userId: m.user_id })}
+                                    >
+                                        Remove
+                                    </Button>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            )}
+            <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mb: 3 }}>
+                <TextField
+                    select
+                    size="small"
+                    label="Person"
+                    value={userId}
+                    onChange={(e) => setUserId(e.target.value)}
+                    sx={{ minWidth: 240 }}
+                >
+                    {candidates.length === 0 && (
+                        <MenuItem value="" disabled>
+                            Everyone is already on this team
+                        </MenuItem>
+                    )}
+                    {candidates.map((u) => (
+                        <MenuItem key={u.id} value={u.id}>
+                            {u.display_name} ({u.email})
+                        </MenuItem>
+                    ))}
+                </TextField>
+                <TextField
+                    select
+                    size="small"
+                    label="Role"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as ProjectRole)}
+                    sx={{ minWidth: 130 }}
+                >
+                    {PROJECT_ROLES.map((r) => (
+                        <MenuItem key={r} value={r}>
+                            {ROLE_LABEL[r]}
+                        </MenuItem>
+                    ))}
+                </TextField>
+                <Button
+                    variant="outlined"
+                    disabled={!userId || setMember.isPending}
+                    onClick={() => setMember.mutate({ teamId: team.id, userId, role }, { onSuccess: () => setUserId('') })}
+                >
+                    Add to team
+                </Button>
+            </Box>
+
+            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 1 }}>Projects</Typography>
+            {team.projects.length === 0 ? (
+                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                    No projects yet. Pick this team on a project's Members tab.
+                </Typography>
+            ) : (
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                    {team.projects.map((p) => (
+                        <Chip key={p.id} label={p.name} component={RouterLink} to={`/projects/${p.id}?tab=members`} clickable size="small" />
+                    ))}
+                </Box>
+            )}
+
+            {renaming && <TeamNameDialog team={team} open onClose={() => setRenaming(false)} />}
+            <ConfirmActionModal
+                open={deleting}
+                title={`Delete ${team.name}?`}
+                body="Its people lose the access this team gave them. Its projects stay, with no team."
+                confirmLabel="Delete team"
+                tone="destructive"
+                busy={del.isPending}
+                onConfirm={() => del.mutate(team.id, { onSettled: () => setDeleting(false) })}
+                onCancel={() => setDeleting(false)}
+            />
+        </Paper>
+    );
+}
+
+/** Admin → Teams: people with a role, and the projects that inherit it. */
+export function AdminTeams() {
+    useSetPageTitle('Teams');
+    const me = useCurrentUser();
+    const { data: teams, isLoading } = useAdminTeams();
+    const { data: users = [] } = useAdminUsers();
+    const [creating, setCreating] = useState(false);
+
+    if (me && me.org_role !== 'admin') return <NotFound />;
+    if (!me || isLoading || !teams) {
+        return (
+            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+            </Box>
+        );
+    }
+    return (
+        <Box sx={{ px: { xs: 2, md: 8 }, py: 4, maxWidth: 1100 }}>
+            <PageHeader
+                icon="category"
+                title="Teams"
+                subtitle="Everyone on a team holds their team role on every project of that team. A direct project role can raise it."
+                actions={
+                    <Button variant="contained" onClick={() => setCreating(true)}>
+                        New team
+                    </Button>
+                }
+            />
+            {teams.length === 0 ? (
+                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No teams yet.</Typography>
+            ) : (
+                <Stack spacing={3}>
+                    {teams.map((t) => (
+                        <TeamCard key={t.id} team={t} users={users} />
+                    ))}
+                </Stack>
+            )}
+            {creating && <TeamNameDialog team={null} open onClose={() => setCreating(false)} />}
+        </Box>
+    );
+}

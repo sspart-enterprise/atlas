@@ -316,6 +316,9 @@ export interface IProject {
      * `ready: ['Selected for Development']`. Null = unmapped (Jira status ignored).
      */
     jira_status_map: IJiraStatusMap | null;
+    /** The project's team: its members hold their team role here too. Null = none. */
+    team_id: string | null;
+    team_name: string | null;
 }
 
 /** Jira status names (case-insensitive) per Atlas status. */
@@ -716,7 +719,10 @@ export type UserStatus = 'active' | 'deactivated';
 export type ProjectRole = 'admin' | 'member' | 'viewer';
 export const PROJECT_ROLES: readonly ProjectRole[] = ['admin', 'member', 'viewer'];
 
-/** One row of a project's Members tab. */
+/**
+ * One row of a project's Members tab: a direct grant (`team_id` null) or one
+ * inherited from the project's team. A person can have both; the higher wins.
+ */
 export interface IProjectMember {
     project_id: string;
     user_id: string;
@@ -725,6 +731,29 @@ export interface IProjectMember {
     email: string;
     accent_color: string;
     status: UserStatus;
+    team_id: string | null;
+}
+
+/** A team: a set of people with a role, holding projects that inherit it. */
+export interface ITeam {
+    id: string;
+    name: string;
+    created_at: string;
+}
+
+export interface ITeamMember {
+    team_id: string;
+    user_id: string;
+    role: ProjectRole;
+    display_name: string;
+    email: string;
+    status: UserStatus;
+}
+
+/** `GET /api/admin/teams`: a team with its people and projects. */
+export interface ITeamDetail extends ITeam {
+    members: ITeamMember[];
+    projects: { id: string; name: string }[];
 }
 
 /** A page of `GET /api/admin/audit`, newest first. */
@@ -810,6 +839,13 @@ export type AuditAction =
     | 'member.add'
     | 'member.update'
     | 'member.remove'
+    | 'team.create'
+    | 'team.update'
+    | 'team.delete'
+    | 'team.member.add'
+    | 'team.member.update'
+    | 'team.member.remove'
+    | 'project.team'
     | 'runner.register'
     | 'runner.revoke'
     | 'agent.create'

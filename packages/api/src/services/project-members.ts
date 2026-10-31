@@ -23,14 +23,23 @@ function toMember(r: {
     email: string;
     accent_color: string;
     status: 'active' | 'deactivated';
-}): IProjectMember {
-    return { ...r, role: r.role as ProjectRole };
+}, teamId: string | null = null): IProjectMember {
+    return { ...r, role: r.role as ProjectRole, team_id: teamId };
 }
 
 export const projectMembersService = {
+    /** Direct members, then the people who reach the project through its team. */
     async list(projectId: string): Promise<IProjectMember[]> {
         const rows = await memberQuery().where('m.project_id', '=', projectId).orderBy('u.display_name').execute();
-        return rows.map(toMember);
+        const viaTeam = await db
+            .selectFrom('projects as p')
+            .innerJoin('team_members as tm', 'tm.team_id', 'p.team_id')
+            .innerJoin('users as u', 'u.id', 'tm.user_id')
+            .select(['p.id as project_id', 'tm.user_id', 'tm.role', 'tm.team_id', 'u.display_name', 'u.email', 'u.accent_color', 'u.status'])
+            .where('p.id', '=', projectId)
+            .orderBy('u.display_name')
+            .execute();
+        return [...rows.map((r) => toMember(r)), ...viaTeam.map(({ team_id, ...r }) => toMember(r, team_id))];
     },
 
     async get(projectId: string, userId: string): Promise<IProjectMember | undefined> {

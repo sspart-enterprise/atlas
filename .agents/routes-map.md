@@ -43,6 +43,7 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 | `/admin/license` | `AdminLicense` (org admins; members get Not found) | `useCurrentUser`, `useLicenseStatus`, `useUploadLicense` | `GET /license`, `PUT /admin/license`, link to `GET /admin/license/usage-report` | — | — Doc: [`pages/39-admin-license.md`](pages/39-admin-license.md). Sidenav → Admin → License. |
 | `/admin/sso` | `AdminSso` (org admins; members get Not found) | `useCurrentUser`, `useSettings`, `useUpdateSso` | `GET /settings`, `PUT /admin/sso` | — | Doc: [`pages/44-admin-sso.md`](pages/44-admin-sso.md). Sidenav → Admin → SSO. |
 | `/admin/users` | `AdminUsers` (org admins; members get Not found) | `useCurrentUser`, `useAdminUsers`, `useCreateUser`, `useUpdateUser`, `useLicenseStatus` | `GET /admin/users`, `POST /admin/users`, `PATCH /admin/users/:id`, `GET /license` | `AddUserDialog` | Doc: [`pages/40-admin-users.md`](pages/40-admin-users.md) |
+| `/admin/teams` | `AdminTeams` (org admins; members get Not found) | `useCurrentUser`, `useAdminTeams`, `useAdminUsers`, `useCreateTeam`, `useRenameTeam`, `useDeleteTeam`, `useSetTeamMember`, `useRemoveTeamMember` | `GET /admin/teams`, `GET /admin/users`, `POST /admin/teams`, `PATCH/DELETE /admin/teams/:id`, `PUT/DELETE /admin/teams/:id/members/:userId` | `TeamNameDialog` (create / rename), `ConfirmActionModal` (delete) | Doc: [`pages/46-admin-teams.md`](pages/46-admin-teams.md). Sidenav → Admin → Teams. |
 | `/admin/audit` | `AdminAudit` (org admins; members get Not found) | `useCurrentUser`, `useAuditLog`, `useAdminUsers` | `GET /admin/audit?action&before`, `GET /admin/users` | — | Doc: [`pages/41-admin-audit.md`](pages/41-admin-audit.md) |
 | `/runners` | `Runners` (My runners) | `useCurrentUser`, `useRunners('mine')`, `useRevokeRunner` | `GET /runners` (10 s poll), `DELETE /runners/:id` | — | Doc: [`pages/42-runners.md`](pages/42-runners.md) |
 | `/admin/runners` | `Runners scope="all"` (org admins; members get Not found) | `useRunners('all')`, `useRevokeRunner` | `GET /admin/runners`, `DELETE /runners/:id` | — | Doc: [`pages/42-runners.md`](pages/42-runners.md) |
@@ -105,6 +106,7 @@ ALERTS & ADMIN
 ADMIN (org admins only — members never see this group; also in the mobile More sheet for admins; App.tsx `AdminOnly` renders Not found for members on every /admin/* URL)
   Org settings        /admin/org
   Users               /admin/users
+  Teams               /admin/teams
   SSO                 /admin/sso
   Runners             /admin/runners
   Service credentials /admin/credentials

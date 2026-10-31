@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import type { IProjectMember } from '@atlas/shared';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { makeUser } from '../../test-utils/factories.js';
+import { makeProject, makeUser } from '../../test-utils/factories.js';
 import { MembersTab } from './MembersTab.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -22,11 +22,14 @@ function member(u: typeof bob, role: IProjectMember['role']): IProjectMember {
         email: u.email,
         accent_color: u.accent_color,
         status: 'active',
+        team_id: null,
     };
 }
 
-function mount(me: ReturnType<typeof makeUser>, members: IProjectMember[], users = [bob, cat]) {
+function mount(me: ReturnType<typeof makeUser>, members: IProjectMember[], users = [bob, cat], project = makeProject()) {
     server.use(
+        http.get(`${BASE}/projects/p1`, () => HttpResponse.json(project)),
+        http.get(`${BASE}/teams`, () => HttpResponse.json([{ id: 't1', name: 'Platform', created_at: '' }])),
         http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
         http.get(`${BASE}/users`, () => HttpResponse.json(users)),
         http.get(`${BASE}/projects/p1/members`, () => HttpResponse.json(members)),
@@ -94,5 +97,39 @@ describe('MembersTab', () => {
         expect(screen.queryByRole('button', { name: 'Add member' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
         expect(screen.queryByLabelText('Role for Cat')).toBeNull();
+    });
+
+    it('lets a project admin put the project in a team', async () => {
+        let sent: unknown = null;
+        server.use(
+            http.patch(`${BASE}/projects/p1`, async ({ request }) => {
+                sent = await request.json();
+                return HttpResponse.json(makeProject({ team_id: 't1', team_name: 'Platform' }));
+            }),
+        );
+        mount(makeUser({ id: 'u-admin', org_role: 'admin' }), []);
+        await userEvent.click(await screen.findByLabelText('Team'));
+        await userEvent.click(await screen.findByRole('option', { name: 'Platform' }));
+        await waitFor(() => expect(sent).toEqual({ team_id: 't1' }));
+    });
+
+    it('lists people from the team read-only, and a viewer sees the team name', async () => {
+        const viaTeam = { ...member(cat, 'member'), team_id: 't1' };
+        mount(bob, [member(bob, 'viewer'), viaTeam], [bob, cat], makeProject({ team_id: 't1', team_name: 'Platform' }));
+        const row = await screen.findByTestId('team-member-row-cat@x.io');
+        expect(within(row).getByText(/via team Platform/)).toBeInTheDocument();
+        expect(screen.getByText('Team: Platform')).toBeInTheDocument();
+        expect(screen.queryByLabelText('Team')).toBeNull();
+    });
+
+    it('shows no Remove or role picker on a team row, even for an admin', async () => {
+        const viaTeam = { ...member(cat, 'member'), team_id: 't1' };
+        mount(makeUser({ id: 'u-admin', org_role: 'admin' }), [viaTeam], [bob, cat], makeProject({ team_id: 't1', team_name: 'Platform' }));
+        const row = await screen.findByTestId('team-member-row-cat@x.io');
+        expect(within(row).queryByRole('button', { name: 'Remove' })).toBeNull();
+        expect(within(row).queryByRole('combobox')).toBeNull();
+        // Still addable directly, to raise their role here.
+        await userEvent.click(screen.getByLabelText('Person'));
+        expect(await screen.findByRole('option', { name: /Cat/ })).toBeInTheDocument();
     });
 });
