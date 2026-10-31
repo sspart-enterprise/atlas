@@ -478,8 +478,11 @@ describe('remaining execution on the runner', () => {
         expect((row.evidence as { base_sha?: string }).base_sha).toMatch(/^[0-9a-f]{40}$/);
         // A simulated runner asks the judge nothing: the same answer a local AI-off judge gives.
         expect(row.failures).toContain('judge: this test has criteria to grade, but AI is not enabled here');
-        const jobs = await testDb.selectFrom('runner_jobs').select(['type', 'status', 'payload_redacted']).where('runner_id', '=', runnerId).execute();
-        expect(jobs.filter((j) => j.status !== 'done')).toEqual([]);
+        // The run also starts a memory regeneration in the background: wait for it too.
+        const jobs = await until('every job to finish', async () => {
+            const all = await testDb.selectFrom('runner_jobs').select(['type', 'status', 'payload_redacted']).where('runner_id', '=', runnerId).execute();
+            return all.every((j) => j.status === 'done') ? all : null;
+        });
         const ops = jobs.filter((j) => j.type === 'repo.op').map((j) => (j.payload_redacted as { op: string }).op);
         expect(new Set(ops)).toEqual(new Set(['testOpen', 'testCollect', 'testScript']));
         expect(jobs.map((j) => j.type)).toEqual(expect.arrayContaining(['agent.run', 'prompt.oneshot']));
