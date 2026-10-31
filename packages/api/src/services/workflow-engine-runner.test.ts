@@ -8,7 +8,7 @@ import { insertItem, insertProject, insertProjectRepo } from '../../tests/_items
 import { connectFake, FakeSocket, makeRunner, until, type JobReply } from '../../tests/_fake-runner.js';
 import { resetRunnerGateway } from './runner-rpc.js';
 import { workflowsService } from './workflows.js';
-import { continueResumedRun, resumeWorkflowRun, startWorkflowRun, tickWorkflowDispatch } from './workflow-engine.js';
+import { RUNNER_REMOVED_REASON, cancelWorkflowRun, continueResumedRun, resumeWorkflowRun, startWorkflowRun, tickWorkflowDispatch } from './workflow-engine.js';
 
 let userId: string;
 let runnerId: string;
@@ -225,6 +225,41 @@ describe('runner mode: who a run goes to', { timeout: 60_000 }, () => {
         expect(await tickWorkflowDispatch()).toBe(1);
         const runs = await testDb.selectFrom('workflow_runs').select(['item_id', 'runner_id']).execute();
         expect(runs).toEqual([{ item_id: itemId, runner_id: runnerId }]);
+    });
+
+    it('a runner saying hello starts the Task that queued while it was away, without waiting for the tick', async () => {
+        sock.close();
+        await testDb.updateTable('items').set({ workflow_id: workflowId }).where('id', '=', itemId).execute();
+        await testDb.updateTable('workflows').set({ trigger: 'item_ready' }).where('id', '=', workflowId).execute();
+        expect(await tickWorkflowDispatch()).toBe(0);
+
+        const back = new FakeSocket();
+        back.reply = answers();
+        sock = await connectFake(runnerRow, {}, back);
+        await until(async () => (await testDb.selectFrom('workflow_runs').select('id').where('item_id', '=', itemId).execute()).length > 0, 'the kick to start the Task', 20_000);
+        const [started] = await testDb.selectFrom('workflow_runs').select(['id', 'runner_id']).where('item_id', '=', itemId).execute();
+        expect(started?.runner_id).toBe(runnerId);
+        await until(async () => (await run(started!.id)).status !== 'running', 'run to finish', 50_000); // reason: one run found above
+    });
+
+    it('a run whose runner was deleted parks instead of running its steps on the server', async () => {
+        sock.reply = answers({ 'checkout.prepare:': new Error('boom') });
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to park', 50_000);
+        sock.close();
+        await testDb.deleteFrom('runners').where('id', '=', runnerId).execute();
+        expect((await run(id)).runner_id).toBeNull();
+
+        await expect(resumeWorkflowRun(id)).rejects.toMatchObject({ code: 'conflict', message: RUNNER_REMOVED_REASON });
+        // A reply on the item flips it to running before anything checks the runner.
+        await testDb.updateTable('workflow_runs').set({ status: 'running' }).where('id', '=', id).execute();
+        await continueResumedRun(id);
+        const r = await run(id);
+        expect(r.status).toBe('waiting_for_owner');
+        expect(r.park_reason).toBe(RUNNER_REMOVED_REASON);
+        // Stop still works: there is nothing on the server to deliver.
+        await cancelWorkflowRun(id);
+        expect((await run(id)).status).toBe('cancelled');
     });
 
     it('a due project-level schedule starts on its user’s runner, and waits while that runner is offline', async () => {

@@ -42,7 +42,7 @@ src/
 - A job's secrets (`setup`, `redact`, `run_token`) are never written anywhere but the job's own temp
   files, which are deleted when the job ends.
 - Every job handler must be idempotent on a resent `job.start` (`client.ts` already dedupes by id).
-- `ATLAS_AI_ENABLED` (default off) decides real CLI runs vs simulated ones.
+- Agent steps run the real CLIs by default; only `ATLAS_AI_ENABLED=false` makes them simulated.
 
 ## Distribution
 

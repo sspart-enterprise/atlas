@@ -14,7 +14,7 @@ export interface IAgentRunContext {
     workspace: string;
     /** The local MCP + API proxy, e.g. `http://127.0.0.1:4500`. */
     proxyUrl: string;
-    /** ATLAS_AI_ENABLED on the runner; off = a simulated run. */
+    /** False only when ATLAS_AI_ENABLED=false on the runner: a simulated run. */
     aiEnabled: boolean;
     onLine: (stream: 'stdout' | 'stderr' | 'progress', line: string) => void;
     signal: AbortSignal;
@@ -91,7 +91,7 @@ function simulate(payload: IAgentRunPayload, ctx: IAgentRunContext): Promise<IAg
             // Starts with the marker the web's isSimulatedRun sniffs; the progress lines went out as events only.
             resolve({
                 exit: 0,
-                output: `[SIMULATED — set ATLAS_AI_ENABLED=true on the runner to use the real CLI]\n\n\`\`\`atlas-outcome\noutcome: done\nsummary: Simulated run.${checklist}\n\`\`\``,
+                output: `[SIMULATED — ATLAS_AI_ENABLED=false on the runner; unset it to use the real CLI]\n\n\`\`\`atlas-outcome\noutcome: done\nsummary: Simulated run.${checklist}\n\`\`\``,
             });
         }, stepMs);
     });

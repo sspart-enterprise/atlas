@@ -12,7 +12,9 @@ import {
     executionMode,
     isRunnerGone,
     pickRunner,
+    RUNNER_WAIT,
     runnerCommand,
+    runnerFit,
     runnerGitOp,
     runnerOfflineError,
     runnerPrepare,
@@ -90,6 +92,7 @@ describe('pickRunner', () => {
         expect(await pickRunner(null, wf())).toBeNull();
         await makeRunner('a', userId);
         expect(await pickRunner(userId, wf())).toBeNull();
+        expect(await runnerFit(userId, wf())).toEqual({ reason: RUNNER_WAIT.none });
     });
 
     it('picks a simulated runner regardless of CLIs', async () => {
@@ -112,16 +115,23 @@ describe('pickRunner', () => {
         const noCli = await makeRunner('nocli', userId);
         await connectFake(noCli, { capabilities: REAL });
         expect(await pickRunner(userId, wf(graph))).toBeNull();
+        expect(await runnerFit(userId, wf(graph))).toEqual({ reason: 'missing CLI claude' });
 
         const withCli = await makeRunner('cli', userId);
         await connectFake(withCli, { capabilities: { ...REAL, claude: true, ollama: true } });
         expect(await pickRunner(userId, wf(graph))).toBe(withCli.id);
         expect(await pickRunner(userId, wf(graph, true, true))).toBeNull();
+        expect(await runnerFit(userId, wf(graph, true, true))).toEqual({ reason: RUNNER_WAIT.gh });
         // raises_pr without push_code needs no gh.
         expect(await pickRunner(userId, wf(graph, true, false))).toBe(withCli.id);
 
+        // gh installed but logged out is not enough to open the PR.
+        const loggedOut = await makeRunner('gh-out', userId);
+        await connectFake(loggedOut, { capabilities: { ...REAL, claude: true, ollama: true, gh: true, logged_in: { gh: false } } });
+        expect(await runnerFit(userId, wf(graph, true, true))).toEqual({ reason: RUNNER_WAIT.gh });
+
         const withGh = await makeRunner('gh', userId);
-        await connectFake(withGh, { capabilities: { ...REAL, claude: true, ollama: true, gh: true } });
+        await connectFake(withGh, { capabilities: { ...REAL, claude: true, ollama: true, gh: true, logged_in: { gh: true } } });
         expect(await pickRunner(userId, wf(graph, true, true))).toBe(withGh.id);
     });
 
@@ -132,6 +142,7 @@ describe('pickRunner', () => {
         await insertProject('p1');
         await wfRun('wr-busy', r.id);
         expect(await pickRunner(userId, wf())).toBeNull();
+        expect(await runnerFit(userId, wf())).toEqual({ reason: RUNNER_WAIT.busy });
     });
 
     it('prefers the runner with fewer live runs', async () => {

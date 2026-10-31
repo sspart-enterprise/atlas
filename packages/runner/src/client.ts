@@ -39,7 +39,7 @@ export interface IStartRunnerOptions {
     workspace: string;
     /** 0 = any free port (tests); the default is the spec's 4500. */
     proxyPort?: number;
-    /** Defaults to ATLAS_AI_ENABLED === 'true'. */
+    /** Real CLIs unless ATLAS_AI_ENABLED === 'false'. */
     aiEnabled?: boolean;
     /** Where unacknowledged results are kept across restarts; defaults to the runner's config folder. */
     stateDir?: string;
@@ -73,7 +73,7 @@ interface ILiveJob {
 /** `atlas-runner run`: one outbound socket per runner. */
 export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHandle> {
     const log = opts.log ?? ((line: string) => process.stdout.write(`${line}\n`));
-    const aiEnabled = opts.aiEnabled ?? process.env['ATLAS_AI_ENABLED'] === 'true';
+    const aiEnabled = opts.aiEnabled ?? process.env['ATLAS_AI_ENABLED'] !== 'false';
     const capabilities = opts.capabilities ?? (await probeCapabilities(aiEnabled));
     const resultsDir = join(opts.stateDir ?? runnerDir(opts.name), 'results');
     mkdirSync(resultsDir, { recursive: true });
@@ -210,6 +210,7 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         if (msg.type === 'welcome') {
             backoff = 1_000;
             log(`[runner] ${msg.name} is online`);
+            if (!aiEnabled) log('[runner] SIMULATED: ATLAS_AI_ENABLED=false, so agent steps fake their output instead of running your AI CLIs');
             resolveReady(msg.runner_id);
             resendResults();
         } else if (msg.type === 'job.start') startJob(msg.job_id, msg.job_type, msg.payload);

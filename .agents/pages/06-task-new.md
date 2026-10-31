@@ -29,7 +29,7 @@ Single-page form to draft a Task and either save it as a draft or submit it. Sub
 **Actions** (stay enabled; an invalid click sets `submitAttempted` and shows every field error)
 - **Save as draft** — `POST /api/tasks`, **never** with `workflow_id`: a draft is never queued, whatever the Workflow select says.
 - **Cancel** — `/tasks`.
-- **Submit** with a workflow — `POST /api/tasks {…, workflow_id}`: the API queues it in the same request (`ready`, `workflow_id` set, `queued_for_workflow` event); toast "Submitted — <workflow> is starting". No separate status call.
+- **Submit** with a workflow — `POST /api/tasks {…, workflow_id}`: the API queues it in the same request (`ready`, `workflow_id` set, `queued_for_workflow` event); toast "Submitted — queued for <workflow>" (not "starting": it waits until a runner can take it). No separate status call.
 - **Submit** with None — `POST /api/tasks` then `PATCH /api/tasks/:id/status {status:'ready'}` (Ready, but nothing picks it up until it is queued).
 - Success navigates to `/tasks/:id`.
 

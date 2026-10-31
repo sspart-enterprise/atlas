@@ -327,7 +327,7 @@ test.describe('Jira bridge', () => {
 
     test('Jira tab fits a phone screen @mobile', async ({ page }) => {
         await goto(page, '/admin/jira');
-        await expect(page.getByText('Jira connection')).toBeVisible();
+        await expect(page.getByText('Jira connection', { exact: true })).toBeVisible();
         const overflow = await page.evaluate(
             () => document.documentElement.scrollWidth - window.innerWidth
         );

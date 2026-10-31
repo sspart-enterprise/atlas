@@ -85,6 +85,17 @@ describe('WorkflowRunDetail', () => {
         ]);
         expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Resume' })).not.toBeInTheDocument();
+        expect(screen.queryByText(/Simulated run:/)).not.toBeInTheDocument();
+    });
+
+    it('warns when a step was simulated', async () => {
+        mount(
+            makeRunDetail({
+                status: 'running',
+                steps: [makeRunStep({ id: 'r1', node_id: 'coder', status: 'completed', outcome_summary: 'Simulated run.' })],
+            })
+        );
+        expect(await screen.findByText(/Simulated run: its agent steps did not call a real AI CLI/)).toBeInTheDocument();
     });
 
     it('explains a parked run, offers Resume and resumes it', async () => {

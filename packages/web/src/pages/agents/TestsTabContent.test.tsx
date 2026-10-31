@@ -591,7 +591,8 @@ describe('TestsTabContent', () => {
                 },
                 expectations: { outcome_kind: 'asked_question' },
             });
-        });
+            // Nine MUI fields driven by userEvent take ~20s alone under coverage.
+        }, 90_000);
 
         it('closes the form and clears it after a successful create', async () => {
             mount();

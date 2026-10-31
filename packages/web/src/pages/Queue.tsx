@@ -62,7 +62,10 @@ export function Queue() {
     const unassigned = data?.unassigned ?? [];
     const nameOf = useUserNames();
     // A queued Task runs only on its owner's runner; with none online it waits.
-    const waitingOwners = (data?.owners_without_runner ?? []).map((id) => nameOf(id) ?? 'Someone');
+    const waitingOwners = (data?.owners_without_runner ?? []).map((id) => {
+        const reason = data?.runner_wait_reasons?.[id];
+        return `Waiting for ${nameOf(id) ?? 'Someone'}’s runner${reason ? `: ${reason}` : ''}`;
+    });
     const total = (k: 'running' | 'queued' | 'waiting') =>
         entries.reduce((n, e) => n + e[k].length, 0);
     const stats = [
@@ -107,8 +110,8 @@ export function Queue() {
 
             {waitingOwners.length > 0 && (
                 <Alert severity="info" sx={{ mb: 3 }}>
-                    {waitingOwners.map((n) => `Waiting for ${n}’s runner`).join(' · ')}. Their
-                    queued Tasks start when a runner is online (
+                    {waitingOwners.join(' · ')}. Their queued Tasks start when a runner that can
+                    run them is online and free (
                     <Link component={RouterLink} to="/runners">
                         My runners
                     </Link>

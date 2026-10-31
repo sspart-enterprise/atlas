@@ -1394,7 +1394,9 @@ describe('workflow engine — Owner notifications', () => {
         expect(sendExternal.mock.calls.at(-1)?.[2]).toBe('item.status_changed:waiting_for_info');
     });
 
-    it('a dispatch failure notifies once, opens the workflow and goes outward as workflow.failed', async () => {
+    it('a dispatch failure notifies the Task owner once, opens the workflow and goes outward as workflow.failed', async () => {
+        await testDb.insertInto('users').values({ id: 'pat', email: 'pat@test.atlas', display_name: 'Pat', org_role: 'member' }).execute();
+        await testDb.updateTable('items').set({ owner_user_id: 'pat' }).where('id', '=', 'ATL-2').execute();
         await testDb
             .updateTable('workflows')
             .set({ trigger: 'item_ready', graph: JSON.stringify({ nodes: [], edges: [] }) } as never)
@@ -1406,6 +1408,8 @@ describe('workflow engine — Owner notifications', () => {
         const rows = await notes();
         expect(rows).toHaveLength(1);
         expect(rows[0]).toMatchObject({ link_url: '/workflows/wf-dev', kind: 'needs_you' });
+        // The Task's owner, not the org admins.
+        expect(await testDb.selectFrom('notifications').select(['user_id', 'item_id', 'project_id']).where('id', '=', rows[0]!.id).executeTakeFirst()).toEqual({ user_id: 'pat', item_id: 'ATL-2', project_id: 'p1' }); // reason: one row asserted above
         expect(sendExternal).toHaveBeenCalledTimes(1);
         expect(sendExternal.mock.calls[0]?.[2]).toBe('workflow.failed');
     });

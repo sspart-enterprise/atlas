@@ -313,9 +313,9 @@ TDF "the status menu offers exactly…" asserts the menu equals `getValidNextSta
 | TN6 | Project select; `?project=<id or name>` preselects |  | TF (`?project=<id>`); u:TaskNew | partial | unit+e2e |
 | TN7 | Priority Low (default) / Normal / High / Urgent |  | TF (default Low stored `low`; High stored `high`) | yes | e2e |
 | TN8–TN9 | Repos: first preselected, add more, order kept; no repos → info alert, buttons off |  | TF; MR; RWP | yes | e2e |
-| TN10–TN12 | Workflow / Reporter / Assignee selects |  | u:TaskNew; PTS "/tasks/new: Workflow, Reporter and Assignee are stored; Submit with a workflow says it is starting" | unit only | unit+e2e |
+| TN10–TN12 | Workflow / Reporter / Assignee selects |  | u:TaskNew; PTS "/tasks/new: Workflow, Reporter and Assignee are stored; Submit with a workflow says it is queued" | unit only | unit+e2e |
 | TN13 | **Save as draft** (phones "Draft") → "Saved as draft — {title}" → Draft |  | TF "Save as draft lands Draft…"; PTM | partial | e2e |
-| TN14 | Submit with a workflow → "Submitted — {workflow} is starting" |  | u:TaskNew; WP; PTS "/tasks/new: … Submit with a workflow says it is starting" | unit only | unit+e2e |
+| TN14 | Submit with a workflow → "Submitted — queued for {workflow}" |  | u:TaskNew; WP; PTS "/tasks/new: … Submit with a workflow says it is queued" | unit only | unit+e2e |
 | TN15 | Submit, no workflow → Ready + "Submitted — {title}"; a failed transition is toasted by the hook and the Task stays Draft |  | TF "Submit with no workflow lands Ready…" | unit only | e2e |
 | TN16–TN17 | Invalid submit; create error toast |  | TNs; u:TaskNew | yes | unit+e2e |
 | TN18 | Buttons off while pending / no repo |  | RWP; u:TaskNew | gap | unit+e2e |

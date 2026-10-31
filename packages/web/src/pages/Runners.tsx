@@ -103,7 +103,8 @@ function AddRunner() {
                 {lines.join('\n')}
             </Box>
             <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
-                Configure prints a code: open the link it shows and approve it while signed in here.
+                Configure prints a code: open the link it shows and approve it while signed in here. Agent steps run your real AI CLIs;
+                start it with <Box component="code">ATLAS_AI_ENABLED=false</Box> only for a simulated dry run.
             </Typography>
         </Paper>
     );
