@@ -43,7 +43,7 @@ None.
 - Auth: post-onboarding only. Read-only.
 
 ## Edge cases / quirks
-- **All-time here, current-month on `/analytics`.** These two pages are *supposed* to disagree, and they reconcile: during the sweep this page's `$8.12` = completed runs `$7.5030` + closed terminal sessions `$0.6428`, while the Dashboard's September figure was `$2.28`. Read [`30-analytics.md`](30-analytics.md) before treating a difference as a bug.
+- **All-time here, current-month on `/analytics`.** These two pages are *supposed* to disagree, and they reconcile: during the sweep this page's `$8.12` = completed runs `$7.5030` + closed terminal sessions `$0.6428`, while the Dashboard's September figure was `$2.28`. Read [`30-analytics.md`](30-analytics.md) before treating a difference as a bug. Since 2026-10-30 both count every finished run and session (errored and cancelled too).
 - Task bars are **descendant-rolled** — a Task's number includes its sub-tasks' cost, so bars will not sum to the project total.
 - `paged.data?.total ?? data.task_count` is the fallback used in both the caption and the page count, so the first render (before the paged query resolves) still shows a sane total.
 

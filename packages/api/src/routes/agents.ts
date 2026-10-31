@@ -1,4 +1,5 @@
 import { visibleProjectIds, visibleWhere } from '../services/authz.js';
+import { auditFrom } from '../services/audit.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/kysely-client.js';
@@ -187,7 +188,9 @@ export async function agentsRoutes(app: FastifyInstance) {
     app.post('/api/agents', async (req, reply) => {
         const body = CreateAgentSchema.parse(req.body);
         try {
-            return reply.status(201).send(await agentsService.create(body, await actingUserId(req)));
+            const agent = await agentsService.create(body, await actingUserId(req));
+            await auditFrom(req, 'agent.create', { type: 'agent', id: agent.id }, { name: agent.name });
+            return reply.status(201).send(agent);
         } catch (err) {
             if (err instanceof ModelNotInRegistryError || err instanceof RoleNotInCatalogError) {
                 return reply.status(400).send({ error: err.message, code: err.code });
@@ -203,7 +206,9 @@ export async function agentsRoutes(app: FastifyInstance) {
             return reply.status(404).send({ error: 'Agent not found' });
         const body = UpdateAgentSchema.parse(req.body);
         try {
-            return reply.send(await agentsService.update(id, body, await actingUserId(req)));
+            const agent = await agentsService.update(id, body, await actingUserId(req));
+            if (body.prompt_md !== undefined) await auditFrom(req, 'agent.prompt_update', { type: 'agent', id });
+            return reply.send(agent);
         } catch (err) {
             if (err instanceof ModelNotInRegistryError || err instanceof RoleNotInCatalogError) {
                 return reply.status(400).send({ error: err.message, code: err.code });
@@ -218,6 +223,7 @@ export async function agentsRoutes(app: FastifyInstance) {
         if (!(await agentsService.get(id)))
             return reply.status(404).send({ error: 'Agent not found' });
         await agentsService.delete(id);
+        await auditFrom(req, 'agent.delete', { type: 'agent', id });
         return reply.status(204).send();
     });
 

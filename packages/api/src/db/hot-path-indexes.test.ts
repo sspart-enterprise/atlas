@@ -289,23 +289,23 @@ describe('migration 012 — page indexes', () => {
 
     const cases: Array<[label: string, index: string, query: string]> = [
         [
-            'dashboard / analytics spend reads completed runs index-only',
+            'dashboard / analytics spend reads finished runs index-only (finishedRun, migration 007)',
             'idx_agent_runs_completed_cover',
             `SELECT sum(total_cost_usd), sum(input_tokens), sum(output_tokens), sum(cache_read_tokens),
                     sum(cache_creation_tokens), count(*)
-               FROM agent_runs WHERE status = 'completed' AND completed_at >= now() - interval '30 days'`,
+               FROM agent_runs WHERE status IN ('completed', 'error', 'cancelled', 'setup_failed') AND completed_at >= now() - interval '30 days'`,
         ],
         [
             'per-item cost rollup',
             'idx_agent_runs_item_completed_cover',
             `SELECT item_id, sum(total_cost_usd) FROM agent_runs
-              WHERE status = 'completed' AND item_id = ANY (ARRAY['a', 'b']) GROUP BY item_id`,
+              WHERE status IN ('completed', 'error', 'cancelled', 'setup_failed') AND item_id = ANY (ARRAY['a', 'b']) GROUP BY item_id`,
         ],
         [
-            'terminal spend reads closed sessions index-only',
+            'terminal spend reads finished sessions index-only (finishedSession)',
             'idx_cli_sessions_closed_cover',
             `SELECT sum(total_cost_usd), count(*) FROM cli_sessions
-              WHERE status = 'closed' AND closed_at IS NOT NULL AND closed_at >= now() - interval '30 days'`,
+              WHERE status IN ('closed', 'errored') AND closed_at IS NOT NULL AND closed_at >= now() - interval '30 days'`,
         ],
         [
             'dashboard queue',
@@ -428,7 +428,7 @@ describe('migration 016 — analytics and keyset indexes', () => {
             'Analytics spend leaves agent tests out (notTestRun) via the partial index',
             ['idx_items_is_test', 'idx_agent_runs_completed_cover'],
             `SELECT sum(total_cost_usd), sum(input_tokens), count(*) FROM agent_runs
-              WHERE status = 'completed'
+              WHERE status IN ('completed', 'error', 'cancelled', 'setup_failed')
                 AND NOT EXISTS (SELECT 1 FROM items ti WHERE ti.id = agent_runs.item_id AND ti.is_test)
                 AND completed_at >= ${WINDOW}`,
         ],

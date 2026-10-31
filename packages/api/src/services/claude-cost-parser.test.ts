@@ -66,3 +66,22 @@ describe('parseClaudeCostFromOutput — additional branch coverage', () => {
         expect(parseClaudeCostFromOutput(emptyResult)).toBeNull();
     });
 });
+
+describe('parseClaudeCostFromOutput — a run that ended without a result event', () => {
+    const turn = (id: string, input: number, output: number) =>
+        JSON.stringify({ type: 'assistant', message: { id, model: 'claude-sonnet-4-5', usage: { input_tokens: input, output_tokens: output } } });
+
+    it('prices the streamed assistant turns (deduped by message id) against the price table', () => {
+        // msg_1 streamed twice (one event per content block) counts once.
+        const output = ['{"type":"system","subtype":"init"}', turn('msg_1', 1000, 100), turn('msg_1', 1000, 100), turn('msg_2', 2000, 200), '[ERROR] runner went away'].join('\n');
+        const cost = parseClaudeCostFromOutput(output);
+        expect(cost).toMatchObject({ input_tokens: 3000, output_tokens: 300 });
+        // 3000 × $3/M + 300 × $15/M
+        expect(cost?.total_cost_usd).toBeCloseTo(0.0135, 9);
+    });
+
+    it('prefers the result event when there is one', () => {
+        const output = [turn('msg_1', 1000, 100), JSON.stringify({ type: 'result', total_cost_usd: 0.5, usage: { input_tokens: 1 } })].join('\n');
+        expect(parseClaudeCostFromOutput(output)?.total_cost_usd).toBe(0.5);
+    });
+});

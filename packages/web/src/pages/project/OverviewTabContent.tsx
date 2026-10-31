@@ -17,8 +17,8 @@ import { AgentChip } from '../../components/AgentChip.js';
 import { KindIcon } from '../../components/KindIcon.js';
 import { relativeTime } from '../../utils/time.js';
 import type { IAgentRun, RunStatus } from '@atlas/shared';
-import { itemPath } from '../../utils/itemPath.js';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
+import { itemPath, agentRunPath } from '../../utils/itemPath.js';
 
 interface Props {
     counts: ProjectCounts;
@@ -139,7 +139,7 @@ function RecentRunRow({
                 <Tooltip title="View run" arrow placement="top">
                     <IconButton
                         component={RouterLink}
-                        to={`/agents/${run.agent_id}/runs/${run.id}`}
+                        to={agentRunPath(run.agent_id, run.id)}
                         size="small"
                         aria-label="View run"
                         sx={{

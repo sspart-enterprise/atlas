@@ -811,7 +811,21 @@ export type AuditAction =
     | 'member.update'
     | 'member.remove'
     | 'runner.register'
-    | 'runner.revoke';
+    | 'runner.revoke'
+    | 'agent.create'
+    | 'agent.delete'
+    | 'agent.prompt_update'
+    | 'workflow.create'
+    | 'workflow.update'
+    | 'workflow.delete'
+    | 'run.delete'
+    | 'cli_session.delete'
+    | 'project.create'
+    | 'repo.add'
+    | 'repo.remove'
+    | 'guardrail.create'
+    | 'guardrail.update'
+    | 'guardrail.delete';
 
 /** Append-only audit record (`audit_log`). Never carries a secret value. */
 export interface IAuditEntry {

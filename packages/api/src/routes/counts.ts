@@ -1,4 +1,4 @@
-import { visibleProjectIds } from '../services/authz.js';
+import { spendScope, visibleProjectIds } from '../services/authz.js';
 import { actingUserId } from '../services/principal.js';
 import type { FastifyInstance } from 'fastify';
 import { countsService } from '../services/counts.js';
@@ -23,8 +23,9 @@ export async function countsRoutes(app: FastifyInstance) {
         const raw = (req.query as { tz?: string } | undefined)?.tz;
         const visible = await visibleProjectIds(req);
         const me = await actingUserId(req);
+        const spend = await spendScope(req);
         const [kpis, awaiting, queue, pipelines] = await Promise.all([
-            countsService.getDashboardKpis(raw === undefined ? undefined : normalizeTz(raw), visible, me),
+            countsService.getDashboardKpis(raw === undefined ? undefined : normalizeTz(raw), visible, me, spend),
             countsService.getAwaitingItems(visible, me),
             countsService.getQueueItems(visible),
             workflowQueueService.dashboardSummary(visible),

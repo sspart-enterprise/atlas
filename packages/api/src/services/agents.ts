@@ -94,7 +94,8 @@ export async function assertModelInRegistry(
 export function asAgentRun(r: Record<string, unknown>, issueType: IssueType): IAgentRun {
     return {
         id: r['id'] as string,
-        agent_id: r['agent_id'] as string,
+        // '' = the agent was deleted (migration 007); the run and its spend stay.
+        agent_id: (r['agent_id'] as string | null) ?? '',
         issue_type: issueType,
         issue_id: (r['item_id'] as string) ?? '',
         project_id: (r['project_id'] as string | null) ?? null,

@@ -661,7 +661,7 @@ export const workflowsService = {
                 'ar.id',
                 'ar.node_id',
                 'ar.agent_id',
-                'a.name as agent_name',
+                sql<string | null>`COALESCE(a.name, ar.agent_name)`.as('agent_name'),
                 'ar.status',
                 'ar.cli',
                 'ar.model',
@@ -693,7 +693,8 @@ export const workflowsService = {
             steps: steps.map((s) => ({
                 id: s.id,
                 node_id: s.node_id ?? null,
-                agent_id: s.agent_id,
+                // '' = the agent was deleted (migration 007); agent_name still names it.
+                agent_id: s.agent_id ?? '',
                 agent_name: s.agent_name ?? null,
                 status: s.status,
                 cli: s.cli ?? null,

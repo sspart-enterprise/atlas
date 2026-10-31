@@ -1419,6 +1419,21 @@ describe('project secrets and deletion are audited', () => {
         expect(rows[1]).toMatchObject({ target_type: 'project', target_id: 'p-aud', user_id: TEST_USER_ID.admin });
         expect(JSON.stringify(rows)).not.toContain('postgres://secret');
     });
+
+    it('records a repo connected to a project', async () => {
+        await insertProject('p1', 'ATL', { git_path: '/ws/core' });
+        await insertTestCredential();
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/projects/p1/repos',
+            payload: { mode: 'connect', name: 'web', folder_path: '/ws/web', repo_url: 'https://github.com/org/repo', credential_id: 'cred-1' },
+        });
+        expect(res.statusCode).toBe(201);
+        const rows = await testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail', 'user_id']).where('action', '=', 'repo.add').execute();
+        expect(rows).toEqual([
+            { action: 'repo.add', target_type: 'project', target_id: 'p1', detail: { repo_id: res.json().id, name: 'web', mode: 'connect' }, user_id: TEST_USER_ID.admin },
+        ]);
+    });
 });
 
 

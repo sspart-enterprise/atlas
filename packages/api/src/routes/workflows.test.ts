@@ -518,7 +518,7 @@ describe('workflow runs over HTTP', () => {
         expect(resume.statusCode).toBe(409);
 
         // Workflow start and stop are audited.
-        const audit = await testDb.selectFrom('audit_log').select(['action', 'target_id']).orderBy('id').execute();
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'target_id']).where('action', 'in', ['workflow.start', 'workflow.stop']).orderBy('id').execute();
         expect(audit).toEqual([
             { action: 'workflow.start', target_id: runId },
             { action: 'workflow.stop', target_id: runId },
@@ -664,7 +664,7 @@ describe('workflow run routes — edges', () => {
         const run = await testDb.selectFrom('workflow_runs').select(['item_id', 'started_by_user_id']).where('id', '=', runId).executeTakeFirstOrThrow();
         expect(run.item_id).toBeNull();
         expect(run.started_by_user_id).not.toBeNull();
-        const audit = await testDb.selectFrom('audit_log').select(['action', 'detail']).executeTakeFirstOrThrow();
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'detail']).where('action', '=', 'workflow.start').executeTakeFirstOrThrow();
         expect(audit).toMatchObject({ action: 'workflow.start', detail: { workflow_id: wf.id, item_id: null } });
     });
 

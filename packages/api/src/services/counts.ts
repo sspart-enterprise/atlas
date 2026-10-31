@@ -1,6 +1,6 @@
-import { scopeProjects, visibleWhere } from './authz.js';
+import { runSpendCols, scopeProjects, spendWhere, visibleWhere, type ISpendScope } from './authz.js';
 import { sql, type ExpressionBuilder } from 'kysely';
-import { notTestRun, resolveWindow } from './analytics-window.js';
+import { finishedRun, finishedSession, notTestRun, resolveWindow } from './analytics-window.js';
 import { db } from '../db/kysely-client.js';
 import type { DB } from '../db/types.js';
 import type { ICostSummary, ITerminalCostSummary } from '@atlas/shared';
@@ -250,12 +250,14 @@ export const countsService = {
     /**
      * `tz` is the viewer's zone: the month spend starts at the same local month
      * start as Analytics' `window=month` and leaves agent tests out the same
-     * way, so the two figures agree. No zone = the server's own.
+     * way, and over the same `spendScope` (whose spend, not which projects are
+     * visible), so the two figures agree. No zone = the server's own.
      */
     async getDashboardKpis(
         tz: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
         visible: readonly string[] | null = null,
         userId: string | null = null,
+        spend: ISpendScope | null = null,
     ): Promise<DashboardKpis> {
         const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
         const monthStart = (await resolveWindow(tz, 'month')).start;
@@ -326,14 +328,13 @@ export const countsService = {
                     fn.sum<string>('cache_creation_tokens').as('cache_creation_tokens'),
                     fn.countAll<string>().as('run_count'),
                 ])
-                .where('status', '=', 'completed')
+                .where(finishedRun())
                 .where(notTestRun('agent_runs.item_id'))
                 .where('completed_at', '>=', monthStart)
-                .where(visibleWhere('coalesce((select it.project_id from items it where it.id = agent_runs.item_id), agent_runs.project_id)', visible, true))
+                .where(spendWhere(spend, ...runSpendCols('agent_runs')))
                 .executeTakeFirst(),
             // Manual terminal sessions for the same period. Same
-            // status-filter discipline as /api/analytics — only
-            // sessions that closed cleanly contribute.
+            // status filter as /api/analytics — finished sessions.
             db
                 .selectFrom('cli_sessions')
                 .select(({ fn }) => [
@@ -344,11 +345,10 @@ export const countsService = {
                     fn.sum<string>('cache_creation_tokens').as('cache_creation_tokens'),
                     fn.countAll<string>().as('session_count'),
                 ])
-                .where('status', '=', 'closed')
+                .where(finishedSession())
                 .where('closed_at', 'is not', null)
                 .where('closed_at', '>=', monthStart)
-                // Terminal sessions are personal: the caller's own spend.
-                .$if(userId !== null, (q) => q.where('user_id', '=', userId as string))
+                .where(spendWhere(spend, 'cli_sessions.user_id', 'cli_sessions.project_id'))
                 .executeTakeFirst(),
         ]);
         const [agentStatsByCategory, todaysPass] = await Promise.all([
@@ -525,7 +525,7 @@ export const countsService = {
                     ])
                 )
                 .execute(),
-            // Sum cost across all completed runs for items in this project
+            // Sum cost across all finished runs for items in this project
             // (including project-scope runs via agent_runs.project_id) using
             // a LEFT JOIN through items to capture item-attached runs.
             db
@@ -539,7 +539,7 @@ export const countsService = {
                     fn.sum<string>('r.cache_creation_tokens').as('cache_creation_tokens'),
                     fn.countAll<string>().as('run_count'),
                 ])
-                .where('r.status', '=', 'completed')
+                .where(finishedRun('r.status'))
                 .where('r.completed_at', '>=', projMonthStart)
                 .where((eb) =>
                     eb.or([eb('r.project_id', '=', projectId), eb('i.project_id', '=', projectId)])
@@ -559,7 +559,7 @@ export const countsService = {
                     fn.countAll<string>().as('session_count'),
                 ])
                 .where('project_id', '=', projectId)
-                .where('status', '=', 'closed')
+                .where(finishedSession())
                 .where('closed_at', 'is not', null)
                 .where('closed_at', '>=', projMonthStart)
                 .executeTakeFirst(),

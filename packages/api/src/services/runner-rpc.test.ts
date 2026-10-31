@@ -294,7 +294,7 @@ describe('cancelAgentRunJob', () => {
         void callRunner(runner.id, 'command.run', {}).catch(() => undefined);
         void callRunner(runner.id, 'agent.run', {}, { agentRunId: 'ar-1' }).catch(() => undefined);
         await until(() => sock.of('job.start').length === 2, 'starts');
-        const id = sock.of('job.start')[1]!.job_id;
+        const id = sock.of('job.start').find((m) => m.job_type === 'agent.run')!.job_id;
         expect(cancelAgentRunJob('ar-1')).toBe(true);
         expect(sock.of('job.cancel')).toEqual([{ type: 'job.cancel', job_id: id }]);
         await until(async () => (await jobRow(id)).status === 'cancelled', 'cancelled');

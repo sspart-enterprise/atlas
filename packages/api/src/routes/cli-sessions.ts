@@ -7,6 +7,7 @@
 // from the existing worktree-orchestrator (no new exports needed).
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { auditFrom } from '../services/audit.js';
 import type { WebSocket } from '@fastify/websocket';
 import type { ItemType } from '../db/types.js';
 import { randomUUID } from 'node:crypto';
@@ -608,6 +609,8 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 .set({
                     status: 'errored',
                     updated_at: new Date().toISOString(),
+                    // A finished session: its spend lands in the window it ended in (`finishedSession`).
+                    closed_at: new Date().toISOString(),
                 })
                 .where('id', '=', sessionId)
                 .execute();
@@ -785,7 +788,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 const reason = err instanceof CliSessionSpawnError ? err.kind : 'pty_failed';
                 await db
                     .updateTable('cli_sessions')
-                    .set({ status: 'errored', updated_at: new Date().toISOString() })
+                    .set({ status: 'errored', updated_at: new Date().toISOString(), closed_at: new Date().toISOString() })
                     .where('id', '=', sessionId)
                     .execute();
                 try {
@@ -1386,6 +1389,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         if (onRunner(session)) await killOnRunner(session);
         else hostKillSessionPty(id);
         await db.deleteFrom('cli_sessions').where('id', '=', id).execute();
+        await auditFrom(req, 'cli_session.delete', { type: 'cli_session', id });
         return reply.status(204).send();
     });
 

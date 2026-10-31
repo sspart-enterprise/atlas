@@ -79,7 +79,9 @@ export async function projectsRoutes(app: FastifyInstance) {
     app.post('/api/projects', async (req, reply) => {
         const body = CreateProjectSchema.parse(req.body);
         try {
-            return reply.status(201).send(await projectsService.create(body, requireUser(req).id));
+            const project = await projectsService.create(body, requireUser(req).id);
+            await auditFrom(req, 'project.create', { type: 'project', id: project.id }, { name: project.name });
+            return reply.status(201).send(project);
         } catch (err) {
             if (err instanceof PrefixCollisionError) {
                 return reply.status(409).send({
@@ -344,6 +346,7 @@ export async function projectsRoutes(app: FastifyInstance) {
                 default_branch: verified.head?.branch ?? 'main',
             });
             await credentialsService.markUsed(body.credential_id);
+            await auditFrom(req, 'repo.add', { type: 'project', id }, { repo_id: repo.id, name: body.name, mode: 'connect' });
             return reply.status(201).send(repo);
         }
         const project = await projectsService.get(id);
@@ -377,6 +380,7 @@ export async function projectsRoutes(app: FastifyInstance) {
                 }),
             })
         );
+        await auditFrom(req, 'repo.add', { type: 'project', id }, { name: body.name, mode: 'clone', clone_id: cloneId });
         return reply.status(202).send({ clone_id: cloneId, destination });
     });
 
@@ -389,6 +393,7 @@ export async function projectsRoutes(app: FastifyInstance) {
     app.delete('/api/projects/:id/repos/:repoId', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };
         await projectReposService.remove(id, repoId);
+        await auditFrom(req, 'repo.remove', { type: 'project', id }, { repo_id: repoId });
         return reply.status(204).send();
     });
 

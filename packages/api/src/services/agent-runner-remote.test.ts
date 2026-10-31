@@ -1,6 +1,6 @@
 // `agent.run`: an agent step shipped to a runner (here a fake
 // socket). The run row, the bundle and the result handling are real.
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IAgent, IAgentRunPayload } from '@atlas/shared';
 import { createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
@@ -105,6 +105,10 @@ describe('spawnAgentRunOnRunner', { timeout: 90_000 }, () => {
         };
         const runId = await spawnAgentRunOnRunner(input());
         expect((await settled(runId)).output_text).toContain(RUNNER_LOST_MARKER);
+        // errorRun notifies after the row settles; let it finish before the next test truncates.
+        await vi.waitFor(async () => {
+            expect(await testDb.selectFrom('notifications').select('id').where('event_type', '=', 'agent_error_no_item').executeTakeFirst()).toBeDefined();
+        }, { timeout: 10_000 });
     });
 
     it('records a setup failure the runner reports', async () => {

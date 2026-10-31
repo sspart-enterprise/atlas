@@ -90,11 +90,12 @@ describe('costRollupForRoot', () => {
             cache_read_t: 5,
             completed_at: new Date().toISOString(),
         });
-        // Failed runs must NOT inflate the rollup.
+        // A run still in flight does not count until it finishes (a finished
+        // one counts however it ended: `finishedRun`).
         await seedRun({
             id: 'r3',
             item_id: 'ATL-2',
-            status: 'error',
+            status: 'in_progress',
             cost: 99,
             completed_at: new Date().toISOString(),
         });

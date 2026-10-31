@@ -173,12 +173,16 @@ export async function workflowsRoutes(app: FastifyInstance) {
 
     app.post('/api/workflows', async (req, reply) => {
         const input = parseBody(CreateWorkflowSchema, req.body);
-        return reply.status(201).send(await workflowsService.create(input));
+        const wf = await workflowsService.create(input);
+        await auditFrom(req, 'workflow.create', { type: 'workflow', id: wf.id }, { name: wf.name });
+        return reply.status(201).send(wf);
     });
 
     app.post('/api/workflows/from-template', async (req, reply) => {
         const { template_id, project_id } = parseBody(CreateWorkflowFromTemplateSchema, req.body);
-        return reply.status(201).send(await workflowsService.createFromTemplate(template_id, project_id));
+        const wf = await workflowsService.createFromTemplate(template_id, project_id);
+        await auditFrom(req, 'workflow.create', { type: 'workflow', id: wf.id }, { name: wf.name, template_id });
+        return reply.status(201).send(wf);
     });
 
     // Pull the workflow's upstream again. Explicit on purpose — this replaces
@@ -211,12 +215,15 @@ export async function workflowsRoutes(app: FastifyInstance) {
     app.patch('/api/workflows/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         const patch = parseBody(UpdateWorkflowSchema, req.body);
-        return reply.send(await workflowsService.update(id, patch));
+        const wf = await workflowsService.update(id, patch);
+        await auditFrom(req, 'workflow.update', { type: 'workflow', id }, { fields: Object.keys(patch).sort() });
+        return reply.send(wf);
     });
 
     app.delete('/api/workflows/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         await workflowsService.remove(id);
+        await auditFrom(req, 'workflow.delete', { type: 'workflow', id });
         return reply.status(204).send();
     });
 

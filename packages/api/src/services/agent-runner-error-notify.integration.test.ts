@@ -8,7 +8,7 @@ vi.mock('./external-notifications.js', () => ({
 }));
 vi.mock('./web-push.js', () => ({ sendWebPushForNotification: vi.fn().mockResolvedValue(undefined) }));
 
-import { spawnAgentRun } from './agent-runner.js';
+import { errorRun, spawnAgentRun } from './agent-runner.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 
@@ -54,6 +54,29 @@ async function errorRow(eventType: string) {
         .where('event_type', '=', eventType)
         .executeTakeFirstOrThrow();
 }
+
+describe('errorRun keeps what the run streamed', () => {
+    it('stores the flushed transcript ahead of the error and prices its turns', async () => {
+        const turn = JSON.stringify({ type: 'assistant', message: { id: 'msg_1', model: 'claude-sonnet-4-5', usage: { input_tokens: 1000, output_tokens: 100 } } });
+        await testDb
+            .insertInto('agent_runs')
+            .values({ id: 'r-lost', agent_id: 'agent-coder', status: 'in_progress', output_text: `${turn}\n` })
+            .execute();
+        await errorRun('r-lost', 'agent-coder', null, null, '[runner-lost] runner went away');
+        const row = await testDb.selectFrom('agent_runs').select(['status', 'output_text', 'total_cost_usd', 'input_tokens']).where('id', '=', 'r-lost').executeTakeFirstOrThrow();
+        expect(row.status).toBe('error');
+        expect(row.output_text).toBe(`${turn}\n[ERROR] [runner-lost] runner went away`);
+        expect(row.input_tokens).toBe(1000);
+        expect(row.total_cost_usd).toBeCloseTo(0.0045, 9);
+    });
+
+    it('does not repeat output the message already carries (the exit-code path)', async () => {
+        await testDb.insertInto('agent_runs').values({ id: 'r-exit', agent_id: 'agent-coder', status: 'in_progress', output_text: 'line 1\n' }).execute();
+        await errorRun('r-exit', 'agent-coder', null, null, 'CLI exited with code 1\n\nline 1\nline 2\n');
+        const row = await testDb.selectFrom('agent_runs').select('output_text').where('id', '=', 'r-exit').executeTakeFirstOrThrow();
+        expect(row.output_text).toBe('[ERROR] CLI exited with code 1\n\nline 1\nline 2\n');
+    });
+});
 
 describe('errorRun outside a workflow', () => {
     it('a standalone run that fails to start notifies under "Agent Run Failed (no item)", not run-finished', { timeout: 30_000 }, async () => {

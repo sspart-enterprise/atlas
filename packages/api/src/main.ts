@@ -5,7 +5,8 @@ import { startAgentSchedulerPoller } from './services/agent-schedule-registry.js
 import { syncToolCatalog } from './services/tool-catalog-sync.js';
 import { syncAgentDefaults } from './services/agent-defaults-sync.js';
 import { sweepOrphanSetupTmpfiles } from './services/project-setup-runner.js';
-import { runOutputRegistry } from './services/agent-runner.js';
+import { parseCostFromOutput, runOutputRegistry } from './services/agent-runner.js';
+import { asAgentCli } from '@atlas/shared';
 import { onStepFinished } from './services/workflow-engine.js';
 import knexConfig from './db/knex-config.js';
 import { bootStep } from './utils/boot-errors.js';
@@ -132,6 +133,12 @@ async function failOrphanedRuns(opts: { cutoffMs: number }): Promise<void> {
                 });
             if (result > 0) {
                 console.log(`[api] orphaned runs cleaned up: ${result}`);
+            }
+            // A dead run was still billed for every turn its last flush captured.
+            const unpriced = await knex('agent_runs').select('id', 'cli', 'output_text').whereIn('id', orphanRunIds).whereNull('total_cost_usd');
+            for (const r of unpriced as Array<{ id: string; cli: string | null; output_text: string | null }>) {
+                const cost = parseCostFromOutput(r.output_text ?? '', asAgentCli(r.cli));
+                if (cost) await knex('agent_runs').where('id', r.id).update(cost);
             }
 
             // ADR 0014 — the workflow engine owns the item, the worktree and

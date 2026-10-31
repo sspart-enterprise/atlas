@@ -8,7 +8,7 @@ import { ANALYTICS_WINDOWS, AnalyticsQuerySchema, asAgentCli, ISSUE_TYPES } from
 import { costRollupForRoot, costRowsForRoot } from '../services/item-cost-tree.js';
 import { countShippedTasks, deliveryAnalytics } from '../services/analytics-delivery.js';
 import { workflowAnalytics } from '../services/analytics-workflows.js';
-import { normalizeTz, notTestRun, resolveWindow } from '../services/analytics-window.js';
+import { finishedRun, finishedSession, normalizeTz, notTestRun, resolveWindow } from '../services/analytics-window.js';
 import { cacheSavings, spendInsight } from '../services/analytics-spend.js';
 import type { ItemType } from '../db/types.js';
 
@@ -139,7 +139,7 @@ async function projectTaskRollup(projectId: string, limit: number, offset: numbe
                 MAX(r.completed_at) AS last_run_at_ts
               FROM tree
               LEFT JOIN agent_runs r
-                ON r.item_id = tree.id AND r.status = 'completed' AND ${seen}
+                ON r.item_id = tree.id AND ${finishedRun('r.status')} AND ${seen}
               LEFT JOIN items_live e ON e.id = tree.root_id
              GROUP BY tree.root_id, e.title
         )
@@ -227,7 +227,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
             topRunsRows,
             monthlyRows,
             // Terminal-session aggregates. Same shape as the agent_runs
-            // queries above but pivot on `cli_sessions` with status='closed'
+            // queries above but pivot on finished `cli_sessions` (`finishedSession`)
             // and `closed_at` as the period anchor. See `migration 019` —
             // these columns are populated at session close by
             // `cli-transcript-ingest.ts` via the per-CLI usage parsers.
@@ -250,7 +250,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.sum<string>('cache_creation_tokens').as('cache_creation_tokens'),
                         fn.countAll<string>().as('run_count'),
                     ])
-                    .where('status', '=', 'completed')
+                    .where(finishedRun())
                     .where(notTestRun('agent_runs.item_id'))
                     .where(spendWhere(scope, ...runSpendCols('agent_runs')))
                     .where(sql`completed_at`, '>=', monthStartSql)
@@ -269,7 +269,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.sum<string>('cache_read_tokens').as('cache_read_tokens'),
                         fn.countAll<string>().as('run_count'),
                     ])
-                    .where('status', '=', 'completed')
+                    .where(finishedRun())
                     .where(notTestRun('agent_runs.item_id'))
                     .where(spendWhere(scope, ...runSpendCols('agent_runs')))
                     .where(sql`completed_at`, '>=', monthStartSql)
@@ -283,17 +283,18 @@ export async function analyticsRoutes(app: FastifyInstance) {
                     .leftJoin('agents as a', 'a.id', 'r.agent_id')
                     .select(({ fn }) => [
                         'r.agent_id as agent_id',
-                        'a.name as agent_name',
+                        // A deleted agent's runs keep their spend (migration 007) and the name stamped on them.
+                        sql<string | null>`COALESCE(a.name, r.agent_name)`.as('agent_name'),
                         fn.sum<string>('r.total_cost_usd').as('total_cost_usd'),
                         fn.sum<string>('r.input_tokens').as('input_tokens'),
                         fn.sum<string>('r.output_tokens').as('output_tokens'),
                         fn.countAll<string>().as('run_count'),
                     ])
-                    .where('r.status', '=', 'completed')
+                    .where(finishedRun('r.status'))
                     .where(notTestRun('r.item_id'))
                     .where(spendWhere(scope, ...runSpendCols('r')))
                     .where(sql`r.completed_at`, '>=', monthStartSql)
-                    .groupBy(['r.agent_id', 'a.name'])
+                    .groupBy(sql`r.agent_id, COALESCE(a.name, r.agent_name)`)
                     .orderBy(sql`SUM(r.total_cost_usd)`, 'desc')
                     .execute(),
 
@@ -310,7 +311,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.sum<string>('r.total_cost_usd').as('total_cost_usd'),
                         fn.countAll<string>().as('run_count'),
                     ])
-                    .where('r.status', '=', 'completed')
+                    .where(finishedRun('r.status'))
                     .where(notTestRun('r.item_id'))
                     .where(spendWhere(scope, ...runSpendCols('r')))
                     .where(sql`r.completed_at`, '>=', monthStartSql)
@@ -326,7 +327,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                     .select([
                         'r.id as run_id',
                         'r.agent_id as agent_id',
-                        'a.name as agent_name',
+                        sql<string | null>`COALESCE(a.name, r.agent_name)`.as('agent_name'),
                         'i.type as issue_type',
                         'r.item_id as issue_id',
                         'r.total_cost_usd as total_cost_usd',
@@ -335,7 +336,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         'r.cache_read_tokens as cache_read_tokens',
                         'r.created_at as created_at',
                     ])
-                    .where('r.status', '=', 'completed')
+                    .where(finishedRun('r.status'))
                     .where(notTestRun('r.item_id'))
                     .where(spendWhere(scope, ...runSpendCols('r')))
                     .where(sql`r.completed_at`, '>=', monthStartSql)
@@ -355,7 +356,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.sum<string>('cache_read_tokens').as('cache_read_tokens'),
                         fn.countAll<string>().as('run_count'),
                     ])
-                    .where('status', '=', 'completed')
+                    .where(finishedRun())
                     .where(notTestRun('agent_runs.item_id'))
                     .where(spendWhere(scope, ...runSpendCols('agent_runs')))
                     .where(sql`completed_at`, '>=', twelveStartSql)
@@ -368,7 +369,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                 // response can stitch them onto the same daily / monthly
                 // arrays. Period anchor is `closed_at` (vs `completed_at`).
 
-                // Terminal summary (status='closed', closed this month).
+                // Terminal summary (finished, closed this month).
                 db
                     .selectFrom('cli_sessions')
                     .select(({ fn }) => [
@@ -379,7 +380,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.sum<string>('cache_creation_tokens').as('cache_creation_tokens'),
                         fn.countAll<string>().as('session_count'),
                     ])
-                    .where('status', '=', 'closed')
+                    .where(finishedSession())
                     .where(spendWhere(scope, 'cli_sessions.user_id', 'cli_sessions.project_id'))
                     .where(sql`closed_at`, 'is not', null)
                     .where(sql`closed_at`, '>=', monthStartSql)
@@ -400,7 +401,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.sum<string>('cache_read_tokens').as('cache_read_tokens'),
                         fn.countAll<string>().as('session_count'),
                     ])
-                    .where('status', '=', 'closed')
+                    .where(finishedSession())
                     .where(spendWhere(scope, 'cli_sessions.user_id', 'cli_sessions.project_id'))
                     .where(sql`closed_at`, 'is not', null)
                     .where(sql`closed_at`, '>=', monthStartSql)
@@ -418,7 +419,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.sum<string>('output_tokens').as('output_tokens'),
                         fn.countAll<string>().as('session_count'),
                     ])
-                    .where('status', '=', 'closed')
+                    .where(finishedSession())
                     .where(spendWhere(scope, 'cli_sessions.user_id', 'cli_sessions.project_id'))
                     .where(sql`closed_at`, 'is not', null)
                     .where(sql`closed_at`, '>=', monthStartSql)
@@ -436,7 +437,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.sum<string>('s.total_cost_usd').as('total_cost_usd'),
                         fn.countAll<string>().as('session_count'),
                     ])
-                    .where('s.status', '=', 'closed')
+                    .where(finishedSession('s.status'))
                     .where(spendWhere(scope, 's.user_id', 's.project_id'))
                     .where(sql`s.closed_at`, 'is not', null)
                     .where(sql`s.closed_at`, '>=', monthStartSql)
@@ -460,7 +461,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         's.cache_read_tokens as cache_read_tokens',
                         's.closed_at as closed_at',
                     ])
-                    .where('s.status', '=', 'closed')
+                    .where(finishedSession('s.status'))
                     .where(spendWhere(scope, 's.user_id', 's.project_id'))
                     .where(sql`s.closed_at`, 'is not', null)
                     .where(sql`s.closed_at`, '>=', monthStartSql)
@@ -478,7 +479,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                         fn.sum<string>('total_cost_usd').as('total_cost_usd'),
                         fn.countAll<string>().as('session_count'),
                     ])
-                    .where('status', '=', 'closed')
+                    .where(finishedSession())
                     .where(spendWhere(scope, 'cli_sessions.user_id', 'cli_sessions.project_id'))
                     .where(sql`closed_at`, 'is not', null)
                     .where(sql`closed_at`, '>=', twelveStartSql)
@@ -491,7 +492,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
             db
                 .selectFrom('agent_runs')
                 .select(({ fn }) => fn.sum<string>('total_cost_usd').as('usd'))
-                .where('status', '=', 'completed')
+                .where(finishedRun())
                 .where(notTestRun('agent_runs.item_id'))
                     .where(spendWhere(scope, ...runSpendCols('agent_runs')))
                 .where(sql`completed_at`, '>=', sql`${win.previous_start}::timestamptz`)
@@ -500,7 +501,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
             db
                 .selectFrom('cli_sessions')
                 .select(({ fn }) => fn.sum<string>('total_cost_usd').as('usd'))
-                .where('status', '=', 'closed')
+                .where(finishedSession())
                     .where(spendWhere(scope, 'cli_sessions.user_id', 'cli_sessions.project_id'))
                 .where(sql`closed_at`, '>=', sql`${win.previous_start}::timestamptz`)
                 .where(sql`closed_at`, '<', sql`${win.previous_end}::timestamptz`)
@@ -514,7 +515,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                     fn.sum<string>('cache_read_tokens').as('cache_read_tokens'),
                     fn.countAll<string>().as('count'),
                 ])
-                .where('status', '=', 'completed')
+                .where(finishedRun())
                 .where(notTestRun('agent_runs.item_id'))
                     .where(spendWhere(scope, ...runSpendCols('agent_runs')))
                 .where(sql`completed_at`, '>=', monthStartSql)
@@ -529,7 +530,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                     fn.sum<string>('cache_read_tokens').as('cache_read_tokens'),
                     fn.countAll<string>().as('count'),
                 ])
-                .where('status', '=', 'closed')
+                .where(finishedSession())
                     .where(spendWhere(scope, 'cli_sessions.user_id', 'cli_sessions.project_id'))
                 .where(sql`closed_at`, '>=', monthStartSql)
                 .groupBy(['cli', 'model'])
@@ -791,7 +792,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
         const scope = await spendScope(req);
         const seen = spendWhere(scope, ...runSpendCols('r'));
 
-        // One pass: every item in the project, joined to its completed
+        // One pass: every item in the project, joined to its finished
         // runs. Aggregating in SQL covers the project totals + the
         // byKind breakdown; aggregating per-task descendant trees in
         // a separate CTE keeps `topTasks` truthful even when tasks
@@ -827,14 +828,14 @@ export async function analyticsRoutes(app: FastifyInstance) {
                     COUNT(DISTINCT i.id)::text AS item_count
                   FROM items_live i
                   LEFT JOIN agent_runs r
-                    ON r.item_id = i.id AND r.status = 'completed' AND ${seen}
+                    ON r.item_id = i.id AND ${finishedRun('r.status')} AND ${seen}
                  WHERE i.project_id = ${projectId}
                  GROUP BY i.type
             `.execute(db),
             projectTaskRollup(projectId, 25, 0, seen),
             // Terminal-session summary scoped to this project. All-time
             // (matches the agent-run rollups above, which are also
-            // all-time for the drill-down). Status='closed' only — same
+            // all-time for the drill-down). Finished sessions only — same
             // discipline as the main /analytics surface.
             db
                 .selectFrom('cli_sessions')
@@ -848,7 +849,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                 ])
                 .where('project_id', '=', projectId)
                 .where(spendWhere(scope, 'cli_sessions.user_id', 'cli_sessions.project_id'))
-                .where('status', '=', 'closed')
+                .where(finishedSession())
                 .where(sql`closed_at`, 'is not', null)
                 .executeTakeFirst(),
             // Per-CLI split (claude vs copilot) for the same project.
@@ -863,7 +864,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                 ])
                 .where('project_id', '=', projectId)
                 .where(spendWhere(scope, 'cli_sessions.user_id', 'cli_sessions.project_id'))
-                .where('status', '=', 'closed')
+                .where(finishedSession())
                 .where(sql`closed_at`, 'is not', null)
                 .groupBy('cli')
                 .orderBy(sql`SUM(total_cost_usd)`, 'desc')
@@ -888,7 +889,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
                 ])
                 .where('s.project_id', '=', projectId)
                 .where(spendWhere(scope, 's.user_id', 's.project_id'))
-                .where('s.status', '=', 'closed')
+                .where(finishedSession('s.status'))
                 .where(sql`s.closed_at`, 'is not', null)
                 .where('s.total_cost_usd', 'is not', null)
                 .orderBy('s.total_cost_usd', 'desc')

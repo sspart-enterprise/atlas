@@ -38,6 +38,7 @@ import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
 import { RunChangesSection } from './RunChangesSection.js';
 import { nodeRunStates, toFlow } from './graph.js';
 import { durationLabel, itemPathIn } from './labels.js';
+import { agentRunPath } from '../../utils/itemPath.js';
 
 /**
  * How a gate verdict reads at a glance.
@@ -560,7 +561,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                               <StepRow
                                   key={s.id}
                                   step={s}
-                                  onOpen={() => navigate(`/agents/${s.agent_id}/runs/${s.id}`)}
+                                  onOpen={() => navigate(agentRunPath(s.agent_id, s.id))}
                               />
                           ))}
                     {/* A check's checker step appears above; this section shows

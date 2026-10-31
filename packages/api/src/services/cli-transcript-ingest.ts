@@ -3,6 +3,8 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { db } from '../db/kysely-client.js';
+import { redactSecretValues } from './project-setup-runner.js';
+import { secretValues } from './runner-exec.js';
 import {
     parseClaudePtyUsage,
     parseClaudeSubagentUsage,
@@ -166,6 +168,7 @@ export async function ingestTranscript(
             'model',
             'transcript_jsonl',
             'transcript_ingested_at',
+            'project_id',
         ])
         .where('id', '=', sessionId)
         .executeTakeFirst();
@@ -268,10 +271,22 @@ export async function ingestTranscript(
     const usage =
         parsedUsage && rawCli === 'ollama' ? { ...parsedUsage, total_cost_usd: 0 } : parsedUsage;
 
+    // What the session printed is stored with the org + project secret values
+    // masked, the rule a runner applies to a run's output. A secret set that
+    // cannot be loaded withholds the transcript rather than store it unmasked.
+    let stored = content;
+    if (content) {
+        try {
+            stored = redactSecretValues(content, await secretValues(row.project_id));
+        } catch {
+            stored = null;
+        }
+    }
+
     await db
         .updateTable('cli_sessions')
         .set({
-            transcript_jsonl: content,
+            transcript_jsonl: stored,
             transcript_ingested_at: nowIso,
             ...(usage
                 ? {
@@ -305,7 +320,7 @@ export async function ingestTranscript(
         );
     }
 
-    return { jsonl_content: content, ingested_at: nowIso, source: cli };
+    return { jsonl_content: stored, ingested_at: nowIso, source: cli };
 }
 
 interface SubagentIngestArgs {

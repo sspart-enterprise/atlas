@@ -15,6 +15,8 @@ vi.mock('node:os', async (importOrig) => {
 import { ingestTranscript, encodeClaudeProjectDir, claudeRecordedCwd } from './cli-transcript-ingest.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
+import { projectEnvFileService } from './project-env-file.js';
+import { environmentSecretsService } from './environment-secrets.js';
 
 // CTI = cli-transcript-ingest; unique prefix avoids PG FK collisions.
 const SESSION_PREFIX = 'cti';
@@ -353,6 +355,21 @@ describe('ingestTranscript — copilot', () => {
 // ---------------------------------------------------------------------------
 // ingestTranscript — claude happy path
 // ---------------------------------------------------------------------------
+describe('ingestTranscript — secret masking', () => {
+    it('stores the transcript with org and project secret values (4+ chars) masked, as a runner masks a run', async () => {
+        const sessionId = `${SESSION_PREFIX}-mask`;
+        await insertSession({ id: sessionId, cli: 'claude' });
+        await projectEnvFileService.dbUpsert('p-cti', [{ key: 'DB_PASS', value: 'hunter2-secret' }, { key: 'SHORT', value: 'abc' }]);
+        await environmentSecretsService.replaceAll([{ key: 'ORG_TOKEN', value: 'ghp_orgtoken' }]);
+        const content = '{"type":"user","message":{"content":"pw hunter2-secret token ghp_orgtoken abc"}}\n';
+        const result = await ingestTranscript(sessionId, { content });
+        const masked = '{"type":"user","message":{"content":"pw *** token *** abc"}}\n';
+        expect(result!.jsonl_content).toBe(masked);
+        const row = await testDb.selectFrom('cli_sessions').select('transcript_jsonl').where('id', '=', sessionId).executeTakeFirstOrThrow();
+        expect(row.transcript_jsonl).toBe(masked);
+    });
+});
+
 describe('ingestTranscript — claude', () => {
     it('resolves claude path from worktree_path + claude_session_id and ingests (CTI-CLAUDE)', async () => {
         const sessionId = `${SESSION_PREFIX}-cl1`;

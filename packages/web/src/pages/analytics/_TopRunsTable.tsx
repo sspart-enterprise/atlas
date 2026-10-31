@@ -6,6 +6,7 @@ import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { formatAbsolute } from '../../utils/time.js';
 import { Card, ChartEmpty, ChartTitle, CHART_COLORS, ITEM_TYPE_LABEL, MONO } from './_chrome.js';
+import { agentRunPath } from '../../utils/itemPath.js';
 
 interface TopRun {
     run_id: string;
@@ -129,7 +130,7 @@ export function TopRunsTable({
                                 <Box sx={{ minWidth: 0 }}>
                                     <Typography
                                         component={RouterLink}
-                                        to={`/agents/${run.agent_id}/runs/${run.run_id}`}
+                                        to={agentRunPath(run.agent_id, run.run_id)}
                                         sx={{
                                             fontSize: 13,
                                             fontWeight: 600,

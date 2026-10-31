@@ -44,7 +44,7 @@ afterAll(async () => {
 async function insertRun(opts: {
     id: string;
     item_id: string;
-    status?: 'completed' | 'in_progress' | 'error' | 'cancelled';
+    status?: 'completed' | 'in_progress' | 'error' | 'cancelled' | 'setup_failed';
     total_cost_usd?: number;
     input_tokens?: number;
     output_tokens?: number;
@@ -80,17 +80,15 @@ describe('GET /api/analytics/project/:projectId — drill-down (W2)', () => {
         // Tree: p1 → task ATL-1 → (sub_task ATL-2, sub_task ATL-3)
         const ids = await seedFullTree();
         // Costs spread across the tree so we can verify the rollup. Total
-        // for the project: 1 + 2 + 3 = $6. byKind: task=1, sub_task=5.
+        // for the project: 1 + 2 + 3 + 0.75 = $6.75. byKind: task=1, sub_task=5.75.
         await insertRun({ id: 'r-task', item_id: ids.taskId, total_cost_usd: 1.0 });
         await insertRun({ id: 'r-sub1', item_id: ids.subTaskId, total_cost_usd: 2.0 });
         await insertRun({ id: 'r-sub2', item_id: ids.subTask2Id, total_cost_usd: 3.0 });
-        // Non-completed runs must NOT count.
-        await insertRun({
-            id: 'r-cancelled',
-            item_id: ids.subTaskId,
-            status: 'cancelled',
-            total_cost_usd: 99.0,
-        });
+        // Every FINISHED run counts (owner ruling 2026-10-30): a stopped step
+        // was still paid for. One still running does not, until it ends.
+        await insertRun({ id: 'r-cancelled', item_id: ids.subTaskId, status: 'cancelled', total_cost_usd: 0.5 });
+        await insertRun({ id: 'r-error', item_id: ids.subTaskId, status: 'error', total_cost_usd: 0.25 });
+        await insertRun({ id: 'r-live', item_id: ids.subTaskId, status: 'in_progress', total_cost_usd: 99.0 });
 
         const res = await app.inject({
             method: 'GET',
@@ -100,19 +98,19 @@ describe('GET /api/analytics/project/:projectId — drill-down (W2)', () => {
         const body = res.json();
 
         expect(body.project).toEqual({ id: 'p1', name: 'Project p1' });
-        expect(body.totals.total_cost_usd).toBeCloseTo(6, 5);
-        expect(body.totals.run_count).toBe(3);
+        expect(body.totals.total_cost_usd).toBeCloseTo(6.75, 5);
+        expect(body.totals.run_count).toBe(5);
         expect(body.task_count).toBe(1);
 
         const byKind: Record<string, number> = {};
         for (const k of body.byKind) byKind[k.type] = k.total_cost_usd;
-        expect(byKind).toEqual({ task: expect.closeTo(1.0, 5), sub_task: expect.closeTo(5.0, 5) });
+        expect(byKind).toEqual({ task: expect.closeTo(1.0, 5), sub_task: expect.closeTo(5.75, 5) });
 
         // The one task appears in topTasks with its full descendant
-        // rollup: 1 (self) + 2 + 3 = 6.
+        // rollup: 1 (self) + 2 + 3 + 0.75 = 6.75.
         expect(body.topTasks).toHaveLength(1);
         expect(body.topTasks[0].id).toBe(ids.taskId);
-        expect(body.topTasks[0].totals.total_cost_usd).toBeCloseTo(6, 5);
+        expect(body.topTasks[0].totals.total_cost_usd).toBeCloseTo(6.75, 5);
         expect(body.topTasks[0].descendant_count).toBe(2);
     });
 
@@ -698,9 +696,9 @@ describe('GET /api/analytics — terminal aggregation', () => {
         expect(body.terminalSummary.cache_creation_tokens).toBe(100);
     });
 
-    it('excludes active / paused / errored sessions from every aggregate', async () => {
-        // An open session, a paused one, and an errored one all carry
-        // very expensive cost numbers. None should leak into the response.
+    it('counts every finished session (closed + errored), never an active or paused one', async () => {
+        // Owner ruling 2026-10-30: a session that errored was still billed.
+        // Open and paused sessions are still running and stay out until they end.
         const ids = await seedFullTree();
         await insertCliSession({
             id: 't-live',
@@ -720,10 +718,9 @@ describe('GET /api/analytics — terminal aggregation', () => {
             id: 't-errored',
             project_id: ids.projectId,
             status: 'errored',
-            total_cost_usd: 77.0,
+            total_cost_usd: 0.07,
             closed_at: new Date().toISOString(),
         });
-        // One real closed one to ensure the query still returns something.
         await insertCliSession({
             id: 't-closed',
             project_id: ids.projectId,
@@ -733,11 +730,31 @@ describe('GET /api/analytics — terminal aggregation', () => {
 
         const res = await app.inject({ method: 'GET', url: '/api/analytics' });
         const body = res.json();
-        // Only the closed session contributes — $0.10, not $99 + $88 + $77 + $0.10.
-        expect(body.terminalSummary.session_count).toBe(1);
-        expect(body.terminalSummary.total_cost_usd).toBeCloseTo(0.10, 6);
-        expect(body.topTerminalSessions).toHaveLength(1);
-        expect(body.topTerminalSessions[0].session_id).toBe('t-closed');
+        expect(body.terminalSummary.session_count).toBe(2);
+        expect(body.terminalSummary.total_cost_usd).toBeCloseTo(0.17, 6);
+        expect(body.topTerminalSessions.map((t: { session_id: string }) => t.session_id)).toEqual(['t-closed', 't-errored']);
+    });
+
+    it('counts errored and cancelled agent runs in spend, not in-flight ones', async () => {
+        const ids = await seedFullTree();
+        await insertRun({ id: 'f-ok', item_id: ids.taskId, total_cost_usd: 1 });
+        await insertRun({ id: 'f-err', item_id: ids.taskId, status: 'error', total_cost_usd: 0.5 });
+        await insertRun({ id: 'f-stop', item_id: ids.taskId, status: 'cancelled', total_cost_usd: 0.25 });
+        await insertRun({ id: 'f-setup', item_id: ids.taskId, status: 'setup_failed', total_cost_usd: 0 });
+        await insertRun({ id: 'f-live', item_id: ids.taskId, status: 'in_progress', total_cost_usd: 9 });
+        const body = (await app.inject({ method: 'GET', url: '/api/analytics' })).json();
+        expect(body.summary.total_cost_usd).toBeCloseTo(1.75, 6);
+        expect(body.summary.run_count).toBe(4);
+        const kpis = (await app.inject({ method: 'GET', url: '/api/dashboard' })).json().kpis;
+        expect(kpis.costSummary30d.total_cost_usd).toBeCloseTo(1.75, 6);
+
+        // Deleting the agent keeps the spend, under the name stamped on its runs.
+        const { name } = await testDb.selectFrom('agents').select('name').where('id', '=', 'agent-coder').executeTakeFirstOrThrow();
+        await testDb.deleteFrom('agents').where('id', '=', 'agent-coder').execute();
+        const after = (await app.inject({ method: 'GET', url: '/api/analytics' })).json();
+        expect(after.summary.total_cost_usd).toBeCloseTo(1.75, 6);
+        expect(after.byAgent).toEqual([expect.objectContaining({ agent_id: null, agent_name: name, run_count: 4 })]);
+        expect(after.topRuns[0]).toMatchObject({ run_id: 'f-ok', agent_name: name });
     });
 
     it('groups terminalByCli by claude vs copilot with correct per-CLI sums', async () => {
@@ -1182,6 +1199,17 @@ describe('GET /api/analytics — spend follows the reporting line (owner ruling 
         expect(await spendOf(u.boss.cookie)).toEqual({ agent: 9, terminal: 16 });
         // outsider: own r1 + r3, plus p2 they own (dev's r2).
         expect(await spendOf(u.outsider.cookie)).toEqual({ agent: 7, terminal: 0 });
+    });
+
+    it('the Dashboard month spend uses the same scope, so a non-admin sees the same figures', async () => {
+        const u = await seed();
+        for (const who of [u.dev, u.lead, u.boss, u.outsider]) {
+            const a = await spendOf(who.cookie);
+            const res = await app.inject({ method: 'GET', url: '/api/dashboard?tz=UTC', headers: { cookie: who.cookie } });
+            expect(res.statusCode).toBe(200);
+            const k = res.json().kpis;
+            expect({ agent: k.costSummary30d.total_cost_usd, terminal: k.terminalCostSummary30d.total_cost_usd }, who.user.display_name).toEqual(a);
+        }
     });
 
     it('scopes the trends and the project drill-down the same way', async () => {

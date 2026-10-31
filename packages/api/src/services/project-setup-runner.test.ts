@@ -43,7 +43,7 @@ vi.mock('./events-log.js', () => ({
 }));
 
 // Imported after the mocks so the module picks up our wired execFile.
-const { runProjectSetup, setupScriptFor, sweepOrphanSetupTmpfiles } = await import('./project-setup-runner.js');
+const { redactSecretValues, runProjectSetup, setupScriptFor, sweepOrphanSetupTmpfiles } = await import('./project-setup-runner.js');
 
 const isWindows = process.platform === 'win32';
 const SCRIPT_KEY = isWindows ? 'setup_ps1_body' : 'setup_sh_body';
@@ -86,6 +86,13 @@ async function insertProject(setupBody: string | null): Promise<string> {
     await testDb.insertInto('project_repos').values(repo as never).execute();
     return id;
 }
+
+describe('redactSecretValues', () => {
+    it('masks every value of 4+ chars, from a map or a plain list (the runner rule)', () => {
+        expect(redactSecretValues('a hunter2 b abc', ['hunter2', 'abc'])).toBe('a *** b abc');
+        expect(redactSecretValues('a hunter2 b', new Map([['K', 'hunter2']]))).toBe('a *** b');
+    });
+});
 
 describe('runProjectSetup', () => {
     beforeEach(async () => {

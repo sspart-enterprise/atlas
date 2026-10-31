@@ -1,4 +1,5 @@
 import { visibleProjectIds, visibleWhere } from '../services/authz.js';
+import { auditFrom } from '../services/audit.js';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'crypto';
 import { sql } from 'kysely';
@@ -220,6 +221,7 @@ export async function runRoutes(app: FastifyInstance) {
             await cancelWorkflowRun(run.workflow_run_id);
             await db.deleteFrom('agent_runs').where('id', '=', id).execute();
             runOutputRegistry.delete(id);
+            await auditFrom(req, 'run.delete', { type: 'agent_run', id }, { workflow_run_id: run.workflow_run_id });
             return reply.status(204).send();
         }
 
@@ -267,6 +269,7 @@ export async function runRoutes(app: FastifyInstance) {
         // refresh after the delete doesn't briefly show stale tail
         // bytes for a row that no longer exists.
         runOutputRegistry.delete(id);
+        await auditFrom(req, 'run.delete', { type: 'agent_run', id }, { item_id: run.item_id });
 
         return reply.status(204).send();
     });

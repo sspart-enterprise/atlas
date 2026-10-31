@@ -9,7 +9,7 @@ import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
 // there is nothing to assert against — and "the write happened but no client
 // was told" is exactly the bug this guards.
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
-import { agentsService, ModelNotInRegistryError } from './agents.js';
+import { agentsService, asAgentRun, ModelNotInRegistryError } from './agents.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { broadcastSSE } from '../routes/events.js';
 import { insertProject, insertItem } from '../../tests/_items.js';
@@ -262,6 +262,20 @@ describe('agentsService.delete', () => {
             .where('agent_id', '=', agent.id)
             .execute();
         expect(versions).toHaveLength(0);
+    });
+
+    it('keeps its runs and their spend, named by the agent_name stamped at insert (migration 007)', async () => {
+        const agent = await agentsService.create(BASE_AGENT);
+        await testDb
+            .insertInto('agent_runs')
+            .values({ id: 'r-kept', agent_id: agent.id, status: 'completed', total_cost_usd: 1.5, completed_at: new Date().toISOString() })
+            .execute();
+        await agentsService.delete(agent.id);
+        const run = await testDb.selectFrom('agent_runs').select(['agent_id', 'agent_name', 'total_cost_usd']).where('id', '=', 'r-kept').executeTakeFirstOrThrow();
+        expect(run).toEqual({ agent_id: null, agent_name: agent.name, total_cost_usd: 1.5 });
+        // Readers tolerate the null id: the run still projects, with an empty agent id.
+        const row = await testDb.selectFrom('agent_runs').selectAll().where('id', '=', 'r-kept').executeTakeFirstOrThrow();
+        expect(asAgentRun(row as never, 'task').agent_id).toBe('');
     });
 
     it('refuses with a 409 ApiError while a workflow graph uses the agent', async () => {

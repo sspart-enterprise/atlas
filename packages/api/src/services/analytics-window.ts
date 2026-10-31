@@ -76,6 +76,22 @@ export function notTestRun(itemIdColumn: string) {
     return sql<boolean>`NOT EXISTS (SELECT 1 FROM items ti WHERE ti.id = ${sql.ref(itemIdColumn)} AND ti.is_test)`;
 }
 
+/**
+ * Owner ruling 2026-10-30: spend counts every FINISHED run, however it ended —
+ * a step that errored or was stopped was still paid for. Agent runs: completed,
+ * error, cancelled, setup_failed (anchored on `completed_at`, which every one of
+ * them sets). Queued / in-progress runs count once they end. The lists match the
+ * partial cover indexes of migration 007, so the planner can still use them.
+ */
+export function finishedRun(statusColumn = 'status') {
+    return sql<boolean>`${sql.ref(statusColumn)} IN ('completed', 'error', 'cancelled', 'setup_failed')`;
+}
+
+/** Terminal sessions: closed or errored (an errored session gets `closed_at` too); active / paused ones are still running. */
+export function finishedSession(statusColumn = 'status') {
+    return sql<boolean>`${sql.ref(statusColumn)} IN ('closed', 'errored')`;
+}
+
 /** Zero-filled bucket keys (`YYYY-MM-DD`, Monday for weeks) across a window, in the viewer's tz. */
 export async function windowBuckets(period: IAnalyticsPeriod): Promise<string[]> {
     const { tz, start, end, bucket: unit } = period;
