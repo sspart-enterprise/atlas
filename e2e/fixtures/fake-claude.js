@@ -55,8 +55,10 @@ const greeting = resumeId
     : `[fake-claude] new session ${sessionId ?? '(no id)'} (model=${model})\r\n`;
 process.stdout.write(greeting);
 
+// Real Claude's encoding (and the runner's / ingest's encodeClaudeProjectDir):
+// every non-alphanumeric becomes '-', leading dash kept.
 function encodeCwd(p) {
-    return p.replace(/[:\\/]/g, '-').replace(/^-+/, '');
+    return p.replace(/[^a-zA-Z0-9-]/g, '-');
 }
 
 const claudeSid = sessionId ?? resumeId;
