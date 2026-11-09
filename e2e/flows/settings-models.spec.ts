@@ -52,7 +52,8 @@ test('a model an agent still uses cannot be removed', async ({ page, request }) 
     const agents = await apiGet<{ model: string | null }[]>(request, '/api/agents');
     const used = new Set(agents.map((a) => a.model).filter(Boolean));
     const target = (await apiGet<Model[]>(request, '/api/cli-models')).find((m) => used.has(m.model_name));
-    test.skip(!target, 'no seeded agent uses a registry model');
+    // The e2e seed installs agents on registry models; a missing one is a broken seed, not a skip.
+    expect(target, 'a seeded agent uses a registry model').toBeDefined();
     await goto(page, '/admin/models', { allow: [/409 \(Conflict\)/] });
     await page.locator(`button[aria-label="Remove ${target!.model_name}"]`).first().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Delete model' }).click();
