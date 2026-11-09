@@ -1,4 +1,5 @@
 import type * as ChildProcess from 'node:child_process';
+import type * as FsPromises from 'node:fs/promises';
 import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,6 +26,12 @@ vi.mock('node:child_process', async (importOriginal) => {
     };
 });
 
+// Off Windows no `C:\` exists; let it, so the drive list has something to show.
+vi.mock('node:fs/promises', async (importOriginal) => {
+    const real = await importOriginal<typeof FsPromises>();
+    return { ...real, access: (p: string) => (p === 'C:\\' ? Promise.resolve() : real.access(p)) };
+});
+
 const { localRpc, systemOpener } = await import('./local-rpc.js');
 
 const root = mkdtempSync(join(tmpdir(), 'atlas-runner-rpc-'));
@@ -38,6 +45,7 @@ describe('local.rpc folder picker', () => {
         Object.defineProperty(process, 'platform', { value: 'win32' });
         const drives = await localRpc(root, { op: 'fs.list', path: ' ' }, noOpen);
         expect(drives).toMatchObject({ path: '', parent: null });
+        expect('entries' in drives && drives.entries.some((e) => e.name === 'C:\\')).toBe(true);
         if (realPlatform === 'win32') expect('entries' in drives && drives.entries.some((e) => e.name === parse(root).root)).toBe(true);
 
         Object.defineProperty(process, 'platform', { value: 'linux' });
