@@ -152,7 +152,7 @@ Wave letters match the sweep order (entity graph first, readers after).
 | `/admin/credentials` | Admins only (members: Not found); `/settings/credentials` redirects here. Fingerprint column is populated (not nulled server-side). Kind chip reflects `credential.kind`, not a literal. Edit-mode eye fetches the stored PAT; `github_app` reveal is refused. Blank token on save keeps the existing one. Delete is blocked or cascades sanely for projects/sessions referencing it. |
 | `/guardrails` | Create / update / delete / save persist. Discard rolls this session's edits, adds and deletes back to the rule set as of the last Save and clears the dirty counter (`Guardrails.test.tsx` → "Discard rolls edits, adds and deletes back to the last-saved rules"). |
 | `/notifications` | Unread count equals the sidenav badge. Mark-all-read clears both. Resend / cancel move `external_status`. Agent attribution on in-app rows resolves (2). |
-| `/reminders` | Create with a channel persists; fire delivers; cancel removes it from the list and the scheduler. |
+| `/reminders` | Create with a channel persists; fire delivers; cancel removes it from the list and the scheduler. A reminder made through the MCP `crud_reminder` tool (a `run` principal) shows after Refresh (`reminders-full.spec.ts`). |
 
 ### Wave E — read surfaces
 

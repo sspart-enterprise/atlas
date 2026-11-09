@@ -15,8 +15,7 @@ test.describe('DeleteAgentModal', () => {
         // Open the more_vert overflow menu
         await page.locator('.material-symbols-rounded', { hasText: 'more_vert' }).first().click();
         const deleteItem = page.getByRole('menuitem', { name: /Delete/i });
-        const hasDelete = await deleteItem.isVisible().catch(() => false);
-        test.skip(!hasDelete, 'no Delete menu item — deferring DeleteAgentModal smoke test');
+        await expect(deleteItem).toBeVisible();
 
         await deleteItem.click();
         const dialog = page.getByRole('dialog');
@@ -29,8 +28,7 @@ test.describe('DeleteAgentModal', () => {
 
         await page.locator('.material-symbols-rounded', { hasText: 'more_vert' }).first().click();
         const deleteItem = page.getByRole('menuitem', { name: /Delete/i });
-        const hasDelete = await deleteItem.isVisible().catch(() => false);
-        test.skip(!hasDelete, 'no Delete menu item — deferring');
+        await expect(deleteItem).toBeVisible();
 
         await deleteItem.click();
         const dialog = page.getByRole('dialog');
@@ -47,8 +45,7 @@ test.describe('DeleteAgentModal', () => {
 
         await page.locator('.material-symbols-rounded', { hasText: 'more_vert' }).first().click();
         const deleteItem = page.getByRole('menuitem', { name: /Delete/i });
-        const hasDelete = await deleteItem.isVisible().catch(() => false);
-        test.skip(!hasDelete, 'no Delete menu item — deferring');
+        await expect(deleteItem).toBeVisible();
 
         await deleteItem.click();
         const dialog = page.getByRole('dialog');

@@ -1,10 +1,9 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
 import { API, apiGet, apiPost, setPrefs } from '../helpers/api.js';
-import { insertNotifications, sql } from '../helpers/db.js';
-import { E2E_ADMIN } from '../global-setup.js';
-import { REMINDER_TOOLS } from '../../packages/mcp/src/tools/reminders.js';
-import { createApiClient } from '../../packages/mcp/src/api-client.js';
+import { E2E_RECIPIENT, insertNotifications, one, sql } from '../helpers/db.js';
+import { E2E_ADMIN, E2E_MASTER_KEY, E2E_MCP_URL } from '../global-setup.js';
+import { mintRunToken, RUN_TOKEN_TTL_MS } from '../../packages/api/src/services/run-token.js';
 
 // /reminders on desktop against the REAL API: create every schedule kind ×
 // channel through the modal (and every validation error), edit, the menu each
@@ -34,6 +33,20 @@ async function resetReminders(request: APIRequestContext): Promise<void> {
 
 const mk = (request: APIRequestContext, label: string, schedule: unknown, channel = 'notification') =>
     apiPost<Reminder>(request, '/api/reminders', { label, body: '', schedule, channel });
+
+/** One MCP `tools/call` over the e2e API's streamable-HTTP listener; fails on a tool error. */
+async function mcpCall(request: APIRequestContext, token: string, name: string, args: Record<string, unknown>): Promise<void> {
+    const res = await request.post(E2E_MCP_URL, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream' },
+        data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+    });
+    const text = await res.text();
+    expect(res.status(), `MCP ${name}: ${text}`).toBe(200);
+    // The listener answers as an SSE stream: one `data:` line with the JSON-RPC reply.
+    const reply = JSON.parse(/^data: (.*)$/m.exec(text)?.[1] ?? text) as { result?: { isError?: boolean }; error?: unknown };
+    expect(reply.error, `MCP ${name}: ${text}`).toBeUndefined();
+    expect(reply.result?.isError ?? false, `MCP ${name}: ${text}`).toBe(false);
+}
 
 const row = (page: Page, label: string) => page.getByTestId('reminder-row').filter({ hasText: label });
 
@@ -321,27 +334,33 @@ test.describe('/reminders — history, fire log, refresh', () => {
         await expect(log).toHaveCount(0);
     });
 
-    // Atlas Enterprise P0: MCP calls need an agent run's token (the `run`
-    // principal); this spec has no run to mint one from.
-    test.fixme('Refresh picks up a reminder made elsewhere (Claude, through the MCP tool)', async ({ page, request }) => {
-        await goto(page, '/reminders');
-        await expect(page.getByText('No active reminders')).toBeVisible();
-        const crud = REMINDER_TOOLS.find((t) => t.name === 'crud_reminder');
-        const client = createApiClient({ apiBase: API, requestTimeoutMs: 10_000, bearerToken: '', boundAgentId: '' });
-        const res = await crud!.handler(
-            { op: 'create', label: 'Set by Claude', body: 'from crud_reminder', schedule: { kind: 'cron', expr: '0 8 * * 1' }, channel: 'external' },
-            { client },
-        );
-        expect(res.isError ?? false).toBe(false);
-        await page.getByRole('button', { name: 'Refresh reminders' }).click();
-        const r = row(page, 'Set by Claude');
-        await expect(r.getByText('cron: 0 8 * * 1')).toBeVisible();
-        await expect(r.getByRole('img', { name: 'External Notification', exact: true })).toBeVisible();
-        // A pause through the tool shows on the next refresh too.
-        const [made] = await apiGet<Reminder[]>(request, '/api/reminders?status=active');
-        await crud!.handler({ op: 'pause', id: made!.id }, { client });
-        await page.getByRole('button', { name: 'Refresh reminders' }).click();
-        await expect(r.getByText('paused', { exact: true })).toBeVisible();
+    // MCP calls carry an agent run's token (the `run` principal), and a token
+    // only works while its run is queued / in progress. So the test opens a run
+    // of the seeded PO Writer, mints its token the way agent-runner does, and
+    // calls crud_reminder over the API's real MCP listener.
+    test('Refresh picks up a reminder made elsewhere (Claude, through the MCP tool)', async ({ page, request }) => {
+        const runId = 'e2e-mcp-reminder-run';
+        sql(`INSERT INTO agent_runs (id, agent_id, status, started_at) VALUES ('${runId}', 'agent-po-writer', 'in_progress', now())`);
+        try {
+            process.env['ATLAS_MASTER_KEY'] = E2E_MASTER_KEY;
+            const token = mintRunToken({ run_id: runId, agent_id: 'agent-po-writer', user_id: one(`SELECT ${E2E_RECIPIENT}`), project_id: null }, RUN_TOKEN_TTL_MS);
+            const crud = (args: Record<string, unknown>) => mcpCall(request, token, 'crud_reminder', args);
+
+            await goto(page, '/reminders');
+            await expect(page.getByText('No active reminders')).toBeVisible();
+            await crud({ op: 'create', label: 'Set by Claude', body: 'from crud_reminder', schedule: { kind: 'cron', expr: '0 8 * * 1' }, channel: 'external' });
+            await page.getByRole('button', { name: 'Refresh reminders' }).click();
+            const r = row(page, 'Set by Claude');
+            await expect(r.getByText('cron: 0 8 * * 1')).toBeVisible();
+            await expect(r.getByRole('img', { name: 'External Notification', exact: true })).toBeVisible();
+            // A pause through the tool shows on the next refresh too.
+            const [made] = await apiGet<Reminder[]>(request, '/api/reminders?status=active');
+            await crud({ op: 'pause', id: made!.id });
+            await page.getByRole('button', { name: 'Refresh reminders' }).click();
+            await expect(r.getByText('paused', { exact: true })).toBeVisible();
+        } finally {
+            sql(`DELETE FROM agent_runs WHERE id = '${runId}'`);
+        }
     });
 
     test('a failed load is an error, not "No active reminders"', async ({ page }) => {
