@@ -23,6 +23,7 @@ This folder is the **single source of truth for application behavior** — what 
 | "How does the MCP server expose item data to AI agents?" | `mcp.md` |
 | "What are the coverage targets, where does CI gate, how do I run tests?" | `testing.md` |
 | "What do I actually verify on page X beyond it rendering?" | `functional-checklist.md` |
+| "Is this build good enough to ship?" | `release-readiness.md` |
 | "How do I smoke-test the MCP server?" | `testing-mcp.md` |
 | "Which canonical SDLC roles exist? Which ship enabled?" | `role-catalog.md` |
 | "What are Tasks, Sub-tasks and workflows? How does a Task become one PR?" | `data-model.md` (IWorkflow / IWorkflowRun), `architecture.md` (Workflow runs), `docs/adr/0015-one-task-one-pr.md` |
@@ -46,6 +47,7 @@ This folder is the **single source of truth for application behavior** — what 
 - [`swarm-architecture.md`](swarm-architecture.md) — C05 long-term swarm vision: capability matrix (shipped vs absent), current fleet, dispatch model overview, future capability gaps
 - [`functional-checklist.md`](functional-checklist.md) — per-route data-correctness checks (round-trip, attribution, list membership, transition legality, cross-page propagation, error states)
 - [`testing.md`](testing.md) — coverage targets, floor exceptions, CI gates, how to run tests
+- [`release-readiness.md`](release-readiness.md) — the 95% bar: every gate (static, unit, build, e2e, runner, Docker drill, golden path) with its command and the last recorded run
 - [`testing-mcp.md`](testing-mcp.md) — MCP smoke test + Inspector walkthrough
 
 ### Pages (one file per route)
