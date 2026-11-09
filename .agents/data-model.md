@@ -172,13 +172,14 @@ The autonomous catalog entries (`agent-ai-news`, `agent-market-research`, `agent
 ### IProject
 **Why this entity exists**: Projects are the top-level work container â€” every issue tunnels through `project_id`. **ADR 0018:** a project is a *container*, not a repo — it holds 0..N repos, all equal, and the git fields it used to carry moved onto them (migration 045).
 
-Fields: `id, name, issue_key_prefix, description, status, guardrails_md, default_workflow_id, created_at, updated_at, last_activity_at`
+Fields: `id, name, issue_key_prefix, description, status, guardrails_md, default_workflow_id, branch_prefix, created_at, updated_at, last_activity_at`
 
 - `is_test_sandbox` (migration 002, DB only; unique partial index — at most one): the **Tests** project agent tests run in by default (`services/test-project.ts`). Created on first use with prefix `TST` (next free `TSX`/`TSY`/`TSZ`/`TXT` if the Owner already uses it) and one local sample repo `atlas-test-sample` under the workspace root — no remote, no credential, `verify_command` `npm test` — so nothing a test agent does can be pushed.
 
 - `jira_status_map` (jsonb, migration 009) — `IJiraStatusMap` `{ draft?, ready, in_progress?, waiting_for_info?, in_review?, done? }`, each a list of Jira status names, matched case-insensitively.
   - `ready` is required. No name may appear in two groups (`JiraStatusMapSchema`).
   - NULL = Jira status ignored (pre-v2 behaviour).
+- `branch_prefix` (text, NOT NULL, default `atlas`; migration 009 `009_branch_prefix.ts`) — first segment of the branches Atlas creates for the project: the workflow engine's `<prefix>/wf/<item id | run id[:8]>` and a terminal session's default `<prefix>/terminal/<short id>`. Sub-task runs reuse the Task's branch. Changing it never renames existing branches. `WORKTREE_BRANCH_RE` (api) / `WORKTREE_BRANCH_RE_SOURCE` (shared) accept any `<prefix>/<role>/<id>`.
 - `default_workflow_id` (FK → `workflows`, SET NULL; migration 022) — the Task workflow `/tasks/new` preselects for this project. Must be `input_kind='item'` and global or this project's. **Read only by the create form** — the server never applies it, so a Jira import or any create without `workflow_id` stays an unqueued draft (ADR 0016).
 
 - `guardrails_md` is free-form markdown (project guardrails are a separate table â€” see below)
