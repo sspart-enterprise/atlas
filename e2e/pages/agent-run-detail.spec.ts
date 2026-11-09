@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
+import { SEEDED_RUN_ID } from '../fixtures/seed-ids.js';
 
 // /agents/:id/runs/:runId smoke spec.
-// The e2e seed installs "PO Writer" from the marketplace. The Runs tab
-// on the agent detail page shows historical runs. If no runs exist the
-// spec uses runtime-data-guard skips.
+// The e2e seed installs "PO Writer" from the marketplace and records one
+// finished run of it (SEEDED_RUN_ID). Run rows are role="button" and show the
+// first 8 characters of the run id.
 //
 // Navigation path: /agents/agent-po-writer?tab=runs → click first run row
 // → assert live-tail / output panel, status badge, and back link.
@@ -22,10 +23,8 @@ test.describe('/agents/:id/runs/:runId', () => {
         // Wait for the Runs tab content to load
         await expect(page.getByRole('tab', { name: /Runs/i }).first()).toBeVisible();
 
-        // Look for a clickable run row or link
-        const runRow = page.getByRole('row').nth(1);
-        const hasRow = await runRow.isVisible().catch(() => false);
-        test.skip(!hasRow, 'no seeded runs — deferring run-detail smoke test');
+        const runRow = page.getByRole('button').filter({ hasText: SEEDED_RUN_ID.slice(0, 8) });
+        await expect(runRow).toBeVisible();
 
         await runRow.click();
         await expect(page).toHaveURL(/\/agents\/[a-z0-9-]+\/runs\/[a-z0-9-]+/);
@@ -35,50 +34,29 @@ test.describe('/agents/:id/runs/:runId', () => {
         await goto(page, '/agents/agent-po-writer?tab=runs');
         await expect(page.getByRole('tab', { name: /Runs/i }).first()).toBeVisible();
 
-        const runRow = page.getByRole('row').nth(1);
-        const hasRow = await runRow.isVisible().catch(() => false);
-        test.skip(!hasRow, 'no seeded runs — deferring run-detail smoke test');
+        const runRow = page.getByRole('button').filter({ hasText: SEEDED_RUN_ID.slice(0, 8) });
+        await expect(runRow).toBeVisible();
 
         await runRow.click();
         await expect(page).toHaveURL(/\/agents\/[a-z0-9-]+\/runs\/[a-z0-9-]+/);
 
-        // Back link should point back to the agent detail page
-        const backLink = page
-            .getByRole('link', { name: /back|agent/i })
-            .first();
-        const hasBack = await backLink.isVisible().catch(() => false);
-        if (hasBack) {
-            await expect(backLink).toBeVisible();
-        }
+        // The breadcrumb leads back to the agent.
+        await expect(page.getByRole('link', { name: 'PO Writer', exact: true })).toHaveAttribute('href', '/agents/agent-po-writer');
 
-        // Output / log panel should be present (log lines or status)
-        const outputPanel = page
-            .locator('[data-testid="run-output"], .run-output, pre')
-            .first();
-        const hasOutput = await outputPanel.isVisible().catch(() => false);
-        if (hasOutput) {
-            await expect(outputPanel).toBeVisible();
-        }
+        // The seeded transcript's final `result` is the run's summary.
+        await expect(page.getByText(/Wrote three acceptance criteria/).first()).toBeVisible();
     });
 
     test('run detail page shows a status badge', async ({ page }) => {
         await goto(page, '/agents/agent-po-writer?tab=runs');
         await expect(page.getByRole('tab', { name: /Runs/i }).first()).toBeVisible();
 
-        const runRow = page.getByRole('row').nth(1);
-        const hasRow = await runRow.isVisible().catch(() => false);
-        test.skip(!hasRow, 'no seeded runs — deferring run-detail smoke test');
+        const runRow = page.getByRole('button').filter({ hasText: SEEDED_RUN_ID.slice(0, 8) });
+        await expect(runRow).toBeVisible();
 
         await runRow.click();
         await expect(page).toHaveURL(/\/agents\/[a-z0-9-]+\/runs\/[a-z0-9-]+/);
 
-        // Status badge: one of the known terminal states
-        const statusText = page
-            .getByText(/queued|in_progress|done|failed|cancelled/i)
-            .first();
-        const hasStatus = await statusText.isVisible().catch(() => false);
-        if (hasStatus) {
-            await expect(statusText).toBeVisible();
-        }
+        await expect(page.getByText('Completed', { exact: true }).first()).toBeVisible();
     });
 });

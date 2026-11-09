@@ -1,23 +1,18 @@
 import { test, expect } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
+import { SEEDED_PAUSED_SESSION_ID } from '../fixtures/seed-ids.js';
 
 // StopSessionModal is opened from a Terminal session detail page via the
 // "Stop" button. The full lifecycle is exercised in e2e/pages/terminal.spec.ts.
-// This spec is a lighter-weight smoke test: navigate to the terminal page,
-// start a session (requires fixture setup), and assert the modal opens with
-// the expected Stop session button. Defers if no active session is found.
-//
-// For CI without a running session the guard skips gracefully.
+// This spec is a lighter-weight smoke test on the seeded paused session (a
+// real worktree, no PTY — Stop is offered for paused sessions too). It never
+// confirms the stop.
 
 test.describe('StopSessionModal', () => {
-    test('Stop button on an active session opens the stop modal', async ({ page }) => {
-        await goto(page, '/terminal');
-        await expect(page.getByRole('heading', { name: /Terminal/i }).first()).toBeVisible();
-
-        // Check if there is already an active session listed
-        const stopBtn = page.getByRole('button', { name: /^Stop$/ }).first();
-        const hasStop = await stopBtn.isVisible().catch(() => false);
-        test.skip(!hasStop, 'no active session found — deferring StopSessionModal smoke test');
+    test('Stop button on a live session opens the stop modal', async ({ page }) => {
+        await goto(page, `/terminal/${SEEDED_PAUSED_SESSION_ID}`);
+        const stopBtn = page.getByRole('button', { name: /^Stop$/ });
+        await expect(stopBtn).toBeVisible();
 
         await stopBtn.click();
         const dialog = page.getByRole('dialog');
@@ -32,12 +27,9 @@ test.describe('StopSessionModal', () => {
     });
 
     test('stop modal exposes the PR opt-out', async ({ page }) => {
-        await goto(page, '/terminal');
-        await expect(page.getByRole('heading', { name: /Terminal/i }).first()).toBeVisible();
-
-        const stopBtn = page.getByRole('button', { name: /^Stop$/ }).first();
-        const hasStop = await stopBtn.isVisible().catch(() => false);
-        test.skip(!hasStop, 'no active session — deferring PR opt-out check');
+        await goto(page, `/terminal/${SEEDED_PAUSED_SESSION_ID}`);
+        const stopBtn = page.getByRole('button', { name: /^Stop$/ });
+        await expect(stopBtn).toBeVisible();
 
         await stopBtn.click();
         const dialog = page.getByRole('dialog');
@@ -55,12 +47,9 @@ test.describe('StopSessionModal', () => {
     });
 
     test('stop modal shows commit message field or summary section', async ({ page }) => {
-        await goto(page, '/terminal');
-        await expect(page.getByRole('heading', { name: /Terminal/i }).first()).toBeVisible();
-
-        const stopBtn = page.getByRole('button', { name: /^Stop$/ }).first();
-        const hasStop = await stopBtn.isVisible().catch(() => false);
-        test.skip(!hasStop, 'no active session — deferring stop modal field check');
+        await goto(page, `/terminal/${SEEDED_PAUSED_SESSION_ID}`);
+        const stopBtn = page.getByRole('button', { name: /^Stop$/ });
+        await expect(stopBtn).toBeVisible();
 
         await stopBtn.click();
         const dialog = page.getByRole('dialog');

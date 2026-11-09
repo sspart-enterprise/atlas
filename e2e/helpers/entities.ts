@@ -45,19 +45,6 @@ export async function firstAgentId(page: Page): Promise<string> {
     return rows[0]!.id;
 }
 
-/**
- * The newest agent run, or `null`.
- *
- * Unlike the others this one may legitimately be empty: the seed installs an
- * agent but never starts a run, and starting one would spawn a CLI. A caller
- * that skips on `null` is being honest; a caller that skipped because it could
- * not find an anchor was not.
- */
-export async function firstAgentRunId(page: Page): Promise<string | null> {
-    const rows = await apiList<{ id: string }>(page, '/api/run');
-    return rows[0]?.id ?? null;
-}
-
 /** A marketplace catalog entry. The catalog is seeded from disk, so never empty. */
 export async function firstMarketplaceAgentId(page: Page): Promise<string> {
     const rows = await apiList<{ id: string }>(page, '/api/marketplace/agents');

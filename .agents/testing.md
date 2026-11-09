@@ -162,6 +162,23 @@ debugging a red spec:**
   which reads as a product bug in the lifecycle spec and is not one. Both are
   `100755` in the index as of 2026-09-12 — `git ls-files -s e2e/fixtures` if a
   terminal spec starts failing on session status.
+- **The base seed carries history rows, so no spec skips for lack of data.**
+  `e2e/fixtures/run-seed.ts` records a finished PO Writer run (Claude
+  stream-json transcript + a cost), a closed Terminal session with its
+  transcript, and a paused one on a real worktree (one commit + one
+  uncommitted file, so Stop's review modal has both scopes); ids in
+  `e2e/fixtures/seed-ids.ts`. The run and the closed session are dated two years
+  back, outside every Analytics window, so `analytics-base-seed.spec.ts` still
+  reads empty (its guard ignores those two ids). Sessions are personal:
+  global-setup hands them to the admin once `/setup` has made one. The
+  run-detail, Stop-modal and `no-dup-fetches` run / session / history specs
+  open these rows and fail if they are missing — they used to skip.
+- **MCP from a spec.** The e2e API's MCP listener is on `:6011`
+  (`E2E_MCP_URL`, off the 4500 default a dev stack holds). MCP calls need a
+  `run` principal token, which only works while its run is `queued` /
+  `in_progress`: `reminders-full.spec.ts` inserts a live run, mints its token
+  with the API's own `mintRunToken` under `E2E_MASTER_KEY`, calls
+  `crud_reminder` over JSON-RPC, and deletes the run afterwards.
 
 `pnpm e2e` runs the greenfield Playwright suite at the repo root. The setup owns a dedicated `atlas_e2e` Postgres DB + isolated api on :6001 + web on :6000, so it never collides with `pnpm dev` (4000/4001) or `pnpm prod` (5000/5001). Layout, spec catalogue, and the backfill list live in `docs/regression-2026-05.md`.
 

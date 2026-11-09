@@ -15,8 +15,7 @@ test.describe('ImportAgentZipModal', () => {
         const importBtn = page
             .getByRole('button', { name: /Import/i })
             .first();
-        const hasImport = await importBtn.isVisible().catch(() => false);
-        test.skip(!hasImport, 'no Import button on /agents — deferring ImportAgentZipModal smoke');
+        await expect(importBtn).toBeVisible();
 
         await importBtn.click();
         const dialog = page.getByRole('dialog');
@@ -30,8 +29,7 @@ test.describe('ImportAgentZipModal', () => {
         const importBtn = page
             .getByRole('button', { name: /Import/i })
             .first();
-        const hasImport = await importBtn.isVisible().catch(() => false);
-        test.skip(!hasImport, 'no Import button — deferring');
+        await expect(importBtn).toBeVisible();
 
         await importBtn.click();
         const dialog = page.getByRole('dialog');
@@ -59,8 +57,7 @@ test.describe('ImportAgentZipModal', () => {
         const importBtn = page
             .getByRole('button', { name: /Import/i })
             .first();
-        const hasImport = await importBtn.isVisible().catch(() => false);
-        test.skip(!hasImport, 'no Import button — deferring');
+        await expect(importBtn).toBeVisible();
 
         await importBtn.click();
         const dialog = page.getByRole('dialog');
