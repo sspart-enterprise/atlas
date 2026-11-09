@@ -499,6 +499,13 @@ describe('POST /api/cli/sessions', () => {
         expect(res.statusCode).toBe(500);
     });
 
+    it("names the default branch after the project's branch prefix", async () => {
+        await testDb.updateTable('projects').set({ branch_prefix: 'acme' }).where('id', '=', 'p1').execute();
+        const res = await app.inject({ method: 'POST', url: '/api/cli/sessions', payload: { project_id: 'p1' } });
+        expect(res.statusCode).toBe(201);
+        expect(res.json().worktree_branch).toMatch(/^acme\/terminal\/[0-9a-f]{8}$/);
+    });
+
     it('honours an explicit branch_name override', async () => {
         const res = await app.inject({
             method: 'POST',

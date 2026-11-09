@@ -319,9 +319,13 @@ export async function startWorkflowRun(
     const itemBranch = item?.worktree_branch && WORKTREE_BRANCH_RE.test(item.worktree_branch) ? item.worktree_branch : null;
     // A sub-task's run works in its Task's worktree, whatever the
     // sub-workflow's own worktree setting says.
-    const branch = parent
-        ? parent.run.branch
-        : workflow.use_worktree ? (itemBranch ?? `atlas/wf/${item?.id ?? runId.slice(0, 8)}`) : null;
+    let branch = parent ? parent.run.branch : null;
+    if (!parent && workflow.use_worktree) {
+        const prefix = projectId
+            ? (await db.selectFrom('projects').select('branch_prefix').where('id', '=', projectId).executeTakeFirst())?.branch_prefix
+            : undefined;
+        branch = itemBranch ?? `${prefix ?? 'atlas'}/wf/${item?.id ?? runId.slice(0, 8)}`;
+    }
 
     try {
         await db

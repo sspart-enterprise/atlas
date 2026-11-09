@@ -30,6 +30,7 @@ import { HistoryTab } from './project/HistoryTab.js';
 import { MembersTab } from './project/MembersTab.js';
 import { SetupTab } from './project/SetupTab.js';
 import { DefaultWorkflowCard } from './project/DefaultWorkflowCard.js';
+import { BranchPrefixCard } from './project/BranchPrefixCard.js';
 import { JiraStatusMapCard } from './project/JiraStatusMapCard.js';
 import { ProjectJiraCard } from './project/ProjectJiraCard.js';
 import { AddRepoDialog } from './project/AddRepoDialog.js';
@@ -464,6 +465,7 @@ export function ProjectDetail() {
                     {currentTab === 'setup' && (
                         <>
                             <DefaultWorkflowCard project={project} />
+                            <BranchPrefixCard key={project.id} project={project} />
                             <SetupTab projectId={id} />
                         </>
                     )}

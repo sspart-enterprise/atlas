@@ -148,7 +148,7 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
                 <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
                     Starting a run checks out one worktree per repo on branch{' '}
                     <Box component="span" sx={{ fontFamily: 'mono' }}>
-                        atlas/wf/&lt;item&gt;
+                        &lt;prefix&gt;/wf/&lt;item&gt;
                     </Box>
                     , shared by every step. Turn it off, or change what happens to it, on the{' '}
                     <strong>End</strong> step.

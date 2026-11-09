@@ -195,7 +195,7 @@ export const ITEM_TOOLS: ToolRegistration[] = [
             '',
             'Actions and their payload fields:',
             '',
-            "- `action: 'patch_fields'` → patch core fields. `payload` accepts: `title`, `description`, `priority`, `acceptance_criteria`, `labels` (full replacement — send the full array; to append, get_item → merge → send). Task extras: `spec_md`, `pr_url`, `reporter_agent_id`, `worktree_branch` (must match `atlas/<role>/<id>`, e.g. `atlas/wf/ATL-2`). Per-type Zod schema rejects fields that don't apply.",
+            "- `action: 'patch_fields'` → patch core fields. `payload` accepts: `title`, `description`, `priority`, `acceptance_criteria`, `labels` (full replacement — send the full array; to append, get_item → merge → send). Task extras: `spec_md`, `pr_url`, `reporter_agent_id`, `worktree_branch` (must match `<prefix>/<role>/<id>`, where the prefix is the project's branch prefix, e.g. `atlas/wf/ATL-2`). Per-type Zod schema rejects fields that don't apply.",
             '',
             "- `action: 'change_status'` → move item to a new status. Required: `status` (string). Optional: `override` (boolean, Owner-only — bypasses status-machine guard), `agent_id` (string — credit the change to a specific agent). Status-machine guard rejects illegal transitions unless `override` is true. Owner-facing flow: an agent running inside a workflow must NOT use this to route work — the API returns 409 while a workflow run holds the item; report through the `atlas-outcome` block instead.",
             '',

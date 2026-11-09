@@ -221,6 +221,10 @@ export const JiraStatusMapSchema = z
         }
     });
 
+// A project's branch prefix: one segment, no slash. Same rule as the
+// `projects_branch_prefix_shape` CHECK in migration 009.
+export const BRANCH_PREFIX_RE_SOURCE = '^[a-z0-9][a-z0-9._-]{0,39}$';
+
 export const UpdateProjectSchema = z
     .object({
         name: z.string().trim().min(1).max(200).optional(),
@@ -233,6 +237,7 @@ export const UpdateProjectSchema = z
         jira_status_map: JiraStatusMapSchema.nullable().optional(),
         // null takes the project out of its team.
         team_id: z.string().min(1).nullable().optional(),
+        branch_prefix: z.string().regex(new RegExp(BRANCH_PREFIX_RE_SOURCE), 'Lowercase letters, digits, ".", "_" or "-", no slash').optional(),
     })
     .strict();
 
@@ -268,11 +273,12 @@ export const CreateTaskSchema = z
     })
     .strict();
 
-// `worktree_branch` follows the canonical `atlas/<role>/<id>` shape. The
-// regex matches the pattern the orchestrator validates against in
+// `worktree_branch` follows the canonical `<prefix>/<role>/<id>` shape, where
+// the prefix is the project's `branch_prefix` (default `atlas`). The regex
+// matches the pattern the orchestrator validates against in
 // `packages/api/src/services/worktree-orchestrator.ts` (kept in lockstep —
 // change one, change the other).
-export const WORKTREE_BRANCH_RE_SOURCE = '^atlas/[a-z][a-z0-9-]*/[A-Za-z0-9._-]+$';
+export const WORKTREE_BRANCH_RE_SOURCE = '^[a-z0-9][a-z0-9._-]*/[a-z][a-z0-9-]*/[A-Za-z0-9._-]+$';
 const WORKTREE_BRANCH_SCHEMA = z.string().regex(new RegExp(WORKTREE_BRANCH_RE_SOURCE));
 
 export const UpdateTaskSchema = z

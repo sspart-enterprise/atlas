@@ -31,6 +31,7 @@ function projectFromRow(r: Record<string, unknown>): IProject {
         last_activity_at: r['updated_at'] as string,
         team_id: (r['team_id'] as string | null) ?? null,
         team_name: (r['team_name'] as string | null) ?? null,
+        branch_prefix: r['branch_prefix'] as string,
     };
 }
 

@@ -299,6 +299,18 @@ describe('PATCH /api/projects/:id', () => {
         expect(JSON.parse(cleared.body).jira_status_map).toBeNull();
     });
 
+    it("defaults the branch prefix to atlas, saves a new one and refuses one with a slash", async () => {
+        await insertProject('p1', 'ATL');
+        const get = async () => JSON.parse((await app.inject({ method: 'GET', url: '/api/projects/p1' })).body);
+        expect((await get()).branch_prefix).toBe('atlas');
+        const put = (branch_prefix: string) =>
+            app.inject({ method: 'PATCH', url: '/api/projects/p1', payload: { branch_prefix } });
+        expect((await put('acme')).statusCode).toBe(200);
+        expect((await get()).branch_prefix).toBe('acme');
+        expect((await put('acme/x')).statusCode).toBe(400);
+        expect((await get()).branch_prefix).toBe('acme');
+    });
+
     it('returns 404 for missing project', async () => {
         const res = await app.inject({
             method: 'PATCH',
