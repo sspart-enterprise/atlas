@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AGENT_KIND_SLUGS, ANALYTICS_WINDOWS } from '../types/index.js';
 import { AGENT_CLIS } from '../cli/index.js';
 import { normalizeStatusInput } from '../status-machine/index.js';
+import { BRANCH_PREFIX_RE_SOURCE } from '../constants/index.js';
 
 export const AgentCliSchema = z.enum(AGENT_CLIS);
 export const AgentStatusSchema = z.enum(['active', 'inactive']);
@@ -220,10 +221,6 @@ export const JiraStatusMapSchema = z
             }
         }
     });
-
-// A project's branch prefix: one segment, no slash. Same rule as the
-// `projects_branch_prefix_shape` CHECK in migration 009.
-export const BRANCH_PREFIX_RE_SOURCE = '^[a-z0-9][a-z0-9._-]{0,39}$';
 
 export const UpdateProjectSchema = z
     .object({
