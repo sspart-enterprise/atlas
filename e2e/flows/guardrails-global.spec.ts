@@ -110,7 +110,7 @@ test('a rule is added with its category and severity, edited, survives a reload,
     expect(errors).toEqual([]);
 });
 
-test('Save Guard-rails stamps the set and resets the counter; Discard only clears the counter', async ({ page, request }) => {
+test('Discard rolls the session back; Save Guard-rails stamps the set and resets the counter', async ({ page, request }) => {
     await goto(page, '/guardrails');
     await expect(page.getByText('No unsaved changes')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Discard' })).toBeDisabled();
@@ -119,20 +119,25 @@ test('Save Guard-rails stamps the set and resets the counter; Discard only clear
     await dialog.getByRole('textbox', { name: 'Rule' }).fill('E2E-GG ask before scope creep');
     await dialog.getByRole('button', { name: 'Add rule' }).click();
     await expect(page.getByText('1 rule changed this session')).toBeVisible();
+    // Every edit is already on the server; Discard undoes this session's ones.
     await page.getByRole('button', { name: 'Discard' }).click();
     await expect(page.getByText('No unsaved changes')).toBeVisible();
-    // Discard never removes a saved rule.
-    expect(await rules(request)).toHaveLength(1);
+    await expect(page.getByRole('button', { name: /E2E-GG/ })).toHaveCount(0);
+    expect(await rules(request)).toEqual([]);
 
+    await page.getByRole('button', { name: 'Add rule to Escalation & Scope' }).click();
+    await dialog.getByRole('textbox', { name: 'Rule' }).fill('E2E-GG ask before scope creep');
+    await dialog.getByRole('button', { name: 'Add rule' }).click();
     await page.getByRole('button', { name: /E2E-GG ask before scope creep/ }).click();
     await dialog.getByLabel('Detail').fill('Ask the Owner first.');
     await dialog.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByText('1 rule changed this session')).toBeVisible();
+    await expect(page.getByText(/rules? changed this session/)).toBeVisible();
     await page.getByRole('button', { name: 'Save Guard-rails' }).click();
     await expect(toast(page, 'Guard-rails saved')).toBeVisible();
     await expect(page.getByText('No unsaved changes')).toBeVisible();
     await expect(page.getByText(/Saved .* by Owner/)).toBeVisible();
     expect(one(`SELECT guardrails_published_at IS NOT NULL FROM org_settings WHERE id = 1`)).toBe('t');
+    expect(await rules(request)).toMatchObject([{ rule_text: 'E2E-GG ask before scope creep', detail: 'Ask the Owner first.' }]);
 });
 
 test('a blank rule cannot be added; the API refuses a bad category or severity', async ({ page, request }) => {
