@@ -42,6 +42,10 @@ export function Guardrails() {
     const [modalCategory, setModalCategory] = useState<GuardrailCategory>('file_system');
     const [editing, setEditing] = useState<IGuardrailRule | null>(null);
     const [dirtyCount, setDirtyCount] = useState(0);
+    // Rule edits persist immediately, so Discard needs the rule set as it
+    // stood before this session's first edit to roll back to.
+    const [baseline, setBaseline] = useState<IGuardrailRule[] | null>(null);
+    const [discarding, setDiscarding] = useState(false);
     const [tab, setTab] = useState<'rules' | 'scripts'>('rules');
     // Tick once a minute so "Saved 14 min ago by Owner" climbs forward.
     useNow();
@@ -71,6 +75,7 @@ export function Guardrails() {
         detail: string | null;
         severity: 'block' | 'ask_owner' | 'warn';
     }) {
+        setBaseline((b) => b ?? data?.rules ?? []);
         if (editing) {
             await updateRule.mutateAsync({ id: editing.id, patch: input });
             toast.show({ message: 'Rule updated' });
@@ -82,6 +87,7 @@ export function Guardrails() {
     }
 
     async function handleDelete(rule: IGuardrailRule) {
+        setBaseline((b) => b ?? data?.rules ?? []);
         await deleteRule.mutateAsync(rule.id);
         setDirtyCount((n) => n + 1);
         toast.show({ message: 'Rule deleted' });
@@ -91,18 +97,42 @@ export function Guardrails() {
         try {
             await saveAll.mutateAsync();
             setDirtyCount(0);
+            setBaseline(null);
             toast.show({ message: 'Guard-rails saved' });
         } catch (err) {
             toast.show({ message: 'Could not save guard-rails', detail: (err as Error).message });
         }
     }
 
-    function handleDiscard() {
-        setDirtyCount(0);
-        toast.show({
-            message: 'Dirty marker cleared',
-            detail: 'Saved edits remain — Discard only clears the session counter.',
+    async function handleDiscard() {
+        const current = data?.rules ?? [];
+        const saved = baseline ?? current;
+        const fields = (r: IGuardrailRule) => ({
+            category: r.category,
+            rule_text: r.rule_text,
+            detail: r.detail,
+            severity: r.severity,
         });
+        setDiscarding(true);
+        try {
+            const savedIds = new Set(saved.map((r) => r.id));
+            for (const r of current) {
+                if (!savedIds.has(r.id)) await deleteRule.mutateAsync(r.id);
+            }
+            for (const r of saved) {
+                const now = current.find((c) => c.id === r.id);
+                if (!now) await createRule.mutateAsync(fields(r));
+                else if (JSON.stringify(fields(now)) !== JSON.stringify(fields(r)))
+                    await updateRule.mutateAsync({ id: r.id, patch: fields(r) });
+            }
+            setDirtyCount(0);
+            setBaseline(null);
+            toast.show({ message: 'Changes discarded' });
+        } catch (err) {
+            toast.show({ message: 'Could not discard changes', detail: (err as Error).message });
+        } finally {
+            setDiscarding(false);
+        }
     }
 
     if (isError) {
@@ -234,8 +264,8 @@ export function Guardrails() {
                         >
                             <Button
                                 variant="outlined"
-                                onClick={handleDiscard}
-                                disabled={dirtyCount === 0 || saveAll.isPending}
+                                onClick={() => void handleDiscard()}
+                                disabled={dirtyCount === 0 || saveAll.isPending || discarding}
                                 sx={{ textTransform: 'none' }}
                             >
                                 Discard
