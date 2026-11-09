@@ -114,4 +114,59 @@ describe('LabelsRailRow', () => {
         // Tab key does nothing — input still not rendered
         expect(document.querySelector('input')).toBeNull();
     });
+
+    function addLabel(value: string): HTMLInputElement {
+        const input = document.querySelector('input') as HTMLInputElement;
+        fireEvent.change(input, { target: { value } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        return input;
+    }
+
+    it('flush trims a new label and saves it after the existing ones', () => {
+        const onChange = vi.fn().mockResolvedValue(undefined);
+        renderWithProviders(<LabelsRailRow labels={['old']} onChange={onChange} suggestions={[]} />);
+        fireEvent.click(screen.getAllByRole('button')[0]!);
+        fireEvent.blur(addLabel('  fresh  '));
+        expect(onChange).toHaveBeenCalledWith(['old', 'fresh']);
+    });
+
+    it('flush drops a label that only differs by whitespace from an existing one and skips the save', () => {
+        const onChange = vi.fn();
+        renderWithProviders(<LabelsRailRow labels={['old']} onChange={onChange} suggestions={[]} />);
+        fireEvent.click(screen.getAllByRole('button')[0]!);
+        fireEvent.blur(addLabel('old '));
+        expect(onChange).not.toHaveBeenCalled();
+        expect(screen.getAllByText('old')).toHaveLength(1);
+    });
+
+    it('flush caps the saved set at 20 labels', () => {
+        const onChange = vi.fn().mockResolvedValue(undefined);
+        const twenty = Array.from({ length: 20 }, (_, i) => `l${i}`);
+        renderWithProviders(<LabelsRailRow labels={twenty} onChange={onChange} suggestions={[]} />);
+        fireEvent.click(screen.getAllByRole('button')[0]!);
+        // The 21st label is cut, leaving the saved twenty: nothing to save.
+        fireEvent.blur(addLabel('l20'));
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('flush saves a same-length set whose contents changed', () => {
+        const onChange = vi.fn().mockResolvedValue(undefined);
+        renderWithProviders(<LabelsRailRow labels={['a', 'b']} onChange={onChange} suggestions={[]} />);
+        fireEvent.click(screen.getAllByRole('button')[0]!);
+        const input = document.querySelector('input') as HTMLInputElement;
+        // Backspace on an empty input removes the last chip, then add a new one.
+        fireEvent.keyDown(input, { key: 'Backspace' });
+        fireEvent.blur(addLabel('c'));
+        expect(onChange).toHaveBeenCalledWith(['a', 'c']);
+    });
+
+    it('is read-only without onChange: a dash when empty, plain chips otherwise', () => {
+        const { unmount } = renderWithProviders(<LabelsRailRow labels={[]} suggestions={[]} />);
+        expect(screen.getByText('—')).toBeInTheDocument();
+        expect(screen.queryByRole('button')).toBeNull();
+        unmount();
+        renderWithProviders(<LabelsRailRow labels={['ro']} suggestions={[]} />);
+        expect(screen.getByText('ro')).toBeInTheDocument();
+        expect(screen.queryByRole('button')).toBeNull();
+    });
 });

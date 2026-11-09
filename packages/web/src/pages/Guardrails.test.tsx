@@ -701,6 +701,125 @@ describe('Guardrails page', () => {
         }
         expect(document.body).toBeTruthy();
     }, 30000);
+
+    it('Discard rolls edits, adds and deletes back to the last-saved rules', async () => {
+        const rule = (id: string, rule_text: string) => ({
+            id,
+            category: 'file_system',
+            rule_text,
+            detail: null,
+            severity: 'block',
+            sort_order: 0,
+            created_at: '2026-05-01T00:00:00.000Z',
+            updated_at: '2026-05-01T00:00:00.000Z',
+        });
+        // In-memory server: every mutation persists, as the real API does.
+        let rules = [rule('r-a', 'Original A'), rule('r-b', 'Original B')];
+        let seq = 0;
+        server.use(
+            http.get(`${BASE}/guardrails`, () => HttpResponse.json({ rules, published_at: null })),
+            http.get(`${BASE}/guardrail-scripts`, () => HttpResponse.json([])),
+            http.post(`${BASE}/guardrails`, async ({ request }) => {
+                const body = (await request.json()) as { rule_text: string };
+                const created = rule(`r-new-${++seq}`, body.rule_text);
+                rules = [...rules, created];
+                return HttpResponse.json(created);
+            }),
+            http.patch(`${BASE}/guardrails/:id`, async ({ params, request }) => {
+                const body = (await request.json()) as { rule_text: string };
+                rules = rules.map((r) => (r.id === params['id'] ? { ...r, rule_text: body.rule_text } : r));
+                return HttpResponse.json(rules.find((r) => r.id === params['id']));
+            }),
+            http.delete(`${BASE}/guardrails/:id`, ({ params }) => {
+                rules = rules.filter((r) => r.id !== params['id']);
+                return new HttpResponse(null, { status: 204 });
+            }),
+            ...defaultHandlers
+        );
+        renderWithProviders(<Guardrails />, { initialEntries: ['/guardrails'] });
+
+        // Edit A.
+        fireEvent.click(await screen.findByRole('button', { name: /Original A/ }));
+        let dialog = await screen.findByRole('dialog', { name: 'Edit rule' });
+        fireEvent.change(within(dialog).getByLabelText(/^Rule/), { target: { value: 'Edited A' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+        await screen.findByText('Edited A');
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+        // Delete B.
+        fireEvent.click(screen.getByRole('button', { name: /Original B/ }));
+        dialog = await screen.findByRole('dialog', { name: 'Edit rule' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Delete rule' }));
+        const confirm = await screen.findByRole('dialog', { name: 'Delete this rule?' });
+        fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+        await waitFor(() => expect(screen.queryByText('Original B')).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+        // Add C.
+        fireEvent.click(screen.getAllByRole('button', { name: /Add rule to/ })[0]!);
+        dialog = await screen.findByRole('dialog');
+        fireEvent.change(within(dialog).getByLabelText(/^Rule/), { target: { value: 'Added C' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Add rule' }));
+        await screen.findByText('Added C');
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(screen.getByText('3 rules changed this session')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+
+        expect(await screen.findByText('Original A')).toBeInTheDocument();
+        expect(await screen.findByText('Original B')).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByText('Added C')).not.toBeInTheDocument());
+        expect(screen.queryByText('Edited A')).not.toBeInTheDocument();
+        expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Discard' })).toBeDisabled();
+        expect(rules.map((r) => r.rule_text).sort()).toEqual(['Original A', 'Original B']);
+    }, 30000);
+
+    it('toasts and keeps the dirty state when Discard cannot restore a rule', async () => {
+        const kept = {
+            id: 'r-k',
+            category: 'file_system',
+            rule_text: 'Keep me around',
+            detail: null,
+            severity: 'block',
+            sort_order: 0,
+            created_at: '2026-05-01T00:00:00.000Z',
+            updated_at: '2026-05-01T00:00:00.000Z',
+        };
+        let rules = [kept];
+        server.use(
+            http.get(`${BASE}/guardrails`, () => HttpResponse.json({ rules, published_at: null })),
+            http.get(`${BASE}/guardrail-scripts`, () => HttpResponse.json([])),
+            http.delete(`${BASE}/guardrails/r-k`, () => {
+                rules = [];
+                return new HttpResponse(null, { status: 204 });
+            }),
+            http.post(`${BASE}/guardrails`, () =>
+                HttpResponse.json({ error: 'db down' }, { status: 500 })
+            ),
+            ...defaultHandlers
+        );
+        renderWithProviders(
+            <>
+                <Guardrails />
+                <Toast />
+            </>,
+            { initialEntries: ['/guardrails'] }
+        );
+        fireEvent.click(await screen.findByRole('button', { name: /Keep me around/ }));
+        const dialog = await screen.findByRole('dialog', { name: 'Edit rule' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Delete rule' }));
+        const confirm = await screen.findByRole('dialog', { name: 'Delete this rule?' });
+        fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+        await screen.findByText('1 rule changed this session');
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+        fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+
+        expect(await screen.findByText('Could not discard changes')).toBeInTheDocument();
+        expect(screen.getByText('1 rule changed this session')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Discard' })).toBeEnabled();
+    }, 30000);
 });
 
 describe('load failure', () => {
