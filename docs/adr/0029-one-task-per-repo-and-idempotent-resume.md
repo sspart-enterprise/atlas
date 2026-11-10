@@ -25,3 +25,4 @@ Three smaller problems came up in the same run:
 - A stalled Task blocks the other Tasks in its repo until someone resolves it. This is deliberate: it trades throughput for pull requests that merge.
 - Rebase conflicts with `main` still park the run with a clear message. They are rarer now, but not automated.
 - The sub-task status rules stay strict, as decided by the Owner.
+- The rule also holds for a manual start and for Continue: `POST /api/workflows/:id/runs` answers 409 while another Task holds the repo. A Task with no `repo_ids` holds the project's first repo.

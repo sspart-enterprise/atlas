@@ -31,7 +31,7 @@ import {
     type WorkflowParkKind,
     type WorkflowRunStatus,
 } from '@atlas/shared';
-import { sql } from 'kysely';
+import { sql, type RawBuilder } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
 import { itemScope, projectScope } from './sse-streams.js';
@@ -295,6 +295,10 @@ export async function startWorkflowRun(
         if (!parent) {
             const firstAgent = nodeById(graph, firstNodeId)?.agent_id ?? workflowId;
             await assertDepsAllDoneForDispatch(item.id, firstAgent);
+            const holder = await taskHoldingRepoOf(item.id);
+            if (holder) {
+                throw new WorkflowStartError('conflict', `${holder.title} is running in the same repo. Wait for it to finish, or stop it.`);
+            }
         }
     } else if (itemId) {
         throw new WorkflowStartError('invalid', 'This workflow runs on the project, not on an item');
@@ -1660,6 +1664,35 @@ export function computeNextWorkflowFire(cronExpr: string, from: Date, timezone?:
     }
 }
 
+// A Task's repos as projectReposService.forTask sees them: its repo_ids, or
+// the project's first repo when it names none (pre-0018 rows).
+function effectiveRepos(alias: string): RawBuilder<string[]> {
+    return sql<string[]>`(case when jsonb_array_length(${sql.ref(`${alias}.repo_ids`)}) > 0 then ${sql.ref(`${alias}.repo_ids`)}
+        else coalesce((select jsonb_build_array(pr.id) from project_repos pr
+            where pr.project_id = ${sql.ref(`${alias}.project_id`)}
+            order by pr.position, pr.created_at limit 1), '[]'::jsonb) end)`;
+}
+
+/** True when the Tasks under `items` aliases `a` and `b` work in a common repo (ADR 0029). */
+export function sameRepo(a: string, b: string): RawBuilder<boolean> {
+    return sql<boolean>`${effectiveRepos(a)} ?| array(select jsonb_array_elements_text(${effectiveRepos(b)}))`;
+}
+
+/** Another Task whose top-level run is running or parked in one of this Task's repos. */
+async function taskHoldingRepoOf(itemId: string): Promise<{ id: string; title: string } | null> {
+    const row = await db
+        .selectFrom('workflow_runs as busy')
+        .innerJoin('items as bi', 'bi.id', 'busy.item_id')
+        .innerJoin('items as i', (j) => j.on('i.id', '=', itemId))
+        .select(['bi.id', 'bi.title'])
+        .where('busy.status', 'in', ['running', 'waiting_for_owner'])
+        .where('busy.parent_workflow_run_id', 'is', null)
+        .where('bi.id', '<>', itemId)
+        .where(sameRepo('bi', 'i'))
+        .executeTakeFirst();
+    return row ?? null;
+}
+
 async function schedulingTimezone(): Promise<string | undefined> {
     const row = await db.selectFrom('org_settings').select('scheduling_timezone').where('id', '=', 1).executeTakeFirst();
     return row?.scheduling_timezone;
@@ -1689,7 +1722,7 @@ async function oldestReadyItem(workflowId: string, readyByLastFire: boolean, ski
             join items bi on bi.id = busy.item_id
             where busy.status in ('running', 'waiting_for_owner')
               and busy.parent_workflow_run_id is null
-              and bi.repo_ids ?| array(select jsonb_array_elements_text(i.repo_ids))
+              and ${sameRepo('bi', 'i')}
         )`)
         // Skip items still waiting on a depends_on target, so one blocked
         // item doesn't hold the whole queue (startWorkflowRun would refuse it).

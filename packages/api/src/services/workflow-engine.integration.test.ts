@@ -1382,6 +1382,70 @@ describe('workflow engine — Sub-tasks steps', () => {
     });
 });
 
+describe('manual start and one Task per repo', () => {
+    beforeEach(async () => {
+        // p1's own repo (id 'p1') is the project's first, and ATL-2/ATL-3 name it; repo-2 is its second.
+        await testDb.insertInto('project_repos').values({ id: 'repo-2', project_id: 'p1', name: 'second', git_url: '', git_path: '/tmp/repo-2', position: 1 }).execute();
+        await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1', title: 'Second', status: 'ready' });
+        await insertItem({ id: 'ATL-4', type: 'task', project_id: 'p1', title: 'No repos', status: 'ready', repo_ids: [] });
+    });
+
+    it('a) refuses a manual start while another Task holds the repo', async () => {
+        await startWorkflowRun('wf-dev', 'ATL-2');
+        await expect(startWorkflowRun('wf-dev', 'ATL-3')).rejects.toMatchObject({
+            name: 'WorkflowStartError',
+            code: 'conflict',
+            message: 'Task is running in the same repo. Wait for it to finish, or stop it.',
+        });
+    });
+
+    it('b) refuses Continue (fromSubtasks) the same way', async () => {
+        await insertWorkflow('wf-sub', { input_kind: 'sub_task' });
+        await insertWorkflow('wf-task', {
+            graph: JSON.stringify({
+                nodes: [node('start', 'start'), node('build', 'subtasks', { sub_workflow_id: 'wf-sub' }), node('end', 'end')],
+                edges: [edge('start', 'build'), edge('build', 'end')],
+            }),
+        });
+        await startWorkflowRun('wf-dev', 'ATL-2');
+        await expect(startWorkflowRun('wf-task', 'ATL-3', undefined, { fromSubtasks: true })).rejects.toMatchObject({ code: 'conflict' });
+    });
+
+    it("c) a Task with no repo_ids holds the project's first repo", async () => {
+        const runA = await startWorkflowRun('wf-dev', 'ATL-2');
+        await expect(startWorkflowRun('wf-dev', 'ATL-4')).rejects.toMatchObject({ code: 'conflict' });
+
+        // The other way round: ATL-4 running, ATL-2 (first repo) queued → dispatch does not pick it.
+        await testDb.updateTable('workflow_runs').set({ status: 'completed' }).where('id', '=', runA).execute();
+        await startWorkflowRun('wf-dev', 'ATL-4');
+        await testDb.updateTable('workflows').set({ trigger: 'item_ready', max_parallel_runs: 2 }).where('id', '=', 'wf-dev').execute();
+        await testDb.updateTable('items').set({ status: 'ready', workflow_id: 'wf-dev', owner_user_id: 'owner-1' }).where('id', '=', 'ATL-2').execute();
+        expect(await tickWorkflowDispatch()).toBe(0);
+        // Not picked and then refused (which would tell its owner): a queued Task waits quietly.
+        expect(sendExternal.mock.calls.map((c) => c[2])).not.toContain('workflow.failed');
+    });
+
+    it('c2) a Task with no repo_ids is free when the running Task is in another repo', async () => {
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['repo-2']) }).where('id', '=', 'ATL-2').execute();
+        await startWorkflowRun('wf-dev', 'ATL-2');
+        await expect(startWorkflowRun('wf-dev', 'ATL-4')).resolves.toEqual(expect.any(String));
+    });
+
+    it('d) a Task is never reported as blocking itself', async () => {
+        const runA = await startWorkflowRun('wf-dev', 'ATL-2');
+        await testDb.updateTable('workflow_runs').set({ status: 'waiting_for_owner' }).where('id', '=', runA).execute();
+        await expect(startWorkflowRun('wf-dev', 'ATL-2')).rejects.not.toMatchObject({
+            message: expect.stringContaining('is running in the same repo'),
+        });
+    });
+
+    it('e) starts once the other Task has finished', async () => {
+        const runA = await startWorkflowRun('wf-dev', 'ATL-2');
+        await testDb.updateTable('workflow_runs').set({ status: 'completed' }).where('id', '=', runA).execute();
+        await expect(startWorkflowRun('wf-dev', 'ATL-3')).resolves.toEqual(expect.any(String));
+    });
+});
+
 describe('workflow engine — Owner notifications', () => {
     const notes = () =>
         testDb.selectFrom('notifications').select(['id', 'link_url', 'kind']).where('event_type', '=', 'workflow_run').orderBy('id').execute();
