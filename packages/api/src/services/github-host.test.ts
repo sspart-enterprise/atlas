@@ -22,6 +22,17 @@ describe('github-host', () => {
         }
     });
 
+    it('b2) the default :443 is dropped, so a repo URL on that host still matches', () => {
+        vi.stubEnv('ATLAS_GITHUB_HOST', 'ghe.example.com:443');
+        expect(githubHost()).toBe('ghe.example.com');
+        expect(githubApiBase()).toBe('https://ghe.example.com/api/v3');
+        expect(() => assertGithubUrl('https://ghe.example.com/acme/web.git')).not.toThrow();
+        expect(() => assertGithubUrl('https://ghe.example.com:443/acme/web.git')).not.toThrow();
+        vi.stubEnv('ATLAS_GITHUB_HOST', 'ghe.example.com:8443');
+        expect(githubHost()).toBe('ghe.example.com:8443');
+        expect(() => assertGithubUrl('https://ghe.example.com:8443/acme/web.git')).not.toThrow();
+    });
+
     it('c) assertGithubUrl accepts only https on the configured host', () => {
         vi.stubEnv('ATLAS_GITHUB_HOST', 'ghe.example.com');
         expect(() => assertGithubUrl('https://ghe.example.com/acme/web.git')).not.toThrow();

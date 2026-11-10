@@ -11,7 +11,8 @@ export function githubHost(): string {
     if (!HOST_RE.test(host)) {
         throw new Error('ATLAS_GITHUB_HOST must be a bare hostname, for example github.example.com');
     }
-    return host;
+    // URL drops the default port, so `host:443` compares equal to a parsed repo URL's host.
+    return new URL(`https://${host}`).host;
 }
 
 export function githubApiBase(): string {
