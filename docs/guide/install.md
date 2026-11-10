@@ -180,7 +180,7 @@ runs only on a shared runner. Terminals, Run-now, agent tests and the folder pic
 
 Consequences: pull requests are authored by the bot account logged in on that machine, commits carry
 its git identity, and AI usage bills to the key set there. Every project you allow shares one OS user
-on that machine, so their secrets and clones are reachable from each other (ADR 0035).
+on that machine, so their clones are reachable from each other, and so are the secrets their setup scripts use (ADR 0035, ADR 0036).
 
 **Docker.** Build the image, then start it (the variables are all pass-through except the two required ones):
 

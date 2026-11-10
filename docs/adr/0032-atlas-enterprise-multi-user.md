@@ -25,6 +25,6 @@ The design is described in this ADR and in `.agents/` (architecture, data model,
 ## Consequences
 
 - Team config sync, auto-fetch schedules, the secrets bundle, and the server-side folder picker and reveal are removed.
-- Project secrets reach project members' runners inside job payloads. This is accepted and documented.
+- Project secrets reach project members' runners inside job payloads. This is accepted and documented. Narrowed by [ADR 0036](0036-secret-scoping-and-idp-groups.md): only the values a checkout's setup scripts reference.
 - A single API replica only; HA needs cross-replica SSE fan-out and a runner gateway.
 - `@atlas/shared` changes and the new `packages/runner` are approved by this ADR.

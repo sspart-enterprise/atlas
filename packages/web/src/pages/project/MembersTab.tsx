@@ -100,8 +100,8 @@ export function MembersTab({ projectId }: { projectId: string }) {
                         label="Allow shared runners"
                     />
                     <FormHelperText sx={{ mt: 0 }}>
-                        Tasks whose owner has no runner free run on the org’s shared runners. That machine then receives this
-                        project’s secrets for those Tasks, and its pull requests are authored by the shared account. Other
+                        Tasks whose owner has no runner free run on the org’s shared runners. That machine then receives only the secrets
+                        this project’s setup scripts use, and its pull requests are authored by the shared account. Other
                         projects allowed on that machine can read its running jobs, including the Atlas token that acts as the
                         Task’s owner until the run ends.
                     </FormHelperText>

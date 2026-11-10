@@ -140,7 +140,7 @@ describe('MembersTab', () => {
         mount(makeUser({ id: 'u-admin', org_role: 'admin' }), []);
         const toggle = await screen.findByRole('switch', { name: 'Allow shared runners' });
         expect(toggle).not.toBeChecked();
-        expect(screen.getByText(/That machine then receives this project’s secrets for those Tasks/)).toBeInTheDocument();
+        expect(screen.getByText(/That machine then receives only the secrets this project’s setup scripts use/)).toBeInTheDocument();
         await userEvent.click(toggle);
         await waitFor(() => expect(update).toHaveBeenCalledWith('p1', { shared_runners: true }));
         update.mockRestore();
