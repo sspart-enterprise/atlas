@@ -295,7 +295,9 @@ describe('runner mode: who a run goes to', { timeout: 60_000 }, () => {
 
     it('a run its runner left behind continues when the runner reconnects; a run parked for anything else stays', async () => {
         sock.reply = answers({ 'checkout.prepare:': new Error('boom') });
-        const otherItem = await insertItem({ type: 'task', project_id: 'p1', title: 'Other', status: 'ready', repo_ids: ['p1'] });
+        // Another repo: one Task per repo (ADR 0029) would refuse a second start in p1.
+        await insertProjectRepo('p1', { id: 'p1-r2', name: 'repo2', git_path: '/srv/r2', git_url: 'https://github.com/o/r2.git' });
+        const otherItem = await insertItem({ type: 'task', project_id: 'p1', title: 'Other', status: 'ready', repo_ids: ['p1-r2'] });
         const away = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
         const stays = await startWorkflowRun(workflowId, otherItem, undefined, { runnerId, startedByUserId: userId });
         await until(async () => (await run(away)).status !== 'running' && (await run(stays)).status !== 'running', 'runs to park', 50_000);
