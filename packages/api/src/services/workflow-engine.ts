@@ -64,6 +64,7 @@ import { stageArgs } from './atlas-artifacts.js';
 import { spawnAgentRun, cancelRun } from './agent-runner.js';
 import { isRetryableStepError } from './step-error-retry.js';
 import { assertLicenseWritable, isLicenseWritable } from './license.js';
+import { assertWithinBudget, budgetBlock, budgetSubjectFor, OverBudgetError } from './budgets.js';
 import { executionMode, isRunnerGone, pickRunner, runnerCommand, runnerGitOp, runnerPrepare } from './runner-exec.js';
 import { isRunnerOnline, workflowHooks } from './runner-rpc.js';
 import { RUNNER_LOST_MARKER } from './agent-runner-remote.js';
@@ -305,6 +306,9 @@ export async function startWorkflowRun(
     } else if (itemId) {
         throw new WorkflowStartError('invalid', 'This workflow runs on the project, not on an item');
     }
+    // Over budget stops new runs only: a sub-task run is a step of a run
+    // already in flight, which is left to finish (and is charged to its parent's starter).
+    if (!parent) await assertWithinBudget(budgetSubjectFor(item, workflow, opts.startedByUserId ?? null));
 
     // A Task runs only on its owner's runner; a project-level run on whoever started or scheduled it.
     let runnerId: string | null = parent ? parent.run.runner_id : (opts.runnerId ?? null);
@@ -1296,11 +1300,11 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
         ...(item ? [`- Task: ${item.id}`] : [`- Project: ${project.name}`]),
         `- Workflow run: \`${run.id}\``,
         ...(await subtaskSummaryLines(run)),
+        ...(await runReceiptLines(run)),
     ].join('\n');
     const opened: { repo: (typeof repos)[number]['repo']; path: string; base: string; url: string }[] = [];
 
     // ADR 0017 — each repo of the Task delivers on its own; a multi-repo Task
-        ...(await runReceiptLines(run)),
     // skips the repos it did not change (their PR would be empty).
     for (const { repo, path } of repos) {
         const tag = workspace ? `${repo.name}: ` : '';
@@ -1771,6 +1775,8 @@ async function dispatchPass(now: Date): Promise<number> {
     // Read-only: nothing starts, and nothing is reported as a
     // failed dispatch either — the banner already says why.
     if (!isLicenseWritable(now)) return 0;
+    // Over the org budget: the same, nothing starts and nothing is reported.
+    if (await budgetBlock({ userId: null, projectId: null }, now)) return 0;
     const workflows = await db
         .selectFrom('workflows')
         .selectAll()
@@ -1829,6 +1835,8 @@ async function dispatchPass(now: Date): Promise<number> {
             if (wf.input_kind !== 'item') continue;
             started += await startReadyItems(wf, free, false);
         } catch (err) {
+            // Over budget is a wait, not a failed dispatch.
+            if (err instanceof OverBudgetError) continue;
             await reportDispatchFailure(wf, (err as Error).message);
         }
     }
@@ -1864,6 +1872,11 @@ async function startReadyItems(
             await startWorkflowRun(wf.id, itemId, undefined, { runnerId });
             started++;
         } catch (err) {
+            // Over budget is a wait: the Task stays queued, and the Tasks behind it still start.
+            if (err instanceof OverBudgetError) {
+                skip.push(itemId);
+                continue;
+            }
             // Told to the Task's owner, and the Tasks behind it still start.
             await reportDispatchFailure(wf, (err as Error).message, { item_id: itemId, project_id: item?.project_id ?? null });
             skip.push(itemId);

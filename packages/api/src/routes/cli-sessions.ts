@@ -30,6 +30,7 @@ import {
 import { db } from '../db/kysely-client.js';
 import { requireUser } from '../services/principal.js';
 import { assertLicenseWritable } from '../services/license.js';
+import { assertWithinBudget } from '../services/budgets.js';
 import { credentialsService } from '../services/credentials.js';
 import { projectsService } from '../services/projects.js';
 import { projectReposService } from '../services/project-repos.js';
@@ -352,6 +353,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         const user = requireUser(req);
         assertLicenseWritable();
         const body = CliSessionCreateSchema.parse(req.body);
+        await assertWithinBudget({ userId: user.id, projectId: body.project_id });
         const project = await projectsService.get(body.project_id);
         if (!project) return reply.status(404).send({ error: 'project not found', kind: 'not_found' });
         // ADR 0018 — a session is checked out on one repo of the project. With
@@ -674,6 +676,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             const user = requireUser(req);
             assertLicenseWritable();
             const body = CliSessionStandaloneCreateSchema.parse(req.body);
+            await assertWithinBudget({ userId: user.id, projectId: null });
 
             // The folder is on the caller's runner, picked through its `local.rpc`;
             // the runner validates it. Its own git login applies, so no credential is used.
@@ -844,6 +847,9 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         if (session.status !== 'paused') {
             return reply.status(409).send({ error: `cannot resume session in status ${session.status}`, kind: 'conflict' });
         }
+        // A terminal has no end, so a paused one is new work (decision 3).
+        const owner = await db.selectFrom('cli_sessions').select('user_id').where('id', '=', id).executeTakeFirstOrThrow();
+        await assertWithinBudget({ userId: owner.user_id, projectId: session.project_id });
         if (!session.worktree_path || !session.claude_session_id) {
             return reply
                 .status(409)

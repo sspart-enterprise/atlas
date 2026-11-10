@@ -2964,3 +2964,47 @@ describe('POST /api/cli/sessions/standalone', () => {
         expect(projectRows[0]?.project_id).toBe('p1');
     });
 });
+
+describe('budget gate', () => {
+    async function overUserBudget(): Promise<void> {
+        await testDb.insertInto('budgets').values({ scope: 'user', project_id: null, user_id: TEST_USER_ID.admin, monthly_usd: 5 }).execute();
+        await testDb
+            .insertInto('cli_sessions')
+            .values({ id: 'spent', project_id: 'p1', user_id: TEST_USER_ID.admin, title: 's', status: 'closed', model: 'claude-haiku-4-5', total_cost_usd: 6, closed_at: new Date().toISOString() })
+            .execute();
+    }
+    const statusOf = async (id: string) => (await testDb.selectFrom('cli_sessions').select('status').where('id', '=', id).executeTakeFirstOrThrow()).status;
+
+    it('create over budget is a 403 and creates no worktree', async () => {
+        await overUserBudget();
+        vi.mocked(mockEnsureWorktree).mockClear();
+        const res = await app.inject({ method: 'POST', url: '/api/cli/sessions', payload: { project_id: 'p1' } });
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toMatch(/^Over budget: /);
+        expect(mockEnsureWorktree).not.toHaveBeenCalled();
+        expect(mockPtys).toHaveLength(0);
+    });
+
+    it('a standalone terminal over budget is a 403', async () => {
+        await overUserBudget();
+        const res = await app.inject({ method: 'POST', url: '/api/cli/sessions/standalone', payload: { folder_path: tmpdir() } });
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toMatch(/^Over budget: /);
+        expect(mockPtys).toHaveLength(0);
+    });
+
+    it('resume of a paused session over budget is a 403; an active session is untouched', async () => {
+        const paused = (await app.inject({ method: 'POST', url: '/api/cli/sessions', payload: { project_id: 'p1', branch_name: 'atlas/terminal/b1' } })).json();
+        await app.inject({ method: 'POST', url: `/api/cli/sessions/${paused.id}/pause` });
+        const active = (await app.inject({ method: 'POST', url: '/api/cli/sessions', payload: { project_id: 'p1', branch_name: 'atlas/terminal/b2' } })).json();
+        await overUserBudget();
+
+        const res = await app.inject({ method: 'POST', url: `/api/cli/sessions/${paused.id}/resume` });
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toMatch(/^Over budget: /);
+        expect(await statusOf(paused.id)).toBe('paused');
+        expect(mockPtys).toHaveLength(2);
+        expect(await statusOf(active.id)).toBe('active');
+        expect(mockPtys[1]!.kill).not.toHaveBeenCalled(); // reason: two PTYs asserted just above
+    });
+});

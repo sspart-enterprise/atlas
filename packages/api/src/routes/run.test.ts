@@ -30,7 +30,7 @@ vi.mock('../services/agent-runner.js', () => ({
     cancelRun: vi.fn().mockResolvedValue({ cancelled: false, pidKilled: null }),
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { TEST_USER_ID, buildTestApp, ensureTestSession } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 
@@ -869,5 +869,20 @@ describe('GET /api/run/:id — outcome columns reach the client', () => {
         // The condition the UI banner keys on: errored, no output, but a reason.
         expect(body.output_text).toBeFalsy();
         expect(body.outcome_summary).toBe(reason);
+    });
+});
+
+describe('POST /api/run — budget gate', () => {
+    it("over the caller's user budget is a 403 and inserts no run", async () => {
+        await ensureTestSession('admin');
+        await testDb.insertInto('budgets').values({ scope: 'user', project_id: null, user_id: TEST_USER_ID.admin, monthly_usd: 5 }).execute();
+        await testDb
+            .insertInto('agent_runs')
+            .values({ id: 'spent', agent_id: 'agent-coder', triggered_by_user_id: TEST_USER_ID.admin, status: 'completed', total_cost_usd: 6, completed_at: new Date().toISOString() })
+            .execute();
+        const res = await app.inject({ method: 'POST', url: '/api/run', payload: { agent_id: 'agent-coder', project_id: 'p1' } });
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toMatch(/^Over budget: /);
+        expect(await testDb.selectFrom('agent_runs').select('id').execute()).toEqual([{ id: 'spent' }]);
     });
 });

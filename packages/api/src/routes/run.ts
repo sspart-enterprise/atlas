@@ -11,6 +11,7 @@ import { asAgentRun } from '../services/agents.js';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { assertLicenseWritable } from '../services/license.js';
+import { assertWithinBudget } from '../services/budgets.js';
 import { executionMode, userRunner } from '../services/runner-exec.js';
 import { type ApiErrorBody, type IssueType, type RunStatus } from '@atlas/shared';
 
@@ -49,6 +50,8 @@ export async function runRoutes(app: FastifyInstance) {
         if (!agent_id) {
             throw new ApiError('validation_error', 'agent_id is required', 400);
         }
+        const triggeredBy = req.principal?.kind === 'user' ? req.principal.user.id : null;
+        await assertWithinBudget({ userId: triggeredBy, projectId: project_id ?? null });
         if (issue_type || issue_id) {
             throw new ApiError(
                 'validation_error',
@@ -83,7 +86,7 @@ export async function runRoutes(app: FastifyInstance) {
                 item_id: null,
                 project_id: project_id ?? null,
                 status: 'queued',
-                triggered_by_user_id: req.principal?.kind === 'user' ? req.principal.user.id : null,
+                triggered_by_user_id: triggeredBy,
                 prompt_snapshot: null,
                 started_at: now,
                 runner_id: runnerId,
@@ -98,7 +101,7 @@ export async function runRoutes(app: FastifyInstance) {
                 projectId: project_id ?? null,
                 existingRunId: runId,
                 runnerId,
-                triggeredByUserId: req.principal?.kind === 'user' ? req.principal.user.id : null,
+                triggeredByUserId: triggeredBy,
             }).catch(async (err: unknown) => {
                 req.log.error({ err, runId }, 'spawn-failed');
                 try {

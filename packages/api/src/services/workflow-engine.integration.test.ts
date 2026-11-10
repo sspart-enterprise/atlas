@@ -1994,3 +1994,119 @@ describe('workflow engine — start and park edges', () => {
         expect(await runOf('wr-parent')).toMatchObject({ status: 'waiting_for_owner', park_reason: 'asked first' });
     });
 });
+
+describe('budgets', () => {
+    let seq = 0;
+    async function spend(cost: number, projectId: string): Promise<void> {
+        await testDb
+            .insertInto('agent_runs')
+            .values({ id: `spend-${++seq}`, agent_id: 'agent-coder', project_id: projectId, status: 'completed', total_cost_usd: cost, completed_at: new Date().toISOString() })
+            .execute();
+    }
+    async function budget(monthly_usd: number, projectId: string | null = null): Promise<void> {
+        await testDb
+            .insertInto('budgets')
+            .values({ scope: projectId ? 'project' : 'org', project_id: projectId, user_id: null, monthly_usd })
+            .execute();
+    }
+    // What reportDispatchFailure writes (event_type workflow_run, sent outward as workflow.failed).
+    const failedNotes = () =>
+        testDb.selectFrom('notifications').select('message').where('event_type', '=', 'workflow_run').where('message', 'like', '%could not start%').execute();
+    const runsOf = (itemId: string) => testDb.selectFrom('workflow_runs').select('status').where('item_id', '=', itemId).execute();
+
+    it('a) a manual start over the project budget is refused', async () => {
+        await budget(5, 'p1');
+        await spend(6, 'p1');
+        await expect(startWorkflowRun('wf-dev', 'ATL-2')).rejects.toMatchObject({ status: 403, message: expect.stringContaining('Over budget: project ') });
+        expect(await runsOf('ATL-2')).toEqual([]);
+    });
+
+    it('b) dispatch leaves an over-budget Task queued and reports no failure', async () => {
+        await testDb.updateTable('workflows').set({ trigger: 'item_ready' }).where('id', '=', 'wf-dev').execute();
+        await testDb.updateTable('items').set({ workflow_id: 'wf-dev' }).where('id', '=', 'ATL-2').execute();
+        await budget(5, 'p1');
+        await spend(6, 'p1');
+        expect(await tickWorkflowDispatch()).toBe(0);
+        expect(await itemOf('ATL-2')).toMatchObject({ status: 'ready' });
+        expect(await failedNotes()).toEqual([]);
+    });
+
+    it('c) dispatch starts the Task behind an over-budget one', async () => {
+        // An item workflow is always in one project (workflows_project_required_check),
+        // so the Task in front is over its owner's user budget rather than another project's.
+        await testDb.insertInto('users').values({ id: 'ada', email: 'ada@test.atlas', display_name: 'Ada', org_role: 'member' }).execute();
+        await testDb.updateTable('items').set({ owner_user_id: 'ada' }).where('id', '=', 'ATL-2').execute();
+        await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1', title: 'Other', status: 'ready' });
+        await testDb.updateTable('workflows').set({ trigger: 'item_ready' }).where('id', '=', 'wf-dev').execute();
+        // Queued in this order, so the over-budget ATL-2 is first in line.
+        await testDb.updateTable('items').set({ workflow_id: 'wf-dev' }).where('id', '=', 'ATL-2').execute();
+        await testDb.updateTable('items').set({ workflow_id: 'wf-dev' }).where('id', '=', 'ATL-3').execute();
+        await testDb.insertInto('budgets').values({ scope: 'user', project_id: null, user_id: 'ada', monthly_usd: 5 }).execute();
+        await testDb
+            .insertInto('agent_runs')
+            .values({ id: 'spent-ada', agent_id: 'agent-coder', triggered_by_user_id: 'ada', status: 'completed', total_cost_usd: 6, completed_at: new Date().toISOString() })
+            .execute();
+        expect(await tickWorkflowDispatch()).toBe(1);
+        expect(await runsOf('ATL-3')).toEqual([{ status: 'running' }]);
+        expect(await runsOf('ATL-2')).toEqual([]);
+        expect(await itemOf('ATL-2')).toMatchObject({ status: 'ready' });
+        expect(await failedNotes()).toEqual([]);
+    });
+
+    it('d) a run in flight when the cap is crossed keeps going: next steps, its sub-task run, delivery', async () => {
+        await insertWorkflow('wf-build', { input_kind: 'sub_task' });
+        await insertWorkflow('wf-task', {
+            graph: JSON.stringify({
+                nodes: [node('start', 'start'), node('planner', 'agent', { agent_id: 'agent-coder' }), node('build', 'subtasks', { sub_workflow_id: 'wf-build' }), node('end', 'end')],
+                edges: [edge('start', 'planner'), edge('planner', 'build'), edge('build', 'end')],
+            }),
+        });
+        await insertItem({ id: 'ATL-11', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-2', parent_type: 'task', title: 'Sub', status: 'ready' });
+        const runId = await startWorkflowRun('wf-task', 'ATL-2');
+        await budget(5, 'p1');
+        await budget(5);
+        await spend(6, 'p1');
+
+        await finishStep('completed', 'done'); // planner → build: the sub-task run starts
+        expect(await runsOf('ATL-11')).toEqual([{ status: 'running' }]);
+        await finishStep('completed', 'done'); // coder → review
+        expect(spawned.map((s) => s.nodeId)).toEqual(['planner', 'coder', 'review']);
+        await finishStep('completed', 'done'); // sub-task done → End
+        expect(git.openPullRequest).toHaveBeenCalledTimes(1);
+        expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+    });
+
+    it('e) a parked run still resumes over budget, by Resume and by an Owner reply', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await finishStep('completed', 'asked_question', 'Which API?');
+        await budget(5, 'p1');
+        await spend(6, 'p1');
+
+        await commentsService.create({ author: 'owner', issue_type: 'task', issue_id: 'ATL-2', body: 'Use v2.' });
+        await vi.waitFor(() => expect(spawned).toHaveLength(2));
+        expect(await runOf(runId)).toMatchObject({ status: 'running', current_node_id: 'coder' });
+
+        await finishStep('completed', 'rejected', 'cannot start'); // coder fail → owner
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'owner' });
+        await expect(resumeWorkflowRun(runId)).resolves.toBeUndefined();
+        expect(spawned).toHaveLength(3);
+        expect(await runOf(runId)).toMatchObject({ status: 'running' });
+    });
+
+    it('f) an org budget over cap: the pass returns 0 before reading any workflow', async () => {
+        await testDb.updateTable('workflows').set({ trigger: 'item_ready' }).where('id', '=', 'wf-dev').execute();
+        await testDb.updateTable('items').set({ workflow_id: 'wf-dev' }).where('id', '=', 'ATL-2').execute();
+        const due = new Date(Date.now() - 60_000).toISOString();
+        await insertWorkflow('wf-cron', { trigger: 'schedule', cron_expr: '0 9 * * *', next_run_at: due });
+        await budget(5);
+        await spend(6, 'p1');
+        expect(await tickWorkflowDispatch()).toBe(0);
+        // A pass that read the workflows would have consumed the due fire.
+        const cron = await testDb.selectFrom('workflows').select(['next_run_at', 'last_run_at']).where('id', '=', 'wf-cron').executeTakeFirstOrThrow();
+        expect(new Date(cron.next_run_at as string).toISOString()).toBe(due);
+        expect(cron.last_run_at).toBeNull();
+        expect(await itemOf('ATL-2')).toMatchObject({ status: 'ready' });
+        expect(await testDb.selectFrom('workflow_runs').select('id').execute()).toEqual([]);
+        expect(await failedNotes()).toEqual([]);
+    });
+});
