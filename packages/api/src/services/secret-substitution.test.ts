@@ -105,4 +105,9 @@ describe('referencedValues', () => {
         expect(referencedValues('x ${variable.A} ${variable.A} ${variable.NOPE} ${B}', vars)).toEqual(['aaaa']);
         expect(referencedValues('no placeholders', vars)).toEqual([]);
     });
+
+    it('skips values too short to mask, as the maskers do', () => {
+        const vars = new Map([['E', ''], ['S', 'abc'], ['L', 'abcd']]);
+        expect(referencedValues('${variable.E} ${variable.S} ${variable.L}', vars)).toEqual(['abcd']);
+    });
 });

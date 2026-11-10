@@ -32,12 +32,15 @@ export function substitute(template: string, vars: ReadonlyMap<string, string>):
     });
 }
 
-/** The distinct values `template` substitutes; a key missing from `vars` is skipped (`substitute` reports it). */
+/** Shorter values are never masked: masking `"1"` would garble every digit with no real protection. */
+export const REDACT_MIN_LENGTH = 4;
+
+/** The distinct maskable values `template` substitutes; a key missing from `vars` is skipped (`substitute` reports it). */
 export function referencedValues(template: string, vars: ReadonlyMap<string, string>): string[] {
     const values = new Set<string>();
     for (const [, key] of template.matchAll(PLACEHOLDER_RE)) {
         const value = vars.get(key as string);
-        if (value !== undefined) values.add(value);
+        if (value !== undefined && value.length >= REDACT_MIN_LENGTH) values.add(value);
     }
     return [...values];
 }

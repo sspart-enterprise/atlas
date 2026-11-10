@@ -287,8 +287,16 @@ async function onResult(socket: ISocket, msg: Extract<RunnerToServer, { type: 'j
     const job = pending.get(msg.job_id);
     if (job) {
         settle(job);
-        // An agent run's full transcript is in agent_runs already; keep the job row small.
-        const stored = msg.ok && job.type === 'agent.run' ? { exit: (msg.result as { exit?: unknown }).exit ?? null } : msg.ok ? msg.result : { error: msg.error };
+        // An agent run's full transcript is in agent_runs already; keep the job row small. A command's
+        // output is masked only with what the runner was sent, so it is never stored here (ADR 0036).
+        const r = msg.ok ? (msg.result as { exit?: unknown; kind?: unknown; exit_code?: unknown; log_path?: unknown }) : null;
+        const stored = !msg.ok
+            ? { error: msg.error }
+            : job.type === 'agent.run'
+              ? { exit: r?.exit ?? null }
+              : job.type === 'command.run'
+                ? { kind: r?.kind ?? null, exit_code: r?.exit_code ?? null, log_path: r?.log_path ?? null }
+                : msg.result;
         await setJobStatus(job.id, msg.ok ? 'done' : 'failed', stored);
         if (msg.ok) job.resolve(msg.result);
         else job.reject(new Error(msg.error));

@@ -389,10 +389,30 @@ describe('engine wrappers', () => {
             expect(payload.redact).toEqual(['used-value-1']);
             expect(JSON.stringify(payload)).not.toContain('unused-value-2');
             expect(out).toMatchObject({ kind: 'fail', output: 'leak *** and ***' });
+            const job = await testDb.selectFrom('runner_jobs').select('result').where('type', '=', 'command.run').executeTakeFirstOrThrow();
+            expect(job.result).toEqual({ kind: 'fail', exit_code: 1, log_path: null });
+        });
+
+        it('c2) what the runner reports as unavailable, or as a failed job, is masked with every secret', async () => {
+            sock.reply = () => ({ kind: 'unavailable', reason: 'could not read unused-value-2' });
+            const out = await runnerCommand({ ...run(), setup_done: true }, repo, 'x', { step_id: 's', step_label: 'T' });
+            expect(out).toEqual({ kind: 'unavailable', reason: 'could not read ***' });
+            sock.reply = () => {
+                throw new Error('spawn failed proj-value-3');
+            };
+            await expect(runnerCommand(run(), repo, 'x', { step_id: 's', step_label: 'T' })).rejects.toThrow(/^spawn failed \*\*\*$/);
+            await expect(runnerGitOp(run(), 'p1', { op: 'push', target: 'x' } as never)).rejects.toThrow(/^spawn failed \*\*\*$/);
+            vi.spyOn(environmentSecretsService, 'decryptAll').mockRejectedValue(new Error('bad key'));
+            await expect(runnerGitOp(run(), 'p1', { op: 'push', target: 'x' } as never)).rejects.toThrow('withheld');
+        });
+
+        it('c3) a runner that is gone stays a RunnerGoneError through the mask', async () => {
+            resetRunnerGateway();
+            await expect(runnerGitOp(run(), 'p1', { op: 'push', target: 'x' } as never)).rejects.toBeInstanceOf(RunnerGoneError);
         });
 
         it('d) runnerCommand before any setup sends no secret', async () => {
-            sock.reply = () => ({ kind: 'ran', exit_code: 0 });
+            sock.reply = () => ({ kind: 'pass', output: '', exit_code: 0, log_path: null });
             await runnerCommand({ ...run(), setup_done: false }, repo, 'npm test', { step_id: 's', step_label: 'T' });
             expect((sock.of('job.start')[0]!.payload as ICommandRunPayload).redact).toEqual([]);
         });

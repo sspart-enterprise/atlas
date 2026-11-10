@@ -4,7 +4,7 @@ import { readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { db } from '../db/kysely-client.js';
-import { mergeSecrets, referencedValues, substitute, UnknownSecretError } from './secret-substitution.js';
+import { mergeSecrets, REDACT_MIN_LENGTH, referencedValues, substitute, UnknownSecretError } from './secret-substitution.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService } from './project-env-file.js';
 
@@ -46,7 +46,6 @@ export type SetupResult =
 
 const DEFAULT_TIMEOUT_MS = 300_000; // 5 min
 const MAX_BUFFER = 8 * 1024 * 1024;
-const REDACT_MIN_LENGTH = 4;
 
 // Replace every secret value (long enough to be a real token) with `***`.
 // Short values aren't masked — masking `"1"` would replace every digit `1`

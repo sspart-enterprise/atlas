@@ -85,7 +85,17 @@ type GitOp = DistributiveOmit<IGitOpPayload, keyof IRunnerCheckoutRef | 'repo_id
 
 export async function runnerGitOp(run: IRunRef, repoId: string, op: GitOp): Promise<IGitOpResult> {
     const { ref } = await checkoutRef(run);
-    return callRunner<IGitOpResult>(runnerOf(run), 'git.op', { ...ref, repo_id: repoId, ...op }, { workflowRunId: run.id, timeoutMs: 30 * 60_000 });
+    return callRunner<IGitOpResult>(runnerOf(run), 'git.op', { ...ref, repo_id: repoId, ...op }, { workflowRunId: run.id, timeoutMs: 30 * 60_000 }).catch(
+        async (err: unknown) => {
+            throw maskRunnerError(err, await secretValues(run.project_id).catch(() => null));
+        },
+    );
+}
+
+/** A job's error text, masked with every secret (the runner masked only what it was sent), or withheld when they cannot be loaded. */
+function maskRunnerError(err: unknown, mask: string[] | null): unknown {
+    if (isRunnerGone(err) || !(err instanceof Error)) return err;
+    return new Error(mask ? redactSecretValues(err.message, mask) : 'the runner reported an error (withheld: the secret set could not be loaded to mask it)');
 }
 
 /** Every org + project secret value, for masking on the server. Never put this in a runner payload (ADR 0036). */
@@ -129,8 +139,10 @@ export async function runnerCommand(
         'command.run',
         { ...ref, repo_id: repo.id, command, timeout_ms: timeout, redact, log },
         { workflowRunId: run.id, timeoutMs: timeout + 60_000 },
-    );
-    return 'output' in result ? { ...result, output: redactSecretValues(result.output, mask) } : result;
+    ).catch((err: unknown) => {
+        throw maskRunnerError(err, mask);
+    });
+    return 'output' in result ? { ...result, output: redactSecretValues(result.output, mask) } : { ...result, reason: redactSecretValues(result.reason, mask) };
 }
 
 /** Why a Task cannot start on any runner open to it right now (the Queue shows it). */
