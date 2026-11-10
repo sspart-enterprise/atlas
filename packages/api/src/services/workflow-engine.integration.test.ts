@@ -2130,4 +2130,14 @@ describe('budgets', () => {
         expect(await testDb.selectFrom('workflow_runs').select('id').execute()).toEqual([]);
         expect(await failedNotes()).toEqual([]);
     });
+
+    it('g) a due scheduled project run over its project budget is reported, not lost silently', async () => {
+        // The fire is consumed (next_run_at moves on), so the refusal must reach someone.
+        await insertWorkflow('wf-nightly', { trigger: 'schedule', input_kind: 'none', use_worktree: false, cron_expr: '0 9 * * *', next_run_at: new Date(Date.now() - 60_000).toISOString() });
+        await budget(5, 'p1');
+        await spend(6, 'p1');
+        expect(await tickWorkflowDispatch()).toBe(0);
+        expect(await testDb.selectFrom('workflow_runs').select('id').where('workflow_id', '=', 'wf-nightly').execute()).toEqual([]);
+        expect(await failedNotes()).toEqual([{ message: expect.stringMatching(/^wf-nightly: could not start .* Over budget: project .*'s monthly budget is used up\./) }]);
+    });
 });

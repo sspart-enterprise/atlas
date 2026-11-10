@@ -1848,8 +1848,8 @@ async function dispatchPass(now: Date): Promise<number> {
             if (wf.input_kind !== 'item') continue;
             started += await startReadyItems(wf, free, false);
         } catch (err) {
-            // Over budget is a wait, not a failed dispatch.
-            if (err instanceof OverBudgetError) continue;
+            // Over budget reaches here only from a scheduled project run, whose
+            // fire is already consumed: it is reported, not lost silently.
             await reportDispatchFailure(wf, (err as Error).message);
         }
     }
