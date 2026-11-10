@@ -163,7 +163,7 @@ describe('Queue page', () => {
             ...busy,
             workflows: [
                 {
-                    ...busy.workflows[0],
+                    ...busy.workflows[0]!,
                     queued: [
                         makeTask({ id: 'ATL-3', title: 'Hot', status: 'ready', workflow_id: 'wf-1', priority: 'urgent' }),
                         makeTask({ id: 'ATL-4', title: 'Cold', status: 'ready', workflow_id: 'wf-1', priority: 'low' }),
