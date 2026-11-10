@@ -1,6 +1,6 @@
 # Credentials
 
-> **(2026-10-28):** this is **Admin → Service credentials** — org admins only (members get Not found, the sidenav Admin group links it), title "Service credentials", no breadcrumb. `/settings/credentials` redirects here; Preferences → Profile no longer links it.
+> **(2026-10-28):** this is **Admin → Service credentials** — org admins only (members get Not found, a section of the [Admin hub](47-admin-hub.md)), title "Service credentials", no breadcrumb. `/settings/credentials` redirects here; Preferences → Profile no longer links it.
 
 **Route:** `/admin/credentials` • **Component:** `packages/web/src/pages/Credentials.tsx` • **Slug:** `proj-creds`
 

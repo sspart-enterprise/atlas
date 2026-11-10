@@ -31,6 +31,9 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      args:
+        ATLAS_BUILD_SHA: ${ATLAS_BUILD_SHA:-}
+        ATLAS_BUILD_DATE: ${ATLAS_BUILD_DATE:-}
     image: ${ATLAS_IMAGE:-atlas:latest}
     restart: unless-stopped
     # tini as PID 1: forwards SIGTERM to node and reaps orphaned git / CLI children.

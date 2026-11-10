@@ -17,7 +17,8 @@ test.describe('Admin → Org settings', () => {
     test('an org admin renames the org and moves the scheduling clock from the sidenav page', async ({ page, request }) => {
         const audited = Number(one(`SELECT count(*) FROM audit_log WHERE action = 'org.update'`));
         await goto(page, '/');
-        await page.getByTestId('nav-item-admin-org').click();
+        // The Admin hub opens on Org settings.
+        await page.getByTestId('nav-item-admin').click();
         await expect(page).toHaveURL(/\/admin\/org$/);
         await expect(page.getByRole('heading', { name: 'Org settings' })).toBeVisible();
 
@@ -62,7 +63,7 @@ test.describe('Admin → Org settings', () => {
         await page.setViewportSize({ width: 390, height: 844 });
         await goto(page, '/');
         await page.getByText('More', { exact: true }).first().click();
-        await page.getByText('Org settings', { exact: true }).click();
+        await page.getByText('Admin', { exact: true }).click();
         await expect(page).toHaveURL(/\/admin\/org$/);
         await expect(page.getByLabel(/Organisation name/)).toBeVisible();
     });
@@ -75,7 +76,7 @@ test.describe('Admin → Org settings', () => {
             await goto(page, '/admin/org');
             await expect(page.getByText(/not found/i).first()).toBeVisible();
             await expect(page.getByLabel(/Organisation name/)).toHaveCount(0);
-            await expect(page.getByTestId('nav-item-admin-org')).toHaveCount(0);
+            await expect(page.getByTestId('nav-item-admin')).toHaveCount(0);
 
             const res = await ctx.request.patch(`${API}/api/settings`, { data: { org_name: 'Hijacked' } });
             expect(res.status()).toBe(403);

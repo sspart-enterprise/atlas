@@ -4,22 +4,28 @@ import Button from '@mui/material/Button';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
+import { Link as RouterLink } from 'react-router-dom';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { useAbout } from '../../hooks/useAbout.js';
 import { SettingsSection } from './SettingsSection.js';
 
-const FEEDBACK_URL = 'https://github.com/sspartorg/atlas/issues';
-const REPO_URL = 'https://github.com/sspartorg/atlas';
-const DOCS_URL = 'https://github.com/sspartorg/atlas/tree/main/docs';
-const APP_VERSION = '1.0.0';
-const RELEASE_TAG = 'v1.0';
-const RELEASE_URL = 'https://github.com/sspartorg/atlas/releases/tag/v1.0.0';
+export const FEEDBACK_URL = 'https://github.com/sspartorg/atlas/issues';
+export const REPO_URL = 'https://github.com/sspartorg/atlas';
+export const DOCS_URL = 'https://github.com/sspartorg/atlas/tree/main/docs';
+
+const LINK_SX = {
+    color: ATLAS_PALETTE.brandBlue,
+    textDecoration: 'none',
+    wordBreak: 'break-all',
+    '&:hover': { textDecoration: 'underline' },
+} as const;
 
 type FactRowProps = {
     label: string;
     children: React.ReactNode;
 };
 
-function FactRow({ label, children }: FactRowProps) {
+export function FactRow({ label, children }: FactRowProps) {
     return (
         <>
             <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>{label}</Typography>
@@ -28,26 +34,16 @@ function FactRow({ label, children }: FactRowProps) {
     );
 }
 
-function ExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
+export function ExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
     return (
-        <Box
-            component="a"
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            sx={{
-                color: ATLAS_PALETTE.brandBlue,
-                textDecoration: 'none',
-                wordBreak: 'break-all',
-                '&:hover': { textDecoration: 'underline' },
-            }}
-        >
+        <Box component="a" href={href} target="_blank" rel="noreferrer" sx={LINK_SX}>
             {children}
         </Box>
     );
 }
 
 export function HelpAboutTab() {
+    const { data: about } = useAbout();
     return (
         <Box>
             <SettingsSection
@@ -72,10 +68,12 @@ export function HelpAboutTab() {
                                 color: ATLAS_PALETTE.slate,
                             }}
                         >
-                            {APP_VERSION}
+                            {about?.version ?? '…'}
                         </Typography>
                         {' · '}
-                        <ExternalLink href={RELEASE_URL}>{RELEASE_TAG} release notes</ExternalLink>
+                        <Box component={RouterLink} to="/about" sx={LINK_SX}>
+                            Release info
+                        </Box>
                     </FactRow>
 
                     <FactRow label="Repository">

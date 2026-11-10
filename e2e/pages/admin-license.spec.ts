@@ -4,9 +4,10 @@ import { test, expect } from '@playwright/test';
 // licence, so the install is unlicensed (one seat) and shows no banner.
 
 test.describe('Admin → License', () => {
-    test('the admin reaches it from the Admin section of the sidenav and sees the unlicensed state', async ({ page }) => {
+    test('the admin reaches it from the Admin hub and sees the unlicensed state', async ({ page }) => {
         await page.goto('/', { waitUntil: 'load' });
-        await page.getByTestId('nav-item-admin-license').click();
+        await page.getByTestId('nav-item-admin').click();
+        await page.getByRole('tab', { name: 'License' }).click();
         await expect(page).toHaveURL(/\/admin\/license$/);
         await expect(page.getByText(/No license installed\. People who already have an account/)).toBeVisible();
         await expect(page.getByText('1 of 1')).toBeVisible();

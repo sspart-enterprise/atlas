@@ -312,6 +312,13 @@ In-memory stream registry in `routes/events.ts`; each stream keeps its user, org
 
 **Read-only guard.** `assertLicenseWritable()` (403 `forbidden`, "License expired: Atlas is read-only. …") runs on: `startWorkflowRun` for top-level runs (manual `POST /api/workflows/:id/runs`, AI scaffold `POST /api/projects/:id/generate-ai-scaffold`, CI follow-through, workflow evals), `resumeWorkflowRun` (`POST /api/workflow-runs/:id/resume`), `POST /api/run`, `POST /api/cli/sessions`, `POST /api/cli/sessions/standalone`, `POST /api/cli/sessions/:id/resume`. The dispatch pass (tick and kicks: `item_ready` and `schedule` workflows) starts nothing and reports nothing while read-only; an Owner reply comment is saved but resumes no parked run. Sub-task runs of an in-flight Task run, and runs already going, finish. Runner jobs are only ever sent for runs the guard admitted (dispatch and manual start), so a read-only install sends none.
 
+### `routes/about.ts` — the server build
+**Why this group exists**: the About page and Preferences → Help & About show which build a server runs, so a bug report names it. Logic in `services/about.ts`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/about` | Signed-in users (`user` rule; not a run token). `{ version, commit, build_date, schema_version, node_version, runner_version }`: `version` = root `package.json`; `commit` / `build_date` = env `ATLAS_BUILD_SHA` / `ATLAS_BUILD_DATE` (the Dockerfile's build args; `deploy/docker-compose.yml` and `scripts/docker-drill.sh` pass them), null when empty; `schema_version` = newest row of `_knex_migrations` without its extension (e.g. `010_personal_jira`); `node_version` = `process.version`; `runner_version` = `RUNNER_PROTOCOL_VERSION`. The type is local to the route and `web/src/api/api.ts` (`IAbout`), not in `@atlas/shared`. |
+
 ### `routes/settings.ts`
 **Why this group exists**: Atlas Enterprise P0 splits the old single-Owner `settings` row. **Org settings** (`org_settings` singleton: org name, scheduling timezone, interim workspace path, SSO/licence fields) are read by everyone and changed by org admins. **Personal preferences** (notification channel, toggles, quiet hours, timezone, terminal idle threshold, display name, accent) live on the caller's own `users` row. Onboarding is gone (first boot is `/setup`), and so are `constitution_md` and the Team config sync.
 

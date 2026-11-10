@@ -87,6 +87,13 @@ describe('auth matrix', () => {
         expect(res.statusCode).toBe(200);
     });
 
+    it('lets a member read /api/about (user rule), not an anonymous caller', async () => {
+        expect(ruleFor('GET', '/api/about')).toBe('user');
+        const cookie = await ensureTestSession('member');
+        expect((await app.inject({ method: 'GET', url: '/api/about', headers: { cookie } })).statusCode).toBe(200);
+        expect((await app.inject({ method: 'GET', url: '/api/about' })).statusCode).toBe(401);
+    });
+
     // / P5: removed server surfaces stay removed. Folders are listed
     // by the caller's runner (/api/runners/:id/fs), never by the server.
     // Settings → Environment (deployment env lives in the container)

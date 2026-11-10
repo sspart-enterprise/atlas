@@ -7,7 +7,7 @@ Org admins manage who can sign in to this install ("Users & seats"): list everyo
 
 ## States
 - **Loading** — spinner until `GET /auth/me` and `GET /admin/users` resolve
-- **Member** — Not found page (the sidenav Admin group is hidden from members)
+- **Member** — Not found page (the sidenav Admin entry is hidden from members)
 - **Loaded** — subtitle `N of M seats in use. Deactivating someone frees their seat; their history and Tasks stay.` (from `GET /license` detail), then the table
 
 ## UI elements

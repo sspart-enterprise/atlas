@@ -226,6 +226,16 @@ export interface SetupInput {
     license?: string;
 }
 
+/** GET /api/about — the server build. Local, not in @atlas/shared: only the About page reads it. */
+export interface IAbout {
+    version: string;
+    commit: string | null;
+    build_date: string | null;
+    schema_version: string | null;
+    node_version: string;
+    runner_version: number;
+}
+
 export interface LoginInput {
     email: string;
     password: string;
@@ -484,6 +494,8 @@ export const api = {
         upload: (license: string) => put<ILicenseStatus>('/admin/license', { license }),
         usageReportUrl: () => apiUrl('/admin/license/usage-report'),
     },
+
+    about: () => get<IAbout>('/about'),
 
     preferences: {
         get: () => get<IUserPreferences>('/me/preferences'),

@@ -99,7 +99,7 @@ test.describe('Team model: what each role sees and may do', () => {
             const page = await ctx.newPage();
             await goto(page, '/');
             await expect(page.getByTestId('nav-item-settings')).toBeVisible();
-            await expect(page.locator('[data-testid^="nav-item-admin-"]')).toHaveCount(0);
+            await expect(page.locator('[data-testid^="nav-item-admin"]')).toHaveCount(0);
             for (const path of [
                 '/admin/org',
                 '/admin/users',
@@ -270,7 +270,7 @@ test.describe('Team model: what each role sees and may do', () => {
             await expect.poll(() => one(`SELECT status FROM workflow_runs WHERE id = '${t.runId}'`), { timeout: 30_000 }).toBe('cancelled');
             await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0);
             // Pam is not an org admin: the Admin pages stay hidden.
-            await expect(page.locator('[data-testid^="nav-item-admin-"]')).toHaveCount(0);
+            await expect(page.locator('[data-testid^="nav-item-admin"]')).toHaveCount(0);
         } finally {
             await ctx.close();
             await cleanUp(request, t);

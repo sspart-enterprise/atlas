@@ -41,6 +41,8 @@ const AdminUsers = lazyNamed(() => import('./pages/AdminUsers.js'), 'AdminUsers'
 const AdminTeams = lazyNamed(() => import('./pages/AdminTeams.js'), 'AdminTeams');
 const AdminAudit = lazyNamed(() => import('./pages/AdminAudit.js'), 'AdminAudit');
 const AdminSettings = lazyNamed(() => import('./pages/AdminSettings.js'), 'AdminSettings');
+const AdminLayout = lazyNamed(() => import('./pages/AdminLayout.js'), 'AdminLayout');
+const About = lazyNamed(() => import('./pages/About.js'), 'About');
 const Runners = lazyNamed(() => import('./pages/Runners.js'), 'Runners');
 const RunnerConnect = lazyNamed(() => import('./pages/RunnerConnect.js'), 'RunnerConnect');
 const Projects = lazyNamed(() => import('./pages/Projects.js'), 'Projects');
@@ -535,6 +537,14 @@ export function App() {
                             element={<Navigate to="/settings?tab=jira" replace />}
                         />
                         <Route
+                            path="/about"
+                            element={
+                                <Wrap name="About">
+                                    <About />
+                                </Wrap>
+                            }
+                        />
+                        <Route
                             path="/runners"
                             element={
                                 <Wrap name="Runners">
@@ -553,85 +563,95 @@ export function App() {
                         {/* org admins only. A member gets Not found before the page mounts, so no admin-only request fires. */}
                         <Route element={<AdminOnly />}>
                             <Route
-                                path="/admin/credentials"
+                                path="/admin"
                                 element={
-                                    <Wrap name="Credentials">
-                                        <Credentials />
+                                    <Wrap name="Admin">
+                                        <AdminLayout />
                                     </Wrap>
                                 }
-                            />
-                            <Route
-                                path="/admin/secrets"
-                                element={
-                                    <Wrap name="SharedSecrets">
-                                        <AdminSettings section="secrets" />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/admin/models"
-                                element={
-                                    <Wrap name="ModelRegistry">
-                                        <AdminSettings section="models" />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/admin/org"
-                                element={
-                                    <Wrap name="OrgSettings">
-                                        <AdminOrg />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/admin/license"
-                                element={
-                                    <Wrap name="License">
-                                        <AdminLicense />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/admin/sso"
-                                element={
-                                    <Wrap name="SSO">
-                                        <AdminSso />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/admin/users"
-                                element={
-                                    <Wrap name="Users">
-                                        <AdminUsers />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/admin/teams"
-                                element={
-                                    <Wrap name="Teams">
-                                        <AdminTeams />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/admin/runners"
-                                element={
-                                    <Wrap name="AdminRunners">
-                                        <Runners scope="all" />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/admin/audit"
-                                element={
-                                    <Wrap name="AuditLog">
-                                        <AdminAudit />
-                                    </Wrap>
-                                }
-                            />
+                            >
+                                <Route index element={<Navigate to="/admin/org" replace />} />
+                                <Route
+                                    path="/admin/credentials"
+                                    element={
+                                        <Wrap name="Credentials">
+                                            <Credentials />
+                                        </Wrap>
+                                    }
+                                />
+                                <Route
+                                    path="/admin/secrets"
+                                    element={
+                                        <Wrap name="SharedSecrets">
+                                            <AdminSettings section="secrets" />
+                                        </Wrap>
+                                    }
+                                />
+                                <Route
+                                    path="/admin/models"
+                                    element={
+                                        <Wrap name="ModelRegistry">
+                                            <AdminSettings section="models" />
+                                        </Wrap>
+                                    }
+                                />
+                                <Route
+                                    path="/admin/org"
+                                    element={
+                                        <Wrap name="OrgSettings">
+                                            <AdminOrg />
+                                        </Wrap>
+                                    }
+                                />
+                                <Route
+                                    path="/admin/license"
+                                    element={
+                                        <Wrap name="License">
+                                            <AdminLicense />
+                                        </Wrap>
+                                    }
+                                />
+                                <Route
+                                    path="/admin/sso"
+                                    element={
+                                        <Wrap name="SSO">
+                                            <AdminSso />
+                                        </Wrap>
+                                    }
+                                />
+                                <Route
+                                    path="/admin/users"
+                                    element={
+                                        <Wrap name="Users">
+                                            <AdminUsers />
+                                        </Wrap>
+                                    }
+                                />
+                                <Route
+                                    path="/admin/teams"
+                                    element={
+                                        <Wrap name="Teams">
+                                            <AdminTeams />
+                                        </Wrap>
+                                    }
+                                />
+                                <Route
+                                    path="/admin/runners"
+                                    element={
+                                        <Wrap name="AdminRunners">
+                                            <Runners scope="all" />
+                                        </Wrap>
+                                    }
+                                />
+                                <Route
+                                    path="/admin/audit"
+                                    element={
+                                        <Wrap name="AuditLog">
+                                            <AdminAudit />
+                                        </Wrap>
+                                    }
+                                />
+                            </Route>
                         </Route>
                         <Route
                             path="/analytics"
