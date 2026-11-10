@@ -53,6 +53,8 @@ describe('org settings: GET / PATCH /api/settings', () => {
                 'oidc_client_id',
                 'oidc_client_secret_set',
                 'oidc_issuer',
+                'oidc_groups_claim',
+                'oidc_groups_scope',
                 'org_name',
                 'public_url',
                 'scheduling_timezone',

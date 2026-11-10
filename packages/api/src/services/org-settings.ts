@@ -16,6 +16,8 @@ export async function getOrgSettings(): Promise<IOrgSettings> {
         oidc_client_secret_set: !!row.oidc_client_secret_enc,
         oidc_allowed_domains: row.oidc_allowed_domains,
         oidc_admin_group: row.oidc_admin_group,
+        oidc_groups_scope: row.oidc_groups_scope,
+        oidc_groups_claim: row.oidc_groups_claim,
         guardrails_published_at: row.guardrails_published_at ? new Date(row.guardrails_published_at).toISOString() : null,
         ai_enabled: process.env['ATLAS_AI_ENABLED'] === 'true',
     };

@@ -56,6 +56,19 @@ describe('auth schemas', () => {
         expect(SsoConfigSchema.safeParse(sso).success).toBe(true);
     });
 
+    it('SsoConfigSchema accepts space-separated scope tokens and a blank scope, and refuses quotes and control characters', () => {
+        const ok = (groups_scope: string) => SsoConfigSchema.safeParse({ ...sso, groups_scope }).success;
+        expect(ok('')).toBe(true);
+        expect(ok('groups')).toBe(true);
+        expect(ok('groups offline_access')).toBe(true);
+        expect(ok('groups"')).toBe(false);
+        expect(ok('a\nb')).toBe(false);
+        expect(ok('a\\b')).toBe(false);
+        expect(SsoConfigSchema.safeParse({ ...sso, groups_claim: '' }).success).toBe(false);
+        expect(SsoConfigSchema.safeParse({ ...sso, groups_claim: 'roles' }).success).toBe(true);
+        expect(SsoConfigSchema.safeParse(sso).success).toBe(true);
+    });
+
     it('LoginSchema rejects a non-email', () => {
         expect(LoginSchema.safeParse({ email: 'nope', password: 'x' }).success).toBe(false);
         expect(LoginSchema.safeParse({ email: 'a@b.co', password: 'x' }).success).toBe(true);

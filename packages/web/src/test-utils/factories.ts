@@ -199,6 +199,8 @@ export function makeOrgSettings(overrides: Partial<IOrgSettings> = {}): IOrgSett
         oidc_client_secret_set: false,
         oidc_allowed_domains: [],
         oidc_admin_group: null,
+        oidc_groups_scope: 'groups',
+        oidc_groups_claim: 'groups',
         guardrails_published_at: null,
         ai_enabled: true,
         ...overrides,

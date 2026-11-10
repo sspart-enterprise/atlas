@@ -15,7 +15,9 @@ Org admins set the OpenID Connect provider people sign in with. Saving calls `PU
 - **Client secret** (password field, write-only): always starts empty; helper says "A secret is saved. Leave blank to keep it." when `oidc_client_secret_set`, else "No secret saved yet". Blank = `client_secret` left out of the body (the API keeps the stored one)
 - **Allowed domains** (required): comma-separated; sent as `allowed_domains: string[]` (trimmed, empties dropped; the API lower-cases)
 - **Admin group** (required): members of this group sign in as org admins
-- **Save** (contained): disabled until issuer, client id, admin group and at least one domain are set, or while saving. An API refusal (400 validation, 409) shows as an error alert; success shows "Single sign-on saved." and clears the secret field
+- **Groups claim** (required, `oidc_groups_claim`, default `groups`): helper "The claim that lists a person's groups. Okta and Keycloak: groups. Entra ID: groups (it sends group Object IDs)." Sent as `groups_claim` (trimmed)
+- **Extra scope** (optional, `oidc_groups_scope`): helper "Requested with openid email profile. Okta needs groups. Leave blank for Entra ID and Google." Sent as `groups_scope` (trimmed; blank = no extra scope). A fresh install defaults to `groups`; an install that had SSO before migration 015 starts blank
+- **Save** (contained): disabled until issuer, client id, admin group, groups claim and at least one domain are set, or while saving. An API refusal (400 validation, 409) shows as an error alert; success shows "Single sign-on saved." and clears the secret field
 
 ## Why these affordances exist
 - **Write-only secret** — `IOrgSettings` carries only `oidc_client_secret_set`; the secret never comes back to the browser.
@@ -27,6 +29,7 @@ Org admins set the OpenID Connect provider people sign in with. Saving calls `PU
 - Org admins only (`PUT /api/admin/sso` is `org_admin`; `GET /api/settings` is readable by everyone and carries no secret).
 
 ## Edge cases / quirks
+- Groups are read from the ID token's claim; when it is absent and an admin group is set, from the IdP's userinfo endpoint (a failing userinfo call fails the login). No list anywhere = groups unknown: the role is left as it is and a warning is logged. See `GET /api/auth/oidc/callback` in `api-surface.md`.
 - The local-login switch (`local_login_enabled`, also accepted by `PUT /api/admin/sso`) is not on this page.
 
 ## Connectivity

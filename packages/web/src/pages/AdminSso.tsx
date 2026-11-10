@@ -21,12 +21,14 @@ function SsoForm({ org }: { org: IOrgSettings }) {
     const [secret, setSecret] = useState('');
     const [domains, setDomains] = useState(org.oidc_allowed_domains.join(', '));
     const [adminGroup, setAdminGroup] = useState(org.oidc_admin_group ?? '');
+    const [groupsClaim, setGroupsClaim] = useState(org.oidc_groups_claim);
+    const [groupsScope, setGroupsScope] = useState(org.oidc_groups_scope);
 
     const domainList = domains
         .split(',')
         .map((d) => d.trim())
         .filter(Boolean);
-    const ready = issuer.trim() && clientId.trim() && adminGroup.trim() && domainList.length > 0;
+    const ready = issuer.trim() && clientId.trim() && adminGroup.trim() && groupsClaim.trim() && domainList.length > 0;
 
     return (
         <Stack
@@ -40,6 +42,8 @@ function SsoForm({ org }: { org: IOrgSettings }) {
                         client_id: clientId.trim(),
                         allowed_domains: domainList,
                         admin_group: adminGroup.trim(),
+                        groups_claim: groupsClaim.trim(),
+                        groups_scope: groupsScope.trim(),
                         ...(secret ? { client_secret: secret } : {}),
                     },
                     { onSuccess: () => setSecret('') }
@@ -79,6 +83,19 @@ function SsoForm({ org }: { org: IOrgSettings }) {
                 value={adminGroup}
                 onChange={(e) => setAdminGroup(e.target.value)}
                 helperText="Members of this group sign in as org admins."
+            />
+            <TextField
+                label="Groups claim"
+                required
+                value={groupsClaim}
+                onChange={(e) => setGroupsClaim(e.target.value)}
+                helperText="The claim that lists a person's groups. Okta and Keycloak: groups. Entra ID: groups (it sends group Object IDs)."
+            />
+            <TextField
+                label="Extra scope"
+                value={groupsScope}
+                onChange={(e) => setGroupsScope(e.target.value)}
+                helperText="Requested with openid email profile. Okta needs groups. Leave blank for Entra ID and Google."
             />
             {save.error && <Alert severity="error">{save.error.message}</Alert>}
             {save.isSuccess && !save.isPending && <Alert severity="success">Single sign-on saved.</Alert>}

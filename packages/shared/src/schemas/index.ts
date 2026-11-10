@@ -388,6 +388,14 @@ export const SsoConfigSchema = z.object({
     client_secret: z.string().min(1),
     allowed_domains: z.array(z.string().trim().min(1)).min(1),
     admin_group: z.string().min(1),
+    // Space-separated scope tokens (RFC 6749 §3.3 scope-token chars), or blank.
+    groups_scope: z
+        .string()
+        .trim()
+        .max(200)
+        .regex(/^(?:[\x21\x23-\x5B\x5D-\x7E]+(?: [\x21\x23-\x5B\x5D-\x7E]+)*)?$/)
+        .optional(),
+    groups_claim: z.string().trim().min(1).max(200).optional(),
 });
 
 // Not `Intl.supportedValuesOf('timeZone')`: that list is canonical names only

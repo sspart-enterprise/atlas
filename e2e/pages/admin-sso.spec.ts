@@ -10,7 +10,7 @@ import { one, sql } from '../helpers/db.js';
 test.describe('Admin → SSO', () => {
     test.afterEach(() => {
         sql(
-            `UPDATE org_settings SET oidc_issuer = NULL, oidc_client_id = NULL, oidc_client_secret_enc = NULL, oidc_allowed_domains = '{}', oidc_admin_group = NULL WHERE id = 1`
+            `UPDATE org_settings SET oidc_issuer = NULL, oidc_client_id = NULL, oidc_client_secret_enc = NULL, oidc_allowed_domains = '{}', oidc_admin_group = NULL, oidc_groups_scope = DEFAULT, oidc_groups_claim = DEFAULT WHERE id = 1`
         );
     });
 
@@ -40,5 +40,22 @@ test.describe('Admin → SSO', () => {
         });
         expect(JSON.stringify(org)).not.toContain('e2e-client-secret');
         expect(Number(one(`SELECT count(*) FROM audit_log WHERE action = 'sso.update'`))).toBeGreaterThan(0);
+    });
+
+    test('saves the groups claim and the extra scope', async ({ page }) => {
+        await page.goto('/admin/sso', { waitUntil: 'load' });
+        await page.getByLabel(/Issuer URL/).fill('https://idp.e2e.example');
+        await page.getByLabel(/Client ID/).fill('atlas-e2e');
+        await page.getByLabel(/Client secret/).fill('e2e-client-secret');
+        await page.getByLabel(/Allowed domains/).fill('e2e.atlas');
+        await page.getByLabel(/Admin group/).fill('atlas-admins');
+        await page.getByLabel(/Groups claim/).fill('roles');
+        await page.getByLabel(/Extra scope/).fill('');
+        await page.getByRole('button', { name: 'Save' }).click();
+        await expect(page.getByText('Single sign-on saved.')).toBeVisible();
+
+        await page.reload({ waitUntil: 'load' });
+        await expect(page.getByLabel(/Groups claim/)).toHaveValue('roles');
+        await expect(page.getByLabel(/Extra scope/)).toHaveValue('');
     });
 });

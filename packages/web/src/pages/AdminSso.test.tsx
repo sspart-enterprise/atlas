@@ -20,6 +20,8 @@ const org: IOrgSettings = {
     oidc_client_secret_set: true,
     oidc_allowed_domains: ['acme.io'],
     oidc_admin_group: 'atlas-admins',
+    oidc_groups_scope: 'groups',
+    oidc_groups_claim: 'groups',
     guardrails_published_at: null,
     ai_enabled: false,
 };
@@ -56,6 +58,8 @@ describe('AdminSso', () => {
                 client_id: 'atlas',
                 allowed_domains: ['acme.io', 'acme.dev'],
                 admin_group: 'atlas-admins',
+                groups_claim: 'groups',
+                groups_scope: 'groups',
             }),
         );
         expect(await screen.findByText('Single sign-on saved.')).toBeInTheDocument();
@@ -74,6 +78,32 @@ describe('AdminSso', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Save' }));
         expect(await screen.findByText(/Invalid input: issuer/)).toBeInTheDocument();
         expect(sent['client_secret']).toBe('s3cret');
+    });
+
+    it('saves the groups claim and the extra scope', async () => {
+        let sent: Record<string, unknown> = {};
+        server.use(
+            http.put(`${BASE}/admin/sso`, async ({ request }) => {
+                sent = (await request.json()) as Record<string, unknown>;
+                return HttpResponse.json(org);
+            }),
+        );
+        renderSso();
+        const claim = await screen.findByLabelText(/Groups claim/);
+        expect(claim).toHaveValue('groups');
+        expect(screen.getByText(/Okta and Keycloak: groups\. Entra ID: groups \(it sends group Object IDs\)\./)).toBeInTheDocument();
+        expect(screen.getByText('Requested with openid email profile. Okta needs groups. Leave blank for Entra ID and Google.')).toBeInTheDocument();
+        await userEvent.clear(claim);
+        await userEvent.type(claim, 'roles');
+        await userEvent.clear(screen.getByLabelText(/Extra scope/));
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(sent).toMatchObject({ groups_claim: 'roles', groups_scope: '' }));
+    });
+
+    it('disables Save while the groups claim is empty', async () => {
+        renderSso();
+        await userEvent.clear(await screen.findByLabelText(/Groups claim/));
+        expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     });
 
     it('is Not found for a member', async () => {

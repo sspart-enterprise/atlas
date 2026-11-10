@@ -97,6 +97,8 @@ export async function updateSso(
             ...(input.client_secret ? { oidc_client_secret_enc: encrypt(input.client_secret) } : {}),
             oidc_allowed_domains: domains,
             oidc_admin_group: input.admin_group,
+            ...(input.groups_scope !== undefined ? { oidc_groups_scope: input.groups_scope } : {}),
+            ...(input.groups_claim !== undefined ? { oidc_groups_claim: input.groups_claim } : {}),
             ...(input.local_login_enabled !== undefined ? { local_login_enabled: input.local_login_enabled } : {}),
             updated_at: new Date().toISOString(),
         })
@@ -112,6 +114,8 @@ export async function updateSso(
             allowed_domains: domains,
             admin_group: input.admin_group,
             client_secret_changed: !!input.client_secret,
+            ...(input.groups_scope !== undefined ? { groups_scope: input.groups_scope } : {}),
+            ...(input.groups_claim !== undefined ? { groups_claim: input.groups_claim } : {}),
             ...(input.local_login_enabled !== undefined ? { local_login_enabled: input.local_login_enabled } : {}),
         },
         ip: actor.ip,

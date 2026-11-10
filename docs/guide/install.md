@@ -79,7 +79,7 @@ Atlas signs people in with any OpenID Connect provider (Entra ID, Okta, Google W
 
 1. Register an application (web, authorization code flow with PKCE) in your identity provider.
    - Redirect URI: `https://atlas.acme.com/api/auth/oidc/callback`
-   - Scopes: `openid email profile`
+   - Scopes: `openid email profile`, plus the provider's groups scope if it needs one (table below)
    - Add a **groups** claim to the ID token, and create a group for Atlas org admins.
 2. Enter the issuer URL, client id, client secret, the allowed email domains and the admin group in the
    `/setup` wizard. To change them later, an org admin uses **Admin → SSO** (`/admin/sso`; leaving the
@@ -87,6 +87,27 @@ Atlas signs people in with any OpenID Connect provider (Entra ID, Okta, Google W
    `PUT /api/admin/sso` with `local_login_enabled: false`; it is refused until SSO is configured.
 3. The login page now shows **Sign in with SSO**. The first sign-in creates the user (it needs a free
    licence seat). Members of the admin group become org admins; everyone else is a member.
+
+### Groups
+
+Atlas reads a person's groups from the claim named in **Groups claim** (default `groups`) and asks
+for the **Extra scope** after `openid email profile`. A new install asks for `groups`; an install that
+already had SSO before this setting existed asks for nothing extra until an admin sets it, because
+some providers refuse a scope they do not know.
+
+| Provider | Extra scope | Groups claim | Notes |
+|---|---|---|---|
+| Okta | `groups` | `groups` | Add a groups claim to the authorization server. |
+| Entra ID | blank | `groups` | Values are group Object IDs, not names: put the Object ID in **Admin group**. Add the groups claim under **Token configuration** and choose **Groups assigned to the application**: a user in more than 200 groups otherwise gets a token without the list ("overage"), which Atlas reads as groups unknown. |
+| Keycloak | `groups` | `groups` | Create a `groups` client scope with a **Group Membership** mapper and add it to the client. |
+| Google Workspace | blank | — | Google sends no group claim; manage admins in **Admin → Users** instead. |
+
+When the ID token has no list under the claim and an admin group is set, Atlas asks the provider's
+userinfo endpoint. If that call fails, or answers for a different user, the sign-in fails and nothing
+changes. If neither the token nor userinfo lists groups, Atlas treats the groups as unknown: the
+person's role is left as it was and a warning is logged. So someone removed from the admin group in
+the provider keeps admin until their groups can be read again; demote them in **Admin → Users** if
+that matters.
 
 Only verified email addresses in the allowed domains can sign in. An org admin can turn off password
 sign-in (`local_login_enabled: false`) once SSO works.

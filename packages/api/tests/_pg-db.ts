@@ -237,6 +237,7 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             license=NULL, license_status=NULL, install_id=NULL,
             oidc_issuer=NULL, oidc_client_id=NULL, oidc_client_secret_enc=NULL,
             oidc_allowed_domains='{}', oidc_admin_group=NULL, local_login_enabled=true,
+            oidc_groups_scope=DEFAULT, oidc_groups_claim=DEFAULT,
             vapid_public_key=NULL, vapid_private_key_enc=NULL,
             guardrails_published_at=NULL
         WHERE id=1

@@ -257,6 +257,8 @@ export interface UpdateSsoInput {
     client_secret?: string;
     allowed_domains: string[];
     admin_group: string;
+    groups_scope?: string;
+    groups_claim?: string;
 }
 
 /** PATCH /me/preferences body — mirrors `UpdatePreferencesSchema`; null clears a secret. */

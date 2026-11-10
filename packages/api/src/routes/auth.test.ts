@@ -164,6 +164,17 @@ describe('PUT /api/admin/sso', () => {
         expect(JSON.stringify(audit)).not.toContain('sso-secret');
     });
 
+    it('saves the groups scope and claim only when sent, and audits them', async () => {
+        const { cookie } = await createTestUser({ org_role: 'admin' });
+        const put = (payload: object) => app.inject({ method: 'PUT', url: '/api/admin/sso', payload, headers: { cookie, origin: TEST_ORIGIN } });
+        expect((await put({ ...sso, groups_scope: '', groups_claim: 'roles' })).json()).toMatchObject({ oidc_groups_scope: '', oidc_groups_claim: 'roles' });
+        expect((await put(sso)).json()).toMatchObject({ oidc_groups_scope: '', oidc_groups_claim: 'roles' });
+        expect((await put({ ...sso, groups_scope: 'groups"' })).statusCode).toBe(400);
+        const audit = await testDb.selectFrom('audit_log').select('detail').where('action', '=', 'sso.update').orderBy('created_at').execute();
+        expect(audit[0]?.detail).toMatchObject({ groups_scope: '', groups_claim: 'roles' });
+        expect(audit[1]?.detail).not.toHaveProperty('groups_claim');
+    });
+
     it('refuses to disable local login while SSO is unconfigured', async () => {
         const { cookie } = await createTestUser({ org_role: 'admin' });
         const { client_secret: _s, ...noSecret } = sso;

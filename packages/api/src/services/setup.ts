@@ -69,6 +69,8 @@ export async function completeSetup(
                           oidc_client_secret_enc: encrypt(input.oidc.client_secret),
                           oidc_allowed_domains: input.oidc.allowed_domains.map((d) => d.toLowerCase()),
                           oidc_admin_group: input.oidc.admin_group,
+                          ...(input.oidc.groups_scope !== undefined ? { oidc_groups_scope: input.oidc.groups_scope } : {}),
+                          ...(input.oidc.groups_claim !== undefined ? { oidc_groups_claim: input.oidc.groups_claim } : {}),
                       }
                     : {}),
                 updated_at: new Date().toISOString(),

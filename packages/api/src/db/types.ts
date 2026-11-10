@@ -125,6 +125,8 @@ export interface OrgSettingsTable {
     oidc_client_secret_enc: StrN;
     oidc_allowed_domains: ColumnType<string[], string[] | undefined, string[]>;
     oidc_admin_group: StrN;
+    oidc_groups_scope: ColumnType<string, string | undefined, string>;
+    oidc_groups_claim: ColumnType<string, string | undefined, string>;
     local_login_enabled: ColumnType<boolean, boolean | undefined, boolean>;
     vapid_public_key: StrN;
     vapid_private_key_enc: StrN;

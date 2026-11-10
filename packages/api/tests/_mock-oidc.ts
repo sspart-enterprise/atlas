@@ -1,7 +1,8 @@
 // A minimal OpenID Provider for the OIDC integration test ("the
 // OIDC flow is covered by an integration test against a mock issuer").
 // Discovery, JWKS, and a token endpoint that enforces PKCE (S256), the client
-// secret and one-time codes, returning an RS256-signed ID token.
+// secret and one-time codes, returning an RS256-signed ID token. A userinfo
+// endpoint answers for the access token a code was exchanged for.
 
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
@@ -11,9 +12,22 @@ export interface IMockIssuer {
     issuer: string;
     clientId: string;
     clientSecret: string;
-    /** Bind `code` to the PKCE challenge + nonce the RP sent, and the claims to issue. */
-    registerCode(code: string, opts: { challenge: string; nonce: string; claims: Record<string, unknown> }): void;
+    /**
+     * Bind `code` to the PKCE challenge + nonce the RP sent, and the claims to
+     * issue. `userinfo` is what GET /userinfo answers for the token (default
+     * `{ sub }`); `'error'` makes it answer 500.
+     */
+    registerCode(code: string, opts: ICodeEntry): void;
+    /** How many times GET /userinfo was called. */
+    readonly userinfoCalls: number;
     close(): Promise<void>;
+}
+
+interface ICodeEntry {
+    challenge: string;
+    nonce: string;
+    claims: Record<string, unknown>;
+    userinfo?: Record<string, unknown> | 'error';
 }
 
 const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url');
@@ -24,7 +38,9 @@ export async function startMockIssuer(): Promise<IMockIssuer> {
     const jwk = { ...publicKey.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' };
     const clientId = 'atlas-test';
     const clientSecret = 'mock-client-secret';
-    const codes = new Map<string, { challenge: string; nonce: string; claims: Record<string, unknown> }>();
+    const codes = new Map<string, ICodeEntry>();
+    const tokens = new Map<string, ICodeEntry>();
+    let userinfoCalls = 0;
     let issuer = '';
 
     const idToken = (claims: Record<string, unknown>, nonce: string): string => {
@@ -46,6 +62,7 @@ export async function startMockIssuer(): Promise<IMockIssuer> {
                 authorization_endpoint: `${issuer}/authorize`,
                 token_endpoint: `${issuer}/token`,
                 jwks_uri: `${issuer}/jwks`,
+                userinfo_endpoint: `${issuer}/userinfo`,
                 response_types_supported: ['code'],
                 subject_types_supported: ['public'],
                 id_token_signing_alg_values_supported: ['RS256'],
@@ -54,6 +71,14 @@ export async function startMockIssuer(): Promise<IMockIssuer> {
             });
         }
         if (req.method === 'GET' && url.pathname === '/jwks') return json(200, { keys: [jwk] });
+        if (req.method === 'GET' && url.pathname === '/userinfo') {
+            userinfoCalls++;
+            const auth = req.headers['authorization'] ?? '';
+            const entry = auth.startsWith('Bearer ') ? tokens.get(auth.slice(7)) : undefined;
+            if (!entry) return json(401, { error: 'invalid_token' });
+            if (entry.userinfo === 'error') return json(500, { error: 'server_error' });
+            return json(200, entry.userinfo ?? { sub: entry.claims['sub'] });
+        }
         if (req.method === 'POST' && url.pathname === '/token') {
             let raw = '';
             req.on('data', (c: Buffer) => (raw += c.toString()));
@@ -72,8 +97,10 @@ export async function startMockIssuer(): Promise<IMockIssuer> {
                 if (form.get('grant_type') !== 'authorization_code' || !entry || entry.challenge !== challenge) {
                     return json(400, { error: 'invalid_grant' });
                 }
+                const accessToken = randomBytes(16).toString('hex');
+                tokens.set(accessToken, entry);
                 return json(200, {
-                    access_token: randomBytes(16).toString('hex'),
+                    access_token: accessToken,
                     token_type: 'Bearer',
                     expires_in: 300,
                     id_token: idToken(entry.claims, entry.nonce),
@@ -91,6 +118,9 @@ export async function startMockIssuer(): Promise<IMockIssuer> {
         clientId,
         clientSecret,
         registerCode: (code, opts) => codes.set(code, opts),
+        get userinfoCalls() {
+            return userinfoCalls;
+        },
         close: () => new Promise<void>((resolve) => server.close(() => resolve())),
     };
 }

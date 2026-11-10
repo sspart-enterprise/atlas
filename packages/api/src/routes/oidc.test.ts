@@ -9,6 +9,7 @@ import { createHmac } from 'node:crypto';
 import { deriveSubkey, encrypt } from '../services/crypto.js';
 import { hashPassword } from '../services/passwords.js';
 import { createUser } from '../services/users.js';
+import { appLog } from '../services/app-log.js';
 
 vi.mock('../services/license-key.js', async () => ({
     LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
@@ -48,14 +49,18 @@ afterAll(async () => {
 let codeSeq = 0;
 
 /** Run the browser's half of the flow; returns the callback response. */
-async function signIn(claims: Record<string, unknown>, tamper: { state?: string; verifierMismatch?: boolean } = {}) {
+async function signIn(
+    claims: Record<string, unknown>,
+    tamper: { state?: string; verifierMismatch?: boolean } = {},
+    opts: { userinfo?: Record<string, unknown> | 'error' } = {},
+) {
     const start = await app.inject({ method: 'GET', url: '/api/auth/oidc/start' });
     expect(start.statusCode).toBe(302);
     const location = new URL(String(start.headers['location']));
     expect(location.origin + location.pathname).toBe(`${idp.issuer}/authorize`);
     expect(location.searchParams.get('code_challenge_method')).toBe('S256');
     expect(location.searchParams.get('redirect_uri')).toBe('http://localhost:4000/api/auth/oidc/callback');
-    expect(location.searchParams.get('scope')).toBe('openid email profile');
+    expect(location.searchParams.get('scope')).toBe('openid email profile groups');
     const flowCookie = String(start.headers['set-cookie']).split(';')[0] as string;
     expect(String(start.headers['set-cookie'])).toContain('HttpOnly');
 
@@ -64,6 +69,7 @@ async function signIn(claims: Record<string, unknown>, tamper: { state?: string;
         challenge: tamper.verifierMismatch ? 'not-the-challenge' : (location.searchParams.get('code_challenge') as string),
         nonce: location.searchParams.get('nonce') as string,
         claims,
+        ...(opts.userinfo !== undefined ? { userinfo: opts.userinfo } : {}),
     });
     const state = tamper.state ?? (location.searchParams.get('state') as string);
     return app.inject({
@@ -74,6 +80,8 @@ async function signIn(claims: Record<string, unknown>, tamper: { state?: string;
 }
 
 const base = { sub: 'sub-ada', email: 'ada@example.com', email_verified: true, name: 'Ada Lovelace' };
+
+const userByEmail = (email: string) => testDb.selectFrom('users').selectAll().where('email', '=', email).executeTakeFirstOrThrow();
 
 describe('OIDC login', () => {
     it('JIT-provisions a user, signs them in and audits the login', async () => {
@@ -257,5 +265,77 @@ describe('OIDC edges', () => {
         const res = await app.inject({ method: 'GET', url: '/api/auth/oidc/start' });
         // Discovery against [::1] either works or fails; it must not be refused as insecure http.
         expect(res.statusCode).toBe(302);
+    });
+});
+
+describe('OIDC groups', () => {
+    const scopeOf = async () => {
+        const start = await app.inject({ method: 'GET', url: '/api/auth/oidc/start' });
+        return new URL(String(start.headers['location'])).searchParams.get('scope');
+    };
+
+    it('a) requests the extra scope, and none when it is blank', async () => {
+        expect(await scopeOf()).toBe('openid email profile groups');
+        await testDb.updateTable('org_settings').set({ oidc_groups_scope: '' }).execute();
+        expect(await scopeOf()).toBe('openid email profile');
+        await testDb.updateTable('org_settings').set({ oidc_groups_scope: 'groups offline_access' }).execute();
+        expect(await scopeOf()).toBe('openid email profile groups offline_access');
+        await testDb.updateTable('org_settings').set({ oidc_groups_scope: 'profile groups' }).execute();
+        expect(await scopeOf()).toBe('openid email profile groups');
+    });
+
+    it('b) reads groups from the configured claim', async () => {
+        await testDb.updateTable('org_settings').set({ oidc_groups_claim: 'roles' }).execute();
+        await signIn({ ...base, roles: ['atlas-admins'] });
+        expect((await userByEmail('ada@example.com')).org_role).toBe('admin');
+        await signIn({ ...base, roles: [], groups: ['atlas-admins'] });
+        expect((await userByEmail('ada@example.com')).org_role).toBe('member');
+    });
+
+    it('c) falls back to userinfo when the ID token has no groups claim', async () => {
+        await signIn(base, {}, { userinfo: { sub: 'sub-ada', groups: ['atlas-admins'] } });
+        expect((await userByEmail('ada@example.com')).org_role).toBe('admin');
+    });
+
+    it('d) does not call userinfo when the ID token carries the claim, even empty', async () => {
+        const before = idp.userinfoCalls;
+        await signIn({ ...base, groups: [] });
+        expect(idp.userinfoCalls).toBe(before);
+    });
+
+    it('d2) with no admin group configured, userinfo is never called and its failure does not matter', async () => {
+        await testDb.updateTable('org_settings').set({ oidc_admin_group: null }).execute();
+        const before = idp.userinfoCalls;
+        const res = await signIn(base, {}, { userinfo: 'error' });
+        expect(res.headers['location']).toBe('/');
+        expect(idp.userinfoCalls).toBe(before);
+    });
+
+    it('e) a failing userinfo call fails the login and changes nothing', async () => {
+        await signIn({ ...base, groups: ['atlas-admins'] });
+        const sessions = (await testDb.selectFrom('sessions').select('id_hash').execute()).length;
+        const res = await signIn(base, {}, { userinfo: 'error' });
+        expect(res.headers['location']).toBe('/login?error=oidc_failed');
+        expect((await userByEmail('ada@example.com')).org_role).toBe('admin');
+        expect(await testDb.selectFrom('sessions').select('id_hash').execute()).toHaveLength(sessions);
+    });
+
+    it('f) userinfo for another subject fails the login', async () => {
+        const res = await signIn(base, {}, { userinfo: { sub: 'someone-else', groups: ['atlas-admins'] } });
+        expect(res.headers['location']).toBe('/login?error=oidc_failed');
+        expect(await testDb.selectFrom('users').select('id').execute()).toEqual([]);
+    });
+
+    it('g) groups unknown (no claim anywhere, as with an Entra overage token) leaves the role as it is and warns', async () => {
+        await signIn({ ...base, groups: ['atlas-admins'] });
+        const warn = vi.spyOn(appLog(), 'warn');
+        try {
+            const res = await signIn({ ...base, _claim_names: { groups: 'src1' } }, {}, { userinfo: { sub: 'sub-ada' } });
+            expect(res.headers['location']).toBe('/');
+            expect((await userByEmail('ada@example.com')).org_role).toBe('admin');
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('groups'));
+        } finally {
+            warn.mockRestore();
+        }
     });
 });

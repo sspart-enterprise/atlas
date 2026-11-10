@@ -1,5 +1,10 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { sql } from 'kysely';
+import Knex from 'knex';
+import pg from 'pg';
+import { randomBytes } from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { testDb, truncateAll } from '../../tests/_pg-db.js';
 import { runSeed } from '../db/seed.js';
 import { loadCatalog } from '../marketplace/catalog-loader.js';
@@ -437,4 +442,52 @@ describe('enterprise P0 baseline', () => {
         await expect(sql`UPDATE audit_log SET action = 'x'`.execute(testDb)).rejects.toThrow(/append-only/);
         await expect(sql`DELETE FROM audit_log`.execute(testDb)).rejects.toThrow(/append-only/);
     });
+});
+
+// Migration 015 decides an upgrade's scope from whether SSO is already set
+// up. The shared test DB is never migrated down: this builds a throwaway
+// database, walks it to 014, and drops it afterwards.
+describe('015_oidc_groups on an upgrade', () => {
+    it('an install with SSO configured keeps requesting no extra scope; a fresh one gets groups', async () => {
+        const base = new URL(process.env['DATABASE_URL'] as string);
+        const name = `${base.pathname.slice(1)}_m015_${randomBytes(4).toString('hex')}`;
+        const adminUrl = new URL(base);
+        adminUrl.pathname = '/postgres';
+        const admin = new pg.Client({ connectionString: adminUrl.toString() });
+        await admin.connect();
+        await admin.query(`CREATE DATABASE "${name}"`);
+        const url = new URL(base);
+        url.pathname = `/${name}`;
+        const knex = Knex({
+            client: 'pg',
+            connection: url.toString(),
+            migrations: {
+                directory: path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations'),
+                extension: 'ts',
+                loadExtensions: ['.ts'],
+                tableName: '_knex_migrations',
+            },
+            pool: { min: 0, max: 1 },
+        });
+        const row = async () =>
+            (await knex.raw(`SELECT oidc_groups_scope, oidc_groups_claim FROM org_settings WHERE id = 1`)).rows[0] as {
+                oidc_groups_scope: string;
+                oidc_groups_claim: string;
+            };
+        try {
+            while ((await knex.migrate.currentVersion()) !== '014') await knex.migrate.up();
+            await knex.raw(`UPDATE org_settings SET oidc_issuer = 'https://idp.example.com' WHERE id = 1`);
+            await knex.migrate.up();
+            expect(await row()).toEqual({ oidc_groups_scope: '', oidc_groups_claim: 'groups' });
+
+            await knex.migrate.down();
+            await knex.raw(`UPDATE org_settings SET oidc_issuer = NULL WHERE id = 1`);
+            await knex.migrate.up();
+            expect(await row()).toEqual({ oidc_groups_scope: 'groups', oidc_groups_claim: 'groups' });
+        } finally {
+            await knex.destroy();
+            await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+            await admin.end();
+        }
+    }, 120_000);
 });

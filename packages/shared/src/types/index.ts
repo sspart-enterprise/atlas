@@ -796,6 +796,10 @@ export interface IOrgSettings {
     oidc_client_secret_set: boolean;
     oidc_allowed_domains: string[];
     oidc_admin_group: string | null;
+    /** Extra scope requested after `openid email profile`; '' = none. */
+    oidc_groups_scope: string;
+    /** The ID token / userinfo claim that lists a person's groups. */
+    oidc_groups_claim: string;
     guardrails_published_at: string | null;
     // Reflects ATLAS_AI_ENABLED env var at read time; never persisted.
     ai_enabled: boolean;

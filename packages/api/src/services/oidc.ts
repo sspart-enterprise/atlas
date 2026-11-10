@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { sql } from 'kysely';
 import * as client from 'openid-client';
 import { db } from '../db/kysely-client.js';
+import { appLog } from './app-log.js';
 import { writeAudit } from './audit.js';
 import { decrypt, deriveSubkey } from './crypto.js';
 import { seatAvailable } from './license.js';
@@ -44,7 +45,15 @@ let cached: { key: string; config: client.Configuration } | null = null;
 async function orgOidc() {
     return db
         .selectFrom('org_settings')
-        .select(['oidc_issuer', 'oidc_client_id', 'oidc_client_secret_enc', 'oidc_allowed_domains', 'oidc_admin_group'])
+        .select([
+            'oidc_issuer',
+            'oidc_client_id',
+            'oidc_client_secret_enc',
+            'oidc_allowed_domains',
+            'oidc_admin_group',
+            'oidc_groups_scope',
+            'oidc_groups_claim',
+        ])
         .where('id', '=', 1)
         .executeTakeFirstOrThrow();
 }
@@ -100,6 +109,8 @@ export function clearFlowCookie(): string {
 /** Where to send the browser, and the flow cookie to set on the way. */
 export async function startOidcLogin(): Promise<{ redirect: string; cookie: string }> {
     const config = await getOidcConfig();
+    const { oidc_groups_scope } = await orgOidc();
+    const scope = [...new Set(['openid', 'email', 'profile', ...oidc_groups_scope.split(' ').filter(Boolean)])].join(' ');
     const flow: IFlow = {
         v: client.randomPKCECodeVerifier(),
         s: client.randomState(),
@@ -108,7 +119,7 @@ export async function startOidcLogin(): Promise<{ redirect: string; cookie: stri
     };
     const url = client.buildAuthorizationUrl(config, {
         redirect_uri: callbackUrl(),
-        scope: 'openid email profile',
+        scope,
         code_challenge: await client.calculatePKCECodeChallenge(flow.v),
         code_challenge_method: 'S256',
         state: flow.s,
@@ -118,12 +129,41 @@ export async function startOidcLogin(): Promise<{ redirect: string; cookie: stri
 }
 
 /**
+ * Whether anything at sign-in reads a person's groups. Only then is the
+ * userinfo fallback worth a call that can fail the login. A team mapped to
+ * an IdP group belongs here too once teams can be mapped.
+ */
+async function groupsUsed(adminGroup: string | null): Promise<boolean> {
+    return !!adminGroup;
+}
+
+/**
+ * The person's groups: the ID token's list under `claimName`, else (when
+ * groups are used and the IdP has a userinfo endpoint) userinfo's list.
+ * `null` means unknown, which is not the same as an empty list. A failing
+ * userinfo call, or one for another subject, rejects.
+ */
+async function groupsOf(
+    config: client.Configuration,
+    tokens: { access_token: string },
+    claims: client.IDToken,
+    claimName: string,
+    useUserinfo: boolean,
+): Promise<string[] | null> {
+    const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : null);
+    const fromToken = list(claims[claimName]);
+    if (fromToken || !useUserinfo || !config.serverMetadata().userinfo_endpoint) return fromToken;
+    return list((await client.fetchUserInfo(config, tokens.access_token, claims.sub))[claimName]);
+}
+
+/**
  * JIT provisioning: only for an IdP-verified email in an allowed
  * domain (an unverified one could claim the domain, or take over the
  * break-glass admin by linking); match by subject, else by email, else create. The admin group
- * is re-evaluated on every login, except break-glass accounts stay admin.
+ * is re-evaluated on every login, except break-glass accounts stay admin and
+ * unknown groups (`null`) leave the role as it is.
  */
-async function provision(claims: client.IDToken, adminGroup: string | null, allowed: string[]): Promise<UserRow> {
+async function provision(claims: client.IDToken, groups: string[] | null, adminGroup: string | null, allowed: string[]): Promise<UserRow> {
     const email = typeof claims['email'] === 'string' ? claims['email'].trim().toLowerCase() : '';
     const domain = email.split('@')[1] ?? '';
     if (!email || !allowed.map((d) => d.toLowerCase()).includes(domain)) {
@@ -135,8 +175,7 @@ async function provision(claims: client.IDToken, adminGroup: string | null, allo
     if (claims['email_verified'] !== true) {
         throw new OidcLoginError('oidc_failed', 'the identity provider did not verify this email');
     }
-    const groups = Array.isArray(claims['groups']) ? (claims['groups'] as unknown[]).map(String) : [];
-    const isAdmin = !!adminGroup && groups.includes(adminGroup);
+    const isAdmin = !!adminGroup && (groups ?? []).includes(adminGroup);
     const name = typeof claims['name'] === 'string' && claims['name'].trim() ? claims['name'].trim() : email;
 
     let user = await db.selectFrom('users').selectAll().where('oidc_subject', '=', claims.sub).executeTakeFirst();
@@ -165,7 +204,8 @@ async function provision(claims: client.IDToken, adminGroup: string | null, allo
     if (user.status !== 'active') throw new OidcLoginError('deactivated', 'user is deactivated');
     // With no admin group configured, Admin → Users decides the role; a
     // break-glass (password) account keeps whatever role it was given there.
-    const role = adminGroup && !user.password_hash ? (isAdmin ? 'admin' : 'member') : user.org_role;
+    // Unknown groups (e.g. an Entra overage token) never demote anyone.
+    const role = adminGroup && !user.password_hash && groups !== null ? (isAdmin ? 'admin' : 'member') : user.org_role;
     return db
         .updateTable('users')
         .set({ org_role: role, last_login_at: new Date().toISOString() })
@@ -182,7 +222,10 @@ export async function finishOidcLogin(
     const flow = openFlow(flowValue);
     if (!flow) throw new OidcLoginError('oidc_failed', 'missing or expired login flow');
     const config = await getOidcConfig();
+    const o = await orgOidc();
+    const useUserinfo = await groupsUsed(o.oidc_admin_group);
     let claims: client.IDToken | undefined;
+    let groups: string[] | null = null;
     try {
         const tokens = await client.authorizationCodeGrant(config, currentUrl, {
             pkceCodeVerifier: flow.v,
@@ -191,12 +234,17 @@ export async function finishOidcLogin(
             idTokenExpected: true,
         });
         claims = tokens.claims();
+        if (claims) groups = await groupsOf(config, tokens, claims, o.oidc_groups_claim, useUserinfo);
     } catch (err) {
         throw new OidcLoginError('oidc_failed', err instanceof Error ? err.message : String(err));
     }
     if (!claims) throw new OidcLoginError('oidc_failed', 'no ID token');
-    const o = await orgOidc();
-    const user = await provision(claims, o.oidc_admin_group, o.oidc_allowed_domains);
+    const user = await provision(claims, groups, o.oidc_admin_group, o.oidc_allowed_domains);
+    if (groups === null && useUserinfo) {
+        appLog().warn(
+            `[oidc] groups unknown for user ${user.id}: no "${o.oidc_groups_claim}" list in the ID token or userinfo; role and team memberships left as they are`,
+        );
+    }
     await writeAudit({ user_id: user.id, action: 'auth.login', detail: { method: 'oidc' }, ip: meta.ip });
     return { user, session: await createSession(user.id, meta) };
 }
