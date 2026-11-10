@@ -1685,24 +1685,57 @@ export function sameRepo(a: string, b: string): RawBuilder<boolean> {
     return sql<boolean>`${effectiveRepos(a)} ?| array(select jsonb_array_elements_text(${effectiveRepos(b)}))`;
 }
 
+// Tasks whose top-level run is running or parked in a repo of the Task under
+// `alias`: one at a time per repo (ADR 0029), since two runs in the same
+// checkout edit the same files and their pull requests conflict. Eval Tasks
+// (`is_test`) are throwaway and nobody merges their PRs, so they never hold one.
+function repoHolders(alias: string): RawBuilder<{ id: string; title: string; started_at: string }> {
+    return sql`select bi.id, bi.title, busy.started_at from workflow_runs busy
+        join items bi on bi.id = busy.item_id
+        where busy.status in ('running', 'waiting_for_owner')
+          and busy.parent_workflow_run_id is null
+          and bi.is_test = false
+          and bi.id <> ${sql.ref(`${alias}.id`)}
+          and ${sameRepo('bi', alias)}`;
+}
+
+// The `depends_on` targets of the Task under `alias` that are not done yet.
+function unmetDeps(alias: string): RawBuilder<{ id: string }> {
+    return sql`select t.id from item_links l
+        join items t on t.id = l.to_id
+        where l.from_id = ${sql.ref(`${alias}.id`)}
+          and l.relation_type = 'depends_on'
+          and t.status <> 'done'`;
+}
+
 /**
  * Another Task whose top-level run is running or parked in one of this Task's
- * repos. Eval Tasks (`is_test`) are throwaway and nobody merges their PRs, so
- * they neither hold a repo nor wait for one.
+ * repos. An eval Task neither holds a repo nor waits for one.
  */
 export async function taskHoldingRepoOf(itemId: string): Promise<{ id: string; title: string } | null> {
-    const row = await db
-        .selectFrom('workflow_runs as busy')
-        .innerJoin('items as bi', 'bi.id', 'busy.item_id')
-        .innerJoin('items as i', (j) => j.on('i.id', '=', itemId))
-        .select(['bi.id', 'bi.title'])
-        .where('busy.status', 'in', ['running', 'waiting_for_owner'])
-        .where('busy.parent_workflow_run_id', 'is', null)
-        .where('bi.id', '<>', itemId)
-        .where('bi.is_test', '=', false)
-        .where(sameRepo('bi', 'i'))
-        .executeTakeFirst();
-    return row ?? null;
+    const { rows } = await sql<{ id: string; title: string }>`select h.id, h.title from items i
+        cross join lateral (${repoHolders('i')}) h
+        where i.id = ${itemId}
+        order by h.started_at, h.id limit 1`.execute(db);
+    return rows[0] ?? null;
+}
+
+/**
+ * Why dispatch skips each of these Tasks, budget aside, in one query: its
+ * unmet `depends_on` targets (lowest id first) and the Task holding its repo.
+ * The same predicates `oldestReadyItem` filters on.
+ */
+export async function dispatchBlockers(
+    itemIds: string[],
+): Promise<Array<{ id: string; deps: string[]; holder: string | null }>> {
+    if (itemIds.length === 0) return [];
+    const { rows } = await sql<{ id: string; deps: string[]; holder: string | null }>`select i.id,
+            array(select d.id from (${unmetDeps('i')}) d order by length(d.id), d.id) as deps,
+            case when i.is_test then null
+                else (select h.id from (${repoHolders('i')}) h order by h.started_at, h.id limit 1) end as holder
+        from items i
+        where i.id in (${sql.join(itemIds)})`.execute(db);
+    return rows;
 }
 
 async function schedulingTimezone(): Promise<string | undefined> {
@@ -1726,31 +1759,10 @@ async function oldestReadyItem(workflowId: string, readyByLastFire: boolean, ski
                 ),
             ),
         )
-        // One Task at a time per repo (ADR 0029). Two runs in the same checkout
-        // edit the same files, so their pull requests conflict. A repo is busy
-        // while any top-level run on a Task that names it is running or parked.
-        .where(sql<boolean>`not exists (
-            select 1 from workflow_runs busy
-            join items bi on bi.id = busy.item_id
-            where busy.status in ('running', 'waiting_for_owner')
-              and busy.parent_workflow_run_id is null
-              and bi.is_test = false
-              and ${sameRepo('bi', 'i')}
-        )`)
+        .where(sql<boolean>`not exists (${repoHolders('i')})`)
         // Skip items still waiting on a depends_on target, so one blocked
         // item doesn't hold the whole queue (startWorkflowRun would refuse it).
-        .where(({ not, exists, selectFrom }) =>
-            not(
-                exists(
-                    selectFrom('item_links as l')
-                        .innerJoin('items as t', 't.id', 'l.to_id')
-                        .select('l.from_id')
-                        .whereRef('l.from_id', '=', 'i.id')
-                        .where('l.relation_type', '=', 'depends_on')
-                        .where('t.status', '!=', 'done'),
-                ),
-            ),
-        )
+        .where(sql<boolean>`not exists (${unmetDeps('i')})`)
         .$call(dispatchOrder)
         .limit(1);
     if (readyByLastFire) {

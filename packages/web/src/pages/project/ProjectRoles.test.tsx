@@ -102,6 +102,7 @@ describe('project controls by role', () => {
                 onStart={vi.fn()}
                 mayStart={may}
                 starting={false}
+                waitReasons={{}}
             />
         );
         expect(screen.getAllByRole('button', { name: 'Start now' })).toHaveLength(1);

@@ -176,6 +176,14 @@ describe('Queue page', () => {
         expect(card.queryByText('Low')).not.toBeInTheDocument();
     });
 
+    it('says under a queued Task why dispatch skips it, and nothing under one that only waits its turn', async () => {
+        setup({ ...busy, task_wait_reasons: { 'ATL-3': 'Waiting for ATL-1 to be done' } });
+        const card = within(await screen.findByRole('region', { name: 'Development' }));
+        const row = (id: string) => within(card.getByText(id).closest('li') as HTMLElement);
+        expect(row('ATL-3').getByText('Waiting for ATL-1 to be done')).toBeInTheDocument();
+        expect(row('ATL-4').queryByText(/^Waiting for/)).not.toBeInTheDocument();
+    });
+
     it('starts a queued Task when a slot is free', async () => {
         let body: unknown;
         const { user } = setup(

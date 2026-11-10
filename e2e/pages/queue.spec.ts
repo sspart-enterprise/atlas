@@ -87,4 +87,37 @@ test.describe('/queue', () => {
             await expect(rows.nth(1)).toContainText('E2E low first');
         });
     });
+
+    test.describe('wait reasons', () => {
+        const name = `E2E queue reasons ${Date.now()}`;
+        let workflowId = '';
+        const taskIds: string[] = [];
+
+        test.afterAll(async ({ request }) => {
+            for (const id of taskIds) await request.delete(`${API}/api/tasks/${id}`);
+            if (workflowId) await request.delete(`${API}/api/workflows/${workflowId}`);
+        });
+
+        test('says a queued Task waits for the Task it depends on', async ({ page, request }) => {
+            workflowId = (await createWorkflow(request, name, chainGraph({ type: 'agent', agent_id: 'agent-po-writer' }))).id;
+            for (const title of ['E2E dep A', 'E2E dep B']) {
+                const task = await createTask(request, title);
+                taskIds.push(task.id);
+                const ready = await request.patch(`${API}/api/tasks/${task.id}/status`, { data: { status: 'ready' } });
+                expect(ready.status(), await ready.text()).toBeLessThan(300);
+                const queued = await request.put(`${API}/api/items/${task.id}/workflow`, { data: { workflow_id: workflowId } });
+                expect(queued.status(), await queued.text()).toBeLessThan(300);
+            }
+            const [a, b] = taskIds as [string, string];
+            const link = await request.post(`${API}/api/issues/task/${b}/links`, {
+                data: { to_type: 'task', to_id: a, relation_type: 'depends_on' },
+            });
+            expect(link.status(), await link.text()).toBeLessThan(300);
+
+            await goto(page, '/queue');
+            const rows = page.getByRole('region', { name, exact: true }).getByRole('listitem');
+            await expect(rows.filter({ hasText: 'E2E dep B' })).toContainText(`Waiting for ${a} to be done`);
+            await expect(rows.filter({ hasText: 'E2E dep A' })).not.toContainText('Waiting for');
+        });
+    });
 });

@@ -2,11 +2,13 @@ import { scopeProjects, scopeProjectsOrNull } from './authz.js';
 // What each workflow is working on and has lined up (ADR 0015). Read-only;
 // dispatch itself lives in `workflow-engine.ts` (`tickWorkflowDispatch`).
 
-import type { IWorkflow, IWorkflowQueue, IWorkflowRunSummary } from '@atlas/shared';
+import type { ITask, IWorkflow, IWorkflowQueue, IWorkflowRunSummary } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
+import { budgetBlock, budgetSubjectFor } from './budgets.js';
 import { dispatchOrder } from './dispatch-order.js';
 import { rowToTask } from './items.js';
 import { executionMode, runnerFit } from './runner-exec.js';
+import { dispatchBlockers } from './workflow-engine.js';
 import { asRunSummary, workflowsService } from './workflows.js';
 
 const LIVE = ['running', 'waiting_for_owner'] as const;
@@ -33,6 +35,47 @@ async function ownersWithoutRunner(
     return reasons;
 }
 
+/**
+ * Why dispatch skips each queued Task right now, first that applies (decision 9):
+ * over budget, an unmet dependency, its repo is busy. A Task with none is only
+ * waiting its turn and has no entry.
+ */
+async function taskWaitReasons(
+    entries: Array<{ workflow: IWorkflow; queued: ITask[] }>,
+): Promise<Record<string, string>> {
+    const reasons: Record<string, string> = {};
+    const withTasks = entries.filter((e) => e.queued.length > 0);
+    if (withTasks.length === 0) return reasons;
+    // `IWorkflow` does not carry run_as_user_id, which budgetSubjectFor needs.
+    const runAs = new Map(
+        (await db.selectFrom('workflows').select(['id', 'run_as_user_id', 'project_id']).where('id', 'in', withTasks.map((e) => e.workflow.id)).execute())
+            .map((w) => [w.id, w]),
+    );
+    const budgets = new Map<string, Promise<string | null>>();
+    for (const { workflow, queued } of withTasks) {
+        for (const task of queued) {
+            // runAs holds every id in withTasks: they come from the same workflows list.
+            const wf = runAs.get(workflow.id) as { run_as_user_id: string | null; project_id: string | null };
+            const who = budgetSubjectFor({ owner_user_id: task.owner_user_id ?? null, project_id: task.project_id }, wf);
+            const key = `${who.userId}:${who.projectId}`;
+            if (!budgets.has(key)) budgets.set(key, budgetBlock(who));
+            const block = await budgets.get(key);
+            if (block) reasons[task.id] = block;
+        }
+    }
+    const ids = withTasks.flatMap((e) => e.queued.map((t) => t.id)).filter((id) => !reasons[id]);
+    for (const { id, deps, holder } of await dispatchBlockers(ids)) {
+        if (deps.length > 0) {
+            reasons[id] = deps.length === 1
+                ? `Waiting for ${deps[0]} to be done`
+                : `Waiting for ${deps[0]} and ${deps.length - 1} more to be done`;
+        } else if (holder) {
+            reasons[id] = `Waiting for ${holder} to finish in the same repo`;
+        }
+    }
+    return reasons;
+}
+
 /** The dashboard's slice of the queue: live runs in full, waiting Tasks only counted. */
 export interface IDashboardPipelines {
     runs: Array<IWorkflowRunSummary & { workflow_name: string }>;
@@ -42,8 +85,7 @@ export interface IDashboardPipelines {
 
 // Tasks waiting for dispatch: `ready` (and `draft`, only to feed `unassigned`)
 // with no live run. Listed in the same order dispatch picks them (`dispatchOrder`),
-// but also the Tasks dispatch skips for now: another Task holds the repo, or a
-// dependency is not done.
+// with the Tasks dispatch skips for now among them (`taskWaitReasons` says why).
 function waitingTasks(projectId?: string, visible: readonly string[] | null = null) {
     let q = db
         .selectFrom('items_live as i')
@@ -108,7 +150,7 @@ export const workflowQueueService = {
             ),
             queued: tasks.filter((t) => t.workflow_id === workflow.id && t.status === 'ready'),
         }));
-        const waitReasons = await ownersWithoutRunner(entries);
+        const [waitReasons, taskReasons] = await Promise.all([ownersWithoutRunner(entries), taskWaitReasons(entries)]);
         return {
             // A project-run (`none`) workflow never has Tasks queued; it shows
             // only while one of its runs is live, so the page lists everything
@@ -119,6 +161,7 @@ export const workflowQueueService = {
             unassigned: tasks.filter((t) => t.workflow_id === null),
             owners_without_runner: Object.keys(waitReasons),
             runner_wait_reasons: waitReasons,
+            task_wait_reasons: taskReasons,
         };
     },
 

@@ -162,6 +162,7 @@ export function Queue() {
                             agentsById={agentsById}
                             starting={startRun.isPending}
                             mayStart={mayStart}
+                            waitReasons={data?.task_wait_reasons ?? {}}
                             onToggleActive={
                                 roleOf(entry.workflow.project_id).canAdmin
                                     ? (active) =>

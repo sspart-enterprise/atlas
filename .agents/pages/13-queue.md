@@ -30,7 +30,7 @@ The old per-agent cards, agent drawer, "Pause All Agents" and the "Waiting on Yo
 - **Running meter** — `running / max_parallel_runs` (mono) + a determinate `LinearProgress` (`aria-label "<name> running slots"`).
 - **Running** — each live Task run: Task id + title → `/tasks/:id`, the current step (the node's agent name from `graph_snapshot` via `agentLabel`, or `Sub-tasks` / `Owner` / `Starting` / `Delivering`), **Open run** → `/workflows/:wid/runs/:rid`. A project run shows "Project run" instead of a Task.
 - **Waiting on you** — each parked run: Task → `/tasks/:id` (where I reply), `Waiting for you` chip, **Open run**, and its `park_reason`.
-- **Queued** — ready Tasks in dispatch order (numbered): urgent, high, normal, low, then oldest first; urgent and high rows carry the `PriorityChip` so the order explains itself. **Start now** → `POST /api/workflows/:id/runs {item_id}`, shown only while `running < max_parallel_runs`. On a paused or manual workflow a line explains that these wait for me ("Paused: these wait until you turn it back on." / "Manual: these wait until you start them.").
+- **Queued** — ready Tasks in dispatch order (numbered): urgent, high, normal, low, then oldest first; urgent and high rows carry the `PriorityChip` so the order explains itself. A row dispatch skips right now says why under its title (12px, `slate70`, like a waiting row's park reason), from `task_wait_reasons`: one reason, the first that applies — "Over budget: …" (the `budgetBlock` text for who the run would charge), "Waiting for ATL-4 to be done" / "Waiting for ATL-4 and 2 more to be done" (lowest unmet `depends_on` target), "Waiting for ATL-7 to finish in the same repo". A row only waiting its turn says nothing. **Start now** → `POST /api/workflows/:id/runs {item_id}`, shown only while `running < max_parallel_runs`. On a paused or manual workflow a line explains that these wait for me ("Paused: these wait until you turn it back on." / "Manual: these wait until you start them.").
 
 **Needs a workflow**
 - Each Task → `/tasks/:id`, its project, and a workflow picker (`aria-label "Workflow for <id>"`) listing that project's Task workflows → `PUT /api/items/:id/workflow {workflow_id}`. No workflow in the project → **Create a workflow** link (`/workflows`).
@@ -62,7 +62,7 @@ None.
 - Signed-in users only (`AuthGate`). Writes need a signed-in session like every route.
 
 ## Edge cases / quirks
-- Queued is in the same order dispatch picks (priority, then `updated_at`, then id; `dispatchOrder`), but it also lists Tasks dispatch skips for now: another Task holds the repo, or a `depends_on` target is not done. So the next one to start may not be #1.
+- Queued is in the same order dispatch picks (priority, then `updated_at`, then id; `dispatchOrder`), and the Tasks dispatch skips for now stay in place, each with its reason (over budget, a `depends_on` target not done, another Task holds the repo). So the next one to start is the first row without a reason, not always #1. An eval Task (`is_test`) never waits for a repo. Runner reasons stay in the per-owner alert above the cards.
 - A queued Task on an active `item_ready` workflow with a free slot starts as soon as it is queued or turns Ready (`kickWorkflowDispatch`; the minute tick is the fallback); **Start now** matters for manual, scheduled and paused workflows.
 - The sidenav **Queue** badge (`GET /api/counts` → `queue`) counts the same queued + running Tasks this page lists, across all projects.
 

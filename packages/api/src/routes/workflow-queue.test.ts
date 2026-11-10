@@ -341,3 +341,79 @@ describe('GET /api/dashboard pipelines', () => {
         expect(res.json().pipelines).toEqual({ runs: [], queued: [], unassigned: 0 });
     });
 });
+
+describe('GET /api/workflow-queue task_wait_reasons', () => {
+    async function queued(...ids: string[]) {
+        await workflow('wf-dev', 'p1');
+        for (const id of ids) await insertItem({ id, type: 'task', project_id: 'p1', title: id, status: 'ready' });
+        await queueFor('wf-dev', ...ids);
+    }
+    const dependsOn = (from_id: string, to_id: string) =>
+        testDb.insertInto('item_links').values({ from_id, to_id, relation_type: 'depends_on' }).execute();
+    const reasons = async () => (await getQueue()).task_wait_reasons ?? {};
+
+    it('a) names the unmet dependency', async () => {
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'A', status: 'in_progress' });
+        await queued('ATL-2', 'ATL-3');
+        await insertItem({ id: 'ATL-10', type: 'task', project_id: 'p1', title: 'A2', status: 'in_progress' });
+        await insertItem({ id: 'ATL-9', type: 'task', project_id: 'p1', title: 'A3', status: 'ready' });
+        await dependsOn('ATL-2', 'ATL-1');
+        await dependsOn('ATL-3', 'ATL-10');
+        await dependsOn('ATL-3', 'ATL-9');
+        expect(await reasons()).toEqual({
+            'ATL-2': 'Waiting for ATL-1 to be done',
+            'ATL-3': 'Waiting for ATL-9 and 1 more to be done',
+        });
+    });
+
+    it('b) names the Task holding the repo', async () => {
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'A', status: 'in_progress' });
+        await queued('ATL-2');
+        await run('r1', 'wf-dev', 'ATL-1', 'running');
+        expect(await reasons()).toEqual({ 'ATL-2': 'Waiting for ATL-1 to finish in the same repo' });
+    });
+
+    it('c) over budget wins over the other two', async () => {
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'A', status: 'in_progress' });
+        await queued('ATL-2');
+        await run('r1', 'wf-dev', 'ATL-1', 'running');
+        await dependsOn('ATL-2', 'ATL-1');
+        await testDb.insertInto('budgets').values({ scope: 'project', project_id: 'p1', user_id: null, monthly_usd: 5 }).execute();
+        await insertAgent({ id: 'agent-coder' });
+        await testDb
+            .insertInto('agent_runs')
+            .values({ id: 'spent', agent_id: 'agent-coder', project_id: 'p1', status: 'completed', total_cost_usd: 6, completed_at: new Date().toISOString() })
+            .execute();
+        expect((await reasons())['ATL-2']).toMatch(/^Over budget: project /);
+    });
+
+    it('d) a Task that is only waiting its turn has no entry', async () => {
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'A', status: 'in_progress' });
+        await queued('ATL-2');
+        await insertItem({ id: 'OTH-1', type: 'task', project_id: 'p2', title: 'C', status: 'ready' });
+        await workflow('wf-oth', 'p2');
+        await queueFor('wf-oth', 'OTH-1');
+        await run('r1', 'wf-dev', 'ATL-1', 'running');
+        expect(await reasons()).not.toHaveProperty('OTH-1');
+    });
+
+    it('e) two queued Tasks in one free repo: neither has a reason', async () => {
+        await queued('ATL-1', 'ATL-2');
+        expect(await reasons()).toEqual({});
+    });
+
+    it('f) a dependency that is done gives no reason', async () => {
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'A', status: 'done' });
+        await queued('ATL-2');
+        await dependsOn('ATL-2', 'ATL-1');
+        expect(await reasons()).toEqual({});
+    });
+
+    it('g) an eval Task neither holds a repo nor waits for one', async () => {
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'A', status: 'in_progress' });
+        await queued('ATL-2', 'ATL-3');
+        await testDb.updateTable('items').set({ is_test: true }).where('id', 'in', ['ATL-1', 'ATL-2']).execute();
+        await run('r1', 'wf-dev', 'ATL-1', 'running');
+        expect(await reasons()).toEqual({});
+    });
+});

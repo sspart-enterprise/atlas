@@ -25,6 +25,8 @@ interface Props {
     /** Own-Task rule: who may start this queued Task. */
     mayStart: (task: ITask) => boolean;
     starting: boolean;
+    /** Why dispatch skips a queued Task right now, by Task id. */
+    waitReasons: Record<string, string>;
 }
 
 const NODE_LABEL = {
@@ -150,6 +152,7 @@ export function WorkflowQueueCard({
     onStart,
     mayStart,
     starting,
+    waitReasons,
 }: Props) {
     const { workflow: wf, running, waiting, queued } = entry;
     const active = wf.status === 'active';
@@ -322,6 +325,17 @@ export function WorkflowQueueCard({
                             >
                                 Start now
                             </Button>
+                        )}
+                        {waitReasons[t.id] && (
+                            <Typography
+                                sx={{
+                                    flexBasis: '100%',
+                                    fontSize: 12,
+                                    color: ATLAS_PALETTE.slate70,
+                                }}
+                            >
+                                {waitReasons[t.id]}
+                            </Typography>
                         )}
                     </Row>
                 ))}

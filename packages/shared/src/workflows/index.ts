@@ -297,6 +297,8 @@ export interface IWorkflowQueue {
     owners_without_runner?: string[];
     /** Why each of `owners_without_runner` waits, by user id ("no runner online", "missing CLI copilot", …). */
     runner_wait_reasons?: Record<string, string>;
+    /** Why dispatch skips a queued Task right now, by Task id: over budget, an unmet dependency, or its repo is busy. */
+    task_wait_reasons?: Record<string, string>;
 }
 
 /** POST /api/workflows/import — a bundle unpacked into one project. */
