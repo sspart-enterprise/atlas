@@ -140,7 +140,7 @@ Every spawn point in the process model is a cross-platform binary:
 - **Seats.** Active users < `seats`, checked on every NEW user (OIDC JIT is the only creation path besides `/setup`'s first admin) under the `org_settings` row lock. Refusal → `/login?error=no_seat`.
 - **Expiry.** valid → `expiring` from 30 days before `expires_at` (admin banner) → `grace` for 14 days after it (banner for everyone) → `read_only`. Read-only blocks starting new work through one guard, `assertLicenseWritable()` (workflow starts, resume, ad-hoc runs, terminal sessions; dispatch passes start nothing; P3 runner jobs call it too). Reads, exports, in-flight runs, comments and licence upload keep working.
 - **Check-in.** Daily from the minute tick (`checkInIfDue`) when `ATLAS_LICENSE_PORTAL_URL` is set and the licence is `online`: `POST {portal}/v1/check-in` → `{ license }`, verified and stored. Failures are recorded in `org_settings.license_status` (JSON) and never block. Offline installs export the same body from Admin → License.
-- **Web.** `LicenseBanner` sits under the Topbar on every shell page; Admin → License (`/admin/license`, sidenav Admin section, admins only); the /setup licence step is optional.
+- **Web.** `LicenseBanner` sits under the Topbar on every shell page; Admin → License (`/admin/license`, a section of the Admin hub, admins only); the /setup licence step is optional.
 
 ### Security — the principal hook (Atlas Enterprise P0)
 

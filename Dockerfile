@@ -32,6 +32,11 @@ WORKDIR /app
 # model-directed commands. Mount the workspace folder writable by uid 1000.
 COPY --from=build --chown=node:node /app /app
 USER node
+# Shown on the About page (GET /api/about); empty when the build passes none.
+ARG ATLAS_BUILD_SHA=""
+ARG ATLAS_BUILD_DATE=""
+ENV ATLAS_BUILD_SHA=$ATLAS_BUILD_SHA \
+    ATLAS_BUILD_DATE=$ATLAS_BUILD_DATE
 ENV NODE_ENV=production \
     ATLAS_BIND_HOST=0.0.0.0 \
     API_PORT=8080

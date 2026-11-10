@@ -9,12 +9,11 @@ import { MoreSheet } from './MoreSheet.js';
 import * as sidenavModule from '../../hooks/useSidenavCounts.js';
 
 describe('MoreSheet', () => {
-    it('gives an org admin the Admin pages too (sidenav parity)', async () => {
+    it('gives an org admin the Admin hub too (sidenav parity)', async () => {
         server.use(...defaultHandlers);
         renderWithProviders(<MoreSheet open onClose={vi.fn()} />);
-        for (const label of ['Org settings', 'Service credentials', 'Shared secrets', 'Model registry', 'Jira', 'Users']) {
-            expect(await screen.findByText(label)).toBeInTheDocument();
-        }
+        expect(await screen.findByText('Admin')).toBeInTheDocument();
+        expect(screen.getByText('About')).toBeInTheDocument();
     });
 
     it('hides the Admin pages from a member (hidden, not greyed)', async () => {
@@ -25,9 +24,8 @@ describe('MoreSheet', () => {
         renderWithProviders(<MoreSheet open onClose={vi.fn()} />);
         expect(await screen.findByText('Preferences')).toBeInTheDocument();
         await new Promise((r) => setTimeout(r, 50));
-        for (const label of ['Org settings', 'Shared secrets', 'Users', 'Audit log']) {
-            expect(screen.queryByText(label)).not.toBeInTheDocument();
-        }
+        expect(screen.queryByText('Admin')).not.toBeInTheDocument();
+        expect(screen.getByText('About')).toBeInTheDocument();
     });
 
     it('renders nav items when open', () => {

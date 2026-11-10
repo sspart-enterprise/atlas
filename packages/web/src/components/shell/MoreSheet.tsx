@@ -7,7 +7,7 @@ import { useSidenavCounts } from '../../hooks/useSidenavCounts.js';
 import { prefetchRoute } from '../../utils/prefetchRoute.js';
 import { useConfirmLeave } from '../../hooks/useDraftGuard.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
-import { ADMIN_NAV_ITEMS } from '../Sidenav.js';
+import { ADMIN_NAV_ITEM } from '../Sidenav.js';
 
 interface Props {
     open: boolean;
@@ -58,13 +58,14 @@ const ITEMS: MoreItem[] = [
     { key: 'reminders', label: 'Reminders', icon: 'alarm', path: '/reminders' },
     { key: 'guardrails', label: 'Guard-rails', icon: 'shield', path: '/guardrails' },
     { key: 'settings', label: 'Preferences', icon: 'settings', path: '/settings' },
+    { key: 'about', label: 'About', icon: 'info', path: '/about' },
 ];
 
 export function MoreSheet({ open, onClose }: Props) {
     const navigate = useNavigate();
     const confirmLeave = useConfirmLeave();
     const counts = useSidenavCounts();
-    const items = useCurrentUser()?.org_role === 'admin' ? [...ITEMS, ...ADMIN_NAV_ITEMS] : ITEMS;
+    const items = useCurrentUser()?.org_role === 'admin' ? [...ITEMS, ADMIN_NAV_ITEM] : ITEMS;
 
     const go = (path: string) => {
         onClose();

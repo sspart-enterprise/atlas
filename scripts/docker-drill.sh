@@ -146,7 +146,7 @@ up_fresh() { # up_fresh <image>
 build() {
     [ "${DRILL_SKIP_BUILD:-0}" = 1 ] && return
     step "build $NEW_IMAGE ($NEW_REF) and $OLD_IMAGE ($OLD_REF)"
-    (cd "$REPO" && git archive "$NEW_REF" | docker build -q -t "$NEW_IMAGE" -) >/dev/null || { fail "build $NEW_REF"; exit 1; }
+    (cd "$REPO" && git archive "$NEW_REF" | docker build -q --build-arg ATLAS_BUILD_SHA="$(git rev-parse --short "$NEW_REF")" --build-arg ATLAS_BUILD_DATE="$(date -u +%FT%TZ)" -t "$NEW_IMAGE" -) >/dev/null || { fail "build $NEW_REF"; exit 1; }
     (cd "$REPO" && git archive "$OLD_REF" | docker build -q -t "$OLD_IMAGE" -) >/dev/null || { fail "build $OLD_REF"; exit 1; }
     pass "images built"
 }

@@ -98,7 +98,7 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
 - **Disconnect** (confirm dialog "Disconnect Jira?") → `DELETE /api/me/jira`: forgets your site, email and token and stops syncing your sources; imported Tasks, your sources, the poll interval and extra fields stay.
 
 ## Tab 4 — Help & About (`HelpAboutTab`)
-**About Atlas** — app version + repository link. **Report a bug** — one **Open GitHub Issues** button to `https://github.com/sspartorg/atlas/issues` (new tab). The `ATLAS_FEEDBACK_URL` override went with the Environment tab (no fetch, nothing to configure).
+**About Atlas** — the server version from `useAbout()` (`GET /api/about`; was a hard-coded `1.0.0`) with a **Release info** link to [`/about`](48-about.md), plus the repository and docs links. **Report a bug** — one **Open GitHub Issues** button to `https://github.com/sspartorg/atlas/issues` (new tab). The `ATLAS_FEEDBACK_URL` override went with the Environment tab (no fetch, nothing to configure).
 
 ## Why these affordances exist
 - **Preferences vs org settings** — Notification channels, quiet hours and how you look are yours; org settings change the install for everyone, so only org admins change them.
@@ -112,6 +112,7 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
 - `useSettings` (org name in the subtitle), `useCurrentUser` (role + name)
 - `usePreferences`, `useUpdatePreferences` (Profile name/accent, Notifications tab)
 - `useJiraConfig`, `useUpdateJiraConfig`, `useTestJira`, `useSyncJira`, `useRevealJiraToken`, `useDisconnectJira` (Jira tab)
+- `useAbout` (Help & About version)
 - `useToast`
 
 ## API endpoints touched
@@ -119,6 +120,7 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
 - `GET /api/auth/me`
 - `GET/PATCH /api/me/preferences`, `POST /api/me/preferences/{notify-test,reveal-token,reveal-webhook}`
 - `GET/PUT/DELETE /api/me/jira`, `POST /api/me/jira/{test,sync,reveal-token}` (Jira tab)
+- `GET /api/about` (Help & About tab)
 
 ## Permissions / guards
 - Signed-in users only (`AuthGate`).

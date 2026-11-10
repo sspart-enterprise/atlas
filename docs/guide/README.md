@@ -623,9 +623,12 @@ is a **Script** step in the workflow, where you type the command and Atlas runs 
 
 ![Preferences — Help & About](images/doc-54-settings-help.png)
 
-- **Help & About** — version, stack, credits and the bug-report link.
+- **Help & About** — version, stack, credits and the bug-report link. **Release info** opens
+  **About** (`/about`, also in the sidenav): the server's version, commit, build date, database
+  schema, runner protocol and Node version, with release notes, docs, source and issue links.
 
-The org-level settings sit in the sidenav's **Admin** group, which only org admins see:
+The org-level settings sit in the **Admin** hub (`/admin`), one sidenav entry that only org admins see.
+It lists its sections beside the page (a tab row above it on a phone), among them:
 
 - **Service credentials** (`/admin/credentials`) — the PATs and GitHub Apps projects clone and push with.
 - **Shared secrets** (`/admin/secrets`) — global `${variable.KEY}` values (see [§6](#6-setup-scripts-verify-commands-and-secrets)).

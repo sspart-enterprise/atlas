@@ -1,0 +1,47 @@
+import { test, expect } from '@playwright/test';
+import { goto } from '../helpers/nav.js';
+import { retire, seedPerson, signedInAs } from '../helpers/team.js';
+
+// The Admin hub (one sidenav entry, the sections listed beside the page) and
+// the About page (GET /api/about).
+
+test.describe('Admin hub and About', () => {
+    test('an admin opens Admin on Org settings and moves to Teams from the hub list', async ({ page }) => {
+        await goto(page, '/');
+        await page.getByTestId('nav-item-admin').click();
+        await expect(page).toHaveURL(/\/admin\/org$/);
+        await expect(page.getByRole('heading', { name: 'Org settings' })).toBeVisible();
+
+        await page.getByRole('tab', { name: 'Teams' }).click();
+        await expect(page).toHaveURL(/\/admin\/teams$/);
+        await expect(page.getByRole('button', { name: 'New team' })).toBeVisible();
+        await expect(page.getByTestId('nav-item-admin')).toHaveAttribute('aria-current', 'page');
+    });
+
+    test('a member sees no Admin entry', async ({ browser }) => {
+        const member = seedPerson('Hubmember');
+        const ctx = await signedInAs(browser, member);
+        try {
+            const page = await ctx.newPage();
+            await goto(page, '/');
+            await expect(page.getByTestId('nav-item-about')).toBeVisible();
+            await expect(page.getByTestId('nav-item-admin')).toHaveCount(0);
+        } finally {
+            await ctx.close();
+            retire(member);
+        }
+    });
+
+    test('About shows the server version and database schema', async ({ page }) => {
+        await goto(page, '/');
+        await page.getByTestId('nav-item-about').click();
+        await expect(page).toHaveURL(/\/about$/);
+        await expect(page.getByRole('heading', { name: 'About Atlas' })).toBeVisible();
+        await expect(page.getByText('1.0.0', { exact: true })).toBeVisible();
+        await expect(page.getByText('010_personal_jira', { exact: true })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Release notes' })).toHaveAttribute(
+            'href',
+            'https://github.com/sspartorg/atlas/releases/tag/v1.0.0'
+        );
+    });
+});

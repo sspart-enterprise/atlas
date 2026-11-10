@@ -33,6 +33,7 @@ vi.mock('./pages/AdminUsers.js', () => stub('AdminUsers'));
 vi.mock('./pages/AdminTeams.js', () => stub('AdminTeams'));
 vi.mock('./pages/AdminAudit.js', () => stub('AdminAudit'));
 vi.mock('./pages/AdminSettings.js', () => stub('AdminSettings'));
+vi.mock('./pages/About.js', () => stub('About'));
 vi.mock('./pages/Runners.js', () => stub('Runners'));
 vi.mock('./pages/RunnerConnect.js', () => stub('RunnerConnect'));
 vi.mock('./pages/Projects.js', () => stub('Projects'));
@@ -141,6 +142,9 @@ describe('App routes', () => {
         ['/runners/connect', 'RunnerConnect'],
         ['/admin/runners', 'Runners:all'],
         ['/admin/audit', 'AdminAudit'],
+        // The Admin hub opens on Org settings.
+        ['/admin', 'AdminOrg'],
+        ['/about', 'About'],
         ['/analytics', 'Analytics'],
         ['/analytics/project/p1', 'AnalyticsProject'],
         ['/analytics/task/t1', 'AnalyticsTask'],
@@ -151,7 +155,11 @@ describe('App routes', () => {
             expect(await screen.findByText(`page:${page}`), path).toBeInTheDocument();
             if (path === '/settings/credentials') expect(window.location.pathname).toBe('/admin/credentials');
             if (path === '/admin/jira') expect(window.location.search).toBe('?tab=jira');
+            if (path === '/admin') expect(window.location.pathname).toBe('/admin/org');
         }
+        // Every admin page sits in the hub, beside its section list.
+        go('/admin/teams');
+        expect(await screen.findByRole('tab', { name: 'Teams', selected: true })).toBeInTheDocument();
     });
 
     it('gives an org member Not found on every Admin route, before the page mounts', async () => {
@@ -163,6 +171,7 @@ describe('App routes', () => {
         );
         expect(await screen.findByText('page:Dashboard')).toBeInTheDocument();
         for (const path of [
+            '/admin',
             '/admin/org',
             '/admin/users',
             '/admin/teams',
@@ -177,7 +186,10 @@ describe('App routes', () => {
             go(path);
             expect(await screen.findByText('page:NotFound'), path).toBeInTheDocument();
             expect(screen.queryByText(/^page:(Admin|Credentials|Runners)/), path).toBeNull();
+            expect(screen.queryByRole('tab', { name: 'Org settings' }), path).toBeNull();
         }
+        go('/about');
+        expect(await screen.findByText('page:About')).toBeInTheDocument();
         // Personal pages stay open to members.
         go('/runners');
         expect(await screen.findByText('page:Runners')).toBeInTheDocument();

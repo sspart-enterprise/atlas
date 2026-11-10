@@ -4,7 +4,7 @@ import { goto } from '../helpers/nav.js';
 // Desktop pages use the full content width: no page caps its own wrapper, so the
 // header's actions sit at the right edge like on Projects (the Admin pages used to stop at 880–1200px).
 
-const pages = ['/projects', '/admin/teams', '/admin/users', '/admin/audit', '/admin/license', '/admin/org', '/admin/sso', '/runners'];
+const pages = ['/projects', '/admin/teams', '/admin/users', '/admin/audit', '/admin/license', '/admin/org', '/admin/sso', '/runners', '/admin', '/about'];
 
 for (const path of pages) {
     test(`${path} spans the content width`, async ({ page }) => {

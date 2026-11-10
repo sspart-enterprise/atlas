@@ -26,30 +26,40 @@ function DirtyDraft() {
 }
 
 describe('Sidenav', () => {
-    // Settings is personal Preferences; org-level settings sit under Admin.
-    it('labels Settings "Preferences" and puts the org settings in the Admin group, for admins only', async () => {
+    // Settings is personal Preferences; org-level settings sit in the Admin hub.
+    it('labels Settings "Preferences" and gives admins one Admin row (members never see it)', async () => {
         countsMock.mockReturnValue({});
         server.use(...defaultHandlers);
         const { unmount } = renderWithProviders(<Sidenav />);
         expect(screen.getByTestId('nav-item-settings')).toHaveTextContent('Preferences');
-        for (const [key, path] of [
-            ['admin-org', '/admin/org'],
-            ['admin-credentials', '/admin/credentials'],
-            ['admin-secrets', '/admin/secrets'],
-            ['admin-models', '/admin/models'],
-        ]) {
-            navigateSpy.mockClear();
-            fireEvent.click(await screen.findByTestId(`nav-item-${key}`));
-            expect(navigateSpy).toHaveBeenCalledWith(path);
-        }
+        navigateSpy.mockClear();
+        fireEvent.click(await screen.findByTestId('nav-item-admin'));
+        expect(navigateSpy).toHaveBeenCalledWith('/admin');
+        expect(screen.queryByTestId('nav-item-admin-org')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('nav-item-admin-secrets')).not.toBeInTheDocument();
         unmount();
 
         server.use(http.get('http://localhost:3000/api/auth/me', () => HttpResponse.json(makeUser({ org_role: 'member' }))));
         renderWithProviders(<Sidenav />);
         await waitFor(() => expect(screen.getByTestId('nav-item-settings')).toBeInTheDocument());
         await new Promise((r) => setTimeout(r, 50));
-        expect(screen.queryByTestId('nav-item-admin-secrets')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('nav-item-admin-org')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('nav-item-admin')).not.toBeInTheDocument();
+    });
+
+    it('lights Admin on every /admin/* page', async () => {
+        countsMock.mockReturnValue({});
+        server.use(...defaultHandlers);
+        renderWithProviders(<Sidenav />, { initialEntries: ['/admin/teams'] });
+        expect(await screen.findByTestId('nav-item-admin')).toHaveAttribute('aria-current', 'page');
+    });
+
+    it('shows About to everyone, after Preferences', () => {
+        countsMock.mockReturnValue({});
+        server.use(...defaultHandlers);
+        renderWithProviders(<Sidenav />);
+        const about = screen.getByTestId('nav-item-about');
+        expect(about).toHaveAttribute('href', '/about');
+        expect(screen.getByTestId('nav-item-settings').nextElementSibling).toBe(about);
     });
 
     it('asks before navigating away from a dirty draft', async () => {

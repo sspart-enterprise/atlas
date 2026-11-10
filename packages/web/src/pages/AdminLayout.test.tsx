@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { fireEvent, screen } from '@testing-library/react';
+import { Route, Routes } from 'react-router-dom';
+import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { AdminLayout } from './AdminLayout.js';
+
+function hub(path: string) {
+    return renderWithProviders(
+        <Routes>
+            <Route path="/admin" element={<AdminLayout />}>
+                <Route path="org" element={<div>org page</div>} />
+                <Route path="teams" element={<div>teams page</div>} />
+            </Route>
+        </Routes>,
+        { initialEntries: [path] }
+    );
+}
+
+describe('AdminLayout', () => {
+    it('lists every admin section beside the page and marks the current one', () => {
+        hub('/admin/org');
+        expect(screen.getByText('org page')).toBeInTheDocument();
+        const sections: Array<[string, string]> = [
+            ['Org settings', '/admin/org'],
+            ['Users', '/admin/users'],
+            ['Teams', '/admin/teams'],
+            ['SSO', '/admin/sso'],
+            ['Runners', '/admin/runners'],
+            ['Service credentials', '/admin/credentials'],
+            ['Shared secrets', '/admin/secrets'],
+            ['Model registry', '/admin/models'],
+            ['Audit log', '/admin/audit'],
+            ['License', '/admin/license'],
+        ];
+        expect(screen.getAllByRole('tab').map((t) => t.getAttribute('href'))).toEqual(sections.map(([, p]) => p));
+        for (const [label, path] of sections) {
+            expect(screen.getByRole('tab', { name: label })).toHaveAttribute('href', path);
+        }
+        expect(screen.getByRole('tab', { name: 'Org settings' })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('opens a section from the list', () => {
+        hub('/admin/org');
+        fireEvent.click(screen.getByRole('tab', { name: 'Teams' }));
+        expect(screen.getByText('teams page')).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: 'Teams' })).toHaveAttribute('aria-selected', 'true');
+    });
+});

@@ -7,7 +7,7 @@ Org admins see this install's licence: state, seats used of total, expiry, check
 
 ## States
 - **Loading** — spinner until `GET /auth/me` and `GET /license` resolve
-- **Member** — renders the Not found page (the sidenav Admin section is hidden from members)
+- **Member** — renders the Not found page (the sidenav Admin entry is hidden from members)
 - **Unlicensed** — info `Alert`: "No license installed. People who already have an account keep signing in; nobody new can join until a license is uploaded." Seats read `n of 1`
 - **Invalid** — error `Alert` naming why the stored token was rejected (`detail.error`); treated like unlicensed (one seat)
 - **Licensed** — detail rows only (state copy: Active · Expiring soon · Expired, in grace period · Expired: read-only)

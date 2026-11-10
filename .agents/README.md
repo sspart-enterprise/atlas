@@ -96,6 +96,8 @@ This folder is the **single source of truth for application behavior** — what 
 - [`pages/43-runner-connect.md`](pages/43-runner-connect.md) — `/runners/connect`
 - [`pages/44-admin-sso.md`](pages/44-admin-sso.md) — `/admin/sso`
 - [`pages/45-admin-org-settings.md`](pages/45-admin-org-settings.md) — `/admin/org`, `/admin/secrets`, `/admin/models`
+- [`pages/47-admin-hub.md`](pages/47-admin-hub.md) — `/admin` (the hub every `/admin/*` page sits in)
+- [`pages/48-about.md`](pages/48-about.md) — `/about`
 
 ---
 

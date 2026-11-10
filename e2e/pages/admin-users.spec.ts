@@ -9,7 +9,8 @@ import { E2E_ADMIN } from '../global-setup.js';
 test.describe('Admin area', () => {
     test('Users lists the admin, and adding someone needs a free seat', async ({ page }) => {
         await page.goto('/', { waitUntil: 'load' });
-        await page.getByTestId('nav-item-admin-users').click();
+        await page.getByTestId('nav-item-admin').click();
+        await page.getByRole('tab', { name: 'Users' }).click();
         await expect(page).toHaveURL(/\/admin\/users$/);
         await expect(page.getByTestId(`user-row-${E2E_ADMIN.email}`)).toBeVisible();
         await expect(page.getByText(/seats in use/)).toBeVisible();

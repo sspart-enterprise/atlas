@@ -32,6 +32,17 @@ export const defaultHandlers = [
     http.get(`${BASE}/settings`, ok(makeOrgSettings())),
     http.get(`${BASE}/setup/status`, ok({ needs_setup: false })),
     http.get(`${BASE}/auth/me`, ok(makeUser())),
+    http.get(
+        `${BASE}/about`,
+        ok({
+            version: '1.0.0',
+            commit: 'abc1234',
+            build_date: '2026-11-10T00:00:00Z',
+            schema_version: '010_personal_jira',
+            node_version: 'v22.0.0',
+            runner_version: 2,
+        }),
+    ),
     http.get(`${BASE}/me/preferences`, ok(makePreferences())),
     http.get(`${BASE}/counts`, ok({})),
     http.get(`${BASE}/counts/queue-by-agent`, ok({})),

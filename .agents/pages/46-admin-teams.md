@@ -7,7 +7,7 @@ Org admins give people access to a group of projects at once. A team has people,
 
 ## States
 - **Loading** — spinner until `GET /auth/me` and `GET /admin/teams` resolve
-- **Member** — Not found page (the sidenav Admin group is hidden from members; `AdminOnly` guards the URL)
+- **Member** — Not found page (the sidenav Admin entry is hidden from members; `AdminOnly` guards the URL)
 - **Empty** — "No teams yet."
 - **Loaded** — one card per team, by name
 

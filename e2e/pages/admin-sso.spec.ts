@@ -16,7 +16,8 @@ test.describe('Admin → SSO', () => {
 
     test('saves the provider from the sidenav page; the secret never comes back', async ({ page, request }) => {
         await page.goto('/', { waitUntil: 'load' });
-        await page.getByTestId('nav-item-admin-sso').click();
+        await page.getByTestId('nav-item-admin').click();
+        await page.getByRole('tab', { name: 'SSO' }).click();
         await expect(page).toHaveURL(/\/admin\/sso$/);
 
         await page.getByLabel(/Issuer URL/).fill('https://idp.e2e.example');
