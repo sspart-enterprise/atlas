@@ -283,7 +283,7 @@ In-memory stream registry in `routes/events.ts`; each stream keeps its user, org
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/teams` | `org_read`. `ITeam[]` by name — the Team picker on Project Detail → Members. No people, no projects. |
+| GET | `/api/teams` | `org_read`. `ITeam[]` by name — the Team picker on Project Detail → Members. No people, no projects; `idp_group` is always null here (Admin → Teams shows it). |
 | GET | `/api/admin/teams` | Org admins. `ITeamDetail[]`: each team with `members` (`ITeamMember`: user id, name, email, status, role) and `projects` (`{id, name}`). |
 | POST | `/api/admin/teams` | Org admins, signed in (a run token gets 403; same for every team write below). `TeamSchema { name, idp_group? }` (name trimmed 1–100; `idp_group` trimmed 1–200 or null); 409 on a duplicate name, 409 `Another team is already mapped to that group` on a duplicate group. Audits `team.create {name, idp_group?}`. 201 `ITeam`. |
 | PATCH | `/api/admin/teams/:id` | Org admins. `TeamSchema { name, idp_group? }` — `idp_group` omitted = unchanged, `null` = cleared; 404 unknown, 409 duplicate name or group. Audits `team.update {from, to, idp_group?: {from, to}}` (the last only when it changed). → `ITeam`. |

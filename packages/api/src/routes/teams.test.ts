@@ -92,6 +92,10 @@ describe('Admin → Teams CRUD', () => {
         expect((await patch(a.id, { name: 'A' })).json().idp_group).toBe('engineering');
         const z = (await call(admin.cookie, 'GET', '/api/admin/teams')).json().find((t: { name: string }) => t.name === 'Z');
         expect((await patch(z.id, { name: 'Z', idp_group: 'engineering' })).json().error).toBe('Another team is already mapped to that group');
+        // The picker list is for every member: no IdP group names there, only on Admin → Teams.
+        const member = await createTestUser();
+        expect((await call(member.cookie, 'GET', '/api/teams')).json().map((t: { idp_group: unknown }) => t.idp_group)).toEqual([null, null]);
+        expect((await call(admin.cookie, 'GET', '/api/admin/teams')).json().map((t: { idp_group: unknown }) => t.idp_group)).toEqual(['engineering', null]);
         expect((await patch(a.id, { name: 'A', idp_group: null })).json().idp_group).toBeNull();
         expect((await post({ name: 'C', idp_group: '' })).statusCode).toBe(400);
         const updates = await audits('team.update');

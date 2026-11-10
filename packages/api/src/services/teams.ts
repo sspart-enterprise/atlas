@@ -35,15 +35,16 @@ async function teamOr404(id: string): Promise<ITeam> {
 }
 
 export const teamsService = {
-    /** Every team by name: for pickers (no people, no projects). */
+    /** Every team by name: for pickers, open to every member (no people, no projects, no IdP group). */
     async list(): Promise<ITeam[]> {
-        return db.selectFrom('teams').selectAll().orderBy('name').execute();
+        const rows = await db.selectFrom('teams').select(['id', 'name', 'created_at']).orderBy('name').execute();
+        return rows.map((r) => ({ ...r, idp_group: null }));
     },
 
     /** Admin → Teams: every team with its people and projects. */
     async listDetail(): Promise<ITeamDetail[]> {
         const [teams, members, projects] = await Promise.all([
-            this.list(),
+            db.selectFrom('teams').selectAll().orderBy('name').execute(),
             db
                 .selectFrom('team_members as tm')
                 .innerJoin('users as u', 'u.id', 'tm.user_id')
