@@ -95,6 +95,10 @@ Atlas reads a person's groups from the claim named in **Groups claim** (default 
 for the **Extra scope** after `openid email profile`. A new install asks for `groups`; an install that
 already had SSO before this setting existed asks for nothing extra until an admin sets it, because
 some providers refuse a scope they do not know.
+The `/setup` wizard has no Extra scope field, so a new install always asks for `groups` at first.
+On Entra ID or Google Workspace (blank in the table below), the first SSO sign-in fails with
+`invalid_scope` until you sign in with the setup admin's password and clear **Extra scope** on
+**Admin → SSO**.
 
 | Provider | Extra scope | Groups claim | Notes |
 |---|---|---|---|
