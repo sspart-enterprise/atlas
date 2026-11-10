@@ -1,10 +1,11 @@
-import { describe, expect, it, beforeEach, afterAll } from 'vitest';
+import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
-import { createTestUser } from '../../tests/_auth.js';
+import { addMember, createTestUser } from '../../tests/_auth.js';
 import { resolveWindow } from './analytics-window.js';
 import { countsService } from './counts.js';
-import { assertWithinBudget, budgetBlock, budgetSubjectFor, monthSpend } from './budgets.js';
+import { assertWithinBudget, budgetBlock, budgetSubjectFor, checkBudgetAlerts, monthSpend } from './budgets.js';
+import { notificationsService } from './notifications.js';
 
 let u1: string;
 let u2: string;
@@ -165,5 +166,90 @@ describe('budgets', () => {
         expect(budgetSubjectFor({ owner_user_id: null, project_id: 'tp' }, wf, null)).toEqual({ userId: 'ra', projectId: 'tp' });
         expect(budgetSubjectFor(null, wf)).toEqual({ userId: 'ra', projectId: 'wp' });
         expect(budgetSubjectFor(null, { run_as_user_id: null, project_id: null })).toEqual({ userId: null, projectId: null });
+    });
+});
+
+describe('checkBudgetAlerts', () => {
+    let admin: string;
+    const rows = () => testDb.selectFrom('notifications').selectAll().where('event_type', '=', 'budget').orderBy('id').execute();
+
+    beforeEach(async () => {
+        admin = (await createTestUser({ org_role: 'admin' })).user.id;
+    });
+
+    it('a) 80% alerts once, however many ticks run', async () => {
+        await budget(10);
+        await run(8);
+        expect(await checkBudgetAlerts()).toBe(1);
+        expect(await checkBudgetAlerts()).toBe(0);
+        const got = await rows();
+        expect(got.map((r) => r.user_id)).toEqual([admin]);
+        expect(got[0]).toMatchObject({
+            message: 'Budget alert: the organisation has spent $8.00 of its $10.00 monthly budget (80%).',
+            kind: 'system',
+            link_url: '/admin/budgets',
+            external_event_key: 'budget.alert',
+        });
+    });
+
+    it('b) then 100% alerts once', async () => {
+        await budget(10);
+        await run(8);
+        await checkBudgetAlerts();
+        await run(2);
+        expect(await checkBudgetAlerts()).toBe(1);
+        expect(await checkBudgetAlerts()).toBe(0);
+        const got = await rows();
+        expect(got).toHaveLength(2);
+        expect(got[1]?.message).toBe(
+            'Budget reached: the organisation has spent $10.00 of its $10.00 monthly budget. New work waits until next month or until the budget is raised.',
+        );
+    });
+
+    it('c) under 80% straight to over 100% sends only the 100% alert', async () => {
+        await budget(10);
+        await run(1);
+        expect(await checkBudgetAlerts()).toBe(0);
+        await run(12);
+        expect(await checkBudgetAlerts()).toBe(1);
+        const got = await rows();
+        expect(got).toHaveLength(1);
+        expect(got[0]?.message).toMatch(/^Budget reached: /);
+    });
+
+    it('d) a new month alerts again', async () => {
+        await budget(10);
+        await run(8);
+        expect(await checkBudgetAlerts()).toBe(1);
+        const later = new Date(Date.now() + 32 * 86_400_000);
+        await run(9, { at: later.toISOString() });
+        expect(await checkBudgetAlerts(later)).toBe(1);
+        expect(await rows()).toHaveLength(2);
+    });
+
+    it("e) a project budget goes to that project's admins, a user budget to that user", async () => {
+        await addMember(p1, u1, 'admin');
+        await budget(5, { project: p1 });
+        await budget(5, { user: u2 });
+        await run(5, { item: t1, user: u2 });
+        expect(await checkBudgetAlerts()).toBe(2);
+        const got = await rows();
+        const byLink = Object.fromEntries(got.map((r) => [r.link_url, r.user_id]));
+        expect(byLink).toEqual({ '/projects/p1?tab=setup': u1, '/analytics': u2 });
+        expect(got.find((r) => r.user_id === u1)?.message).toMatch(/^Budget reached: project Apollo /);
+        expect(got.find((r) => r.user_id === u2)?.message).toMatch(/^Budget reached: Bob /);
+    });
+
+    it('f) one failing send does not stop the others', async () => {
+        await budget(5, { project: p1 });
+        await budget(5, { project: p2 });
+        await run(6, { item: t1 });
+        await run(6, { item: t2 });
+        const create = vi.spyOn(notificationsService, 'create').mockRejectedValueOnce(new Error('boom'));
+        try {
+            expect(await checkBudgetAlerts()).toBe(1);
+        } finally {
+            create.mockRestore();
+        }
     });
 });

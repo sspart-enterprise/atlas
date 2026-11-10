@@ -4,6 +4,7 @@ import { flushDeferredExternal } from './external-notifications.js';
 import { refreshExpiring as refreshExpiringAppTokens } from './github-app-tokens.js';
 import { externalLinks } from './external-links.js';
 import { jiraSync } from './jira-sync.js';
+import { checkBudgetAlerts } from './budgets.js';
 import { checkInIfDue } from './license.js';
 import { onStepFinished, reconcileWorkflowRuns, tickWorkflowDispatch } from './workflow-engine.js';
 
@@ -84,6 +85,11 @@ export async function tickAgentScheduler(): Promise<void> {
     await runJob('workflow-dispatch', async () => {
         const started = await tickWorkflowDispatch(now);
         return ifAny(started, `started ${started} workflow run(s)`);
+    });
+
+    await runJob('budgets', async () => {
+        const sent = await checkBudgetAlerts(now);
+        return ifAny(sent, `sent ${sent} budget alert(s)`);
     });
 
     // Last, so a slow or unreachable portal never delays this minute's work.
