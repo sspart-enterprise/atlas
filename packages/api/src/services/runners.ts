@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
-import type { IRunner, IRunnerConnectRequest, IRunnerDeviceCode, IRunnerDeviceToken, IRunnerJob } from '@atlas/shared';
+import type { IRunner, IRunnerConnectRequest, IRunnerDeviceCode, IRunnerDeviceToken, IRunnerJob, UpdateRunnerInput } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
+import { ApiError } from '../utils/errors.js';
 import { writeAudit } from './audit.js';
 import { publicOrigin } from './principal.js';
 
@@ -99,9 +100,17 @@ export function connectRequest(code: string): IRunnerConnectRequest | null {
 /**
  * The signed-in user approves the code their runner printed. Re-configuring a
  * name the user already has rotates that runner's token (and un-revokes it):
- * one configured name is one runner.
+ * one configured name is one runner. With `shared` (an org admin, checked by
+ * the route) the runner has no owner and the same rule applies among shared
+ * runners.
  */
-export async function approveDeviceCode(code: string, userId: string, approve: boolean, ip: string | null): Promise<{ runner_id: string } | null> {
+export async function approveDeviceCode(
+    code: string,
+    userId: string,
+    approve: boolean,
+    ip: string | null,
+    shared: { labels: string[] } | null = null,
+): Promise<{ runner_id: string } | null> {
     sweep();
     const pending = byUser.get(normalizeUserCode(code));
     if (!pending || pending.answer.status !== 'pending') return null;
@@ -110,26 +119,29 @@ export async function approveDeviceCode(code: string, userId: string, approve: b
         return null;
     }
     const token = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
+    const ownerId = shared ? null : userId;
     const existing = await db
         .selectFrom('runners')
         .select('id')
-        .where('user_id', '=', userId)
+        .where((eb) => (ownerId ? eb('user_id', '=', ownerId) : eb('user_id', 'is', null)))
         .where('name', '=', pending.name)
         .executeTakeFirst();
     const runnerId = existing?.id ?? randomUUID();
+    const labels = shared ? { labels: shared.labels } : {};
     if (existing) {
         await db
             .updateTable('runners')
-            .set({ token_hash: hashRunnerToken(token), revoked_at: null, hostname: pending.hostname, os: pending.os })
+            .set({ token_hash: hashRunnerToken(token), revoked_at: null, hostname: pending.hostname, os: pending.os, ...labels })
             .where('id', '=', runnerId)
             .execute();
     } else {
         await db
             .insertInto('runners')
-            .values({ id: runnerId, user_id: userId, name: pending.name, hostname: pending.hostname, os: pending.os, token_hash: hashRunnerToken(token) })
+            .values({ id: runnerId, user_id: ownerId, name: pending.name, hostname: pending.hostname, os: pending.os, token_hash: hashRunnerToken(token), ...labels })
             .execute();
     }
-    await writeAudit({ user_id: userId, action: 'runner.register', target_type: 'runner', target_id: runnerId, detail: { name: pending.name }, ip });
+    const detail = shared ? { name: pending.name, shared: true, labels: shared.labels } : { name: pending.name };
+    await writeAudit({ user_id: userId, action: 'runner.register', target_type: 'runner', target_id: runnerId, detail, ip });
     pending.answer = { status: 'approved', runner_id: runnerId, token, name: pending.name };
     return { runner_id: runnerId };
 }
@@ -141,23 +153,27 @@ export interface RunnerRow {
     max_parallel_jobs: number;
 }
 
-/** The runner behind a bearer token: not revoked, and its user still active. */
+/**
+ * The runner behind a bearer token: not revoked, and its user still active. A
+ * shared (owner-less) runner depends on no user: deactivating the admin who
+ * approved it leaves it working.
+ */
 export async function runnerByToken(token: string): Promise<RunnerRow | null> {
     if (!isRunnerToken(token)) return null;
     const row = await db
         .selectFrom('runners as r')
-        .innerJoin('users as u', 'u.id', 'r.user_id')
+        .leftJoin('users as u', 'u.id', 'r.user_id')
         .select(['r.id', 'r.user_id', 'r.name', 'r.max_parallel_jobs'])
         .where('r.token_hash', '=', hashRunnerToken(token))
         .where('r.revoked_at', 'is', null)
-        .where('u.status', '=', 'active')
+        .where((eb) => eb.or([eb('r.user_id', 'is', null), eb('u.status', '=', 'active')]))
         .executeTakeFirst();
     return row ?? null;
 }
 
 const LIVE_JOB_STATUSES = ['queued', 'sent', 'running'] as const;
 
-export async function listRunners(filter: { userId?: string } = {}): Promise<IRunner[]> {
+export async function listRunners(filter: { userId?: string; id?: string } = {}): Promise<IRunner[]> {
     let q = db
         .selectFrom('runners as r')
         .leftJoin('users as u', 'u.id', 'r.user_id')
@@ -167,6 +183,7 @@ export async function listRunners(filter: { userId?: string } = {}): Promise<IRu
         ])
         .orderBy('r.created_at', 'asc');
     if (filter.userId) q = q.where('r.user_id', '=', filter.userId);
+    if (filter.id) q = q.where('r.id', '=', filter.id);
     const rows = await q.execute();
     if (rows.length === 0) return [];
     const jobs = await db
@@ -186,6 +203,27 @@ export async function listRunners(filter: { userId?: string } = {}): Promise<IRu
             .filter((j) => j.runner_id === r.id)
             .map((j): IRunnerJob => ({ ...j, created_at: iso(j.created_at) ?? '', started_at: iso(j.started_at), finished_at: iso(j.finished_at) })),
     }));
+}
+
+/** Admin → Runners: labels and Tasks at once. Audits each changed field as `{ from, to }`. */
+export async function updateRunner(id: string, patch: UpdateRunnerInput, actorUserId: string, ip: string | null): Promise<IRunner> {
+    const before = await db.selectFrom('runners').select(['labels', 'max_parallel_jobs']).where('id', '=', id).executeTakeFirst();
+    if (!before) throw new ApiError('not_found', 'Runner not found', 404);
+    const changed: Record<string, { from: unknown; to: unknown }> = {};
+    if (patch.labels && JSON.stringify(patch.labels) !== JSON.stringify(before.labels)) changed['labels'] = { from: before.labels, to: patch.labels };
+    if (patch.max_parallel_jobs !== undefined && patch.max_parallel_jobs !== before.max_parallel_jobs) {
+        changed['max_parallel_jobs'] = { from: before.max_parallel_jobs, to: patch.max_parallel_jobs };
+    }
+    if (Object.keys(changed).length > 0) {
+        await db.updateTable('runners').set(patch).where('id', '=', id).execute();
+        await writeAudit({ user_id: actorUserId, action: 'runner.update', target_type: 'runner', target_id: id, detail: changed, ip });
+        // More slots or a new label can start a Task that was waiting.
+        const { kickWorkflowDispatch } = await import('./workflow-engine.js');
+        void kickWorkflowDispatch('runner_updated');
+    }
+    const [row] = await listRunners({ id });
+    if (!row) throw new ApiError('not_found', 'Runner not found', 404);
+    return row;
 }
 
 /** Revoke: the token stops working and a live connection is closed (My runners → Revoke). */

@@ -214,7 +214,7 @@ const ownCliSession = async (req: FastifyRequest, subject: ISubject) => {
     if (subject.run || row.user_id !== subject.userId) throw new ApiError('not_found', 'Not found', 404);
 };
 
-/** Runners are personal: their user revokes them, and so may an org admin. */
+/** A runner's user revokes it, and so may an org admin; a shared runner (no user) only an org admin. */
 const ownRunner = async (req: FastifyRequest, subject: ISubject) => {
     const id = params(req)['id'];
     if (!id) return;
@@ -360,6 +360,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/runners/approve': 'user',
     'GET /api/runners': 'personal',
     'GET /api/admin/runners': 'org_admin',
+    'PATCH /api/admin/runners/:id': 'org_admin',
     'DELETE /api/runners/:id': { custom: ownRunner },
     'GET /api/runners/:id/fs': { custom: ownRunnerOnly },
     'GET /api/cli/sessions/:id': { custom: ownCliSession },

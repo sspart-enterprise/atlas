@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { WebSocket } from '@fastify/websocket';
-import { RunnerApproveSchema, RunnerDeviceCodeSchema, RunnerDeviceTokenSchema } from '@atlas/shared';
-import { requireUser } from '../services/principal.js';
+import { RunnerApproveSchema, RunnerDeviceCodeSchema, RunnerDeviceTokenSchema, UpdateRunnerSchema } from '@atlas/shared';
+import { requireOrgAdmin, requireUser } from '../services/principal.js';
 import { attachRunnerSocket } from '../services/runner-rpc.js';
 import {
     approveDeviceCode,
@@ -10,6 +10,7 @@ import {
     listRunners,
     pollDeviceCode,
     revokeRunner,
+    updateRunner,
 } from '../services/runners.js';
 import { ApiError } from '../utils/errors.js';
 import { runnerFs } from '../services/runner-local.js';
@@ -56,8 +57,9 @@ export async function runnersRoutes(app: FastifyInstance) {
 
     app.post('/api/runners/approve', async (req, reply) => {
         const body = RunnerApproveSchema.parse(req.body);
-        const user = requireUser(req);
-        const approved = await approveDeviceCode(body.user_code, user.id, body.approve, req.ip ?? null);
+        // A shared runner has no owner and serves the org: org admins only.
+        const user = body.shared ? requireOrgAdmin(req) : requireUser(req);
+        const approved = await approveDeviceCode(body.user_code, user.id, body.approve, req.ip ?? null, body.shared ? { labels: body.labels ?? [] } : null);
         if (body.approve && !approved) throw new ApiError('not_found', 'This code is unknown or expired. Run atlas-runner configure again.', 404);
         return reply.send({ approved: Boolean(approved), runner_id: approved?.runner_id ?? null });
     });
@@ -68,6 +70,12 @@ export async function runnersRoutes(app: FastifyInstance) {
 
     app.get('/api/admin/runners', async (_req, reply) => {
         return reply.send(await listRunners());
+    });
+
+    app.patch('/api/admin/runners/:id', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const patch = UpdateRunnerSchema.parse(req.body);
+        return reply.send(await updateRunner(id, patch, requireUser(req).id, req.ip ?? null));
     });
 
     app.delete('/api/runners/:id', async (req, reply) => {

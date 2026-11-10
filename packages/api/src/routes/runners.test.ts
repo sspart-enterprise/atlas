@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { IRunner, IRunnerDeviceCode, IRunnerDeviceToken } from '@atlas/shared';
 import { buildTestApp, createTestUser, TEST_ORIGIN } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { DEVICE_CODE_TTL_MS, hashRunnerToken, resetDeviceCodes } from '../services/runners.js';
+import { DEVICE_CODE_TTL_MS, hashRunnerToken, resetDeviceCodes, runnerByToken } from '../services/runners.js';
 
 let app: FastifyInstance;
 
@@ -30,13 +30,13 @@ async function poll(code: IRunnerDeviceCode): Promise<IRunnerDeviceToken> {
     return (await app.inject({ method: 'POST', url: '/api/runners/device-code/token', payload: { device_code: code.device_code } })).json();
 }
 
-async function approve(cookie: string, userCode: string, yes = true) {
-    return app.inject({ method: 'POST', url: '/api/runners/approve', headers: { cookie, origin: TEST_ORIGIN }, payload: { user_code: userCode, approve: yes } });
+async function approve(cookie: string, userCode: string, yes = true, extra: Record<string, unknown> = {}) {
+    return app.inject({ method: 'POST', url: '/api/runners/approve', headers: { cookie, origin: TEST_ORIGIN }, payload: { user_code: userCode, approve: yes, ...extra } });
 }
 
-async function register(cookie: string, name = 'laptop'): Promise<{ token: string; runnerId: string }> {
+async function register(cookie: string, name = 'laptop', extra: Record<string, unknown> = {}): Promise<{ token: string; runnerId: string }> {
     const code = await deviceCode(name);
-    expect((await approve(cookie, code.user_code)).statusCode).toBe(200);
+    expect((await approve(cookie, code.user_code, true, extra)).statusCode).toBe(200);
     const answer = await poll(code);
     if (answer.status !== 'approved') throw new Error(answer.status);
     return { token: answer.token, runnerId: answer.runner_id };
@@ -145,5 +145,123 @@ describe('My runners / Admin → Runners / Revoke', () => {
         const res = await app.inject({ method: 'PATCH', url: `/api/admin/users/${mia.user.id}`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN }, payload: { status: 'deactivated' } });
         expect(res.statusCode).toBe(200);
         expect((await testDb.selectFrom('runners').select('revoked_at').where('id', '=', runnerId).executeTakeFirstOrThrow()).revoked_at).not.toBeNull();
+    });
+});
+
+describe('shared runners', () => {
+    const shared = (labels: string[] = []) => ({ shared: true, labels });
+
+    it('a) an org admin approves a code as shared: no owner, labels kept, audited', async () => {
+        const { user: admin, cookie } = await createTestUser({ org_role: 'admin' });
+        const code = await deviceCode('build-01');
+        expect((await approve(cookie, code.user_code, true, shared(['linux', 'gpu']))).statusCode).toBe(200);
+        const row = await testDb.selectFrom('runners').selectAll().where('name', '=', 'build-01').executeTakeFirstOrThrow();
+        expect(row).toMatchObject({ user_id: null, labels: ['linux', 'gpu'] });
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id', 'detail']).execute();
+        expect(audit).toEqual([{ action: 'runner.register', user_id: admin.id, target_id: row.id, detail: { name: 'build-01', shared: true, labels: ['linux', 'gpu'] } }]);
+    });
+
+    it('b) a member cannot approve as shared', async () => {
+        const { cookie } = await createTestUser();
+        const code = await deviceCode('build-01');
+        const res = await approve(cookie, code.user_code, true, { shared: true });
+        expect(res.statusCode).toBe(403);
+        expect(await testDb.selectFrom('runners').select('id').execute()).toEqual([]);
+        expect(await poll(code)).toEqual({ status: 'pending' });
+    });
+
+    it('labels without shared are refused', async () => {
+        const { cookie } = await createTestUser({ org_role: 'admin' });
+        const code = await deviceCode('build-01');
+        expect((await approve(cookie, code.user_code, true, { labels: ['linux'] })).statusCode).toBe(400);
+        expect(await poll(code)).toEqual({ status: 'pending' });
+    });
+
+    it('c) re-approving a shared name rotates its token: one row, new labels, un-revoked', async () => {
+        const { cookie } = await createTestUser({ org_role: 'admin' });
+        const first = await register(cookie, 'build-01', shared(['linux']));
+        expect((await app.inject({ method: 'DELETE', url: `/api/runners/${first.runnerId}`, headers: { cookie, origin: TEST_ORIGIN } })).statusCode).toBe(204);
+        const second = await register(cookie, 'build-01', shared(['mac']));
+        expect(second.runnerId).toBe(first.runnerId);
+        const rows = await testDb.selectFrom('runners').select(['id', 'revoked_at', 'labels', 'token_hash']).execute();
+        expect(rows).toEqual([{ id: first.runnerId, revoked_at: null, labels: ['mac'], token_hash: hashRunnerToken(second.token) }]);
+        expect((await app.inject({ method: 'GET', url: '/api/runners/connect', headers: { authorization: `Bearer ${first.token}` } })).statusCode).toBe(401);
+    });
+
+    it('d) a shared and a personal runner may share a name', async () => {
+        const { user: admin, cookie } = await createTestUser({ org_role: 'admin' });
+        const personal = await register(cookie, 'box');
+        const sharedBox = await register(cookie, 'box', shared());
+        expect(sharedBox.runnerId).not.toBe(personal.runnerId);
+        const rows = await testDb.selectFrom('runners').select(['id', 'user_id']).orderBy('created_at').execute();
+        expect(rows.map((r) => r.user_id).sort()).toEqual([admin.id, null]);
+        // Re-approving the personal name still rotates the personal row, not the shared one.
+        expect((await register(cookie, 'box')).runnerId).toBe(personal.runnerId);
+    });
+
+    it('e) deactivating the approving admin leaves the shared runner connected-capable', async () => {
+        const first = await createTestUser({ org_role: 'admin' });
+        const second = await createTestUser({ org_role: 'admin' });
+        const { token, runnerId } = await register(first.cookie, 'build-01', shared());
+        const res = await app.inject({ method: 'PATCH', url: `/api/admin/users/${first.user.id}`, headers: { cookie: second.cookie, origin: TEST_ORIGIN }, payload: { status: 'deactivated' } });
+        expect(res.statusCode).toBe(200);
+        expect(await runnerByToken(token)).toMatchObject({ id: runnerId, user_id: null });
+        expect((await testDb.selectFrom('runners').select('revoked_at').executeTakeFirstOrThrow()).revoked_at).toBeNull();
+        // An owner-less runner token acts as no one: it opens the gateway and nothing else.
+        for (const url of ['/api/projects', '/api/runners', '/api/auth/me']) {
+            expect((await app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${token}` } })).statusCode, url).toBe(403);
+        }
+    });
+
+    it('f) only an org admin revokes a shared runner', async () => {
+        const admin = await createTestUser({ org_role: 'admin' });
+        const member = await createTestUser();
+        const { runnerId } = await register(admin.cookie, 'build-01', shared());
+        const del = (cookie: string) => app.inject({ method: 'DELETE', url: `/api/runners/${runnerId}`, headers: { cookie, origin: TEST_ORIGIN } });
+        const refused = await del(member.cookie);
+        expect(refused.statusCode).toBe(404);
+        expect(refused.json()).toMatchObject({ error: 'Runner not found' });
+        expect((await del(admin.cookie)).statusCode).toBe(204);
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id']).where('action', '=', 'runner.revoke').execute();
+        expect(audit).toEqual([{ action: 'runner.revoke', user_id: admin.user.id, target_id: runnerId }]);
+    });
+
+    it('g) PATCH /api/admin/runners/:id sets labels and slots, audited; members get 403', async () => {
+        const admin = await createTestUser({ org_role: 'admin' });
+        const member = await createTestUser();
+        const { runnerId: id } = await register(admin.cookie, 'build-01', shared(['linux']));
+        await testDb.updateTable('runners').set({ max_parallel_jobs: 2 }).where('id', '=', id).execute();
+        const patch = (cookie: string, payload: unknown, runner = id) =>
+            app.inject({ method: 'PATCH', url: `/api/admin/runners/${runner}`, headers: { cookie, origin: TEST_ORIGIN }, payload: payload as Record<string, unknown> });
+
+        const res = await patch(admin.cookie, { labels: ['mac'], max_parallel_jobs: 6 });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ id, labels: ['mac'], max_parallel_jobs: 6, user_id: null });
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id', 'detail']).where('action', '=', 'runner.update').execute();
+        expect(audit).toEqual([{ action: 'runner.update', user_id: admin.user.id, target_id: id, detail: { labels: { from: ['linux'], to: ['mac'] }, max_parallel_jobs: { from: 2, to: 6 } } }]);
+
+        // A no-op patch writes no audit row.
+        expect((await patch(admin.cookie, { labels: ['mac'] })).statusCode).toBe(200);
+        expect(await testDb.selectFrom('audit_log').select('id').where('action', '=', 'runner.update').execute()).toHaveLength(1);
+
+        expect((await patch(admin.cookie, { labels: ['BAD LABEL'] })).statusCode).toBe(400);
+        expect((await patch(admin.cookie, { max_parallel_jobs: 33 })).statusCode).toBe(400);
+        expect((await patch(admin.cookie, { user_id: admin.user.id })).statusCode).toBe(400);
+        const missing = await patch(admin.cookie, { labels: [] }, 'nope');
+        expect(missing.statusCode).toBe(404);
+        expect(missing.json()).toMatchObject({ error: 'Runner not found' });
+        expect((await patch(member.cookie, { labels: [] })).statusCode).toBe(403);
+        expect(await testDb.selectFrom('runners').select(['labels', 'max_parallel_jobs']).where('id', '=', id).executeTakeFirstOrThrow()).toEqual({ labels: ['mac'], max_parallel_jobs: 6 });
+    });
+
+    it('h) GET /api/runners (mine) never lists a shared runner; GET /api/admin/runners lists it with no owner', async () => {
+        const admin = await createTestUser({ org_role: 'admin', display_name: 'Ada' });
+        await register(admin.cookie, 'ada-laptop');
+        await register(admin.cookie, 'build-01', shared(['linux']));
+        const mine = (await app.inject({ method: 'GET', url: '/api/runners', headers: { cookie: admin.cookie } })).json() as IRunner[];
+        expect(mine.map((r) => r.name)).toEqual(['ada-laptop']);
+        const all = (await app.inject({ method: 'GET', url: '/api/admin/runners', headers: { cookie: admin.cookie } })).json() as IRunner[];
+        expect(all.find((r) => r.name === 'build-01')).toMatchObject({ user_id: null, user_display_name: null, labels: ['linux'] });
+        expect(all.find((r) => r.name === 'ada-laptop')).toMatchObject({ user_display_name: 'Ada', labels: [] });
     });
 });
