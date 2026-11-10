@@ -1,18 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { IUser, IUserPreferences } from '@atlas/shared';
+import type { ExternalNotificationProvider, IUser, IUserPreferences } from '@atlas/shared';
 import { api, type UpdatePreferencesInput } from '../api/api.js';
 import { CURRENT_USER_KEY } from './useAuth.js';
 
 const KEY = ['preferences'] as const;
 
+export const PROVIDER_LABEL: Record<ExternalNotificationProvider, string> = {
+    telegram: 'Telegram',
+    teams: 'Microsoft Teams',
+    slack: 'Slack',
+};
+
 /**
  * Is the ACTIVE provider's channel configured (Telegram: token + chat id;
- * Teams: webhook)? Secrets are masked, so only the `_set` flags can answer.
+ * Teams and Slack: webhook)? Secrets are masked, so only the `_set` flags can answer.
  * A Telegram token left behind after a switch to Teams does not count.
  */
 export function isExternalChannelConnected(prefs: IUserPreferences | undefined): boolean {
     if (!prefs) return false;
-    return prefs.notify_provider === 'teams'
+    return prefs.notify_provider !== 'telegram'
         ? prefs.notify_webhook_set
         : prefs.notify_token_set && !!prefs.notify_chat_id;
 }

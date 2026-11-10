@@ -176,6 +176,22 @@ test('Teams: a good webhook connects, a failing one says why; Telegram settings 
 });
 
 
+test('Slack: the provider and its webhook survive a reload', async ({ page, request }) => {
+    await goto(page, '/settings?tab=notifications', { allow: [/400 \(Bad Request\)/] });
+    await page.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: 'Slack' }).click();
+    const webhook = page.getByLabel('Slack webhook URL');
+    await webhook.fill(`http://127.0.0.1:${FAKE_TELEGRAM_PORT}/slack-ok`);
+    await webhook.blur();
+    await expect.poll(async () => await settings(request)).toMatchObject({ notify_provider: 'slack', notify_webhook_set: true });
+    await page.reload();
+    await expect(page.getByLabel('Slack webhook URL')).toHaveAttribute('placeholder', /Stored/);
+    await page.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: /Telegram/ }).click();
+    await expect.poll(async () => (await settings(request)).notify_provider).toBe('telegram');
+});
+
+
 test('every event toggle persists both ways; quiet hours To, the same-time copy and the time zone persist', async ({ page, request }) => {
     // One reload per event key: ~55s on a dev box, too close to the 60s default.
     test.slow();

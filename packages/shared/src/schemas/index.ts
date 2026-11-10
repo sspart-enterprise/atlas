@@ -483,7 +483,7 @@ export const UpdatePreferencesSchema = z
     .object({
         display_name: z.string().trim().min(1).max(100),
         accent_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
-        notify_provider: z.enum(['telegram', 'teams']),
+        notify_provider: z.enum(['telegram', 'teams', 'slack']),
         notify_token: z.string().min(1).nullable(),
         notify_chat_id: z.string().min(1).nullable(),
         notify_webhook: z.string().min(1).nullable(),
@@ -776,7 +776,7 @@ export const UpdateCliModelSchema = z
     })
     .strict();
 
-export const ExternalNotificationProviderSchema = z.enum(['telegram', 'teams']);
+export const ExternalNotificationProviderSchema = z.enum(['telegram', 'teams', 'slack']);
 
 // F-019 / G-007 — `.strict()` because every field here is optional, so
 // without it Zod strips unknown keys and a body using the un-prefixed

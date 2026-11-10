@@ -3,6 +3,7 @@ import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { decrypt, encrypt } from './crypto.js';
 import type { UserRow } from './users.js';
+import { transports } from './transports/index.js';
 
 // Personal preferences live on the user's own row. Channel
 // secrets are encrypted at rest and only ever leave decrypted for the
@@ -63,7 +64,7 @@ async function row(userId: string): Promise<UserRow> {
 }
 
 function channelConfigured(c: INotifyChannel): boolean {
-    return c.provider === 'teams' ? !!c.webhook_url : !!c.token && !!c.chat_id;
+    return transports[c.provider].isConfigured(c);
 }
 
 function channelOf(r: UserRow): INotifyChannel {

@@ -1695,4 +1695,28 @@ describe('NotificationsTab — outcomes the user sees', () => {
             expect(patches).toContainEqual({ quiet_hours_from: '21:30', quiet_hours_to: '08:00', timezone: zone })
         );
     });
+
+    it('choosing Slack shows a Slack webhook field and saves provider and webhook', async () => {
+        const patches: Array<{ notify_provider?: string; notify_webhook?: string }> = [];
+        server.use(
+            http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings({ notify_provider: 'telegram' }))),
+            http.patch(`${BASE}/me/preferences`, async ({ request }) => {
+                patches.push((await request.json()) as { notify_provider?: string });
+                return HttpResponse.json(settings({ notify_provider: 'slack' }));
+            }),
+            ...defaultHandlers
+        );
+        renderWithProviders(<NotificationsTab />);
+        await screen.findByText(/Untested/i);
+        fireEvent.mouseDown(screen.getByRole('combobox'));
+        fireEvent.click(await screen.findByRole('option', { name: 'Slack' }));
+        const field = await screen.findByLabelText('Slack webhook URL');
+        expect(screen.queryByPlaceholderText(/ABC-def|Stored/)).toBeNull();
+        fireEvent.change(field, { target: { value: 'https://hooks.slack.com/services/T/B/x' } });
+        fireEvent.blur(field);
+        await waitFor(() => {
+            expect(patches.some((p) => p.notify_provider === 'slack')).toBe(true);
+            expect(patches.some((p) => p.notify_webhook === 'https://hooks.slack.com/services/T/B/x')).toBe(true);
+        });
+    });
 });

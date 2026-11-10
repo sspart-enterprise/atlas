@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { createUser } from './users.js';
+import { UpdatePreferencesSchema } from '@atlas/shared';
 import {
     getNotifyChannel,
     getPreferences,
@@ -116,5 +117,21 @@ describe('user preferences', () => {
         expect(r.map((x) => x.user_id)).toEqual([teams.id]);
         expect(r[0]?.channel).toEqual({ provider: 'teams', token: null, chat_id: null, webhook_url: 'https://hook' });
         expect(await getNotifyChannel(userId)).toMatchObject({ token: 'tok', chat_id: null });
+    });
+
+    it('a Slack user with a webhook is a notify recipient; without one is not', async () => {
+        const withHook = await createUser({ email: 's1@example.com', display_name: 'S1', org_role: 'member' });
+        const without = await createUser({ email: 's2@example.com', display_name: 'S2', org_role: 'member' });
+        await updatePreferences(withHook.id, { notify_provider: 'slack', notify_webhook: 'https://hooks.slack.com/x' });
+        await updatePreferences(without.id, { notify_provider: 'slack' });
+        const r = await listNotifyRecipients();
+        expect(r.map((x) => x.user_id)).toEqual([withHook.id]);
+        expect(r[0]?.channel.provider).toBe('slack');
+    });
+
+    it('saving notify_provider "slack" is accepted by the schema and the database', async () => {
+        expect(UpdatePreferencesSchema.safeParse({ notify_provider: 'slack' }).success).toBe(true);
+        await updatePreferences(userId, { notify_provider: 'slack' });
+        expect((await getPreferences(userId)).notify_provider).toBe('slack');
     });
 });

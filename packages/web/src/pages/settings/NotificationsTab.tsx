@@ -17,7 +17,7 @@ import {
     type ExternalNotificationEventKey,
     type ExternalNotificationProvider,
 } from '@atlas/shared';
-import { usePreferences, useUpdatePreferences } from '../../hooks/usePreferences.js';
+import { PROVIDER_LABEL, usePreferences, useUpdatePreferences } from '../../hooks/usePreferences.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
@@ -341,6 +341,7 @@ export function NotificationsTab() {
                         >
                             <MenuItem value="telegram">Telegram</MenuItem>
                             <MenuItem value="teams">Microsoft Teams</MenuItem>
+                            <MenuItem value="slack">Slack</MenuItem>
                         </Select>
                     </Row>
                     <Divider />
@@ -449,7 +450,7 @@ export function NotificationsTab() {
                             <Divider />
                         </>
                     )}
-                    {provider === 'teams' && (
+                    {provider !== 'telegram' && (
                         <>
                             <Row label="Webhook URL *">
                                 <TextField
@@ -469,10 +470,12 @@ export function NotificationsTab() {
                                     placeholder={
                                         webhookIsStored && !webhookUrl
                                             ? '••••  Stored — use the eye to reveal, or type to replace'
-                                            : 'https://…powerautomate.com/…/triggers/manual/paths/invoke?…sig=…'
+                                            : provider === 'slack'
+                                                ? 'https://hooks.slack.com/services/…'
+                                                : 'https://…powerautomate.com/…/triggers/manual/paths/invoke?…sig=…'
                                     }
                                     inputProps={{
-                                        'aria-label': 'Teams webhook URL',
+                                        'aria-label': provider === 'slack' ? 'Slack webhook URL' : 'Teams webhook URL',
                                         style: {
                                             fontFamily:
                                                 showWebhook || revealedWebhook !== null
@@ -605,14 +608,14 @@ export function NotificationsTab() {
 
             <SettingsSection
                 title="Browser Push"
-                subtitle="Get a native browser notification for Atlas events on this device. It follows the same per-event switches and quiet hours as Telegram and Teams."
+                subtitle="Get a native browser notification for Atlas events on this device. It follows the same per-event switches and quiet hours as Telegram, Teams and Slack."
             >
                 <WebPushRow />
             </SettingsSection>
 
             <SettingsSection
                 title="Per-Event Notifications"
-                subtitle="Each switch controls Telegram / Teams and browser push for that event. In-app notifications are always created; a send skipped here shows as Skipped in the Notification Log."
+                subtitle="Each switch controls Telegram, Teams or Slack and browser push for that event. In-app notifications are always created; a send skipped here shows as Skipped in the Notification Log."
             >
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                     {EXTERNAL_NOTIFICATION_EVENT_KEYS.map((key, i) => {
@@ -665,7 +668,7 @@ export function NotificationsTab() {
 
             <SettingsSection
                 title="Quiet Hours"
-                subtitle="During quiet hours, Telegram and Teams messages and browser push are held and sent when the window ends, marked with the time they were raised. In-app notifications still arrive right away. Set From and To to the same time to turn the window off."
+                subtitle="During quiet hours, Telegram, Teams and Slack messages and browser push are held and sent when the window ends, marked with the time they were raised. In-app notifications still arrive right away. Set From and To to the same time to turn the window off."
             >
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                     <Row label="Enable">
@@ -834,5 +837,5 @@ function Divider() {
 }
 
 function providerLabel(p: ExternalNotificationProvider): string {
-    return p === 'teams' ? 'Microsoft Teams' : 'Telegram';
+    return PROVIDER_LABEL[p];
 }

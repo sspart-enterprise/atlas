@@ -17,13 +17,13 @@ const mocks = vi.hoisted(() => ({
         ok: true,
         endpoint_label: '@AtlasBot' as string | null,
     })),
-    telegramIsConfigured: vi.fn(() => true),
+    telegramIsConfigured: vi.fn((c: { token: string | null; chat_id: string | null }) => !!c.token && !!c.chat_id),
     teamsSend: vi.fn(async (_m: string) => {}),
     teamsTest: vi.fn(async () => ({
         ok: true,
         endpoint_label: 'Microsoft Teams (Power Automate)' as string | null,
     })),
-    teamsIsConfigured: vi.fn(() => true),
+    teamsIsConfigured: vi.fn((c: { webhook_url: string | null }) => !!c.webhook_url),
 }));
 
 vi.mock('./transports/telegram.js', () => ({
@@ -90,10 +90,10 @@ beforeEach(async () => {
     await truncateAll();
     mocks.telegramSend.mockClear();
     mocks.telegramTest.mockClear();
-    mocks.telegramIsConfigured.mockClear().mockReturnValue(true);
+    mocks.telegramIsConfigured.mockClear().mockImplementation((c) => !!c.token && !!c.chat_id);
     mocks.teamsSend.mockClear();
     mocks.teamsTest.mockClear();
-    mocks.teamsIsConfigured.mockClear().mockReturnValue(true);
+    mocks.teamsIsConfigured.mockClear().mockImplementation((c) => !!c.webhook_url);
     ownerId = (await createUser({ email: 'owner@example.com', display_name: 'Owner', org_role: 'admin' })).id;
     await updatePreferences(ownerId, { notify_token: '123:abc', notify_chat_id: '-100' });
 });

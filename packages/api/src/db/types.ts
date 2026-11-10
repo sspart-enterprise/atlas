@@ -48,7 +48,11 @@ export interface UsersTable {
     status: ColumnType<UserStatusColumn, UserStatusColumn | undefined, UserStatusColumn>;
     last_login_at: TSn;
     created_at: CreatedAt;
-    notify_provider: ColumnType<'telegram' | 'teams', 'telegram' | 'teams' | undefined, 'telegram' | 'teams'>;
+    notify_provider: ColumnType<
+        'telegram' | 'teams' | 'slack',
+        'telegram' | 'teams' | 'slack' | undefined,
+        'telegram' | 'teams' | 'slack'
+    >;
     notify_token_enc: StrN;
     notify_chat_id: StrN;
     notify_webhook_enc: StrN;

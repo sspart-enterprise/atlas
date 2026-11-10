@@ -1,7 +1,6 @@
 import { db } from '../db/kysely-client.js';
 import { notificationsService, SKIPPED_NO_CHANNEL, SKIPPED_WHILE_HELD } from './notifications.js';
-import { telegramTransport } from './transports/telegram.js';
-import { teamsTransport } from './transports/teams.js';
+import { transports } from './transports/index.js';
 import { flushDeferredPush } from './web-push.js';
 import {
     getNotifyChannel,
@@ -11,12 +10,11 @@ import {
     type INotifyRecipient,
 } from './user-preferences.js';
 import { EXTERNAL_NOTIFICATION_EVENT_LABELS } from '@atlas/shared';
-import type { ExternalNotificationEventKey, ExternalNotificationProvider } from '@atlas/shared';
-import type { ExternalNotificationTransport } from './transports/types.js';
+import type { ExternalNotificationEventKey } from '@atlas/shared';
 
 // Orchestrator for the channel-agnostic external-notification surface. Owns
 // the gating (quiet hours + per-event toggles) and dispatches each recipient's
-// copy to that user's transport (Telegram or Teams).
+// copy to that user's transport (Telegram, Teams or Slack).
 //
 // Recipients (Atlas Enterprise P0, owner ruling 2026-10-27): until P2 picks
 // recipients per event, every active user with a working channel gets every
@@ -26,11 +24,6 @@ import type { ExternalNotificationTransport } from './transports/types.js';
 // the users who were inside quiet hours when it was raised, and the flush
 // sends it to exactly those users once every one of them is out — nobody gets
 // it twice. P2 replaces this with one row per recipient.
-
-const transports: Record<ExternalNotificationProvider, ExternalNotificationTransport> = {
-    telegram: telegramTransport,
-    teams: teamsTransport,
-};
 
 // A user's wall-clock HH:MM. A zone the formatter rejects (a hand-edited
 // row, an engine without that zone) falls back to server-local time: a bad

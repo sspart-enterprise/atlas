@@ -28,7 +28,7 @@ src/
     ├── workflow-engine.ts    → Workflow runs (ADR 0014): step chaining, park/resume, End push + PR, dispatch tick
     ├── workflow-lock.ts      → Global preHandler: 409 on item status/assign while a workflow run holds the item
     ├── external-notifications.ts → Provider-agnostic dispatcher (gating + quiet hours)
-    └── transports/*.ts       → Per-provider outbound senders (Telegram, Teams)
+    └── transports/*.ts       → Per-provider outbound senders (Telegram, Teams, Slack); `transports/index.ts` is the provider registry
 ```
 
 ## Route File Pattern

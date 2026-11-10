@@ -14,7 +14,7 @@ import TuneRounded from '@mui/icons-material/TuneRounded';
 import DoneAllRounded from '@mui/icons-material/DoneAllRounded';
 import SendRounded from '@mui/icons-material/SendRounded';
 import InboxOutlined from '@mui/icons-material/InboxOutlined';
-import { usePreferences, isExternalChannelConnected } from '../hooks/usePreferences.js';
+import { usePreferences, isExternalChannelConnected, PROVIDER_LABEL } from '../hooks/usePreferences.js';
 import { useNotifications, useNotificationFeed, useMarkAllRead } from '../hooks/useNotifications.js';
 import { useAgents } from '../hooks/useAgents.js';
 import { useToast } from '../hooks/useToast.js';
@@ -138,7 +138,7 @@ export function Notifications() {
                                     </>
                                 ) : (
                                     // Credentials saved but never tested: not "not connected".
-                                    ` · ${prefs?.notify_provider === 'teams' ? 'Teams' : 'Telegram'} set up, not tested yet`
+                                    ` · ${PROVIDER_LABEL[prefs?.notify_provider ?? 'telegram']} set up, not tested yet`
                                 )}
                                 {' · last delivery '}
                                 <Box
