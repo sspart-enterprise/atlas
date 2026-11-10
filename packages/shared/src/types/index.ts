@@ -1133,13 +1133,16 @@ export interface IJiraSource {
     workflow_id: string | null;
     /** Ordered; the first repo holds the Task-wide files (ADR 0018). */
     repo_ids: string[];
+    /** Whose Jira connection the source syncs with (its creator). */
+    owner_user_id: string | null;
+    owner_name: string | null;
 }
 
 /**
- * Jira bridge config (singleton): the connection and the poller. One
- * self-hosted site, one token. The API token is never returned, only whether
- * one is set. Sources are NOT here — they belong to a project
- * (`GET /api/projects/:id/jira-sources`).
+ * The signed-in user's own Jira connection and poller (`GET /api/me/jira`).
+ * Each source syncs with its owner's connection. The API token is never
+ * returned, only whether one is set. Sources are NOT here — they belong to a
+ * project (`GET /api/projects/:id/jira-sources`).
  */
 export interface IJiraConfig {
     enabled: boolean;

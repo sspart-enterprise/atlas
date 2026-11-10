@@ -9,7 +9,6 @@ import { AdminSettings } from './AdminSettings.js';
 // The org-level tabs have their own tests; this one checks the Admin wrapper.
 vi.mock('./settings/SharedSecretsTab.js', () => ({ SharedSecretsTab: () => 'body:secrets' }));
 vi.mock('./settings/ModelRegistryTab.js', () => ({ ModelRegistryTab: () => 'body:models' }));
-vi.mock('./settings/JiraTab.js', () => ({ JiraTab: () => 'body:jira' }));
 
 const BASE = 'http://localhost:3000/api';
 
@@ -21,7 +20,6 @@ describe('AdminSettings (org-level Settings tabs live under Admin)', () => {
     it.each([
         ['secrets', 'Shared secrets'],
         ['models', 'Model registry'],
-        ['jira', 'Jira'],
     ] as const)('renders %s for an org admin', async (section, title) => {
         asRole('admin');
         renderWithProviders(<AdminSettings section={section} />);

@@ -10,7 +10,7 @@ const pages = [
     '/admin/secrets',
     '/admin/models',
     '/settings?tab=notifications',
-    '/admin/jira',
+    '/settings?tab=jira',
     '/settings?tab=help',
     '/admin/credentials',
 ];

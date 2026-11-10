@@ -529,6 +529,11 @@ export function App() {
                             path="/settings/credentials"
                             element={<Navigate to="/admin/credentials" replace />}
                         />
+                        {/* Jira was Admin → Jira; it is personal now (Settings → Jira). */}
+                        <Route
+                            path="/admin/jira"
+                            element={<Navigate to="/settings?tab=jira" replace />}
+                        />
                         <Route
                             path="/runners"
                             element={
@@ -568,14 +573,6 @@ export function App() {
                                 element={
                                     <Wrap name="ModelRegistry">
                                         <AdminSettings section="models" />
-                                    </Wrap>
-                                }
-                            />
-                            <Route
-                                path="/admin/jira"
-                                element={
-                                    <Wrap name="Jira">
-                                        <AdminSettings section="jira" />
                                     </Wrap>
                                 }
                             />

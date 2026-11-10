@@ -59,6 +59,16 @@ export interface UsersTable {
     quiet_hours_enabled: Int;
     timezone: StrN;
     terminal_idle_notify_seconds: Int;
+    // Migration 010 (personal Jira) — the user's own Jira connection.
+    jira_site_url: StrN;
+    jira_email: StrN;
+    jira_api_token_enc: StrN;
+    jira_enabled: ColumnType<boolean, boolean | undefined, boolean>;
+    jira_poll_interval_minutes: ColumnType<number, number | undefined, number>;
+    jira_extra_fields: ColumnType<string[], string | undefined, string>;
+    jira_last_sync_at: TSD;
+    jira_last_sync_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+    jira_last_sync_message: StrN;
 }
 
 export interface SessionsTable {
@@ -548,20 +558,6 @@ export interface JiraSourcesTable {
     owner_user_id: StrN;
 }
 
-export interface JiraConfigTable {
-    id: Generated<number>;
-    enabled: ColumnType<boolean, boolean | undefined, boolean>;
-    site_url: StrN;
-    email: StrN;
-    api_token_encrypted: StrN;
-    poll_interval_minutes: Int;
-    extra_fields: ColumnType<string[], string | undefined, string>;
-    last_sync_at: TSD;
-    last_sync_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
-    last_sync_message: StrN;
-    updated_at: UpdatedAt;
-}
-
 export interface JiraIssuesTable {
     jira_key: string;
     item_id: StrN;
@@ -579,6 +575,8 @@ export interface JiraIssuesTable {
     synced_title: StrN;
     synced_description: StrN;
     created_at: CreatedAt;
+    // Migration 010 (personal Jira) — whose connection imported and posts it.
+    owner_user_id: StrN;
 }
 
 // Migration 009 — a file downloaded from a linked Jira issue.
@@ -1062,7 +1060,6 @@ export interface DB {
     items_live: ItemsTable;
     item_links: ItemLinksTable;
     item_external_links: ItemExternalLinksTable;
-    jira_config: JiraConfigTable;
     jira_sources: JiraSourcesTable;
     jira_issues: JiraIssuesTable;
     jira_attachments: JiraAttachmentsTable;

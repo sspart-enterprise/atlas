@@ -109,19 +109,19 @@ test.afterAll(async ({ request }) => {
         }
         await request.patch(`${API}/api/projects/${projectId}`, { data: { jira_status_map: null } });
     }
-    await request.put(`${API}/api/integrations/jira`, { data: { enabled: false, site_url: null, email: null } });
+    await request.put(`${API}/api/me/jira`, { data: { enabled: false, site_url: null, email: null } });
 });
 
 test('mapping drives import, queueing, Jira moves and reopen; comments and a screenshot show on the Task', async ({ page, request }) => {
     test.setTimeout(180_000);
     const sync = async () => {
-        const r = await request.post(`${API}/api/integrations/jira/sync`);
+        const r = await request.post(`${API}/api/me/jira/sync`);
         expect(r.status(), await r.text()).toBeLessThan(300);
     };
     const projects = await apiGet<{ id: string; name: string }[]>(request, '/api/projects');
     projectId = projects.find((p) => p.name === PROJECT_NAME)?.id ?? projects[0]!.id;
     const wf = await createWorkflow(request, `E2E mapping ${Date.now()}`, chainGraph({ type: 'agent', agent_id: 'agent-po-writer' }));
-    await request.put(`${API}/api/integrations/jira`, {
+    await request.put(`${API}/api/me/jira`, {
         data: { site_url: site, email: 'owner@e2e.test', api_token: 'e2e-token', enabled: true },
     });
     const repos = await apiGet<{ id: string }[]>(request, `/api/projects/${projectId}/repos`);

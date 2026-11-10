@@ -2,7 +2,6 @@ import Box from '@mui/material/Box';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { JiraTab } from './settings/JiraTab.js';
 import { ModelRegistryTab } from './settings/ModelRegistryTab.js';
 import { SharedSecretsTab } from './settings/SharedSecretsTab.js';
 import { NotFound } from './NotFound.js';
@@ -19,12 +18,6 @@ const SECTIONS = {
         icon: 'memory',
         subtitle: 'The models each AI CLI may run. Agent pickers offer only these.',
         Body: ModelRegistryTab,
-    },
-    jira: {
-        title: 'Jira',
-        icon: 'sync',
-        subtitle: 'The Jira connection and import poller. Sources live on each project.',
-        Body: JiraTab,
     },
 } as const;
 

@@ -20,6 +20,8 @@ const SOURCE: IJiraSource = {
     jql: 'project = ATL AND labels = api',
     workflow_id: 'wf-1',
     repo_ids: ['r-api'],
+    owner_user_id: 'u-1',
+    owner_name: 'Alice',
 };
 
 let posted: unknown[] = [];
@@ -42,7 +44,7 @@ function mockSources(initial: IJiraSource[]) {
                 makeWorkflow({ id: 'wf-other', name: 'Other project', project_id: 'p2' }),
             ])
         ),
-        http.get(`${BASE}/integrations/jira`, () =>
+        http.get(`${BASE}/me/jira`, () =>
             HttpResponse.json({ api_token_set: true, enabled: true })
         ),
         http.post(`${BASE}/projects/p1/jira-sources`, async ({ request }) => {
@@ -81,12 +83,13 @@ afterEach(() => {
 });
 
 describe('ProjectJiraCard', () => {
-    it('lists a source as its query, workflow and repos', async () => {
+    it('lists a source as its query, workflow, repos and the person it syncs as', async () => {
         mockSources([SOURCE]);
         renderCard();
         expect(await screen.findByText('project = ATL AND labels = api')).toBeInTheDocument();
         expect(screen.getByText('Delivery')).toBeInTheDocument();
         expect(screen.getByText('api')).toBeInTheDocument();
+        expect(screen.getByText(/Syncs as Alice/)).toBeInTheDocument();
     });
 
     it('says so when the project has no sources', async () => {
@@ -158,7 +161,7 @@ describe('ProjectJiraCard', () => {
                     comments_posted: 1,
                 });
             }),
-            http.post(`${BASE}/integrations/jira/sync`, () => {
+            http.post(`${BASE}/me/jira/sync`, () => {
                 globalSync++;
                 return HttpResponse.json({});
             })
@@ -174,30 +177,31 @@ describe('ProjectJiraCard', () => {
         expect(globalSync).toBe(0);
     });
 
-    it('explains a disabled Sync now on hover', async () => {
+    it('Sync now waits for a source, and says each one syncs as its owner', async () => {
         mockSources([]);
-        server.use(
-            http.get(`${BASE}/integrations/jira`, () =>
-                HttpResponse.json({ api_token_set: true, enabled: false })
-            )
-        );
         renderCard();
         const btn = await screen.findByRole('button', { name: /Sync now/i });
         await waitFor(() => expect(btn).toBeDisabled());
         await userEvent.hover(btn.parentElement as HTMLElement);
-        expect(await screen.findByRole('tooltip')).toHaveTextContent(/Turn on Import/);
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(/each with its owner's Jira connection/);
     });
 
-    it('points at Settings when no Jira site is connected', async () => {
-        mockSources([]);
+    it('points at Settings → Jira, and holds Add source, until you connect your Jira', async () => {
+        mockSources([SOURCE]);
         server.use(
-            http.get(`${BASE}/integrations/jira`, () =>
+            http.get(`${BASE}/me/jira`, () =>
                 HttpResponse.json({ api_token_set: false, enabled: false })
             )
         );
         renderCard();
-        expect(await screen.findByText(/Connect your Jira site in/)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Sync now/i })).toBeDisabled();
+        expect(await screen.findByText(/Connect your Jira in/)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Settings → Jira' })).toHaveAttribute('href', '/settings?tab=jira');
+        const add = screen.getByRole('button', { name: /Add source/i });
+        expect(add).toBeDisabled();
+        await userEvent.hover(add.parentElement as HTMLElement);
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(/a source syncs as you/);
+        // Someone else's source can still be synced from here.
+        expect(screen.getByRole('button', { name: /Sync now/i })).toBeEnabled();
     });
 
     // Connected but switched off is the silent case: sources look configured and
@@ -205,14 +209,13 @@ describe('ProjectJiraCard', () => {
     it('warns when the site is connected but Import is switched off', async () => {
         mockSources([]);
         server.use(
-            http.get(`${BASE}/integrations/jira`, () =>
+            http.get(`${BASE}/me/jira`, () =>
                 HttpResponse.json({ api_token_set: true, enabled: false })
             )
         );
         renderCard();
-        expect(await screen.findByText(/Import is switched off/)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Sync now/i })).toBeDisabled();
-        expect(screen.queryByText(/Connect your Jira site in/)).not.toBeInTheDocument();
+        expect(await screen.findByText(/Your Jira import is switched off/)).toBeInTheDocument();
+        expect(screen.queryByText(/Connect your Jira in/)).not.toBeInTheDocument();
     });
 
     it('shows why the sources could not load', async () => {

@@ -130,7 +130,8 @@ describe('App routes', () => {
         ['/admin/credentials', 'Credentials'],
         ['/admin/secrets', 'AdminSettings:secrets'],
         ['/admin/models', 'AdminSettings:models'],
-        ['/admin/jira', 'AdminSettings:jira'],
+        // Jira became personal: the old Admin page goes to Settings → Jira.
+        ['/admin/jira', 'Settings'],
         ['/admin/license', 'AdminLicense'],
         ['/admin/sso', 'AdminSso'],
         ['/admin/org', 'AdminOrg'],
@@ -149,6 +150,7 @@ describe('App routes', () => {
             go(path);
             expect(await screen.findByText(`page:${page}`), path).toBeInTheDocument();
             if (path === '/settings/credentials') expect(window.location.pathname).toBe('/admin/credentials');
+            if (path === '/admin/jira') expect(window.location.search).toBe('?tab=jira');
         }
     });
 
@@ -169,7 +171,6 @@ describe('App routes', () => {
             '/admin/credentials',
             '/admin/secrets',
             '/admin/models',
-            '/admin/jira',
             '/admin/audit',
             '/admin/license',
         ]) {

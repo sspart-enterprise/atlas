@@ -42,7 +42,7 @@ Two-tab notifications hub. The **Notification Log** tab is the delivery queue (s
 - Top alert when `needs_you > 0` ("{N} items need you. Click any rowâ€¦")
 - Filter pills: All / Needs You / Updates / System — same sideways-scrolling `PillRow` ("Filter notifications")
 - Each row is a `NotificationCard` (all widths): event icon (`EventTypeIcon`) · event label, message (2 lines), **Needs you** chip on its own status line, mono meta `item id · type · agent · age` · chevron. Unread rows have a blue edge bar. The card is a focusable `role="button"` (Enter/Space open it).
-- Clicking marks it read and opens `notificationLinkUrl(row)` (@atlas/shared) — the same chain the web-push click uses: stored `link_url` → `/tasks/:id` · `/sub-tasks/:id` → `/reminders` → `/admin/jira` → `/projects/:id` → `/notifications`. Producers stamp `link_url` at create time (workflow runs `/workflows/:id/runs/:runId`, standalone agent runs `/agents/:id/runs/:runId`, terminal `/terminal/:id`; migration 010 backfilled older rows).
+- Clicking marks it read and opens `notificationLinkUrl(row)` (@atlas/shared) — the same chain the web-push click uses: stored `link_url` → `/tasks/:id` · `/sub-tasks/:id` → `/reminders` → `/settings?tab=jira` → `/projects/:id` → `/notifications`. Producers stamp `link_url` at create time (workflow runs `/workflows/:id/runs/:runId`, standalone agent runs `/agents/:id/runs/:runId`, terminal `/terminal/:id`; migration 010 backfilled older rows).
 - A reminder card whose row carries `reminder_id` (fires since migration 011) swaps the chevron for a **Snooze reminder** button: Snooze 10 minutes / 1 hour / until tomorrow 9:00 (Owner zone) + **Open Reminders**. Snoozing marks it read. The card itself isn't clickable then (no button inside a button). See [Reminders](21-reminders.md).
 - `EventTypeIcon` has an entry per produced `event_type`: `workflow_run`, `agent_completed(_no_item)`, `agent_error(_no_item)`, `ci_failed`, `reminder`, `jira_sync`, `mcp_external` (send glyph, "Sent by Claude"), `terminal.waiting_for_input`. Fills are theme soft tokens, so they flip with dark mode.
 
@@ -96,7 +96,7 @@ None.
   | Direct agent run errored on an item | `agent_error` | `agent.failed` |
   | Standalone agent run finished / errored | `agent_completed_no_item` / `agent_error_no_item` | `agent.run_finished_no_item` / `agent.failed_no_item` |
   | CI failed on a Task's PR | `ci_failed` | `ci.failed` |
-  | Jira sync failed (once per new failure) | `jira_sync` | `jira.sync_failed` |
+  | Jira sync failed (once per new failure; to the user whose connection failed) | `jira_sync` | `jira.sync_failed` |
   | Reminder fired with channel External or Both | `reminder` | `reminder.fired` |
   | Terminal idle (default OFF) | `terminal.waiting_for_input` | `terminal.waiting_for_input` |
   | MCP `send-external` | `mcp_external` (log-only) | its own free-form `event_key`, if any |

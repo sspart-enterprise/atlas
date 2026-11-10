@@ -20,15 +20,16 @@
 > `/settings`) is titled **Preferences** and holds only personal tabs: Profile,
 > Notifications, Help & About. The org-level tabs moved under Admin (org admins
 > only, hidden from members): Shared Secrets → `/admin/secrets`, Model Registry
-> → `/admin/models`, Jira → `/admin/jira` ([45-admin-org-settings](45-admin-org-settings.md));
-> an old `?tab=secrets|models|jira` link redirects there. Profile's **Git
+> → `/admin/models` ([45-admin-org-settings](45-admin-org-settings.md));
+> an old `?tab=secrets|models` link redirects there. Jira went to Admin → Jira
+> then, and came back as a personal **Jira** tab in 2026-11 (`010_personal_jira`). Profile's **Git
 > credentials** card went with the Credentials page, now **Admin → Service
 > credentials** ([20-credentials](20-credentials.md)).
 
 **Route:** `/settings` • **Component:** `packages/web/src/pages/Settings.tsx` • **Slug:** `settings`
 
 ## Purpose
-3 personal tabs. Tab is URL-controlled via `?tab=profile|notifications|help` (default `profile`; an unknown key, including the removed `environment`, falls back to `profile`; `secrets|models|jira` redirect to their Admin page). Subtitle: `{display_name} · org admin|member · {org_name}`. The legacy "Allowed Tools" tab was removed by B14 (`d3cc9bf`) — spawned CLIs now inherit Owner's user-level MCP config wholesale. Legacy `?tab=telegram` URLs redirect to `notifications` so old bookmarks still work.
+4 personal tabs: Profile, Notifications, Jira, Help & About. Tab is URL-controlled via `?tab=profile|notifications|jira|help` (default `profile`; an unknown key, including the removed `environment`, falls back to `profile`; `secrets|models` redirect to their Admin page; the old `/admin/jira` redirects to `?tab=jira`, and Jira sync-failure notifications link here). Subtitle: `{display_name} · org admin|member · {org_name}`. The legacy "Allowed Tools" tab was removed by B14 (`d3cc9bf`) — spawned CLIs now inherit Owner's user-level MCP config wholesale. Legacy `?tab=telegram` URLs redirect to `notifications` so old bookmarks still work.
 
 ## States
 - **Loading**: page-level spinner while `useSettings().isLoading`
@@ -83,7 +84,20 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
 - **Enable** switch → `{ quiet_hours_enabled: boolean }`
 - On first load, if timezone unset, the page auto-saves the detected timezone. The API rejects a zone `Intl.DateTimeFormat` doesn't know (400), and a bad stored zone falls back to server time rather than breaking sends. The API rejects a zone `Intl.DateTimeFormat` doesn't know (400), and a bad stored zone falls back to server time rather than breaking sends.
 
-## Tab 3 — Help & About (`HelpAboutTab`)
+## Tab 3 — Jira (`JiraTab`, ADR 0016, `?tab=jira`)
+**Your own Jira connection** (2026-11, `010_personal_jira`; it was the org-wide Admin → Jira). Every source you add on a project syncs as you: its issues are read, and progress posted, with your account. Members and admins alike. Every field saves on blur (or on change for selects and switches) through `PUT /api/me/jira` and shows a toast.
+- **Your Jira connection**
+  - Site URL (https; http only on loopback), Email, and API token (a password field). Saving the token also saves the typed site and email in the same request; changing a saved site or email alone clears the stored token; filling in a blank one keeps it, so the three fields can be entered in any order. The token is write-only *over the config read*: once stored, the field is empty with the placeholder "Stored. Type to replace.", and the GET never returns it. An **eye button** in the field (`Show Jira API token` / `Hide Jira API token`) fetches it on demand from `POST /api/me/jira/reveal-token`, which writes a `secret_reveal` audit line; the field is read-only while revealed, and the button is disabled when no token is stored. There is deliberately no local unmask mode — every field on this form saves on blur, so clicking the eye commits what you typed first.
+  - **Test connection** button → `POST /api/me/jira/test`. It toasts "Connected to Jira as <name>" or the error, and is disabled until a token is stored.
+- **Import**
+  - Header switch **Jira sync enabled**: the minute tick only syncs your sources while it is on.
+  - **Poll every** N minutes (≥ 5; an invalid value reverts), and **Extra fields** (comma-separated Jira field names or ids).
+  - A footer line shows "Last sync <time> · <message>" (danger colour when the last sync failed) or "Not synced yet".
+  - **Sync now** button → `POST /api/me/jira/sync` (every source you own). It toasts the counts, invalidates every query, and is disabled until a token is stored **and the Import switch is on**. G-014: a manual sync writes comments to live Jira issues, so it honours the same switch the poller does — it used to run from a switched-off bridge, posting one comment and then falling silent because only `tick` checked `enabled`. The API returns 409 `conflict` for the same case; credentials are checked first, so a blank config still gives 400 `credentials_missing`.
+- ~~**Sources**~~ — **moved to the project** (migration 010). A source is one JQL + workflow + repos combo and now lives on Project Detail's **Jira** tab (`ProjectJiraCard`, see [`03-project-detail`](03-project-detail.md)). The Import subtitle points there. Only your connection, poll interval, extra fields and **Sync now** live here. `PUT /api/me/jira` no longer accepts `sources` at all — the schema is `.strict()`, so a stale caller gets a 400.
+- **Disconnect** (confirm dialog "Disconnect Jira?") → `DELETE /api/me/jira`: forgets your site, email and token and stops syncing your sources; imported Tasks, your sources, the poll interval and extra fields stay.
+
+## Tab 4 — Help & About (`HelpAboutTab`)
 **About Atlas** — app version + repository link. **Report a bug** — one **Open GitHub Issues** button to `https://github.com/sspartorg/atlas/issues` (new tab). The `ATLAS_FEEDBACK_URL` override went with the Environment tab (no fetch, nothing to configure).
 
 ## Why these affordances exist
@@ -97,12 +111,14 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
 ## Hooks used
 - `useSettings` (org name in the subtitle), `useCurrentUser` (role + name)
 - `usePreferences`, `useUpdatePreferences` (Profile name/accent, Notifications tab)
+- `useJiraConfig`, `useUpdateJiraConfig`, `useTestJira`, `useSyncJira`, `useRevealJiraToken`, `useDisconnectJira` (Jira tab)
 - `useToast`
 
 ## API endpoints touched
 - `GET /api/settings`; (the Profile tab no longer writes org settings: the workspace folder moved to each runner, P3)
 - `GET /api/auth/me`
 - `GET/PATCH /api/me/preferences`, `POST /api/me/preferences/{notify-test,reveal-token,reveal-webhook}`
+- `GET/PUT/DELETE /api/me/jira`, `POST /api/me/jira/{test,sync,reveal-token}` (Jira tab)
 
 ## Permissions / guards
 - Signed-in users only (`AuthGate`).
@@ -113,7 +129,7 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
 - Editing token or chat_id resets the pill to "Untested" on the server side.
 
 ## Connectivity
-- **Pages**: [Notifications](17-notifications.md) — Notifications tab edits what that page consumes; [Admin org settings](45-admin-org-settings.md) — Shared secrets, Model registry and Jira moved there; [Credentials](20-credentials.md) — now Admin → Service credentials.
+- **Pages**: [Notifications](17-notifications.md) — Notifications tab edits what that page consumes; [Admin org settings](45-admin-org-settings.md) — Shared secrets and Model registry moved there; [Project Detail](03-project-detail.md) — the Jira sources that sync with this tab's connection; [Credentials](20-credentials.md) — now Admin → Service credentials.
 - **Entities**: `org_settings` (single row; read for the subtitle), `users` (preferences live on the user row).
 
 ## Coming soon on this page

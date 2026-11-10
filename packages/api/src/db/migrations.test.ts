@@ -75,6 +75,8 @@ describe('migrations (Knex, via globalSetup)', () => {
         expect(names).toContain('comments');
         expect(names).toContain('guardrail_scripts');
         expect(names).toContain('jira_sources');
+        // 010_personal_jira moved the connection onto users.
+        expect(names).not.toContain('jira_config');
     });
 
     it('agent_runs.status CHECK allows `cancelled` (formerly delta 073)', async () => {

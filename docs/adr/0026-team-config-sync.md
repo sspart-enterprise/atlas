@@ -1,7 +1,7 @@
 # 0026. Team Config Sync Through a Git Repo
 
 **Date:** 2026-10-07
-**Status:** Superseded by [ADR 0032](0032-atlas-enterprise-multi-user.md). Shared projects with roles on one multi-user server replace the git-repo sync; `team_config`, the `team_managed` columns and the Team config tab were removed in Atlas Enterprise P2.
+**Status:** Superseded by [ADR 0032](0032-atlas-enterprise-multi-user.md). Shared projects with roles on one multi-user server replace the git-repo sync; `team_config`, the `team_managed` columns and the Team config tab were removed in Atlas Enterprise P0 (commits `43f336c`, `54e9f4d`).
 
 ## Context
 

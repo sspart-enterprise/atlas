@@ -31,11 +31,11 @@ export interface INotifyRecipient {
     gating: IGatingPrefs;
 }
 
-function open(v: string | null): string | null {
+export function open(v: string | null): string | null {
     return v === null ? null : decrypt(v);
 }
 
-function seal(v: string | null | undefined): string | null {
+export function seal(v: string | null | undefined): string | null {
     return v === null || v === undefined || v === '' ? null : encrypt(v);
 }
 

@@ -323,7 +323,7 @@ describe('InAppFeedTabContent', () => {
         [
             'jira',
             { event_type: 'jira_sync', issue_type: null, issue_id: null, project_id: null },
-            '/admin/jira',
+            '/settings?tab=jira',
         ],
         [
             'terminal',

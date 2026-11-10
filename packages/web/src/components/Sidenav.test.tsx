@@ -37,7 +37,6 @@ describe('Sidenav', () => {
             ['admin-credentials', '/admin/credentials'],
             ['admin-secrets', '/admin/secrets'],
             ['admin-models', '/admin/models'],
-            ['admin-jira', '/admin/jira'],
         ]) {
             navigateSpy.mockClear();
             fireEvent.click(await screen.findByTestId(`nav-item-${key}`));
