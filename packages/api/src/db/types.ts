@@ -1,6 +1,7 @@
 import type { ColumnType, Generated } from 'kysely';
 import type {
     AgentCli,
+    BudgetScope,
     IExternalCiCheck,
     IWorkflowGraph,
     SchedulePreset,
@@ -1080,6 +1081,20 @@ export interface DB {
     runners: RunnersTable;
     runner_checkouts: RunnerCheckoutsTable;
     runner_jobs: RunnerJobsTable;
+    budgets: BudgetsTable;
+}
+
+// Migration 011 — monthly spend caps. `scope` decides which of
+// project_id / user_id is set (both null for `org`).
+export interface BudgetsTable {
+    id: Generated<number>;
+    scope: BudgetScope;
+    project_id: StrN;
+    user_id: StrN;
+    monthly_usd: number;
+    alerted_month: TSn;
+    alerted_pct: Int;
+    updated_at: UpdatedAt;
 }
 
 // Migration 003 (Enterprise P3) — runners and what they run.

@@ -1,0 +1,169 @@
+import { describe, expect, it, beforeEach, afterAll } from 'vitest';
+import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
+import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
+import { createTestUser } from '../../tests/_auth.js';
+import { resolveWindow } from './analytics-window.js';
+import { countsService } from './counts.js';
+import { assertWithinBudget, budgetBlock, budgetSubjectFor, monthSpend } from './budgets.js';
+
+let u1: string;
+let u2: string;
+let t1: string;
+let t2: string;
+const p1 = 'p1';
+const p2 = 'p2';
+
+beforeEach(async () => {
+    await truncateAll();
+    u1 = (await createTestUser({ display_name: 'Ada' })).user.id;
+    u2 = (await createTestUser({ display_name: 'Bob' })).user.id;
+    await insertProject(p1, 'ONE', { name: 'Apollo' });
+    await insertProject(p2, 'TWO');
+    await insertAgent();
+    t1 = await insertItem({ type: 'task', project_id: p1 });
+    t2 = await insertItem({ type: 'task', project_id: p2 });
+});
+
+afterAll(async () => {
+    await closeTestDb();
+});
+
+let seq = 0;
+async function run(
+    cost: number,
+    o: { item?: string; user?: string | null; status?: 'completed' | 'in_progress'; at?: string } = {},
+): Promise<void> {
+    await testDb
+        .insertInto('agent_runs')
+        .values({
+            id: `r-${++seq}`,
+            agent_id: 'agent-coder',
+            item_id: o.item ?? t1,
+            triggered_by_user_id: o.user ?? null,
+            status: o.status ?? 'completed',
+            total_cost_usd: cost,
+            completed_at: o.at ?? new Date().toISOString(),
+        })
+        .execute();
+}
+
+async function session(cost: number, project: string, user: string): Promise<void> {
+    await testDb
+        .insertInto('cli_sessions')
+        .values({
+            id: `s-${++seq}`,
+            project_id: project,
+            user_id: user,
+            title: 's',
+            status: 'closed',
+            model: 'claude-haiku-4-5',
+            total_cost_usd: cost,
+            closed_at: new Date().toISOString(),
+        })
+        .execute();
+}
+
+async function budget(monthly_usd: number, target: { project?: string; user?: string } = {}): Promise<void> {
+    const scope = target.project ? 'project' : target.user ? 'user' : 'org';
+    await testDb
+        .insertInto('budgets')
+        .values({ scope, project_id: target.project ?? null, user_id: target.user ?? null, monthly_usd })
+        .execute();
+}
+
+describe('budgets', () => {
+    it('a) no budgets: nothing is blocked', async () => {
+        await run(1000);
+        expect(await budgetBlock({ userId: u1, projectId: p1 })).toBeNull();
+    });
+
+    it('b) org budget reached blocks everyone, with the exact reason', async () => {
+        await budget(10);
+        await run(12.5);
+        expect(await budgetBlock({ userId: null, projectId: null })).toBe(
+            'Over budget: the organisation has spent $12.50 of its $10.00 monthly budget',
+        );
+        await expect(assertWithinBudget({ userId: u1, projectId: p1 })).rejects.toMatchObject({
+            status: 403,
+            kind: 'forbidden',
+            message:
+                'Over budget: the organisation has spent $12.50 of its $10.00 monthly budget. New work starts next month, or when an admin raises the budget.',
+        });
+    });
+
+    it('c) a project budget blocks only that project', async () => {
+        await budget(5, { project: p1 });
+        await run(6, { item: t1 });
+        await run(20, { item: t2 });
+        expect(await budgetBlock({ userId: u1, projectId: p1 })).toBe(
+            'Over budget: project Apollo has spent $6.00 of its $5.00 monthly budget',
+        );
+        expect(await budgetBlock({ userId: u1, projectId: p2 })).toBeNull();
+        await expect(assertWithinBudget({ userId: u1, projectId: p2 })).resolves.toBeUndefined();
+    });
+
+    it("d) a user budget counts that user's runs and terminal sessions, in any project", async () => {
+        await budget(5, { user: u1 });
+        await run(3, { item: t1, user: u1 });
+        await session(2.5, p2, u1);
+        await run(9, { item: t2, user: u2 });
+        expect(await budgetBlock({ userId: u1, projectId: null })).toBe(
+            'Over budget: Ada has spent $5.50 of its $5.00 monthly budget',
+        );
+        expect(await budgetBlock({ userId: u2, projectId: null })).toBeNull();
+    });
+
+    it('e) exactly at the cap is over; one cent under is not', async () => {
+        await budget(10);
+        await run(9.99);
+        expect(await budgetBlock({ userId: null, projectId: null })).toBeNull();
+        await run(0.01);
+        expect(await budgetBlock({ userId: null, projectId: null })).toContain('$10.00 of its $10.00');
+    });
+
+    it('f) in-flight runs, agent-test runs and last month do not count', async () => {
+        const start = (await resolveWindow('UTC', 'month')).start;
+        await run(50, { status: 'in_progress' });
+        const testTask = await insertItem({ type: 'task', project_id: p1 });
+        await testDb.updateTable('items').set({ is_test: true }).where('id', '=', testTask).execute();
+        await run(50, { item: testTask });
+        await run(50, { at: new Date(Date.parse(start) - 3600_000).toISOString() });
+        expect(await monthSpend(null, start)).toBe(0);
+        await run(1.25);
+        expect(await monthSpend(null, start)).toBe(1.25);
+    });
+
+    it('g) the month starts in the org timezone', async () => {
+        await testDb.updateTable('org_settings').set({ scheduling_timezone: 'Pacific/Auckland' }).where('id', '=', 1).execute();
+        const now = new Date('2026-11-30T12:00:00Z');
+        await budget(5);
+        await run(9, { at: '2026-11-30T10:00:00Z' });
+        await run(4, { at: '2026-11-30T11:30:00Z' });
+        expect(await budgetBlock({ userId: null, projectId: null }, now)).toBeNull();
+        await testDb.updateTable('org_settings').set({ scheduling_timezone: 'UTC' }).where('id', '=', 1).execute();
+        expect(await budgetBlock({ userId: null, projectId: null }, now)).toContain('$13.00');
+    });
+
+    it('h) equals the Dashboard month spend for the same data', async () => {
+        const tz = 'UTC';
+        const start = (await resolveWindow(tz, 'month')).start;
+        await run(3.5, { item: t1, user: u1 });
+        await run(2.25, { item: t2 });
+        await run(7, { status: 'in_progress' });
+        await session(1.125, p2, u2);
+        const kpis = await countsService.getDashboardKpis(tz, null, null, null);
+        const dashboard = kpis.costSummary30d.total_cost_usd + kpis.terminalCostSummary30d.total_cost_usd;
+        expect(dashboard).toBeCloseTo(6.875, 6);
+        expect(await monthSpend(null, start)).toBeCloseTo(dashboard, 6);
+    });
+
+    it('budgetSubjectFor charges the starter, else the Task owner, else run-as; on the Task project', () => {
+        const wf = { run_as_user_id: 'ra', project_id: 'wp' };
+        const task = { owner_user_id: 'own', project_id: 'tp' };
+        expect(budgetSubjectFor(task, wf, 'st')).toEqual({ userId: 'st', projectId: 'tp' });
+        expect(budgetSubjectFor(task, wf)).toEqual({ userId: 'own', projectId: 'tp' });
+        expect(budgetSubjectFor({ owner_user_id: null, project_id: 'tp' }, wf, null)).toEqual({ userId: 'ra', projectId: 'tp' });
+        expect(budgetSubjectFor(null, wf)).toEqual({ userId: 'ra', projectId: 'wp' });
+        expect(budgetSubjectFor(null, { run_as_user_id: null, project_id: null })).toEqual({ userId: null, projectId: null });
+    });
+});

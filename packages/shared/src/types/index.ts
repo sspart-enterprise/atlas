@@ -865,6 +865,18 @@ export type AuditAction =
     | 'guardrail.update'
     | 'guardrail.delete';
 
+export type BudgetScope = 'org' | 'project' | 'user';
+
+/** A monthly spend cap. `scope_id` is the project or user id, null for `org`; `spent_usd` is this month so far. */
+export interface IBudget {
+    id: number;
+    scope: BudgetScope;
+    scope_id: string | null;
+    monthly_usd: number;
+    spent_usd: number;
+    updated_at: string;
+}
+
 /** Append-only audit record (`audit_log`). Never carries a secret value. */
 export interface IAuditEntry {
     id: string;
