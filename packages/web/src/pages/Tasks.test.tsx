@@ -579,7 +579,9 @@ describe('Tasks page', () => {
             );
             expect(queued).toEqual([{ item_ids: ['ATL-1', 'ATL-2'] }]);
             await waitFor(() =>
-                expect(screen.queryByRole('region', { name: 'Bulk actions' })).not.toBeInTheDocument()
+                expect(
+                    screen.queryByRole('region', { name: 'Bulk actions' })
+                ).not.toBeInTheDocument()
             );
         });
 
@@ -595,7 +597,9 @@ describe('Tasks page', () => {
             fireEvent.change(select, { target: { value: 'wf1' } });
             fireEvent.click(within(bar).getByRole('button', { name: 'Queue' }));
             await waitFor(() =>
-                expect(show).toHaveBeenCalledWith({ message: 'Queued 1 of 2. ATL-2: Item not found' })
+                expect(show).toHaveBeenCalledWith({
+                    message: 'Queued 1 of 2. ATL-2: Item not found',
+                })
             );
             await waitFor(() => expect(screen.getByText('1 selected')).toBeInTheDocument());
             expect(screen.getByRole('checkbox', { name: 'Select ATL-2' })).toBeChecked();
@@ -608,7 +612,9 @@ describe('Tasks page', () => {
             await screen.findByText('Refunds automation');
             pick('ATL-1');
             pick('ATL-2');
-            fireEvent.change(screen.getByLabelText('Search tasks'), { target: { value: 'Refunds' } });
+            fireEvent.change(screen.getByLabelText('Search tasks'), {
+                target: { value: 'Refunds' },
+            });
             const bar = await screen.findByRole('region', { name: 'Bulk actions' });
             await waitFor(() => expect(within(bar).getByText('1 selected')).toBeInTheDocument());
             const select = within(bar).getByRole('combobox', { name: 'Workflow' });
@@ -638,6 +644,20 @@ describe('Tasks page', () => {
             } finally {
                 window.matchMedia = orig;
             }
+        });
+
+        it('only draft and ready Tasks get a checkbox: dispatch never runs the rest', async () => {
+            bulkHandlers({ queued: [], failed: [] }, [
+                makeTaskListItem({ id: 'ATL-3', title: 'Already ready', status: 'ready' }),
+                makeTaskListItem({ id: 'ATL-4', title: 'Being reviewed', status: 'in_review' }),
+            ]);
+            renderWithProviders(<Tasks />, { initialEntries: ['/tasks'] });
+            await screen.findByText('Being reviewed');
+            expect(screen.getByRole('checkbox', { name: 'Select ATL-1' })).toBeInTheDocument();
+            expect(screen.getByRole('checkbox', { name: 'Select ATL-3' })).toBeInTheDocument();
+            expect(
+                screen.queryByRole('checkbox', { name: 'Select ATL-4' })
+            ).not.toBeInTheDocument();
         });
 
         it('Tasks of two projects get the one-project sentence and no picker', async () => {

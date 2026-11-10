@@ -897,7 +897,9 @@ describe('bulk queue', () => {
         const wf = (await createWorkflow()).json();
         await insertItem({ id: 'ATL-8', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-1', parent_type: 'task', repo_ids: ['p1'] });
         await insertItem({ id: 'ATL-9', type: 'task', project_id: 'p1', repo_ids: [] });
-        const res = await queue(wf.id, ['ATL-1', 'ATL-8', 'NOPE-1', 'ATL-9']);
+        await insertItem({ id: 'ATL-10', type: 'task', project_id: 'p1', status: 'done', repo_ids: ['p1'] });
+        await insertItem({ id: 'ATL-11', type: 'task', project_id: 'p1', status: 'in_review', repo_ids: ['p1'] });
+        const res = await queue(wf.id, ['ATL-1', 'ATL-8', 'NOPE-1', 'ATL-9', 'ATL-10', 'ATL-11']);
         expect(res.statusCode).toBe(200);
         expect(res.json()).toEqual({
             queued: ['ATL-1'],
@@ -905,8 +907,11 @@ describe('bulk queue', () => {
                 { id: 'ATL-8', error: 'Only Tasks are queued for workflows' },
                 { id: 'NOPE-1', error: 'Item not found' },
                 { id: 'ATL-9', error: 'This Task has no repos — add one to the project first' },
+                { id: 'ATL-10', error: 'Only draft or ready Tasks are queued' },
+                { id: 'ATL-11', error: 'Only draft or ready Tasks are queued' },
             ],
         });
+        expect((await row('ATL-10')).workflow_id).toBeNull();
     });
 
     it('c) an id in a project the caller cannot see fails the whole request with 404 and queues nothing', async () => {

@@ -774,7 +774,24 @@ export const workflowsService = {
     async queueItems(workflowId: string, itemIds: string[]): Promise<IBulkQueueResult> {
         if (!(await this.get(workflowId))) throw new ApiError('not_found', 'Workflow not found', 404);
         const result: IBulkQueueResult = { queued: [], failed: [] };
+        // Dispatch and the Queue see only draft and ready Tasks; anything
+        // further along would be "queued" and never run.
+        const started = new Set(
+            (
+                await db
+                    .selectFrom('items')
+                    .select('id')
+                    .where('id', 'in', itemIds)
+                    .where('type', '=', 'task')
+                    .where('status', 'not in', ['draft', 'ready'])
+                    .execute()
+            ).map((r) => r.id),
+        );
         for (const id of new Set(itemIds)) {
+            if (started.has(id)) {
+                result.failed.push({ id, error: 'Only draft or ready Tasks are queued' });
+                continue;
+            }
             try {
                 await this.setItemWorkflow(id, workflowId);
                 result.queued.push(id);

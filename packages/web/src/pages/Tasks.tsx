@@ -411,7 +411,13 @@ export function Tasks() {
                         rows={filtered}
                         selectedIds={selectedIds}
                         onToggleSelect={isMobile ? undefined : toggleSelect}
-                        selectable={isMobile ? undefined : (t) => roleOf(t.project_id).canWrite}
+                        selectable={
+                            isMobile
+                                ? undefined
+                                : (t) =>
+                                      (t.status === 'draft' || t.status === 'ready') &&
+                                      roleOf(t.project_id).canWrite
+                        }
                         projects={projects}
                         agents={agents}
                         ownerName={ownerName}
