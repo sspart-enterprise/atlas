@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { IRunner, IRunnerDeviceCode, IRunnerDeviceToken } from '@atlas/shared';
 import { buildTestApp, createTestUser, TEST_ORIGIN } from '../../tests/_auth.js';
 import { sql } from 'kysely';
-import { connectFake, until } from '../../tests/_fake-runner.js';
+import { connectFake, makeSharedRunner, until } from '../../tests/_fake-runner.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { DEVICE_CODE_TTL_MS, hashRunnerToken, resetDeviceCodes, runnerByToken } from '../services/runners.js';
 
@@ -303,5 +303,19 @@ describe('shared runners', () => {
         const all = (await app.inject({ method: 'GET', url: '/api/admin/runners', headers: { cookie: admin.cookie } })).json() as IRunner[];
         expect(all.find((r) => r.name === 'build-01')).toMatchObject({ user_id: null, user_display_name: null, labels: ['linux'] });
         expect(all.find((r) => r.name === 'ada-laptop')).toMatchObject({ user_display_name: 'Ada', labels: [] });
+    });
+
+    it('c) nobody browses a shared runner’s folders', async () => {
+        const admin = await createTestUser({ org_role: 'admin' });
+        const member = await createTestUser();
+        const shared = await makeSharedRunner();
+        const sock = await connectFake(shared);
+        for (const { cookie } of [member, admin]) {
+            const res = await app.inject({ method: 'GET', url: `/api/runners/${shared.id}/fs?op=home`, headers: { cookie } });
+            expect(res.statusCode).toBe(404);
+            expect(res.json()).toMatchObject({ error: 'Runner not found' });
+        }
+        expect(sock.of('job.start')).toEqual([]);
+        sock.close();
     });
 });

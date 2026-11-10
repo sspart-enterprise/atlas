@@ -279,6 +279,7 @@ export const projectsService = {
             jira_status_map?: IProject['jira_status_map'] | undefined;
             team_id?: string | null | undefined;
             branch_prefix?: string | undefined;
+            shared_runners?: boolean | undefined;
         },
     ): Promise<IProject> {
         const keys = Object.keys(data).filter((k) => data[k as keyof typeof data] !== undefined);

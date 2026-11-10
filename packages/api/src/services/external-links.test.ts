@@ -16,13 +16,15 @@ import {
 } from './external-links.js';
 import type * as RunnerRpc from './runner-rpc.js';
 import type * as RunnerExec from './runner-exec.js';
-import { callRunner } from './runner-rpc.js';
+import { callRunner, resetRunnerGateway } from './runner-rpc.js';
 import { userRunner } from './runner-exec.js';
 import { broadcastSSE } from '../routes/events.js';
 import { credentialsService } from './credentials.js';
 import { eventsLog } from './events-log.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertItem } from '../../tests/_items.js';
+import { connectFake, makeSharedRunner } from '../../tests/_fake-runner.js';
+import type { RunnerRow } from './runners.js';
 import type * as NodeChildProcess from 'node:child_process';
 
 beforeEach(async () => {
@@ -620,6 +622,44 @@ describe('PR state refresh', () => {
             const row = await testDb.selectFrom('item_external_links').select(['pr_state', 'pr_state_checked_at']).where('url', '=', taskPr).executeTakeFirstOrThrow();
             expect(row).toEqual({ pr_state: null, pr_state_checked_at: null });
             expect(await statusOf('ATL-EPIC')).toBe('in_review');
+        });
+
+        describe('the owner has no runner online', () => {
+            let shared: RunnerRow;
+            beforeEach(async () => {
+                resetRunnerGateway();
+                vi.mocked(userRunner).mockRejectedValue(new Error('No runner online'));
+                shared = await makeSharedRunner();
+                const older = await makeSharedRunner('build-00');
+                await testDb
+                    .insertInto('workflows')
+                    .values({ id: 'wf-1', project_id: 'p1', name: 'W', graph: JSON.stringify({ nodes: [], edges: [] }) } as never)
+                    .execute();
+                await testDb
+                    .insertInto('workflow_runs')
+                    .values([
+                        { id: 'run-old', workflow_id: 'wf-1', project_id: 'p1', item_id: 'ATL-EPIC', status: 'completed', runner_id: older.id, graph_snapshot: '{}', started_at: '2026-01-01T00:00:00Z' },
+                        { id: 'run-new', workflow_id: 'wf-1', project_id: 'p1', item_id: 'ATL-EPIC', status: 'completed', runner_id: shared.id, graph_snapshot: '{}', started_at: '2026-02-01T00:00:00Z' },
+                    ] as never)
+                    .execute();
+            });
+            afterEach(() => resetRunnerGateway());
+
+            it('b) the PR is read through the runner that ran the Task', async () => {
+                await connectFake(shared);
+                gh({ state: 'MERGED', headRefOid: 'sha9', statusCheckRollup: [] });
+                await externalLinks.syncReviewedTaskPrs();
+                expect(vi.mocked(callRunner).mock.calls[0]?.[0]).toBe(shared.id);
+                const row = await testDb.selectFrom('item_external_links').select('pr_state').where('url', '=', taskPr).executeTakeFirstOrThrow();
+                expect(row.pr_state).toBe('merged');
+            });
+
+            it('b2) that runner offline too: skipped, unchecked, retried next tick', async () => {
+                await externalLinks.syncReviewedTaskPrs();
+                expect(callRunner).not.toHaveBeenCalled();
+                const row = await testDb.selectFrom('item_external_links').select(['pr_state', 'pr_state_checked_at']).where('url', '=', taskPr).executeTakeFirstOrThrow();
+                expect(row).toEqual({ pr_state: null, pr_state_checked_at: null });
+            });
         });
 
         it('a failing gh is a failed lookup: stamped, state kept', async () => {

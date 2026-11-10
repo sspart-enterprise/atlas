@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { buildTestApp, ensureTestSession, TEST_USER_ID } from '../../tests/_auth.js';
 import { closeTestDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
-import { connectFake, makeRunner, type FakeSocket } from '../../tests/_fake-runner.js';
+import { connectFake, makeRunner, makeSharedRunner, type FakeSocket } from '../../tests/_fake-runner.js';
 import { resetRunnerGateway } from '../services/runner-rpc.js';
 
 let app: FastifyInstance;
@@ -71,5 +71,14 @@ describe('runner-mode terminal routes', () => {
         const res = await app.inject({ method: 'POST', url: '/api/cli/sessions/standalone', payload: { folder_path: '/x', model: 'm' } });
         expect(res.statusCode).toBe(409);
         expect(res.json()).toMatchObject({ details: { code: 'no_runner' } });
+    });
+
+    it('d) a terminal cannot be started on a shared runner', async () => {
+        const shared = await makeSharedRunner();
+        const sharedSock = await connectFake(shared);
+        const res = await app.inject({ method: 'POST', url: '/api/cli/sessions/standalone', payload: { folder_path: '/x', runner_id: shared.id, model: 'm' } });
+        expect(res.statusCode).toBe(404);
+        expect(res.json()).toMatchObject({ error: 'Runner not found' });
+        expect(sharedSock.of('job.start')).toEqual([]);
     });
 });

@@ -465,6 +465,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/repos': 'list',
     'GET /api/projects/:id': viewer(P),
     'GET /api/projects/:id/health': viewer(P),
+    // `shared_runners` in the body also needs an org admin (checked in the route).
     'PATCH /api/projects/:id': admin(P),
     'DELETE /api/projects/:id': admin(P),
     'POST /api/projects/:id/delete': admin(P),

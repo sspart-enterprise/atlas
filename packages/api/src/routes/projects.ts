@@ -3,9 +3,9 @@ import { auditFrom, keyDiff } from '../services/audit.js';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { workflowsService } from '../services/workflows.js';
-import { startWorkflowRun } from '../services/workflow-engine.js';
+import { kickWorkflowDispatch, startWorkflowRun } from '../services/workflow-engine.js';
 import { ApiError } from '../utils/errors.js';
-import { actingUserId, requireUser } from '../services/principal.js';
+import { actingUserId, requireOrgAdmin, requireUser } from '../services/principal.js';
 import { executionMode } from '../services/runner-exec.js';
 import { revealOnRunner } from '../services/runner-local.js';
 import { keepVisible, visibleProjectIds } from '../services/authz.js';
@@ -423,9 +423,15 @@ export async function projectsRoutes(app: FastifyInstance) {
         const before = await projectsService.get(id);
         if (!before) return reply.status(404).send({ error: 'Project not found' });
         const body = UpdateProjectSchema.parse(req.body);
+        // A shared runner runs every project it serves as one OS user, so the org opens a project to it, not the project.
+        if (body.shared_runners !== undefined) requireOrgAdmin(req);
         const project = await projectsService.update(id, body);
         if (body.team_id !== undefined && body.team_id !== before.team_id) {
             await auditFrom(req, 'project.team', { type: 'project', id }, { from: before.team_id, to: project.team_id });
+        }
+        if (body.shared_runners !== undefined && body.shared_runners !== before.shared_runners) {
+            await auditFrom(req, 'project.shared_runners', { type: 'project', id }, { from: before.shared_runners, to: project.shared_runners });
+            void kickWorkflowDispatch('project_updated');
         }
         return reply.send(project);
     });

@@ -91,7 +91,7 @@ vi.mock('../services/credentials.js', () => ({
     },
 }));
 
-import { TEST_USER_ID, buildTestApp } from '../../tests/_auth.js';
+import { TEST_USER_ID, addMember, buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertProjectRepo } from '../../tests/_items.js';
 import { ApiError } from '../utils/errors.js';
@@ -1448,6 +1448,31 @@ describe('project secrets and deletion are audited', () => {
     });
 });
 
+describe('PATCH /api/projects/:id shared_runners', () => {
+    it('a) only an org admin sets shared_runners, and the change is audited once', async () => {
+        await insertProject('p1', 'ATL');
+        const pa = await createTestUser();
+        await addMember('p1', pa.user.id, 'admin');
+        const patch = (payload: object, cookie?: string) =>
+            app.inject({ method: 'PATCH', url: '/api/projects/p1', payload, ...(cookie ? { headers: { cookie } } : {}) });
+        const column = async () => (await testDb.selectFrom('projects').select('shared_runners').where('id', '=', 'p1').executeTakeFirstOrThrow()).shared_runners;
+        const audits = () => testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail']).where('action', '=', 'project.shared_runners').execute();
+
+        const denied = await patch({ shared_runners: true }, pa.cookie);
+        expect(denied.statusCode).toBe(403);
+        expect(denied.json().error).toBe('Org admins only');
+        expect(await column()).toBe(false);
+        expect((await patch({ name: 'x' }, pa.cookie)).statusCode).toBe(200);
+
+        const ok = await patch({ shared_runners: true });
+        expect(ok.statusCode).toBe(200);
+        expect(ok.json().shared_runners).toBe(true);
+        expect(await audits()).toEqual([{ action: 'project.shared_runners', target_type: 'project', target_id: 'p1', detail: { from: false, to: true } }]);
+
+        expect((await patch({ shared_runners: true })).statusCode).toBe(200);
+        expect(await audits()).toHaveLength(1);
+    });
+});
 
 describe('GET /api/projects/:id/health', () => {
     it('404s an unknown project and answers 30-day delivery numbers for a real one', async () => {

@@ -7,7 +7,7 @@ import { broadcastSSE } from '../routes/events.js';
 import { itemScope } from './sse-streams.js';
 import { combineCi, type CiResult, type GithubCheckRun, type GithubCommitStatus } from './ci-routing.js';
 import type { RedPr } from './ci-follow-through.js';
-import { callRunner } from './runner-rpc.js';
+import { callRunner, isRunnerOnline } from './runner-rpc.js';
 import { executionMode, userRunner } from './runner-exec.js';
 import type { ExternalLinkKind, ExternalPrState, IExternalCiCheck, IItemExternalLink, ILocalRpcResult } from '@atlas/shared';
 
@@ -245,9 +245,25 @@ async function syncPrStates(itemId: string, onlyStale: boolean): Promise<void> {
         return tokens.get(credentialId) ?? null;
     };
     // No credential: in runner mode the owner's runner reads it with their
-    // `gh`. None online → the link is left unchecked and the next tick retries.
+    // `gh`; failing that, the runner that ran the Task's latest run (a shared
+    // one, say) reads it with its own. Neither online → the link is left
+    // unchecked and the next tick retries.
     let runner: Promise<string | null> | null = null;
-    const ownerRunner = () => (runner ??= executionMode() === 'runner' ? userRunner(item.owner_user_id).catch(() => null) : Promise.resolve(null));
+    const prRunner = () =>
+        (runner ??=
+            executionMode() === 'runner'
+                ? userRunner(item.owner_user_id).catch(async () => {
+                      const last = await db
+                          .selectFrom('workflow_runs')
+                          .select('runner_id')
+                          .where('item_id', '=', itemId)
+                          .where('parent_workflow_run_id', 'is', null)
+                          .orderBy('started_at', 'desc')
+                          .limit(1)
+                          .executeTakeFirst();
+                      return last?.runner_id && isRunnerOnline(last.runner_id) ? last.runner_id : null;
+                  }).catch(() => null)
+                : Promise.resolve(null));
     let changed = false;
     let newlyMerged = false;
     const red: RedPr[] = [];
@@ -260,7 +276,7 @@ async function syncPrStates(itemId: string, onlyStale: boolean): Promise<void> {
             // CI reading stays as it was.
             pr = rest && { ...rest, ci: rest.state === 'open' && rest.headSha ? await fetchGithubCi(row.url, rest.headSha, token) : null };
         } else {
-            const runnerId = await ownerRunner();
+            const runnerId = await prRunner();
             if (!runnerId) continue;
             pr = await fetchGithubPrViaRunner(runnerId, row.url);
         }
