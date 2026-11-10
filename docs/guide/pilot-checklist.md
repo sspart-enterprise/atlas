@@ -9,7 +9,8 @@ Fill in **Pass when** as you go. If a step fails, send us what its last column a
 | Do | Pass when | If it fails, send us |
 |---|---|---|
 | Configure **Admin → SSO** for your provider (`install.md` §4, Groups table). Set the Groups claim and Extra scope for your provider; set an **Admin group**; on one team set **IdP group** to a group you control. | A member signs in. A member of the admin group is an org admin. A member of the mapped group sees that team's projects after signing in, and loses them at the next sign-in after leaving the group. A person outside the allowed domains is refused. The team changes show in **Admin → Audit log** as System. | The IdP product and version; whether groups came from the ID token or userinfo; the exact error on the sign-in page; the `[oidc]` lines from the server log (no tokens). |
-| Sign in as someone who is in no group, then as someone the IdP sends no groups for (claim not configured). | The person's role and teams are unchanged (groups unknown is not groups empty), and the server log has a `groups unknown` warning. | The server log lines. |
+| Sign in as an SSO-only admin who is in no group (the IdP sends an empty list). | They are a member now, not an admin, and they are off every mapped team. No warning is logged: an empty list is known. | The person's role and teams before and after. |
+| Sign in as someone the IdP sends no groups claim for (claim not configured), or a list with a non-string entry. | The person's role and teams are unchanged (groups unknown is not groups empty), and the server log has a `groups unknown` warning. | The server log lines. |
 | Entra ID only: sign in as someone in more than 200 groups. | Their role and teams are left unchanged. Fix: **Token configuration → Groups assigned to the application**, then sign in again. | The log line, and whether the fix changed it. |
 
 ## P2 Corporate proxy
