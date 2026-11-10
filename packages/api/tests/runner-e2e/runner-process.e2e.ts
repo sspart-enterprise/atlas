@@ -5,7 +5,8 @@
 // tests/runner-e2e/fake-claude.mjs and `gh` is tests/runner-e2e/fake-gh.cjs. Nothing in the gateway, the engine or the
 // runner is mocked; the in-process twin is src/services/runner-integration.test.ts.
 //
-// The cases share one org, one project and two runners and run in order: the
+// The cases share one org, one project and two personal runners (plus a
+// shared one that a single case registers and revokes) and run in order: the
 // later chaos cases (restarts, revocation) build on the runners the first
 // cases registered. Run: `pnpm -F @atlas/api test:runner-e2e`.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
@@ -152,10 +153,11 @@ interface IRegistered {
 }
 
 /** `atlas-runner configure` → code on stdout → the user approves → token saved; then `atlas-runner run`. */
-async function register(cookie: string, name: string, m: IMachine, serverUrl = url): Promise<IRegistered> {
+async function register(cookie: string, name: string, m: IMachine, serverUrl = url, shared?: { labels: string[] }): Promise<IRegistered> {
     const configure = new RunnerProcess(['configure', '--url', serverUrl, '--name', name, '--workspace', m.workspace, '--proxy-port', String(m.proxyPort)], m);
     const code = await until('the device code on stdout', () => /enter code\s+(\S+)/.exec(configure.out)?.[1]);
-    const approve = await app.inject({ method: 'POST', url: '/api/runners/approve', headers: { cookie, origin: TEST_ORIGIN }, payload: { user_code: code, approve: true } });
+    const payload = { user_code: code, approve: true, ...(shared ? { shared: true, labels: shared.labels } : {}) };
+    const approve = await app.inject({ method: 'POST', url: '/api/runners/approve', headers: { cookie, origin: TEST_ORIGIN }, payload });
     expect(approve.statusCode).toBe(200);
     expect(await configure.exited).toBe(0);
     expect(configure.out).toContain(`Runner "${name}" is connected.`);
@@ -541,6 +543,54 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         // Bob's own work picks Bob's runner, never Ada's, and Ada's runner is not Bob's to name.
         const standalone = await app.inject({ method: 'POST', url: '/api/cli/sessions/standalone', headers: { cookie: member.cookie, origin: TEST_ORIGIN }, payload: { folder_path: b.m.home, runner_id: a.runnerId } });
         expect(standalone.statusCode).toBe(404);
+    });
+
+    it('completes a Task on a shared runner while its owner’s runner is offline', async () => {
+        // Cara: a project member whose own runner is registered, then dies.
+        const created = await app.inject({
+            method: 'POST',
+            url: '/api/admin/users',
+            headers: { cookie: admin.cookie, origin: TEST_ORIGIN },
+            payload: { email: 'cara@acme.test', display_name: 'Cara', org_role: 'member', password: 'a third long password' },
+        });
+        expect(created.statusCode).toBe(201);
+        const login = await app.inject({ method: 'POST', url: '/api/auth/login', headers: { origin: TEST_ORIGIN }, payload: { email: 'cara@acme.test', password: 'a third long password' } });
+        expect(login.statusCode).toBe(200);
+        const cara = { id: (login.json() as { id: string }).id, cookie: cookieOf(login) };
+        await testDb.insertInto('project_members').values({ project_id: projectId, user_id: cara.id, role: 'member' }).execute();
+        const hers = await register(cara.cookie, 'cara-box', await machine('cara'));
+        await hers.proc.kill();
+        await until('cara-box offline', () => !isRunnerOnline(hers.runnerId));
+        const shared = await register(admin.cookie, 'build-01', await machine('shared'), url, { labels: ['linux'] });
+        expect(await testDb.selectFrom('runners').select(['user_id', 'labels']).where('id', '=', shared.runnerId).executeTakeFirstOrThrow()).toEqual({ user_id: null, labels: ['linux'] });
+
+        // Not allowed yet: the Task waits.
+        const itemId = await queueTask(projectId, workflowId, cara.id, 'Cara’s task');
+        await kickWorkflowDispatch('test');
+        await sleep(1500);
+        expect(await runOf(itemId)).toBeUndefined();
+
+        // An org admin allows shared runners on the project: dispatch starts it there.
+        const allow = await app.inject({ method: 'PATCH', url: `/api/projects/${projectId}`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN }, payload: { shared_runners: true } });
+        expect(allow.statusCode).toBe(200);
+        const run = await finished(itemId);
+        expect(run).toMatchObject({ status: 'completed', runner_id: shared.runnerId, started_by_user_id: cara.id });
+        const jobs = await testDb.selectFrom('runner_jobs').select('runner_id').where('workflow_run_id', '=', run.id).execute();
+        expect(new Set(jobs.map((j) => j.runner_id))).toEqual(new Set([shared.runnerId]));
+        // The push carries the shared machine's git identity, not Cara's.
+        const repo = await testDb.selectFrom('project_repos').select('git_path').where('project_id', '=', projectId).executeTakeFirstOrThrow();
+        expect(execFileSync('git', ['-C', repo.git_path, 'log', '-1', '--format=%an', `atlas/wf/${itemId}`], { encoding: 'utf8' }).trim()).toBe('Runner shared');
+
+        // Interactive work stays personal: Cara cannot open a terminal on the shared machine.
+        const terminal = await app.inject({ method: 'POST', url: '/api/cli/sessions/standalone', headers: { cookie: cara.cookie, origin: TEST_ORIGIN }, payload: { folder_path: shared.m.home, runner_id: shared.runnerId } });
+        expect(terminal.statusCode).toBe(404);
+
+        // Leave the stack as the later cases expect it: switch off, shared runner revoked.
+        const disallow = await app.inject({ method: 'PATCH', url: `/api/projects/${projectId}`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN }, payload: { shared_runners: false } });
+        expect(disallow.statusCode).toBe(200);
+        const revoke = await app.inject({ method: 'DELETE', url: `/api/runners/${shared.runnerId}`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN } });
+        expect(revoke.statusCode).toBe(204);
+        expect(await shared.proc.exited).toBe(1);
     });
 
     it('survives a network blip mid-job: the runner reconnects (replacing its half-open socket) and the result arrives', async () => {

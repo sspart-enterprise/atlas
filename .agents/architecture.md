@@ -1,6 +1,6 @@
 # Architecture
 
-Atlas Enterprise is a multi-user web app for running AI-agent workflows against an organisation's git repos (ADR 0032). One **server** per customer (cloud-hosted or on-prem) holds the database, the workflow engine, the web app and every secret; people sign in (OIDC or a break-glass account) and share projects by role. The agent CLIs and git run on each person's machine in **`atlas-runner`** (see *Runners* below).
+Atlas Enterprise is a multi-user web app for running AI-agent workflows against an organisation's git repos (ADR 0032). One **server** per customer (cloud-hosted or on-prem) holds the database, the workflow engine, the web app and every secret; people sign in (OIDC or a break-glass account) and share projects by role. The agent CLIs and git run in **`atlas-runner`**: on each person's machine, or on a **shared runner** (no owner, registered by an org admin, ADR 0035) that serves the projects an org admin has opened to it (see *Runners* below).
 
 ## Deployment (Atlas Enterprise)
 
@@ -293,11 +293,12 @@ Off-switches: set the workflow `inactive` (dispatch skips it), take the Task off
 
 ## Runners (Atlas Enterprise P3)
 
-Execution of a workflow run happens on **`atlas-runner`** (`packages/runner`) on the Task owner's machine, with their own git, `gh` and AI-CLI logins. The server keeps the graph, prompt staging, secrets, parsers, notifications and the DB.
+Execution of a workflow run happens on **`atlas-runner`** (`packages/runner`): on the Task owner's machine with their own git, `gh` and AI-CLI logins, or, when none of theirs is free and an org admin has turned shared runners on for the project, on a **shared runner** (`runners.user_id` NULL, ADR 0035) with that machine's own logins. Interactive work (terminals, Run-now, agent tests, reveal, the folder picker) stays on the caller's own runner. The server keeps the graph, prompt staging, secrets, parsers, notifications and the DB.
 
 ```
 atlas-runner configure ──POST /api/runners/device-code──▶ code KQ7M-2XPD (memory, 10 min)
 user opens /runners/connect?code=… ──POST /api/runners/approve──▶ runners row (token sha256)
+org admin ticks "Shared runner" ──POST /api/runners/approve {shared, labels}──▶ runners row with user_id NULL
 atlas-runner run ──WS /api/runners/connect (Bearer atrn_…)──▶ hello → welcome, heartbeat 15 s
 
 dispatch (ATLAS_EXECUTION=runner, default)

@@ -1,7 +1,7 @@
 # 0032. Atlas Enterprise: Multi-User Server, Licenses, SSO and Local Runners
 
 **Date:** 2026-10-27
-**Status:** Accepted (implemented in phases P0–P5). Supersedes [ADR 0026](0026-team-config-sync.md).
+**Status:** Accepted (implemented in phases P0–P5). Supersedes [ADR 0026](0026-team-config-sync.md). Amended by [ADR 0035](0035-shared-runners.md) (shared runners).
 
 ## Context
 
