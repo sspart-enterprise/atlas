@@ -166,13 +166,6 @@ export function Tasks() {
         refetch: refetchTasks,
     } = useTasks(projectId);
 
-    const selectedProjectIds = useMemo(
-        () => [
-            ...new Set(scopedTasks.filter((t) => selectedIds.has(t.id)).map((t) => t.project_id)),
-        ],
-        [scopedTasks, selectedIds]
-    );
-
     function toggleSelect(id: string) {
         setSelectedIds((prev) => {
             const next = new Set(prev);
@@ -182,7 +175,7 @@ export function Tasks() {
     }
 
     async function queueSelected(workflowId: string) {
-        const ids = [...selectedIds];
+        const ids = visibleSelected.map((t) => t.id);
         try {
             const res = await queueItems.mutateAsync({ workflowId, itemIds: ids });
             const first = res.failed[0];
@@ -219,6 +212,16 @@ export function Tasks() {
             return true;
         });
     }, [scopedTasks, filterKey, statusFilter, searchQuery]);
+
+    // Selected Tasks a filter or search has hidden are not sent, counted or shown.
+    const visibleSelected = useMemo(
+        () => filtered.filter((t) => selectedIds.has(t.id)),
+        [filtered, selectedIds]
+    );
+    const selectedProjectIds = useMemo(
+        () => [...new Set(visibleSelected.map((t) => t.project_id))],
+        [visibleSelected]
+    );
 
     const counts = useMemo<Record<TaskFilterKey, number>>(() => {
         const base = scopedTasks.filter((e) => {
@@ -394,9 +397,10 @@ export function Tasks() {
                 />
             ) : (
                 <>
-                    {!isMobile && selectedIds.size > 0 && (
+                    {!isMobile && visibleSelected.length > 0 && (
                         <BulkBar
-                            selected={selectedIds.size}
+                            key={selectedProjectIds.length === 1 ? selectedProjectIds[0] : ''}
+                            selected={visibleSelected.length}
                             projectIds={selectedProjectIds}
                             onQueue={(wf) => void queueSelected(wf)}
                             onClear={() => setSelectedIds(new Set())}
@@ -406,8 +410,8 @@ export function Tasks() {
                     <TaskTable
                         rows={filtered}
                         selectedIds={selectedIds}
-                        onToggleSelect={toggleSelect}
-                        selectable={(t) => roleOf(t.project_id).canWrite}
+                        onToggleSelect={isMobile ? undefined : toggleSelect}
+                        selectable={isMobile ? undefined : (t) => roleOf(t.project_id).canWrite}
                         projects={projects}
                         agents={agents}
                         ownerName={ownerName}

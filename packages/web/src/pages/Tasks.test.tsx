@@ -602,6 +602,44 @@ describe('Tasks page', () => {
             expect(screen.getByRole('checkbox', { name: 'Select ATL-1' })).not.toBeChecked();
         });
 
+        it('a selected Task a search hides is not counted or sent', async () => {
+            const queued = bulkHandlers({ queued: ['ATL-1'], failed: [] });
+            renderWithProviders(<Tasks />, { initialEntries: ['/tasks'] });
+            await screen.findByText('Refunds automation');
+            pick('ATL-1');
+            pick('ATL-2');
+            fireEvent.change(screen.getByLabelText('Search tasks'), { target: { value: 'Refunds' } });
+            const bar = await screen.findByRole('region', { name: 'Bulk actions' });
+            await waitFor(() => expect(within(bar).getByText('1 selected')).toBeInTheDocument());
+            const select = within(bar).getByRole('combobox', { name: 'Workflow' });
+            await waitFor(() => expect(within(select).getByText('Delivery')).toBeInTheDocument());
+            fireEvent.change(select, { target: { value: 'wf1' } });
+            fireEvent.click(within(bar).getByRole('button', { name: 'Queue' }));
+            await waitFor(() => expect(queued).toEqual([{ item_ids: ['ATL-1'] }]));
+        });
+
+        it('a phone gets no checkboxes', async () => {
+            const orig = window.matchMedia;
+            window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+                matches: query.includes('(max-width'),
+                media: query,
+                onchange: null,
+                addListener: vi.fn(),
+                removeListener: vi.fn(),
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+                dispatchEvent: vi.fn(),
+            }));
+            try {
+                bulkHandlers({ queued: [], failed: [] });
+                renderWithProviders(<Tasks />, { initialEntries: ['/tasks'] });
+                await screen.findByText('Refunds automation');
+                expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+            } finally {
+                window.matchMedia = orig;
+            }
+        });
+
         it('Tasks of two projects get the one-project sentence and no picker', async () => {
             bulkHandlers({ queued: [], failed: [] }, [
                 makeTaskListItem({ id: 'TWO-1', title: 'Elsewhere', project_id: 'p2' }),

@@ -38,10 +38,10 @@ interface Props {
     page?: number;
     onPageChange?: (page: number) => void;
     /** Bulk selection: with `onToggleSelect` a leading checkbox column appears. */
-    selectedIds?: ReadonlySet<string>;
-    onToggleSelect?: (id: string) => void;
+    selectedIds?: ReadonlySet<string> | undefined;
+    onToggleSelect?: ((id: string) => void) | undefined;
     /** Rows it returns false for get no checkbox (default: every row). */
-    selectable?: (row: ITaskListItem) => boolean;
+    selectable?: ((row: ITaskListItem) => boolean) | undefined;
 }
 
 type SortKey = 'id' | 'title' | 'updated' | null;
