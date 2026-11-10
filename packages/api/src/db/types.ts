@@ -97,6 +97,8 @@ export interface ProjectMembersTable {
 export interface TeamsTable {
     id: string;
     name: string;
+    // Migration 016: the IdP group this team mirrors at SSO sign-in.
+    idp_group: StrN;
     created_at: CreatedAt;
 }
 

@@ -99,15 +99,23 @@ some providers refuse a scope they do not know.
 |---|---|---|---|
 | Okta | `groups` | `groups` | Add a groups claim to the authorization server. |
 | Entra ID | blank | `groups` | Values are group Object IDs, not names: put the Object ID in **Admin group**. Add the groups claim under **Token configuration** and choose **Groups assigned to the application**: a user in more than 200 groups otherwise gets a token without the list ("overage"), which Atlas reads as groups unknown. |
-| Keycloak | `groups` | `groups` | Create a `groups` client scope with a **Group Membership** mapper and add it to the client. |
+| Keycloak | `groups` | `groups` | Create a `groups` client scope with a **Group Membership** mapper and add it to the client. Matching is exact: turn off **Full group path** in the mapper, or write the group with its leading slash (`/engineering`). |
 | Google Workspace | blank | — | Google sends no group claim; manage admins in **Admin → Users** instead. |
 
-When the ID token has no list under the claim and an admin group is set, Atlas asks the provider's
+When the ID token has no list under the claim and an admin group or a team's IdP group is set, Atlas asks the provider's
 userinfo endpoint. If that call fails, or answers for a different user, the sign-in fails and nothing
 changes. If neither the token nor userinfo lists groups, Atlas treats the groups as unknown: the
-person's role is left as it was and a warning is logged. So someone removed from the admin group in
+person's role and teams are left as they were and a warning is logged. A list with anything but
+plain strings in it counts as unknown too. So someone removed from the admin group in
 the provider keeps admin until their groups can be read again; demote them in **Admin → Users** if
 that matters.
+
+A team can follow an IdP group: set **IdP group** on the team in **Admin → Teams**. At each SSO
+sign-in, a person in that group who is not on the team joins it as Member, and a person on the team
+who is not in the group leaves it, including someone added by hand. A role an admin raised for a
+synced person stays. Teams with no IdP group are never touched, nor are accounts with a local
+password (break-glass). Group values match exactly, case included (Entra ID: the group's Object ID).
+These changes appear in **Admin → Audit log** as System.
 
 Only verified email addresses in the allowed domains can sign in. An org admin can turn off password
 sign-in (`local_login_enabled: false`) once SSO works.

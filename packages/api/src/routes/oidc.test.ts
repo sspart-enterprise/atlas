@@ -338,4 +338,121 @@ describe('OIDC groups', () => {
             warn.mockRestore();
         }
     });
+
+    it('h) a groups list with a non-string entry counts as unknown, never as "[object Object]"', async () => {
+        await signIn({ ...base, groups: ['atlas-admins'] });
+        const res = await signIn({ ...base, groups: [{ id: 'atlas-admins' }] }, {}, { userinfo: { sub: 'sub-ada' } });
+        expect(res.headers['location']).toBe('/');
+        expect((await userByEmail('ada@example.com')).org_role).toBe('admin');
+    });
+});
+
+describe('OIDC group → team', () => {
+    let eng: { id: string };
+    let ops: { id: string };
+    let manual: { id: string };
+    const team = (name: string, idp_group: string | null) =>
+        testDb.insertInto('teams').values({ id: `t-${name}`, name, idp_group }).returning('id').executeTakeFirstOrThrow();
+    const teamsOf = async (email: string) => {
+        const rows = await testDb
+            .selectFrom('team_members as tm')
+            .innerJoin('teams as t', 't.id', 'tm.team_id')
+            .innerJoin('users as u', 'u.id', 'tm.user_id')
+            .select(['t.name', 'tm.role'])
+            .where('u.email', '=', email)
+            .execute();
+        return Object.fromEntries(rows.map((r) => [r.name, r.role]));
+    };
+    const auditRows = (action: string) =>
+        testDb.selectFrom('audit_log').select(['user_id', 'target_type', 'target_id', 'detail']).where('action', '=', action).orderBy('target_id').execute();
+    const setRole = (teamId: string, userId: string, role: 'admin' | 'member' | 'viewer') =>
+        testDb.updateTable('team_members').set({ role }).where('team_id', '=', teamId).where('user_id', '=', userId).execute();
+    const addMember = (teamId: string, userId: string, role: 'admin' | 'member' | 'viewer') =>
+        testDb.insertInto('team_members').values({ team_id: teamId, user_id: userId, role }).execute();
+    const deactivate = (userId: string) => testDb.updateTable('users').set({ status: 'deactivated' }).where('id', '=', userId).execute();
+
+    beforeEach(async () => {
+        eng = await team('eng', 'engineering');
+        ops = await team('ops', 'operations');
+        manual = await team('manual', null);
+    });
+
+    it('a) adds the person to each mapped team as member, audited as System', async () => {
+        await signIn({ ...base, groups: ['engineering', 'operations'] });
+        const ada = await userByEmail('ada@example.com');
+        expect(await teamsOf('ada@example.com')).toEqual({ eng: 'member', ops: 'member' });
+        expect(await auditRows('team.member.add')).toEqual([
+            expect.objectContaining({
+                user_id: null,
+                target_type: 'team',
+                target_id: eng.id,
+                detail: { user_id: ada.id, role: 'member', via: 'sso', group: 'engineering' },
+            }),
+            expect.objectContaining({
+                user_id: null,
+                target_id: ops.id,
+                detail: { user_id: ada.id, role: 'member', via: 'sso', group: 'operations' },
+            }),
+        ]);
+    });
+
+    it('b) removes them from a mapped team when they leave the group, and keeps a role an admin raised', async () => {
+        await signIn({ ...base, groups: ['engineering', 'operations'] });
+        const ada = await userByEmail('ada@example.com');
+        await setRole(eng.id, ada.id, 'admin');
+        await setRole(ops.id, ada.id, 'viewer');
+        await signIn({ ...base, groups: ['engineering'] });
+        expect(await teamsOf('ada@example.com')).toEqual({ eng: 'admin' });
+        expect(await auditRows('team.member.remove')).toEqual([
+            expect.objectContaining({ user_id: null, target_id: ops.id, detail: { user_id: ada.id, role: 'viewer', via: 'sso', group: 'operations' } }),
+        ]);
+    });
+
+    it('c) never touches a team with no IdP group', async () => {
+        const ada = await createUser({ email: 'ada@example.com', display_name: 'Ada', org_role: 'member' });
+        await addMember(manual.id, ada.id, 'viewer');
+        await signIn({ ...base, groups: [] });
+        expect(await teamsOf('ada@example.com')).toEqual({ manual: 'viewer' });
+    });
+
+    it('c2) removes someone added by hand to a mapped team who is not in the group', async () => {
+        const ada = await createUser({ email: 'ada@example.com', display_name: 'Ada', org_role: 'member' });
+        await addMember(eng.id, ada.id, 'member');
+        await signIn({ ...base, groups: ['operations'] });
+        expect(await teamsOf('ada@example.com')).toEqual({ ops: 'member' });
+    });
+
+    it('d) groups unknown (no claim in the ID token or userinfo) changes no team', async () => {
+        await signIn({ ...base, groups: ['engineering'] });
+        await signIn(base);
+        expect(await teamsOf('ada@example.com')).toEqual({ eng: 'member' });
+    });
+
+    it('d2) with no admin group, a mapped team still makes the login read userinfo', async () => {
+        await testDb.updateTable('org_settings').set({ oidc_admin_group: null }).execute();
+        const before = idp.userinfoCalls;
+        await signIn(base, {}, { userinfo: { sub: 'sub-ada', groups: ['operations'] } });
+        expect(idp.userinfoCalls).toBe(before + 1);
+        expect(await teamsOf('ada@example.com')).toEqual({ ops: 'member' });
+    });
+
+    it('e) skips a break-glass account', async () => {
+        await createUser({ email: 'admin@example.com', display_name: 'Admin', org_role: 'admin', password_hash: await hashPassword('correct horse battery') });
+        await signIn({ sub: 'sub-admin', email: 'admin@example.com', email_verified: true, groups: ['engineering'] });
+        expect(await teamsOf('admin@example.com')).toEqual({});
+    });
+
+    it('f) a refused login changes no team', async () => {
+        await signIn({ ...base, groups: ['engineering'] });
+        await deactivate((await userByEmail('ada@example.com')).id);
+        await signIn({ ...base, groups: [] });
+        expect(await teamsOf('ada@example.com')).toEqual({ eng: 'member' });
+    });
+
+    it('g) a second identical sign-in writes no audit row', async () => {
+        await signIn({ ...base, groups: ['engineering'] });
+        await signIn({ ...base, groups: ['engineering'] });
+        expect(await auditRows('team.member.add')).toHaveLength(1);
+        expect(await auditRows('team.member.remove')).toHaveLength(0);
+    });
 });

@@ -8,9 +8,7 @@ When a stub is shipped (or removed), delete its row here AND update the page doc
 
 ## UI elements that toast / disable instead of working
 
-| Feature | Location (file:line) | Page doc | Trigger UI | What it should do | Blocking on |
-|---|---|---|---|---|---|
-| **SSO group → team** | — (not built) | [`46-admin-teams`](pages/46-admin-teams.md) | None: team membership is set by hand on Admin → Teams | Map an OIDC group claim to a team at sign-in, as `oidc_admin_group` does for the org admin role | An IdP to test group claims against |
+None today. Add a row here (Feature, Location, Page doc, Trigger UI, What it should do, Blocking on) for any control that toasts or sits disabled on purpose.
 
 ---
 

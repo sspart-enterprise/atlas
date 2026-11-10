@@ -29,37 +29,44 @@ import {
     useCreateTeam,
     useDeleteTeam,
     useRemoveTeamMember,
-    useRenameTeam,
     useSetTeamMember,
+    useUpdateTeam,
 } from '../hooks/useTeam.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
-/** Create and rename share one dialog: a name, nothing else. */
+/** Create and edit share one dialog: a name and an optional IdP group. */
 function TeamNameDialog({ team, open, onClose }: { team: ITeamDetail | null; open: boolean; onClose: () => void }) {
     const create = useCreateTeam();
-    const rename = useRenameTeam();
+    const update = useUpdateTeam();
     const [name, setName] = useState(team?.name ?? '');
-    const busy = create.isPending || rename.isPending;
-    const error = create.error ?? rename.error;
+    const [idpGroup, setIdpGroup] = useState(team?.idp_group ?? '');
+    const busy = create.isPending || update.isPending;
+    const error = create.error ?? update.error;
     const close = () => {
         create.reset();
-        rename.reset();
+        update.reset();
         onClose();
     };
     const submit = () => {
-        const trimmed = name.trim();
-        if (team) rename.mutate({ id: team.id, name: trimmed }, { onSuccess: close });
-        else create.mutate(trimmed, { onSuccess: close });
+        const input = { name: name.trim(), idp_group: idpGroup.trim() || null };
+        if (team) update.mutate({ id: team.id, ...input }, { onSuccess: close });
+        else create.mutate(input, { onSuccess: close });
     };
     return (
         <Dialog open={open} onClose={close} fullWidth maxWidth="xs">
-            <DialogTitle>{team ? 'Rename team' : 'New team'}</DialogTitle>
+            <DialogTitle>{team ? 'Edit team' : 'New team'}</DialogTitle>
             <DialogContent>
                 <Stack spacing={2} sx={{ pt: 1 }}>
                     <TextField label="Team name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
+                    <TextField
+                        label="IdP group"
+                        value={idpGroup}
+                        onChange={(e) => setIdpGroup(e.target.value)}
+                        helperText="People in this group join the team as Member when they sign in with SSO, and leave it when they leave the group. Use the exact value your IdP sends (Entra ID: the group's Object ID). People added by hand who are not in the group are removed at their next sign-in."
+                    />
                     {error && <Alert severity="error">{error.message}</Alert>}
                 </Stack>
             </DialogContent>
@@ -77,7 +84,7 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
     const setMember = useSetTeamMember();
     const removeMember = useRemoveTeamMember();
     const del = useDeleteTeam();
-    const [renaming, setRenaming] = useState(false);
+    const [editing, setEditing] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [userId, setUserId] = useState('');
     const [role, setRole] = useState<ProjectRole>('member');
@@ -87,11 +94,18 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
     return (
         <Paper variant="outlined" sx={{ p: 3 }} data-testid={`team-${team.name}`}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, flex: 1 }}>
-                    {team.name}
-                </Typography>
-                <Button size="small" onClick={() => setRenaming(true)}>
-                    Rename
+                <Box sx={{ flex: 1 }}>
+                    <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
+                        {team.name}
+                    </Typography>
+                    {team.idp_group && (
+                        <Typography data-testid="team-idp-group" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                            Synced from IdP group {team.idp_group}
+                        </Typography>
+                    )}
+                </Box>
+                <Button size="small" onClick={() => setEditing(true)}>
+                    Edit
                 </Button>
                 <Button size="small" color="error" onClick={() => setDeleting(true)}>
                     Delete
@@ -203,7 +217,7 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                 </Box>
             )}
 
-            {renaming && <TeamNameDialog team={team} open onClose={() => setRenaming(false)} />}
+            {editing && <TeamNameDialog team={team} open onClose={() => setEditing(false)} />}
             <ConfirmActionModal
                 open={deleting}
                 title={`Delete ${team.name}?`}

@@ -17,6 +17,7 @@ const cat = makeUser({ id: 'u-cat', org_role: 'member', display_name: 'Cat Membe
 const platform: ITeamDetail = {
     id: 't1',
     name: 'Platform',
+    idp_group: null,
     created_at: '2026-10-01T00:00:00Z',
     members: [{ team_id: 't1', user_id: 'u-bob', role: 'member', display_name: 'Bob Member', email: 'bob@x.io', status: 'active' }],
     projects: [{ id: 'p1', name: 'Atlas' }],
@@ -52,8 +53,45 @@ describe('AdminTeams', () => {
         await userEvent.click(screen.getByRole('button', { name: 'New team' }));
         await userEvent.type(screen.getByLabelText(/Team name/), 'Platform');
         await userEvent.click(screen.getByRole('button', { name: 'Create team' }));
-        await waitFor(() => expect(sent).toEqual([{ name: 'Platform' }]));
+        await waitFor(() => expect(sent).toEqual([{ name: 'Platform', idp_group: null }]));
         expect(await screen.findByText('A team with that name already exists')).toBeInTheDocument();
+    });
+
+    it('creates a team with an IdP group and shows it on the card', async () => {
+        const sent: unknown[] = [];
+        let teams: ITeamDetail[] = [];
+        server.use(
+            http.post(`${BASE}/admin/teams`, async ({ request }) => {
+                sent.push(await request.json());
+                teams = [{ ...platform, idp_group: 'engineering', members: [], projects: [] }];
+                return HttpResponse.json(teams[0], { status: 201 });
+            }),
+        );
+        mount([]);
+        server.use(http.get(`${BASE}/admin/teams`, () => HttpResponse.json(teams)));
+        await userEvent.click(await screen.findByRole('button', { name: 'New team' }));
+        await userEvent.type(screen.getByLabelText(/Team name/), 'Platform');
+        expect(screen.getByText(/the group's Object ID/)).toBeInTheDocument();
+        await userEvent.type(screen.getByLabelText(/IdP group/), 'engineering');
+        await userEvent.click(screen.getByRole('button', { name: 'Create team' }));
+        await waitFor(() => expect(sent).toEqual([{ name: 'Platform', idp_group: 'engineering' }]));
+        expect(await screen.findByTestId('team-idp-group')).toHaveTextContent('Synced from IdP group engineering');
+    });
+
+    it('sends idp_group: null when the field is cleared', async () => {
+        let sent: unknown = null;
+        server.use(
+            http.patch(`${BASE}/admin/teams/t1`, async ({ request }) => {
+                sent = await request.json();
+                return HttpResponse.json({ ...platform, idp_group: null });
+            }),
+        );
+        mount([{ ...platform, idp_group: 'engineering' }]);
+        await userEvent.click(within(await screen.findByTestId('team-Platform')).getByRole('button', { name: 'Edit' }));
+        expect(screen.getByRole('heading', { name: 'Edit team' })).toBeInTheDocument();
+        await userEvent.clear(screen.getByLabelText(/IdP group/));
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(sent).toEqual({ name: 'Platform', idp_group: null }));
     });
 
     it('renames a team', async () => {
@@ -65,12 +103,12 @@ describe('AdminTeams', () => {
             }),
         );
         mount();
-        await userEvent.click(within(await screen.findByTestId('team-Platform')).getByRole('button', { name: 'Rename' }));
+        await userEvent.click(within(await screen.findByTestId('team-Platform')).getByRole('button', { name: 'Edit' }));
         const name = screen.getByLabelText(/Team name/);
         await userEvent.clear(name);
         await userEvent.type(name, 'Core');
         await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-        await waitFor(() => expect(sent).toEqual({ name: 'Core' }));
+        await waitFor(() => expect(sent).toEqual({ name: 'Core', idp_group: null }));
     });
 
     it('deletes a team only after confirming', async () => {
@@ -123,6 +161,7 @@ describe('AdminTeams', () => {
     it('says when a team has no people or projects', async () => {
         mount([{ ...platform, members: [], projects: [] }]);
         expect(await screen.findByText('No one on this team yet.')).toBeInTheDocument();
+        expect(screen.queryByTestId('team-idp-group')).toBeNull();
         expect(screen.getByText("No projects yet. Pick this team on a project's Members tab.")).toBeInTheDocument();
     });
 

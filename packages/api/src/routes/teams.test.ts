@@ -79,6 +79,29 @@ describe('Admin → Teams CRUD', () => {
         }
     });
 
+    it('sets, changes and clears a team’s IdP group; a duplicate is 409', async () => {
+        const post = (payload: object) => call(admin.cookie, 'POST', '/api/admin/teams', payload);
+        const patch = (id: string, payload: object) => call(admin.cookie, 'PATCH', `/api/admin/teams/${id}`, payload);
+        const a = (await post({ name: 'A', idp_group: ' engineering ' })).json();
+        expect(a.idp_group).toBe('engineering');
+        expect((await post({ name: 'Z' })).json().idp_group).toBeNull();
+        const dup = await post({ name: 'B', idp_group: 'engineering' });
+        expect(dup.statusCode).toBe(409);
+        expect(dup.json().error).toBe('Another team is already mapped to that group');
+        expect((await post({ name: 'A', idp_group: 'other' })).json().error).toBe('A team with that name already exists');
+        expect((await patch(a.id, { name: 'A' })).json().idp_group).toBe('engineering');
+        const z = (await call(admin.cookie, 'GET', '/api/admin/teams')).json().find((t: { name: string }) => t.name === 'Z');
+        expect((await patch(z.id, { name: 'Z', idp_group: 'engineering' })).json().error).toBe('Another team is already mapped to that group');
+        expect((await patch(a.id, { name: 'A', idp_group: null })).json().idp_group).toBeNull();
+        expect((await post({ name: 'C', idp_group: '' })).statusCode).toBe(400);
+        const updates = await audits('team.update');
+        expect(updates.map((u) => u.detail)).toEqual([
+            { from: 'A', to: 'A' },
+            { from: 'A', to: 'A', idp_group: { from: 'engineering', to: null } },
+        ]);
+        expect((await audits('team.create')).map((c) => c.detail)).toContainEqual({ name: 'A', idp_group: 'engineering' });
+    });
+
     it('is org admins only', async () => {
         const bob = await createTestUser();
         expect((await call(bob.cookie, 'GET', '/api/admin/teams')).statusCode).toBe(403);

@@ -742,6 +742,8 @@ export interface IProjectMember {
 export interface ITeam {
     id: string;
     name: string;
+    /** The IdP group whose people this team mirrors at SSO sign-in; null = managed by hand. */
+    idp_group: string | null;
     created_at: string;
 }
 

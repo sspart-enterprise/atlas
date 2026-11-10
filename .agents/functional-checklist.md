@@ -24,8 +24,8 @@ Two structural reasons they survived, worth knowing before adding a test:
 - **e2e specs stop at open/close.** `e2e/pages/credentials.spec.ts` (37 lines)
   never saves a credential and never reads one back.
 
-Triage against [`coming-soon.md`](coming-soon.md) first — 1 control toasts or
-sit disabled **on purpose**. A stub is not a bug.
+Triage against [`coming-soon.md`](coming-soon.md) first — no control toasts or
+sits disabled on purpose today; anything that does is a bug unless listed there.
 
 ---
 
@@ -68,8 +68,8 @@ condition and the automated test that proves it, or **GAP** where none does.
 |---|---|---|---|---|
 | G1 | `docker compose up` with `.env` (`ATLAS_MASTER_KEY`, `ATLAS_PUBLIC_URL`, `POSTGRES_PASSWORD`) | admin | a missing var fails at compose/boot with its name; healthcheck goes green; the setup token is in `docker logs` | `docker-drill.sh` install |
 | G2 | `/setup` stepper: token → break-glass admin → licence → SSO → org name + timezone | admin | lands signed in at `/`; a second `POST /api/setup` is 409; a mismatched `ATLAS_PUBLIC_URL` shows "Cross-origin request rejected" (documented in install.md §9) | `e2e/global-setup.ts` (every e2e run walks the stepper in a browser: token → admin → skip licence/SSO → org), `e2e/pages/setup-login.spec.ts`, `Setup.test.tsx` |
-| G3 | Licence + SSO | admin | seats `used of total`; "Sign in with SSO" appears only when configured; admin-group members become org admins | `admin-license.spec.ts`, `admin-sso.spec.ts`, `routes/oidc.test.ts` (mock IdP). Real IdP untested — see *Not testable in-house* |
-| G4 | Users, teams, project membership | admin | added users can sign in; a team grants its projects at the team role; "no seat" shows inline | `admin-users.spec.ts`, `flows/team-roles.spec.ts`, `flows/team-viewer.spec.ts`, `flows/teams.spec.ts` |
+| G3 | Licence + SSO | admin | seats `used of total`; "Sign in with SSO" appears only when configured; admin-group members become org admins; a team with an IdP group gains and loses people at sign-in | `admin-license.spec.ts`, `admin-sso.spec.ts`, `routes/oidc.test.ts` (mock IdP, `OIDC group → team`). Real IdP untested — see *Not testable in-house* |
+| G4 | Users, teams, project membership | admin | added users can sign in; a team grants its projects at the team role; a team's IdP group shows on its card and clears; "no seat" shows inline | `admin-users.spec.ts`, `flows/team-roles.spec.ts`, `flows/team-viewer.spec.ts`, `flows/teams.spec.ts`, `routes/teams.test.ts` |
 | G5 | Service credential → project → repos | admin | repo clone reaches a terminal state; connect errors show `ConnectErrorDetails` | `credentials-crud.spec.ts`, `project-repos-github.spec.ts`, `multi-repo.spec.ts` |
 | G6 | Workflow from template → project default workflow | admin | TaskNew preselects the default; Submit queues instead of "Nothing runs until the Task is queued" | `sdlc-full-chain.spec.ts`, `task-workflow-panel.spec.ts` |
 | G7 | Member installs the runner (`GET /runner/atlas-runner.tgz`), `configure` (device code at `/runners/connect`), `run` | member | `/runners` shows Online, **not** the "simulated" chip (real AI is the runner default); gh / claude / copilot shown per probe; gh logged out shows the amber note | `runner-process.e2e.ts` (real process), `e2e/pages/runners.spec.ts`, `Runners.test.tsx` (Connect runner) |

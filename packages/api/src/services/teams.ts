@@ -1,15 +1,32 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
+import type { Transaction } from 'kysely';
 import type { ITeam, ITeamDetail, ProjectRole } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
+import type { DB } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
-import { auditFrom } from './audit.js';
+import { auditFrom, writeAudit } from './audit.js';
 import { refreshStreamScopes } from './sse-streams.js';
 
 // Teams: people with a role, and the projects (`projects.team_id`) that inherit
 // it. The effective project role is computed by the `project_access` view.
 
-const isUniqueViolation = (err: unknown) => (err as { code?: string }).code === '23505';
+/** A unique violation on name or idp_group, as the 409 the admin sees; anything else is rethrown. */
+function conflictOr(err: unknown): never {
+    const { code, constraint } = err as { code?: string; constraint?: string };
+    if (code === '23505' && constraint === 'teams_idp_group_key') {
+        throw new ApiError('conflict', 'Another team is already mapped to that group', 409);
+    }
+    if (code === '23505') throw new ApiError('conflict', 'A team with that name already exists', 409);
+    /* v8 ignore next */
+    throw err;
+}
+
+interface ITeamInput {
+    name: string;
+    /** Omitted = unchanged (update) or none (create); null = cleared. */
+    idp_group?: string | null | undefined;
+}
 
 async function teamOr404(id: string): Promise<ITeam> {
     const row = await db.selectFrom('teams').selectAll().where('id', '=', id).executeTakeFirst();
@@ -42,30 +59,89 @@ export const teamsService = {
         }));
     },
 
-    async create(req: FastifyRequest, name: string): Promise<ITeam> {
+    async create(req: FastifyRequest, input: ITeamInput): Promise<ITeam> {
         const id = randomUUID();
-        try {
-            await db.insertInto('teams').values({ id, name }).execute();
-        } catch (err) {
-            if (isUniqueViolation(err)) throw new ApiError('conflict', 'A team with that name already exists', 409);
-            /* v8 ignore next */
-            throw err;
-        }
-        await auditFrom(req, 'team.create', { type: 'team', id }, { name });
+        const idp_group = input.idp_group ?? null;
+        await db.insertInto('teams').values({ id, name: input.name, idp_group }).execute().catch(conflictOr);
+        await auditFrom(req, 'team.create', { type: 'team', id }, { name: input.name, ...(idp_group ? { idp_group } : {}) });
         return teamOr404(id);
     },
 
-    async rename(req: FastifyRequest, id: string, name: string): Promise<ITeam> {
+    async update(req: FastifyRequest, id: string, input: ITeamInput): Promise<ITeam> {
         const before = await teamOr404(id);
-        try {
-            await db.updateTable('teams').set({ name }).where('id', '=', id).execute();
-        } catch (err) {
-            if (isUniqueViolation(err)) throw new ApiError('conflict', 'A team with that name already exists', 409);
-            /* v8 ignore next */
-            throw err;
-        }
-        await auditFrom(req, 'team.update', { type: 'team', id }, { from: before.name, to: name });
+        const idp_group = input.idp_group === undefined ? before.idp_group : input.idp_group;
+        await db.updateTable('teams').set({ name: input.name, idp_group }).where('id', '=', id).execute().catch(conflictOr);
+        await auditFrom(
+            req,
+            'team.update',
+            { type: 'team', id },
+            {
+                from: before.name,
+                to: input.name,
+                ...(idp_group !== before.idp_group ? { idp_group: { from: before.idp_group, to: idp_group } } : {}),
+            },
+        );
         return teamOr404(id);
+    },
+
+    /**
+     * SSO sign-in: make the person's membership of every team mapped to an IdP
+     * group match `groups` (decision 7). Joins as member; an existing member's
+     * role is left alone; teams without a group are never touched. Audited as
+     * System. Returns whether any membership changed.
+     */
+    async syncIdpTeams(userId: string, groups: readonly string[], trx: Transaction<DB>): Promise<boolean> {
+        const list = [...groups];
+        const mapped = await trx.selectFrom('teams').select(['id', 'idp_group']).where('idp_group', 'is not', null).execute();
+        const groupOf = new Map(mapped.map((t) => [t.id, t.idp_group]));
+        const added = list.length
+            ? await trx
+                  .insertInto('team_members')
+                  .columns(['team_id', 'user_id', 'role'])
+                  .expression((eb) =>
+                      eb
+                          .selectFrom('teams')
+                          .select(['id', eb.val(userId).as('user_id'), eb.val('member').as('role')])
+                          .where('idp_group', 'in', list),
+                  )
+                  .onConflict((oc) => oc.columns(['team_id', 'user_id']).doNothing())
+                  .returning('team_id')
+                  .execute()
+            : [];
+        const removed = await trx
+            .deleteFrom('team_members')
+            .where('user_id', '=', userId)
+            .where('team_id', 'in', (eb) => {
+                const q = eb.selectFrom('teams').select('id').where('idp_group', 'is not', null);
+                return list.length ? q.where('idp_group', 'not in', list) : q;
+            })
+            .returning(['team_id', 'role'])
+            .execute();
+        for (const a of added) {
+            await writeAudit(
+                {
+                    user_id: null,
+                    action: 'team.member.add',
+                    target_type: 'team',
+                    target_id: a.team_id,
+                    detail: { user_id: userId, role: 'member', via: 'sso', group: groupOf.get(a.team_id) },
+                },
+                trx,
+            );
+        }
+        for (const r of removed) {
+            await writeAudit(
+                {
+                    user_id: null,
+                    action: 'team.member.remove',
+                    target_type: 'team',
+                    target_id: r.team_id,
+                    detail: { user_id: userId, role: r.role, via: 'sso', group: groupOf.get(r.team_id) },
+                },
+                trx,
+            );
+        }
+        return added.length + removed.length > 0;
     },
 
     /** Its projects stay (team_id → null); its people lose what the team gave them. */

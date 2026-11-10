@@ -190,13 +190,16 @@ function useInvalidateTeams() {
 
 export function useCreateTeam() {
     const invalidate = useInvalidateTeams();
-    return useMutation({ mutationFn: (name: string) => api.admin.createTeam(name), onSuccess: invalidate });
+    return useMutation({
+        mutationFn: (input: { name: string; idp_group: string | null }) => api.admin.createTeam(input),
+        onSuccess: invalidate,
+    });
 }
 
-export function useRenameTeam() {
+export function useUpdateTeam() {
     const invalidate = useInvalidateTeams();
     return useMutation({
-        mutationFn: ({ id, name }: { id: string; name: string }) => api.admin.renameTeam(id, name),
+        mutationFn: ({ id, ...input }: { id: string; name: string; idp_group: string | null }) => api.admin.updateTeam(id, input),
         onSuccess: invalidate,
     });
 }

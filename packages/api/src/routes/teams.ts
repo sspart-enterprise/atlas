@@ -10,14 +10,12 @@ export async function teamsRoutes(app: FastifyInstance) {
     app.get('/api/admin/teams', async (_req, reply) => reply.send(await teamsService.listDetail()));
 
     app.post('/api/admin/teams', async (req, reply) => {
-        const { name } = TeamSchema.parse(req.body);
-        return reply.status(201).send(await teamsService.create(req, name));
+        return reply.status(201).send(await teamsService.create(req, TeamSchema.parse(req.body)));
     });
 
     app.patch('/api/admin/teams/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
-        const { name } = TeamSchema.parse(req.body);
-        return reply.send(await teamsService.rename(req, id, name));
+        return reply.send(await teamsService.update(req, id, TeamSchema.parse(req.body)));
     });
 
     app.delete('/api/admin/teams/:id', async (req, reply) => {

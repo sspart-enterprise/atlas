@@ -8,6 +8,8 @@ import { decrypt, deriveSubkey } from './crypto.js';
 import { seatAvailable } from './license.js';
 import { publicOrigin } from './principal.js';
 import { createSession } from './sessions.js';
+import { refreshStreamScopes } from './sse-streams.js';
+import { teamsService } from './teams.js';
 import { createUser, findUserByEmail, type UserRow } from './users.js';
 
 // OIDC authorization code + PKCE via openid-client. The PKCE
@@ -129,19 +131,22 @@ export async function startOidcLogin(): Promise<{ redirect: string; cookie: stri
 }
 
 /**
- * Whether anything at sign-in reads a person's groups. Only then is the
- * userinfo fallback worth a call that can fail the login. A team mapped to
- * an IdP group belongs here too once teams can be mapped.
+ * Whether anything at sign-in reads a person's groups (the admin group, or a
+ * team mapped to an IdP group). Only then is the userinfo fallback worth a
+ * call that can fail the login.
  */
 async function groupsUsed(adminGroup: string | null): Promise<boolean> {
-    return !!adminGroup;
+    if (adminGroup) return true;
+    return !!(await db.selectFrom('teams').select('id').where('idp_group', 'is not', null).limit(1).executeTakeFirst());
 }
 
 /**
  * The person's groups: the ID token's list under `claimName`, else (when
  * groups are used and the IdP has a userinfo endpoint) userinfo's list.
- * `null` means unknown, which is not the same as an empty list. A failing
- * userinfo call, or one for another subject, rejects.
+ * `null` means unknown, which is not the same as an empty list; so is a list
+ * with anything but strings in it (an IdP sending group objects), which must
+ * never be read as "in no group". A failing userinfo call, or one for another
+ * subject, rejects.
  */
 async function groupsOf(
     config: client.Configuration,
@@ -150,7 +155,7 @@ async function groupsOf(
     claimName: string,
     useUserinfo: boolean,
 ): Promise<string[] | null> {
-    const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : null);
+    const list = (v: unknown) => (Array.isArray(v) && v.every((g) => typeof g === 'string') ? (v as string[]) : null);
     const fromToken = list(claims[claimName]);
     if (fromToken || !useUserinfo || !config.serverMetadata().userinfo_endpoint) return fromToken;
     return list((await client.fetchUserInfo(config, tokens.access_token, claims.sub))[claimName]);
@@ -160,10 +165,16 @@ async function groupsOf(
  * JIT provisioning: only for an IdP-verified email in an allowed
  * domain (an unverified one could claim the domain, or take over the
  * break-glass admin by linking); match by subject, else by email, else create. The admin group
- * is re-evaluated on every login, except break-glass accounts stay admin and
- * unknown groups (`null`) leave the role as it is.
+ * and the IdP-mapped teams are re-evaluated on every login, except
+ * break-glass accounts are left alone and unknown groups (`null`) change
+ * neither the role nor any team.
  */
-async function provision(claims: client.IDToken, groups: string[] | null, adminGroup: string | null, allowed: string[]): Promise<UserRow> {
+async function provision(
+    claims: client.IDToken,
+    groups: string[] | null,
+    adminGroup: string | null,
+    allowed: string[],
+): Promise<{ user: UserRow; teamsChanged: boolean }> {
     const email = typeof claims['email'] === 'string' ? claims['email'].trim().toLowerCase() : '';
     const domain = email.split('@')[1] ?? '';
     if (!email || !allowed.map((d) => d.toLowerCase()).includes(domain)) {
@@ -206,12 +217,17 @@ async function provision(claims: client.IDToken, groups: string[] | null, adminG
     // break-glass (password) account keeps whatever role it was given there.
     // Unknown groups (e.g. an Entra overage token) never demote anyone.
     const role = adminGroup && !user.password_hash && groups !== null ? (isAdmin ? 'admin' : 'member') : user.org_role;
-    return db
-        .updateTable('users')
-        .set({ org_role: role, last_login_at: new Date().toISOString() })
-        .where('id', '=', user.id)
-        .returningAll()
-        .executeTakeFirstOrThrow();
+    const { id, password_hash } = user;
+    return db.transaction().execute(async (trx) => {
+        const updated = await trx
+            .updateTable('users')
+            .set({ org_role: role, last_login_at: new Date().toISOString() })
+            .where('id', '=', id)
+            .returningAll()
+            .executeTakeFirstOrThrow();
+        const teamsChanged = groups !== null && !password_hash ? await teamsService.syncIdpTeams(id, groups, trx) : false;
+        return { user: updated, teamsChanged };
+    });
 }
 
 export async function finishOidcLogin(
@@ -239,7 +255,8 @@ export async function finishOidcLogin(
         throw new OidcLoginError('oidc_failed', err instanceof Error ? err.message : String(err));
     }
     if (!claims) throw new OidcLoginError('oidc_failed', 'no ID token');
-    const user = await provision(claims, groups, o.oidc_admin_group, o.oidc_allowed_domains);
+    const { user, teamsChanged } = await provision(claims, groups, o.oidc_admin_group, o.oidc_allowed_domains);
+    if (teamsChanged) await refreshStreamScopes(user.id);
     if (groups === null && useUserinfo) {
         appLog().warn(
             `[oidc] groups unknown for user ${user.id}: no "${o.oidc_groups_claim}" list in the ID token or userinfo; role and team memberships left as they are`,

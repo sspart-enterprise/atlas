@@ -453,8 +453,9 @@ export const api = {
         },
         updateSso: (data: UpdateSsoInput) => put<IOrgSettings>('/admin/sso', data),
         teams: () => get<ITeamDetail[]>('/admin/teams'),
-        createTeam: (name: string) => post<ITeam>('/admin/teams', { name }),
-        renameTeam: (id: string, name: string) => patch<ITeam>(`/admin/teams/${encodeURIComponent(id)}`, { name }),
+        createTeam: (input: { name: string; idp_group: string | null }) => post<ITeam>('/admin/teams', input),
+        updateTeam: (id: string, input: { name: string; idp_group?: string | null }) =>
+            patch<ITeam>(`/admin/teams/${encodeURIComponent(id)}`, input),
         deleteTeam: (id: string) => del(`/admin/teams/${encodeURIComponent(id)}`),
         setTeamMember: (teamId: string, userId: string, role: ProjectRole) =>
             put<void>(`/admin/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`, { role }),

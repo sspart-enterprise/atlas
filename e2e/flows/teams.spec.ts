@@ -95,6 +95,31 @@ test.describe('Teams: access to a group of projects', () => {
         }
     });
 
+    test('an org admin maps a team to an IdP group, sees it on the card, and clears it', async ({ page, request }) => {
+        const stamp = `${Date.now()}`.slice(-6);
+        const teamName = `Synced ${stamp}`;
+        const group = `engineering-${stamp}`;
+        try {
+            await goto(page, '/admin/teams');
+            await page.getByRole('button', { name: 'New team' }).click();
+            await page.getByLabel('Team name', { exact: false }).fill(teamName);
+            await page.getByLabel('IdP group').fill(group);
+            await page.getByRole('button', { name: 'Create team' }).click();
+            const card = page.getByTestId(`team-${teamName}`);
+            await expect(card.getByTestId('team-idp-group')).toHaveText(`Synced from IdP group ${group}`);
+            expect(one(`SELECT idp_group FROM teams WHERE name = '${teamName}'`)).toBe(group);
+
+            await card.getByRole('button', { name: 'Edit' }).click();
+            await expect(page.getByRole('heading', { name: 'Edit team' })).toBeVisible();
+            await page.getByLabel('IdP group').clear();
+            await page.getByRole('button', { name: 'Save' }).click();
+            await expect(card.getByTestId('team-idp-group')).toHaveCount(0);
+            expect(one(`SELECT coalesce(idp_group, 'none') FROM teams WHERE name = '${teamName}'`)).toBe('none');
+        } finally {
+            await request.delete(`${API}/api/admin/teams/${one(`SELECT coalesce(max(id), 'none') FROM teams WHERE name = '${teamName}'`)}`);
+        }
+    });
+
     test('an org member cannot open Admin → Teams or call the teams admin API', async ({ browser }) => {
         const member = seedPerson('Nope');
         const ctx = await signedInAs(browser, member);

@@ -459,7 +459,9 @@ export const UpdateProjectMemberSchema = z.object({
 });
 
 /** POST /api/admin/teams, PATCH /api/admin/teams/:id. */
-export const TeamSchema = z.object({ name: z.string().trim().min(1).max(100) }).strict();
+export const TeamSchema = z
+    .object({ name: z.string().trim().min(1).max(100), idp_group: z.string().trim().min(1).max(200).nullable().optional() })
+    .strict();
 
 /** PUT /api/admin/teams/:id/members/:userId. */
 export const SetTeamMemberSchema = z.object({
