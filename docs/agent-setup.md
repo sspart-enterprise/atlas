@@ -6,8 +6,8 @@ and get an AI agent to open a **real pull request**. Verified end-to-end.
 ## Prerequisites (on the machine running the Atlas API)
 
 - **`gh`** (GitHub CLI) and **`claude`** (Claude Code CLI) installed and on `PATH`.
-- Live agent runs enabled: **`ATLAS_AI_ENABLED=true`** in `.env` (the default is simulated mode, which
-  emits canned output instead of spawning a real CLI).
+- Live agent runs enabled: **`ATLAS_AI_ENABLED=true`** in `.env` (the `.env.example` default; set it to
+  `false` for simulated mode, which emits canned output instead of spawning a real CLI).
 
 ## 1. Create the bot (a GitHub App) — one time
 
