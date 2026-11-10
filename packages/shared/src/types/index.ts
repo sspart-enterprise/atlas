@@ -669,7 +669,7 @@ export interface IAgentRun {
  * that could not run.
  */
 export interface IRunTraceSummary {
-    source: 'claude' | 'copilot' | 'unknown';
+    source: CliDialect | 'unknown';
     /** Assistant messages — how many turns it took. */
     turns: number;
     tool_calls: number;

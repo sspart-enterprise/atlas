@@ -3,6 +3,8 @@
 // `@atlas/runner` import these, so a field added on one side cannot be
 // forgotten on the other.
 
+import type { AgentCli } from '../types/index.js';
+
 /** Bumped on an incompatible change; the server refuses a runner whose major differs. */
 export const RUNNER_PROTOCOL_VERSION = 2;
 
@@ -125,7 +127,7 @@ export interface IAgentRunPayload {
     /** `agent_runs.id`. */
     run_id: string;
     /** `slug` names the staged slash command (`/atlas-<slug>`); `model` is already normalized for the CLI. */
-    agent: { id: string; slug: string; cli: 'claude' | 'copilot' | 'ollama'; model: string; effort: string | null };
+    agent: { id: string; slug: string; cli: AgentCli; model: string; effort: string | null };
     item_attached: boolean;
     /** The run's checkout; null runs in a throwaway folder. */
     checkout: IRunnerCheckoutRef | null;
@@ -193,7 +195,7 @@ export type ITerminalJobPayload =
     | {
           action: 'start' | 'resume';
           session_id: string;
-          cli: 'claude' | 'copilot' | 'ollama';
+          cli: AgentCli;
           model: string;
           /** The UUID passed to `--session-id` (start) / `--resume` (resume). */
           cli_session_id: string;
@@ -217,7 +219,7 @@ export type ITerminalJobPayload =
           action: 'kill';
           session_id: string;
           /** Enough to find the CLI's transcript even when the PTY is already gone. */
-          cli: 'claude' | 'copilot' | 'ollama';
+          cli: AgentCli;
           cli_session_id: string | null;
           cwd: string | null;
       };

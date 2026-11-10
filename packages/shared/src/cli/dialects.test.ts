@@ -1,0 +1,82 @@
+import { describe, it, expect } from 'vitest';
+import { AGENT_CLIS, CLI_DIALECT } from './index.js';
+import { CLI_DIALECTS, atlasMcpConfigJson, cliBinaryFor, type ICliAgentRunInput } from './dialects.js';
+
+const base: ICliAgentRunInput = {
+    cli: 'claude',
+    model: 'm',
+    effort: 'high',
+    slug: 'coder',
+    runId: 'r1',
+    cwd: '/w',
+    itemAttached: true,
+    mcp: { url: 'http://x/mcp', configJson: '{"j":1}', configFile: '/s/mcp.json' },
+    userMcpServers: [],
+};
+
+describe('CLI_DIALECTS', () => {
+    it('a) claude item run, MCP from a file', () => {
+        expect(CLI_DIALECTS.claude.agentRun(base)).toEqual({
+            args: ['--print', '--verbose', '--setting-sources', 'project,local', '--strict-mcp-config', '--mcp-config', '/s/mcp.json',
+                '--model', 'm', '--effort', 'high', '--output-format', 'stream-json',
+                '--allowedTools', 'mcp__atlas,mcp__playwright,Bash,Read,Write,Edit,Glob,Grep', '--disallowedTools', 'Task,WebFetch,WebSearch'],
+            stdin: '/atlas-coder',
+        });
+    });
+
+    it('b) claude run with no item: owner settings kept, Atlassian allowed, MCP inline', () => {
+        const { args } = CLI_DIALECTS.claude.agentRun({ ...base, itemAttached: false, mcp: { ...base.mcp, configFile: null } });
+        expect(args.slice(0, 4)).toEqual(['--print', '--verbose', '--mcp-config', '{"j":1}']);
+        expect(args).not.toContain('--strict-mcp-config');
+        expect(args[args.indexOf('--allowedTools') + 1]).toContain('mcp__claude_ai_Atlassian');
+    });
+
+    it('c) ollama passes no --effort', () => {
+        expect(CLI_DIALECTS.claude.agentRun({ ...base, cli: 'ollama' }).args).not.toContain('--effort');
+    });
+
+    it('d) copilot item run denies the built-in server and each user server once', () => {
+        expect(CLI_DIALECTS.copilot.agentRun({ ...base, cli: 'copilot', userMcpServers: ['jira', 'github-mcp-server'] })).toEqual({
+            args: ['-p', 'Execute the atlas-coder agent — read .atlas/constitution.md, .atlas/current-task.md, .atlas/outcome.md, and the relevant template, then complete the work.',
+                '--agent', 'atlas-r1', '--model', 'm', '--effort', 'high', '--allow-all-tools', '--additional-mcp-config', '@/s/mcp.json',
+                '--deny-tool', 'github-mcp-server', '--deny-tool', 'jira',
+                '--autopilot', '--max-autopilot-continues', '30', '--add-dir', '/w', '--no-color'],
+            stdin: null,
+        });
+    });
+
+    it('e) copilot run with no item denies nothing and passes inline JSON bare', () => {
+        const { args } = CLI_DIALECTS.copilot.agentRun({ ...base, cli: 'copilot', itemAttached: false, userMcpServers: ['jira'], mcp: { ...base.mcp, configFile: null } });
+        expect(args).not.toContain('--deny-tool');
+        expect(args[args.indexOf('--additional-mcp-config') + 1]).toBe('{"j":1}');
+    });
+
+    it('f) claude terminal: start with MCP, resume without', () => {
+        expect(CLI_DIALECTS.claude.terminal({ model: 'm', cliSessionId: 'u', resume: false, mcp: { url: 'http://x/mcp', configFile: '/s/c.json' } })).toEqual(
+            ['--session-id', 'u', '--mcp-config', '/s/c.json', '--model', 'm',
+                '--allowedTools', 'mcp__atlas,mcp__playwright,mcp__claude_ai_Atlassian,Bash,Read,Write,Edit,Glob,Grep', '--disallowedTools', 'Task,WebFetch,WebSearch']);
+        expect(CLI_DIALECTS.claude.terminal({ model: 'm', cliSessionId: 'u', resume: true, mcp: null }).slice(0, 4)).toEqual(['--resume', 'u', '--model', 'm']);
+    });
+
+    it('g) copilot terminal: start with MCP, resume without', () => {
+        expect(CLI_DIALECTS.copilot.terminal({ model: 'm', cliSessionId: 'u', resume: false, mcp: { url: 'http://x/mcp', configFile: '/s/c.json' } })).toEqual(
+            ['--session-id', 'u', '--model', 'm', '--allow-all-tools', '--additional-mcp-config', '@/s/c.json']);
+        expect(CLI_DIALECTS.copilot.terminal({ model: 'm', cliSessionId: 'u', resume: true, mcp: null })).toEqual(['--resume', 'u', '--model', 'm', '--allow-all-tools']);
+    });
+
+    it('h) binaries: ollama is the claude binary; an override wins, even an empty one', () => {
+        expect(cliBinaryFor('ollama', {})).toBe('claude');
+        expect(cliBinaryFor('copilot', { ATLAS_COPILOT_BINARY: '/x/copilot.cmd' })).toBe('/x/copilot.cmd');
+        expect(cliBinaryFor('claude', { ATLAS_CLAUDE_BINARY: '' })).toBe('');
+    });
+
+    it('i) every dialect CLI_DIALECT can name has a spec', () => {
+        for (const cli of AGENT_CLIS) expect(CLI_DIALECTS[CLI_DIALECT[cli]]).toBeDefined();
+    });
+
+    it('j) the Atlas MCP entry carries the token as a bearer header', () => {
+        expect(JSON.parse(atlasMcpConfigJson('http://x/mcp', 't0k'))).toEqual({
+            mcpServers: { atlas: { type: 'http', url: 'http://x/mcp', headers: { Authorization: 'Bearer t0k' } } },
+        });
+    });
+});

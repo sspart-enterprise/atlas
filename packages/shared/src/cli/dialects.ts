@@ -1,0 +1,231 @@
+import type { AgentCli, CliDialect } from '../types/index.js';
+import { CLI_DIALECT } from './index.js';
+
+// One spawn spec per CLI dialect: the argv every executor (runner, in-process
+// API) passes to the CLI. Pure, so both sides of the runner wire share it.
+// Disk reads (the user's MCP list), env and the MCP config file stay with the
+// caller; Ollama's env overlay is a CLI-level rule, not a dialect, and stays there too.
+
+export interface ICliAgentRunInput {
+    /** The raw CLI: Ollama takes no `--effort`. */
+    cli: AgentCli;
+    model: string;
+    /** Already defaulted by the caller (`'medium'` when the agent has none). */
+    effort: string;
+    /** Names the staged command (`/atlas-<slug>`). */
+    slug: string;
+    runId: string;
+    cwd: string;
+    itemAttached: boolean;
+    mcp: {
+        /** The MCP endpoint, for a dialect configured by flags rather than by the JSON. */
+        url: string;
+        /** `atlasMcpConfigJson(url, token)`. */
+        configJson: string;
+        /** Where the caller wrote `configJson` (runner), or null to pass it inline (in-process). */
+        configFile: string | null;
+    };
+    /** MCP servers the user registered for this dialect (`userMcpConfig`), without `atlas`. */
+    userMcpServers: readonly string[];
+}
+
+export interface ICliTerminalInput {
+    model: string;
+    /** The UUID Atlas minted for the session. */
+    cliSessionId: string;
+    resume: boolean;
+    /** Null in-process: those terminals carry no Atlas MCP entry today. */
+    mcp: { url: string; configFile: string } | null;
+}
+
+export interface ICliSpawn {
+    args: string[];
+    /** Written to the child's stdin before it is closed; null writes nothing. */
+    stdin: string | null;
+}
+
+export interface ICliDialectSpec {
+    /** `env` overrides `name` (tests and odd installs). */
+    binary: { env: string; name: string };
+    /** The user's own MCP config for this dialect, read by the executor on an item run; null when the dialect needs no such list. */
+    userMcpConfig: { homeEnv: string; homeDir: string; file: string } | null;
+    agentRun(input: ICliAgentRunInput): ICliSpawn;
+    terminal(input: ICliTerminalInput): string[];
+}
+
+/** The Atlas entry carries the run's token: the MCP host is one listener for every run, so identity has to travel with each request. */
+export function atlasMcpConfigJson(url: string, token: string): string {
+    return JSON.stringify({ mcpServers: { atlas: { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } } });
+}
+
+const BUILTIN_TOOLS = 'Bash,Read,Write,Edit,Glob,Grep';
+
+// `Task` is Claude Code's sub-agent tool: its runs would not be itemized in the
+// Atlas run row, so cost and logs would vanish into this run's summary.
+// `WebFetch`/`WebSearch` are off-charter for SDLC agents and add silent token
+// cost. The constitution's "One run = one model session" clause is the soft
+// block; this flag is the hard block.
+const CLAUDE_DISALLOWED_TOOLS = 'Task,WebFetch,WebSearch';
+
+// Without an interactive UI, an un-allowlisted MCP call in `--print` mode either
+// denies or hangs, and worker models then overgeneralise to "I don't have
+// permission for any tool". Claude Code's permission syntax has no `mcp__*`
+// wildcard, so each server the fleet uses is named; extend this when an agent
+// needs a new server. The built-in file and shell tools let SDLC agents drive
+// worktrees, run `specify`/`gh` and edit files directly.
+//
+// An item-attached run is MCP-isolated (`--strict-mcp-config`), so the claude.ai
+// Atlassian server is not loaded for it. Advertising the prefix anyway told the
+// agent it could call Jira, and a Task imported by the bridge carries a Jira key
+// and a browse URL in its description: exactly the invitation. The snapshot in
+// the description is the source of truth (ADR 0016); a live re-fetch would read
+// around Atlas and can't be audited. Freedom scouts keep it: it is the whole
+// point of agent-jira-to-epic.
+function claudeAllowedTools(itemAttached: boolean): string {
+    return itemAttached ? `mcp__atlas,mcp__playwright,${BUILTIN_TOOLS}` : `mcp__atlas,mcp__playwright,mcp__claude_ai_Atlassian,${BUILTIN_TOOLS}`;
+}
+
+// Copilot CLI's built-in GitHub MCP server, denied even though it never
+// appears in `mcp-config.json`. https://github.com/github/github-mcp-server:
+// "Name your server `github-mcp-server` to replace the built-in server".
+const COPILOT_BUILTIN_MCP_SERVERS = ['github-mcp-server'];
+
+const claude: ICliDialectSpec = {
+    binary: { env: 'ATLAS_CLAUDE_BINARY', name: 'claude' },
+    userMcpConfig: null,
+    agentRun(input) {
+        return {
+            args: [
+                '--print',
+                '--verbose',
+                // Cuts an item run off from the Owner's personal Claude Code
+                // config: without it the child inherits ~/.claude hooks and
+                // plugins (the Owner's SessionStart hooks ran inside agent
+                // runs), the user CLAUDE.md, and every MCP server ~/.claude.json
+                // declares. `project,local` keeps the worktree's
+                // `.claude/commands/atlas-*` slash commands loading; the strict
+                // config declares only the Atlas server. Runs without an item
+                // (ai-news, market-research, regulations, jira-to-epic scouts)
+                // depend on Owner-scoped servers (the Playwright plugin,
+                // claude.ai connectors) that a strict config would strip; the
+                // same-named entry overrides only the user's `atlas` one.
+                ...(input.itemAttached ? ['--setting-sources', 'project,local', '--strict-mcp-config'] : []),
+                // The runner passes a 0600 file: the JSON holds the run token,
+                // argv is visible to every process on the machine, and a JSON
+                // argument would need shell quoting on Windows.
+                '--mcp-config',
+                input.mcp.configFile ?? input.mcp.configJson,
+                '--model',
+                input.model,
+                // Ollama's docs scope thinking controls to "compatible models"
+                // only, and most local models have no thinking mode: a rejected
+                // flag fails the whole run, far worse than losing the knob.
+                ...(input.cli === 'ollama' ? [] : ['--effort', input.effort]),
+                // One NDJSON event per turn (system/init, assistant text and
+                // tool_use, tool_result, final result with cost and duration)
+                // instead of just the final text, parsed back into a readable
+                // transcript. `--print --output-format stream-json` without
+                // `--verbose` errors out.
+                '--output-format',
+                'stream-json',
+                '--allowedTools',
+                claudeAllowedTools(input.itemAttached),
+                '--disallowedTools',
+                CLAUDE_DISALLOWED_TOOLS,
+            ],
+            // Not a trailing positional: `--mcp-config`, `--allowedTools` and
+            // `--disallowedTools` are variadic, so Commander.js absorbs anything
+            // after them as more values, the prompt slot ends up empty and
+            // Claude errors with "Input must be provided either through stdin
+            // or as a prompt argument" (PO Writer run 5beea850-..., 2026-06-09).
+            // The resolver expands it against `.claude/commands/atlas-<slug>.md`.
+            stdin: `/atlas-${input.slug}`,
+        };
+    },
+    terminal(input) {
+        return [
+            input.resume ? '--resume' : '--session-id',
+            input.cliSessionId,
+            ...(input.mcp ? ['--mcp-config', input.mcp.configFile] : []),
+            '--model',
+            input.model,
+            '--allowedTools',
+            claudeAllowedTools(false),
+            '--disallowedTools',
+            CLAUDE_DISALLOWED_TOOLS,
+        ];
+    },
+};
+
+const copilot: ICliDialectSpec = {
+    binary: { env: 'ATLAS_COPILOT_BINARY', name: 'copilot' },
+    userMcpConfig: { homeEnv: 'COPILOT_HOME', homeDir: '.copilot', file: 'mcp-config.json' },
+    agentRun(input) {
+        const mcpConfig = input.mcp.configFile ? `@${input.mcp.configFile}` : input.mcp.configJson;
+        // Copilot has no strict MCP config, and `--allow-all-tools` pre-approves
+        // every tool of every MCP server the Owner registered, so an item run
+        // would reach further than Claude's, including Jira, which the Task
+        // description (ADR 0016's source of truth) invites it to re-fetch.
+        // `--deny-tool <server>` with no tool in parentheses denies every tool
+        // from that server, and "deny rules always take precedence over allow
+        // rules, even when `--allow-all` is set". A deny-list, not an
+        // `--allow-tool` allowlist: Copilot's built-in tool names are not
+        // documented well enough to allowlist blind (github/copilot-cli#1482),
+        // and one wrong name would approve nothing and hang the run. A deny for
+        // a server that isn't configured is inert. Freedom scouts (no item)
+        // keep every server: `agent-jira-to-epic` exists to read Jira.
+        const denied = input.itemAttached ? [...new Set([...COPILOT_BUILTIN_MCP_SERVERS, ...input.userMcpServers])] : [];
+        return {
+            args: [
+                // `-p "/X"` does not resolve a slash command (it reads `/X` as a
+                // path); `-p <text> --agent X` resolves X from
+                // `~/.copilot/agents/X.md`, user-level only, so the agent file is
+                // named per run to avoid collisions across worktrees.
+                '-p',
+                `Execute the atlas-${input.slug} agent — read .atlas/constitution.md, .atlas/current-task.md, .atlas/outcome.md, and the relevant template, then complete the work.`,
+                '--agent',
+                `atlas-${input.runId}`,
+                '--model',
+                input.model,
+                '--effort',
+                input.effort,
+                // Required for a non-interactive run.
+                '--allow-all-tools',
+                // Same-named, so it replaces the headerless `atlas` entry in ~/.copilot/mcp-config.json.
+                '--additional-mcp-config',
+                mcpConfig,
+                ...denied.flatMap((s) => ['--deny-tool', s]),
+                // Text output, not `--output-format json`: JSON mode under-reports
+                // premium-request usage (probed 2026-06-01); the text trailer on
+                // stderr carries credits and tokens. Without `--autopilot` the
+                // CLI does one turn and exits; the cap stops a run that can't
+                // decide it is done (30 is roughly a multi-file Coder task).
+                '--autopilot',
+                '--max-autopilot-continues',
+                '30',
+                '--add-dir',
+                input.cwd,
+                '--no-color',
+            ],
+            stdin: null,
+        };
+    },
+    terminal(input) {
+        return [
+            input.resume ? '--resume' : '--session-id',
+            input.cliSessionId,
+            '--model',
+            input.model,
+            '--allow-all-tools',
+            ...(input.mcp ? ['--additional-mcp-config', `@${input.mcp.configFile}`] : []),
+        ];
+    },
+};
+
+export const CLI_DIALECTS: Record<CliDialect, ICliDialectSpec> = { claude, copilot };
+
+/** `??`, not `||`: an empty override counts as set, as it always has. */
+export function cliBinaryFor(cli: AgentCli, env: Record<string, string | undefined>): string {
+    const { binary } = CLI_DIALECTS[CLI_DIALECT[cli]];
+    return env[binary.env] ?? binary.name;
+}
