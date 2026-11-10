@@ -26,8 +26,8 @@ A runner's stored output was masked only by the runner (`agent_runs.output_text`
 ### Secrets
 
 1. **A job carries only referenced secrets.** `redact` holds the values of the `${variable.KEY}` keys referenced by the setup scripts (for the runner's OS) of the repos in that job's checkout, and only once a setup script has been shipped for that checkout: a workflow run's agent steps (a `skipSetup` retry too), its Script steps after `setup_done`, a project terminal. Every other job carries `[]`. Values shorter than 4 characters are never put in the list.
-2. **The server masks too.** Everything a runner sends back that is stored or shown (agent output lines, the final output, setup-failure output, Script-step output, a failed job's error text, a terminal's setup-failure message) is masked on the server with the full org + project set. The full set never leaves the server. A `command.run` stores only `{ kind, exit_code, log_path }` in `runner_jobs.result`.
-3. **A run or terminal token cannot reveal a secret.** The three reveal routes (`/api/environment-secrets/:key/value`, `/api/credentials/:id/token`, `/api/projects/:id/env/:key/value`) answer 403 `A run token cannot reveal a secret` to a `run` principal, even when the run's user is an admin. Runs still act for their user everywhere else.
+2. **The server masks too.** Everything a runner sends back that is stored or shown (agent output lines, the final output, setup-failure output, Script-step output and its reason) is masked on the server with the full org + project set, and so is the error text of a failed `agent.run`, `command.run` or `git.op` job and a project terminal's start failure. The error text of `checkout.prepare`, `repo.op`, `prompt.oneshot` and `local.rpc` jobs is passed on unmasked: those jobs are sent no secret. The full set never leaves the server. A `command.run` stores only `{ kind, exit_code, log_path }` in `runner_jobs.result`.
+3. **A run or terminal token cannot reveal a secret.** The three reveal routes (`/api/environment-secrets/:key/value`, `/api/credentials/:id/token`, `/api/projects/:id/env/:key/value`) answer 403 `A run token cannot reveal a secret` to a `run` principal, even when the run's user is an admin. Nor can it write what decides who gets a secret: a setup script naming any `${variable.KEY}` is substituted and shipped to the next run, so writing one is reading that secret. `PATCH /api/projects/:id/repos/:repoId`, `PUT /api/projects/:id/env`, `PUT /api/environment-secrets`, `PUT /api/admin/sso` and the `/api/admin/teams` writes answer 403 to a `run` principal. Runs still act for their user everywhere else.
 
 ### Identity
 
@@ -49,7 +49,7 @@ A runner's stored output was masked only by the runner (`agent_runs.output_text`
 - Stored output is masked with the full set on the server, so a modified or old runner cannot weaken it.
 - A setup script changed mid-run to reference a new secret: later jobs of that run mask it although their runner got it only in the mask list. Accepted; it is a secret that project's script uses.
 - A failed job's `{ error }` is still stored in `runner_jobs.result` as the runner sent it. The runner can only echo values it was sent or its own environment, never an unreferenced Atlas secret. Accepted.
-- A run can still write what its user can (including secrets); only reading secrets back is refused.
+- A run can still write what its user can, except secret values, setup scripts, SSO and teams (decision 3).
 - Live terminal bytes relayed to the terminal's own viewers are not masked (unchanged; the stored transcript is).
 - Entra group overage and the any-host `gh` login probe are known limits, covered by pilot steps P1 and P3. A person removed from the IdP admin group keeps admin until their groups can be read.
 - One GitHub host per install; `ATLAS_EXECUTION=local` is github.com-only.

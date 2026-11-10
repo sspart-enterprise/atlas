@@ -34,6 +34,7 @@ Fill in **Pass when** as you go. If a step fails, send us what its last column a
 | Create two org secrets. Reference one from a repo's setup script (`${variable.KEY}`), leave the other unreferenced, and have the setup script `echo` the referenced one. Run a Task. | The transcript shows neither value; the echoed secret shows `***`. | The transcript with any real value removed. |
 | On the runner, check the job the server sent (runner log at debug level, or a proxy capture). | The unreferenced secret's value is nowhere in it. | Which frame (`agent.run`, `command.run`, `terminal`) carried it. |
 | From a running Task or terminal, call the secret reveal route with its token (`GET /api/environment-secrets/<key>/value`), even for an admin's Task. | 403 `A run token cannot reveal a secret`. An admin signed in from the browser can still reveal it. | The response. |
+| With the same token, set a repo's setup script (`PATCH /api/projects/<id>/repos/<repoId>` with `setup_sh_body`). | 403 `A run token cannot change secrets, setup scripts, SSO or teams`. | The response. |
 
 ## P5 Real CLIs and billing
 

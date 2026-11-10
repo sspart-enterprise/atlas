@@ -270,17 +270,27 @@ const bulkItemsMember: RouteRule = {
     },
 };
 
-/** A run or terminal token acts for its user, but never reads a secret back: an agent could print it into its output. */
-const noRunToken = async (_req: FastifyRequest, _role: ProjectRole | null, s: ISubject): Promise<void> => {
-    if (s.run) throw new ApiError('forbidden', 'A run token cannot reveal a secret', 403);
-};
+const refuseRun =
+    (why: string) =>
+    async (_req: FastifyRequest, _role: ProjectRole | null, s: ISubject): Promise<void> => {
+        if (s.run) throw new ApiError('forbidden', why, 403);
+    };
 
-const orgAdminUser: RouteRule = {
+/** A run or terminal token acts for its user, but never reads a secret back: an agent could print it into its output. */
+const noRunToken = refuseRun('A run token cannot reveal a secret');
+/**
+ * Nor writes what decides who gets a secret: a setup script naming any
+ * `${variable.KEY}` is substituted and shipped to the next run, so writing one
+ * is reading that secret. The same goes for secret values, SSO and teams.
+ */
+const noRunWrite = refuseRun('A run token cannot change secrets, setup scripts, SSO or teams');
+
+const orgAdminUser = (check: typeof noRunToken): RouteRule => ({
     custom: async (req, s) => {
-        await noRunToken(req, null, s);
+        await check(req, null, s);
         if (!s.orgAdmin) throw new ApiError('forbidden', 'Org admins only', 403);
     },
-};
+});
 
 const viewer = (project: Resolver): IProjectRule => ({ project, min: 'viewer' });
 const member = (project: Resolver, extra: Partial<IProjectRule> = {}): IProjectRule => ({ project, min: 'member', ...extra });
@@ -302,7 +312,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     // Identity and org administration.
     'POST /api/auth/logout': 'user',
     'GET /api/auth/me': 'user',
-    'PUT /api/admin/sso': 'org_admin',
+    'PUT /api/admin/sso': orgAdminUser(noRunWrite),
     'GET /api/license': 'user',
     'GET /api/about': 'user',
     'PUT /api/admin/license': 'org_admin',
@@ -317,11 +327,11 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     // Teams (a project inherits its team's roles). Members read the names for the project Team picker.
     'GET /api/teams': 'org_read',
     'GET /api/admin/teams': 'org_admin',
-    'POST /api/admin/teams': 'org_admin',
-    'PATCH /api/admin/teams/:id': 'org_admin',
-    'DELETE /api/admin/teams/:id': 'org_admin',
-    'PUT /api/admin/teams/:id/members/:userId': 'org_admin',
-    'DELETE /api/admin/teams/:id/members/:userId': 'org_admin',
+    'POST /api/admin/teams': orgAdminUser(noRunWrite),
+    'PATCH /api/admin/teams/:id': orgAdminUser(noRunWrite),
+    'DELETE /api/admin/teams/:id': orgAdminUser(noRunWrite),
+    'PUT /api/admin/teams/:id/members/:userId': orgAdminUser(noRunWrite),
+    'DELETE /api/admin/teams/:id/members/:userId': orgAdminUser(noRunWrite),
     'GET /api/settings': 'org_read',
     'PATCH /api/settings': 'org_admin',
     'POST /api/settings/log-level': 'org_admin',
@@ -449,11 +459,11 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     // Org shared secrets and service credentials are admin-only; the
     // credential list (no secrets) feeds every project's repo picker.
     'GET /api/environment-secrets': 'org_admin',
-    'GET /api/environment-secrets/:key/value': orgAdminUser,
-    'PUT /api/environment-secrets': 'org_admin',
+    'GET /api/environment-secrets/:key/value': orgAdminUser(noRunToken),
+    'PUT /api/environment-secrets': orgAdminUser(noRunWrite),
     'GET /api/credentials': 'org_read',
     'GET /api/credentials/:id': 'org_admin',
-    'GET /api/credentials/:id/token': orgAdminUser,
+    'GET /api/credentials/:id/token': orgAdminUser(noRunToken),
     'POST /api/credentials': 'org_admin',
     'PATCH /api/credentials/:id': 'org_admin',
     'DELETE /api/credentials/:id': 'org_admin',
@@ -490,7 +500,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'DELETE /api/projects/:id/members/:userId': admin(P),
     'GET /api/projects/:id/repos': viewer(P),
     'POST /api/projects/:id/repos': admin(P),
-    'PATCH /api/projects/:id/repos/:repoId': admin(P),
+    'PATCH /api/projects/:id/repos/:repoId': { ...admin(P), check: noRunWrite },
     'DELETE /api/projects/:id/repos/:repoId': admin(P),
     'POST /api/projects/:id/repos/:repoId/reveal': member(P),
     'POST /api/projects/:id/repos/:repoId/reclone': admin(P),
@@ -498,7 +508,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/projects/:id/repos/:repoId/head': viewer(P),
     'GET /api/projects/:id/env': admin(P),
     'GET /api/projects/:id/env/:key/value': { ...admin(P), check: noRunToken },
-    'PUT /api/projects/:id/env': admin(P),
+    'PUT /api/projects/:id/env': { ...admin(P), check: noRunWrite },
     'POST /api/projects/:projectId/jira-sync': admin(PP),
     'GET /api/projects/:projectId/jira-sources': viewer(PP),
     'POST /api/projects/:projectId/jira-sources': admin(PP),

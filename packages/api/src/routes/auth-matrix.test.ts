@@ -435,3 +435,70 @@ describe('secret reveal refuses run tokens', () => {
         expect((await get(proj)).json()).toEqual({ key: 'API_KEY', value: 'the-project-value' });
     });
 });
+
+// Writing a setup script is reading a secret: the server substitutes any
+// `${variable.KEY}` it names into the script it ships. So a run token cannot
+// write setup scripts, secret values, SSO or teams, even for an org admin.
+describe('secret and sign-in writes refuse run tokens', () => {
+    const projectId = 'write-p';
+    let admin: { user: { id: string }; cookie: string };
+    let tokens: string[];
+
+    beforeEach(async () => {
+        const { mintRunToken, mintSessionToken, RUN_TOKEN_TTL_MS } = await import('../services/run-token.js');
+        admin = await createTestUser({ org_role: 'admin' });
+        await insertProject(projectId, 'WRT');
+        await insertAgent({ id: 'agent-coder' });
+        await testDb
+            .insertInto('project_repos')
+            .values({ id: 'write-r', project_id: projectId, name: 'r', git_url: 'https://example.test/r.git', git_path: '/tmp/r', position: 1 })
+            .execute();
+        await testDb
+            .insertInto('agent_runs')
+            .values({ id: 'write-run', agent_id: 'agent-coder', project_id: projectId, status: 'in_progress' } as never)
+            .execute();
+        await testDb
+            .insertInto('cli_sessions')
+            .values({ id: 'write-cs', project_id: projectId, title: 't', status: 'active', model: 'm', cli: 'claude', user_id: admin.user.id })
+            .execute();
+        tokens = [
+            mintRunToken({ run_id: 'write-run', agent_id: 'agent-coder', user_id: admin.user.id, project_id: projectId }, RUN_TOKEN_TTL_MS),
+            mintSessionToken({ session_id: 'write-cs', user_id: admin.user.id, project_id: projectId }),
+        ];
+    });
+
+    const setupPatch = { setup_sh_body: 'echo ${variable.API_KEY}', setup_ps1_body: 'echo ${variable.API_KEY}' };
+    const writes = (): [string, string, Record<string, unknown>][] => [
+        ['PATCH', `/api/projects/${projectId}/repos/write-r`, setupPatch],
+        ['PATCH', `/api/projects/${projectId}/repos/write-r`, { default_branch: 'dev' }],
+        ['PUT', `/api/projects/${projectId}/env`, { vars: [{ key: 'API_KEY', value: 'x' }] }],
+        ['PUT', '/api/environment-secrets', { secrets: [{ key: 'API_KEY', value: 'x' }] }],
+        ['PUT', '/api/admin/sso', {}],
+        ['POST', '/api/admin/teams', { name: 'T' }],
+        ['PATCH', '/api/admin/teams/any-team', { name: 'T' }],
+        ['DELETE', '/api/admin/teams/any-team', {}],
+        ['PUT', `/api/admin/teams/any-team/members/${'u'}`, { role: 'member' }],
+        ['DELETE', `/api/admin/teams/any-team/members/${'u'}`, {}],
+    ];
+
+    it.each(writes().map((w, i) => [i, `${w[0]} ${w[1]}`] as const))('write %i (%s) refuses an org admin’s run and terminal token', async (i) => {
+        const [method, url, payload] = writes()[i] as [string, string, Record<string, unknown>];
+        for (const token of tokens) {
+            const res = await app.inject({ method: method as 'PUT', url, headers: { authorization: `Bearer ${token}` }, payload });
+            expect(res.statusCode).toBe(403);
+        }
+        const repo = await testDb.selectFrom('project_repos').select(['setup_sh_body', 'setup_ps1_body', 'default_branch']).where('id', '=', 'write-r').executeTakeFirstOrThrow();
+        expect(repo).toEqual({ setup_sh_body: '', setup_ps1_body: '', default_branch: 'main' });
+    });
+
+    it('the same admin, signed in, still writes a setup script', async () => {
+        const res = await app.inject({
+            method: 'PATCH',
+            url: `/api/projects/${projectId}/repos/write-r`,
+            headers: { cookie: admin.cookie, origin: TEST_ORIGIN },
+            payload: setupPatch,
+        });
+        expect(res.statusCode).toBe(200);
+        expect(res.json().setup_sh_body).toBe('echo ${variable.API_KEY}');
+    });
+});
