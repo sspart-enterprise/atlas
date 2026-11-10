@@ -34,6 +34,7 @@ import {
 import { sql, type RawBuilder } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
+import { dispatchOrder } from './dispatch-order.js';
 import { itemScope, projectScope } from './sse-streams.js';
 import { eventsLog } from './events-log.js';
 import { notificationsService, plainNotice } from './notifications.js';
@@ -1738,10 +1739,7 @@ async function oldestReadyItem(workflowId: string, readyByLastFire: boolean, ski
                 ),
             ),
         )
-        .orderBy('i.updated_at', 'asc')
-        // Items updated in one statement share updated_at; without a tie-break
-        // the pick followed the plan (index vs heap order) and was not FIFO.
-        .orderBy('i.id', 'asc')
+        .$call(dispatchOrder)
         .limit(1);
     if (readyByLastFire) {
         q = q.where(sql<boolean>`i.updated_at <= (SELECT w.last_run_at FROM workflows w WHERE w.id = ${workflowId})`);

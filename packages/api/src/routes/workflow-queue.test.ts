@@ -76,6 +76,17 @@ afterAll(async () => {
 });
 
 describe('GET /api/workflow-queue', () => {
+    it('lists Tasks that share updated_at in id order, as dispatch picks them', async () => {
+        await workflow('wf-dev', 'p1');
+        for (const id of ['ATL-9', 'ATL-5', 'ATL-1']) {
+            await insertItem({ id, type: 'task', project_id: 'p1', title: id, status: 'ready' });
+        }
+        await queueFor('wf-dev', 'ATL-9', 'ATL-5', 'ATL-1');
+        await testDb.updateTable('items').set({ updated_at: '2026-01-01T00:00:00.000Z' as never }).where('id', 'in', ['ATL-9', 'ATL-5', 'ATL-1']).execute();
+        const ids = (await getQueue()).workflows[0].queued.map((t) => t.id);
+        expect(ids).toEqual(['ATL-1', 'ATL-5', 'ATL-9']);
+    });
+
     it('groups live Task runs and queued Tasks under their workflow, in dispatch order', async () => {
         await workflow('wf-dev', 'p1');
         await insertItem({

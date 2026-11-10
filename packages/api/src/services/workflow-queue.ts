@@ -4,6 +4,7 @@ import { scopeProjects, scopeProjectsOrNull } from './authz.js';
 
 import type { IWorkflow, IWorkflowQueue, IWorkflowRunSummary } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
+import { dispatchOrder } from './dispatch-order.js';
 import { rowToTask } from './items.js';
 import { executionMode, runnerFit } from './runner-exec.js';
 import { asRunSummary, workflowsService } from './workflows.js';
@@ -40,7 +41,9 @@ export interface IDashboardPipelines {
 }
 
 // Tasks waiting for dispatch: `ready` (and `draft`, only to feed `unassigned`)
-// with no live run, in dispatch order (`oldestReadyItem`).
+// with no live run. Listed in the same order dispatch picks them (`dispatchOrder`),
+// but also the Tasks dispatch skips for now: another Task holds the repo, or a
+// dependency is not done.
 function waitingTasks(projectId?: string, visible: readonly string[] | null = null) {
     let q = db
         .selectFrom('items_live as i')
@@ -93,7 +96,7 @@ export const workflowQueueService = {
 
         const [runs, taskRows] = await Promise.all([
             liveRuns(ids, visible),
-            waitingTasks(projectId, visible).selectAll('i').orderBy('i.updated_at', 'asc').execute(),
+            waitingTasks(projectId, visible).selectAll('i').$call(dispatchOrder).execute(),
         ]);
         const tasks = taskRows.map((r) => rowToTask(r as never));
 

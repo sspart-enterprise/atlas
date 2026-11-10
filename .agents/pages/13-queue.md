@@ -62,7 +62,7 @@ None.
 - Signed-in users only (`AuthGate`). Writes need a signed-in session like every route.
 
 ## Edge cases / quirks
-- Queued lists Tasks blocked by a `depends_on` target too, in `updated_at` order; dispatch skips them until the target is done, so the next one to start may not be #1.
+- Queued is in the same order dispatch picks (`updated_at`, then id; `dispatchOrder`), but it also lists Tasks dispatch skips for now: another Task holds the repo, or a `depends_on` target is not done. So the next one to start may not be #1.
 - A queued Task on an active `item_ready` workflow with a free slot starts as soon as it is queued or turns Ready (`kickWorkflowDispatch`; the minute tick is the fallback); **Start now** matters for manual, scheduled and paused workflows.
 - The sidenav **Queue** badge (`GET /api/counts` → `queue`) counts the same queued + running Tasks this page lists, across all projects.
 
