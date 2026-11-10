@@ -8,6 +8,7 @@ First-run wizard for a fresh install. Proves the operator holds the setup token 
 ## States
 - **Steps 1–5** — MUI `Stepper` (alternative labels): Setup token · Admin account · License · Single sign-on · Organisation
 - **Submitting** — Finish setup disabled while `POST /setup` is in flight
+- **Keyboard** — the steps are one form: Enter does what the step's primary button (Next / Finish setup) does, and nothing while that button is disabled. The license key field is multiline, so Enter there adds a line. Email is focused when the Admin account step opens.
 - **Error** — red `Alert` under the form on the last step
 
 ## UI elements

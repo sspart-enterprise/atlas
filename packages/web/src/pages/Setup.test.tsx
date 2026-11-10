@@ -47,6 +47,24 @@ describe('Setup', () => {
         expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     });
 
+    it('Enter moves on from a filled step and does nothing on an incomplete one', async () => {
+        renderSetup();
+        const user = userEvent.setup();
+        await user.keyboard('{Enter}');
+        expect(screen.getByLabelText(/setup token/i)).toBeInTheDocument();
+        await user.paste('tok-123');
+        await user.keyboard('{Enter}');
+        // The admin step opens with Email focused, so typing carries on.
+        expect(screen.getByLabelText(/email/i)).toHaveFocus();
+        await user.paste('ada@example.com');
+        await user.keyboard('{Enter}');
+        expect(screen.getByLabelText(/your name/i)).toBeInTheDocument();
+        await fill(user, screen.getByLabelText(/your name/i), 'Ada');
+        await fill(user, screen.getByLabelText(/password/i), 'a-long-password');
+        await user.keyboard('{Enter}');
+        expect(screen.getByText(/only your admin account can sign in/i)).toBeInTheDocument();
+    });
+
     it('the license step takes a pasted key; Next waits for one and Skip is offered', async () => {
         renderSetup();
         const user = userEvent.setup();
