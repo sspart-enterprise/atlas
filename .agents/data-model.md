@@ -254,23 +254,21 @@ Fields: `id, item_id, link_kind, url, title, external_ref, created_at, created_b
 - `ci_state` ∈ `'pending' | 'success' | 'failure' | null` (migration 023, CHECK) — CI on an **open** PR's head commit (check runs + legacy statuses, see `ci-routing.ts`). Null = no CI observed (a repo without checks, or never read), not success. `ci_failing_checks` = `ci_summary` jsonb `[{name, detail}]`, `[]` unless failing.
 - DB only: `ci_head_sha`, `ci_checked_at`, `ci_handled_sha` (head commit Atlas already acted on), `ci_fix_attempts` (automatic fix runs started). A Task in review whose PR goes red on a new commit gets a comment + `needs_you` notification and, at most twice per Task and never over a live run, a fix run (a "Fix failing CI" sub-task continued from the Sub-tasks step, else a restart on the same branch) — `ci-follow-through.ts`.
 
-### IJiraConfig / jira_sources / jira_issues (ADR 0016, migrations 042 + 044 + 010)
-`jira_config` is a singleton row holding the Jira bridge config. `IJiraConfig` returns every column except the token, and adds `api_token_set: boolean`:
+### IJiraConfig / jira_sources / jira_issues (ADR 0016, migrations 042 + 044 + 010 + `010_personal_jira`)
+**Jira is personal** (`010_personal_jira`, 2026-11): each user connects their own account, on `users` columns — `jira_site_url`, `jira_email`, `jira_api_token_enc` (AES-GCM via `user-preferences` `seal`/`open`), `jira_enabled` (default false), `jira_poll_interval_minutes` (default 15, CHECK ≥ 5), `jira_extra_fields` jsonb, `jira_last_sync_at`, `jira_last_sync_ok`, `jira_last_sync_message`. The org singleton `jira_config` was **dropped**; its token was not copied to anyone (a shared token must not become one person's identity), so users reconnect. `IJiraConfig` (`GET /api/me/jira`) maps those columns without the prefix and never carries the token, only `api_token_set: boolean`:
 - `enabled`, `site_url`, `email`
 - `poll_interval_minutes`
 - `extra_fields` (string[])
 - `last_sync_at`, `last_sync_ok`, `last_sync_message`
-
-`sources` is **no longer on this row** (migration 010): the combos belong to a project.
-The singleton keeps only what is genuinely one-per-install — the connection and the poller.
 
 `jira_sources` — one row per **query + workflow + repos** combo:
 - `id serial PRIMARY KEY`. The id IS the routing order, **globally, across every project**.
 - `project_id` → `projects`, `ON DELETE CASCADE`.
 - `jql`, `workflow_id` → `workflows` `ON DELETE SET NULL` (null leaves imported Tasks as drafts with a `needs_you` notification).
 - `repo_ids jsonb`, ordered, the same shape as `items.repo_ids`; `projectRepos.remove()` strips a deleted repo from both.
+- `owner_user_id` → `users`: who created it. **The source syncs with its owner's Jira connection**; a source whose owner isn't connected (or switched sync off) is skipped. `IJiraSource` carries `owner_user_id` and `owner_name` (the owner's display name, joined) — the project tab shows "Syncs as <owner>".
 
-**Routing.** Every sync runs every source's JQL. An issue matching several sources still
+**Routing.** Every owner's sync runs the JQL of each source that owner owns. An issue matching several sources still
 becomes **one** Task — `jira_issues.jira_key` is the PK — in the project of the
 **lowest-id** (first-created) source, with `repo_ids` = the repos of that project's
 matching sources in source order. The queueing workflow is that matched source's **own**
@@ -280,6 +278,7 @@ always sort last, adding a source to a second project can never hijack routing a
 source already owns.
 
 `jira_issues` is DB-only, one row per imported Jira issue:
+- `owner_user_id` → `users` `ON DELETE SET NULL` (`010_personal_jira`; backfilled from `items.owner_user_id`): whose connection imported the issue and posts its progress. Push only sends an issue with its owner's token.
 - `jira_key` is the PK.
 - `item_id` → the Task. It is SET NULL when the Task is deleted, and such a key is never re-imported.
 - `raw`: the last full issue JSON.

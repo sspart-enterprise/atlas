@@ -87,7 +87,7 @@ await call('POST', '/api/scratch-pad', {
     title: 'Release checklist',
     body_md: '1. Bump version\n2. Update CHANGELOG\n3. Tag `v0.2.0`',
 });
-await call('PUT', '/api/integrations/jira', {
+await call('PUT', '/api/me/jira', {
     enabled: false,
     site_url: 'https://acme.atlassian.net',
     email: 'alex@acme.example',

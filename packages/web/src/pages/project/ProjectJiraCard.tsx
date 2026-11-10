@@ -44,7 +44,8 @@ interface Props {
  *
  * These used to be a single global list in Admin → Jira, each entry naming
  * ONE repo, with the project inferred from that repo. The Owner's model is a
- * combo per query, so they live on the project they feed.
+ * combo per query, so they live on the project they feed. Each source syncs
+ * with its owner's own Jira connection (Settings → Jira).
  */
 export function ProjectJiraCard({ project }: Props) {
     const projectId = project.id;
@@ -116,51 +117,56 @@ export function ProjectJiraCard({ project }: Props) {
                 </Box>
                 <Box sx={{ display: 'flex', gap: 1.5, flexShrink: 0 }}>
                     {/* The span carries the hover: a disabled button gets no pointer events. */}
-                    <Tooltip
-                        title={
-                            cfg && !cfg.enabled
-                                ? 'Turn on Import in Admin → Jira to sync — a sync writes comments to the matched Jira issues.'
-                                : "Runs this project's sources now. Other projects sync on the next poll."
-                        }
-                    >
+                    <Tooltip title="Runs this project's sources now, each with its owner's Jira connection. Other projects sync on the next poll.">
                         <Box component="span" sx={{ display: 'inline-flex' }}>
                             <Button
                                 variant="outlined"
                                 size="small"
                                 startIcon={<SyncRounded />}
                                 onClick={() => void runSync()}
-                                disabled={sync.isPending || !cfg?.api_token_set || !cfg?.enabled}
+                                disabled={sync.isPending || !sources?.length}
                                 sx={{ textTransform: 'none' }}
                             >
                                 {sync.isPending ? 'Syncing…' : 'Sync now'}
                             </Button>
                         </Box>
                     </Tooltip>
-                    <Button
-                        variant="outlined"
-                        size="small"
-                        startIcon={<AddRounded />}
-                        onClick={() => setAdding(true)}
-                        sx={{ textTransform: 'none' }}
+                    <Tooltip
+                        title={
+                            cfg?.api_token_set
+                                ? ''
+                                : 'Connect your Jira in Settings → Jira first — a source syncs as you.'
+                        }
                     >
-                        Add source
-                    </Button>
+                        <Box component="span" sx={{ display: 'inline-flex' }}>
+                            <Button
+                                variant="outlined"
+                                size="small"
+                                startIcon={<AddRounded />}
+                                onClick={() => setAdding(true)}
+                                disabled={!cfg?.api_token_set}
+                                sx={{ textTransform: 'none' }}
+                            >
+                                Add source
+                            </Button>
+                        </Box>
+                    </Tooltip>
                 </Box>
             </Box>
 
             {cfg && !cfg.api_token_set && (
                 <Alert severity="info" sx={{ mb: 3 }}>
-                    Connect your Jira site in{' '}
-                    <RouterLink to="/admin/jira">Admin → Jira</RouterLink> first — one
-                    site and token is shared by every project.
+                    Connect your Jira in{' '}
+                    <RouterLink to="/settings?tab=jira">Settings → Jira</RouterLink> to add
+                    sources. Each source syncs as the person who added it.
                 </Alert>
             )}
 
             {cfg?.api_token_set && !cfg.enabled && (
                 <Alert severity="warning" sx={{ mb: 3 }}>
-                    Import is switched off, so these sources are not polled and no progress
-                    reaches Jira. Turn it on in{' '}
-                    <RouterLink to="/admin/jira">Admin → Jira</RouterLink>.
+                    Your Jira import is switched off, so the sources you own are not polled
+                    and no progress reaches Jira from your account. Turn it on in{' '}
+                    <RouterLink to="/settings?tab=jira">Settings → Jira</RouterLink>.
                 </Alert>
             )}
 
@@ -220,6 +226,9 @@ export function ProjectJiraCard({ project }: Props) {
                         >
                             <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
                                 {workflowName(s.workflow_id) ?? 'No workflow — you pick one'}
+                            </Typography>
+                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                                · Syncs as {s.owner_name ?? 'nobody'}
                             </Typography>
                             {s.repo_ids.map((id) => (
                                 <Chip

@@ -235,7 +235,7 @@ export function AdminTeams() {
         );
     }
     return (
-        <Box sx={{ px: { xs: 2, md: 8 }, py: 4, maxWidth: 1100 }}>
+        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
             <PageHeader
                 icon="category"
                 title="Teams"

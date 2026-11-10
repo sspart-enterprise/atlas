@@ -8,22 +8,24 @@ import {
 } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { JiraSyncDisabledError, jiraSync } from '../services/jira-sync.js';
+import { requireUser } from '../services/principal.js';
 import { projectsService } from '../services/projects.js';
 
 // Jira bridge config + manual controls (ADR 0016). The API token is write-only:
-// no route returns it.
+// no route returns it except the audited reveal.
 //
-// The connection and the poller are a singleton — one self-hosted site, one
-// token. The SOURCES (query + workflow + repos) belong to a project and live
-// under /api/projects/:projectId/jira-sources (migration 010).
+// The connection and the poller are personal (/api/me/jira): each user
+// connects their own account, and each source syncs as its owner. The SOURCES
+// (query + workflow + repos) belong to a project and live under
+// /api/projects/:projectId/jira-sources.
 export async function jiraRoutes(app: FastifyInstance) {
-    app.get('/api/integrations/jira', async (_req, reply) => {
-        return reply.send(await jiraSync.getConfig());
+    app.get('/api/me/jira', async (req, reply) => {
+        return reply.send(await jiraSync.getConfig(requireUser(req).id));
     });
 
-    app.put('/api/integrations/jira', async (req, reply) => {
+    app.put('/api/me/jira', async (req, reply) => {
         const body = UpdateJiraConfigSchema.parse(req.body);
-        return reply.send(await jiraSync.saveConfig(body));
+        return reply.send(await jiraSync.saveConfig(requireUser(req).id, body));
     });
 
     // A file Atlas copied from a linked Jira issue. Plain images display in
@@ -45,31 +47,32 @@ export async function jiraRoutes(app: FastifyInstance) {
             .send(createReadStream(row.path));
     });
 
-    app.delete('/api/integrations/jira', async (_req, reply) => {
-        return reply.send(await jiraSync.disconnect());
+    app.delete('/api/me/jira', async (req, reply) => {
+        return reply.send(await jiraSync.disconnect(requireUser(req).id));
     });
 
-    // Reveal the stored token. `credsOf` inside the service throws 400
+    // Reveal the caller's stored token. The service throws 400
     // `credentials_missing` when none is set, which is the honest answer.
     app.post(
-        '/api/integrations/jira/reveal-token',
+        '/api/me/jira/reveal-token',
         async (req, reply) => {
-            const value = await jiraSync.revealToken();
+            const value = await jiraSync.revealToken(requireUser(req).id);
             req.log.info({ tag: 'secret_reveal', scope: 'jira_api_token' }, 'secret revealed');
             return reply.send({ value });
         }
     );
 
-    app.post('/api/integrations/jira/test', async (req, reply) => {
+    app.post('/api/me/jira/test', async (req, reply) => {
         const body = TestJiraConnectionSchema.parse(req.body ?? {});
-        return reply.send(await jiraSync.testConnection(body));
+        return reply.send(await jiraSync.testConnection(requireUser(req).id, body));
     });
 
+    // Every source the caller owns, across projects.
     app.post(
-        '/api/integrations/jira/sync',
-        async (_req, reply) => {
+        '/api/me/jira/sync',
+        async (req, reply) => {
             try {
-                return reply.send(await jiraSync.syncNow());
+                return reply.send(await jiraSync.syncNow(requireUser(req).id));
             } catch (err) {
                 if (err instanceof JiraSyncDisabledError) {
                     return reply.status(409).send({ error: err.message, kind: 'conflict' });
@@ -89,7 +92,8 @@ export async function jiraRoutes(app: FastifyInstance) {
         return project;
     }
 
-    // "Sync now" on a project's Jira tab: only that project's sources and Tasks.
+    // "Sync now" on a project's Jira tab: only that project's sources and
+    // Tasks, each source with its owner's connection.
     app.post(
         '/api/projects/:projectId/jira-sync',
         async (req, reply) => {
@@ -97,7 +101,7 @@ export async function jiraRoutes(app: FastifyInstance) {
             const project = await projectOr404(projectId, reply);
             if (!project) return;
             try {
-                return reply.send(await jiraSync.syncNow({ id: project.id, name: project.name }));
+                return reply.send(await jiraSync.syncProject({ id: project.id, name: project.name }));
             } catch (err) {
                 if (err instanceof JiraSyncDisabledError) {
                     return reply.status(409).send({ error: err.message, kind: 'conflict' });
@@ -119,7 +123,7 @@ export async function jiraRoutes(app: FastifyInstance) {
             const { projectId } = req.params as { projectId: string };
             if (!(await projectOr404(projectId, reply))) return;
             const body = CreateJiraSourceSchema.parse(req.body);
-            return reply.status(201).send(await jiraSync.createSource(projectId, body));
+            return reply.status(201).send(await jiraSync.createSource(requireUser(req).id, projectId, body));
         }
     );
 
@@ -129,7 +133,7 @@ export async function jiraRoutes(app: FastifyInstance) {
             const { projectId, id } = req.params as { projectId: string; id: string };
             if (!(await projectOr404(projectId, reply))) return;
             const body = UpdateJiraSourceSchema.parse(req.body);
-            const updated = await jiraSync.updateSource(projectId, Number(id), body);
+            const updated = await jiraSync.updateSource(requireUser(req).id, projectId, Number(id), body);
             if (!updated) return reply.status(404).send({ error: 'Source not found' });
             return reply.send(updated);
         }

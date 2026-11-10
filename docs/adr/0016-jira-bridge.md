@@ -1,7 +1,7 @@
 # 0016. Jira Bridge
 
 **Date:** 2026-09-19
-**Status:** Accepted. Routing amended twice: by [ADR 0017](0017-multi-repo-projects.md) (multi-repo projects), where **sources** replaced the single JQL, the default project and the label rules; and again below, where sources moved to the project. See "Amendment: sources per repo" and "Amendment: sources per project".
+**Status:** Accepted. Routing amended twice: by [ADR 0017](0017-multi-repo-projects.md) (multi-repo projects), where **sources** replaced the single JQL, the default project and the label rules; and again below, where sources moved to the project. The connection became per user in 2026-11. See "Amendment: sources per repo", "Amendment: sources per project" and "Amendment: per-user connection, 2026-11".
 
 ## Context
 
@@ -129,3 +129,35 @@ Sync now.
 `packages/shared` changes (Owner-sanctioned): `IJiraSource` reshaped, `IJiraConfig.sources`
 removed, `sources` dropped from `UpdateJiraConfigSchema`, and `CreateJiraSourceSchema` /
 `UpdateJiraSourceSchema` added.
+
+## Amendment: per-user connection, 2026-11
+
+**Context.** Atlas is one multi-user server per org (ADR 0032). The org-wide singleton
+`jira_config` meant every import read, and every progress comment was posted, as whoever
+owned the one shared token: Jira showed one person doing everyone's work, and a member who
+added a source borrowed an identity that wasn't theirs.
+
+**Decision.** Jira is personal. Each user connects their own site, account and API token in
+**Settings → Jira** (`/api/me/jira`, authz `user`); `/api/integrations/jira*` and Admin → Jira
+are gone (`/admin/jira` redirects to `/settings?tab=jira`).
+
+- Migration `010_personal_jira` moves the connection and poller onto `users`
+  (`jira_site_url`, `jira_email`, `jira_api_token_enc`, `jira_enabled`,
+  `jira_poll_interval_minutes`, `jira_extra_fields`, `jira_last_sync_*`), adds
+  `jira_issues.owner_user_id` (backfilled from `items.owner_user_id`) and drops
+  `jira_config`. **The org token is not copied to anyone** — a shared token must not become
+  one person's identity — so users reconnect.
+- **A source syncs as its owner** (`jira_sources.owner_user_id`, its creator). Creating one
+  requires the caller to be connected (409 "Connect your Jira in Settings → Jira first"), and
+  its JQL is checked with the caller's connection. `IJiraSource` carries `owner_user_id` and
+  `owner_name`; the project tab shows "Syncs as <owner>".
+- **Pull and push loop per owner**, serially under the existing in-process lock: pull runs only
+  that owner's sources with their token and stamps `jira_issues.owner_user_id`; push sends
+  only that owner's issues. A rejected token stops only that owner's pass. A project's Sync now
+  runs each source owner in turn and skips (and names) owners who aren't connected.
+- Sync failures notify **that user**, linking to `/settings?tab=jira`.
+
+**Consequences.** Lowest-id routing now applies within one owner's sources: two owners whose
+queries match the same issue still get one Task (the `jira_key` PK), owned by whoever imported
+it first. The tick is a serial per-user loop; parallelise if hundreds of connected users make
+one tick exceed a minute.

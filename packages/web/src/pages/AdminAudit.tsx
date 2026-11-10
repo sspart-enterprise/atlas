@@ -76,7 +76,7 @@ export function AdminAudit() {
 
     if (me && me.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4, maxWidth: 1200 }}>
+        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
             <PageHeader
                 icon="history"
                 title="Audit log"

@@ -204,7 +204,7 @@ async function requestRaw<T>(
     return { ok: res.ok, status: res.status, body };
 }
 
-/** PUT /integrations/jira body: any config field; `api_token` is write-only (omit or '' keeps the stored one). */
+/** PUT /me/jira body: any config field; `api_token` is write-only (omit or '' keeps the stored one). */
 export type JiraConfigUpdate = Partial<
     Pick<IJiraConfig, 'enabled' | 'site_url' | 'email' | 'poll_interval_minutes' | 'extra_fields'>
 > & { api_token?: string };
@@ -374,15 +374,15 @@ export const api = {
     },
 
     jira: {
-        get: () => get<IJiraConfig>('/integrations/jira'),
-        update: (data: JiraConfigUpdate) => put<IJiraConfig>('/integrations/jira', data),
+        get: () => get<IJiraConfig>('/me/jira'),
+        update: (data: JiraConfigUpdate) => put<IJiraConfig>('/me/jira', data),
         test: (data: { site_url?: string; email?: string; api_token?: string } = {}) =>
-            post<IJiraTestResult>('/integrations/jira/test', data),
-        sync: () => post<IJiraSyncResult>('/integrations/jira/sync', {}),
+            post<IJiraTestResult>('/me/jira/test', data),
+        sync: () => post<IJiraSyncResult>('/me/jira/sync', {}),
         syncProject: (projectId: string) =>
             post<IJiraSyncResult>(`/projects/${projectId}/jira-sync`, {}),
-        revealToken: () => post<{ value: string }>('/integrations/jira/reveal-token', {}),
-        disconnect: () => request<IJiraConfig>('/integrations/jira', { method: 'DELETE' }),
+        revealToken: () => post<{ value: string }>('/me/jira/reveal-token', {}),
+        disconnect: () => request<IJiraConfig>('/me/jira', { method: 'DELETE' }),
     },
     // Migration 010 — sources are a project's query+workflow+repos combos.
     jiraSources: {

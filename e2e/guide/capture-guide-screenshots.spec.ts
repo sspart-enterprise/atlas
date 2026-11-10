@@ -185,7 +185,7 @@ test.describe('@guide capture the user-guide screenshots', () => {
         await capture(page, '/admin/secrets', 'doc-11-settings-secrets', text('2 secrets'));
         await capture(page, '/admin/models', 'doc-52-settings-models');
         await capture(page, '/settings?tab=notifications', 'doc-53-settings-notifications');
-        await capture(page, '/admin/jira', 'doc-39-settings-jira');
+        await capture(page, '/settings?tab=jira', 'doc-39-settings-jira');
         await capture(page, '/settings?tab=help', 'doc-54-settings-help');
     });
 

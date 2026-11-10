@@ -497,30 +497,32 @@ yours.
 
 ![Settings — Jira](images/doc-39-settings-jira.png)
 
-`Admin → Jira`. The bridge is plain code on a timer — no AI, no tokens spent.
+`Settings → Jira`. Jira is personal: everyone connects their own account, and every source you add
+syncs as you — issues are read, and progress is posted, with your Jira account. The bridge is plain code
+on a timer — no AI, no tokens spent.
 
-Configure a site URL, an email and an API token. The token is stored encrypted and never comes back with
+Configure your site URL, your email and your API token. The token is stored encrypted and never comes back with
 the config; the eye button in the field fetches it on demand, and every reveal is logged. **Extra fields**
 lists any additional Jira fields to carry into the imported Task.
 
 ![Project — Jira sources](images/doc-38-project-jira.png)
 
-**Sources live on the project, not here** — open a project and its **Jira** tab. A source is one JQL
-query, the workflow that works what it finds, and the repos those Tasks touch. Every poll runs each
+**Sources live on the project, not here** — open a project and its **Jira** tab (you need to have
+connected your Jira first; each source shows who it syncs as). A source is one JQL query, the workflow that works what it finds, and the repos those Tasks touch. Every poll runs each
 source's JQL; new issues become Tasks in that source's project, and a source carrying a workflow queues
 the Task on it automatically. Without one the Task stays a **draft** and you get a notification — that is
 deliberate, so a query you are still tuning cannot start work on its own. Those drafts are listed on the
 Queue page under *Needs a workflow*. An issue matching sources in two projects becomes one Task, under the
 source created first.
 
-The **Import** switch on `Admin → Jira` is the master on/off. While it is off nothing is polled and no
-progress reaches Jira — and **Sync now is disabled**, because a manual sync writes comments to real issues
+The **Import** switch on `Settings → Jira` is your on/off. While it is off none of your sources are
+polled and no progress reaches Jira from your account — and **Sync now is disabled**, because a manual sync writes comments to real issues
 exactly like the poller does. The project's Jira tab warns when Import is off, as above, so a
 configured-looking source is never silently idle.
 
 With it on, the poller ticks every minute: a Task whose status changed posts a comment within about a
 minute, and a full sync — pulling new issues and flushing comment digests — runs on the poll interval
-(60 minutes by default). Progress flows back as comments — queued, in progress, waiting on you, ready for
+(15 minutes by default). Progress flows back as comments — queued, in progress, waiting on you, ready for
 review with every PR and its state, done — and a Task reaching Done transitions the Jira issue. A Task
 still in `draft` is never commented on.
 
@@ -632,7 +634,6 @@ The org-level settings sit in the sidenav's **Admin** group, which only org admi
 
 - **Model registry** (`/admin/models`) — which models each CLI exposes (Claude, GitHub Copilot, Ollama).
   An agent can only be saved with a `(cli, model)` pair listed here; **Add model** extends a list.
-- **Jira** (`/admin/jira`) — see [§12](#12-jira).
 
 There is no Environment tab and no Reset Workspace: deployment settings live in the container's
 environment, and a database restore is the reset (`docs/guide/install.md`).

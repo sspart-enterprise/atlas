@@ -39,11 +39,34 @@ describe('Settings page', () => {
         expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
             'Profile',
             'Notifications',
+            'Jira',
             'Help & About',
         ]);
     });
 
-    it.each(['secrets', 'models', 'jira'])(
+    it('opens your own Jira connection on ?tab=jira', async () => {
+        server.use(
+            ...baseHandlers(),
+            http.get(`${BASE}/me/jira`, () =>
+                HttpResponse.json({
+                    enabled: false,
+                    site_url: null,
+                    email: null,
+                    api_token_set: false,
+                    poll_interval_minutes: 15,
+                    extra_fields: [],
+                    last_sync_at: null,
+                    last_sync_ok: null,
+                    last_sync_message: null,
+                })
+            )
+        );
+        renderWithProviders(<Settings />, { initialEntries: ['/settings?tab=jira'] });
+        expect(await screen.findByText('Your Jira connection')).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: /Jira/ })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it.each(['secrets', 'models'])(
         'sends the old ?tab=%s to its Admin page',
         async (tab) => {
             server.use(...baseHandlers());

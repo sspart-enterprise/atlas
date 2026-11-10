@@ -109,7 +109,6 @@ test.describe('Team model: what each role sees and may do', () => {
                 '/admin/credentials',
                 '/admin/secrets',
                 '/admin/models',
-                '/admin/jira',
                 '/admin/audit',
                 '/admin/license',
             ]) {

@@ -821,7 +821,7 @@ const JiraSiteUrlSchema = z
     )
     .transform((u) => u.replace(/\/+$/, ''));
 
-/** PUT /api/integrations/jira — partial; an omitted or empty api_token keeps the stored one. */
+/** PUT /api/me/jira — partial; an omitted or empty api_token keeps the stored one. */
 export const UpdateJiraConfigSchema = z
     .object({
         enabled: z.boolean(),
@@ -863,7 +863,7 @@ export const UpdateJiraSourceSchema = z
     .partial()
     .strict();
 
-/** POST /api/integrations/jira/test — omitted fields fall back to the saved config. */
+/** POST /api/me/jira/test — omitted fields fall back to the saved config. */
 export const TestJiraConnectionSchema = z
     .object({
         site_url: JiraSiteUrlSchema,

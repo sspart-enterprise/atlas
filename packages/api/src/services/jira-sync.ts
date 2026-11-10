@@ -1,4 +1,3 @@
-import { currentUserId } from './authz.js';
 import type { z } from 'zod';
 import type {
     IJiraConfig,
@@ -18,21 +17,22 @@ import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { commentsService } from './comments.js';
-import { dataDir, decrypt, encrypt } from './crypto.js';
+import { dataDir } from './crypto.js';
 import { externalLinks } from './external-links.js';
 import { notificationsService } from './notifications.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { projectReposService } from './project-repos.js';
 import { projectsService } from './projects.js';
 import { tasksService } from './tasks.js';
+import { open, seal } from './user-preferences.js';
 import { workflowsService } from './workflows.js';
 
 // Jira bridge (ADR 0016, sources per repo from ADR 0017). No AI anywhere: the
-// one-minute scheduler tick runs each source's JQL every `poll_interval_minutes`,
+// one-minute scheduler tick runs each source's JQL, with its owner's own Jira
+// connection, every `poll_interval_minutes` of that owner,
 // snapshots each issue into a Task, and mirrors Task progress back as Jira
 // comments. Reads use REST v2 on purpose: it speaks wiki-markup strings.
 
-const V1_PREFIX = 'v1:';
 const PAGE_SIZE = 100;
 // ponytail: each source reads at most 500 issues per sync; narrow its JQL if a backlog is bigger.
 const MAX_ISSUES_PER_SYNC = 500;
@@ -258,41 +258,45 @@ async function jiraFetch<T>(
     return (await res.json()) as T;
 }
 
-// ── Config ───────────────────────────────────────────────────────────────────
+// ── Config (per user, migration 010_personal_jira) ──────────────────────────
 
-async function loadRow() {
-    return db.selectFrom('jira_config').selectAll().where('id', '=', 1).executeTakeFirst();
+async function loadUser(userId: string) {
+    return db.selectFrom('users').selectAll().where('id', '=', userId).executeTakeFirst();
 }
 
-type ConfigRow = NonNullable<Awaited<ReturnType<typeof loadRow>>>;
+type UserRow = NonNullable<Awaited<ReturnType<typeof loadUser>>>;
 
-function rowToConfig(row: ConfigRow | undefined): IJiraConfig {
+function rowToConfig(row: UserRow | undefined): IJiraConfig {
     return {
-        enabled: row?.enabled ?? false,
-        site_url: row?.site_url ?? null,
-        email: row?.email ?? null,
-        api_token_set: Boolean(row?.api_token_encrypted),
-        poll_interval_minutes: row?.poll_interval_minutes ?? 60,
-        extra_fields: row?.extra_fields ?? [],
-        last_sync_at: toIso(row?.last_sync_at),
-        last_sync_ok: row?.last_sync_ok ?? null,
-        last_sync_message: row?.last_sync_message ?? null,
+        enabled: row?.jira_enabled ?? false,
+        site_url: row?.jira_site_url ?? null,
+        email: row?.jira_email ?? null,
+        api_token_set: Boolean(row?.jira_api_token_enc),
+        poll_interval_minutes: row?.jira_poll_interval_minutes ?? 15,
+        extra_fields: row?.jira_extra_fields ?? [],
+        last_sync_at: toIso(row?.jira_last_sync_at),
+        last_sync_ok: row?.jira_last_sync_ok ?? null,
+        last_sync_message: row?.jira_last_sync_message ?? null,
     };
 }
 
-function credsOf(row: ConfigRow | undefined): Creds {
-    if (!row?.site_url || !row.email || !row.api_token_encrypted) {
+function connected(row: UserRow | undefined): row is UserRow {
+    return Boolean(row?.jira_site_url && row.jira_email && row.jira_api_token_enc);
+}
+
+function credsOfUser(row: UserRow | undefined): Creds {
+    if (!connected(row)) {
         throw new ApiError(
             'credentials_missing',
             'Enter the Jira site URL, email and API token first',
             400
         );
     }
-    const stored = row.api_token_encrypted;
     return {
-        site_url: row.site_url,
-        email: row.email,
-        token: stored.startsWith(V1_PREFIX) ? decrypt(stored.slice(V1_PREFIX.length)) : stored,
+        // connected() proved all three are set.
+        site_url: row.jira_site_url!,
+        email: row.jira_email!,
+        token: open(row.jira_api_token_enc)!,
     };
 }
 
@@ -304,6 +308,8 @@ function sourceRowToSource(r: {
     jql: string;
     workflow_id: string | null;
     repo_ids: string[];
+    owner_user_id: string | null;
+    owner_name: string | null;
 }): IJiraSource {
     return {
         id: r.id,
@@ -311,7 +317,22 @@ function sourceRowToSource(r: {
         jql: r.jql,
         workflow_id: r.workflow_id,
         repo_ids: r.repo_ids,
+        owner_user_id: r.owner_user_id,
+        owner_name: r.owner_name,
     };
+}
+
+function sourceQuery() {
+    return db
+        .selectFrom('jira_sources as s')
+        .leftJoin('users as u', 'u.id', 's.owner_user_id')
+        .selectAll('s')
+        .select('u.display_name as owner_name')
+        .orderBy('s.id', 'asc');
+}
+
+async function getSource(id: number): Promise<IJiraSource> {
+    return sourceRowToSource(await sourceQuery().where('s.id', '=', id).executeTakeFirstOrThrow());
 }
 
 /**
@@ -321,21 +342,15 @@ function sourceRowToSource(r: {
  * `jira_key`, one Task per issue).
  */
 async function listAllSources(): Promise<IJiraSource[]> {
-    const rows = await db.selectFrom('jira_sources').selectAll().orderBy('id', 'asc').execute();
-    return rows.map(sourceRowToSource);
+    return (await sourceQuery().execute()).map(sourceRowToSource);
 }
 
 async function listSources(projectId: string): Promise<IJiraSource[]> {
-    const rows = await db
-        .selectFrom('jira_sources')
-        .selectAll()
-        .where('project_id', '=', projectId)
-        .orderBy('id', 'asc')
-        .execute();
-    return rows.map(sourceRowToSource);
+    return (await sourceQuery().where('s.project_id', '=', projectId).execute()).map(sourceRowToSource);
 }
 
 async function validateSource(
+    userId: string,
     projectId: string,
     input: { jql?: string | undefined; workflow_id?: string | null | undefined; repo_ids?: string[] | undefined }
 ): Promise<void> {
@@ -356,7 +371,7 @@ async function validateSource(
             throw bad(`${wf.name} belongs to a different project`);
     }
     if (input.jql !== undefined) {
-        const errors = await jqlErrors(input.jql);
+        const errors = await jqlErrors(userId, input.jql);
         if (errors.length > 0) throw bad(`Jira rejects this JQL: ${errors.join(' ')}`);
     }
 }
@@ -364,14 +379,14 @@ async function validateSource(
 /**
  * Jira's own strict check, so a broken query fails on save instead of at the
  * next poll. Strict also names a field that doesn't exist, which a search
- * quietly answers with no issues. No connection, or Jira unreachable: the
- * save goes ahead (the sync reports it as before).
+ * quietly answers with no issues. Checked with the caller's own connection;
+ * none, or Jira unreachable: the save goes ahead (the sync reports it).
  */
-async function jqlErrors(jql: string): Promise<string[]> {
-    const row = await loadRow();
-    if (!row?.site_url || !row.email || !row.api_token_encrypted) return [];
+async function jqlErrors(userId: string, jql: string): Promise<string[]> {
+    const row = await loadUser(userId);
+    if (!connected(row)) return [];
     const parsed = await jiraFetch<{ queries?: { errors?: string[] }[] }>(
-        credsOf(row),
+        credsOfUser(row),
         '/rest/api/3/jql/parse?validation=strict',
         { method: 'POST', body: { queries: [jql] } }
     ).catch(() => null);
@@ -379,10 +394,14 @@ async function jqlErrors(jql: string): Promise<string[]> {
 }
 
 async function createSource(
+    userId: string,
     projectId: string,
     input: { jql: string; workflow_id: string | null; repo_ids: string[] }
 ): Promise<IJiraSource> {
-    await validateSource(projectId, input);
+    // A source syncs as its creator, so the creator needs a connection.
+    if (!connected(await loadUser(userId)))
+        throw new ApiError('conflict', 'Connect your Jira in Settings → Jira first', 409);
+    await validateSource(userId, projectId, input);
     const existing = await db
         .selectFrom('jira_sources')
         .select((eb) => eb.fn.countAll().as('n'))
@@ -398,23 +417,24 @@ async function createSource(
     const row = await db
         .insertInto('jira_sources')
         .values({
-            owner_user_id: currentUserId(),
+            owner_user_id: userId,
             project_id: projectId,
             jql: input.jql,
             workflow_id: input.workflow_id,
             repo_ids: JSON.stringify(input.repo_ids),
         })
-        .returningAll()
+        .returning('id')
         .executeTakeFirstOrThrow();
-    return sourceRowToSource(row);
+    return getSource(row.id);
 }
 
 async function updateSource(
+    userId: string,
     projectId: string,
     id: number,
     patch: { jql?: string | undefined; workflow_id?: string | null | undefined; repo_ids?: string[] | undefined }
 ): Promise<IJiraSource | null> {
-    await validateSource(projectId, patch);
+    await validateSource(userId, projectId, patch);
     const row = await db
         .updateTable('jira_sources')
         .set({
@@ -424,9 +444,9 @@ async function updateSource(
         })
         .where('id', '=', id)
         .where('project_id', '=', projectId)
-        .returningAll()
+        .returning('id')
         .executeTakeFirst();
-    return row ? sourceRowToSource(row) : null;
+    return row ? getSource(row.id) : null;
 }
 
 async function deleteSource(projectId: string, id: number): Promise<boolean> {
@@ -438,69 +458,63 @@ async function deleteSource(projectId: string, id: number): Promise<boolean> {
     return res.numDeletedRows > 0n;
 }
 
-async function getConfig(): Promise<IJiraConfig> {
-    return rowToConfig(await loadRow());
+async function getConfig(userId: string): Promise<IJiraConfig> {
+    return rowToConfig(await loadUser(userId));
 }
 
 const moved = (next: string | null | undefined, current: string | null) =>
     next !== undefined && current !== null && next !== current;
 
-async function saveConfig(patch: ConfigPatch): Promise<IJiraConfig> {
-    const current = rowToConfig(await loadRow());
-    const values = {
-        ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-        ...(patch.site_url !== undefined ? { site_url: patch.site_url } : {}),
-        ...(patch.email !== undefined ? { email: patch.email } : {}),
-        // The token belongs to one site + account: moving either without a new
-        // token drops it, so it can't be sent somewhere it wasn't entered for.
-        // Filling in a blank one isn't a move, so the fields can go in any order.
-        ...(patch.api_token
-            ? { api_token_encrypted: V1_PREFIX + encrypt(patch.api_token) }
-            : moved(patch.site_url, current.site_url) || moved(patch.email, current.email)
-              ? { api_token_encrypted: null }
-              : {}),
-        ...(patch.poll_interval_minutes !== undefined
-            ? { poll_interval_minutes: patch.poll_interval_minutes }
-            : {}),
-        ...(patch.extra_fields !== undefined
-            ? { extra_fields: JSON.stringify(patch.extra_fields) }
-            : {}),
-        updated_at: new Date().toISOString(),
-    };
+async function saveConfig(userId: string, patch: ConfigPatch): Promise<IJiraConfig> {
+    const current = rowToConfig(await loadUser(userId));
     await db
-        .insertInto('jira_config')
-        .values({ id: 1, ...values })
-        .onConflict((oc) => oc.column('id').doUpdateSet(values))
+        .updateTable('users')
+        .set({
+            ...(patch.enabled !== undefined ? { jira_enabled: patch.enabled } : {}),
+            ...(patch.site_url !== undefined ? { jira_site_url: patch.site_url } : {}),
+            ...(patch.email !== undefined ? { jira_email: patch.email } : {}),
+            // The token belongs to one site + account: moving either without a new
+            // token drops it, so it can't be sent somewhere it wasn't entered for.
+            // Filling in a blank one isn't a move, so the fields can go in any order.
+            ...(patch.api_token
+                ? { jira_api_token_enc: seal(patch.api_token) }
+                : moved(patch.site_url, current.site_url) || moved(patch.email, current.email)
+                  ? { jira_api_token_enc: null }
+                  : {}),
+            ...(patch.poll_interval_minutes !== undefined
+                ? { jira_poll_interval_minutes: patch.poll_interval_minutes }
+                : {}),
+            ...(patch.extra_fields !== undefined
+                ? { jira_extra_fields: JSON.stringify(patch.extra_fields) }
+                : {}),
+        })
+        .where('id', '=', userId)
         .execute();
-    return getConfig();
+    return getConfig(userId);
 }
 
 // Disconnect: forget the site, account and token and switch the bridge off.
 // Poll interval, extra fields, sources and imported Tasks stay, so reconnecting
 // picks up where it left off.
-async function disconnect(): Promise<IJiraConfig> {
+async function disconnect(userId: string): Promise<IJiraConfig> {
     await db
-        .updateTable('jira_config')
-        .set({
-            site_url: null,
-            email: null,
-            api_token_encrypted: null,
-            enabled: false,
-            updated_at: new Date().toISOString(),
-        })
+        .updateTable('users')
+        .set({ jira_site_url: null, jira_email: null, jira_api_token_enc: null, jira_enabled: false })
+        .where('id', '=', userId)
         .execute();
-    return getConfig();
+    return getConfig(userId);
 }
 
 async function testConnection(
+    userId: string,
     overrides: z.infer<typeof TestJiraConnectionSchema>
 ): Promise<IJiraTestResult> {
-    const row = await loadRow();
-    const site_url = overrides.site_url ?? row?.site_url ?? null;
-    const email = overrides.email ?? row?.email ?? null;
+    const row = await loadUser(userId);
+    const site_url = overrides.site_url ?? row?.jira_site_url ?? null;
+    const email = overrides.email ?? row?.jira_email ?? null;
     if (
         !overrides.api_token &&
-        (site_url !== (row?.site_url ?? null) || email !== (row?.email ?? null))
+        (site_url !== (row?.jira_site_url ?? null) || email !== (row?.jira_email ?? null))
     ) {
         throw new ApiError(
             'credentials_missing',
@@ -511,7 +525,7 @@ async function testConnection(
     const creds =
         overrides.api_token && site_url && email
             ? { site_url, email, token: overrides.api_token }
-            : credsOf(row && { ...row, site_url, email });
+            : credsOfUser(row && { ...row, jira_site_url: site_url, jira_email: email });
     const me = await jiraFetch<{ displayName?: string }>(creds, '/rest/api/2/myself');
     return { ok: true, display_name: me.displayName ?? creds.email };
 }
@@ -924,10 +938,10 @@ async function importIssue(
         repos.map((r) => r.name),
         files
     );
-    // `jira_sources.owner_user_id`: the source's owner owns what it imports.
-    const source = await db.selectFrom('jira_sources').select('owner_user_id').where('id', '=', first.source.id).executeTakeFirst();
+    // The source's owner owns what it imports, and their connection posts its progress.
+    const owner = first.source.owner_user_id;
     const task = await tasksService.create({
-        owner_user_id: source?.owner_user_id ?? null,
+        owner_user_id: owner,
         project_id: projectId,
         title,
         description: withComments(description, composeFilesSection(issue, files), composeCommentsSection(issue, new Set(), files)),
@@ -947,6 +961,7 @@ async function importIssue(
             seen_comment_ids: JSON.stringify(commentsOf(issue).map((c) => c.id)),
             synced_title: title,
             synced_description: description,
+            owner_user_id: owner,
         })
         .execute();
     await externalLinks.create({
@@ -1099,15 +1114,16 @@ async function refreshIssue(
 
 /** Returns notes for the sync message (sources skipped because their repo is gone). */
 async function pull(
-    row: ConfigRow,
+    owner: UserRow,
     creds: Creds,
     result: IJiraSyncResult,
     projectId: string | null = null
 ): Promise<string[]> {
-    const cfg = rowToConfig(row);
+    const cfg = rowToConfig(owner);
     // Ordered by id across every project: the lowest-id matching source wins an
-    // issue that several match, because one issue is one Task.
-    let sources = await listAllSources();
+    // issue that several match, because one issue is one Task. Only this
+    // owner's sources: each searches with its owner's connection.
+    let sources = (await listAllSources()).filter((s) => s.owner_user_id === owner.id);
     if (projectId !== null) {
         // A project sync still searches every other project's lower-id source,
         // so an issue both match goes to the same project a full sync picks.
@@ -1375,6 +1391,7 @@ async function rememberJiraStatus(key: string, status: string): Promise<void> {
  * (once per poll interval). Returns the number of Jira comments posted.
  */
 async function push(
+    ownerId: string,
     creds: Creds,
     flushDigests: boolean,
     projectId: string | null = null
@@ -1395,6 +1412,8 @@ async function push(
             'i.project_id',
             'j.done_synced_at',
         ])
+        // Each issue posts with the connection that imported it.
+        .where('j.owner_user_id', '=', ownerId)
         // Finished issues stay quiet — unless their Task was reopened in Atlas.
         .where((eb) => eb.or([eb('j.done_synced_at', 'is', null), eb('i.status', '!=', 'done')]))
         // Between polls only a status change posts, so the minute tick reads
@@ -1515,11 +1534,12 @@ async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 async function recordSync(
+    userId: string,
     ok: boolean,
     message: string,
     stampSyncTime: boolean,
     // A project's own "Sync now" points at that project's Jira tab, where its sources are.
-    linkUrl = '/admin/jira'
+    linkUrl = '/settings?tab=jira'
 ): Promise<void> {
     const text = message.slice(0, 2_000);
     // A failing push used to surface only as grey text on the Settings tab, so a
@@ -1527,20 +1547,20 @@ async function recordSync(
     // for as long as the Owner didn't open that page. Notify on a NEW failure
     // only — the between-poll tick runs every minute and would otherwise spam.
     const prev = await db
-        .selectFrom('jira_config')
-        .select(['last_sync_ok', 'last_sync_message'])
-        .where('id', '=', 1)
+        .selectFrom('users')
+        .select(['jira_last_sync_ok', 'jira_last_sync_message'])
+        .where('id', '=', userId)
         .executeTakeFirst();
     await db
-        .updateTable('jira_config')
+        .updateTable('users')
         .set({
-            last_sync_ok: ok,
-            last_sync_message: text,
-            ...(stampSyncTime ? { last_sync_at: new Date().toISOString() } : {}),
+            jira_last_sync_ok: ok,
+            jira_last_sync_message: text,
+            ...(stampSyncTime ? { jira_last_sync_at: new Date().toISOString() } : {}),
         })
-        .where('id', '=', 1)
+        .where('id', '=', userId)
         .execute();
-    if (!ok && (prev?.last_sync_ok !== false || prev.last_sync_message !== text)) {
+    if (!ok && (prev?.jira_last_sync_ok !== false || prev.jira_last_sync_message !== text)) {
         const n = await notificationsService.create({
             event_type: 'jira_sync',
             message: `Jira sync failed: ${text}`,
@@ -1548,6 +1568,7 @@ async function recordSync(
             kind: 'needs_you',
             agent_id: null,
             link_url: linkUrl,
+            user_id: userId,
         });
         await sendExternalForEach(n, 'jira.sync_failed').catch(() => {
             /* outward delivery is best-effort; the row and the log carry it */
@@ -1563,51 +1584,68 @@ function summarize(r: IJiraSyncResult): string {
 }
 
 /**
- * `project` scopes the pass to one project's sources and Tasks. It does not
- * stamp `last_sync_at`, so the poller's schedule for every other project is
- * unchanged.
+ * One owner's pass, with their connection. `project` scopes it to that
+ * project's sources and Tasks; it does not stamp `jira_last_sync_at`, so the
+ * owner's poll schedule is unchanged. `skipped` names sources nobody could sync.
  */
 async function fullSync(
-    project: { id: string; name: string } | null = null
+    owner: UserRow,
+    project: { id: string; name: string } | null = null,
+    skipped: string[] = []
 ): Promise<IJiraSyncResult> {
     const result = { ...EMPTY_RESULT };
     const prefix = project ? `${project.name}: ` : '';
     const stamp = project === null;
     const link = project ? `/projects/${project.id}?tab=jira` : undefined;
     try {
-        const row = await loadRow();
-        const creds = credsOf(row);
-        // credsOf proved the row exists.
-        const notes = await pull(row as ConfigRow, creds, result, project?.id ?? null);
-        const { posted, errors } = await push(creds, true, project?.id ?? null);
+        const creds = credsOfUser(owner);
+        const notes = await pull(owner, creds, result, project?.id ?? null);
+        const { posted, errors } = await push(owner.id, creds, true, project?.id ?? null);
         result.comments_posted = posted;
         await recordSync(
+            owner.id,
             errors.length === 0 && notes.length === 0,
-            prefix + [summarize(result), ...notes, ...errors].join(' '),
+            prefix + [summarize(result), ...notes, ...errors, ...skipped].join(' '),
             stamp,
             link
         );
         return result;
     } catch (err) {
-        await recordSync(false, prefix + errMsg(err), stamp, link);
+        await recordSync(owner.id, false, prefix + errMsg(err), stamp, link);
         throw err;
     }
 }
 
+const ready = (u: UserRow | undefined): boolean => connected(u) && u.jira_enabled;
+
 async function tick(now: Date = new Date()): Promise<void> {
     if (running) return;
-    const row = await loadRow();
-    if (!row?.enabled) return;
-    const last = row.last_sync_at ? new Date(row.last_sync_at).getTime() : 0;
-    if (now.getTime() - last >= row.poll_interval_minutes * 60_000) {
-        await exclusive(fullSync);
-        return;
-    }
-    if (!row.site_url || !row.email || !row.api_token_encrypted) return;
+    const owners = (
+        await db
+            .selectFrom('users')
+            .selectAll()
+            .where('jira_enabled', '=', true)
+            .where('jira_api_token_enc', 'is not', null)
+            .where('status', '=', 'active')
+            .orderBy('id')
+            .execute()
+    ).filter(ready);
+    if (owners.length === 0) return;
+    // ponytail: serial per-user loop, parallelise if hundreds of connected users make a tick exceed a minute.
     await exclusive(async () => {
-        const { posted, errors } = await push(credsOf(row), false);
-        if (errors.length > 0) await recordSync(false, errors.join(' '), false);
-        return posted;
+        for (const owner of owners) {
+            const last = owner.jira_last_sync_at ? new Date(owner.jira_last_sync_at).getTime() : 0;
+            try {
+                if (now.getTime() - last >= owner.jira_poll_interval_minutes * 60_000) {
+                    await fullSync(owner);
+                } else {
+                    const { errors } = await push(owner.id, credsOfUser(owner), false);
+                    if (errors.length > 0) await recordSync(owner.id, false, errors.join(' '), false);
+                }
+            } catch {
+                // Recorded on that owner's row; one bad token never stops the next owner.
+            }
+        }
     });
 }
 
@@ -1616,33 +1654,74 @@ export const jiraSync = {
     saveConfig,
     disconnect,
     testConnection,
+    /**
+     * On-demand reveal for the caller's stored API token. Every read route
+     * returns only `api_token_set`, so the field could never show which token
+     * is in place. The route logs the reveal, so it stays auditable.
+     */
+    async revealToken(userId: string): Promise<string> {
+        return credsOfUser(await loadUser(userId)).token;
+    },
+
     // G-014: the switch means the bridge is OFF, and a manual sync writes to a
     // live board exactly like the poller does. Without this gate a disabled
     // bridge posted one "queued" comment and then went silent forever, because
     // only `tick` honoured the switch.
-    /**
-     * On-demand reveal for the stored API token. Every read route returns only
-     * `api_token_set`, so the Settings field could never show which token is in
-     * place — the Owner could not tell a stale token from a good one without
-     * pasting a new one blind. Mirrors the credential / shared-secret read model
-     * (MCP-token gate + audit line at the route), so reveal stays auditable.
-     */
-    async revealToken(): Promise<string> {
-        const row = await loadRow();
-        return credsOf(row).token;
-    },
-
-    syncNow: async (project: { id: string; name: string } | null = null) => {
-        const row = await loadRow();
-        // credsOf first: "connect the site" is the more useful complaint when
-        // nothing is configured at all, and it's what the API already promised.
-        credsOf(row);
-        if (!row?.enabled) {
+    /** "Sync now" in Settings → Jira: every source the caller owns. */
+    syncNow: async (userId: string) => {
+        const owner = await loadUser(userId);
+        // credsOfUser first: "connect the site" is the more useful complaint
+        // when nothing is configured at all.
+        credsOfUser(owner);
+        if (!ready(owner)) {
             throw new JiraSyncDisabledError(
-                'Jira sync is switched off. Turn on Import in Admin → Jira to sync.'
+                'Jira sync is switched off. Turn on Import in Settings → Jira to sync.'
             );
         }
-        return exclusive(() => fullSync(project));
+        // ready() proved the row exists.
+        return exclusive(() => fullSync(owner as UserRow));
+    },
+
+    /**
+     * A project's "Sync now": its sources, each with its owner's connection.
+     * An owner who isn't connected (or switched sync off) is skipped and named
+     * in the message; one owner's failure doesn't stop the others.
+     */
+    syncProject: async (project: { id: string; name: string }) => {
+        const sources = await listSources(project.id);
+        if (sources.length === 0)
+            throw new ApiError('validation_error', 'Add a Jira source on this project first', 400);
+        const owners: UserRow[] = [];
+        const skipped: string[] = [];
+        for (const id of new Set(sources.map((s) => s.owner_user_id))) {
+            const owner = id ? await loadUser(id) : undefined;
+            if (owner && ready(owner)) owners.push(owner);
+            else
+                skipped.push(
+                    `Skipped the sources of ${owner?.display_name ?? 'nobody'}: not connected to Jira, or sync is off.`
+                );
+        }
+        if (owners.length === 0) {
+            throw new JiraSyncDisabledError(
+                `No source owner here syncs with Jira. Each owner connects and turns on Import in Settings → Jira. ${skipped.join(' ')}`
+            );
+        }
+        return exclusive(async () => {
+            const total = { ...EMPTY_RESULT };
+            let failure: unknown = null;
+            let synced = 0;
+            for (const owner of owners) {
+                try {
+                    const r = await fullSync(owner, project, skipped);
+                    for (const k of Object.keys(total) as (keyof IJiraSyncResult)[]) total[k] += r[k];
+                    synced++;
+                } catch (err) {
+                    failure = err;
+                }
+            }
+            if (synced === 0) throw failure;
+            return total;
+        });
     },
     tick,
     // Sources belong to a project (migration 010).

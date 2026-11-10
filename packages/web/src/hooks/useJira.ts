@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type JiraConfigUpdate, type JiraSourceInput } from '../api/api.js';
 
-const KEY = ['integrations', 'jira'] as const;
+const KEY = ['me', 'jira'] as const;
 
 export function useJiraConfig() {
     return useQuery({ queryKey: KEY, queryFn: () => api.jira.get() });

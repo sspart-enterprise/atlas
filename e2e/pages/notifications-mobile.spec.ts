@@ -55,8 +55,8 @@ const ROWS = [
         event_type: 'jira_sync',
         kind: 'needs_you',
         message:
-            'Jira sync failed: Jira rejected the credentials (401). Check the API token in Admin → Jira.',
-        link_url: '/admin/jira',
+            'Jira sync failed: Jira rejected the credentials (401). Check the API token in Settings → Jira.',
+        link_url: '/settings?tab=jira',
         external_status: 'failed',
         failure_reason: 'Telegram: Forbidden: bot was blocked by the user',
         created_at: ago(30),

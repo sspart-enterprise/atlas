@@ -46,8 +46,8 @@ function mount(
 ) {
     let current = { ...CONFIG, ...config };
     server.use(
-        http.get(`${apiBase}/integrations/jira`, () => HttpResponse.json(current)),
-        http.put(`${apiBase}/integrations/jira`, async ({ request }) => {
+        http.get(`${apiBase}/me/jira`, () => HttpResponse.json(current)),
+        http.put(`${apiBase}/me/jira`, async ({ request }) => {
             const body = (await request.json()) as Partial<IJiraConfig>;
             onPut(body);
             if (putError) {
@@ -100,7 +100,7 @@ describe('JiraTab', () => {
     it('says so when an email change clears the stored token', async () => {
         mount();
         server.use(
-            http.put(`${apiBase}/integrations/jira`, async ({ request }) => {
+            http.put(`${apiBase}/me/jira`, async ({ request }) => {
                 const body = (await request.json()) as Partial<IJiraConfig>;
                 return HttpResponse.json({ ...CONFIG, ...body, api_token_set: false });
             })
@@ -118,7 +118,7 @@ describe('JiraTab', () => {
         let deleted = false;
         mount();
         server.use(
-            http.delete(`${apiBase}/integrations/jira`, () => {
+            http.delete(`${apiBase}/me/jira`, () => {
                 deleted = true;
                 return HttpResponse.json({
                     ...CONFIG,
@@ -342,7 +342,7 @@ describe('JiraTab', () => {
     it('names the authenticated Jira account after a successful test', async () => {
         mount();
         server.use(
-            http.post(`${apiBase}/integrations/jira/test`, () =>
+            http.post(`${apiBase}/me/jira/test`, () =>
                 HttpResponse.json({ ok: true, display_name: 'Ada Lovelace' })
             )
         );
@@ -353,7 +353,7 @@ describe('JiraTab', () => {
     it('reports why a connection test failed', async () => {
         mount();
         server.use(
-            http.post(`${apiBase}/integrations/jira/test`, () =>
+            http.post(`${apiBase}/me/jira/test`, () =>
                 HttpResponse.json({ error: 'Unauthorized (401)' }, { status: 401 })
             )
         );
@@ -377,7 +377,7 @@ describe('JiraTab', () => {
     it('fetches the stored token on demand and hides it again', async () => {
         let reveals = 0;
         server.use(
-            http.post(`${apiBase}/integrations/jira/reveal-token`, () => {
+            http.post(`${apiBase}/me/jira/reveal-token`, () => {
                 reveals++;
                 return HttpResponse.json({ value: 'stored-tok' });
             })
@@ -398,7 +398,7 @@ describe('JiraTab', () => {
 
     it('says so when the reveal call fails', async () => {
         server.use(
-            http.post(`${apiBase}/integrations/jira/reveal-token`, () =>
+            http.post(`${apiBase}/me/jira/reveal-token`, () =>
                 HttpResponse.json({ error: 'Vault unreachable' }, { status: 500 })
             )
         );
@@ -430,7 +430,7 @@ describe('JiraTab', () => {
     it('reports what a manual sync imported and commented', async () => {
         mount();
         server.use(
-            http.post(`${apiBase}/integrations/jira/sync`, () =>
+            http.post(`${apiBase}/me/jira/sync`, () =>
                 HttpResponse.json({ imported: 3, comments_posted: 2 })
             )
         );
@@ -443,7 +443,7 @@ describe('JiraTab', () => {
     it('reports why a manual sync failed', async () => {
         mount();
         server.use(
-            http.post(`${apiBase}/integrations/jira/sync`, () =>
+            http.post(`${apiBase}/me/jira/sync`, () =>
                 HttpResponse.json({ error: 'JQL is invalid' }, { status: 400 })
             )
         );
@@ -489,11 +489,11 @@ describe('JiraTab', () => {
         let release!: () => void;
         const gate = new Promise<void>((r) => (release = r));
         server.use(
-            http.post(`${apiBase}/integrations/jira/test`, async () => {
+            http.post(`${apiBase}/me/jira/test`, async () => {
                 await gate;
                 return HttpResponse.json({ ok: true, display_name: 'Me' });
             }),
-            http.post(`${apiBase}/integrations/jira/sync`, async () => {
+            http.post(`${apiBase}/me/jira/sync`, async () => {
                 await gate;
                 return HttpResponse.json({ imported: 0, comments_posted: 0 });
             })
@@ -509,7 +509,7 @@ describe('JiraTab', () => {
     it('says why a disconnect failed and keeps the connection', async () => {
         mount();
         server.use(
-            http.delete(`${apiBase}/integrations/jira`, () =>
+            http.delete(`${apiBase}/me/jira`, () =>
                 HttpResponse.json({ error: 'Database is read-only' }, { status: 503 })
             )
         );

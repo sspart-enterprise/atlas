@@ -116,7 +116,6 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     { key: 'admin-credentials', icon: 'password', label: 'Service credentials', path: '/admin/credentials' },
     { key: 'admin-secrets', icon: 'token', label: 'Shared secrets', path: '/admin/secrets' },
     { key: 'admin-models', icon: 'memory', label: 'Model registry', path: '/admin/models' },
-    { key: 'admin-jira', icon: 'sync', label: 'Jira', path: '/admin/jira' },
     { key: 'admin-audit', icon: 'history', label: 'Audit log', path: '/admin/audit' },
     { key: 'admin-license', icon: 'key', label: 'License', path: '/admin/license' },
 ];

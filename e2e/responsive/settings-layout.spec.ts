@@ -9,7 +9,7 @@ const pages: [string, RegExp][] = [
     ['/admin/secrets', /secret/i],
     ['/admin/models', /Claude CLI/],
     ['/settings?tab=notifications', /External Notification Channel/],
-    ['/admin/jira', /Jira connection/],
+    ['/settings?tab=jira', /Your Jira connection/],
     ['/settings?tab=help', /About Atlas/],
     ['/admin/credentials', /Service credentials/],
 ];

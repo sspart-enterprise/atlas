@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +9,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { TEST_USER_ID, buildTestApp, ensureTestSession } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
 
@@ -26,11 +26,11 @@ afterAll(async () => {
     await closeTestDb();
 });
 
-describe('/api/integrations/jira', () => {
+describe('/api/me/jira', () => {
     it('saves the config and never echoes the API token', async () => {
         const put = await app.inject({
             method: 'PUT',
-            url: '/api/integrations/jira',
+            url: '/api/me/jira',
             payload: {
                 site_url: 'https://acme.atlassian.net/',
                 email: 'me@acme.test',
@@ -41,7 +41,7 @@ describe('/api/integrations/jira', () => {
         expect(put.statusCode).toBe(200);
         expect(put.body).not.toContain('tok-123');
 
-        const get = await app.inject({ method: 'GET', url: '/api/integrations/jira' });
+        const get = await app.inject({ method: 'GET', url: '/api/me/jira' });
         const cfg = JSON.parse(get.body) as Record<string, unknown>;
         expect(cfg).toMatchObject({
             site_url: 'https://acme.atlassian.net',
@@ -54,7 +54,7 @@ describe('/api/integrations/jira', () => {
     it('disconnect forgets site, email and token and switches import off', async () => {
         await app.inject({
             method: 'PUT',
-            url: '/api/integrations/jira',
+            url: '/api/me/jira',
             payload: {
                 site_url: 'https://acme.atlassian.net',
                 email: 'me@acme.test',
@@ -63,7 +63,7 @@ describe('/api/integrations/jira', () => {
                 poll_interval_minutes: 30,
             },
         });
-        const del = await app.inject({ method: 'DELETE', url: '/api/integrations/jira' });
+        const del = await app.inject({ method: 'DELETE', url: '/api/me/jira' });
         expect(del.statusCode).toBe(200);
         expect(JSON.parse(del.body)).toMatchObject({
             site_url: null,
@@ -74,7 +74,7 @@ describe('/api/integrations/jira', () => {
         });
         const reveal = await app.inject({
             method: 'POST',
-            url: '/api/integrations/jira/reveal-token',
+            url: '/api/me/jira/reveal-token',
         });
         expect(reveal.statusCode).toBe(400);
     });
@@ -118,7 +118,7 @@ describe('/api/integrations/jira', () => {
             // Replaced by sources (ADR 0017).
             { jql: 'project = X' },
         ]) {
-            const res = await app.inject({ method: 'PUT', url: '/api/integrations/jira', payload });
+            const res = await app.inject({ method: 'PUT', url: '/api/me/jira', payload });
             expect(res.statusCode).toBe(400);
         }
     });
@@ -131,7 +131,7 @@ describe('/api/integrations/jira', () => {
         try {
             const res = await app.inject({
                 method: 'POST',
-                url: '/api/integrations/jira/test',
+                url: '/api/me/jira/test',
                 payload: {
                     site_url: 'https://acme.atlassian.net',
                     email: 'me@acme.test',
@@ -151,14 +151,14 @@ describe('/api/integrations/jira', () => {
     it('reveals the stored token on demand, and refuses when none is set', async () => {
         const before = await app.inject({
             method: 'POST',
-            url: '/api/integrations/jira/reveal-token',
+            url: '/api/me/jira/reveal-token',
         });
         expect(before.statusCode).toBe(400);
         expect(JSON.parse(before.body)).toMatchObject({ kind: 'credentials_missing' });
 
         await app.inject({
             method: 'PUT',
-            url: '/api/integrations/jira',
+            url: '/api/me/jira',
             payload: {
                 site_url: 'https://acme.atlassian.net',
                 email: 'me@acme.test',
@@ -167,18 +167,18 @@ describe('/api/integrations/jira', () => {
         });
         const res = await app.inject({
             method: 'POST',
-            url: '/api/integrations/jira/reveal-token',
+            url: '/api/me/jira/reveal-token',
         });
         expect(res.statusCode).toBe(200);
         expect(JSON.parse(res.body)).toEqual({ value: 'tok-123' });
 
         // The config read still never carries it.
-        const get = await app.inject({ method: 'GET', url: '/api/integrations/jira' });
+        const get = await app.inject({ method: 'GET', url: '/api/me/jira' });
         expect(get.body).not.toContain('tok-123');
     });
 
     it('asks for credentials before a sync', async () => {
-        const res = await app.inject({ method: 'POST', url: '/api/integrations/jira/sync' });
+        const res = await app.inject({ method: 'POST', url: '/api/me/jira/sync' });
         expect(res.statusCode).toBe(400);
         expect(JSON.parse(res.body)).toMatchObject({ kind: 'credentials_missing' });
     });
@@ -189,14 +189,14 @@ describe('/api/integrations/jira', () => {
     it('refuses a manual sync while the bridge is switched off', async () => {
         await app.inject({
             method: 'PUT',
-            url: '/api/integrations/jira',
+            url: '/api/me/jira',
             payload: {
                 site_url: 'https://acme.atlassian.net',
                 email: 'me@acme.test',
                 api_token: 'tok-123',
             },
         });
-        const res = await app.inject({ method: 'POST', url: '/api/integrations/jira/sync' });
+        const res = await app.inject({ method: 'POST', url: '/api/me/jira/sync' });
         expect(res.statusCode).toBe(409);
         expect(JSON.parse(res.body)).toMatchObject({ kind: 'conflict' });
         expect(JSON.parse(res.body).error).toMatch(/switched off/i);
@@ -208,16 +208,35 @@ describe('/api/integrations/jira', () => {
         await insertProject('p1', 'ATL');
         await app.inject({
             method: 'PUT',
-            url: '/api/integrations/jira',
+            url: '/api/me/jira',
             payload: {
                 site_url: 'https://acme.atlassian.net',
                 email: 'me@acme.test',
                 api_token: 'tok-123',
             },
         });
+        await testDb
+            .insertInto('jira_sources')
+            .values({ project_id: 'p1', jql: 'project = ATL', repo_ids: '["p1"]', owner_user_id: TEST_USER_ID.admin })
+            .execute();
         const res = await app.inject({ method: 'POST', url: '/api/projects/p1/jira-sync' });
         expect(res.statusCode).toBe(409);
         expect(JSON.parse(res.body)).toMatchObject({ kind: 'conflict' });
+    });
+
+    it("is the caller's own: another user sees their own, empty connection", async () => {
+        await app.inject({
+            method: 'PUT',
+            url: '/api/me/jira',
+            payload: { site_url: 'https://acme.atlassian.net', email: 'me@acme.test', api_token: 'tok-123' },
+        });
+        const member = await app.inject({
+            method: 'GET',
+            url: '/api/me/jira',
+            headers: { cookie: await ensureTestSession('member') },
+        });
+        expect(member.statusCode).toBe(200);
+        expect(JSON.parse(member.body)).toMatchObject({ site_url: null, api_token_set: false });
     });
 });
 
@@ -226,6 +245,33 @@ describe('/api/integrations/jira', () => {
 describe('/api/projects/:projectId/jira-sources', () => {
     beforeEach(async () => {
         await insertProject('p1', 'ATL');
+        await app.inject({
+            method: 'PUT',
+            url: '/api/me/jira',
+            payload: { site_url: 'https://acme.atlassian.net', email: 'me@acme.test', api_token: 'tok-123' },
+        });
+        // Jira unreachable: the JQL check lets the save go ahead.
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 503 })));
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('refuses a source until the caller has connected Jira, then names its owner', async () => {
+        await app.inject({ method: 'DELETE', url: '/api/me/jira' });
+        const refused = await create({ jql: 'project = ATL', repo_ids: ['p1'] });
+        expect(refused.statusCode).toBe(409);
+        expect(JSON.parse(refused.body).error).toBe('Connect your Jira in Settings → Jira first');
+        await app.inject({
+            method: 'PUT',
+            url: '/api/me/jira',
+            payload: { site_url: 'https://acme.atlassian.net', email: 'me@acme.test', api_token: 'tok-123' },
+        });
+        const made = await create({ jql: 'project = ATL', repo_ids: ['p1'] });
+        expect(made.statusCode).toBe(201);
+        expect(JSON.parse(made.body)).toMatchObject({ owner_user_id: TEST_USER_ID.admin });
+        expect(JSON.parse(made.body).owner_name).toBeTruthy();
     });
 
     async function create(payload: unknown) {

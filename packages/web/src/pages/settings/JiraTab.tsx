@@ -153,8 +153,8 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
     return (
         <Box>
             <SettingsSection
-                title="Jira connection"
-                subtitle="Your Atlassian site and an API token from id.atlassian.com → Security → API tokens. The token is stored encrypted; the eye reveals it on demand and every reveal is logged."
+                title="Your Jira connection"
+                subtitle="Your Atlassian site, your account and your API token from id.atlassian.com → Security → API tokens. The sources you add sync as you, so issues are read and progress is posted with your Jira account. The token is stored encrypted; the eye reveals it on demand and every reveal is logged."
             >
                 <FormRow label="Site URL">
                     <TextField
@@ -264,7 +264,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
 
             <SettingsSection
                 title="Import"
-                subtitle="Every poll runs each source's JQL and turns each new issue into a Task, with its description, comments and fields. Progress and the final PRs are posted back as Jira comments; a Task reaching Done moves its issue to Done. Sources live on each project — open a project and its Jira tab to add a query, the workflow that works it, and the repos it touches."
+                subtitle="Every poll runs the JQL of each source you own and turns each new issue into a Task, with its description, comments and fields. Progress and the final PRs are posted back as Jira comments from your account; a Task reaching Done moves its issue to Done. Sources live on each project — open a project and its Jira tab to add a query, the workflow that works it, and the repos it touches."
                 rightAdornment={
                     <Switch
                         checked={cfg.enabled}
@@ -360,9 +360,9 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                 <DialogTitle>Disconnect Jira?</DialogTitle>
                 <DialogContent>
                     <DialogContentText>
-                        Atlas forgets the site, email and API token and stops importing. Imported
-                        Tasks, project sources, the poll interval and extra fields stay, so you can
-                        reconnect later.
+                        Atlas forgets your site, email and API token and stops syncing your
+                        sources. Imported Tasks, your sources, the poll interval and extra fields
+                        stay, so you can reconnect later.
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions>

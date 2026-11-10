@@ -233,7 +233,7 @@ export function notificationLinkUrl(n: {
         return n.issue_type === 'task' ? `/tasks/${n.issue_id}` : `/sub-tasks/${n.issue_id}`;
     }
     if (n.event_type === 'reminder') return '/reminders';
-    if (n.event_type === 'jira_sync') return '/admin/jira';
+    if (n.event_type === 'jira_sync') return '/settings?tab=jira';
     if (n.project_id) return `/projects/${n.project_id}`;
     return null;
 }

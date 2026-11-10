@@ -126,7 +126,7 @@ export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
     }
     const online = runners.some((r) => r.status === 'online' && !r.revoked_at);
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4, maxWidth: 1200 }}>
+        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
             <PageHeader
                 icon="dns"
                 title={scope === 'all' ? 'All runners' : 'My runners'}
