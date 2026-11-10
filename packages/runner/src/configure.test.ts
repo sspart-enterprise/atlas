@@ -59,6 +59,7 @@ describe('atlas-runner configure', () => {
         expect(lines[0]).toBe(`Open ${base}/runners/connect and enter code  ABCD-1234`);
         expect(lines.at(-2)).toMatch(/real AI CLIs .*ATLAS_AI_ENABLED=false/);
         expect(lines.at(-1)).toBe('Start it with: atlas-runner run --name laptop');
+        expect(lines.find((l) => l.includes('is connected'))).toMatch(/^Runner "laptop" is connected\. Config: /);
         expect(bodies[0]).toMatchObject({ url: '/api/runners/device-code', body: { name: 'laptop', os: process.platform } });
         expect(bodies[1]).toEqual({ url: '/api/runners/device-code/token', body: { device_code: 'dev-1' } });
         expect(loadConfig('laptop').token).toBe('atrn_secret');

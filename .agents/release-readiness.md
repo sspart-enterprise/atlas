@@ -103,3 +103,4 @@ Found and fixed while getting here (each was red before):
 - `workflow-setup-ai.spec.ts` had been broken since login became required (`0fcd5e6`).
 - `docker-drill.sh` sent invalid JSON under macOS bash 3.2 (18 false failures) and raced the healthcheck (`818d41e`).
 - Guard-rails Discard did not roll anything back (`e7ebc86`); the ProjectDetail bundle went over budget with the new card (`f262dd6`).
+- Runner image: build `deploy/runner`, register as shared, restart keeps the registration; with real values `gh auth status` exits 0 on `GH_TOKEN` alone, `git push` over HTTPS works after `gh auth setup-git`, and `claude -p "say ok"` answers on `ANTHROPIC_API_KEY` alone. The systemd unit on a real Linux host (`systemd-analyze verify`, PATH reaches the npm prefix).

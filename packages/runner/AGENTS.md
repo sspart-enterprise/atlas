@@ -2,9 +2,9 @@
 
 ## Responsibility
 
-`atlas-runner`, the program each user runs on their own machine (Atlas Enterprise, ADR 0032).
+`atlas-runner`, the program that runs on a machine in the org: a person's laptop or an always-on shared server (Atlas Enterprise, ADR 0032, ADR 0035).
 It connects outbound to the Org server over one WebSocket (`/api/runners/connect`) and executes the
-jobs the server sends with **that user's own** git, `gh` and AI-CLI logins: checkouts, git steps,
+jobs the server sends with **the machine's own** git, `gh` and AI-CLI logins (a person's on a personal runner, a bot account's on a shared one): checkouts, git steps,
 Script-step commands and agent CLI runs, plus (P4) terminal PTYs relayed through the server, one-shot
 prompts, agent-test workspaces and local questions (folders, reveal). It also hosts the local MCP + API proxy agents talk to.
 
@@ -38,7 +38,7 @@ src/
 
 - Message and payload types come from `@atlas/shared` (`runner-protocol/`) — never redeclare them here.
 - Git uses the user's own credential helper and identity. Keep `GIT_TERMINAL_PROMPT=0` so a missing
-  login fails fast. Never add `http.extraheader` or a bot identity.
+  login fails fast. Never add `http.extraheader` or a bot identity: the identity is the machine's configuration, never something the runner injects.
 - A job's secrets (`setup`, `redact`, `run_token`) are never written anywhere but the job's own temp
   files, which are deleted when the job ends.
 - Every job handler must be idempotent on a resent `job.start` (`client.ts` already dedupes by id).
@@ -51,3 +51,5 @@ packs `bin/` + `src/` (no tests) with `@atlas/shared` and `@atlas/mcp` copied in
 `bundleDependencies`, their third-party deps hoisted into one `package.json`, version = the server's
 `ATLAS_VERSION`. So: a new third-party import here (or in shared/mcp) must be a `dependencies` entry,
 and a new workspace dependency must be added to that bundle list.
+
+`deploy/runner/` holds the headless packaging: a `Dockerfile` + `entrypoint.sh` (CLIs baked in, the runner package installed from the server at start) and the `atlas-runner@.service` systemd unit.

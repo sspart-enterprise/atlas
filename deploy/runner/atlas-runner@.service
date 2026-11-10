@@ -1,0 +1,21 @@
+# Atlas runner as a service; the instance name is the runner name.
+# PATH must reach the service user's npm prefix (where atlas-runner, claude and
+# gh are installed). Override it per runner in /etc/atlas-runner/<name>.env or
+# with `systemctl edit atlas-runner@<name>` if your prefix differs.
+[Unit]
+Description=Atlas runner %i
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+User=atlas
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/home/atlas/.npm-global/bin
+EnvironmentFile=-/etc/atlas-runner/%i.env
+ExecStart=/usr/bin/env atlas-runner run --name %i
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

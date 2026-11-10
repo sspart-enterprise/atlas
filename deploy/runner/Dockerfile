@@ -1,0 +1,26 @@
+# Atlas headless runner image (shared, always-on runners). It holds no Atlas code
+# until first start: the entrypoint installs atlas-runner from your server, so
+# `docker restart` after a server upgrade is the runner upgrade. git, gh and the
+# AI CLIs are baked in at build time; rebuild to update them. Guide:
+# docs/guide/install.md, "Shared runners (always-on)".
+#   docker build -t atlas-runner deploy/runner
+
+FROM node:22-bookworm-slim
+# python3/make/g++: node-pty compiles from source when no prebuild matches.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates curl python3 make g++ \
+    && mkdir -p -m 755 /etc/apt/keyrings \
+    && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+    && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
+    && apt-get update && apt-get install -y --no-install-recommends gh \
+    && rm -rf /var/lib/apt/lists/*
+# As root, into /usr/local: outside the /home/node volume, so a rebuilt image updates them.
+ARG AI_CLI_PACKAGES="@anthropic-ai/claude-code"
+RUN npm i -g $AI_CLI_PACKAGES
+USER node
+# The runner package lands here, inside the volume, and is refreshed at every start.
+ENV NPM_CONFIG_PREFIX=/home/node/.npm-global PATH=/home/node/.npm-global/bin:$PATH
+VOLUME /home/node
+COPY --chmod=755 entrypoint.sh /usr/local/bin/atlas-runner-entrypoint
+ENTRYPOINT ["atlas-runner-entrypoint"]

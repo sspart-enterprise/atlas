@@ -133,8 +133,49 @@ atlas-runner run --name laptop
   Other entries in those files are kept, an identical `atlas` entry is left alone, and a file that
   is not valid JSON is never rewritten (configure prints the URL to add by hand). With
   `--proxy-port 0` the port changes every run, so nothing is registered.
-- A queued Task runs only on its owner's online runner. If the owner has none, it waits, and the
-  Queue says so. Org admins see every runner under **Admin → Runners** and can revoke any.
+- A queued Task runs on its owner's online runner with a free slot, else on a shared runner if its
+  project allows them (below). If neither exists it waits, and the Queue says so. Org admins see
+  every runner under **Admin → Runners** and can revoke any.
+
+### Shared runners (always-on)
+
+A shared runner is a server or container that belongs to the org, not to a person. A queued Task, a
+manual "Start now" and a scheduled project run use one when the project allows shared runners and the
+owner's own runner is missing or full (the owner's runner always wins first). A Task with no owner
+runs only on a shared runner. Terminals, Run-now, agent tests and the folder picker never do.
+
+Consequences: pull requests are authored by the bot account logged in on that machine, commits carry
+its git identity, and AI usage bills to the key set there. Every project you allow shares one OS user
+on that machine, so their secrets and clones are reachable from each other (ADR 0035).
+
+**Docker.** Build the image, then start it (the variables are all pass-through except the two required ones):
+
+```sh
+docker build -t atlas-runner deploy/runner
+docker run -d --restart unless-stopped --name atlas-runner-build-01 -v atlas-runner:/home/node \
+  -e ATLAS_URL=https://atlas.acme.com -e ATLAS_RUNNER_NAME=build-01 \
+  -e ATLAS_RUNNER_WORKSPACE=/home/node/work -e GH_TOKEN=... -e ANTHROPIC_API_KEY=... \
+  -e GIT_AUTHOR_NAME=... -e GIT_AUTHOR_EMAIL=... -e GIT_COMMITTER_NAME=... -e GIT_COMMITTER_EMAIL=... \
+  -e ATLAS_AI_ENABLED=true atlas-runner
+```
+
+`docker logs atlas-runner-build-01` prints the link and code. Open it as an org admin and tick
+**Shared runner**. An unapproved container prints a new code every 10 minutes; if the server is
+unreachable it exits with a clear message and Docker retries. Upgrade after a server upgrade with
+`docker restart` (the runner package is reinstalled from the server at start); rebuild the image to
+update `gh` and the AI CLI.
+
+**systemd.** Create a user `atlas`; install Node 22, git, `gh` and the AI CLI for it, and log in as
+that user (a bot account). Run the three commands above once over SSH as `atlas` and approve the code as
+shared. Then copy `deploy/runner/atlas-runner@.service` to `/etc/systemd/system/` and run
+`systemctl enable --now atlas-runner@build-01`. The unit's `PATH` includes `/home/atlas/.npm-global/bin`;
+if your npm prefix differs, edit that line or override it with `systemctl edit atlas-runner@build-01`.
+Put runner environment (`GH_TOKEN`, `ANTHROPIC_API_KEY`) in `/etc/atlas-runner/build-01.env`. A revoked
+runner exits at once; the unit stops retrying after 5 starts in 5 minutes.
+
+Set **labels** and **Tasks at once** (1 to 32) per runner on Admin → Runners; a workflow's required
+labels must all be on the runner. Turn shared runners on per project (org admins only). Revoke a
+shared runner from Admin → Runners.
 
 ## 7. Upgrades
 
@@ -184,4 +225,5 @@ their clones and worktrees on their own machines.
 | SSO returns to the login page with an error | Check the redirect URI, the allowed domains, and that the IdP sends a verified email. The server log has the reason. |
 | "No seat available" at sign-in | The licence is full: deactivate someone in Admin → Users or raise the seat count. |
 | Tasks stay queued and `/queue` says why (no runner online / runner busy / missing CLI / GitHub CLI not logged in) | Fix what it names on the Task owner's laptop, then restart `atlas-runner` so it re-probes its CLIs. |
+| A Task waits with "no runner labelled <x>" | Add the label to a runner on Admin → Runners, or remove it from the workflow's Start step. |
 | The runner says "update your runner" | Re-run the `npm i -g …` line from My runners. |

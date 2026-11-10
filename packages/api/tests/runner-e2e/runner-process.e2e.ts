@@ -158,7 +158,7 @@ async function register(cookie: string, name: string, m: IMachine, serverUrl = u
     const approve = await app.inject({ method: 'POST', url: '/api/runners/approve', headers: { cookie, origin: TEST_ORIGIN }, payload: { user_code: code, approve: true } });
     expect(approve.statusCode).toBe(200);
     expect(await configure.exited).toBe(0);
-    expect(configure.out).toContain(`Runner "${name}" is connected to your account`);
+    expect(configure.out).toContain(`Runner "${name}" is connected.`);
     const config = JSON.parse(readFileSync(join(m.home, '.atlas-runner', name, 'config.json'), 'utf8')) as { runner_id: string; token: string };
     const proc = runRunner(name, m);
     await until(`runner ${name} online`, () => proc.out.includes(`${name} is online`) && isRunnerOnline(config.runner_id));
