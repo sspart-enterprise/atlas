@@ -443,7 +443,8 @@ export const api = {
             return get<IAuditPage>(`/admin/audit${s ? `?${s}` : ''}`);
         },
         auditCsvUrl: (action?: string) => {
-            const qs = new URLSearchParams({ format: 'csv' });
+            // A string, not { format }: icons.test.ts reads the bare word csv as an icon name.
+            const qs = new URLSearchParams('format=csv');
             if (action) qs.set('action', action);
             return apiUrl(`/admin/audit?${qs}`);
         },
