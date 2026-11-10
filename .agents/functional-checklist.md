@@ -93,7 +93,7 @@ a budget is checked when work starts, so a month can end above its cap.
 
 | # | Invariant | Why |
 |---|---|---|
-| X1 | No stored secret in a list/get response. Plaintext only via a dedicated, signed-in reveal endpoint that logs `{tag:'secret_reveal'}`. | `environment-secrets`, `projects/:id/env`, `credentials/:id/token`, `settings/external-notification/reveal-*` |
+| X1 | No stored secret in a list/get response. Plaintext only via a dedicated, signed-in reveal endpoint that logs `{tag:'secret_reveal'}`; a run or terminal token is refused (403), even an admin's. | `environment-secrets`, `projects/:id/env`, `credentials/:id/token`, `settings/external-notification/reveal-*` |
 | X2 | Every writer into `agents` calls `assertModelInRegistry` first. | `agents(cli, model)` has a composite FK to `cli_models` with ON DELETE RESTRICT; skipping it yields an opaque 500 |
 | X3 | Agent-authored rows carry `agent_id` / `actor_agent_id`. A null renders as "Agent", or worse, as the Owner. | `commentsService.create` resolves from the item's live run |
 | X4 | Badge counts agree with the page they link to, or the difference is labelled. | Was violated by the Agents badge (active-only vs a page listing all) — fixed 2026-09-12; the rule is what caught it |

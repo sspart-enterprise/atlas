@@ -97,5 +97,5 @@ If push *fails*, cleanup is skipped so manual recovery is possible. A parked run
 - No business logic in route handlers (only: validate → call service → return)
 - No CORS changes without checking `@fastify/cors` config in `server.ts`
 - Never edit existing migration files — always add a new numbered one
-- Never return a stored secret from a list/get route. Plaintext leaves the server only through a dedicated, `requireMcpToken`-gated reveal endpoint that logs `{tag:'secret_reveal'}` (`environment-secrets`, `projects/:id/env`, `credentials/:id/token`, `settings/external-notification/reveal-*`)
+- Never return a stored secret from a list/get route. Plaintext leaves the server only through a dedicated reveal endpoint for signed-in users only, never a run token (`noRunToken` in `authz-routes.ts`), that logs `{tag:'secret_reveal'}` (`environment-secrets`, `projects/:id/env`, `credentials/:id/token`, `settings/external-notification/reveal-*`)
 - No `console.log` — use Fastify's logger: `app.log.info(...)`, `app.log.error(...)`

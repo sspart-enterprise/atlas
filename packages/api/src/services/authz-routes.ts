@@ -270,6 +270,18 @@ const bulkItemsMember: RouteRule = {
     },
 };
 
+/** A run or terminal token acts for its user, but never reads a secret back: an agent could print it into its output. */
+const noRunToken = async (_req: FastifyRequest, _role: ProjectRole | null, s: ISubject): Promise<void> => {
+    if (s.run) throw new ApiError('forbidden', 'A run token cannot reveal a secret', 403);
+};
+
+const orgAdminUser: RouteRule = {
+    custom: async (req, s) => {
+        await noRunToken(req, null, s);
+        if (!s.orgAdmin) throw new ApiError('forbidden', 'Org admins only', 403);
+    },
+};
+
 const viewer = (project: Resolver): IProjectRule => ({ project, min: 'viewer' });
 const member = (project: Resolver, extra: Partial<IProjectRule> = {}): IProjectRule => ({ project, min: 'member', ...extra });
 const admin = (project: Resolver): IProjectRule => ({ project, min: 'admin' });
@@ -437,11 +449,11 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     // Org shared secrets and service credentials are admin-only; the
     // credential list (no secrets) feeds every project's repo picker.
     'GET /api/environment-secrets': 'org_admin',
-    'GET /api/environment-secrets/:key/value': 'org_admin',
+    'GET /api/environment-secrets/:key/value': orgAdminUser,
     'PUT /api/environment-secrets': 'org_admin',
     'GET /api/credentials': 'org_read',
     'GET /api/credentials/:id': 'org_admin',
-    'GET /api/credentials/:id/token': 'org_admin',
+    'GET /api/credentials/:id/token': orgAdminUser,
     'POST /api/credentials': 'org_admin',
     'PATCH /api/credentials/:id': 'org_admin',
     'DELETE /api/credentials/:id': 'org_admin',
@@ -485,7 +497,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/projects/:id/repos/:repoId/status': viewer(P),
     'GET /api/projects/:id/repos/:repoId/head': viewer(P),
     'GET /api/projects/:id/env': admin(P),
-    'GET /api/projects/:id/env/:key/value': admin(P),
+    'GET /api/projects/:id/env/:key/value': { ...admin(P), check: noRunToken },
     'PUT /api/projects/:id/env': admin(P),
     'POST /api/projects/:projectId/jira-sync': admin(PP),
     'GET /api/projects/:projectId/jira-sources': viewer(PP),

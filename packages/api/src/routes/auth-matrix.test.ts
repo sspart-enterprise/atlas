@@ -370,3 +370,68 @@ describe('authorization matrix', () => {
         expect(res.statusCode).toBe(404);
     });
 });
+
+// A run or terminal token reaches /api through the runner's proxy; it must
+// never read a secret back, even when it acts for an org admin.
+describe('secret reveal refuses run tokens', () => {
+    const projectId = 'reveal-p';
+    let credentialId: string;
+    let admin: { user: { id: string }; cookie: string };
+    let adminRunToken: string;
+    let adminSessionToken: string;
+
+    const auditCount = async (action: string): Promise<number> =>
+        (await testDb.selectFrom('audit_log').select('id').where('action', '=', action).execute()).length;
+
+    beforeEach(async () => {
+        const { mintRunToken, mintSessionToken, RUN_TOKEN_TTL_MS } = await import('../services/run-token.js');
+        const { environmentSecretsService } = await import('../services/environment-secrets.js');
+        const { projectEnvFileService } = await import('../services/project-env-file.js');
+        const { credentialsService } = await import('../services/credentials.js');
+        admin = await createTestUser({ org_role: 'admin' });
+        await insertProject(projectId, 'REV');
+        await insertAgent({ id: 'agent-coder' });
+        await environmentSecretsService.replaceAll([{ key: 'API_KEY', value: 'the-stored-value' }]);
+        await projectEnvFileService.dbUpsert(projectId, [{ key: 'API_KEY', value: 'the-project-value' }]);
+        credentialId = (
+            await credentialsService.create({
+                label: 'pat', host: 'github', kind: 'pat', username: 'x-access-token', token: 'ghp_thestoredtoken', scope: '', expires_at: null,
+            })
+        ).id;
+        await testDb
+            .insertInto('agent_runs')
+            .values({ id: 'reveal-run', agent_id: 'agent-coder', project_id: projectId, status: 'in_progress' } as never)
+            .execute();
+        adminRunToken = mintRunToken({ run_id: 'reveal-run', agent_id: 'agent-coder', user_id: admin.user.id, project_id: projectId }, RUN_TOKEN_TTL_MS);
+        await testDb
+            .insertInto('cli_sessions')
+            .values({ id: 'reveal-cs', project_id: projectId, title: 't', status: 'active', model: 'm', cli: 'claude', user_id: admin.user.id })
+            .execute();
+        adminSessionToken = mintSessionToken({ session_id: 'reveal-cs', user_id: admin.user.id, project_id: projectId });
+    });
+
+    const urls = () => [
+        '/api/environment-secrets/API_KEY/value',
+        `/api/credentials/${credentialId}/token`,
+        `/api/projects/${projectId}/env/API_KEY/value`,
+    ];
+
+    it.each([0, 1, 2])('a) reveal route %i refuses an org admin’s run token and terminal token', async (i) => {
+        const url = urls()[i] as string;
+        for (const token of [adminRunToken, adminSessionToken]) {
+            const res = await app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${token}` } });
+            expect(res.statusCode).toBe(403);
+            expect(res.json().error).toBe('A run token cannot reveal a secret');
+            expect(res.body).not.toMatch(/the-stored-value|the-project-value|ghp_thestoredtoken/);
+        }
+        expect((await auditCount('secret.reveal')) + (await auditCount('credential.reveal'))).toBe(0);
+    });
+
+    it('b) the same admin, signed in, still reveals', async () => {
+        const [env, cred, proj] = urls() as [string, string, string];
+        const get = (url: string) => app.inject({ method: 'GET', url, headers: { cookie: admin.cookie } });
+        expect((await get(env)).json()).toEqual({ key: 'API_KEY', value: 'the-stored-value' });
+        expect((await get(cred)).json()).toEqual({ id: credentialId, value: 'ghp_thestoredtoken' });
+        expect((await get(proj)).json()).toEqual({ key: 'API_KEY', value: 'the-project-value' });
+    });
+});
