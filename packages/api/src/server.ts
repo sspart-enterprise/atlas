@@ -56,6 +56,7 @@ import { licenseRoutes } from './routes/license.js';
 import { aboutRoutes } from './routes/about.js';
 import { usersRoutes } from './routes/users.js';
 import { teamsRoutes } from './routes/teams.js';
+import { budgetsRoutes } from './routes/budgets.js';
 import { runnersRoutes } from './routes/runners.js';
 import type { ApiErrorBody } from '@atlas/shared';
 import { registerCompression } from './plugins/compression.js';
@@ -382,6 +383,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     await server.register(aboutRoutes);
     await server.register(usersRoutes);
     await server.register(teamsRoutes);
+    await server.register(budgetsRoutes);
     await server.register(runnersRoutes);
     await server.register(settingsRoutes);
     await server.register(jiraRoutes);

@@ -40,6 +40,7 @@ const DeleteProjectModal = lazyNamed(
 );
 // Setup-tab only (project admins): kept out of the page's first-visit bundle.
 const BranchPrefixCard = lazyNamed(() => import('./project/BranchPrefixCard.js'), 'BranchPrefixCard');
+const ProjectBudgetCard = lazyNamed(() => import('./project/ProjectBudgetCard.js'), 'ProjectBudgetCard');
 const ProjectEnvSecretsModal = lazyNamed(
     () => import('./project/ProjectEnvSecretsModal.js'),
     'ProjectEnvSecretsModal'
@@ -468,6 +469,7 @@ export function ProjectDetail() {
                             <DefaultWorkflowCard project={project} />
                             <Suspense fallback={null}>
                                 <BranchPrefixCard key={project.id} project={project} />
+                                <ProjectBudgetCard key={`budget-${project.id}`} projectId={project.id} />
                             </Suspense>
                             <SetupTab projectId={id} />
                         </>

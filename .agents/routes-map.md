@@ -46,6 +46,7 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 | `/admin/sso` | `AdminSso` (org admins; members get Not found) | `useCurrentUser`, `useSettings`, `useUpdateSso` | `GET /settings`, `PUT /admin/sso` | — | Doc: [`pages/44-admin-sso.md`](pages/44-admin-sso.md). Sidenav → Admin → hub → SSO. |
 | `/admin/users` | `AdminUsers` (org admins; members get Not found) | `useCurrentUser`, `useAdminUsers`, `useCreateUser`, `useUpdateUser`, `useLicenseStatus` | `GET /admin/users`, `POST /admin/users`, `PATCH /admin/users/:id`, `GET /license` | `AddUserDialog` | Doc: [`pages/40-admin-users.md`](pages/40-admin-users.md) |
 | `/admin/teams` | `AdminTeams` (org admins; members get Not found) | `useCurrentUser`, `useAdminTeams`, `useAdminUsers`, `useCreateTeam`, `useRenameTeam`, `useDeleteTeam`, `useSetTeamMember`, `useRemoveTeamMember` | `GET /admin/teams`, `GET /admin/users`, `POST /admin/teams`, `PATCH/DELETE /admin/teams/:id`, `PUT/DELETE /admin/teams/:id/members/:userId` | `TeamNameDialog` (create / rename), `ConfirmActionModal` (delete) | Doc: [`pages/46-admin-teams.md`](pages/46-admin-teams.md). Sidenav → Admin → hub → Teams. |
+| `/admin/budgets` | `AdminBudgets` (org admins; members get Not found) | `useCurrentUser`, `useBudgets`, `useSetBudget`, `useProjects`, `useAdminUsers` | `GET /budgets`, `PUT /budgets`, `GET /projects`, `GET /admin/users` | `BudgetDialog` (add / edit, lazy) | Doc: [`pages/49-admin-budgets.md`](pages/49-admin-budgets.md). Sidenav → Admin → hub → Budgets. |
 | `/admin/audit` | `AdminAudit` (org admins; members get Not found) | `useCurrentUser`, `useAuditLog`, `useAdminUsers` | `GET /admin/audit?action&before`, `GET /admin/users` | — | Doc: [`pages/41-admin-audit.md`](pages/41-admin-audit.md) |
 | `/runners` | `Runners` (My runners) | `useCurrentUser`, `useRunners('mine')`, `useRevokeRunner` | `GET /runners` (10 s poll), `DELETE /runners/:id` | — | Doc: [`pages/42-runners.md`](pages/42-runners.md) |
 | `/admin/runners` | `Runners scope="all"` (org admins; members get Not found) | `useRunners('all')`, `useRevokeRunner` | `GET /admin/runners`, `DELETE /runners/:id` | — | Doc: [`pages/42-runners.md`](pages/42-runners.md) |
@@ -114,6 +115,7 @@ ADMIN HUB (pages/AdminLayout.tsx — section list beside the page, a scrollable 
   Teams               /admin/teams
   SSO                 /admin/sso
   Runners             /admin/runners
+  Budgets             /admin/budgets
   Service credentials /admin/credentials
   Shared secrets      /admin/secrets
   Model registry      /admin/models

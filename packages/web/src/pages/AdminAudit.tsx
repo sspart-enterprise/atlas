@@ -63,6 +63,7 @@ const ACTIONS: AuditAction[] = [
     'guardrail.update',
     'guardrail.delete',
     'status.override',
+    'budget.update',
 ];
 
 /** Admin → Audit log: append-only, newest first, 50 at a time. */

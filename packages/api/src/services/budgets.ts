@@ -1,6 +1,10 @@
-import type { BudgetScope } from '@atlas/shared';
+import type { FastifyRequest } from 'fastify';
+import type { BudgetScope, IBudget } from '@atlas/shared';
+import type { ExpressionBuilder } from 'kysely';
 import { db } from '../db/kysely-client.js';
+import type { DB } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
+import { auditFrom } from './audit.js';
 import { finishedRun, finishedSession, notTestRun, resolveWindow } from './analytics-window.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { notificationsService } from './notifications.js';
@@ -72,7 +76,7 @@ interface IBudgetRow {
     display_name: string | null;
 }
 
-function scopeOf(b: IBudgetRow): ISpendScope | null {
+function scopeOf(b: Pick<IBudgetRow, 'scope' | 'project_id' | 'user_id'>): ISpendScope | null {
     // The target check constraint guarantees the id matching the scope is set.
     return b.scope === 'org' ? null : b.scope === 'project' ? { userId: null, projectIds: [b.project_id!] } : { userId: b.user_id!, projectIds: [] };
 }
@@ -163,3 +167,60 @@ export async function checkBudgetAlerts(now: Date = new Date()): Promise<number>
     }
     return sent;
 }
+
+const budgetCols = ['b.id', 'b.scope', 'b.project_id', 'b.user_id', 'b.monthly_usd', 'b.updated_at'] as const;
+
+async function withSpend(rows: Array<{ id: number; scope: BudgetScope; project_id: string | null; user_id: string | null; monthly_usd: number; updated_at: string }>): Promise<IBudget[]> {
+    if (rows.length === 0) return [];
+    const start = await budgetMonthStart(new Date());
+    return Promise.all(
+        rows.map(async (b) => ({
+            id: b.id,
+            scope: b.scope,
+            scope_id: b.project_id ?? b.user_id,
+            monthly_usd: b.monthly_usd,
+            spent_usd: await monthSpend(scopeOf(b), start),
+            updated_at: b.updated_at,
+        })),
+    );
+}
+
+export const budgetsService = {
+    /** Every budget with this month's spend: org first, then projects, then users. */
+    async list(): Promise<IBudget[]> {
+        const rows = await db.selectFrom('budgets as b').select(budgetCols).orderBy('b.id').execute();
+        rows.sort((a, b) => RANK[a.scope] - RANK[b.scope]);
+        return withSpend(rows);
+    },
+
+    async forProject(projectId: string): Promise<IBudget | null> {
+        const rows = await db.selectFrom('budgets as b').select(budgetCols).where('b.project_id', '=', projectId).execute();
+        return (await withSpend(rows))[0] ?? null;
+    },
+
+    /** Replaces the target's budget (null removes it). A new row starts with no alert sent, so both thresholds re-arm (decision 7). */
+    async set(req: FastifyRequest, scope: BudgetScope, scopeId: string | null, monthlyUsd: number | null): Promise<void> {
+        const col = scope === 'project' ? 'project_id' : 'user_id';
+        if (scope !== 'org') {
+            const table = scope === 'project' ? 'projects' : 'users';
+            const found = await db.selectFrom(table).select('id').where('id', '=', scopeId ?? '').executeTakeFirst();
+            if (!found) throw new ApiError('not_found', scope === 'project' ? 'Project not found' : 'User not found', 404);
+        }
+        const target = (eb: ExpressionBuilder<DB, 'budgets'>) => (scope === 'org' ? eb('scope', '=', 'org') : eb(col, '=', scopeId));
+        const from = await db.transaction().execute(async (trx) => {
+            const old = await trx.selectFrom('budgets').select('monthly_usd').where(target).forUpdate().executeTakeFirst();
+            const before = old?.monthly_usd ?? null;
+            if (before === monthlyUsd) return before;
+            await trx.deleteFrom('budgets').where(target).execute();
+            if (monthlyUsd !== null) {
+                await trx
+                    .insertInto('budgets')
+                    .values({ scope, project_id: scope === 'project' ? scopeId : null, user_id: scope === 'user' ? scopeId : null, monthly_usd: monthlyUsd })
+                    .execute();
+            }
+            return before;
+        });
+        if (from === monthlyUsd) return;
+        await auditFrom(req, 'budget.update', { type: 'budget', id: scopeId ?? 'org' }, { scope, from, to: monthlyUsd });
+    },
+};

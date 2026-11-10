@@ -287,6 +287,8 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/admin/users': 'org_admin',
     'PATCH /api/admin/users/:id': 'org_admin',
     'GET /api/admin/audit': 'org_admin',
+    'GET /api/budgets': 'org_admin',
+    'PUT /api/budgets': 'org_admin',
     // Teams (a project inherits its team's roles). Members read the names for the project Team picker.
     'GET /api/teams': 'org_read',
     'GET /api/admin/teams': 'org_admin',
@@ -453,6 +455,8 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'DELETE /api/projects/:id': admin(P),
     'POST /api/projects/:id/delete': admin(P),
     'POST /api/projects/:id/generate-ai-scaffold': admin(P),
+    'GET /api/projects/:id/budget': admin(P),
+    'PUT /api/projects/:id/budget': admin(P),
     'GET /api/projects/:id/members': viewer(P),
     'POST /api/projects/:id/members': admin(P),
     'PATCH /api/projects/:id/members/:userId': admin(P),

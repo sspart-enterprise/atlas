@@ -14,6 +14,7 @@ const ADMIN_NAV_ITEMS = [
     { key: 'admin-teams', icon: 'category', label: 'Teams', path: '/admin/teams' },
     { key: 'admin-sso', icon: 'security', label: 'SSO', path: '/admin/sso' },
     { key: 'admin-runners', icon: 'dns', label: 'Runners', path: '/admin/runners' },
+    { key: 'admin-budgets', icon: 'target', label: 'Budgets', path: '/admin/budgets' },
     { key: 'admin-credentials', icon: 'password', label: 'Service credentials', path: '/admin/credentials' },
     { key: 'admin-secrets', icon: 'token', label: 'Shared secrets', path: '/admin/secrets' },
     { key: 'admin-models', icon: 'memory', label: 'Model registry', path: '/admin/models' },

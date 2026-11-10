@@ -863,7 +863,8 @@ export type AuditAction =
     | 'repo.remove'
     | 'guardrail.create'
     | 'guardrail.update'
-    | 'guardrail.delete';
+    | 'guardrail.delete'
+    | 'budget.update';
 
 export type BudgetScope = 'org' | 'project' | 'user';
 

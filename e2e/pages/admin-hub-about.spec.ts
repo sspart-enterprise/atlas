@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { readdirSync } from 'node:fs';
 import { goto } from '../helpers/nav.js';
 import { retire, seedPerson, signedInAs } from '../helpers/team.js';
 
@@ -38,7 +39,13 @@ test.describe('Admin hub and About', () => {
         await expect(page).toHaveURL(/\/about$/);
         await expect(page.getByRole('heading', { name: 'About Atlas' })).toBeVisible();
         await expect(page.getByText('1.0.0', { exact: true })).toBeVisible();
-        await expect(page.getByText('010_personal_jira', { exact: true })).toBeVisible();
+        const latest = readdirSync(new URL('../../packages/api/src/db/migrations', import.meta.url))
+            .filter((f) => /^\d+_.*\.ts$/.test(f))
+            .sort()
+            .at(-1)
+            ?.replace(/\.ts$/, '');
+        expect(latest).toBeTruthy();
+        await expect(page.getByText(latest ?? '', { exact: true })).toBeVisible();
         await expect(page.getByRole('link', { name: 'Release notes' })).toHaveAttribute(
             'href',
             'https://github.com/sspartorg/atlas/releases/tag/v1.0.0'

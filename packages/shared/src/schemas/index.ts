@@ -457,6 +457,19 @@ export const SetTeamMemberSchema = z.object({
     role: z.enum(['admin', 'member', 'viewer']),
 });
 
+/** PUT /api/budgets — `monthly_usd: null` removes the budget; `scope_id` is null exactly for `org`. */
+export const SetBudgetSchema = z
+    .object({
+        scope: z.enum(['org', 'project', 'user']),
+        scope_id: z.string().min(1).max(64).nullable(),
+        monthly_usd: z.number().positive().max(1_000_000).nullable(),
+    })
+    .strict()
+    .refine((b) => (b.scope === 'org') === (b.scope_id === null));
+
+/** PUT /api/projects/:id/budget — `monthly_usd: null` removes the budget. */
+export const SetProjectBudgetSchema = z.object({ monthly_usd: z.number().positive().max(1_000_000).nullable() }).strict();
+
 export const LoginSchema = z.object({
     email: z.email(),
     password: z.string().min(1).max(256),

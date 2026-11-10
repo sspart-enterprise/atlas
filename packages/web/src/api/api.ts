@@ -4,6 +4,7 @@ import type {
     IAnalyticsWorkflows,
     AgentCategory,
     AgentKindSlug,
+    BudgetScope,
     ApiErrorBody,
     ApiErrorKind,
     IAgent,
@@ -34,6 +35,7 @@ import type {
     IUser,
     IUserPreferences,
     IAuditPage,
+    IBudget,
     IRunner,
     IRunnerConnectRequest,
     IProjectMember,
@@ -458,6 +460,15 @@ export const api = {
     /** Team names, for the project Team picker. */
     teams: {
         list: () => get<ITeam[]>('/teams'),
+    },
+
+    // Admin → Budgets, and Project → Setup → Monthly budget.
+    budgets: {
+        list: () => get<IBudget[]>('/budgets'),
+        set: (body: { scope: BudgetScope; scope_id: string | null; monthly_usd: number | null }) => put<void>('/budgets', body),
+        project: (projectId: string) => get<IBudget | null>(`/projects/${encodeURIComponent(projectId)}/budget`),
+        setProject: (projectId: string, monthlyUsd: number | null) =>
+            put<void>(`/projects/${encodeURIComponent(projectId)}/budget`, { monthly_usd: monthlyUsd }),
     },
 
     // My runners, Admin → Runners, and the device-code approval page.

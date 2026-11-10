@@ -40,6 +40,7 @@ const AdminOrg = lazyNamed(() => import('./pages/AdminOrg.js'), 'AdminOrg');
 const AdminUsers = lazyNamed(() => import('./pages/AdminUsers.js'), 'AdminUsers');
 const AdminTeams = lazyNamed(() => import('./pages/AdminTeams.js'), 'AdminTeams');
 const AdminAudit = lazyNamed(() => import('./pages/AdminAudit.js'), 'AdminAudit');
+const AdminBudgets = lazyNamed(() => import('./pages/AdminBudgets.js'), 'AdminBudgets');
 const AdminSettings = lazyNamed(() => import('./pages/AdminSettings.js'), 'AdminSettings');
 const AdminLayout = lazyNamed(() => import('./pages/AdminLayout.js'), 'AdminLayout');
 const About = lazyNamed(() => import('./pages/About.js'), 'About');
@@ -648,6 +649,14 @@ export function App() {
                                     element={
                                         <Wrap name="AuditLog">
                                             <AdminAudit />
+                                        </Wrap>
+                                    }
+                                />
+                                <Route
+                                    path="/admin/budgets"
+                                    element={
+                                        <Wrap name="AdminBudgets">
+                                            <AdminBudgets />
                                         </Wrap>
                                     }
                                 />
