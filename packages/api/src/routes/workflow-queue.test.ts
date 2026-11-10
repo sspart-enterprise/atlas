@@ -87,6 +87,18 @@ describe('GET /api/workflow-queue', () => {
         expect(ids).toEqual(['ATL-1', 'ATL-5', 'ATL-9']);
     });
 
+    it('lists queued Tasks urgent, high, normal, low, then oldest first', async () => {
+        await workflow('wf-dev', 'p1');
+        const rows = [['low', 'low'], ['normal', 'normal'], ['no priority', null], ['high', 'high'], ['urgent', 'urgent'], ['urgent2', 'urgent']] as const;
+        for (const [i, [title, priority]] of rows.entries()) {
+            await insertItem({ id: `ATL-${i + 1}`, type: 'task', project_id: 'p1', title, status: 'ready' });
+            await testDb.updateTable('items').set({ priority: priority as never }).where('id', '=', `ATL-${i + 1}`).execute();
+            await queueFor('wf-dev', `ATL-${i + 1}`);
+        }
+        const titles = (await getQueue()).workflows[0].queued.map((t) => t.title);
+        expect(titles).toEqual(['urgent', 'urgent2', 'high', 'normal', 'no priority', 'low']);
+    });
+
     it('groups live Task runs and queued Tasks under their workflow, in dispatch order', async () => {
         await workflow('wf-dev', 'p1');
         await insertItem({

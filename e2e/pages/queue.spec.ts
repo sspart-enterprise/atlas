@@ -54,4 +54,37 @@ test.describe('/queue', () => {
             await expect(unassigned.getByText('E2E queue task')).toBeHidden();
         });
     });
+
+    test.describe('priority order', () => {
+        const name = `E2E queue priority ${Date.now()}`;
+        let workflowId = '';
+        const taskIds: string[] = [];
+
+        test.afterAll(async ({ request }) => {
+            for (const id of taskIds) await request.delete(`${API}/api/tasks/${id}`);
+            if (workflowId) await request.delete(`${API}/api/workflows/${workflowId}`);
+        });
+
+        test('lists an urgent Task queued second ahead of a low one queued first', async ({ page, request }) => {
+            workflowId = (await createWorkflow(request, name, chainGraph({ type: 'agent', agent_id: 'agent-po-writer' }))).id;
+            // The workflow is manual, so queued Tasks wait and keep their order.
+            for (const [title, priority] of [['E2E low first', 'low'], ['E2E urgent second', 'urgent']] as const) {
+                const task = await createTask(request, title);
+                taskIds.push(task.id);
+                const set = await request.patch(`${API}/api/tasks/${task.id}`, { data: { priority } });
+                expect(set.status(), await set.text()).toBeLessThan(300);
+                const ready = await request.patch(`${API}/api/tasks/${task.id}/status`, { data: { status: 'ready' } });
+                expect(ready.status(), await ready.text()).toBeLessThan(300);
+                const queued = await request.put(`${API}/api/items/${task.id}/workflow`, { data: { workflow_id: workflowId } });
+                expect(queued.status(), await queued.text()).toBeLessThan(300);
+            }
+
+            await goto(page, '/queue');
+            const rows = page.getByRole('region', { name, exact: true }).getByRole('listitem').filter({ hasText: 'E2E ' });
+            await expect(rows).toHaveCount(2);
+            await expect(rows.nth(0)).toContainText('E2E urgent second');
+            await expect(rows.nth(0)).toContainText('Urgent');
+            await expect(rows.nth(1)).toContainText('E2E low first');
+        });
+    });
 });

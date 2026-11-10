@@ -491,6 +491,19 @@ describe('workflow engine — stop, reconcile, dispatch', () => {
         expect(live.map((r) => r.status)).toEqual(['cancelled', 'running']);
     });
 
+    it('dispatch starts the urgent Task before an older low one', async () => {
+        await testDb.updateTable('workflows').set({ trigger: 'item_ready' }).where('id', '=', 'wf-dev').execute();
+        await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1', title: 'Urgent', status: 'ready' });
+        await testDb.updateTable('items').set({ priority: 'low' }).where('id', '=', 'ATL-2').execute();
+        await testDb.updateTable('items').set({ priority: 'urgent' }).where('id', '=', 'ATL-3').execute();
+        await testDb.updateTable('items').set({ workflow_id: 'wf-dev' }).where('id', '=', 'ATL-2').execute();
+        await testDb.updateTable('items').set({ workflow_id: 'wf-dev' }).where('id', '=', 'ATL-3').execute();
+
+        expect(await tickWorkflowDispatch()).toBe(1);
+        const live = await testDb.selectFrom('workflow_runs').select('item_id').execute();
+        expect(live.map((r) => r.item_id)).toEqual(['ATL-3']);
+    });
+
     it('dispatch skips a ready item whose dependency is not done instead of stalling the queue', async () => {
         await testDb.updateTable('workflows').set({ trigger: 'item_ready' }).where('id', '=', 'wf-dev').execute();
         await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1', title: 'Blocker', status: 'in_review' });

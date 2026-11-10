@@ -11,6 +11,7 @@ import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { itemPath } from '../../utils/itemPath.js';
 import { formatAbsolute } from '../../utils/time.js';
 import { TRIGGER_LABEL, agentLabel } from '../workflows/labels.js';
+import { PriorityChip } from '../../components/PriorityChip.js';
 import { WorkflowRunStatusChip } from '../workflows/WorkflowRunStatusChip.js';
 import type { AgentSummary } from '../../api/types.js';
 
@@ -302,6 +303,9 @@ export function WorkflowQueueCard({
                             {i + 1}
                         </Box>
                         <TaskRef id={t.id} title={t.title} />
+                        {(t.priority === 'urgent' || t.priority === 'high') && (
+                            <PriorityChip priority={t.priority} />
+                        )}
                         {free > 0 && mayStart(t) && (
                             <Button
                                 size="small"

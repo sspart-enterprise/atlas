@@ -158,6 +158,24 @@ describe('Queue page', () => {
         ).toBeInTheDocument();
     });
 
+    it('shows the priority chip on queued urgent and high Tasks, not low ones', async () => {
+        setup({
+            ...busy,
+            workflows: [
+                {
+                    ...busy.workflows[0],
+                    queued: [
+                        makeTask({ id: 'ATL-3', title: 'Hot', status: 'ready', workflow_id: 'wf-1', priority: 'urgent' }),
+                        makeTask({ id: 'ATL-4', title: 'Cold', status: 'ready', workflow_id: 'wf-1', priority: 'low' }),
+                    ],
+                },
+            ],
+        });
+        const card = within(await screen.findByRole('region', { name: 'Development' }));
+        expect(card.getByText('Urgent')).toBeInTheDocument();
+        expect(card.queryByText('Low')).not.toBeInTheDocument();
+    });
+
     it('starts a queued Task when a slot is free', async () => {
         let body: unknown;
         const { user } = setup(
