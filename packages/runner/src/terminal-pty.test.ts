@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { delimiter, join } from 'node:path';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Os from 'node:os';
 import type { ITerminalJobPayload, RunnerToServer } from '@atlas/shared';
 
@@ -38,6 +38,10 @@ vi.mock('node-pty', () => ({
 }));
 
 const root = mkdtempSync(join(tmpdir(), 'atlas-runner-pty-'));
+// The host looks a CLI up on PATH before spawning; these stand in for it.
+const bin = join(root, 'bin');
+mkdirSync(bin);
+for (const f of ['claude', 'copilot', 'claude.cmd', 'claude.exe']) writeFileSync(join(bin, f), '');
 const realPlatform = process.platform;
 const saved = { ...process.env };
 
@@ -105,6 +109,10 @@ describe('terminal host idle detection', () => {
 });
 
 describe('terminal host on other platforms', () => {
+    beforeEach(() => {
+        process.env['PATH'] = bin;
+    });
+
     it('spawns the CLI directly off Windows and reports no windowsPty', async () => {
         delete process.env['ATLAS_CLAUDE_BINARY'];
         delete process.env['ATLAS_COPILOT_BINARY'];
@@ -126,11 +134,27 @@ describe('terminal host on other platforms', () => {
         expect(ptyInfo(old.sent)).toEqual({ cmd: 'ptyInfo', windowsPty: { backend: 'winpty', buildNumber: 17134 } });
 
         const odd = await load('win32', 'unknown');
-        process.env['ATLAS_CLAUDE_BINARY'] = 'C:\\tools\\claude.exe';
+        process.env['ATLAS_CLAUDE_BINARY'] = join(bin, 'claude.exe');
         await odd.host.run(payload('claude'));
-        expect(h.spawned.at(-1)?.file).toBe('C:\\tools\\claude.exe');
+        expect(h.spawned.at(-1)?.file).toBe(join(bin, 'claude.exe'));
         odd.host.attach('s-1', 'v');
         expect(ptyInfo(odd.sent)).toEqual({ cmd: 'ptyInfo', windowsPty: { backend: 'winpty' } });
+    });
+
+    it('refuses a bare CLI name that is on no PATH entry, without spawning', async () => {
+        delete process.env['ATLAS_COPILOT_BINARY'];
+        process.env['PATH'] = `${join(root, 'nowhere')}${delimiter}${delimiter}`;
+        const { host } = await load('linux', '6.8.0');
+        await expect(host.run(payload('copilot'))).rejects.toThrow('copilot CLI not on PATH');
+        expect(h.spawned).toHaveLength(0);
+    });
+
+    it('finds a bare CLI through PATHEXT on Windows', async () => {
+        delete process.env['ATLAS_CLAUDE_BINARY'];
+        process.env['PATHEXT'] = '.COM;.cmd';
+        const { host } = await load('win32', '10.0.26200');
+        await host.run(payload('claude'));
+        expect(h.spawned[0]?.args.slice(0, 2)).toEqual(['/c', 'claude']);
     });
 
     it('reports a spawn failure that is not a missing binary, and survives a PTY that will not die', async () => {

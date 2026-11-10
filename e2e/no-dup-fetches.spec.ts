@@ -2,9 +2,9 @@ import { test, expect, type Page, type Request } from '@playwright/test';
 import { goto } from './helpers/nav.js';
 import {
     firstAgentId,
-    firstAgentRunId,
     firstProjectId,
 } from './helpers/entities.js';
+import { SEEDED_CLOSED_SESSION_ID, SEEDED_PAUSED_SESSION_ID, SEEDED_RUN_ID } from './fixtures/seed-ids.js';
 
 // W8 — No-duplicate / no-unintended API call audit.
 //
@@ -188,9 +188,9 @@ for (const route of STATIC_ROUTES) {
 // blamed "no seeded project" for what was a stale selector. Ids now come from
 // the API via `helpers/entities.ts`, which fails loudly on an empty fixture.
 //
-// The four `test.skip` calls that remain are honest: the e2e seed genuinely
-// does not start an agent run or leave a closed CLI session behind, and their
-// messages say so rather than implying a lookup failed.
+// The run-detail, Terminal session / history and Analytics project audits open
+// rows the seed writes (fixtures/run-seed.ts → fixtures/seed-ids.ts), so they
+// always run; a missing row fails the lookup instead of skipping.
 // -----------------------------------------------------------------------
 
 test.describe('/projects/:id — no dup API calls on project detail', () => {
@@ -289,18 +289,8 @@ test.describe('/agents/:id — no dup API calls on agent detail', () => {
 });
 
 test.describe('/agents/:id/runs/:runId — no dup API calls on run detail', () => {
-    test('first agent run detail passes dup audit', async ({ page }) => {
-        const agentHref = `/agents/${await firstAgentId(page)}`;
-
-        // Navigate to the runs tab to find a run link.
-        await goto(page, `${agentHref}?tab=runs`);
-        const runLink = page.locator(`a[href^="${agentHref}/runs/"]`).first();
-        if ((await runLink.count()) === 0) {
-            test.skip(true, 'e2e seed starts no agent run (that would spawn a CLI) — genuinely absent, not a failed lookup');
-            return;
-        }
-        const runHref = await runLink.getAttribute('href');
-        if (!runHref) return;
+    test('seeded agent run detail passes dup audit', async ({ page }) => {
+        const runHref = `/agents/agent-po-writer/runs/${SEEDED_RUN_ID}`;
 
         const fetches = await captureApiFetches(page, () => goto(page, runHref));
         const dups = findDuplicatesWithinWindow(fetches);
@@ -330,19 +320,9 @@ test.describe('/agents/marketplace/:id — no dup API calls on marketplace agent
 // -----------------------------------------------------------------------
 
 test.describe('/terminal/:id — no dup API calls on terminal session', () => {
-    test('first terminal session page passes dup audit', async ({ page }) => {
-        await goto(page, '/terminal');
-        const sessionLink = page
-            .locator('a[href^="/terminal/"]')
-            .filter({ hasNot: page.locator('[href="/terminal/layout"]') })
-            .filter({ hasNot: page.locator('a[href*="/history"]') })
-            .first();
-        if ((await sessionLink.count()) === 0) {
-            test.skip(true, 'no live CLI session in this run — genuinely absent, not a failed lookup');
-            return;
-        }
-        const href = await sessionLink.getAttribute('href');
-        if (!href) return;
+    test('seeded terminal session page passes dup audit', async ({ page }) => {
+        // Session cards navigate with onClick, not anchors; open the seeded one.
+        const href = `/terminal/${SEEDED_PAUSED_SESSION_ID}`;
 
         const fetches = await captureApiFetches(page, () => goto(page, href));
         const dups = findDuplicatesWithinWindow(fetches);
@@ -354,15 +334,8 @@ test.describe('/terminal/:id — no dup API calls on terminal session', () => {
 });
 
 test.describe('/terminal/:id/history — no dup API calls on terminal history', () => {
-    test('first terminal history page passes dup audit', async ({ page }) => {
-        await goto(page, '/terminal');
-        const historyLink = page.locator('a[href*="/history"]').first();
-        if ((await historyLink.count()) === 0) {
-            test.skip(true, 'no closed CLI session to show history for — genuinely absent, not a failed lookup');
-            return;
-        }
-        const href = await historyLink.getAttribute('href');
-        if (!href) return;
+    test('seeded terminal history page passes dup audit', async ({ page }) => {
+        const href = `/terminal/${SEEDED_CLOSED_SESSION_ID}/history`;
 
         const fetches = await captureApiFetches(page, () => goto(page, href));
         const dups = findDuplicatesWithinWindow(fetches);
@@ -378,15 +351,10 @@ test.describe('/terminal/:id/history — no dup API calls on terminal history', 
 // -----------------------------------------------------------------------
 
 test.describe('/analytics/project/:projectId — no dup API calls', () => {
-    test('first analytics project page passes dup audit', async ({ page }) => {
-        await goto(page, '/analytics');
-        const projectLink = page.locator('a[href^="/analytics/project/"]').first();
-        if ((await projectLink.count()) === 0) {
-            test.skip(true, 'no project has cost rows to link from Analytics — genuinely absent, not a failed lookup');
-            return;
-        }
-        const href = await projectLink.getAttribute('href');
-        if (!href) return;
+    test('seeded analytics project page passes dup audit', async ({ page }) => {
+        // The base seed keeps Analytics empty (analytics-base-seed.spec.ts), so
+        // there is no project link to follow; open the seeded project directly.
+        const href = `/analytics/project/${await firstProjectId(page)}`;
 
         const fetches = await captureApiFetches(page, () => goto(page, href));
         const dups = findDuplicatesWithinWindow(fetches);

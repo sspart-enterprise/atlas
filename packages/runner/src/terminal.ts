@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, release, tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { spawn as ptySpawn, type IPty } from 'node-pty';
 import { TERMINAL_COLS, TERMINAL_ROWS, type ITerminalJobPayload, type ITerminalJobResult, type RunnerToServer } from '@atlas/shared';
 import { runSetup, writeFiles } from './agent-run.js';
@@ -35,6 +35,14 @@ const PTY_INFO_FRAME = JSON.stringify({ cmd: 'ptyInfo', ...(PTY_WINDOWS ? { wind
 function windowsSpawn(binary: string, args: string[]): { binary: string; args: string[] } {
     if (process.platform !== 'win32' || /[\\/]/.test(binary) || binary.toLowerCase().endsWith('.exe')) return { binary, args };
     return { binary: 'cmd.exe', args: ['/c', binary, ...args] };
+}
+
+// node-pty on macOS/Linux spawns a missing binary without throwing (the child
+// just exits 127), so look it up first or a missing CLI reads as a dead terminal.
+function onPath(bin: string): boolean {
+    if (/[\\/]/.test(bin)) return existsSync(bin);
+    const exts = process.platform === 'win32' ? ['', ...(process.env['PATHEXT'] ?? '.EXE;.CMD;.BAT').split(';')] : [''];
+    return (process.env['PATH'] ?? '').split(delimiter).some((dir) => dir && exts.some((ext) => existsSync(join(dir, bin + ext))));
 }
 
 function encodeClaudeProjectDir(absPath: string): string {
@@ -173,9 +181,11 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
         else args.push('--model', p.model, '--allow-all-tools', '--additional-mcp-config', `@${config}`);
 
         ctx.allowToken(p.session_token);
-        const spec = windowsSpawn(cliBinary(p.cli), args);
+        const bin = cliBinary(p.cli);
+        const spec = windowsSpawn(bin, args);
         let pty: IPty;
         try {
+            if (!onPath(bin)) throw new Error(`ENOENT: ${bin}`);
             pty = ptySpawn(spec.binary, spec.args, {
                 name: 'xterm-256color',
                 cols: TERMINAL_COLS,

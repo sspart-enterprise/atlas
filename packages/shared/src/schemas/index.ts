@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AGENT_KIND_SLUGS, ANALYTICS_WINDOWS } from '../types/index.js';
 import { AGENT_CLIS } from '../cli/index.js';
 import { normalizeStatusInput } from '../status-machine/index.js';
+import { BRANCH_PREFIX_RE_SOURCE } from '../constants/index.js';
 
 export const AgentCliSchema = z.enum(AGENT_CLIS);
 export const AgentStatusSchema = z.enum(['active', 'inactive']);
@@ -233,6 +234,7 @@ export const UpdateProjectSchema = z
         jira_status_map: JiraStatusMapSchema.nullable().optional(),
         // null takes the project out of its team.
         team_id: z.string().min(1).nullable().optional(),
+        branch_prefix: z.string().regex(new RegExp(BRANCH_PREFIX_RE_SOURCE), 'Lowercase letters, digits, ".", "_" or "-", no slash').optional(),
     })
     .strict();
 
@@ -268,11 +270,12 @@ export const CreateTaskSchema = z
     })
     .strict();
 
-// `worktree_branch` follows the canonical `atlas/<role>/<id>` shape. The
-// regex matches the pattern the orchestrator validates against in
+// `worktree_branch` follows the canonical `<prefix>/<role>/<id>` shape, where
+// the prefix is the project's `branch_prefix` (default `atlas`). The regex
+// matches the pattern the orchestrator validates against in
 // `packages/api/src/services/worktree-orchestrator.ts` (kept in lockstep —
 // change one, change the other).
-export const WORKTREE_BRANCH_RE_SOURCE = '^atlas/[a-z][a-z0-9-]*/[A-Za-z0-9._-]+$';
+export const WORKTREE_BRANCH_RE_SOURCE = '^[a-z0-9][a-z0-9._-]*/[a-z][a-z0-9-]*/[A-Za-z0-9._-]+$';
 const WORKTREE_BRANCH_SCHEMA = z.string().regex(new RegExp(WORKTREE_BRANCH_RE_SOURCE));
 
 export const UpdateTaskSchema = z

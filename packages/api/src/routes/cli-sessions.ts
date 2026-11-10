@@ -137,8 +137,8 @@ function shortId(): string {
     return randomUUID().split('-')[0] ?? 'xxxxxxxx';
 }
 
-function defaultBranchName(): string {
-    return `atlas/terminal/${shortId()}`;
+function defaultBranchName(prefix: string): string {
+    return `${prefix}/terminal/${shortId()}`;
 }
 
 function defaultTitle(sessionId: string): string {
@@ -415,7 +415,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         // predates copilot support; semantically it's "the UUID we passed
         // to the CLI's --session-id flag").
         const cliSessionId = randomUUID();
-        const branchName = body.branch_name && body.branch_name.length > 0 ? body.branch_name : defaultBranchName();
+        const branchName = body.branch_name && body.branch_name.length > 0 ? body.branch_name : defaultBranchName(project.branch_prefix);
         /* v8 ignore next */
         const title = body.title && body.title.length > 0 ? body.title : defaultTitle(sessionId);
         const defaultModel = DEFAULT_MODEL_BY_CLI[cli];

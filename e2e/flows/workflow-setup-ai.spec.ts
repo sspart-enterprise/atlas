@@ -1,9 +1,10 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
 import { execFileSync, type ChildProcess } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dropAndCreateDb, migrate, seed, startApi, waitForUrl } from '../global-setup.js';
+import { dropAndCreateDb, E2E_ADMIN, E2E_AUTH_STATE, migrate, seed, startApi, waitForUrl } from '../global-setup.js';
 import { chainGraph } from '../helpers/api.js';
 import { goto } from '../helpers/nav.js';
 import { one, sql } from '../helpers/db.js';
@@ -61,6 +62,17 @@ test.beforeAll(async ({ request }) => {
     await dropAndCreateDb(DB);
     await migrate(DB);
     await seed(DB, FIX_DIR);
+    // Cookies are per host, not port: the main stack's session cookie reaches
+    // this API too, so give it an admin whose session is that same cookie.
+    const cookie = (JSON.parse(readFileSync(E2E_AUTH_STATE, 'utf8')) as { cookies: Array<{ name: string; value: string }> }).cookies.find(
+        (c) => c.name === 'atlas_session',
+    )?.value;
+    if (!cookie) throw new Error('no atlas_session in the e2e auth state');
+    const hash = createHash('sha256').update(cookie).digest('hex');
+    q(
+        `INSERT INTO users (id, email, display_name, org_role) VALUES ('e2e-ai-admin', '${E2E_ADMIN.email}', '${E2E_ADMIN.display_name}', 'admin');` +
+            `INSERT INTO sessions (id_hash, user_id, expires_at) VALUES ('${hash}', 'e2e-ai-admin', now() + interval '1 day')`,
+    );
     process.env['E2E_FAKE_CLAUDE_LOG'] = CLI_LOG;
     api = startApi({
         port: PORT,
@@ -72,7 +84,7 @@ test.beforeAll(async ({ request }) => {
         logName: 'api-ai.log',
     });
     delete process.env['E2E_FAKE_CLAUDE_LOG'];
-    await waitForUrl(`${AI}/api/agents`, 'AI-on api', 120_000);
+    await waitForUrl(`${AI}/api/health`, 'AI-on api', 120_000);
     const settings = await (await request.get(`${AI}/api/settings`)).json();
     expect(JSON.stringify(settings)).toMatch(/"ai_enabled":\s*true/);
     // The fake CLI's outcome is a bare `done`; PO Writer's checklist gate

@@ -374,8 +374,8 @@ export function StartSessionDialog({
                         label="Branch name (optional)"
                         value={branchName}
                         onChange={(e) => setBranchName(e.target.value)}
-                        placeholder="atlas/terminal/<short-id>"
-                        helperText="Must match atlas/<segment>/<id>. Leave empty to auto-generate."
+                        placeholder="<prefix>/terminal/<short-id>"
+                        helperText="Leave empty to auto-generate with the project's branch prefix."
                         fullWidth
                         disabled={isPending}
                     />

@@ -5,6 +5,7 @@ import { resolve, join, dirname, delimiter } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { fakeGithubGitEnv } from './helpers/fake-github.js';
+import { E2E_RECIPIENT, sql } from './helpers/db.js';
 
 const execFileP = promisify(execFile);
 // Playwright loads globalSetup as ESM in 1.40+; __dirname isn't
@@ -32,6 +33,9 @@ const API_PORT = 6001;
 // so both the global-setup HTTP probe AND the actual test browser
 // navigation would otherwise fail before any spec runs.
 const WEB_PORT = 6010;
+// The API's MCP listener. Off its 4500 default so it never meets a dev stack's
+// (first boot wins there, and the loser runs with no MCP at all).
+export const E2E_MCP_URL = 'http://127.0.0.1:6011/mcp';
 const REPO_ROOT = resolve(__dirname, '..');
 // The API under test gets its own data dir, so it never touches the
 // developer's real ~/.config/Atlas.
@@ -49,7 +53,7 @@ const PUSH_TLS_DIR = join(LOG_DIR, 'push-tls');
 // break-glass admin and saves the session for every spec (playwright.config
 // `use.storageState`). Browser writes must carry this origin.
 export const E2E_ORIGIN = `http://127.0.0.1:${WEB_PORT}`;
-const E2E_MASTER_KEY = Buffer.from('e2e-master-key-for-atlas-e2e-run').toString('base64');
+export const E2E_MASTER_KEY = Buffer.from('e2e-master-key-for-atlas-e2e-run').toString('base64');
 export const E2E_ADMIN = { email: 'admin@e2e.atlas', display_name: 'E2E Admin', password: 'e2e-admin-password' };
 export const E2E_AUTH_STATE = join(LOG_DIR, 'auth.json');
 
@@ -210,7 +214,7 @@ export interface ApiOptions {
 }
 
 export function startApi(
-    o: ApiOptions = { port: API_PORT, dbName: E2E_DB, aiEnabled: false, dataDir: E2E_DATA_DIR, logName: 'api.log' },
+    o: ApiOptions = { port: API_PORT, mcpPort: Number(new URL(E2E_MCP_URL).port), dbName: E2E_DB, aiEnabled: false, dataDir: E2E_DATA_DIR, logName: 'api.log' },
 ): ChildProcess {
     const logPath = join(LOG_DIR, o.logName);
     const out = createWriteStream(logPath, { flags: 'w' });
@@ -413,6 +417,8 @@ export default async function globalSetup(): Promise<void> {
     await waitForUrl(`http://127.0.0.1:${API_PORT}/api/health`, 'api');
     await waitForUrl(`http://127.0.0.1:${WEB_PORT}/`, 'web');
     await bootstrapAdmin(join(LOG_DIR, 'api.log'));
+    // Terminal sessions are personal; the seeded ones belong to the admin /setup just made.
+    sql(`UPDATE cli_sessions SET user_id = ${E2E_RECIPIENT} WHERE user_id IS NULL`);
 
     // eslint-disable-next-line no-console
     console.log('[e2e] stack ready');

@@ -184,9 +184,10 @@ export interface EnsureWorktreeResult {
 
 // Owner-set branch names must match the dev/QA convention so the on-disk
 // path stays sortable and inspectable. The PO Writer prompt enforces the
-// dev/QA shape; we accept any `atlas/<segment>/<id>` shape here so
-// custom Owner overrides don't get rejected.
-export const WORKTREE_BRANCH_RE = /^atlas\/[a-z][a-z0-9-]*\/[A-Za-z0-9._-]+$/;
+// dev/QA shape; we accept any `<prefix>/<segment>/<id>` shape here (the
+// prefix is a project's `branch_prefix`) so custom Owner overrides don't get
+// rejected. Lockstep with WORKTREE_BRANCH_RE_SOURCE in @atlas/shared.
+export const WORKTREE_BRANCH_RE = /^[a-z0-9][a-z0-9._-]*\/[a-z][a-z0-9-]*\/[A-Za-z0-9._-]+$/;
 
 function isValidBranchName(branch: string): boolean {
     return WORKTREE_BRANCH_RE.test(branch);
@@ -490,7 +491,7 @@ async function ensureWorktreeInner(
     if (!isValidBranchName(branchName)) {
         throw new WorktreeProvisioningError(
             'invalid_branch_name',
-            `Branch ${JSON.stringify(branchName)} does not match the atlas/<role>/<id> shape.`,
+            `Branch ${JSON.stringify(branchName)} does not match the <prefix>/<role>/<id> shape.`,
             item
                 ? { item_id: item.id, worktree_branch: branchName }
                 : { worktree_branch: branchName },

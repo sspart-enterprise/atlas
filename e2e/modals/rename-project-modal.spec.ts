@@ -16,27 +16,13 @@ test.describe('RenameProjectModal', () => {
         await openLink.click();
         await expect(page).toHaveURL(/\/projects\/[a-z0-9-]+/);
 
-        // Open the overflow/actions menu
-        const actionsBtn = page
-            .getByRole('button', { name: /Actions|more_vert/i })
-            .first();
-        const moreBtn = page
-            .locator('.material-symbols-rounded', { hasText: 'more_vert' })
-            .first();
-        const hasActions = await actionsBtn.isVisible().catch(() => false);
-        const hasMore = await moreBtn.isVisible().catch(() => false);
-
-        test.skip(!hasActions && !hasMore, 'no Actions/more_vert button on project detail — deferring');
-
-        if (hasActions) {
-            await actionsBtn.click();
-        } else {
-            await moreBtn.click();
-        }
-
         const renameItem = page.getByRole('menuitem', { name: /Rename/i });
-        const hasRename = await renameItem.isVisible().catch(() => false);
-        test.skip(!hasRename, 'no Rename menu item on project detail — deferring');
+        // The header can re-render while the project's repos load, dropping a
+        // menu opened on the very first paint; reopen until it holds.
+        await expect(async () => {
+            await page.getByRole('button', { name: 'Project actions' }).click();
+            await expect(renameItem).toBeVisible({ timeout: 2_000 });
+        }).toPass();
 
         await renameItem.click();
         const dialog = page.getByRole('dialog');
@@ -51,18 +37,13 @@ test.describe('RenameProjectModal', () => {
         await openLink.click();
         await expect(page).toHaveURL(/\/projects\/[a-z0-9-]+/);
 
-        const actionsBtn = page.getByRole('button', { name: /Actions|more_vert/i }).first();
-        const moreBtn = page.locator('.material-symbols-rounded', { hasText: 'more_vert' }).first();
-        const hasActions = await actionsBtn.isVisible().catch(() => false);
-        const hasMore = await moreBtn.isVisible().catch(() => false);
-        test.skip(!hasActions && !hasMore, 'no Actions button — deferring');
-
-        if (hasActions) await actionsBtn.click();
-        else await moreBtn.click();
-
         const renameItem = page.getByRole('menuitem', { name: /Rename/i });
-        const hasRename = await renameItem.isVisible().catch(() => false);
-        test.skip(!hasRename, 'no Rename menu item — deferring');
+        // The header can re-render while the project's repos load, dropping a
+        // menu opened on the very first paint; reopen until it holds.
+        await expect(async () => {
+            await page.getByRole('button', { name: 'Project actions' }).click();
+            await expect(renameItem).toBeVisible({ timeout: 2_000 });
+        }).toPass();
 
         await renameItem.click();
         const dialog = page.getByRole('dialog');

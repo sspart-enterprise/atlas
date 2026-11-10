@@ -319,6 +319,8 @@ export interface IProject {
     /** The project's team: its members hold their team role here too. Null = none. */
     team_id: string | null;
     team_name: string | null;
+    /** First segment of the branches Atlas creates here: `<prefix>/wf/<id>`, `<prefix>/terminal/<id>`. */
+    branch_prefix: string;
 }
 
 /** Jira status names (case-insensitive) per Atlas status. */

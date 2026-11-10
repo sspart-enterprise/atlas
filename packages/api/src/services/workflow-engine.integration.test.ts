@@ -793,6 +793,16 @@ describe('workflow engine — delivery modes', () => {
         expect(await itemOf('ATL-2')).toMatchObject({ status });
     });
 
+    it("names the run's branch after the project's branch prefix", async () => {
+        await testDb.updateTable('workflows').set({ push_code: true, raises_pr: false }).where('id', '=', 'wf-dev').execute();
+        await testDb.updateTable('projects').set({ branch_prefix: 'acme' }).where('id', '=', 'p1').execute();
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        expect(await runOf(runId)).toMatchObject({ branch: 'acme/wf/ATL-2' });
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+        expect(git.pushWorktree).toHaveBeenCalledWith('/tmp/atlas-wf-test', 'acme/wf/ATL-2', null, 'p1');
+    });
+
     it('a project-level run pushes and opens a PR titled after the workflow', async () => {
         await testDb
             .insertInto('workflows')

@@ -164,6 +164,14 @@ describe('agent.run with the real CLI', () => {
         expect(nowhere).toMatchObject({ setup_failed: { kind: 'spawn_failed' } });
     });
 
+    it('runs a Windows setup script as a .ps1 through powershell.exe', async () => {
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        const res = await runSetup(root, 'exit 0', []);
+        // Off Windows there is no powershell.exe: the attempt itself proves the Windows path.
+        if (isWin) expect(res).toBeNull();
+        else expect(res).toMatchObject({ setup_failed: { kind: 'spawn_failed', output: expect.stringContaining('powershell.exe') } });
+    });
+
     it('runs a posix setup script with bash', async () => {
         Object.defineProperty(process, 'platform', { value: 'linux' });
         expect(await runSetup(root, 'echo ok', [])).toBeNull();

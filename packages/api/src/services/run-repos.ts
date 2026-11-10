@@ -47,7 +47,7 @@ export async function runRepos(run: {
         repoIds = task?.repo_ids ?? [];
     } else {
         // ponytail: keyed by branch so every caller (most pass no run id)
-        // finds it; a project-scope branch is `atlas/wf/<run id prefix>`.
+        // finds it; a project-scope branch is `<prefix>/wf/<run id prefix>`.
         const row = await db
             .selectFrom('workflow_runs')
             .select('repo_ids')

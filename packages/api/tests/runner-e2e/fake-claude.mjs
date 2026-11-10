@@ -89,7 +89,8 @@ for (let i = 0; i < args.length; i++) {
 process.stdout.write(resume ? `[fake-claude] resuming session ${resume}\r\n` : `[fake-claude] new session ${sid ?? '(no id)'}\r\n`);
 const id = sid ?? resume;
 if (id) {
-    const dir = join(homedir(), '.claude', 'projects', process.cwd().replace(/[:\\/]/g, '-').replace(/^-+/, ''));
+    // Real Claude's encoding: every non-alphanumeric becomes '-', leading dash kept.
+    const dir = join(homedir(), '.claude', 'projects', process.cwd().replace(/[^a-zA-Z0-9-]/g, '-'));
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, `${id}.jsonl`), `${JSON.stringify({ type: 'assistant', sessionId: id, message: { role: 'assistant', content: '[fake] hello from fake claude' } })}\n`, { flag: 'a' });
 }

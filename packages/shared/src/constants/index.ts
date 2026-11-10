@@ -271,3 +271,8 @@ export const AGENT_ACCENT_COLORS = {
     UX_DESIGNER: '#DB2777',
     WIREFRAMER: '#B45309',
 } as const;
+
+// A project's branch prefix: one segment, no slash. Same rule as the
+// `projects_branch_prefix_shape` CHECK in migration 009. Here, not in
+// schemas, so the web can use it without pulling zod into its chunk.
+export const BRANCH_PREFIX_RE_SOURCE = '^[a-z0-9][a-z0-9._-]{0,39}$';

@@ -360,6 +360,8 @@ export interface ProjectsTable {
     jira_status_map: ColumnType<Record<string, string[]> | null, string | null | undefined, string | null>;
     // Migration 008 — the project's team; its members inherit their team role here.
     team_id: StrN;
+    // Migration 009 — first segment of every branch Atlas creates for this project.
+    branch_prefix: ColumnType<string, string | undefined, string>;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }

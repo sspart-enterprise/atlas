@@ -106,7 +106,7 @@ Two rules:
 
 Some api files are intentionally excluded from `coverage.include`:
 
-- **Subprocess wrappers**: `agent-runner`, `clone-runner`, `delete-runner`, `reclone-runner`, `git-status`, `git-verify`. Each `spawn()`s an OS-specific external process (PowerShell, git, CLI tools). Correctness is verified by manual smoke; unit-testing the orchestration via `vi.mock('node:child_process')` proves only that the args were assembled correctly, not that the subprocess does the right thing.
+- **Subprocess wrappers**: `agent-runner`. The others (`clone-runner`, `delete-runner`, `reclone-runner`, `git-status`, `git-verify`) are back in the gate with mock-based tests; see [What's deferred](#whats-deferred). It `spawn()`s an OS-specific external process (PowerShell, git, CLI tools). Correctness is verified by manual smoke; unit-testing the orchestration via `vi.mock('node:child_process')` proves only that the args were assembled correctly, not that the subprocess does the right thing.
 - **Routes** (`src/routes/**`): Fastify glue layers (schema parse â†’ service call â†’ response shape). The E2E lifecycle test exercises them end-to-end via `app.inject`; per-route integration tests would duplicate that surface. A dedicated route-test session could lift them into the gate.
 - `server.ts`, `main.ts`, `scripts/**`, `db/migrations/**`, `db/seed.ts` â€” entrypoints and data, not business logic.
 
@@ -137,10 +137,17 @@ The web bundle budget (`pnpm -F @atlas/web bundle:check`) is local-only too; `pn
 
 Remaining test-surface work for future sessions:
 
-- **Branches + functions gap on web** â€” lift from 69 / 63 toward 80 by covering modal `open === false`, `disabled`, `loading`, `danger` branches in the picker components, and exercising more of the inline render helpers inside the larger detail pages.
-- **Excluded modals on web** â€” the heavy multi-state modals (`NewProjectModal`, `CredentialModal`, etc.; `NewIssueModal` was deleted with ADR 0015) are slated for Playwright integration coverage rather than unit tests.
-- **Branches gap on api** â€” lift from 93.97% to 95% by covering the `envFileService.write` path (via a tmpdir-rooted test fixture) + a few defensive issue-tree guards.
-- **Subprocess wrapper coverage** â€” if a future session wants to lift the runners into the gate, it'll mock `node:child_process` and assert spawn args + SSE event emissions.
+- **Branches + functions gap on web**: closed well before 2026-11-10. The "69 / 63" this bullet quoted was about 28 points out of date. Measured 2026-11-10 (stmts / branches / funcs / lines): **before** 98.54 / 96.78 / 97.94 / 99.02 (378 files, 5027 tests), **after** 98.57 / 96.77 / 97.94 / 99.03 (378 files, 5034 tests). That session added behavioural tests for `LabelsRailRow` (trim, de-dupe, 20-label cap, same-length change, read-only mode) and the Guard-rails Discard rollback. Branches stayed flat because the Discard fix adds branches of its own. The thresholds (98 / 96.3 / 97.5 / 98.5) already sit about 0.5 under measured, so they were not raised. Most of what is left per file is defensive code. For example, the name and body checks in `ScriptModal`'s `handleSubmit` cannot be reached because the Save button is disabled on the same conditions. The remaining `AcceptUpgradeModal` misses are non-`Error` rejections and double-submit guards.
+- **Excluded modals on web**: the heavy multi-state modals (`NewProjectModal`, `CredentialModal`, etc.; `NewIssueModal` was deleted with ADR 0015) are slated for Playwright integration coverage rather than unit tests.
+- **Branches gap on api**: closed. The "93.97%" figure and the `envFileService.write` target no longer apply, because `services/env-file.ts` was deleted along with Settings → Environment (`d44f872`). Measured 2026-11-10 (stmts / branches / funcs / lines): **before** 98.22 / 95.90 / 97.22 / 98.83, **after** 98.23 / 95.93 / 97.22 / 98.83 (221 files, 4470 passing). The thresholds (97.8 / 95.6 / 96.9 / 98.4) are unchanged because they are already at or above measured minus 0.5. The largest remaining branch gaps are `workflow-engine.ts` (36 uncovered) and `external-notifications.ts`, `cli-session-host.ts` and `jira-sync.ts` (12 each). The misses in `routes/auth.ts` are `req.ip ?? null` guards that Fastify never trips. One api test fails on this machine both before and after these changes and is unrelated to coverage: `runner-integration.test.ts` → "relays a project terminal from the runner's PTY" (`transcript_jsonl` is `null` at line 406).
+- **Subprocess wrapper coverage**: five of the six wrappers (`clone-runner`, `delete-runner`, `reclone-runner`, `git-status`, `git-verify`) were brought back into the gate earlier with mock-based tests. `agent-runner.ts` is the only one still excluded. Since 2026-11-10, `src/services/agent-runner-child-process.test.ts` mocks `node:child_process` and checks the following:
+  - the argv for `claude` and `copilot`, including that Claude gets its slash command on stdin and never in argv
+  - the env token
+  - stdout split across chunks, and stderr, both emitted as `agent_output` SSE
+  - `run_completed` on exit 0 and `run_error` on a non-zero exit
+  - a spawn `error` event and a synchronous spawn throw
+
+  The file stays excluded because the `agent-runner*` tests alone cover only about 54% of the branches in its ~2000 lines, which would pull the package under its floor. Bringing it into the gate needs tests for the worktree, setup and git-auth staging in `spawnAgentRun`.
 
 ## E2E (Theme 13 â€” Playwright)
 
@@ -162,6 +169,23 @@ debugging a red spec:**
   which reads as a product bug in the lifecycle spec and is not one. Both are
   `100755` in the index as of 2026-09-12 — `git ls-files -s e2e/fixtures` if a
   terminal spec starts failing on session status.
+- **The base seed carries history rows, so no spec skips for lack of data.**
+  `e2e/fixtures/run-seed.ts` records a finished PO Writer run (Claude
+  stream-json transcript + a cost), a closed Terminal session with its
+  transcript, and a paused one on a real worktree (one commit + one
+  uncommitted file, so Stop's review modal has both scopes); ids in
+  `e2e/fixtures/seed-ids.ts`. The run and the closed session are dated two years
+  back, outside every Analytics window, so `analytics-base-seed.spec.ts` still
+  reads empty (its guard ignores those two ids). Sessions are personal:
+  global-setup hands them to the admin once `/setup` has made one. The
+  run-detail, Stop-modal and `no-dup-fetches` run / session / history specs
+  open these rows and fail if they are missing — they used to skip.
+- **MCP from a spec.** The e2e API's MCP listener is on `:6011`
+  (`E2E_MCP_URL`, off the 4500 default a dev stack holds). MCP calls need a
+  `run` principal token, which only works while its run is `queued` /
+  `in_progress`: `reminders-full.spec.ts` inserts a live run, mints its token
+  with the API's own `mintRunToken` under `E2E_MASTER_KEY`, calls
+  `crud_reminder` over JSON-RPC, and deletes the run afterwards.
 
 `pnpm e2e` runs the greenfield Playwright suite at the repo root. The setup owns a dedicated `atlas_e2e` Postgres DB + isolated api on :6001 + web on :6000, so it never collides with `pnpm dev` (4000/4001) or `pnpm prod` (5000/5001). Layout, spec catalogue, and the backfill list live in `docs/regression-2026-05.md`.
 

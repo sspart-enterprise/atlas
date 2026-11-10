@@ -38,6 +38,8 @@ const DeleteProjectModal = lazyNamed(
     () => import('./projects/DeleteProjectModal.js'),
     'DeleteProjectModal'
 );
+// Setup-tab only (project admins): kept out of the page's first-visit bundle.
+const BranchPrefixCard = lazyNamed(() => import('./project/BranchPrefixCard.js'), 'BranchPrefixCard');
 const ProjectEnvSecretsModal = lazyNamed(
     () => import('./project/ProjectEnvSecretsModal.js'),
     'ProjectEnvSecretsModal'
@@ -464,6 +466,9 @@ export function ProjectDetail() {
                     {currentTab === 'setup' && (
                         <>
                             <DefaultWorkflowCard project={project} />
+                            <Suspense fallback={null}>
+                                <BranchPrefixCard key={project.id} project={project} />
+                            </Suspense>
                             <SetupTab projectId={id} />
                         </>
                     )}

@@ -32,6 +32,9 @@ export default defineConfig({
             // tests execute in-process unless they start a runner
             // themselves (runner-integration.test.ts switches to `runner`).
             ATLAS_EXECUTION: 'local',
+            // A developer's .env often turns real AI on; tests must never spawn
+            // a real CLI or spend money. Tests that want it set it themselves.
+            ATLAS_AI_ENABLED: 'false',
             ATLAS_WORKSPACE_PATH: join(tmpdir(), 'atlas-api-test-workspace'),
         },
         globalSetup: ['./tests/_global-setup.ts'],

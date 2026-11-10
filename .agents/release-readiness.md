@@ -1,0 +1,105 @@
+# Release readiness — the 95% bar
+
+What has to be true, with evidence, before we say "this build works". Every row names
+the command or test that proves it. A row with no evidence is a no. The last 5% is what
+cannot be proven in-house (bottom section); a customer pilot covers it.
+
+Run it in order on a clean checkout of the branch to ship. Only one e2e run at a time
+on a machine (global-setup drops `atlas_e2e`). Give the api unit run its own DB:
+`DATABASE_URL=… TEST_DATABASE_URL=…/atlas_<name>_test`.
+
+## 1. Static
+
+| # | Check | Command | Pass when |
+|---|---|---|---|
+| S1 | Types, every package + e2e | `pnpm -r typecheck && pnpm typecheck:e2e` | no errors |
+| S2 | Lint | `pnpm -r lint` | 0 errors (warnings allowed only if already on `main`) |
+| S3 | No dead exports / files | `pnpm lint:knip` | exit 0 |
+| S4 | No secrets staged | secretlint pre-commit hook | every commit passed it (never `--no-verify`) |
+
+## 2. Unit + integration (coverage floors enforced)
+
+| # | Package | Command | Pass when |
+|---|---|---|---|
+| U1 | shared | `pnpm -F @atlas/shared test:coverage` | all pass, 100% floors |
+| U2 | mcp | `pnpm -F @atlas/mcp test:coverage` | all pass, 100% floors |
+| U3 | web | `pnpm -F @atlas/web test:coverage` | all pass, floors in `vitest.config.ts` |
+| U4 | runner | `pnpm -F @atlas/runner test:coverage` | all pass, floors met **on macOS and Windows** |
+| U5 | api (real Postgres, runner integration) | `pnpm -F @atlas/api test:coverage` | all pass, floors met, with a developer `.env` present (AI on) |
+
+A test that passes only on a clean machine is a failing test: U5 must pass with the repo's
+`.env` in place, and no unit test may spawn a real AI CLI.
+
+## 3. Build
+
+| # | Check | Command | Pass when |
+|---|---|---|---|
+| B1 | Production build | `pnpm -r build` | exit 0 (this is all CI runs) |
+| B2 | Web bundle budget | `pnpm -F @atlas/web bundle:check` | within budget |
+
+## 4. End to end (real API + web + Postgres, browser)
+
+| # | Check | Command | Pass when |
+|---|---|---|---|
+| E1 | Full suite, every project (chromium, mobile, iPad) | `pnpm e2e` | 0 failed, 0 flaky; the only skips are environment-gated (`E2E_LIVE`, `PERF`, `FORENSIC`, `GUIDE`, `FUNCTIONAL`, `STATE_TRANSITIONS`, visual off Linux, Windows-only) |
+| E2 | No data-dependent skips | `grep -rn "test.skip(\|test.fixme(" e2e` | every hit is an environment gate, none says "no seeded …" |
+| E3 | Real runner process | `pnpm -F @atlas/api test:runner-e2e` | the real `atlas-runner` CLI runs a Delivery Task, terminal and merge end to end |
+| E4 | On-prem lifecycle | `scripts/docker-drill.sh` | clean install, upgrade over the same volumes (applies every new migration), backup → destroy → restore, restart, container hygiene |
+
+## 5. Product promise — golden path G1–G10
+
+Every step of the golden path in `functional-checklist.md` names a test above; the
+golden path passes when all of those tests pass in sections 2 and 4. G1 (Docker install)
+is proven by E4.
+
+## 6. Change-specific acceptance
+
+Each feature in the release has its own row, proven both by tests and once by hand.
+
+| Feature | Automated | By hand |
+|---|---|---|
+| Per-project branch prefix | `BranchPrefixCard.test.tsx`, `projects.test.ts` (save / refuse), `cli-sessions.test.ts` + `workflow-engine.integration.test.ts` (`acme/terminal/…`, `acme/wf/ATL-2`), regex tests in shared / api / mcp, `e2e/flows/branch-prefix.spec.ts` (browser: save on Setup → a real `acme/terminal/<id>` branch in the repo) | set a project's prefix on Setup, start a terminal and a workflow run, see `<prefix>/…` branches |
+| Guard-rails Discard rolls back | `Guardrails.test.tsx` "Discard rolls edits, adds and deletes back…", `e2e/flows/guardrails-global.spec.ts` | edit, delete, add, Discard: the rules are as before |
+
+## 7. Hygiene
+
+| # | Check | Pass when |
+|---|---|---|
+| H1 | `.agents/` docs | every changed page / endpoint / field / migration documented in the same change |
+| H2 | No audit artifacts committed | `git status` clean of `test-results/`, `e2e-logs/`, screenshots, `.atlas/` |
+| H3 | Clean machine after testing | no leftover worktrees, temp test DBs, temp dirs, or fake-CLI transcripts under `~/.claude/projects` |
+
+## The last 5% — not provable in-house
+
+- A real corporate IdP (group claims, conditional access) — mocked by `_mock-oidc.ts`.
+- Corporate proxies between runner and server; GitHub Enterprise Server.
+- Real Claude / Copilot CLIs and their billing (every test uses fakes on purpose).
+- Windows PowerShell 5.1 setup scripts, and `scripts/bootstrap.ps1`.
+- Load: many runners and concurrent Tasks against one server.
+
+## Last run
+
+2026-11-10, branch `feat/branch-prefix-and-test-gaps` at `818d41e` (macOS 15, arm64, Node 24). Every gate green.
+
+| # | Result |
+|---|---|
+| S1–S3 | typecheck (5 packages + e2e), lint (0 errors), knip — all OK |
+| U1 shared | 284 / 284 pass, 100% |
+| U2 mcp | 171 / 171 pass, 100% |
+| U3 web | 5037 / 5037 pass — 98.56 stmts · 96.78 branches · 97.92 funcs · 99.03 lines |
+| U4 runner | 97 / 97 pass — 99.25 · 95.24 · 97.23 · 99.88 |
+| U5 api | 4476 pass, 16 skipped (environment-gated), 0 failed — 98.28 · 95.91 · 97.26 · 98.90, with the repo `.env` (AI on) present |
+| B1–B2 | build OK; initial chunk 226.3 / 230 KB gz, heaviest routes within budget (ProjectDetail 289.9 / 290) |
+| E1 | 882 passed, 0 failed, 0 flaky, 378 skipped — every skip environment-gated (E2: the last data-dependent skip, `settings-models`, became a hard expect in `d1d15ee` and passes) |
+| E3 | runner e2e 14 / 14 |
+| E4 | `docker-drill.sh` PASSED, 80 checks (licence upload skipped: no dev signing key on this machine) |
+
+Found and fixed while getting here (each was red before):
+
+- `runner`: a missing CLI produced a dead terminal and a token never revoked — node-pty 1.1 doesn't throw on a missing binary on macOS/Linux (`20efe97`).
+- Both fake Claude CLIs filed transcripts under a different folder than real Claude, so the runner terminal relay test always read `null` (`d8c004e`).
+- api tests read the developer's `.env`; with AI on, memory regenerate spawned the real `claude` (`c40da75`).
+- `runner` floors were only reachable on Windows; macOS now covers the Windows-only paths (`36e03ea`).
+- `workflow-setup-ai.spec.ts` had been broken since login became required (`0fcd5e6`).
+- `docker-drill.sh` sent invalid JSON under macOS bash 3.2 (18 false failures) and raced the healthcheck (`818d41e`).
+- Guard-rails Discard did not roll anything back (`e7ebc86`); the ProjectDetail bundle went over budget with the new card (`f262dd6`).

@@ -67,6 +67,8 @@ wait_health() { # wait_health <seconds>
 }
 
 # api <method> <path> [json] → prints the status code; body in $WORK/body.
+# Build a JSON body in a variable first: bash 3.2 (macOS) keeps the backslashes
+# of \" inside "$(…)", which sends invalid JSON.
 # Sends the session cookie and a matching Origin like the browser does.
 api() {
     local args=(-s -o "$WORK/body" -w '%{http_code}' -X "$1" -H "Origin: $BASE")
@@ -96,7 +98,8 @@ setup_admin() {
         -H "Origin: $BASE" -H 'Content-Type: application/json' \
         --data "{\"setup_token\":\"$tok\",\"admin\":{\"email\":\"$ADMIN_EMAIL\",\"display_name\":\"Drill Admin\",\"password\":\"$ADMIN_PASS\"},\"org_name\":\"Drill Org\",\"scheduling_timezone\":\"UTC\"}")
     check "POST /api/setup creates the admin" 201 "$code"
-    check "setup replay refused" 409 "$(api POST /api/setup "{\"setup_token\":\"$tok\",\"admin\":{\"email\":\"x@drill.example\",\"display_name\":\"X\",\"password\":\"$ADMIN_PASS\"},\"org_name\":\"X\",\"scheduling_timezone\":\"UTC\"}")"
+    json="{\"setup_token\":\"$tok\",\"admin\":{\"email\":\"x@drill.example\",\"display_name\":\"X\",\"password\":\"$ADMIN_PASS\"},\"org_name\":\"X\",\"scheduling_timezone\":\"UTC\"}"
+    check "setup replay refused" 409 "$(api POST /api/setup "$json")"
 }
 
 login() {
@@ -112,12 +115,14 @@ login() {
 
 # Creates a project, a task and an org shared secret; remembers their ids.
 populate() { # populate <prefix>
-    check "create project" 201 "$(api POST /api/projects "{\"name\":\"Drill $1\",\"issue_key_prefix\":\"$1\"}")"
+    json="{\"name\":\"Drill $1\",\"issue_key_prefix\":\"$1\"}"
+    check "create project" 201 "$(api POST /api/projects "$json")"
     PROJECT_ID=$(json_field id)
     # A Task needs a repo, and adding one through the API validates a real
     # GitHub credential; the drill seeds the row instead.
     dc exec -T postgres psql -q -U atlas -d atlas -c "insert into project_repos (id, project_id, name, git_url, git_path) values ('repo-$1', '$PROJECT_ID', 'drill', 'https://github.com/example/drill.git', '/home/node/.atlas/drill')" >/dev/null
-    check "create task" 201 "$(api POST /api/tasks "{\"project_id\":\"$PROJECT_ID\",\"title\":\"Drill task $1\"}")"
+    json="{\"project_id\":\"$PROJECT_ID\",\"title\":\"Drill task $1\"}"
+    check "create task" 201 "$(api POST /api/tasks "$json")"
     TASK_ID=$(json_field id)
     check "store shared secret" 200 "$(api PUT /api/environment-secrets '{"vars":[{"key":"DRILL_SECRET","value":"drill-plaintext-42"}]}')"
 }
@@ -159,7 +164,8 @@ drill_install() {
         local lic
         lic=$(docker run -i --rm --entrypoint sh "$NEW_IMAGE" -c \
             'cat > /tmp/k.pem && cd /app/packages/api && node_modules/.bin/tsx src/scripts/sign-dev-license.ts /tmp/k.pem 5 30 offline' < "$PEM" | tail -n1)
-        check "upload licence" 200 "$(api PUT /api/admin/license "{\"license\":\"$lic\"}")"
+        json="{\"license\":\"$lic\"}"
+        check "upload licence" 200 "$(api PUT /api/admin/license "$json")"
         grep -q '"seats":5' "$WORK/body" && pass "licence active with 5 seats" || fail "licence status: $(body | head -c 300)"
     else
         echo "  SKIP  licence upload (no $PEM)"
@@ -203,7 +209,8 @@ drill_upgrade() {
     after=$(dc exec -T postgres psql -U atlas -d atlas -tAc 'select count(*) from _knex_migrations')
     [ "$after" -gt "$before" ] && pass "migrations applied ($before → $after)" || fail "migrations: $before → $after"
     verify_data UPG
-    check "login still works after the upgrade" 200 "$(api POST /api/auth/login "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASS\"}")"
+    json="{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASS\"}"
+    check "login still works after the upgrade" 200 "$(api POST /api/auth/login "$json")"
 }
 
 drill_backup() {
@@ -243,7 +250,8 @@ drill_restart() {
     check "API serves DB reads again after a postgres restart" 200 "$code"
     check "health after postgres restart" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")"
     check "session valid after postgres restart" 200 "$(api GET /api/auth/me)"
-    check "writes work after postgres restart" 201 "$(api POST /api/tasks "{\"project_id\":\"$PROJECT_ID\",\"title\":\"after pg restart\"}")"
+    json="{\"project_id\":\"$PROJECT_ID\",\"title\":\"after pg restart\"}"
+    check "writes work after postgres restart" 201 "$(api POST /api/tasks "$json")"
     check "atlas container was not restarted by postgres" 0 "$(docker inspect -f '{{.RestartCount}}' "$(dc ps -q atlas)")"
 }
 
@@ -263,6 +271,8 @@ drill_hygiene() {
         fail ".env or .pem file inside the image"
     else pass "no .env / .pem files in the image"; fi
     echo "  INFO  image size $(docker image ls --format '{{.Size}}' "$NEW_IMAGE") on disk"
+    # The healthcheck runs every 10s, so right after the restart step it can still read "starting".
+    local i; for i in $(seq 1 30); do docker inspect -f '{{.State.Health.Status}}' "$cid" | grep -q starting || break; sleep 2; done
     docker inspect -f '{{.State.Health.Status}}' "$cid" | grep -q healthy && pass "compose healthcheck reports healthy" || fail "healthcheck: $(docker inspect -f '{{.State.Health.Status}}' "$cid")"
     local t0 t1
     t0=$(date +%s); docker stop -t 30 "$cid" >/dev/null; t1=$(date +%s)

@@ -1,12 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
 import { goto } from './helpers/nav.js';
 import { one } from './helpers/db.js';
+import { SEEDED_CLOSED_SESSION_ID, SEEDED_RUN_ID } from './fixtures/seed-ids.js';
 
 // Every Analytics empty state, for every tab × window, against the REAL API
 // over the small base seed (fixtures/run-seed.ts: one project, ETM-1 in
-// progress, ETM-2 a draft sub-task, no runs, no sessions). It sits at the top
+// progress, ETM-2 a draft sub-task; its one finished run and one closed
+// session are dated two years back, outside every window). It sits at the top
 // of e2e/ so it runs before the flows/ specs add runs; it refuses to run
-// against a stack that already has any, rather than pass on luck.
+// against a stack that already has any others, rather than pass on luck.
 
 const WINDOWS = ['7d', '30d', '90d', 'month'] as const;
 const WIN_QS = (w: (typeof WINDOWS)[number]) => (w === 'month' ? '' : `window=${w}`);
@@ -52,7 +54,8 @@ async function tile(page: Page, label: string): Promise<string> {
 
 test.beforeAll(() => {
     const busy = Number(
-        one(`SELECT (SELECT COUNT(*) FROM agent_runs) + (SELECT COUNT(*) FROM workflow_runs) + (SELECT COUNT(*) FROM cli_sessions WHERE status = 'closed')
+        one(`SELECT (SELECT COUNT(*) FROM agent_runs WHERE id <> '${SEEDED_RUN_ID}') + (SELECT COUNT(*) FROM workflow_runs)
+                  + (SELECT COUNT(*) FROM cli_sessions WHERE status = 'closed' AND id <> '${SEEDED_CLOSED_SESSION_ID}')
                   + (SELECT COUNT(*) FROM issue_events WHERE field = 'status' AND to_value = 'done')`),
     );
     expect(busy, 'analytics-base-seed.spec.ts needs the fresh base seed (run the whole suite, or this file on its own stack)').toBe(0);

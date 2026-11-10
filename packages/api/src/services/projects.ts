@@ -84,6 +84,7 @@ function projectFromRow(r: Record<string, unknown>): IProject {
         last_activity_at: r['last_activity_at'] as string,
         team_id: (r['team_id'] as string | null) ?? null,
         team_name: (r['team_name'] as string | null) ?? null,
+        branch_prefix: r['branch_prefix'] as string,
     };
 }
 
@@ -105,6 +106,7 @@ export const projectsService = {
                 LAST_ACTIVITY_SQL.as('last_activity_at'),
                 'p.team_id',
                 TEAM_NAME_SQL.as('team_name'),
+                'p.branch_prefix',
             ])
             .orderBy('p.created_at', 'desc')
             .execute();
@@ -142,6 +144,7 @@ export const projectsService = {
                     LAST_ACTIVITY_SQL.as('last_activity_at'),
                     'p.team_id',
                     TEAM_NAME_SQL.as('team_name'),
+                    'p.branch_prefix',
                 ])
                 .$call((q) => scopeProjects(q, 'p.id', visible))
                 .orderBy('p.created_at', 'desc')
@@ -214,6 +217,7 @@ export const projectsService = {
                 LAST_ACTIVITY_SQL.as('last_activity_at'),
                 'p.team_id',
                 TEAM_NAME_SQL.as('team_name'),
+                'p.branch_prefix',
             ])
             .where('p.id', '=', id)
             .executeTakeFirst();
@@ -269,6 +273,7 @@ export const projectsService = {
             default_workflow_id?: string | null | undefined;
             jira_status_map?: IProject['jira_status_map'] | undefined;
             team_id?: string | null | undefined;
+            branch_prefix?: string | undefined;
         },
     ): Promise<IProject> {
         const keys = Object.keys(data).filter((k) => data[k as keyof typeof data] !== undefined);

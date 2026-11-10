@@ -317,6 +317,18 @@ describe('Update* issue schemas (strict + partial)', () => {
         expect(out.worktree_branch).toBe('atlas/wf/ATL-12');
     });
 
+    it('UpdateTaskSchema accepts a worktree_branch under a custom project prefix', () => {
+        expect(UpdateTaskSchema.safeParse({ worktree_branch: 'acme/wf/ATL-12' }).success).toBe(true);
+        expect(UpdateTaskSchema.safeParse({ worktree_branch: 'a/b' }).success).toBe(false);
+    });
+
+    it('UpdateProjectSchema takes a one-segment lowercase branch_prefix', () => {
+        expect(UpdateProjectSchema.parse({ branch_prefix: 'acme' }).branch_prefix).toBe('acme');
+        for (const bad of ['', 'Acme', 'a/b', '-x', 'x'.repeat(41)]) {
+            expect(UpdateProjectSchema.safeParse({ branch_prefix: bad }).success).toBe(false);
+        }
+    });
+
     it('UpdateTaskSchema rejects a non-conforming worktree_branch', () => {
         expect(
             UpdateTaskSchema.safeParse({ worktree_branch: 'feature/foo' }).success,

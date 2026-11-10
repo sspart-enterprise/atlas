@@ -126,7 +126,14 @@ describe('WORKTREE_BRANCH_RE', () => {
         expect(WORKTREE_BRANCH_RE.test('atlas/agent/ATL-99')).toBe(true);
     });
 
-    it('rejects shapes without the atlas/<role>/<id> form', () => {
+    it("accepts any project's branch prefix", () => {
+        expect(WORKTREE_BRANCH_RE.test('acme/wf/ATL-12')).toBe(true);
+        expect(WORKTREE_BRANCH_RE.test('team-a.v2/terminal/abc123')).toBe(true);
+        expect(WORKTREE_BRANCH_RE.test('Acme/wf/ATL-12')).toBe(false);
+        expect(WORKTREE_BRANCH_RE.test('/wf/ATL-12')).toBe(false);
+    });
+
+    it('rejects shapes without the <prefix>/<role>/<id> form', () => {
         expect(WORKTREE_BRANCH_RE.test('main')).toBe(false);
         expect(WORKTREE_BRANCH_RE.test('atlas/ATL-12')).toBe(false);
         expect(WORKTREE_BRANCH_RE.test('atlas//ATL-12')).toBe(false);
