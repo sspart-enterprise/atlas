@@ -147,6 +147,3 @@ Procedural-memory editor backed by the `agent_memory` table.
 - **Pages**: [Agents](15-agents.md) — list / card entry; [Queue](13-queue.md) — Full-trace target.
 - **Routes**: `PUT /agents/:id/checklists` — replaces the whole checklist because rows are read and ordered together.
 - **Entities**: `agent`, `agent_checklist_item`, `agent_run`, `cli_model`.
-
-## Coming soon on this page
-- Save as run, formatting toolbar wiring — see [coming-soon.md](../coming-soon.md).

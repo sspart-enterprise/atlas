@@ -25,7 +25,7 @@ Rules of engagement for any AI coding agent operating in this repo (Claude, Code
 
 ### 4. API responses must match `@atlas/shared` types exactly
 - Never add fields not in the interface.
-- Never return snake_case in some routes and camelCase in others — use snake_case throughout (matching SQLite column names).
+- Never return snake_case in some routes and camelCase in others — use snake_case throughout (matching Postgres column names).
 
 ### 5. TypeScript strict mode everywhere
 - No `any` without a comment explaining WHY it's unavoidable.
@@ -45,8 +45,9 @@ Rules of engagement for any AI coding agent operating in this repo (Claude, Code
 
 ```
 packages/shared/    → Types, constants, status machine, Zod schemas. Zero runtime deps except zod.
-packages/api/       → Fastify server, SQLite DB, all business logic, REST routes, SSE.
+packages/api/       → Fastify server, Postgres DB, all business logic, REST routes, SSE.
 packages/web/       → React UI, MUI components, React Router, TanStack Query.
+packages/mcp/       → MCP server (the tools AI CLIs call). See packages/mcp/AGENTS.md.
 packages/runner/    → `atlas-runner` (Atlas Enterprise): runs jobs on a user's machine over one WebSocket. Imports @atlas/shared (protocol) and @atlas/mcp only.
 ```
 
@@ -56,7 +57,7 @@ packages/runner/    → `atlas-runner` (Atlas Enterprise): runs jobs on a user's
 - `@atlas/web` does NOT import from `@atlas/api` ❌
 - `@atlas/shared` has NO imports from api or web ❌
 
-Per-package coding patterns live in `packages/web/AGENTS.md`, `packages/api/AGENTS.md`, `packages/shared/AGENTS.md`, `packages/runner/AGENTS.md`.
+Per-package coding patterns live in `packages/web/AGENTS.md`, `packages/api/AGENTS.md`, `packages/shared/AGENTS.md`, `packages/mcp/AGENTS.md`, `packages/runner/AGENTS.md`.
 
 ---
 
@@ -65,7 +66,7 @@ Per-package coding patterns live in `packages/web/AGENTS.md`, `packages/api/AGEN
 ### API (`packages/api/src/`)
 - `routes/` — One file per resource (`agents.ts`, `projects.ts`, etc.). No inline business logic in routes.
 - `services/` — Business logic, CLI spawning, external-notification transport. Called from routes, not the other way.
-- `db/` — DB singleton, migrations (numbered `.sql` files), seed data.
+- `db/` — DB singleton, migrations (`001_baseline.sql`, then numbered Knex `.ts` files), seed data.
 - Route files register as Fastify plugins. Validate inputs with Zod schemas from `@atlas/shared`.
 
 ### Web (`packages/web/src/`)

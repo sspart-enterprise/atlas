@@ -23,7 +23,7 @@ Atlas Enterprise is a multi-user web app for running AI-agent workflows against 
 - **On-prem kit.** `deploy/docker-compose.yml` (Postgres 16 + the image, volumes `atlas-pg` / `atlas-data`, healthchecks) with `deploy/.env.example`; the install guide is `docs/guide/install.md` (install, first-boot setup token, SSO, licence, runners, upgrades, backups). Rollback = restore the `pg_dump` backup (migrations only go forward, ADR 0019).
 - **Runner distribution.** `GET /runner/atlas-runner.tgz` (public) serves `packages/runner` with `@atlas/shared` / `@atlas/mcp` bundled, at the server's `ATLAS_VERSION`; users run `npm i -g --allow-scripts=node-pty,esbuild <server>/runner/atlas-runner.tgz`. A runner speaking another protocol version is refused with an "Update your runner" message carrying that URL.
 - **Execution modes.** `ATLAS_EXECUTION=runner` (the server's default when unset; production): every run, terminal, Run-now, agent test and memory regeneration goes to a runner. `ATLAS_EXECUTION=local`: the server executes in-process (the pre-runner executor, kept for vitest, the e2e stack and single-machine development — `.env.example` sets it, so a fresh dev `.env` needs no runner); it is the only reason the server image still carries git and the server keeps `project_repos.git_path` clones.
-- **Single replica** (default 6): SSE subscribers, the dispatch chain and runner sockets are in memory.
+- **Single replica**: SSE subscribers, the dispatch chain and runner sockets are in memory.
 
 The sections below on dev stacks and the process model describe a **source checkout** used for development (`pnpm dev`), where the server, web and Postgres run on one machine.
 
@@ -320,7 +320,7 @@ engine step                       runner job (runner-rpc.callRunner → runner_j
   - *Session token.* `ats_…` (`run-token.ts::mintSessionToken`), a `run` principal with `agent_id ''` for the session's user (confined to its project), live while the row is `active`; the runner proxy admits it while the PTY lives; the PTY gets `ATLAS_API_URL`/`ATLAS_RUN_TOKEN` and a 0600 `--mcp-config` (claude dialect).
   - *Run-now* (`spawnAgentRunOnRunner` with no workflow run), *agent tests* (`repo.op` open/collect/script + `prompt.oneshot` judge on `agent_test_runs.runner_id`), *memory regeneration* (`prompt.oneshot`; after a run: that run's runner, none → skipped), *reveal* and the *folder picker* (`local.rpc`), *PR state for a repo with no server credential* (`local.rpc gh.prView` on the Task owner's runner from the `pr-state` scheduler tick; none online → skipped until a later tick; protocol 2), *cli availability* (hello capabilities: `services/runner-local.ts`). A simulated runner answers `prompt.oneshot` with `{simulated:true}` and the server falls back as when AI is off.
 - **Local mode.** `ATLAS_EXECUTION=local` (vitest, e2e, single-machine dev) dispatches without runners and executes in-process exactly as before P3; a run with no `runner_id` always does.
-- **Single replica** (default 6): sockets and pending jobs are in memory; a server restart drops in-flight jobs and `reconcileWorkflowRuns` parks their runs.
+- **Single replica**: sockets and pending jobs are in memory; a server restart drops in-flight jobs and `reconcileWorkflowRuns` parks their runs.
 
 ## Workflow graph layout (Tidy up)
 

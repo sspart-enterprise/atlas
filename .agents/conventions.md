@@ -84,7 +84,7 @@ Group by section (Header / Body / Right rail / Footer). For every interactive pi
 - `POST /api/...` — purpose
 
 ## Permissions / guards
-- Auth: post-onboarding only (default; only the onboarding page is exempt)
+- Auth: every route needs a session (default; only `/setup` and `/login` are exempt)
 - Page-specific guards
 
 ## Edge cases / quirks

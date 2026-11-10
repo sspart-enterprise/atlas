@@ -178,8 +178,9 @@ pnpm dev
 ```
 
 The web UI opens at `http://localhost:4000`. The API runs at `http://localhost:4001`.
-On first run you'll see the onboarding wizard — enter a display name and pick a
-local folder to use as your workspace (any path you want).
+On first run the API logs a setup token. Open the web UI, which sends you to
+`/setup`, enter the token and create the first org admin, then sign in at
+`/login`.
 
 Atlas uses dedicated non-default ports across every tier so dev, prod, and E2E
 can coexist with each other and with any other app on the machine:
@@ -284,21 +285,11 @@ same `pnpm dev` works identically on Windows, macOS, and Linux.
 
 ---
 
-## First-run onboarding
+## First boot
 
-When `settings.onboarding_complete = 0` in the DB, the app redirects every
-route to `/onboarding`. The wizard has two steps:
-
-1. **Display name + accent color.** Used in the topbar and on your own avatar.
-2. **Workspace folder.** A local directory the app will treat as the parent
-   for every cloned project. Pick anything you have write access to —
-   examples per OS:
-   - Windows: `C:\Users\You\Projects`
-   - macOS: `/Users/you/Projects`
-   - Linux: `/home/you/projects`
-
-After save, the dashboard becomes the home page. Subsequent boots skip the
-wizard.
+The first time the API starts it logs a setup token. `/setup` asks for that
+token and creates the first org admin; after that, sign in at `/login`.
+Setup is refused once any user exists.
 
 ---
 
@@ -310,7 +301,7 @@ writes only from one origin: `ATLAS_PUBLIC_URL` (dev default
 `ATLAS_PUBLIC_URL` to the address that device opens (for example
 `http://atlas.local:4000`), bind the API beyond loopback with
 `ATLAS_BIND_HOST=0.0.0.0` if you serve it directly, and sign in. For anything
-beyond a home network, put it behind TLS (see the Dockerfile and).
+beyond a home network, put it behind TLS (see `docs/guide/install.md`).
 
 ---
 
@@ -330,10 +321,11 @@ instance and start the other — the client config never changes.
 
 The listener binds loopback only. Every API call it makes needs a principal:
 agent runs Atlas starts pass their own short-lived run token in the
-`--mcp-config` they are given, and the listener forwards it. A client using
-the global `~/.claude.json` entry (an interactive terminal) has no token yet,
-so its Atlas tool calls get 401 until terminals get session-scoped tokens
-(Enterprise phase P4).
+`--mcp-config` they are given, and the listener forwards it. On a runner, agent runs and Atlas
+terminals reach MCP through the runner's local proxy with their own token
+(`packages/runner/src/mcp-proxy.ts`); `atlas-runner configure` writes the
+`atlas` entry for Claude Code and Copilot. A client with no live Atlas job
+gets 401.
 
 **Prerequisite:** the API must be running (`pnpm dev` or `pnpm prod`). If you
 hit `ATLAS_HOST_MCP=false` in your env, the listener is disabled on that
@@ -517,6 +509,7 @@ packages/shared/   — types, status machine, Zod schemas (zero runtime deps)
 packages/api/      — Fastify API + Kysely + Postgres
 packages/web/      — React UI + MUI + TanStack Query
 packages/mcp/      — Model Context Protocol server
+packages/runner/   — atlas-runner: runs jobs on a user's machine
 .agents/           — terse functional docs read by AI coding agents
 ```
 
@@ -524,7 +517,8 @@ Contribution conventions for this repo (hard rules, package patterns, the
 `.agents/` self-update protocol): see [`AGENTS.md`](./AGENTS.md).
 
 Per-package patterns: `packages/shared/AGENTS.md`, `packages/api/AGENTS.md`,
-`packages/web/AGENTS.md`, `packages/mcp/AGENTS.md`.
+`packages/web/AGENTS.md`, `packages/mcp/AGENTS.md`,
+`packages/runner/AGENTS.md`.
 
 ---
 
@@ -559,15 +553,6 @@ is not `ATLAS_PUBLIC_URL`. See "Multi-device access" above.
 **`PowerShell` no longer used.** Every API script (db, clone)
 runs in Node and spawns `git` / `docker` directly. Atlas's runtime has no
 PowerShell dependency on any OS.
-
-**Credentials decrypt to garbage after deleting `workspace.key` on macOS.**
-macOS doesn't expose a stable machine ID Atlas can re-derive
-`workspace.key` from, so the file is generated with random bytes on first
-boot. If you delete `~/.config/Atlas/workspace.key` (or move to a new
-mac), the new key won't decrypt your old stored credentials — re-enter
-Credentials in the UI. On Windows and Linux the key is re-derived from
-`MachineGuid` / `/etc/machine-id`, so it survives file deletion on the
-same machine.
 
 ---
 
