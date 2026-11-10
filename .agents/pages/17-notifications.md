@@ -81,7 +81,7 @@ None.
 
 ## Notification dispatch model
 - **In-app notifications are always created** for every run completion (item-attached or freedom-mode, success or error). They appear in the In-App Feed regardless of any toggle. The "always published" invariant. The two log-only producers (external-only reminders, MCP `send-external`) are the exception by design: an outward message, not an inbox item.
-- **Outward delivery (Telegram / Teams) and web push follow one rule** (`outwardGate`, `services/external-notifications.ts`):
+- **Outward delivery (Telegram / Teams / Slack) and web push follow one rule** (`outwardGate`, `services/external-notifications.ts`):
   1. Per-event toggle in the recipient's `notify_event_toggles` (preferences) (Settings → Notifications). Off → the row is `none` with reason `Skipped: "<toggle title>" is turned off in Settings`, so the Log shows it **Skipped** with **Send now** (before 2026-10-17 it was a bare `none` and the row vanished). Web push for that row is not sent.
   2. Quiet hours (`quiet_hours_enabled`, zone `preferences.timezone`): a send inside the window is **held** (`pending` + `external_deferred_at`), and its web push too (`push_deferred_at`, migration 015). The minute tick sends both once the window ends; the outward text is prefixed `Held during quiet hours · HH:MM`. Nothing is dropped. `from == to` = no window. The flush re-checks the toggle: turned off while held → **Skipped**. An in-app-only event (no key) is held by quiet hours only.
 - **Which events go outward** (Owner decision 2026-10-17: needs-you, failures and every Task finish):
