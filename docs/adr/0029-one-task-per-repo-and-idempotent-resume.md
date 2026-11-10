@@ -26,3 +26,4 @@ Three smaller problems came up in the same run:
 - Rebase conflicts with `main` still park the run with a clear message. They are rarer now, but not automated.
 - The sub-task status rules stay strict, as decided by the Owner.
 - The rule also holds for a manual start and for Continue: `POST /api/workflows/:id/runs` answers 409 while another Task holds the repo. A Task with no `repo_ids` holds the project's first repo.
+- Eval Tasks (`items.is_test`) are exempt: they neither hold a repo nor wait for one. They are throwaway, nobody merges their PRs, and a workflow eval with several samples starts them one after another in the same repo.

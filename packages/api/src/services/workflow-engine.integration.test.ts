@@ -102,6 +102,7 @@ import { daysFrom, testLicense } from '../../tests/_license.js';
 import { spawnAgentRun } from './agent-runner.js';
 import { workflowsService } from './workflows.js';
 import { tasksService } from './tasks.js';
+import { agentTestsService } from './agent-tests.js';
 
 const node = (id: string, type: 'start' | 'agent' | 'owner' | 'subtasks' | 'script' | 'end', extra: Record<string, string> = {}) => ({
     id,
@@ -1443,6 +1444,31 @@ describe('manual start and one Task per repo', () => {
         const runA = await startWorkflowRun('wf-dev', 'ATL-2');
         await testDb.updateTable('workflow_runs').set({ status: 'completed' }).where('id', '=', runA).execute();
         await expect(startWorkflowRun('wf-dev', 'ATL-3')).resolves.toEqual(expect.any(String));
+    });
+
+    it('f) eval Tasks neither hold nor are held by a repo', async () => {
+        // The eval's throwaway Tasks take real keys; keep them clear of the hand-made ATL-1..4.
+        await testDb.updateTable('project_issue_counters').set({ last_seq: 100 }).where('project_id', '=', 'p1').execute();
+        const fixture = await agentTestsService.create({
+            workflow_id: 'wf-dev',
+            project_id: 'p1',
+            repo_id: 'p1',
+            name: 'eval',
+            suite: 'golden',
+            item_template: { issue_type: 'task', title: 'Eval sample' },
+            expectations: { terminal_status: ['completed'] },
+        } as never);
+        const batch = await agentTestsService.run(fixture.id, { n_runs: 2 });
+        const runIds = batch.runs.map((r) => r.workflow_run_id);
+        expect(runIds).toEqual([expect.any(String), expect.any(String)]);
+        const statuses = await testDb.selectFrom('workflow_runs').select('status').where('id', 'in', runIds as string[]).execute(); // reason: asserted strings above
+        expect(statuses.map((r) => r.status)).toEqual(['running', 'running']);
+
+        // A real Task in the same repo still dispatches past the running samples.
+        await testDb.updateTable('workflows').set({ trigger: 'item_ready', max_parallel_runs: 5 }).where('id', '=', 'wf-dev').execute();
+        await testDb.updateTable('items').set({ status: 'ready', workflow_id: 'wf-dev', owner_user_id: 'owner-1' }).where('id', '=', 'ATL-2').execute();
+        expect(await tickWorkflowDispatch()).toBe(1);
+        await expect(startWorkflowRun('wf-dev', 'ATL-3')).rejects.toMatchObject({ message: 'Task is running in the same repo. Wait for it to finish, or stop it.' });
     });
 });
 

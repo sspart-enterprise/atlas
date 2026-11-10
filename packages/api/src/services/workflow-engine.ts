@@ -130,7 +130,7 @@ async function loopBudget(run: Pick<RunRow, 'workflow_id'>): Promise<number> {
 async function loadItem(itemId: string) {
     return db
         .selectFrom('items')
-        .select(['id', 'type', 'title', 'status', 'project_id', 'worktree_branch', 'owner_user_id'])
+        .select(['id', 'type', 'title', 'status', 'project_id', 'worktree_branch', 'owner_user_id', 'is_test'])
         .where('id', '=', itemId)
         .executeTakeFirst();
 }
@@ -296,7 +296,7 @@ export async function startWorkflowRun(
         if (!parent) {
             const firstAgent = nodeById(graph, firstNodeId)?.agent_id ?? workflowId;
             await assertDepsAllDoneForDispatch(item.id, firstAgent);
-            const holder = await taskHoldingRepoOf(item.id);
+            const holder = item.is_test ? null : await taskHoldingRepoOf(item.id);
             if (holder) {
                 throw new WorkflowStartError('conflict', `${holder.title} is running in the same repo. Wait for it to finish, or stop it.`);
             }
@@ -1679,8 +1679,12 @@ export function sameRepo(a: string, b: string): RawBuilder<boolean> {
     return sql<boolean>`${effectiveRepos(a)} ?| array(select jsonb_array_elements_text(${effectiveRepos(b)}))`;
 }
 
-/** Another Task whose top-level run is running or parked in one of this Task's repos. */
-async function taskHoldingRepoOf(itemId: string): Promise<{ id: string; title: string } | null> {
+/**
+ * Another Task whose top-level run is running or parked in one of this Task's
+ * repos. Eval Tasks (`is_test`) are throwaway and nobody merges their PRs, so
+ * they neither hold a repo nor wait for one.
+ */
+export async function taskHoldingRepoOf(itemId: string): Promise<{ id: string; title: string } | null> {
     const row = await db
         .selectFrom('workflow_runs as busy')
         .innerJoin('items as bi', 'bi.id', 'busy.item_id')
@@ -1689,6 +1693,7 @@ async function taskHoldingRepoOf(itemId: string): Promise<{ id: string; title: s
         .where('busy.status', 'in', ['running', 'waiting_for_owner'])
         .where('busy.parent_workflow_run_id', 'is', null)
         .where('bi.id', '<>', itemId)
+        .where('bi.is_test', '=', false)
         .where(sameRepo('bi', 'i'))
         .executeTakeFirst();
     return row ?? null;
@@ -1723,6 +1728,7 @@ async function oldestReadyItem(workflowId: string, readyByLastFire: boolean, ski
             join items bi on bi.id = busy.item_id
             where busy.status in ('running', 'waiting_for_owner')
               and busy.parent_workflow_run_id is null
+              and bi.is_test = false
               and ${sameRepo('bi', 'i')}
         )`)
         // Skip items still waiting on a depends_on target, so one blocked
