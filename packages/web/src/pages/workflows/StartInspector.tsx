@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import { WORKFLOW_INPUT_KINDS, type IProject, type IWorkflow } from '@atlas/shared';
+import { RunnerLabelsSchema, WORKFLOW_INPUT_KINDS, type IProject, type IWorkflow } from '@atlas/shared';
 import { formatRunnerLabels, parseRunnerLabels } from '../../utils/runnerLabels.js';
 import { SelectableCard } from '../../components/SchedulePresetFields.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
@@ -31,6 +31,20 @@ export function SectionLabel({ children }: { children: string }) {
 
 export function StartInspector({ workflow: wf, projects, onChange }: Props) {
     const [labelsText, setLabelsText] = useState(() => formatRunnerLabels(wf.runner_labels));
+    const [labelsBad, setLabelsBad] = useState(false);
+    // Another workflow opened in the same inspector: show its labels, not the last one's.
+    useEffect(() => {
+        setLabelsText(formatRunnerLabels(wf.runner_labels));
+        setLabelsBad(false);
+    }, [wf.id]);
+    const commitLabels = () => {
+        const parsed = parseRunnerLabels(labelsText);
+        const bad = !RunnerLabelsSchema.safeParse(parsed).success;
+        setLabelsBad(bad);
+        if (bad) return;
+        setLabelsText(formatRunnerLabels(parsed));
+        if (parsed.join() !== wf.runner_labels.join()) onChange({ runner_labels: parsed });
+    };
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <TextField
@@ -117,8 +131,13 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
                     size="small"
                     value={labelsText}
                     onChange={(e) => setLabelsText(e.target.value)}
-                    onBlur={() => onChange({ runner_labels: parseRunnerLabels(labelsText) })}
-                    helperText="Only runners that carry every label run this workflow. Empty: any runner. Labels are set by an org admin on Admin → Runners."
+                    onBlur={commitLabels}
+                    error={labelsBad}
+                    helperText={
+                        labelsBad
+                            ? 'Up to 10 labels. Each starts with a letter or digit and uses only letters, digits, . _ - (40 characters at most).'
+                            : 'Only runners that carry every label run this workflow. Empty: any runner. Labels are set by an org admin on Admin → Runners.'
+                    }
                     fullWidth
                 />
             )}

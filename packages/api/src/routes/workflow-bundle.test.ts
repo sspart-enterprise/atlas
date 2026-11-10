@@ -192,6 +192,17 @@ describe('POST /api/workflows/import', () => {
         expect((res.json() as IWorkflowImportResult).workflow.name).toBe('Delivery');
     });
 
+    it('imports a bundle that carries runner_labels, dropping them', async () => {
+        const { main } = await seedDelivery();
+        const zip = await editZip(await exportZip(`/api/workflows/${main.id}/export`), async (z) => {
+            const wf = JSON.parse(await z.file('workflow.json')!.async('string'));
+            z.file('workflow.json', JSON.stringify({ ...wf, runner_labels: ['gpu'] }));
+        });
+        const res = await importZip(zip);
+        expect(res.statusCode).toBe(201);
+        expect((res.json() as IWorkflowImportResult).workflow.runner_labels).toEqual([]);
+    });
+
     it('suffixes names already used in the project', async () => {
         const { main } = await seedDelivery();
         const zip = await exportZip(`/api/workflows/${main.id}/export`);

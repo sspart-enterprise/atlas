@@ -308,4 +308,27 @@ describe('StartInspector', () => {
         mount({ input_kind: 'sub_task' });
         expect(screen.queryByLabelText('Runner labels')).toBeNull();
     });
+
+    it.each(['GPU!', 'a/b', 'x'.repeat(41), 'a b c d e f g h i j k'])(
+        'flags invalid runner labels %j and does not patch',
+        async (text) => {
+            const onChange = mount();
+            const field = screen.getByLabelText('Runner labels');
+            await userEvent.type(field, text);
+            await userEvent.tab();
+            expect(field).toHaveAttribute('aria-invalid', 'true');
+            expect(onChange).not.toHaveBeenCalled();
+        }
+    );
+
+    it('normalises valid labels, and skips a patch that changes nothing', async () => {
+        const onChange = mount({ runner_labels: ['linux'] });
+        const field = screen.getByLabelText('Runner labels');
+        await userEvent.click(field);
+        await userEvent.tab();
+        expect(onChange).not.toHaveBeenCalled();
+        await userEvent.type(field, ' ,  GPU');
+        await userEvent.tab();
+        expect(field).toHaveValue('linux, gpu');
+    });
 });
