@@ -199,6 +199,23 @@ describe('shared runners', () => {
         expect((await app.inject({ method: 'GET', url: '/api/runners/connect', headers: { authorization: `Bearer ${first.token}` } })).statusCode).toBe(401);
     });
 
+    it('re-approving a shared name without labels keeps the labels it has', async () => {
+        const { cookie } = await createTestUser({ org_role: 'admin' });
+        const first = await register(cookie, 'build-01', shared(['linux']));
+        await register(cookie, 'build-01', shared());
+        expect((await testDb.selectFrom('runners').select('labels').where('id', '=', first.runnerId).executeTakeFirstOrThrow()).labels).toEqual(['linux']);
+    });
+
+    it('re-approving a personal name drops the socket on the old token', async () => {
+        const { user, cookie } = await createTestUser();
+        const first = await register(cookie, 'laptop');
+        const sock = await connectFake({ id: first.runnerId, user_id: user.id, name: 'laptop', max_parallel_jobs: 1 });
+        expect(sock.closed).toBeNull();
+        const second = await register(cookie, 'laptop');
+        expect(second.runnerId).toBe(first.runnerId);
+        expect(sock.closed).not.toBeNull();
+    });
+
     it('re-approving a shared name drops the socket on the old token', async () => {
         const { cookie } = await createTestUser({ org_role: 'admin' });
         const first = await register(cookie, 'build-01', shared());

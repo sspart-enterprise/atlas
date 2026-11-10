@@ -129,16 +129,17 @@ export async function approveDeviceCode(
     const runnerId = existing?.id ?? randomUUID();
     const labels = shared ? { labels: shared.labels } : {};
     if (existing) {
+        // Re-registering a shared name (lost volume, moved host) without labels keeps the ones set in Admin → Runners.
+        const relabel = shared && shared.labels.length > 0 ? labels : {};
         await db
             .updateTable('runners')
-            .set({ token_hash: hashRunnerToken(token), revoked_at: null, hostname: pending.hostname, os: pending.os, ...labels })
+            .set({ token_hash: hashRunnerToken(token), revoked_at: null, hostname: pending.hostname, os: pending.os, ...relabel })
             .where('id', '=', runnerId)
             .execute();
-        if (shared) {
-            // A shared machine re-configured elsewhere: the process on the old token must not keep its socket.
-            const { disconnectRunner } = await import('./runner-rpc.js');
-            disconnectRunner(runnerId, 'revoked');
-        }
+        // The name was re-configured elsewhere: the process on the old token must not keep its socket.
+        // Dynamic import: runner-rpc → principal → runners is a cycle.
+        const { disconnectRunner } = await import('./runner-rpc.js');
+        disconnectRunner(runnerId, 'revoked');
     } else {
         try {
             await db

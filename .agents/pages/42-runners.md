@@ -21,7 +21,7 @@ Subtitles: mine "Queued Tasks you own run on your runners first. With none free,
 
 ## Why these affordances exist
 - **Polling every 10 s** — a runner's status changes on its own socket, not on anything done here.
-- **Revoke, no delete** — the row keeps job history and audit attribution; revoking kills the token and the connection, and the `atlas-runner run` process exits with "This runner was revoked…"; started again on a revoked token it exits with "The server no longer accepts this runner's token…" instead of retrying. Re-running `configure` with the same name rotates the token and reactivates it.
+- **Revoke, no delete** — the row keeps job history and audit attribution; revoking kills the token and the connection, and the `atlas-runner run` process exits with "This runner was revoked…"; started again on a revoked token it exits with "The server no longer accepts this runner's token…" instead of retrying. Re-running `configure` with the same name rotates the token, reactivates it and disconnects the process still on the old token.
 
 ## Hooks used
 - `useCurrentUser()`, `useRunners(scope)`, `useRevokeRunner()`, `useUpdateRunner()` (`hooks/useRunners.ts`)
