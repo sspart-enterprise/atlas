@@ -148,7 +148,6 @@ export const projectsService = {
                     TEAM_NAME_SQL.as('team_name'),
                     'p.branch_prefix',
                     'p.shared_runners',
-                'p.shared_runners',
                 ])
                 .$call((q) => scopeProjects(q, 'p.id', visible))
                 .orderBy('p.created_at', 'desc')

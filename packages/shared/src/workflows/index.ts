@@ -300,13 +300,18 @@ export interface IWorkflowQueue {
     /** Ready Tasks no workflow will pick up. */
     unassigned: ITask[];
     /**
-     * Owners of queued Tasks none of whose runners can start them now (Atlas
-     * Enterprise): their Tasks wait. Empty when the server executes in-process.
+     * Owners of queued Tasks that no runner open to them (their own, or a shared
+     * one where the project allows it) can start now (Atlas Enterprise): their
+     * Tasks wait. Empty when the server executes in-process.
      */
     owners_without_runner?: string[];
     /** Why each of `owners_without_runner` waits, by user id ("no runner online", "missing CLI copilot", …). */
     runner_wait_reasons?: Record<string, string>;
-    /** Why dispatch skips a queued Task right now, by Task id: over budget, an unmet dependency, or its repo is busy. */
+    /**
+     * Why dispatch skips a queued Task right now, by Task id: over budget, an
+     * unmet dependency, or its repo is busy. A Task with no owner also carries
+     * its runner reason here (only a shared runner can take it).
+     */
     task_wait_reasons?: Record<string, string>;
 }
 

@@ -1128,9 +1128,9 @@ export const RunnerDeviceCodeSchema = z
 /** The runner polls with its device code until the user approves. */
 export const RunnerDeviceTokenSchema = z.object({ device_code: z.string().min(1).max(200) }).strict();
 
-/** The signed-in user approves (or denies) the code the runner printed. */
 export const RunnerLabelsSchema = z.array(z.string().regex(/^[a-z0-9][a-z0-9._-]{0,39}$/)).max(10);
 
+/** The signed-in user approves (or denies) the code the runner printed. */
 export const RunnerApproveSchema = z
     .object({
         user_code: z.string().trim().min(1).max(20),
