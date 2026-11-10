@@ -86,6 +86,7 @@ import type {
     WorkflowRunDiffResponse,
     ICliSessionTranscriptResponse,
     RunStatus,
+    UpdateRunnerInput,
 } from '@atlas/shared';
 import type {
     CreateWorkflowInput,
@@ -490,8 +491,14 @@ export const api = {
                 home: () => get<{ path: string }>(at('home')),
             };
         },
-        approve: (userCode: string, approve: boolean) =>
-            post<{ approved: boolean; runner_id: string | null }>('/runners/approve', { user_code: userCode, approve }),
+        /** `shared` registers an owner-less runner (org admins only). */
+        approve: (userCode: string, approve: boolean, shared?: { labels: string[] }) =>
+            post<{ approved: boolean; runner_id: string | null }>('/runners/approve', {
+                user_code: userCode,
+                approve,
+                ...(shared ? { shared: true, labels: shared.labels } : {}),
+            }),
+        update: (id: string, data: UpdateRunnerInput) => patch<IRunner>(`/admin/runners/${encodeURIComponent(id)}`, data),
     },
 
     members: {

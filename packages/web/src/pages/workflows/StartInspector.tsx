@@ -6,7 +6,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import { RunnerLabelsSchema, WORKFLOW_INPUT_KINDS, type IProject, type IWorkflow } from '@atlas/shared';
-import { formatRunnerLabels, parseRunnerLabels } from '../../utils/runnerLabels.js';
+import { RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels } from '../../utils/runnerLabels.js';
 import { SelectableCard } from '../../components/SchedulePresetFields.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { INPUT_KIND_HINT, INPUT_KIND_LABEL } from './labels.js';
@@ -135,7 +135,7 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
                     error={labelsBad}
                     helperText={
                         labelsBad
-                            ? 'Up to 10 labels. Each starts with a letter or digit and uses only letters, digits, . _ - (40 characters at most).'
+                            ? RUNNER_LABELS_RULE
                             : 'Only runners that carry every label run this workflow. Empty: any runner. Labels are set by an org admin on Admin → Runners.'
                     }
                     fullWidth

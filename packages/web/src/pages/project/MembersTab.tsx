@@ -2,8 +2,11 @@ import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormHelperText from '@mui/material/FormHelperText';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -17,11 +20,13 @@ import {
     useProjectMembers,
     useProjectRole,
     useRemoveMember,
+    useSetProjectSharedRunners,
     useSetProjectTeam,
     useTeams,
     useUpdateMember,
     useUsers,
 } from '../../hooks/useTeam.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useProject } from '../../hooks/useProjects.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 
@@ -42,11 +47,13 @@ export function MembersTab({ projectId }: { projectId: string }) {
     const { data: project } = useProject(projectId);
     const { data: teams = [] } = useTeams();
     const setTeam = useSetProjectTeam(projectId);
+    const setShared = useSetProjectSharedRunners(projectId);
+    const isOrgAdmin = useCurrentUser()?.org_role === 'admin';
     const [userId, setUserId] = useState('');
     const [role, setRole] = useState<ProjectRole>('member');
     // A team member can still be added directly (to hold a higher role here).
     const candidates = users.filter((u) => u.org_role !== 'admin' && !members.some((m) => m.user_id === u.id && !m.team_id));
-    const error = add.error ?? update.error ?? remove.error ?? setTeam.error;
+    const error = add.error ?? update.error ?? remove.error ?? setTeam.error ?? setShared.error;
     const teamId = project?.team_id ?? '';
 
     return (
@@ -79,6 +86,26 @@ export function MembersTab({ projectId }: { projectId: string }) {
                 project?.team_name && (
                     <Typography sx={{ fontSize: 13 }}>Team: {project.team_name}</Typography>
                 )
+            )}
+            {isOrgAdmin && project ? (
+                <Box>
+                    <FormControlLabel
+                        control={
+                            <Switch
+                                checked={project.shared_runners}
+                                disabled={setShared.isPending}
+                                onChange={(e) => setShared.mutate(e.target.checked)}
+                            />
+                        }
+                        label="Allow shared runners"
+                    />
+                    <FormHelperText sx={{ mt: 0 }}>
+                        Tasks whose owner has no runner free run on the org’s shared runners. That machine then receives this
+                        project’s secrets for those Tasks, and its pull requests are authored by the shared account.
+                    </FormHelperText>
+                </Box>
+            ) : (
+                project?.shared_runners && <Typography sx={{ fontSize: 13 }}>Shared runners may run this project’s Tasks.</Typography>
             )}
             {canAdmin && (
                 <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>

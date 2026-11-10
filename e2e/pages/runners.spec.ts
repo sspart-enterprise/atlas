@@ -55,4 +55,19 @@ test.describe('My runners', () => {
         await expect(row.getByText('Revoked')).toBeVisible();
         ws.close();
     });
+
+    test('an org admin connects a shared runner with a label', async ({ page, request }) => {
+        // A headless machine prints this code in its log (decision 9); the admin approves it from any browser.
+        const code = await (await request.post(`${API}/api/runners/device-code`, { data: { name: 'build-01', hostname: 'ci-host' }, headers: { cookie: '' } })).json();
+        const url = new URL(code.verification_url);
+        await page.goto(url.pathname + url.search);
+        await expect(page.getByText('“build-01”')).toBeVisible();
+        await page.getByRole('checkbox', { name: /Shared runner/ }).check();
+        await page.getByRole('textbox', { name: 'Labels' }).fill('linux');
+        await page.getByRole('button', { name: 'Connect' }).click();
+        await expect(page).toHaveURL(/\/admin\/runners$/);
+        const row = page.getByTestId('runner-row-build-01');
+        await expect(row.getByText('Shared')).toBeVisible();
+        await expect(row.getByText('linux')).toBeVisible();
+    });
 });

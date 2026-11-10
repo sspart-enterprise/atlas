@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { Route, Routes } from 'react-router-dom';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { IRunner } from '@atlas/shared';
+import { api } from '../api/api.js';
 import { server } from '../test-setup.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeUser } from '../test-utils/factories.js';
@@ -133,6 +135,89 @@ describe('My runners', () => {
     });
 });
 
+describe('Shared runners on All runners', () => {
+    const admin = makeUser({ id: 'u-a', org_role: 'admin', display_name: 'Ada Admin' });
+
+    it('shows a shared runner with a Shared chip and its labels', async () => {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(admin)),
+            http.get(`${BASE}/admin/runners`, () =>
+                HttpResponse.json([runner({ id: 'r1', name: 'build-01', user_id: null, user_display_name: null, labels: ['linux', 'gpu'] })]),
+            ),
+        );
+        renderWithProviders(<Runners scope="all" />, { initialEntries: ['/admin/runners'] });
+        const row = await screen.findByTestId('runner-row-build-01');
+        expect(within(row).getByText('Shared')).toBeInTheDocument();
+        expect(within(row).getByText('linux')).toBeInTheDocument();
+        expect(within(row).getByText('gpu')).toBeInTheDocument();
+        expect(screen.getByText('Every runner connected to this install: each person’s, and shared runners with no owner.')).toBeInTheDocument();
+        expect(screen.getByText('Add a shared runner')).toBeInTheDocument();
+        expect(screen.getByText(/A shared runner keeps Tasks moving when their owner’s machine is off\./)).toBeInTheDocument();
+    });
+
+    it('Edit saves labels and Tasks at once', async () => {
+        const update = vi.spyOn(api.runners, 'update');
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(admin)),
+            http.get(`${BASE}/admin/runners`, () =>
+                HttpResponse.json([
+                    runner({ id: 'r1', name: 'build-01', user_id: null, user_display_name: null, labels: ['linux'] }),
+                    runner({ id: 'r2', name: 'old', revoked_at: '2026-10-27T00:00:00.000Z' }),
+                ]),
+            ),
+            http.patch(`${BASE}/admin/runners/:id`, () => HttpResponse.json(runner({ id: 'r1', labels: ['mac'], max_parallel_jobs: 6 }))),
+        );
+        renderWithProviders(<Runners scope="all" />, { initialEntries: ['/admin/runners'] });
+        const row = await screen.findByTestId('runner-row-build-01');
+        // Revoked runners have nothing left to edit.
+        expect(within(screen.getByTestId('runner-row-old')).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        await userEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Edit runner build-01' });
+        const labels = within(dialog).getByRole('textbox', { name: 'Labels' });
+        expect(labels).toHaveValue('linux');
+        expect(within(dialog).getByText('Comma-separated, for example: linux, gpu')).toBeInTheDocument();
+        await userEvent.clear(labels);
+        await userEvent.type(labels, 'mac');
+        const slots = within(dialog).getByRole('spinbutton', { name: 'Tasks at once' });
+        expect(slots).toHaveValue(2);
+        expect(within(dialog).getByText('Queued Tasks this runner works on at the same time')).toBeInTheDocument();
+        await userEvent.clear(slots);
+        await userEvent.type(slots, '6');
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(update).toHaveBeenCalledWith('r1', { labels: ['mac'], max_parallel_jobs: 6 }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        update.mockRestore();
+    });
+
+    it('Edit refuses a bad label or an out-of-range count without saving', async () => {
+        const update = vi.spyOn(api.runners, 'update');
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(admin)),
+            http.get(`${BASE}/admin/runners`, () => HttpResponse.json([runner({ id: 'r1', name: 'build-01', user_id: null, user_display_name: null })])),
+        );
+        renderWithProviders(<Runners scope="all" />, { initialEntries: ['/admin/runners'] });
+        await userEvent.click(within(await screen.findByTestId('runner-row-build-01')).getByRole('button', { name: 'Edit' }));
+        const dialog = await screen.findByRole('dialog');
+        await userEvent.type(within(dialog).getByRole('textbox', { name: 'Labels' }), '-bad');
+        const slots = within(dialog).getByRole('spinbutton', { name: 'Tasks at once' });
+        await userEvent.clear(slots);
+        await userEvent.type(slots, '33');
+        expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
+        expect(update).not.toHaveBeenCalled();
+        update.mockRestore();
+    });
+
+    it('My runners has no Edit button', async () => {
+        server.use(http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)), http.get(`${BASE}/runners`, () => HttpResponse.json([runner()])));
+        renderWithProviders(<Runners />, { initialEntries: ['/runners'] });
+        const row = await screen.findByTestId('runner-row-laptop');
+        expect(within(row).getByRole('button', { name: 'Revoke' })).toBeInTheDocument();
+        expect(within(row).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+        expect(screen.getByText('Queued Tasks you own run on your runners first. With none free, they wait, or run on a shared runner if the project allows it.')).toBeInTheDocument();
+    });
+});
+
 describe('Connect runner', () => {
     it('shows the pending runner for the code in the link and approves it', async () => {
         let body: unknown = null;
@@ -188,6 +273,79 @@ describe('Connect runner', () => {
         renderWithProviders(<RunnerConnect />, { initialEntries: ['/runners/connect?code=KQ7M-2XPD'] });
         await userEvent.click(await screen.findByRole('button', { name: 'Connect' }));
         expect(await screen.findByText('Code already used')).toBeInTheDocument();
+    });
+
+    function mountConnect(who: ReturnType<typeof makeUser>, existing: IRunner[] = []) {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(who)),
+            http.get(`${BASE}/runners/connect-requests/:code`, () =>
+                HttpResponse.json({ user_code: 'KQ7M-2XPD', name: 'build-01', hostname: 'ci-host', os: 'linux' }),
+            ),
+            http.post(`${BASE}/runners/approve`, () => HttpResponse.json({ approved: true, runner_id: 'r-9' })),
+            http.get(`${BASE}/runners`, () => HttpResponse.json([])),
+            http.get(`${BASE}/admin/runners`, () => HttpResponse.json(existing)),
+        );
+        renderWithProviders(
+            <Routes>
+                <Route path="/runners/connect" element={<RunnerConnect />} />
+                <Route path="/runners" element={<>My runners page</>} />
+                <Route path="/admin/runners" element={<>All runners page</>} />
+            </Routes>,
+            { initialEntries: ['/runners/connect?code=KQ7M-2XPD'] },
+        );
+    }
+
+    it('a member sees no Shared runner checkbox', async () => {
+        mountConnect(me);
+        expect(await screen.findByText(/“build-01”/)).toBeInTheDocument();
+        expect(screen.queryByRole('checkbox', { name: /shared runner/i })).toBeNull();
+    });
+
+    it('an org admin approves as shared with labels', async () => {
+        const approve = vi.spyOn(api.runners, 'approve');
+        mountConnect(makeUser({ id: 'u-a', org_role: 'admin', display_name: 'Ada Admin' }));
+        await screen.findByText(/“build-01”/);
+        expect(screen.queryByRole('textbox', { name: 'Labels' })).toBeNull();
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Shared runner: no owner, runs Tasks for projects that allow shared runners' }));
+        expect(screen.getByText(/as a shared runner\?/).textContent).toBe('Connect runner “build-01” on ci-host as a shared runner?');
+        expect(screen.getByText(/It will run Tasks from every project that allows shared runners/)).toBeInTheDocument();
+        expect(screen.getByText('Comma-separated, for example: linux, gpu')).toBeInTheDocument();
+        await userEvent.type(screen.getByRole('textbox', { name: 'Labels' }), 'Linux, gpu');
+        await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
+        await waitFor(() => expect(approve).toHaveBeenCalledWith('KQ7M-2XPD', true, { labels: ['linux', 'gpu'] }));
+        expect(await screen.findByText('All runners page')).toBeInTheDocument();
+        approve.mockRestore();
+    });
+
+    it('warns when a shared approve replaces an existing shared runner of that name', async () => {
+        mountConnect(makeUser({ id: 'u-a', org_role: 'admin' }), [
+            runner({ id: 'r-old', name: 'build-01', user_id: null, user_display_name: null }),
+            runner({ id: 'r-p', name: 'other', user_id: 'u-1' }),
+        ]);
+        await screen.findByText(/“build-01”/);
+        expect(screen.queryByText(/replaces existing shared runner/)).toBeNull();
+        await userEvent.click(screen.getByRole('checkbox', { name: /Shared runner/ }));
+        expect(await screen.findByText('This replaces existing shared runner build-01: its old process is disconnected.')).toBeInTheDocument();
+    });
+
+    it('refuses a bad label before connecting', async () => {
+        const approve = vi.spyOn(api.runners, 'approve');
+        mountConnect(makeUser({ id: 'u-a', org_role: 'admin' }));
+        await screen.findByText(/“build-01”/);
+        await userEvent.click(screen.getByRole('checkbox', { name: /Shared runner/ }));
+        await userEvent.type(screen.getByRole('textbox', { name: 'Labels' }), '-gpu');
+        expect(screen.getByRole('button', { name: 'Connect' })).toBeDisabled();
+        expect(approve).not.toHaveBeenCalled();
+        approve.mockRestore();
+    });
+
+    it('a personal approve sends no shared argument', async () => {
+        const approve = vi.spyOn(api.runners, 'approve');
+        mountConnect(makeUser({ id: 'u-a', org_role: 'admin' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Connect' }));
+        await waitFor(() => expect(approve).toHaveBeenCalledWith('KQ7M-2XPD', true, undefined));
+        expect(await screen.findByText('My runners page')).toBeInTheDocument();
+        approve.mockRestore();
     });
 
     it('explains an unknown code', async () => {

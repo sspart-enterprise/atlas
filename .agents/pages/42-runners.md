@@ -3,7 +3,9 @@
 **Route:** `/runners` (My runners), `/admin/runners` (all runners, org admins) • **Component:** `packages/web/src/pages/Runners.tsx` (`scope="mine" | "all"`) • **Slug:** `42-runners`
 
 ## Purpose
-A runner (`atlas-runner`) runs the Tasks you own on your machine with your own git, GitHub and AI-CLI logins. This page shows your runners and how to add one; admins see every runner by person.
+A runner (`atlas-runner`) runs the Tasks you own on your machine with your own git, GitHub and AI-CLI logins. This page shows your runners and how to add one; org admins see every runner, each person's and the shared ones (no owner), and edit any runner's labels and Tasks at once. Members never see shared runners here (the Queue's wait reason tells them a Task is waiting).
+
+Subtitles: mine "Queued Tasks you own run on your runners first. With none free, they wait, or run on a shared runner if the project allows it."; all "Every runner connected to this install: each person’s, and shared runners with no owner."
 
 ## States
 - **Loading** — spinner (an error replaces it with an alert)
@@ -13,17 +15,19 @@ A runner (`atlas-runner`) runs the Tasks you own on your machine with your own g
 
 ## UI elements
 - **Add runner** card (mine): three commands, prefilled with this server's origin — `npm i -g --allow-scripts=node-pty,esbuild <origin>/runner/atlas-runner.tgz` (P5; npm 11 skips install scripts unless allowed, Node 22+), `atlas-runner configure --url <origin> --name laptop --workspace <folder>` then `atlas-runner run --name laptop` — and a note that configure prints a code to approve at `/runners/connect` and that agent steps run the real AI CLIs (`ATLAS_AI_ENABLED=false` only for a simulated dry run). `configure` also registers the `atlas` MCP server (the runner's local proxy) for the AI CLIs it finds (the repo bootstrap scripts no longer do).
-- **Table** (`aria-label="Runners"`, rows `data-testid="runner-row-<name>"`): Person (admins only) · Runner (name + hostname) · Status chip (Online / Offline / Revoked) · OS · CLIs found (chips for claude, copilot, gh, git; `simulated` when the runner was started with `ATLAS_AI_ENABLED=false` (real AI is the default); amber "Your runner isn’t logged into GitHub" when `gh` is installed but logged out) · Current jobs (job types of sent/running `runner_jobs`, else "Idle") · Last seen (mono) · **Revoke** (hidden once revoked) → `DELETE /api/runners/:id`.
+- **Add a shared runner** card (all): install on an always-on machine (Docker or systemd, install guide section 6), open the link it prints and tick “Shared runner”; turn it on per project under Project → Members.
+- **Table** (`aria-label="Runners"`, rows `data-testid="runner-row-<name>"`): Person (admins only; a `Shared` chip for a runner with no owner) · Runner (name + hostname + one outlined chip per label) · Status chip (Online / Offline / Revoked) · OS · CLIs found (chips for claude, copilot, gh, git; `simulated` when the runner was started with `ATLAS_AI_ENABLED=false` (real AI is the default); amber "Your runner isn’t logged into GitHub" when `gh` is installed but logged out) · Current jobs (job types of sent/running `runner_jobs`, else "Idle") · Last seen (mono) · **Edit** (all only, hidden once revoked) · **Revoke** (hidden once revoked) → `DELETE /api/runners/:id`.
+- **Edit runner <name>** dialog (mounted while open): **Labels** (comma-separated, parsed by `parseRunnerLabels`, checked against `RunnerLabelsSchema` as you type; the rule shows in red and **Save** disables when bad) and **Tasks at once** (number 1–32, `max_parallel_jobs`, "Queued Tasks this runner works on at the same time") · **Cancel** / **Save** → `PATCH /api/admin/runners/:id {labels, max_parallel_jobs}`; a refusal shows in the dialog.
 
 ## Why these affordances exist
 - **Polling every 10 s** — a runner's status changes on its own socket, not on anything done here.
 - **Revoke, no delete** — the row keeps job history and audit attribution; revoking kills the token and the connection, and the `atlas-runner run` process exits with "This runner was revoked…"; started again on a revoked token it exits with "The server no longer accepts this runner's token…" instead of retrying. Re-running `configure` with the same name rotates the token and reactivates it.
 
 ## Hooks used
-- `useCurrentUser()`, `useRunners(scope)`, `useRevokeRunner()` (`hooks/useRunners.ts`)
+- `useCurrentUser()`, `useRunners(scope)`, `useRevokeRunner()`, `useUpdateRunner()` (`hooks/useRunners.ts`)
 
 ## Permissions / guards
-- `GET /api/runners` is personal; `GET /api/admin/runners` org admins; `DELETE /api/runners/:id` the runner's owner or an org admin.
+- `GET /api/runners` is personal; `GET /api/admin/runners` org admins; `PATCH /api/admin/runners/:id` org admins; `DELETE /api/runners/:id` the runner's owner or an org admin (a shared runner: org admins only).
 
 ## Connectivity
 - **Pages**: [Connect runner](43-runner-connect.md).

@@ -231,3 +231,12 @@ export function useSetProjectTeam(projectId: string) {
         onSuccess: invalidate,
     });
 }
+
+/** Org admins only: let this project's Tasks run on shared runners. */
+export function useSetProjectSharedRunners(projectId: string) {
+    const invalidate = useInvalidateTeams();
+    return useMutation({
+        mutationFn: (on: boolean) => api.projects.update(projectId, { shared_runners: on }),
+        onSuccess: invalidate,
+    });
+}

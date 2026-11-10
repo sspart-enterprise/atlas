@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { IProjectMember } from '@atlas/shared';
+import { api } from '../../api/api.js';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeProject, makeUser } from '../../test-utils/factories.js';
@@ -131,5 +132,28 @@ describe('MembersTab', () => {
         // Still addable directly, to raise their role here.
         await userEvent.click(screen.getByLabelText('Person'));
         expect(await screen.findByRole('option', { name: /Cat/ })).toBeInTheDocument();
+    });
+
+    it('org admin toggles Allow shared runners', async () => {
+        const update = vi.spyOn(api.projects, 'update');
+        server.use(http.patch(`${BASE}/projects/p1`, () => HttpResponse.json(makeProject({ shared_runners: true }))));
+        mount(makeUser({ id: 'u-admin', org_role: 'admin' }), []);
+        const toggle = await screen.findByRole('switch', { name: 'Allow shared runners' });
+        expect(toggle).not.toBeChecked();
+        expect(screen.getByText(/That machine then receives this project’s secrets for those Tasks/)).toBeInTheDocument();
+        await userEvent.click(toggle);
+        await waitFor(() => expect(update).toHaveBeenCalledWith('p1', { shared_runners: true }));
+        update.mockRestore();
+    });
+
+    it('a project admin who is not an org admin sees no switch; sees the sentence only when on', async () => {
+        const off = mount(bob, [member(bob, 'admin')]);
+        expect(await screen.findByRole('button', { name: 'Add member' })).toBeInTheDocument();
+        expect(screen.queryByRole('switch', { name: 'Allow shared runners' })).toBeNull();
+        expect(screen.queryByText('Shared runners may run this project’s Tasks.')).toBeNull();
+        off.unmount();
+        mount(bob, [member(bob, 'admin')], [bob, cat], makeProject({ shared_runners: true }));
+        expect(await screen.findByText('Shared runners may run this project’s Tasks.')).toBeInTheDocument();
+        expect(screen.queryByRole('switch', { name: 'Allow shared runners' })).toBeNull();
     });
 });

@@ -1,8 +1,13 @@
+import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
@@ -10,13 +15,15 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IRunner } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { useRevokeRunner, useRunners } from '../hooks/useRunners.js';
+import { useRevokeRunner, useRunners, useUpdateRunner } from '../hooks/useRunners.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 import { NotFound } from './NotFound.js';
 
 const CLIS = ['claude', 'copilot', 'gh', 'git'] as const;
@@ -26,16 +33,75 @@ function statusOf(r: IRunner): { label: string; color: 'success' | 'default' | '
     return r.status === 'online' ? { label: 'Online', color: 'success' } : { label: 'Offline', color: 'default' };
 }
 
-function RunnerRow({ r, showUser }: { r: IRunner; showUser: boolean }) {
+/** Org admins only: labels steer workflows to this runner; Tasks at once is `max_parallel_jobs`. */
+function EditRunnerDialog({ r, onClose }: { r: IRunner; onClose: () => void }) {
+    const update = useUpdateRunner();
+    const [labelsText, setLabelsText] = useState(formatRunnerLabels(r.labels));
+    const [slots, setSlots] = useState(String(r.max_parallel_jobs));
+    const labels = parseRunnerLabels(labelsText);
+    const labelsBad = !runnerLabelsValid(labels);
+    const n = Number(slots);
+    const slotsBad = !Number.isInteger(n) || n < 1 || n > 32;
+    return (
+        <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+            <DialogTitle>Edit runner {r.name}</DialogTitle>
+            <DialogContent>
+                <Stack spacing={2} sx={{ pt: 1 }}>
+                    {update.error && <Alert severity="error">{update.error.message}</Alert>}
+                    <TextField
+                        label="Labels"
+                        size="small"
+                        value={labelsText}
+                        onChange={(e) => setLabelsText(e.target.value)}
+                        error={labelsBad}
+                        helperText={labelsBad ? RUNNER_LABELS_RULE : RUNNER_LABELS_HELP}
+                    />
+                    <TextField
+                        label="Tasks at once"
+                        type="number"
+                        size="small"
+                        value={slots}
+                        onChange={(e) => setSlots(e.target.value)}
+                        error={slotsBad}
+                        helperText={slotsBad ? 'A whole number from 1 to 32' : 'Queued Tasks this runner works on at the same time'}
+                        slotProps={{ htmlInput: { min: 1, max: 32, step: 1 } }}
+                    />
+                </Stack>
+            </DialogContent>
+            <DialogActions>
+                <Button onClick={onClose}>Cancel</Button>
+                <Button
+                    variant="contained"
+                    disabled={labelsBad || slotsBad || update.isPending}
+                    onClick={() => update.mutate({ id: r.id, data: { labels, max_parallel_jobs: n } }, { onSuccess: onClose })}
+                >
+                    Save
+                </Button>
+            </DialogActions>
+        </Dialog>
+    );
+}
+
+function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
     const revoke = useRevokeRunner();
+    const [editing, setEditing] = useState(false);
     const status = statusOf(r);
     const caps = r.capabilities;
     return (
         <TableRow data-testid={`runner-row-${r.name}`}>
-            {showUser && <TableCell sx={{ fontSize: 13 }}>{r.user_display_name}</TableCell>}
+            {scope === 'all' && (
+                <TableCell sx={{ fontSize: 13 }}>{r.user_id === null ? <Chip size="small" label="Shared" color="primary" /> : r.user_display_name}</TableCell>
+            )}
             <TableCell>
                 <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{r.name}</Typography>
                 <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{r.hostname ?? '—'}</Typography>
+                {r.labels.length > 0 && (
+                    <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', mt: 0.5 }}>
+                        {r.labels.map((l) => (
+                            <Chip key={l} size="small" label={l} variant="outlined" />
+                        ))}
+                    </Stack>
+                )}
             </TableCell>
             <TableCell>
                 <Chip size="small" label={status.label} color={status.color} variant={status.color === 'default' ? 'outlined' : 'filled'} />
@@ -71,11 +137,17 @@ function RunnerRow({ r, showUser }: { r: IRunner; showUser: boolean }) {
                 {r.last_seen_at ? new Date(r.last_seen_at).toLocaleString() : 'Never'}
             </TableCell>
             <TableCell align="right">
+                {scope === 'all' && !r.revoked_at && (
+                    <Button size="small" onClick={() => setEditing(true)}>
+                        Edit
+                    </Button>
+                )}
                 {!r.revoked_at && (
                     <Button size="small" color="error" disabled={revoke.isPending} onClick={() => revoke.mutate(r.id)}>
                         Revoke
                     </Button>
                 )}
+                {editing && <EditRunnerDialog r={r} onClose={() => setEditing(false)} />}
             </TableCell>
         </TableRow>
     );
@@ -110,6 +182,19 @@ function AddRunner() {
     );
 }
 
+function AddSharedRunner() {
+    return (
+        <Paper variant="outlined" sx={{ p: 2.5, mb: 3 }}>
+            <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 1 }}>Add a shared runner</Typography>
+            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                A shared runner keeps Tasks moving when their owner’s machine is off. Install it on an always-on machine (Docker or systemd:
+                see the install guide, section 6), then open the link it prints and tick “Shared runner”. Turn it on per project under
+                Project → Members.
+            </Typography>
+        </Paper>
+    );
+}
+
 /** `/runners` (My runners) and `/admin/runners` (every runner, admins only) —. */
 export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
     useSetPageTitle(scope === 'all' ? 'All runners' : 'My runners');
@@ -132,11 +217,11 @@ export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
                 title={scope === 'all' ? 'All runners' : 'My runners'}
                 subtitle={
                     scope === 'all'
-                        ? 'Every runner connected to this install, by person.'
-                        : 'Queued Tasks you own run only on your runners. With none online, they wait.'
+                        ? 'Every runner connected to this install: each person’s, and shared runners with no owner.'
+                        : 'Queued Tasks you own run on your runners first. With none free, they wait, or run on a shared runner if the project allows it.'
                 }
             />
-            {scope === 'mine' && <AddRunner />}
+            {scope === 'mine' ? <AddRunner /> : <AddSharedRunner />}
             {scope === 'mine' && !online && (
                 <Alert severity="info" sx={{ mb: 2 }}>
                     No runner online. Start <Box component="code">atlas-runner run</Box> on your machine.
@@ -158,7 +243,7 @@ export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
                     </TableHead>
                     <TableBody>
                         {runners.map((r) => (
-                            <RunnerRow key={r.id} r={r} showUser={scope === 'all'} />
+                            <RunnerRow key={r.id} r={r} scope={scope} />
                         ))}
                     </TableBody>
                 </Table>

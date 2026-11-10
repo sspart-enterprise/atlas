@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { UpdateRunnerInput } from '@atlas/shared';
 import { api } from '../api/api.js';
 
 // Runners are personal (My runners); org admins also see every runner.
@@ -33,7 +34,17 @@ export function useRunnerConnectRequest(code: string) {
 export function useApproveRunner() {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: ({ code, approve }: { code: string; approve: boolean }) => api.runners.approve(code, approve),
+        mutationFn: ({ code, approve, shared }: { code: string; approve: boolean; shared?: { labels: string[] } | undefined }) =>
+            api.runners.approve(code, approve, shared),
+        onSuccess: () => void qc.invalidateQueries({ queryKey: ['runners'] }),
+    });
+}
+
+/** Admin → Runners: an org admin edits a runner's labels and Tasks at once. */
+export function useUpdateRunner() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, data }: { id: string; data: UpdateRunnerInput }) => api.runners.update(id, data),
         onSuccess: () => void qc.invalidateQueries({ queryKey: ['runners'] }),
     });
 }

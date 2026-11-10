@@ -61,10 +61,10 @@ export function Queue() {
     const entries = data?.workflows ?? [];
     const unassigned = data?.unassigned ?? [];
     const nameOf = useUserNames();
-    // A queued Task runs only on its owner's runner; with none online it waits.
+    // A queued Task runs on its owner's runner, or a shared one its project allows; with none free it waits.
     const waitingOwners = (data?.owners_without_runner ?? []).map((id) => {
         const reason = data?.runner_wait_reasons?.[id];
-        return `Waiting for ${nameOf(id) ?? 'Someone'}’s runner${reason ? `: ${reason}` : ''}`;
+        return `Waiting for a runner for ${nameOf(id) ?? 'someone'}${reason ? `: ${reason}` : ''}`;
     });
     const total = (k: 'running' | 'queued' | 'waiting') =>
         entries.reduce((n, e) => n + e[k].length, 0);
@@ -110,8 +110,8 @@ export function Queue() {
 
             {waitingOwners.length > 0 && (
                 <Alert severity="info" sx={{ mb: 3 }}>
-                    {waitingOwners.join(' · ')}. Their queued Tasks start when a runner that can
-                    run them is online and free (
+                    {waitingOwners.join(' · ')}. Their queued Tasks start when one of their runners, or a shared
+                    runner the project allows, is online and free (
                     <Link component={RouterLink} to="/runners">
                         My runners
                     </Link>
