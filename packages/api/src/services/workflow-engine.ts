@@ -46,6 +46,7 @@ import { assertDepsAllDoneForDispatch } from './dependency-guard.js';
 import { decideRunRouting } from './agent-runner-outcome-routing.js';
 import { runNamedCommand } from './verification-gate.js';
 import { recordGateResult } from './run-gate-results.js';
+import { runReceiptLines } from './run-receipt.js';
 import { checkLogPath, writeScriptStepLog } from './script-step-log.js';
 import { serverWorkspacePath } from '../config.js';
 import { recordRunEvent } from './workflow-run-events.js';
@@ -1299,6 +1300,7 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
     const opened: { repo: (typeof repos)[number]['repo']; path: string; base: string; url: string }[] = [];
 
     // ADR 0017 — each repo of the Task delivers on its own; a multi-repo Task
+        ...(await runReceiptLines(run)),
     // skips the repos it did not change (their PR would be empty).
     for (const { repo, path } of repos) {
         const tag = workspace ? `${repo.name}: ` : '';

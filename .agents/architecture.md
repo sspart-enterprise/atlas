@@ -256,7 +256,8 @@ goTo(node after Start)
                   finishRun: commit leftovers · (no End gate: verification is the workflow's own
                   Script steps, ADR 0028; a workflow with none pushes unverified work)
                   · push run branch (push_code)
-                  or default branch (push_to_default) · PR (raises_pr; body lists the sub-tasks)
+                  or default branch (push_to_default) · PR (raises_pr; body lists the sub-tasks
+                  and the run receipt)
                   · cleanup
                   Task → in_review (PR or any sub-task not done) | done · kick dispatch
 
@@ -276,6 +277,8 @@ stop   → POST /api/workflow-runs/:id/stop, or stop / delete of a step run (a c
 **Crashed-step retry.** A step that ends `error` gets one automatic retry before the run parks, unless `isRetryableStepError` (`services/step-error-retry.ts`) calls it permanent: CLI not installed / spawn ENOENT, not signed in / bad key / expired token, no credit, agent missing or inactive. The engine appends `[atlas] Retrying this step automatically at <time>.` to the crashed step's log, stamps `workflow_runs.updated_at` (so reconcile's 10-minute window starts fresh), and after `STEP_RETRY_BACKOFF_MS` (30 s, an unref'd in-process timer) respawns the node with `parent_run_id` = the crashed step — only if the run is still `running` at that node with no live step (a stop during the backoff wins). Nothing is posted to the Owner. A step that already has a `parent_run_id` is the retry: its error parks with `The agent step errored again after an automatic retry: …`. A later visit to the node (fail loop, Owner reply) spawns a fresh step and gets its own retry. An API restart during the backoff loses the timer; reconcile then parks the run as before.
 
 **Failure paths that bypass `completeRun`** all report the step so the run can't hang: `sweepStuckRuns`, the `setup_failed` branch, `POST /api/run/:id/stop`, `DELETE /api/run/:id`, and the `main.ts` orphan reaper (`failOrphanedRuns` flips dead runs to `error`, then `onStepFinished`; it no longer pushes or deletes worktrees). `reconcileWorkflowRuns` is the backstop for anything else, including an API restart between steps.
+
+**PR description and run receipt.** `deliver()` builds the description and hands it to `openPr` (`openPullRequest` locally, `git.op openPr` on a runner); both rewrite the body when the PR already exists, so it is current after every delivery and a hand edit to it is overwritten. A Task run's description ends with a **Run receipt** (`services/run-receipt.ts`): one table row per agent and model over the Task's and its Sub-tasks' finished agent runs (`finishedRun`, so a failed step counts and a step in flight does not), with run count and cost (`n/a` when no run reported a cost, `Deleted agent` when no name was stamped), a total that is the sum of those rows, and the last verdict per command and repo from `run_gate_results` of this run and its child runs. A project run (no Task) gets none. The receipt is best-effort: a failure logs and leaves it out, never failing delivery.
 
 **Git ops and locks.** `ensureWorktree` / `pushWorktree` / `openPullRequest` / `cleanupWorktreeAfterPush` each take `withProjectGitLock`, which is not re-entrant — the engine never wraps them. The worktree path lives only on `workflow_runs`, never on `items.worktree_path`.
 

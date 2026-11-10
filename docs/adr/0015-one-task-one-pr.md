@@ -84,6 +84,7 @@ Children reuse the engine unchanged: spawn, step outcome, loops and park all wor
 ## Consequences
 
 - The Owner verifies one branch per Task and merges one PR. Sub-tasks stay visible as the list of what the PR contains.
+- The PR description also carries a run receipt (agents, models, checks, the Task's cost), rewritten on every delivery (2026-11, Wave 1).
 - **Hard cut:** story, bug and sub-bug pages, routes and MCP kinds are gone. Existing rows are converted, not lost.
 - **Catalog prompts change:**
   - PO Writer creates sub-tasks labelled `dev` or `qa`.

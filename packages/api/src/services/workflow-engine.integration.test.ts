@@ -1101,6 +1101,7 @@ describe('workflow engine — Sub-tasks steps', () => {
         expect(prBody).toContain('## Sub-tasks');
         for (const id of ['ATL-11', 'ATL-12', 'ATL-13']) expect(prBody).toContain(`**${id}**`);
         expect(prBody).not.toContain('ATL-14');
+        expect(prBody).toContain('## Run receipt');
         expect(await runOf(runId)).toMatchObject({ status: 'completed', pr_url: 'https://github.com/o/r/pull/7' });
         expect(await itemOf('ATL-2')).toMatchObject({ status: 'in_review' });
         expect(await itemOf('ATL-14')).toMatchObject({ status: 'done' });
@@ -1321,7 +1322,10 @@ describe('workflow engine — Sub-tasks steps', () => {
     it('continuing after review runs only the open sub-tasks, on the same branch, into the same PR', async () => {
         await subTask('ATL-11', 'Add login');
         const first = await startWorkflowRun('wf-task', 'ATL-2');
-        for (let i = 0; i < 3; i++) await finishStep('completed', 'done'); // planner, coder, review
+        await finishStep('completed', 'done'); // planner
+        await finishStep('completed', 'done'); // coder
+        await testDb.updateTable('agent_runs').set({ total_cost_usd: 0.25 }).execute();
+        await finishStep('completed', 'done'); // review → End
         expect(await runOf(first)).toMatchObject({ status: 'completed' });
         expect(await itemOf('ATL-2')).toMatchObject({ status: 'in_review' });
 
@@ -1331,6 +1335,7 @@ describe('workflow engine — Sub-tasks steps', () => {
         expect(spawned.slice(3).map((st) => st.nodeId)).toEqual(['coder']); // no planner this time
         expect((await childOf('ATL-15')).parent_workflow_run_id).toBe(again);
         await finishStep('completed', 'done');
+        await testDb.updateTable('agent_runs').set({ total_cost_usd: 0.25 }).where('total_cost_usd', 'is', null).execute();
         await finishStep('completed', 'done');
 
         expect(await runOf(again)).toMatchObject({ status: 'completed', branch: 'atlas/wf/ATL-2' });
@@ -1342,6 +1347,9 @@ describe('workflow engine — Sub-tasks steps', () => {
         const body = (git.openPullRequest.mock.calls[1] as unknown as [{ body: string }])[0].body;
         expect(body).toContain('**ATL-11**');
         expect(body).toContain('**ATL-15**');
+        // The receipt is rewritten too: the second round's runs add to the Task's cost.
+        expect((git.openPullRequest.mock.calls[0] as unknown as [{ body: string }])[0].body).toContain('**Total: $0.75** across 3 agent runs.');
+        expect(body).toContain('**Total: $1.25** across 5 agent runs.');
     });
 
     it('refuses to continue a workflow that has no Sub-tasks step', async () => {
