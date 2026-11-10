@@ -39,7 +39,7 @@ Rejected:
 ## Consequences
 
 - A month can end above its cap by whatever was in flight when it crossed. Work counts when it ends, so a long run started under the cap can finish well over it.
-- An admin sees the reason in one sentence everywhere (Queue, Start now, terminal create): `Over budget: <who> has spent $X of its $Y monthly budget. New work starts next month, or when an admin raises the budget.` Raising the budget starts queued Tasks within a tick.
+- An admin sees the same reason everywhere: the Queue shows `Over budget: <who>'s monthly budget is used up`, and a refused Start now or terminal create adds `. New work starts next month, or when an admin raises the budget.` The reason carries no amounts, because every Queue viewer sees it and spend is admin-only (Analytics); the 80% and 100% alerts and Admin → Budgets carry them. Raising the budget starts queued Tasks within a tick.
 - A due scheduled fire for a project or user that is over budget is consumed, not held (an org-level block is not, since the pass returns before reading workflows).
 - Eval Tasks are gated like any top-level start although their spend is not counted.
 - The alert is claimed before it is created; if creating the notification fails, that threshold's alert is lost for the month (logged).

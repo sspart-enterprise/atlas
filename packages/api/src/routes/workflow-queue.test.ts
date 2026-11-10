@@ -384,7 +384,8 @@ describe('GET /api/workflow-queue task_wait_reasons', () => {
             .insertInto('agent_runs')
             .values({ id: 'spent', agent_id: 'agent-coder', project_id: 'p1', status: 'completed', total_cost_usd: 6, completed_at: new Date().toISOString() })
             .execute();
-        expect((await reasons())['ATL-2']).toMatch(/^Over budget: project /);
+        // Every Queue viewer sees it, so it names the budget but not the spend.
+        expect((await reasons())['ATL-2']).toMatch(/^Over budget: project .*'s monthly budget is used up$/);
     });
 
     it('d) a Task that is only waiting its turn has no entry', async () => {

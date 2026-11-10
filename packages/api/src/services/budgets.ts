@@ -109,8 +109,8 @@ export async function budgetBlock(who: IBudgetSubject, now: Date = new Date()): 
         const scope = scopeOf(b);
         const spent = await monthSpend(scope, start);
         if (spent < b.monthly_usd) continue;
-        const label = labelOf(b);
-        return `Over budget: ${label} has spent ${usd(spent)} of its ${usd(b.monthly_usd)} monthly budget`;
+        // No amounts: every Queue viewer sees this, and spend is admin-only (Analytics); the alerts carry them.
+        return `Over budget: ${labelOf(b)}'s monthly budget is used up`;
     }
     return null;
 }

@@ -82,13 +82,13 @@ describe('budgets', () => {
         await budget(10);
         await run(12.5);
         expect(await budgetBlock({ userId: null, projectId: null })).toBe(
-            'Over budget: the organisation has spent $12.50 of its $10.00 monthly budget',
+            "Over budget: the organisation's monthly budget is used up",
         );
         await expect(assertWithinBudget({ userId: u1, projectId: p1 })).rejects.toMatchObject({
             status: 403,
             kind: 'forbidden',
             message:
-                'Over budget: the organisation has spent $12.50 of its $10.00 monthly budget. New work starts next month, or when an admin raises the budget.',
+                "Over budget: the organisation's monthly budget is used up. New work starts next month, or when an admin raises the budget.",
         });
     });
 
@@ -97,7 +97,7 @@ describe('budgets', () => {
         await run(6, { item: t1 });
         await run(20, { item: t2 });
         expect(await budgetBlock({ userId: u1, projectId: p1 })).toBe(
-            'Over budget: project Apollo has spent $6.00 of its $5.00 monthly budget',
+            "Over budget: project Apollo's monthly budget is used up",
         );
         expect(await budgetBlock({ userId: u1, projectId: p2 })).toBeNull();
         await expect(assertWithinBudget({ userId: u1, projectId: p2 })).resolves.toBeUndefined();
@@ -109,7 +109,7 @@ describe('budgets', () => {
         await session(2.5, p2, u1);
         await run(9, { item: t2, user: u2 });
         expect(await budgetBlock({ userId: u1, projectId: null })).toBe(
-            'Over budget: Ada has spent $5.50 of its $5.00 monthly budget',
+            "Over budget: Ada's monthly budget is used up",
         );
         expect(await budgetBlock({ userId: u2, projectId: null })).toBeNull();
     });
@@ -119,7 +119,7 @@ describe('budgets', () => {
         await run(9.99);
         expect(await budgetBlock({ userId: null, projectId: null })).toBeNull();
         await run(0.01);
-        expect(await budgetBlock({ userId: null, projectId: null })).toContain('$10.00 of its $10.00');
+        expect(await budgetBlock({ userId: null, projectId: null })).toBe("Over budget: the organisation's monthly budget is used up");
     });
 
     it('f) in-flight runs, agent-test runs and last month do not count', async () => {
@@ -142,7 +142,7 @@ describe('budgets', () => {
         await run(4, { at: '2026-11-30T11:30:00Z' });
         expect(await budgetBlock({ userId: null, projectId: null }, now)).toBeNull();
         await testDb.updateTable('org_settings').set({ scheduling_timezone: 'UTC' }).where('id', '=', 1).execute();
-        expect(await budgetBlock({ userId: null, projectId: null }, now)).toContain('$13.00');
+        expect(await budgetBlock({ userId: null, projectId: null }, now)).toBe("Over budget: the organisation's monthly budget is used up");
     });
 
     it('h) equals the Dashboard month spend for the same data', async () => {
