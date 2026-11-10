@@ -305,6 +305,8 @@ dispatch (ATLAS_EXECUTION=runner, default)
               online · not revoked · carries the workflow's labels · running Tasks < max_parallel_jobs · CLIs (+gh logged in)
    none → Task stays queued, next Task tried · manual start → 409 "No runner online for …",
           or "No runner can take this now: <reason>" when a runner is online but cannot take it
+   shared runners serve queued Tasks, Start now of a Task and scheduled project runs only;
+   a manual project-level run (no item, incl. the AI-readiness scaffold) needs its starter's own runner
    startWorkflowRun(runnerId) → workflow_runs.runner_id (pinned for life; sub-task runs inherit)
    prepare + first step continue in the background (the start request returns at once)
 

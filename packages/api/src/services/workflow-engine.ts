@@ -311,11 +311,12 @@ export async function startWorkflowRun(
     if (!parent) await assertWithinBudget(budgetSubjectFor(item, workflow, opts.startedByUserId ?? null));
 
     // A Task runs on its owner's runner, else on a shared runner its project
-    // allows; a project-level run on whoever started or scheduled it, or a shared one.
+    // allows; a manual project-level run only on its starter's own runner (a
+    // scheduled one arrives with its runner already picked).
     let runnerId: string | null = parent ? parent.run.runner_id : (opts.runnerId ?? null);
     if (!parent && !runnerId && executionMode() === 'runner') {
         const userId = item?.owner_user_id ?? opts.startedByUserId ?? workflow.run_as_user_id ?? null;
-        const fit = await runnerFit(userId, workflow, item?.project_id ?? workflow.project_id);
+        const fit = await runnerFit(userId, workflow, item ? item.project_id : null);
         if ('runner_id' in fit) runnerId = fit.runner_id;
         else if (fit.reason !== RUNNER_WAIT.none) throw new WorkflowStartError('conflict', `No runner can take this now: ${fit.reason}.`);
         else {

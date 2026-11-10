@@ -239,6 +239,15 @@ describe('shared runners', () => {
         expect(await runnerFit(userId, wf(), 'p1')).toEqual({ runner_id: own.id });
     });
 
+    it('g2) a runner carrying the labels reports what else it lacks', async () => {
+        await insertAgent({ id: 'ag-claude' });
+        const graph = { nodes: [{ id: 'n1', type: 'agent', agent_id: 'ag-claude', position: { x: 0, y: 0 } }], edges: [] } as IWorkflowGraph;
+        await connectFake(await makeRunner('own', userId));
+        await connectFake(await makeSharedRunner('gpu-01', ['gpu']), { capabilities: REAL });
+        await allow();
+        expect(await runnerFit(userId, wf(graph, false, false, ['gpu']), 'p1')).toEqual({ reason: RUNNER_WAIT.cli('claude') });
+    });
+
     it('h) another person’s runner is never a candidate', async () => {
         const other = await makeRunner('theirs');
         await connectFake(other);

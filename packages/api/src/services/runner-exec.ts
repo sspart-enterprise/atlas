@@ -180,7 +180,9 @@ export async function runnerFit(
         .sort((a, b) => Number(a.user_id === null) - Number(b.user_id === null) || Number(a.live) - Number(b.live));
     if (fit[0]) return { runner_id: fit[0].id };
     if (capable.length > 0) return { reason: RUNNER_WAIT.busy };
-    return { reason: reasons.find((r) => r !== null) ?? RUNNER_WAIT.none };
+    // A runner that carries every label says what else it lacks.
+    const labelled = reasons.find((r, i) => r !== null && workflow.runner_labels.every((l) => rows[i]?.labels.includes(l)));
+    return { reason: labelled ?? reasons.find((r) => r !== null) ?? RUNNER_WAIT.none };
 }
 
 /** `runnerFit` without the reason. Null = the Task waits. */

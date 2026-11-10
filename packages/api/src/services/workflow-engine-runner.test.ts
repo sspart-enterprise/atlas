@@ -256,6 +256,19 @@ describe('runner mode: who a run goes to', { timeout: 60_000 }, () => {
         });
     });
 
+    it('a manual project-level run never lands on a shared runner', async () => {
+        sock.close();
+        await connectFake(await makeSharedRunner());
+        await testDb.updateTable('projects').set({ shared_runners: true }).where('id', '=', 'p1').execute();
+        await testDb.updateTable('users').set({ display_name: 'Pat' }).where('id', '=', userId).execute();
+        await testDb.updateTable('workflows').set({ input_kind: 'none', use_worktree: false } as never).where('id', '=', workflowId).execute();
+        await expect(startWorkflowRun(workflowId, null, undefined, { startedByUserId: userId })).rejects.toMatchObject({
+            code: 'conflict',
+            message: 'No runner online for Pat. Start `atlas-runner run` on their machine.',
+        });
+        expect(await testDb.selectFrom('workflow_runs').select('id').execute()).toEqual([]);
+    });
+
     it('a runner saying hello starts the Task that queued while it was away, without waiting for the tick', async () => {
         sock.close();
         await testDb.updateTable('items').set({ workflow_id: workflowId }).where('id', '=', itemId).execute();
