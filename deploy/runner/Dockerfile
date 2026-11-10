@@ -16,7 +16,9 @@ RUN apt-get update \
     && apt-get update && apt-get install -y --no-install-recommends gh \
     && rm -rf /var/lib/apt/lists/*
 # As root, into /usr/local: outside the /home/node volume, so a rebuilt image updates them.
-ARG AI_CLI_PACKAGES="@anthropic-ai/claude-code"
+# Pinned so builds do not drift; bump with --build-arg AI_CLI_PACKAGES="@anthropic-ai/claude-code@<version>".
+# gh comes from GitHub's apt repository unpinned (latest stable at build time).
+ARG AI_CLI_PACKAGES="@anthropic-ai/claude-code@2.1.322"
 RUN npm i -g $AI_CLI_PACKAGES
 USER node
 # The runner package lands here, inside the volume, and is refreshed at every start.

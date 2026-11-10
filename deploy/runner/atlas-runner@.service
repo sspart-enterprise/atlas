@@ -14,6 +14,8 @@ User=atlas
 Environment=PATH=/usr/local/bin:/usr/bin:/bin:/home/atlas/.npm-global/bin
 EnvironmentFile=-/etc/atlas-runner/%i.env
 ExecStart=/usr/bin/env atlas-runner run --name %i
+NoNewPrivileges=yes
+PrivateTmp=yes
 Restart=on-failure
 RestartSec=15
 

@@ -5,7 +5,7 @@ set -eu
 WORKSPACE="${ATLAS_RUNNER_WORKSPACE:-$HOME/work}"
 URL="${ATLAS_URL%/}"
 # Fail fast and clearly: Docker's restart policy then retries, with no npm stack trace.
-if ! curl -fsS --max-time 15 -o /dev/null "$URL/runner/atlas-runner.tgz"; then
+if ! curl -fsSI --max-time 15 -o /dev/null "$URL/runner/atlas-runner.tgz"; then
     echo "atlas-runner: cannot reach $URL/runner/atlas-runner.tgz. Check ATLAS_URL and that the server is up (and in runner mode); the container will retry under its restart policy." >&2
     exit 1
 fi

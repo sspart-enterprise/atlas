@@ -153,24 +153,38 @@ on that machine, so their secrets and clones are reachable from each other (ADR 
 ```sh
 docker build -t atlas-runner deploy/runner
 docker run -d --restart unless-stopped --name atlas-runner-build-01 -v atlas-runner:/home/node \
-  -e ATLAS_URL=https://atlas.acme.com -e ATLAS_RUNNER_NAME=build-01 \
-  -e ATLAS_RUNNER_WORKSPACE=/home/node/work -e GH_TOKEN=... -e ANTHROPIC_API_KEY=... \
-  -e GIT_AUTHOR_NAME=... -e GIT_AUTHOR_EMAIL=... -e GIT_COMMITTER_NAME=... -e GIT_COMMITTER_EMAIL=... \
-  -e ATLAS_AI_ENABLED=true atlas-runner
+  --env-file /etc/atlas-runner/build-01.env atlas-runner
+```
+
+with `chmod 600` on that file (so tokens stay out of `docker inspect` and shell history):
+
+```sh
+ATLAS_URL=https://atlas.acme.com
+ATLAS_RUNNER_NAME=build-01
+ATLAS_RUNNER_WORKSPACE=/home/node/work
+GH_TOKEN=...
+ANTHROPIC_API_KEY=...
+GIT_AUTHOR_NAME=...
+GIT_AUTHOR_EMAIL=...
+GIT_COMMITTER_NAME=...
+GIT_COMMITTER_EMAIL=...
+ATLAS_AI_ENABLED=true
 ```
 
 `docker logs atlas-runner-build-01` prints the link and code. Open it as an org admin and tick
 **Shared runner**. An unapproved container prints a new code every 10 minutes; if the server is
 unreachable it exits with a clear message and Docker retries. Upgrade after a server upgrade with
-`docker restart` (the runner package is reinstalled from the server at start); rebuild the image to
-update `gh` and the AI CLI.
+`docker restart` (the runner package is reinstalled from the server at start). The AI CLI is pinned in
+the image; to update it rebuild with
+`docker build --build-arg AI_CLI_PACKAGES="@anthropic-ai/claude-code@<version>" -t atlas-runner deploy/runner`.
+`gh` is installed unpinned from GitHub's apt repository, so a rebuild picks up its latest release.
 
 **systemd.** Create a user `atlas`; install Node 22, git, `gh` and the AI CLI for it, and log in as
 that user (a bot account). Run the three commands above once over SSH as `atlas` and approve the code as
 shared. Then copy `deploy/runner/atlas-runner@.service` to `/etc/systemd/system/` and run
 `systemctl enable --now atlas-runner@build-01`. The unit's `PATH` includes `/home/atlas/.npm-global/bin`;
 if your npm prefix differs, edit that line or override it with `systemctl edit atlas-runner@build-01`.
-Put runner environment (`GH_TOKEN`, `ANTHROPIC_API_KEY`) in `/etc/atlas-runner/build-01.env`. A revoked
+Put runner environment (`GH_TOKEN`, `ANTHROPIC_API_KEY`) in `/etc/atlas-runner/build-01.env`, owned by root with mode 600 (systemd reads it as root). A revoked
 runner exits at once; the unit stops retrying after 5 starts in 5 minutes.
 
 Set **labels** and **Tasks at once** (1 to 32) per runner on Admin → Runners; a workflow's required
