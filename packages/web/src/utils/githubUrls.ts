@@ -3,9 +3,9 @@
 const esc = (host: string) => host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function githubPrUrlRe(host: string): RegExp {
-    return new RegExp(`^https?:\\/\\/${esc(host)}\\/[^/]+\\/[^/]+\\/pull\\/\\d+(?:[/?#].*)?$`);
+    return new RegExp(`^https?:\\/\\/${esc(host)}\\/[^/]+\\/[^/]+\\/pull\\/\\d+(?:[/?#].*)?$`, 'i');
 }
 
 export function githubRepoUrlRe(host: string): RegExp {
-    return new RegExp(`^https:\\/\\/${esc(host)}\\/([^/]+)\\/([^/]+?)(?:\\.git)?\\/?$`);
+    return new RegExp(`^https:\\/\\/${esc(host)}\\/([^/]+)\\/([^/]+?)(?:\\.git)?\\/?$`, 'i');
 }
