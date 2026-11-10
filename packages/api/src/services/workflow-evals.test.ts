@@ -108,7 +108,7 @@ describe('a fixture pointed at a workflow', () => {
         const fixture = await makeEval();
         const batch = await agentTestsService.run(fixture.id);
 
-        expect(startWorkflowRun).toHaveBeenCalledWith('wf-1', expect.any(String));
+        expect(startWorkflowRun).toHaveBeenCalledWith('wf-1', expect.any(String), undefined, { runnerId: null });
         expect(spawnAgentRun).not.toHaveBeenCalled();
         expect(batch.runs[0]?.workflow_run_id).toBe('wr-eval');
         expect(batch.runs[0]?.agent_run_id).toBeNull();

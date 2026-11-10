@@ -373,9 +373,9 @@ export const workflowsService = {
             .where('id', '=', id)
             .execute();
         broadcastWorkflowsChanged();
-        // Switched on, made self-starting, or given more slots: its queue may
-        // start now rather than at the next tick.
-        if (patch.status !== undefined || patch.trigger !== undefined || patch.max_parallel_runs !== undefined) {
+        // Switched on, made self-starting, given more slots or other runner
+        // labels: its queue may start now rather than at the next tick.
+        if (patch.status !== undefined || patch.trigger !== undefined || patch.max_parallel_runs !== undefined || patch.runner_labels !== undefined) {
             void kickWorkflowDispatch('workflow_updated');
         }
         return (await this.get(id)) as IWorkflow;

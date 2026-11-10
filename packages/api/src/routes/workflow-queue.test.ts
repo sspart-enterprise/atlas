@@ -10,7 +10,7 @@ vi.mock('../routes/events.js', () => ({
 import { buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
-import { SIMULATED_CAPS, connectFake, makeRunner } from '../../tests/_fake-runner.js';
+import { SIMULATED_CAPS, connectFake, makeRunner, makeSharedRunner } from '../../tests/_fake-runner.js';
 import { resetRunnerGateway } from '../services/runner-rpc.js';
 
 let app: FastifyInstance;
@@ -295,13 +295,72 @@ describe('GET /api/dashboard pipelines', () => {
             await workflow('wf-dev', 'p1');
             await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'Ownerless', status: 'ready' });
             await queueFor('wf-dev', 'ATL-1');
-            expect((await getQueue()).owners_without_runner).toEqual([]);
+            // A Task with no owner can only take a shared runner: it says so on the Task.
+            expect(await getQueue()).toMatchObject({ owners_without_runner: [], task_wait_reasons: { 'ATL-1': 'no runner online' } });
 
             const { user } = await createTestUser({ org_role: 'member' });
             await testDb.insertInto('runners').values({ id: 'runner-off', user_id: user.id, name: 'laptop', token_hash: 'h-off' }).execute();
             await testDb.updateTable('items').set({ owner_user_id: user.id }).where('id', '=', 'ATL-1').execute();
             expect(await getQueue()).toMatchObject({ owners_without_runner: [user.id], runner_wait_reasons: { [user.id]: 'no runner online' } });
         } finally {
+            process.env['ATLAS_EXECUTION'] = prev;
+        }
+    });
+
+    it('in runner mode, a free shared runner the project allows means no wait; one nobody labelled says so', async () => {
+        const prev = process.env['ATLAS_EXECUTION'];
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        try {
+            await workflow('wf-dev', 'p1');
+            const { user } = await createTestUser({ org_role: 'member' });
+            await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'Owned', status: 'ready' });
+            await insertItem({ id: 'ATL-2', type: 'task', project_id: 'p1', title: 'Ownerless', status: 'ready' });
+            await testDb.updateTable('items').set({ owner_user_id: user.id }).where('id', '=', 'ATL-1').execute();
+            await queueFor('wf-dev', 'ATL-1', 'ATL-2');
+            await connectFake(await makeSharedRunner('build-01', ['linux']));
+            await testDb.updateTable('projects').set({ shared_runners: true }).where('id', '=', 'p1').execute();
+
+            const free = await getQueue();
+            expect(free.owners_without_runner).toEqual([]);
+            expect(free.task_wait_reasons).toEqual({});
+
+            await testDb.updateTable('workflows').set({ runner_labels: ['gpu'] }).where('id', '=', 'wf-dev').execute();
+            expect(await getQueue()).toMatchObject({
+                owners_without_runner: [user.id],
+                runner_wait_reasons: { [user.id]: 'no runner labelled gpu' },
+                task_wait_reasons: { 'ATL-2': 'no runner labelled gpu' },
+            });
+        } finally {
+            resetRunnerGateway();
+            process.env['ATLAS_EXECUTION'] = prev;
+        }
+    });
+
+    it('in runner mode, judges each project on its own: shared runners serve only the one that allows them', async () => {
+        const prev = process.env['ATLAS_EXECUTION'];
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        try {
+            await workflow('wf-p1', 'p1');
+            await workflow('wf-p2', 'p2');
+            const { user } = await createTestUser({ org_role: 'member' });
+            await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'Allowed', status: 'ready' });
+            await insertItem({ id: 'OTH-1', type: 'task', project_id: 'p2', title: 'Not allowed', status: 'ready' });
+            await testDb.updateTable('items').set({ owner_user_id: user.id }).where('id', '=', 'ATL-1').execute();
+            await queueFor('wf-p1', 'ATL-1');
+            await queueFor('wf-p2', 'OTH-1');
+            await connectFake(await makeSharedRunner());
+            await testDb.updateTable('projects').set({ shared_runners: true }).where('id', '=', 'p1').execute();
+
+            // The owner's p1 Task can start; only the ownerless p2 Task waits.
+            const q = await getQueue();
+            expect(q.owners_without_runner).toEqual([]);
+            expect(q.task_wait_reasons).toEqual({ 'OTH-1': 'no runner online' });
+
+            await testDb.updateTable('items').set({ owner_user_id: user.id }).where('id', '=', 'OTH-1').execute();
+            expect(await getQueue()).toMatchObject({ owners_without_runner: [user.id], runner_wait_reasons: { [user.id]: 'no runner online' } });
+            expect((await getQueue('?project_id=p1')).owners_without_runner).toEqual([]);
+        } finally {
+            resetRunnerGateway();
             process.env['ATLAS_EXECUTION'] = prev;
         }
     });

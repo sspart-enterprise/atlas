@@ -56,11 +56,20 @@ export async function revealOnRunner(userId: string, repoId: string): Promise<IL
     return rpc(runnerId, { op: 'reveal', repo_id: repoId });
 }
 
-/** `/api/cli/availability` in runner mode: what the caller's online runners reported in their hello. */
+/** `/api/cli/availability` in runner mode: what the caller's online runners, and shared ones, reported in their hello. */
 export async function runnerCliAvailability(userId: string | null): Promise<ICliAvailability[]> {
     const online = onlineRunnerIds();
     const mine = userId
-        ? (await db.selectFrom('runners').select('id').where('user_id', '=', userId).where('revoked_at', 'is', null).execute()).map((r) => r.id).filter((id) => online.includes(id))
+        ? (
+              await db
+                  .selectFrom('runners')
+                  .select('id')
+                  .where((eb) => eb.or([eb('user_id', '=', userId), eb('user_id', 'is', null)]))
+                  .where('revoked_at', 'is', null)
+                  .execute()
+          )
+              .map((r) => r.id)
+              .filter((id) => online.includes(id))
         : [];
     const caps = mine.flatMap((id) => {
         const c = runnerInfo(id)?.capabilities;

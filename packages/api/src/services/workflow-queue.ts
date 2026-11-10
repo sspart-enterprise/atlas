@@ -14,25 +14,32 @@ import { asRunSummary, workflowsService } from './workflows.js';
 const LIVE = ['running', 'waiting_for_owner'] as const;
 
 /**
- * Owners of queued Tasks that dispatch cannot start on any of their runners,
- * with the reason (`runnerFit`, the check dispatch itself makes) — the Queue
- * says why their Tasks wait.
+ * Why queued Tasks cannot start on any runner open to them (`runnerFit`, the
+ * check dispatch itself makes), judged per owner and project since a project
+ * may allow shared runners. Owned Tasks report by owner (the Queue names
+ * them); a Task with no owner, which only a shared runner can take, by Task id.
  */
-async function ownersWithoutRunner(
-    entries: Array<{ workflow: IWorkflow; queued: Array<{ owner_user_id?: string | null }> }>,
-): Promise<Record<string, string>> {
-    const reasons: Record<string, string> = {};
-    if (executionMode() !== 'runner') return reasons;
-    const checked = new Set<string>();
+async function runnerWaitReasons(
+    entries: Array<{ workflow: IWorkflow; queued: ITask[] }>,
+): Promise<{ byOwner: Record<string, string>; byTask: Record<string, string> }> {
+    const byOwner: Record<string, string> = {};
+    const byTask: Record<string, string> = {};
+    if (executionMode() !== 'runner') return { byOwner, byTask };
+    const fits = new Map<string, Promise<{ runner_id: string } | { reason: string }>>();
     for (const { workflow, queued } of entries) {
-        for (const owner of queued.map((t) => t.owner_user_id)) {
-            if (!owner || reasons[owner] || checked.has(`${owner}:${workflow.id}`)) continue;
-            checked.add(`${owner}:${workflow.id}`);
-            const fit = await runnerFit(owner, workflow);
-            if ('reason' in fit) reasons[owner] = fit.reason;
+        for (const task of queued) {
+            const owner = task.owner_user_id ?? null;
+            if (owner && byOwner[owner]) continue;
+            const key = `${owner}:${task.project_id}:${workflow.id}`;
+            if (!fits.has(key)) fits.set(key, runnerFit(owner, workflow, task.project_id));
+            const fit = await fits.get(key);
+            if (fit && 'reason' in fit) {
+                if (owner) byOwner[owner] = fit.reason;
+                else byTask[task.id] = fit.reason;
+            }
         }
     }
-    return reasons;
+    return { byOwner, byTask };
 }
 
 /**
@@ -150,7 +157,7 @@ export const workflowQueueService = {
             ),
             queued: tasks.filter((t) => t.workflow_id === workflow.id && t.status === 'ready'),
         }));
-        const [waitReasons, taskReasons] = await Promise.all([ownersWithoutRunner(entries), taskWaitReasons(entries)]);
+        const [runnerReasons, taskReasons] = await Promise.all([runnerWaitReasons(entries), taskWaitReasons(entries)]);
         return {
             // A project-run (`none`) workflow never has Tasks queued; it shows
             // only while one of its runs is live, so the page lists everything
@@ -159,9 +166,10 @@ export const workflowQueueService = {
                 (e) => e.workflow.input_kind === 'item' || e.running.length + e.waiting.length > 0
             ),
             unassigned: tasks.filter((t) => t.workflow_id === null),
-            owners_without_runner: Object.keys(waitReasons),
-            runner_wait_reasons: waitReasons,
-            task_wait_reasons: taskReasons,
+            owners_without_runner: Object.keys(runnerReasons.byOwner),
+            runner_wait_reasons: runnerReasons.byOwner,
+            // A more specific reason (budget, dependency, busy repo) wins.
+            task_wait_reasons: { ...runnerReasons.byTask, ...taskReasons },
         };
     },
 

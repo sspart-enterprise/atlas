@@ -23,7 +23,7 @@ import { projectEnvFileService } from './project-env-file.js';
 // Each wrapper names the run's repos and branch; the runner derives the
 // folders itself, so `workflow_runs.worktree_path` is a path on that runner.
 
-/** Dispatch: `runner` pins runs to the Task owner's runner; `local` executes in-process (tests, single-machine dev). */
+/** Dispatch: `runner` pins runs to a runner (`pickRunner`); `local` executes in-process (tests, single-machine dev). */
 export function executionMode(): 'runner' | 'local' {
     return process.env['ATLAS_EXECUTION']?.trim().toLowerCase() === 'local' ? 'local' : 'runner';
 }
@@ -115,65 +115,77 @@ export async function runnerCommand(
     );
 }
 
-/** Why a user's Task cannot start on any of their runners right now (the Queue shows it). */
+/** Why a Task cannot start on any runner open to it right now (the Queue shows it). */
 export const RUNNER_WAIT = {
     none: 'no runner online',
     busy: 'all runners busy (max_parallel_jobs)',
     gh: 'GitHub CLI not logged in',
     cli: (name: string) => `missing CLI ${name}`,
+    labels: (missing: string[]) => `no runner labelled ${missing.join(', ')}`,
 } as const;
 
+/** What `max_parallel_jobs` limits: top-level workflow runs running on the runner. */
+const LIVE_RUNS = sql<string>`(select count(*) from workflow_runs w where w.runner_id = r.id and w.status = 'running' and w.parent_workflow_run_id is null)`;
+
+export type FitWorkflow = { graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean; runner_labels: string[] };
+
 /**
- * Dispatch: an online, non-revoked runner of `userId` with a free
- * slot and the CLIs the workflow's agents need (plus a logged-in `gh` when it
- * raises a PR); the one with the fewest live runs wins. Otherwise the reason
- * the Task waits: a capable but busy runner wins over a missing CLI, since the
- * Task starts as soon as that runner frees up.
+ * Dispatch: an online, non-revoked runner of `userId`, or a shared runner
+ * when `projectId` allows them, that carries the workflow's labels, has the
+ * CLIs its agents need (plus a logged-in `gh` when it raises a PR) and a free
+ * slot. The owner's runner wins over a shared one, then fewest live runs.
+ * Otherwise the reason the Task waits: a capable but busy runner wins over
+ * anything missing, since the Task starts as soon as it frees up.
  */
 export async function runnerFit(
     userId: string | null,
-    workflow: { graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean },
+    workflow: FitWorkflow,
+    projectId: string | null,
 ): Promise<{ runner_id: string } | { reason: string }> {
     const online = onlineRunnerIds();
-    if (!userId || online.length === 0) return { reason: RUNNER_WAIT.none };
+    const shared = projectId
+        ? !!(await db.selectFrom('projects').select('shared_runners').where('id', '=', projectId).executeTakeFirst())?.shared_runners
+        : false;
+    if ((!userId && !shared) || online.length === 0) return { reason: RUNNER_WAIT.none };
     const rows = await db
         .selectFrom('runners as r')
-        .select([
-            'r.id',
-            'r.max_parallel_jobs',
-            sql<string>`(select count(*) from workflow_runs w where w.runner_id = r.id and w.status = 'running' and w.parent_workflow_run_id is null)`.as('live'),
-        ])
-        .where('r.user_id', '=', userId)
+        .select(['r.id', 'r.user_id', 'r.labels', 'r.max_parallel_jobs', LIVE_RUNS.as('live')])
+        .where((eb) => eb.or([...(userId ? [eb('r.user_id', '=', userId)] : []), ...(shared ? [eb('r.user_id', 'is', null)] : [])]))
         .where('r.revoked_at', 'is', null)
         .where('r.id', 'in', online)
+        // Owned first: when nothing fits, the reason given is the owner's runner's.
+        .orderBy(sql`r.user_id is null`)
         .execute();
     const agentIds = workflow.graph.nodes.flatMap((n) => (n.type === 'agent' && n.agent_id ? [n.agent_id] : []));
     const clis = agentIds.length
         ? (await db.selectFrom('agents').select('cli').where('id', 'in', agentIds).execute()).map((a) => a.cli as AgentCli)
         : [];
     const dialects = [...new Set(clis.map((c) => (c === 'ollama' ? 'ollama' : CLI_DIALECT[c])))] as Array<'claude' | 'copilot' | 'ollama'>;
-    const missing = (runnerId: string): string | null => {
-        const caps = runnerInfo(runnerId)?.capabilities;
+    // "no runner labelled X" names the labels no candidate carries, when there are any.
+    const nowhere = workflow.runner_labels.filter((l) => !rows.some((r) => r.labels.includes(l)));
+    const missing = (r: (typeof rows)[number]): string | null => {
+        const caps = runnerInfo(r.id)?.capabilities;
         if (!caps) return RUNNER_WAIT.none;
+        const labels = workflow.runner_labels.filter((l) => !r.labels.includes(l));
+        if (labels.length > 0) return RUNNER_WAIT.labels(nowhere.length > 0 ? nowhere : labels);
         if (caps.simulated) return null;
         const cli = dialects.find((d) => !caps[d]);
         if (cli) return RUNNER_WAIT.cli(cli);
         return workflow.raises_pr && workflow.push_code && !caps.logged_in.gh ? RUNNER_WAIT.gh : null;
     };
-    const reasons = rows.map((r) => missing(r.id));
+    const reasons = rows.map(missing);
     const capable = rows.filter((_, i) => reasons[i] === null);
-    const fit = capable.filter((r) => Number(r.live) < r.max_parallel_jobs).sort((a, b) => Number(a.live) - Number(b.live));
+    const fit = capable
+        .filter((r) => Number(r.live) < r.max_parallel_jobs)
+        .sort((a, b) => Number(a.user_id === null) - Number(b.user_id === null) || Number(a.live) - Number(b.live));
     if (fit[0]) return { runner_id: fit[0].id };
     if (capable.length > 0) return { reason: RUNNER_WAIT.busy };
     return { reason: reasons.find((r) => r !== null) ?? RUNNER_WAIT.none };
 }
 
 /** `runnerFit` without the reason. Null = the Task waits. */
-export async function pickRunner(
-    userId: string | null,
-    workflow: { graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean },
-): Promise<string | null> {
-    const fit = await runnerFit(userId, workflow);
+export async function pickRunner(userId: string | null, workflow: FitWorkflow, projectId: string | null): Promise<string | null> {
+    const fit = await runnerFit(userId, workflow, projectId);
     return 'runner_id' in fit ? fit.runner_id : null;
 }
 
@@ -181,19 +193,16 @@ const NO_RUNNER_MESSAGE = 'No runner online. Start `atlas-runner run` on your ma
 
 /**
  * The runner that does a person's own work (a terminal,
- * Run-now, an agent test, a memory regeneration). The named one must be
- * theirs and online; otherwise their online runner with the fewest live jobs.
+ * Run-now, an agent test, a memory regeneration): never a shared runner.
+ * The named one must be theirs and online; otherwise their online runner
+ * running the fewest Tasks (`LIVE_RUNS`, what `max_parallel_jobs` limits).
  */
 export async function userRunner(userId: string | null, runnerId?: string | null): Promise<string> {
     const online = onlineRunnerIds();
     const rows = userId
         ? await db
               .selectFrom('runners as r')
-              .select([
-                  'r.id',
-                  'r.name',
-                  sql<string>`(select count(*) from runner_jobs j where j.runner_id = r.id and j.status in ('sent', 'running'))`.as('live'),
-              ])
+              .select(['r.id', 'r.name', LIVE_RUNS.as('live')])
               .where('r.user_id', '=', userId)
               .where('r.revoked_at', 'is', null)
               .execute()

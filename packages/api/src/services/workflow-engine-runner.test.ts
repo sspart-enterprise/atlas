@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
-import { connectFake, FakeSocket, makeRunner, until, type JobReply } from '../../tests/_fake-runner.js';
+import { connectFake, FakeSocket, makeRunner, makeSharedRunner, until, type JobReply } from '../../tests/_fake-runner.js';
 import { resetRunnerGateway } from './runner-rpc.js';
 import { workflowsService } from './workflows.js';
 import { RUNNER_REMOVED_REASON, cancelWorkflowRun, continueResumedRun, resumeWorkflowRun, startWorkflowRun, tickWorkflowDispatch } from './workflow-engine.js';
@@ -225,6 +225,35 @@ describe('runner mode: who a run goes to', { timeout: 60_000 }, () => {
         expect(await tickWorkflowDispatch()).toBe(1);
         const runs = await testDb.selectFrom('workflow_runs').select(['item_id', 'runner_id']).execute();
         expect(runs).toEqual([{ item_id: itemId, runner_id: runnerId }]);
+    });
+
+    it('queued Task of an owner with no runner starts on a shared runner once the project allows it', async () => {
+        sock.close();
+        const shared = await makeSharedRunner();
+        const sharedSock = new FakeSocket();
+        sharedSock.reply = answers();
+        await connectFake(shared, {}, sharedSock);
+        await testDb.updateTable('items').set({ workflow_id: workflowId }).where('id', '=', itemId).execute();
+        await testDb.updateTable('workflows').set({ trigger: 'item_ready' }).where('id', '=', workflowId).execute();
+        expect(await tickWorkflowDispatch()).toBe(0);
+
+        await testDb.updateTable('projects').set({ shared_runners: true }).where('id', '=', 'p1').execute();
+        expect(await tickWorkflowDispatch()).toBe(1);
+        const [started] = await testDb.selectFrom('workflow_runs').select(['id', 'runner_id', 'started_by_user_id']).where('item_id', '=', itemId).execute();
+        expect(started).toMatchObject({ runner_id: shared.id, started_by_user_id: userId });
+        await until(async () => (await run(started!.id)).status !== 'running', 'run to finish', 50_000); // reason: one run found above
+    });
+
+    it('manual start names the real reason', async () => {
+        sock.close();
+        const shared = await makeSharedRunner('build-01', ['linux']);
+        await connectFake(shared);
+        await testDb.updateTable('projects').set({ shared_runners: true }).where('id', '=', 'p1').execute();
+        await testDb.updateTable('workflows').set({ runner_labels: ['gpu'] }).where('id', '=', workflowId).execute();
+        await expect(startWorkflowRun(workflowId, itemId)).rejects.toMatchObject({
+            code: 'conflict',
+            message: 'No runner can take this now: no runner labelled gpu.',
+        });
     });
 
     it('a runner saying hello starts the Task that queued while it was away, without waiting for the tick', async () => {

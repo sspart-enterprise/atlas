@@ -585,7 +585,8 @@ async function runOneSample(
     try {
         if (test.workflow_id) {
             // The end-to-end eval: the same fixture, through the whole chain.
-            const workflowRunId = await startWorkflowRun(test.workflow_id, itemId);
+            // On the caller's own runner: an agent test never lands on a shared one.
+            const workflowRunId = await startWorkflowRun(test.workflow_id, itemId, undefined, { runnerId: binding.runnerId });
             await db
                 .updateTable('agent_test_runs')
                 .set({ workflow_run_id: workflowRunId } as never)

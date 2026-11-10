@@ -65,7 +65,7 @@ import { spawnAgentRun, cancelRun } from './agent-runner.js';
 import { isRetryableStepError } from './step-error-retry.js';
 import { assertLicenseWritable, isLicenseWritable } from './license.js';
 import { assertWithinBudget, budgetBlock, budgetSubjectFor, OverBudgetError } from './budgets.js';
-import { executionMode, isRunnerGone, pickRunner, runnerCommand, runnerGitOp, runnerPrepare } from './runner-exec.js';
+import { executionMode, isRunnerGone, pickRunner, RUNNER_WAIT, runnerCommand, runnerFit, runnerGitOp, runnerPrepare } from './runner-exec.js';
 import { isRunnerOnline, workflowHooks } from './runner-rpc.js';
 import { RUNNER_LOST_MARKER } from './agent-runner-remote.js';
 
@@ -310,12 +310,15 @@ export async function startWorkflowRun(
     // already in flight, which is left to finish (and is charged to its parent's starter).
     if (!parent) await assertWithinBudget(budgetSubjectFor(item, workflow, opts.startedByUserId ?? null));
 
-    // A Task runs only on its owner's runner; a project-level run on whoever started or scheduled it.
+    // A Task runs on its owner's runner, else on a shared runner its project
+    // allows; a project-level run on whoever started or scheduled it, or a shared one.
     let runnerId: string | null = parent ? parent.run.runner_id : (opts.runnerId ?? null);
     if (!parent && !runnerId && executionMode() === 'runner') {
         const userId = item?.owner_user_id ?? opts.startedByUserId ?? workflow.run_as_user_id ?? null;
-        runnerId = await pickRunner(userId, workflow);
-        if (!runnerId) {
+        const fit = await runnerFit(userId, workflow, item?.project_id ?? workflow.project_id);
+        if ('runner_id' in fit) runnerId = fit.runner_id;
+        else if (fit.reason !== RUNNER_WAIT.none) throw new WorkflowStartError('conflict', `No runner can take this now: ${fit.reason}.`);
+        else {
             const who = userId ? (await db.selectFrom('users').select('display_name').where('id', '=', userId).executeTakeFirst())?.display_name : null;
             throw new WorkflowStartError(
                 'conflict',
@@ -1076,7 +1079,7 @@ export async function resumeRunnerParkedRuns(runnerId: string): Promise<void> {
         }
     }
 }
-// A Task queued while its owner's runner was away starts now, not on the
+// A Task queued while no runner could take it starts now, not on the
 // next minute tick. After the resume, so resumed runs already hold their slots.
 workflowHooks.online = async (runnerId) => {
     try {
@@ -1829,8 +1832,8 @@ async function dispatchPass(now: Date): Promise<number> {
                 if (free <= 0) continue;
                 if (wf.input_kind === 'none') {
                     if (due) {
-                        // Runner mode: a scheduled project run waits for its user's runner like a Task does.
-                        const runnerId = executionMode() === 'runner' ? await pickRunner(wf.run_as_user_id, wf) : null;
+                        // Runner mode: a scheduled project run waits for its user's runner, or a shared one, like a Task does.
+                        const runnerId = executionMode() === 'runner' ? await pickRunner(wf.run_as_user_id, wf, wf.project_id) : null;
                         if (executionMode() === 'local' || runnerId) {
                             await startWorkflowRun(wf.id, null, undefined, { runnerId });
                             started++;
@@ -1857,13 +1860,13 @@ async function dispatchPass(now: Date): Promise<number> {
 }
 
 /**
- * Start up to `free` ready Tasks of an item workflow. in runner mode
- * a Task starts only when its owner has a runner with a free slot; one whose
- * owner has none is skipped (it stays queued), so it never blocks the Tasks
- * behind it.
+ * Start up to `free` ready Tasks of an item workflow. In runner mode
+ * a Task starts only when its owner's runner, or a shared runner its project
+ * allows, has a free slot; one with none is skipped (it stays queued), so it
+ * never blocks the Tasks behind it.
  */
 async function startReadyItems(
-    wf: { id: string; name: string; graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean },
+    wf: { id: string; name: string; graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean; runner_labels: string[] },
     free: number,
     readyByLastFire: boolean,
 ): Promise<number> {
@@ -1875,7 +1878,7 @@ async function startReadyItems(
         const item = await db.selectFrom('items').select(['owner_user_id', 'project_id']).where('id', '=', itemId).executeTakeFirst();
         let runnerId: string | null = null;
         if (executionMode() === 'runner') {
-            runnerId = await pickRunner(item?.owner_user_id ?? null, wf);
+            runnerId = await pickRunner(item?.owner_user_id ?? null, wf, item?.project_id ?? null);
             if (!runnerId) {
                 skip.push(itemId);
                 continue;

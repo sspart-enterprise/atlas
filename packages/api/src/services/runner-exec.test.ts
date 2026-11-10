@@ -5,7 +5,7 @@ import type { IProjectRepo, IWorkflowGraph } from '@atlas/shared';
 import { createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
-import { SIMULATED_CAPS, connectFake, makeRunner, type FakeSocket } from '../../tests/_fake-runner.js';
+import { SIMULATED_CAPS, connectFake, makeRunner, makeSharedRunner, type FakeSocket } from '../../tests/_fake-runner.js';
 import { RunnerGoneError, resetRunnerGateway } from './runner-rpc.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import {
@@ -24,7 +24,7 @@ import {
 
 const REAL = { ...SIMULATED_CAPS, simulated: false };
 const EMPTY: IWorkflowGraph = { nodes: [], edges: [] };
-const wf = (graph: IWorkflowGraph = EMPTY, raises_pr = false, push_code = false) => ({ graph, raises_pr, push_code });
+const wf = (graph: IWorkflowGraph = EMPTY, raises_pr = false, push_code = false, runner_labels: string[] = []) => ({ graph, raises_pr, push_code, runner_labels });
 
 let userId: string;
 
@@ -44,6 +44,7 @@ beforeEach(async () => {
     await truncateAll();
     resetRunnerGateway();
     userId = (await createTestUser()).user.id;
+    await insertProject('p1');
 });
 afterEach(() => {
     resetRunnerGateway();
@@ -89,16 +90,16 @@ describe('small helpers', () => {
 
 describe('pickRunner', () => {
     it('is null with no user or nothing online', async () => {
-        expect(await pickRunner(null, wf())).toBeNull();
+        expect(await pickRunner(null, wf(), 'p1')).toBeNull();
         await makeRunner('a', userId);
-        expect(await pickRunner(userId, wf())).toBeNull();
-        expect(await runnerFit(userId, wf())).toEqual({ reason: RUNNER_WAIT.none });
+        expect(await pickRunner(userId, wf(), 'p1')).toBeNull();
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ reason: RUNNER_WAIT.none });
     });
 
     it('picks a simulated runner regardless of CLIs', async () => {
         const r = await makeRunner('a', userId);
         await connectFake(r);
-        expect(await pickRunner(userId, wf())).toBe(r.id);
+        expect(await pickRunner(userId, wf(), 'p1')).toBe(r.id);
     });
 
     it("skips a runner without the agents' CLIs, or without gh when the workflow pushes a PR", async () => {
@@ -114,35 +115,34 @@ describe('pickRunner', () => {
         } as IWorkflowGraph;
         const noCli = await makeRunner('nocli', userId);
         await connectFake(noCli, { capabilities: REAL });
-        expect(await pickRunner(userId, wf(graph))).toBeNull();
-        expect(await runnerFit(userId, wf(graph))).toEqual({ reason: 'missing CLI claude' });
+        expect(await pickRunner(userId, wf(graph), 'p1')).toBeNull();
+        expect(await runnerFit(userId, wf(graph), 'p1')).toEqual({ reason: 'missing CLI claude' });
 
         const withCli = await makeRunner('cli', userId);
         await connectFake(withCli, { capabilities: { ...REAL, claude: true, ollama: true } });
-        expect(await pickRunner(userId, wf(graph))).toBe(withCli.id);
-        expect(await pickRunner(userId, wf(graph, true, true))).toBeNull();
-        expect(await runnerFit(userId, wf(graph, true, true))).toEqual({ reason: RUNNER_WAIT.gh });
+        expect(await pickRunner(userId, wf(graph), 'p1')).toBe(withCli.id);
+        expect(await pickRunner(userId, wf(graph, true, true), 'p1')).toBeNull();
+        expect(await runnerFit(userId, wf(graph, true, true), 'p1')).toEqual({ reason: RUNNER_WAIT.gh });
         // raises_pr without push_code needs no gh.
-        expect(await pickRunner(userId, wf(graph, true, false))).toBe(withCli.id);
+        expect(await pickRunner(userId, wf(graph, true, false), 'p1')).toBe(withCli.id);
 
         // gh installed but logged out is not enough to open the PR.
         const loggedOut = await makeRunner('gh-out', userId);
         await connectFake(loggedOut, { capabilities: { ...REAL, claude: true, ollama: true, gh: true, logged_in: { gh: false } } });
-        expect(await runnerFit(userId, wf(graph, true, true))).toEqual({ reason: RUNNER_WAIT.gh });
+        expect(await runnerFit(userId, wf(graph, true, true), 'p1')).toEqual({ reason: RUNNER_WAIT.gh });
 
         const withGh = await makeRunner('gh', userId);
         await connectFake(withGh, { capabilities: { ...REAL, claude: true, ollama: true, gh: true, logged_in: { gh: true } } });
-        expect(await pickRunner(userId, wf(graph, true, true))).toBe(withGh.id);
+        expect(await pickRunner(userId, wf(graph, true, true), 'p1')).toBe(withGh.id);
     });
 
     it('skips a runner with no free slot', async () => {
         const r = await makeRunner('a', userId);
         await testDb.updateTable('runners').set({ max_parallel_jobs: 1 }).where('id', '=', r.id).execute();
         await connectFake(r);
-        await insertProject('p1');
         await wfRun('wr-busy', r.id);
-        expect(await pickRunner(userId, wf())).toBeNull();
-        expect(await runnerFit(userId, wf())).toEqual({ reason: RUNNER_WAIT.busy });
+        expect(await pickRunner(userId, wf(), 'p1')).toBeNull();
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ reason: RUNNER_WAIT.busy });
     });
 
     it('prefers the runner with fewer live runs', async () => {
@@ -151,10 +151,100 @@ describe('pickRunner', () => {
         await testDb.updateTable('runners').set({ max_parallel_jobs: 5 }).execute();
         await connectFake(a);
         await connectFake(b);
-        await insertProject('p1');
         await wfRun('wr-1', a.id);
         await wfRun('wr-done', b.id, 'completed');
-        expect(await pickRunner(userId, wf())).toBe(b.id);
+        expect(await pickRunner(userId, wf(), 'p1')).toBe(b.id);
+    });
+});
+
+describe('shared runners', () => {
+    const allow = () => testDb.updateTable('projects').set({ shared_runners: true }).where('id', '=', 'p1').execute();
+    const slots = (id: string, n: number) => testDb.updateTable('runners').set({ max_parallel_jobs: n }).where('id', '=', id).execute();
+
+    it('a) owner has no runner: a shared runner takes it only when the project allows', async () => {
+        const s = await makeSharedRunner();
+        await connectFake(s);
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ reason: RUNNER_WAIT.none });
+        await allow();
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ runner_id: s.id });
+    });
+
+    it('b) owner runner full, shared free: shared takes it', async () => {
+        const own = await makeRunner('own', userId);
+        await slots(own.id, 1);
+        await connectFake(own);
+        await wfRun('wr-own', own.id);
+        const s = await makeSharedRunner();
+        await connectFake(s);
+        expect(await pickRunner(userId, wf(), 'p1')).toBeNull();
+        await allow();
+        expect(await pickRunner(userId, wf(), 'p1')).toBe(s.id);
+    });
+
+    it('c) both free: the owner’s runner wins even with more live runs', async () => {
+        const own = await makeRunner('own', userId);
+        await slots(own.id, 5);
+        await connectFake(own);
+        await wfRun('wr-1', own.id);
+        await wfRun('wr-2', own.id);
+        const s = await makeSharedRunner();
+        await connectFake(s);
+        await allow();
+        expect(await pickRunner(userId, wf(), 'p1')).toBe(own.id);
+    });
+
+    it('d) both full: busy', async () => {
+        const own = await makeRunner('own', userId);
+        await slots(own.id, 1);
+        await connectFake(own);
+        await wfRun('wr-own', own.id);
+        const s = await makeSharedRunner();
+        await slots(s.id, 1);
+        await connectFake(s);
+        await wfRun('wr-shared', s.id);
+        await allow();
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ reason: RUNNER_WAIT.busy });
+    });
+
+    it('e) a Task with no owner uses a shared runner in an allowed project and waits elsewhere', async () => {
+        const s = await makeSharedRunner();
+        await connectFake(s);
+        expect(await runnerFit(null, wf(), 'p1')).toEqual({ reason: RUNNER_WAIT.none });
+        await allow();
+        expect(await runnerFit(null, wf(), 'p1')).toEqual({ runner_id: s.id });
+        expect(await runnerFit(null, wf(), null)).toEqual({ reason: RUNNER_WAIT.none });
+    });
+
+    it('f) a revoked or offline shared runner is not a candidate', async () => {
+        await allow();
+        await makeSharedRunner('offline');
+        const revoked = await makeSharedRunner('revoked');
+        await connectFake(revoked);
+        await testDb.updateTable('runners').set({ revoked_at: new Date().toISOString() } as never).where('id', '=', revoked.id).execute();
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ reason: RUNNER_WAIT.none });
+        expect(await runnerFit(null, wf(), 'p1')).toEqual({ reason: RUNNER_WAIT.none });
+    });
+
+    it('g) required labels: every one must be on the runner', async () => {
+        const own = await makeRunner('own', userId);
+        await connectFake(own);
+        const s = await makeSharedRunner('build-01', ['linux']);
+        await connectFake(s);
+        await allow();
+        expect(await runnerFit(userId, wf(EMPTY, false, false, ['linux']), 'p1')).toEqual({ runner_id: s.id });
+        expect(await runnerFit(userId, wf(EMPTY, false, false, ['linux', 'gpu']), 'p1')).toEqual({ reason: RUNNER_WAIT.labels(['gpu']) });
+        expect(RUNNER_WAIT.labels(['gpu'])).toBe('no runner labelled gpu');
+        // Both runners are simulated: the label check still applies to them.
+        expect(await runnerFit(userId, wf(EMPTY, false, false, ['gpu']), 'p1')).toEqual({ reason: 'no runner labelled gpu' });
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ runner_id: own.id });
+    });
+
+    it('h) another person’s runner is never a candidate', async () => {
+        const other = await makeRunner('theirs');
+        await connectFake(other);
+        await allow();
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ reason: RUNNER_WAIT.none });
+        expect(await runnerFit(null, wf(), 'p1')).toEqual({ reason: RUNNER_WAIT.none });
     });
 });
 
@@ -176,13 +266,26 @@ describe('userRunner', () => {
         expect(await userRunner(userId, mine.id)).toBe(mine.id);
     });
 
-    it('picks the online runner with the fewest live jobs', async () => {
+    it('ranks a person’s runners by running Tasks, the number max_parallel_jobs limits', async () => {
         const a = await makeRunner('a', userId);
         const b = await makeRunner('b', userId);
         await connectFake(a);
         await connectFake(b);
-        await testDb.insertInto('runner_jobs').values({ id: 'j1', runner_id: a.id, type: 'command.run', status: 'running', payload_redacted: '{}' } as never).execute();
+        await wfRun('wr-a', a.id);
+        for (const j of ['j1', 'j2', 'j3']) {
+            await testDb.insertInto('runner_jobs').values({ id: j, runner_id: b.id, type: 'command.run', status: 'running', payload_redacted: '{}' } as never).execute();
+        }
         expect(await userRunner(userId)).toBe(b.id);
+    });
+});
+
+describe('userRunner is personal', () => {
+    it('never returns a shared runner, named or not', async () => {
+        const s = await makeSharedRunner();
+        await connectFake(s);
+        await testDb.updateTable('projects').set({ shared_runners: true }).where('id', '=', 'p1').execute();
+        await expect(userRunner(userId)).rejects.toMatchObject({ status: 409, details: { code: 'no_runner' } });
+        await expect(userRunner(userId, s.id)).rejects.toMatchObject({ status: 404 });
     });
 });
 
@@ -192,7 +295,6 @@ describe('engine wrappers', () => {
     const run = () => ({ id: 'wr-x', runner_id: runnerId, project_id: 'p1', item_id: null, branch: 'atlas/wf/x' });
 
     beforeEach(async () => {
-        await insertProject('p1');
         const r = await makeRunner('a', userId);
         runnerId = r.id;
         sock = await connectFake(r);

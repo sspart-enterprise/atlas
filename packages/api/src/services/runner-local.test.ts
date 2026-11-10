@@ -4,7 +4,7 @@ import type { ILocalRpcPayload } from '@atlas/shared';
 import { createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
-import { SIMULATED_CAPS, connectFake, makeRunner, type FakeSocket } from '../../tests/_fake-runner.js';
+import { SIMULATED_CAPS, connectFake, makeRunner, makeSharedRunner, type FakeSocket } from '../../tests/_fake-runner.js';
 import { resetRunnerGateway } from './runner-rpc.js';
 import type { RunnerRow } from './runners.js';
 import { revealOnRunner, runnerCliAvailability, runnerFs } from './runner-local.js';
@@ -114,6 +114,13 @@ describe('runnerCliAvailability', () => {
         expect((await runnerCliAvailability(null)).every((c) => !c.available)).toBe(true);
         sock.close();
         expect((await runnerCliAvailability(userId)).every((c) => !c.available)).toBe(true);
+    });
+
+    it('counts an online shared runner for a caller whose own runners lack the CLI', async () => {
+        sock.close();
+        await connectFake(await makeSharedRunner(), { capabilities: { ...SIMULATED_CAPS, simulated: false, claude: true, versions: { claude: '2.1.0' } } });
+        const claude = (await runnerCliAvailability(userId)).find((c) => c.cli === 'claude');
+        expect(claude).toEqual({ cli: 'claude', binary: 'claude', available: true, version: '2.1.0' });
     });
 
     it('a found CLI with no version reports null', async () => {
