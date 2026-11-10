@@ -71,6 +71,8 @@ Each feature in the release has its own row, proven both by tests and once by ha
 
 ## The last 5% — not provable in-house
 
+The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot-checklist.md) (P1–P8).
+
 - A real corporate IdP (group claims, conditional access) — mocked by `_mock-oidc.ts`.
 - Corporate proxies between runner and server; GitHub Enterprise Server.
 - Real Claude / Copilot CLIs and their billing (every test uses fakes on purpose).

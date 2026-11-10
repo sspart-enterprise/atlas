@@ -82,7 +82,8 @@ condition and the automated test that proves it, or **GAP** where none does.
 
 **Not testable in-house:** a real corporate IdP (group claims, conditional access), corporate proxies
 between runner and server, GitHub Enterprise Server. Each is mocked (`_mock-oidc.ts`, loopback
-runner, stubbed `gh`); a customer pilot must confirm them.
+runner, stubbed `gh`); a customer pilot must confirm them
+([`docs/guide/pilot-checklist.md`](../docs/guide/pilot-checklist.md)).
 
 **Known limits that are by design, not bugs:** one running Task per repo (ADR 0029), so a parked run
 keeps its repo until answered; transcripts are viewed one run at a time (no team-wide search/export);

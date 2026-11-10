@@ -1,0 +1,64 @@
+# Customer pilot checklist
+
+The customer's admin runs this on their own install, with their own IdP, network and one member laptop. It covers what cannot be proved in-house (`.agents/release-readiness.md`, "The last 5%"): every step below is mocked or stubbed in our tests.
+
+Fill in **Pass when** as you go. If a step fails, send us what its last column asks for. Never send a secret value, token or the master key.
+
+## P1 Real IdP
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| Configure **Admin → SSO** for your provider (`install.md` §4, Groups table). Set the Groups claim and Extra scope for your provider; set an **Admin group**; on one team set **IdP group** to a group you control. | A member signs in. A member of the admin group is an org admin. A member of the mapped group sees that team's projects after signing in, and loses them at the next sign-in after leaving the group. A person outside the allowed domains is refused. The team changes show in **Admin → Audit log** as System. | The IdP product and version; whether groups came from the ID token or userinfo; the exact error on the sign-in page; the `[oidc]` lines from the server log (no tokens). |
+| Sign in as someone who is in no group, then as someone the IdP sends no groups for (claim not configured). | The person's role and teams are unchanged (groups unknown is not groups empty), and the server log has a `groups unknown` warning. | The server log lines. |
+| Entra ID only: sign in as someone in more than 200 groups. | Their role and teams are left unchanged. Fix: **Token configuration → Groups assigned to the application**, then sign in again. | The log line, and whether the fix changed it. |
+
+## P2 Corporate proxy
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| Run `atlas-runner run` on a laptop behind the proxy, with the server outside it. | `/runners` shows it Online for 30 minutes with no reconnect loops. A Task streams output live. A terminal stays attached for 10 minutes idle. | The runner log, and the proxy product if the WebSocket drops. |
+
+## P3 GitHub Enterprise Server (skip on github.com)
+
+*Verify against Task 5 before sending: these steps follow the Task 5 brief and have not been checked against its shipped code.*
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| Set `ATLAS_GITHUB_HOST=<host>` (bare hostname, no `https://`) in the server's environment before first boot and restart. On each runner machine run `gh auth login --hostname <host>`. | The server boots (a bad value stops it with `ATLAS_GITHUB_HOST must be a bare hostname`). `gh auth status` is clean for every host it lists. | The boot error, and `gh auth status` output with tokens removed. |
+| Create a service credential (PAT or GitHub App) on that host, then add a repo by its GHES URL. | The repo is accepted and clones. A `https://github.com/...` or look-alike host URL is refused with `Only https://<host> URLs are supported`. | The exact error text. |
+| Run a Task on that repo. | It ends with a PR on GHES and the link on the Task. Merging it moves the Task to `done` within one scheduler tick. A red check on the PR is shown. | The exact `gh` error text if PR creation fails. This step proves that `gh` takes the host from the checkout's remote, so no `GH_HOST` is needed. |
+| Repeat once with the service credential on the repo and once without it. | Both reach `done` (without a credential, PR state is read through the runner). | Which variant failed and the error. |
+
+## P4 Secrets
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| Create two org secrets. Reference one from a repo's setup script (`${variable.KEY}`), leave the other unreferenced, and have the setup script `echo` the referenced one. Run a Task. | The transcript shows neither value; the echoed secret shows `***`. | The transcript with any real value removed. |
+| On the runner, check the job the server sent (runner log at debug level, or a proxy capture). | The unreferenced secret's value is nowhere in it. | Which frame (`agent.run`, `command.run`, `terminal`) carried it. |
+| From a running Task or terminal, call the secret reveal route with its token (`GET /api/environment-secrets/<key>/value`), even for an admin's Task. | 403 `A run token cannot reveal a secret`. An admin signed in from the browser can still reveal it. | The response. |
+
+## P5 Real CLIs and billing
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| Run one Task with Claude Code and one with Copilot on real accounts. | The cost on the Task matches the provider's usage page for that period within 5%, or shows "unknown" where the CLI reports none (Copilot without an AI Credits line). | Both numbers, the period, and the CLI version. |
+
+## P6 Windows
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| On a Windows runner with PowerShell 5.1, run `scripts/bootstrap.ps1`, then a Task on a repo with a `.ps1` setup script. | The Task reaches a PR. | The PowerShell error and `$PSVersionTable`. |
+
+## P7 Load
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| Record how many runners and concurrent Tasks you expect in month one, then run that load. | Every Task reaches a PR or a named park reason. The Queue page loads in under 2 s. The server's memory is flat after an hour. | Both numbers, the server's memory graph, and the Queue page's load time. |
+
+## P8 Golden path
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| Walk G1–G13 of `.agents/functional-checklist.md` on this install. Include G11 (set the org budget below this month's spend, then raise it), G12 (register a shared runner from the Docker image in `install.md` §6, turn shared runners on for one project, take the owner's runner offline) and G13 (the secrets in P4). | Each row's "Pass when" holds. | The row number and what you saw instead. |
+
+The pilot is done when P1–P8 pass or each failure has an issue with what was sent.

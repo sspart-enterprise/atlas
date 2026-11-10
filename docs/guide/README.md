@@ -43,7 +43,7 @@ and the whole page — taken from real agent runs against a small sample project
 > **Deploying Atlas Enterprise for a team?** Use the server image and the on-prem kit instead:
 > **[Installing Atlas Enterprise](install.md)** (Docker Compose, first boot setup token, SSO,
 > licence, connecting runners, upgrades and backups). The steps below run Atlas from a source
-> checkout for development.
+> checkout for development. Running a customer pilot? Follow the **[pilot checklist](pilot-checklist.md)**.
 
 Atlas is a pnpm monorepo. The quickest start is the one-command bootstrap, which installs whatever is
 missing (Git, Node.js ≥ 20, pnpm ≥ 9, Docker, and optionally the Claude Code, GitHub and Copilot CLIs),
