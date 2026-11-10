@@ -1,7 +1,7 @@
 // The runner branch of the terminal routes (`terminal`), against a
 // fake runner socket. The reply is a stand-in that records status + body.
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ICliSession, IGitOpPayload, IProjectRepo, ITerminalJobPayload } from '@atlas/shared';
 import { createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
@@ -9,6 +9,8 @@ import { insertItem, insertProject } from '../../tests/_items.js';
 import { connectFake, makeRunner, type FakeSocket } from '../../tests/_fake-runner.js';
 import { resetRunnerGateway } from './runner-rpc.js';
 import { projectReposService } from './project-repos.js';
+import { environmentSecretsService } from './environment-secrets.js';
+import { projectEnvFileService } from './project-env-file.js';
 import { loadCliSession } from '../routes/cli-sessions.js';
 import {
     createSessionOnRunner,
@@ -147,7 +149,10 @@ beforeEach(async () => {
         return h(job) ?? {};
     };
 });
-afterEach(() => resetRunnerGateway());
+afterEach(() => {
+    resetRunnerGateway();
+    vi.restoreAllMocks();
+});
 afterAll(async () => {
     await closeTestDb();
 });
@@ -218,6 +223,57 @@ describe('createSessionOnRunner', () => {
         await createSessionOnRunner(reply, c);
         expect(reply.code).toBe(400);
         expect(await statusOf(c.sessionId)).toBeUndefined();
+    });
+
+    describe('only the secrets the checkout uses', () => {
+        beforeEach(async () => {
+            await environmentSecretsService.replaceAll([
+                { key: 'USED', value: 'used-value-1' },
+                { key: 'UNUSED', value: 'unused-value-2' },
+            ]);
+            await projectEnvFileService.dbUpsert('p1', [{ key: 'PROJ', value: 'proj-value-3' }]);
+        });
+        const terminalStart = () => sock.of('job.start').find((m) => m.job_type === 'terminal')!.payload as unknown as { redact: string[] };
+
+        it('i) a project terminal carries only the values its setup script references', async () => {
+            await testDb.updateTable('project_repos').set({ setup_sh_body: 'echo ${variable.USED}' } as never).where('id', '=', 'p1').execute();
+            await createSessionOnRunner(fakeReply(), base());
+            const payload = terminalStart();
+            expect(payload.redact).toEqual(['used-value-1']);
+            expect(JSON.stringify(payload)).not.toContain('unused-value-2');
+            expect(JSON.stringify(payload)).not.toContain('proj-value-3');
+        });
+
+        it('j) a repo with no setup script carries none', async () => {
+            await createSessionOnRunner(fakeReply(), base());
+            expect(terminalStart().redact).toEqual([]);
+        });
+
+        it('k) the setup failure the runner reports is masked with every secret before it is answered', async () => {
+            handlers['terminal:start'] = () => {
+                throw new Error('project setup script failed: boom proj-value-3 unused-value-2');
+            };
+            const reply = fakeReply();
+            await createSessionOnRunner(reply, base());
+            expect(reply.code).toBe(400);
+            expect(reply.body).toMatchObject({ error: 'project setup script failed: boom *** ***', kind: 'project_setup_failed' });
+        });
+
+        it('k2) when the secrets cannot be loaded to mask it, the runner’s message is withheld', async () => {
+            handlers['terminal:start'] = () => {
+                throw new Error('project setup script failed: boom proj-value-3');
+            };
+            vi.spyOn(environmentSecretsService, 'decryptAll').mockRejectedValue(new Error('bad key'));
+            const reply = fakeReply();
+            await createSessionOnRunner(reply, base());
+            expect(reply.body).toMatchObject({ error: 'project setup script failed', kind: 'project_setup_failed' });
+            handlers['terminal:start'] = () => {
+                throw new Error('pty died proj-value-3');
+            };
+            const second = fakeReply();
+            await createSessionOnRunner(second, base());
+            expect(second.body).toMatchObject({ error: 'the terminal could not start' });
+        });
     });
 
     it.each([

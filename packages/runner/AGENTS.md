@@ -9,7 +9,7 @@ Script-step commands and agent CLI runs, plus (P4) terminal PTYs relayed through
 prompts, agent-test workspaces and local questions (folders, reveal). It also hosts the local MCP + API proxy agents talk to.
 
 It never touches Postgres, never decides routing, and never holds secrets beyond one job: the server
-sends what a job needs (staged files, setup scripts with secrets substituted, a redaction list, a run
+sends what a job needs (staged files, setup scripts with secrets substituted, the values its setup scripts substituted, to mask, a run
 token) and the runner forgets it when the job ends.
 
 ```

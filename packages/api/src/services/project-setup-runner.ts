@@ -4,7 +4,7 @@ import { readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { db } from '../db/kysely-client.js';
-import { mergeSecrets, substitute, UnknownSecretError } from './secret-substitution.js';
+import { mergeSecrets, referencedValues, substitute, UnknownSecretError } from './secret-substitution.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService } from './project-env-file.js';
 
@@ -65,15 +65,16 @@ export function redactSecretValues(text: string, secrets: ReadonlyMap<string, st
 /**
  * A repo's setup script for one OS with secrets substituted, the secrets it
  * may print (for masking), or why it cannot run. `script: null` = nothing to
- * run. Shared by the in-process runner below and the `agent.run` payload a
- * runner receives, which picks the blob for the runner's OS.
+ * run. `referenced` is the values the script substitutes: all a runner is
+ * sent to mask. Shared by the in-process runner below and the `agent.run` /
+ * `terminal` payloads a runner receives, which pick the blob for its OS.
  */
 export async function setupScriptFor(
     projectId: string,
     repoId: string,
     windows: boolean,
 ): Promise<
-    | { ok: true; script: string | null; secrets: ReadonlyMap<string, string> }
+    | { ok: true; script: string | null; secrets: ReadonlyMap<string, string>; referenced: string[] }
     | { ok: false; kind: 'unknown_secret' | 'spawn_failed'; output: string }
 > {
     const project = await db.selectFrom('projects').select(['id']).where('id', '=', projectId).executeTakeFirst();
@@ -81,13 +82,13 @@ export async function setupScriptFor(
     const repo = await db.selectFrom('project_repos').selectAll().where('id', '=', repoId).executeTakeFirst();
     if (!repo) return { ok: false, kind: 'spawn_failed', output: 'repo not found' };
     const blob = windows ? repo.setup_ps1_body : repo.setup_sh_body;
-    if (!blob || blob.trim() === '') return { ok: true, script: null, secrets: new Map() };
+    if (!blob || blob.trim() === '') return { ok: true, script: null, secrets: new Map(), referenced: [] };
     const merged = mergeSecrets(
         await environmentSecretsService.decryptAll(),
         new Map((await projectEnvFileService.dbList(projectId)).map((v) => [v.key, v.value])),
     );
     try {
-        return { ok: true, script: substitute(blob, merged), secrets: merged };
+        return { ok: true, script: substitute(blob, merged), secrets: merged, referenced: referencedValues(blob, merged) };
     } catch (err) {
         if (err instanceof UnknownSecretError) return { ok: false, kind: 'unknown_secret', output: err.message };
         throw err;

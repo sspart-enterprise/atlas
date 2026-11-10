@@ -1,16 +1,18 @@
 // Runner dispatch and the engine's git/script wrappers, against
 // fake runner sockets.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IProjectRepo, IWorkflowGraph } from '@atlas/shared';
+import type { ICommandRunPayload, IProjectRepo, IWorkflowGraph } from '@atlas/shared';
 import { createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { insertAgent, insertProject } from '../../tests/_items.js';
+import { insertAgent, insertProject, insertProjectRepo } from '../../tests/_items.js';
 import { SIMULATED_CAPS, connectFake, makeRunner, makeSharedRunner, type FakeSocket } from '../../tests/_fake-runner.js';
 import { RunnerGoneError, resetRunnerGateway } from './runner-rpc.js';
 import { environmentSecretsService } from './environment-secrets.js';
+import { projectEnvFileService } from './project-env-file.js';
 import {
     executionMode,
     isRunnerGone,
+    jobSecretValues,
     pickRunner,
     RUNNER_WAIT,
     runnerCommand,
@@ -353,5 +355,46 @@ describe('engine wrappers', () => {
         const out = await runnerCommand(run(), { id: 'p1', project_id: 'p1' } as IProjectRepo, 'x', { step_id: 's', step_label: 'T' });
         expect(out).toMatchObject({ kind: 'unavailable' });
         expect(sock.of('job.start')).toHaveLength(0);
+    });
+
+    describe('only the secrets the checkout uses', () => {
+        const repo = { id: 'p1', project_id: 'p1' } as IProjectRepo;
+        beforeEach(async () => {
+            await environmentSecretsService.replaceAll([
+                { key: 'USED', value: 'used-value-1' },
+                { key: 'UNUSED', value: 'unused-value-2' },
+            ]);
+            await projectEnvFileService.dbUpsert('p1', [{ key: 'PROJ', value: 'proj-value-3' }]);
+            await testDb.updateTable('project_repos').set({ setup_sh_body: 'echo ${variable.USED}' } as never).where('id', '=', 'p1').execute();
+            await insertProjectRepo('p1', { id: 'repo-without-script' });
+        });
+
+        it('a) jobSecretValues returns only what the repos’ scripts reference, for the runner’s OS', async () => {
+            expect(await jobSecretValues('p1', ['p1'], false)).toEqual(['used-value-1']);
+            expect(await jobSecretValues('p1', ['p1'], true)).toEqual([]); // setup_ps1_body is empty
+            expect(await jobSecretValues('p1', [], false)).toEqual([]);
+            expect(await jobSecretValues('p1', ['p1', 'repo-without-script'], false)).toEqual(['used-value-1']);
+        });
+
+        it('b) jobSecretValues decrypts nothing when no script has a placeholder', async () => {
+            const spy = vi.spyOn(environmentSecretsService, 'decryptAll');
+            await jobSecretValues('p1', ['repo-without-script'], false);
+            expect(spy).not.toHaveBeenCalled();
+        });
+
+        it('c) runnerCommand after setup sends the referenced values only, and the server masks the rest', async () => {
+            sock.reply = () => ({ kind: 'fail', output: 'leak unused-value-2 and proj-value-3', exit_code: 1, log_path: null });
+            const out = await runnerCommand({ ...run(), setup_done: true }, repo, 'cat .env', { step_id: 's', step_label: 'T' });
+            const payload = sock.of('job.start')[0]!.payload as ICommandRunPayload;
+            expect(payload.redact).toEqual(['used-value-1']);
+            expect(JSON.stringify(payload)).not.toContain('unused-value-2');
+            expect(out).toMatchObject({ kind: 'fail', output: 'leak *** and ***' });
+        });
+
+        it('d) runnerCommand before any setup sends no secret', async () => {
+            sock.reply = () => ({ kind: 'ran', exit_code: 0 });
+            await runnerCommand({ ...run(), setup_done: false }, repo, 'npm test', { step_id: 's', step_label: 'T' });
+            expect((sock.of('job.start')[0]!.payload as ICommandRunPayload).redact).toEqual([]);
+        });
     });
 });

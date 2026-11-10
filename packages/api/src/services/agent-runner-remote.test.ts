@@ -8,6 +8,8 @@ import { insertAgent, insertItem, insertProject, insertProjectRepo } from '../..
 import { connectFake, makeRunner, until, type FakeSocket } from '../../tests/_fake-runner.js';
 import { disconnectRunner, resetRunnerGateway } from './runner-rpc.js';
 import { agentsService } from './agents.js';
+import { environmentSecretsService } from './environment-secrets.js';
+import { projectEnvFileService } from './project-env-file.js';
 import { RUNNER_LOST_MARKER, spawnAgentRunOnRunner, type IRemoteRunInput } from './agent-runner-remote.js';
 
 let runnerId: string;
@@ -181,6 +183,65 @@ describe('spawnAgentRunOnRunner', { timeout: 90_000 }, () => {
             expect(payloads()[0]!.setup).toEqual([]);
             const row = await testDb.selectFrom('agent_runs').select('parent_run_id').where('id', '=', runId).executeTakeFirstOrThrow();
             expect(row.parent_run_id).toBe('first');
+        });
+
+        describe('only the secrets the checkout uses', () => {
+            // The fake runner says win32, so the PowerShell body is the one shipped.
+            beforeEach(async () => {
+                await environmentSecretsService.replaceAll([
+                    { key: 'USED', value: 'used-value-1' },
+                    { key: 'UNUSED', value: 'unused-value-2' },
+                ]);
+                await projectEnvFileService.dbUpsert('p1', [{ key: 'PROJ', value: 'proj-value-3' }]);
+                await testDb.updateTable('project_repos').set({ setup_ps1_body: 'echo ${variable.USED}' } as never).where('id', '=', 'p1').execute();
+            });
+            const agentRun = () => sock.of('job.start').find((m) => m.job_type === 'agent.run')!.payload as IAgentRunPayload;
+
+            it('e) ships only the secrets the setup scripts reference, and stores the output masked with all of them', async () => {
+                sock.reply = (start) => {
+                    sock.receive({ type: 'job.event', job_id: start.job_id, stream: 'stdout', lines: ['leak unused-value-2'] });
+                    return { exit: 0, output: 'leak unused-value-2' };
+                };
+                const runId = await spawnAgentRunOnRunner(step());
+                const row = await settled(runId);
+                const payload = agentRun();
+                expect(payload.redact).toEqual(['used-value-1']);
+                expect(JSON.stringify(payload)).not.toContain('unused-value-2');
+                expect(JSON.stringify(payload)).not.toContain('proj-value-3');
+                expect(row.output_text).toContain('leak ***');
+                expect(row.output_text).not.toContain('unused-value-2');
+            });
+
+            it('e2) a run the runner loses mid-stream keeps its streamed output masked', async () => {
+                sock.reply = (start) => {
+                    sock.receive({ type: 'job.event', job_id: start.job_id, stream: 'stdout', lines: ['leak proj-value-3'] });
+                    setImmediate(() => disconnectRunner(runnerId, 'revoked'));
+                    return undefined;
+                };
+                const row = await settled(await spawnAgentRunOnRunner(step()));
+                expect(row.output_text).toContain('leak ***');
+                expect(row.output_text).not.toContain('proj-value-3');
+            });
+
+            it('f) a retry that skips setup still carries what the first step shipped', async () => {
+                sock.reply = () => ({ exit: 0, output: '' });
+                await settled(await spawnAgentRunOnRunner(step({ skipSetup: true })));
+                const payload = agentRun();
+                expect(payload.setup).toEqual([]);
+                expect(payload.redact).toEqual(['used-value-1']);
+            });
+
+            it('g) a run with no workflow run carries no secret', async () => {
+                sock.reply = () => ({ exit: 0, output: '' });
+                await settled(await spawnAgentRunOnRunner(input({ issueType: 'task', issueId: itemId, projectId: 'p1', effectiveProjectId: 'p1' })));
+                expect(agentRun().redact).toEqual([]);
+            });
+
+            it('h) a setup failure the runner reports is stored masked with the full set', async () => {
+                sock.reply = () => ({ setup_failed: { kind: 'nonzero', output: 'boom proj-value-3', exit_code: 1 } });
+                const row = await settled(await spawnAgentRunOnRunner(step()));
+                expect(row.setup_output_text).toBe('boom ***');
+            });
         });
 
         it('a setup failure on a run cancelled meanwhile leaves it cancelled', async () => {

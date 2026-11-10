@@ -157,6 +157,10 @@ atlas-runner run --name laptop
 - A queued Task runs on its owner's online runner with a free slot, else on a shared runner if its
   project allows them (below). If neither exists it waits, and the Queue says so. Org admins see
   every runner under **Admin → Runners** and can revoke any.
+- What a runner receives: the files a step needs, a short-lived run token, and each repo's setup
+  script with its `${variable.KEY}` placeholders filled in. The only secret values a runner ever
+  holds are the ones those scripts use; other org and project secrets stay on the server, which
+  masks every secret value in the output a runner sends back before it is stored or shown.
 
 ### Shared runners (always-on)
 

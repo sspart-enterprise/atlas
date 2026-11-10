@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     mergeSecrets,
+    referencedValues,
     substitute,
     UnknownSecretError,
 } from './secret-substitution.js';
@@ -95,5 +96,13 @@ describe('mergeSecrets', () => {
         expect(mergeSecrets(env, undefined).get('A')).toBe('1');
         expect(mergeSecrets(undefined, env).get('A')).toBe('1');
         expect(mergeSecrets(undefined, undefined).size).toBe(0);
+    });
+});
+
+describe('referencedValues', () => {
+    it('referencedValues returns each referenced value once and skips unknown keys', () => {
+        const vars = new Map([['A', 'aaaa'], ['B', 'bbbb']]);
+        expect(referencedValues('x ${variable.A} ${variable.A} ${variable.NOPE} ${B}', vars)).toEqual(['aaaa']);
+        expect(referencedValues('no placeholders', vars)).toEqual([]);
     });
 });

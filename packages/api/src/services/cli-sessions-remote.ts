@@ -16,7 +16,7 @@ import { cliSessionScope } from './sse-streams.js';
 import { callRunner, isRunnerOnline, runnerInfo } from './runner-rpc.js';
 import { runnerOfflineError, secretValues, toRunnerRepo, userRunner } from './runner-exec.js';
 import { stageBundle } from './agent-runner-remote.js';
-import { setupScriptFor } from './project-setup-runner.js';
+import { redactSecretValues, setupScriptFor } from './project-setup-runner.js';
 import { mintSessionToken } from './run-token.js';
 import { ingestTranscript } from './cli-transcript-ingest.js';
 import { projectReposService } from './project-repos.js';
@@ -125,7 +125,8 @@ export async function createSessionOnRunner(reply: FastifyReply, c: IRemoteCreat
         folder: null,
         bundle: staged.bundle,
         setup: setup.script ? [{ repo_id: c.repo.id, script: setup.script }] : [],
-        redact: await secretValues(c.project.id),
+        // Only what the script substitutes; never the full secret set (ADR 0036).
+        redact: setup.referenced,
         initial_prompt: initialPrompt,
         session_token: mintSessionToken({ session_id: c.sessionId, user_id: c.userId, project_id: c.project.id }),
         idle_ms: await idleMs(c.userId),
@@ -133,7 +134,10 @@ export async function createSessionOnRunner(reply: FastifyReply, c: IRemoteCreat
     try {
         await callRunner<ITerminalJobResult>(runnerId, 'terminal', payload, { cliSessionId: c.sessionId });
     } catch (err) {
-        const message = (err as Error).message;
+        // The runner masked only what it was sent; mask with every secret, or say nothing of the output.
+        const raw = (err as Error).message;
+        const mask = await secretValues(c.project.id).catch(() => null);
+        const message = mask ? redactSecretValues(raw, mask) : raw.startsWith('project setup script failed') ? 'project setup script failed' : 'the terminal could not start';
         cleanup(runnerId, ref, c.repo.id);
         if (message.startsWith('project setup script failed')) {
             await db.deleteFrom('cli_sessions').where('id', '=', c.sessionId).execute();

@@ -135,7 +135,7 @@ export interface IAgentRunPayload {
     home_files: Record<string, string>;
     /** Per-repo setup scripts with secrets already substituted, for the runner's OS. */
     setup: Array<{ repo_id: string; script: string }>;
-    /** Secret values to mask in any output. */
+    /** Values this checkout's setup scripts substituted, to mask in output. Never the full secret set. */
     redact: string[];
     run_token: string;
     /** Checklist ids a simulated run ticks in its outcome block. */
@@ -152,6 +152,7 @@ export interface ICommandRunPayload extends IRunnerCheckoutRef {
     repo_id: string;
     command: string;
     timeout_ms: number;
+    /** Values this checkout's setup scripts substituted, to mask in output. Never the full secret set. */
     redact: string[];
     /** Where the step's log goes under `.atlas/checks/` (and the per-attempt copy). */
     log: { step_id: string; step_label: string; repo_name?: string };
@@ -203,6 +204,7 @@ export type ITerminalJobPayload =
           bundle: Record<string, string>;
           /** Setup scripts, start only (secrets substituted for the runner's OS). */
           setup: Array<{ repo_id: string; script: string }>;
+          /** Values this checkout's setup scripts substituted, to mask in output. Never the full secret set. */
           redact: string[];
           initial_prompt: string | null;
           /** Session-scoped token for the runner's local MCP + API proxy. */

@@ -32,6 +32,16 @@ export function substitute(template: string, vars: ReadonlyMap<string, string>):
     });
 }
 
+/** The distinct values `template` substitutes; a key missing from `vars` is skipped (`substitute` reports it). */
+export function referencedValues(template: string, vars: ReadonlyMap<string, string>): string[] {
+    const values = new Set<string>();
+    for (const [, key] of template.matchAll(PLACEHOLDER_RE)) {
+        const value = vars.get(key as string);
+        if (value !== undefined) values.add(value);
+    }
+    return [...values];
+}
+
 export function mergeSecrets(
     environmentSecrets: ReadonlyMap<string, string> | undefined,
     projectSecrets: ReadonlyMap<string, string> | undefined,

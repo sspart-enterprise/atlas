@@ -18,6 +18,7 @@ import { runRepos } from './run-repos.js';
 import { mergeSecrets } from './secret-substitution.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService } from './project-env-file.js';
+import { redactSecretValues, setupScriptFor } from './project-setup-runner.js';
 
 // The engine's git and script steps for a run pinned to a runner.
 // Each wrapper names the run's repos and branch; the runner derives the
@@ -38,6 +39,8 @@ export interface IRunRef {
     project_id: string | null;
     item_id: string | null;
     branch: string | null;
+    /** A setup script has been shipped for this checkout: its jobs may print what it substituted. */
+    setup_done?: boolean;
 }
 
 export function toRunnerRepo(repo: IProjectRepo): IRunnerRepo {
@@ -85,11 +88,22 @@ export async function runnerGitOp(run: IRunRef, repoId: string, op: GitOp): Prom
     return callRunner<IGitOpResult>(runnerOf(run), 'git.op', { ...ref, repo_id: repoId, ...op }, { workflowRunId: run.id, timeoutMs: 30 * 60_000 });
 }
 
-/** Every secret value a project's runs may print, for the runner to mask (never stored in runner_jobs). */
+/** Every org + project secret value, for masking on the server. Never put this in a runner payload (ADR 0036). */
 export async function secretValues(projectId: string | null): Promise<string[]> {
     const envSecrets = await environmentSecretsService.decryptAll();
     const projectVars = projectId ? await projectEnvFileService.dbList(projectId) : [];
     return [...mergeSecrets(envSecrets, new Map(projectVars.map((v) => [v.key, v.value]))).values()];
+}
+
+/** The secret values the setup scripts of `repoIds` (for the runner's OS) substitute: all a runner job is sent to mask. */
+export async function jobSecretValues(projectId: string, repoIds: readonly string[], windows: boolean): Promise<string[]> {
+    const values = new Set<string>();
+    for (const repoId of repoIds) {
+        const s = await setupScriptFor(projectId, repoId, windows);
+        // A script that cannot resolve shipped nothing; the server mask still covers its output.
+        if (s.ok) for (const v of s.referenced) values.add(v);
+    }
+    return [...values];
 }
 
 export async function runnerCommand(
@@ -99,20 +113,24 @@ export async function runnerCommand(
     log: { step_id: string; step_label: string; repo_name?: string },
 ): Promise<ICommandRunResult> {
     const { ref } = await checkoutRef(run);
+    let mask: string[];
     let redact: string[];
     try {
-        redact = await secretValues(repo.project_id);
+        mask = await secretValues(repo.project_id);
+        // Only a checkout a setup script ran in can hold what it wrote (ADR 0036).
+        redact = run.setup_done && repo.project_id ? await jobSecretValues(repo.project_id, ref.repos.map((r) => r.id), runnerInfo(runnerOf(run))?.os === 'win32') : [];
     } catch {
         // Without the secret set nothing could be masked: report the step as not run (ADR 0020).
         return { kind: 'unavailable', reason: 'the secret set could not be loaded to mask the output' };
     }
     const timeout = Number(process.env['ATLAS_GATE_TIMEOUT_MS']) || 600_000;
-    return callRunner<ICommandRunResult>(
+    const result = await callRunner<ICommandRunResult>(
         runnerOf(run),
         'command.run',
         { ...ref, repo_id: repo.id, command, timeout_ms: timeout, redact, log },
         { workflowRunId: run.id, timeoutMs: timeout + 60_000 },
     );
+    return 'output' in result ? { ...result, output: redactSecretValues(result.output, mask) } : result;
 }
 
 /** Why a Task cannot start on any runner open to it right now (the Queue shows it). */

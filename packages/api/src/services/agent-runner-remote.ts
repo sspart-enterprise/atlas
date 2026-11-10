@@ -14,9 +14,9 @@ import { buildWorktreePreamble } from './worktree-orchestrator.js';
 import { agentIdToSlug } from './commands-assembler.js';
 import { normalizeModelForCli } from './cli-model-naming.js';
 import { mintRunToken, RUN_TOKEN_TTL_MS } from './run-token.js';
-import { setupScriptFor } from './project-setup-runner.js';
+import { redactSecretValues, setupScriptFor } from './project-setup-runner.js';
 import { callRunner, runnerInfo } from './runner-rpc.js';
-import { checkoutRef, isRunnerGone, secretValues } from './runner-exec.js';
+import { checkoutRef, isRunnerGone, jobSecretValues, secretValues } from './runner-exec.js';
 import { completeRun, errorRun, runOutputRegistry } from './agent-runner.js';
 
 /** Tags a step that failed because its runner vanished; the engine parks such a run `runner_offline`. */
@@ -161,9 +161,10 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
     if (!input.existingRunId) broadcastSSE({ type: 'run_queued', agentId: agent.id, runId, ...item }, projectScope(effectiveProjectId));
     broadcastSSE({ type: 'agent_status', agentId: agent.id, runId, ...item, status: 'queued' }, projectScope(effectiveProjectId));
 
+    let mask: string[] = [];
     setTimeout(() => {
         void execute().catch((err: unknown) =>
-            errorRun(runId, agent.id, issueType, issueId, `${isRunnerGone(err) ? `${RUNNER_LOST_MARKER} ` : ''}${(err as Error).message}`),
+            errorRun(runId, agent.id, issueType, issueId, `${isRunnerGone(err) ? `${RUNNER_LOST_MARKER} ` : ''}${redactSecretValues((err as Error).message, mask)}`),
         );
     }, 200);
     return runId;
@@ -173,14 +174,21 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
         if (promoted.numUpdatedRows === 0n) return;
         broadcastSSE({ type: 'agent_status', agentId: agent.id, runId, ...item, status: 'in_progress' }, projectScope(effectiveProjectId));
 
+        // The full set masks what comes back here; the runner is sent only what the scripts substitute (ADR 0036).
+        mask = await secretValues(effectiveProjectId);
         const windows = runnerInfo(runnerId)?.os === 'win32';
         const setup: IAgentRunPayload['setup'] = [];
+        const redact = new Set<string>();
         if (checkout && effectiveProjectId && workflowRun && !workflowRun.skipSetup) {
             for (const repo of repos) {
                 const s = await setupScriptFor(effectiveProjectId, repo.id, windows);
                 if (!s.ok) return failSetup({ kind: s.kind, output: s.output });
                 if (s.script) setup.push({ repo_id: repo.id, script: s.script });
+                for (const v of s.referenced) redact.add(v);
             }
+        } else if (checkout && effectiveProjectId && workflowRun) {
+            // A retry reuses the checkout the first step's scripts wrote into.
+            for (const v of await jobSecretValues(effectiveProjectId, repos.map((r) => r.id), windows)) redact.add(v);
         }
         const checklist = await db.selectFrom('agent_checklists').select('id').where('agent_id', '=', agent.id).execute();
         const payload: IAgentRunPayload = {
@@ -191,7 +199,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
             bundle,
             home_files: homeFiles,
             setup,
-            redact: await secretValues(effectiveProjectId),
+            redact: [...redact],
             run_token: mintRunToken({ run_id: runId, agent_id: agent.id, user_id: input.triggeredByUserId, project_id: effectiveProjectId }, RUN_TOKEN_TTL_MS),
             checklist_ids: checklist.map((c) => Number(c.id)),
             cwd: input.cwd ?? null,
@@ -200,15 +208,17 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
         let output = '';
         runOutputRegistry.set(runId, '');
         const scope = runScope(runId);
+        // Stored text is masked whole too, so a multi-line secret split across lines is still caught.
         const flush = setInterval(() => {
-            void db.updateTable('agent_runs').set({ output_text: output }).where('id', '=', runId).execute().catch(() => undefined);
+            void db.updateTable('agent_runs').set({ output_text: redactSecretValues(output, mask) }).where('id', '=', runId).execute().catch(() => undefined);
         }, 10_000);
         try {
             const result = await callRunner<IAgentRunResult>(runnerId, 'agent.run', payload, {
                 workflowRunId: workflowRun?.id ?? null,
                 agentRunId: runId,
                 onEvent: (_stream, lines) => {
-                    for (const line of lines) {
+                    for (const raw of lines) {
+                        const line = redactSecretValues(raw, mask);
                         output += `${line}\n`;
                         broadcastSSE({ type: 'agent_output', agentId: agent.id, runId, output: line }, scope);
                     }
@@ -216,11 +226,12 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
                 },
             });
             if ('setup_failed' in result) return await failSetup(result.setup_failed);
-            if (result.exit === 0) await completeRun(runId, agent.id, issueType, issueId, result.output);
-            else await errorRun(runId, agent.id, issueType, issueId, `CLI exited with code ${result.exit ?? 'unknown'}\n\n${result.output}`);
+            const out = redactSecretValues(result.output, mask);
+            if (result.exit === 0) await completeRun(runId, agent.id, issueType, issueId, out);
+            else await errorRun(runId, agent.id, issueType, issueId, `CLI exited with code ${result.exit ?? 'unknown'}\n\n${out}`);
         } catch (err) {
             // The runner went away mid-run: store what it streamed so `errorRun` keeps it, and prices it.
-            await db.updateTable('agent_runs').set({ output_text: output }).where('id', '=', runId).execute().catch(() => undefined);
+            await db.updateTable('agent_runs').set({ output_text: redactSecretValues(output, mask) }).where('id', '=', runId).execute().catch(() => undefined);
             throw err;
         } finally {
             clearInterval(flush);
@@ -233,7 +244,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
         if (current?.status !== 'cancelled') {
             await db
                 .updateTable('agent_runs')
-                .set({ status: 'setup_failed', setup_output_text: failed.output, completed_at: new Date().toISOString() })
+                .set({ status: 'setup_failed', setup_output_text: redactSecretValues(failed.output, mask), completed_at: new Date().toISOString() })
                 .where('id', '=', runId)
                 .execute();
             broadcastSSE(
