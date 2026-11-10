@@ -84,7 +84,7 @@ export function AdminOrg() {
 
     if (user && user.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4, maxWidth: 880 }}>
+        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
             <PageHeader
                 icon="enterprise"
                 title="Org settings"
