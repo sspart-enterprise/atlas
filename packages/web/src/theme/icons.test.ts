@@ -23,7 +23,8 @@ const ALL_NAMES = new Set(
 
 function sources(cwd: string, pattern: string): string[] {
     return globSync(pattern, { cwd })
-        .filter((f) => !f.includes('.test.') && !f.includes('node_modules'))
+        // Test fixtures ship no UI (factories hold values like 'groups').
+        .filter((f) => !f.includes('.test.') && !f.includes('test-utils/') && !f.includes('node_modules'))
         .map((f) => join(cwd, f));
 }
 
