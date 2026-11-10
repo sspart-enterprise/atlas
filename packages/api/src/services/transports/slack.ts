@@ -2,6 +2,11 @@ import { TRANSPORT_TIMEOUT_MS, type ExternalNotificationTransport } from './type
 
 const SLACK_ENDPOINT_LABEL = 'Slack (incoming webhook)';
 
+// Slack mrkdwn treats & < > as control characters (<!channel>, <url|label>).
+function escapeMrkdwn(text: string): string {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 async function postSlackMessage(url: string, message: string): Promise<void> {
     const res = await fetch(url, {
         method: 'POST',
@@ -20,7 +25,7 @@ export const slackTransport: ExternalNotificationTransport = {
 
     async send(message: string, c): Promise<void> {
         if (!c.webhook_url) return;
-        await postSlackMessage(c.webhook_url, message);
+        await postSlackMessage(c.webhook_url, escapeMrkdwn(message));
     },
 
     async test(c) {

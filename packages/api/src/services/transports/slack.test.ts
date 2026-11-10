@@ -29,6 +29,12 @@ describe('slackTransport', () => {
         );
     });
 
+    it('escapes & < > so a Task title cannot mention the channel or spoof a link', async () => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok', { status: 200 }));
+        await slackTransport.send('<!channel> & x', channel());
+        expect(fetchSpy.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ text: '&lt;!channel&gt; &amp; x' }));
+    });
+
     it('throws with the status and body on a refusal', async () => {
         vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('no_service', { status: 404 }));
         await expect(slackTransport.send('hi', channel())).rejects.toThrow('Slack webhook error 404: no_service');

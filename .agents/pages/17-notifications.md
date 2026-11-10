@@ -9,7 +9,7 @@ Two-tab notifications hub. The **Notification Log** tab is the delivery queue (s
 - Loading: three skeleton rows (`aria-busy`) while the first feed page loads — never the empty state.
 - Error: `Alert` "Could not load notifications: <message>" in place of both tabs (before 2026-10-16 a failed load read as "No External Channel Yet" / "Nothing here yet.").
 - Per-tab empty + populated states.
-- A metadata subtitle line shows the channel: "connected to <endpoint> · last delivery <age>"; "<Telegram|Teams|Slack> set up, not tested yet · last delivery …" when the active provider has credentials but no endpoint label yet; or red **not connected** with a **Settings → Notifications** link (a real router link, keyboard-focusable). "Connected" means the ACTIVE provider has its credentials (`isExternalChannelConnected`: Telegram token + chat id, Teams or Slack webhook) — a Telegram token left behind after switching to Teams does not count.
+- A metadata subtitle line shows the channel: "connected to <endpoint> · last delivery <age>"; "<Telegram|Microsoft Teams|Slack> set up, not tested yet · last delivery …" when the active provider has credentials but no endpoint label yet; or red **not connected** with a **Settings → Notifications** link (a real router link, keyboard-focusable). "Connected" means the ACTIVE provider has its credentials (`isExternalChannelConnected`: Telegram token + chat id, Teams or Slack webhook) — a Telegram token left behind after switching to Teams does not count.
 
 ## UI elements
 **Page header**
