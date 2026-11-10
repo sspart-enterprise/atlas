@@ -38,7 +38,7 @@ vi.mock('../services/license-key.js', async () => ({
     LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
 }));
 
-import { buildTestApp, createTestUser, runAs } from '../../tests/_auth.js';
+import { addMember, buildTestApp, createTestUser, runAs } from '../../tests/_auth.js';
 import { daysFrom, testLicense } from '../../tests/_license.js';
 import { installLicense, loadLicense } from '../services/license.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
@@ -873,5 +873,90 @@ describe('workflow service — refusals and edges', () => {
         expect(res.statusCode).toBe(204);
         const item = await testDb.selectFrom('items').select(['workflow_id', 'status']).where('id', '=', 'ATL-1').executeTakeFirstOrThrow();
         expect(item).toEqual({ workflow_id: null, status: 'ready' });
+    });
+});
+
+
+describe('bulk queue', () => {
+    const queue = (wfId: string, item_ids: unknown) =>
+        app.inject({ method: 'POST', url: `/api/workflows/${wfId}/queue`, payload: { item_ids } });
+    const row = async (id: string) =>
+        testDb.selectFrom('items').select(['workflow_id', 'status']).where('id', '=', id).executeTakeFirstOrThrow();
+
+    it('a) queues every Task and promotes drafts to ready', async () => {
+        const wf = (await createWorkflow()).json();
+        await insertItem({ id: 'ATL-5', type: 'task', project_id: 'p1', status: 'draft' });
+        const res = await queue(wf.id, ['ATL-1', 'ATL-5']);
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({ queued: ['ATL-1', 'ATL-5'], failed: [] });
+        expect(await row('ATL-1')).toEqual({ workflow_id: wf.id, status: 'ready' });
+        expect(await row('ATL-5')).toEqual({ workflow_id: wf.id, status: 'ready' });
+    });
+
+    it('b) reports each bad id and still queues the good ones', async () => {
+        const wf = (await createWorkflow()).json();
+        await insertItem({ id: 'ATL-8', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-1', parent_type: 'task', repo_ids: ['p1'] });
+        await insertItem({ id: 'ATL-9', type: 'task', project_id: 'p1', repo_ids: [] });
+        const res = await queue(wf.id, ['ATL-1', 'ATL-8', 'NOPE-1', 'ATL-9']);
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({
+            queued: ['ATL-1'],
+            failed: [
+                { id: 'ATL-8', error: 'Only Tasks are queued for workflows' },
+                { id: 'NOPE-1', error: 'Item not found' },
+                { id: 'ATL-9', error: 'This Task has no repos — add one to the project first' },
+            ],
+        });
+    });
+
+    it('c) an id in a project the caller cannot see fails the whole request with 404 and queues nothing', async () => {
+        const wf = (await createWorkflow()).json();
+        await insertProject('p2', 'OTH', { git_path: '/tmp/repo2' });
+        await insertItem({ id: 'OTH-1', type: 'task', project_id: 'p2', status: 'draft' });
+        const { user, cookie } = await createTestUser({ org_role: 'member' });
+        await addMember('p1', user.id, 'member');
+        const res = await app.inject({
+            method: 'POST',
+            url: `/api/workflows/${wf.id}/queue`,
+            headers: { cookie },
+            payload: { item_ids: ['ATL-1', 'OTH-1'] },
+        });
+        expect(res.statusCode).toBe(404);
+        expect((await row('ATL-1')).workflow_id).toBeNull();
+        expect((await row('OTH-1')).workflow_id).toBeNull();
+    });
+
+    it('d) a viewer of the project gets 403', async () => {
+        const wf = (await createWorkflow()).json();
+        const { user, cookie } = await createTestUser({ org_role: 'member' });
+        await addMember('p1', user.id, 'viewer');
+        const res = await app.inject({
+            method: 'POST',
+            url: `/api/workflows/${wf.id}/queue`,
+            headers: { cookie },
+            payload: { item_ids: ['ATL-1'] },
+        });
+        expect(res.statusCode).toBe(403);
+        expect((await row('ATL-1')).workflow_id).toBeNull();
+    });
+
+    it('e) duplicate ids are queued once', async () => {
+        const wf = (await createWorkflow()).json();
+        expect((await queue(wf.id, ['ATL-1', 'ATL-1'])).json()).toEqual({ queued: ['ATL-1'], failed: [] });
+    });
+
+    it('f) rejects an empty list and more than 100 ids with 400', async () => {
+        const wf = (await createWorkflow()).json();
+        expect((await queue(wf.id, [])).statusCode).toBe(400);
+        expect((await queue(wf.id, Array.from({ length: 101 }, (_, i) => `X-${i}`))).statusCode).toBe(400);
+    });
+
+    it('g) a Task of another project than the workflow is reported, not queued', async () => {
+        const wf = (await createWorkflow()).json();
+        await insertProject('p2', 'OTH', { git_path: '/tmp/repo2' });
+        await insertItem({ id: 'OTH-1', type: 'task', project_id: 'p2', status: 'draft' });
+        const res = await queue(wf.id, ['OTH-1']);
+        expect(res.json()).toEqual({ queued: [], failed: [{ id: 'OTH-1', error: 'That workflow belongs to a different project' }] });
+        expect((await row('OTH-1')).workflow_id).toBeNull();
     });
 });

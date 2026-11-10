@@ -82,8 +82,7 @@ between runner and server, GitHub Enterprise Server. Each is mocked (`_mock-oidc
 runner, stubbed `gh`); a customer pilot must confirm them.
 
 **Known limits that are by design, not bugs:** one running Task per repo (ADR 0029), so a parked run
-keeps its repo until answered; there is no
-bulk "queue all" for a sprint yet; transcripts are viewed one run at a time (no team-wide search/export);
+keeps its repo until answered; transcripts are viewed one run at a time (no team-wide search/export);
 no budgets or spend alerts.
 
 ---

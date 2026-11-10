@@ -240,6 +240,12 @@ export const StartWorkflowRunSchema = z.object({
 
 /** Queue an item for a workflow, or take it off every workflow with null. */
 export const SetItemWorkflowSchema = z.object({ workflow_id: ID.nullable() });
+export const BulkQueueSchema = z.object({ item_ids: z.array(ID).min(1).max(100) });
+
+export interface IBulkQueueResult {
+    queued: string[];
+    failed: Array<{ id: string; error: string }>;
+}
 
 export const CreateWorkflowFromTemplateSchema = z.object({
     template_id: ID,

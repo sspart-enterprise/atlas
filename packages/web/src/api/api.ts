@@ -89,6 +89,7 @@ import type {
 } from '@atlas/shared';
 import type {
     CreateWorkflowInput,
+    IBulkQueueResult,
     IPublishedWorkflow,
     IPublishedWorkflowDetail,
     IWorkflow,
@@ -1319,6 +1320,10 @@ export const api = {
         itemRuns: (itemId: string) => get<IWorkflowRunSummary[]>(`/items/${itemId}/workflow-runs`),
         setItemWorkflow: (itemId: string, workflowId: string | null) =>
             put<void>(`/items/${itemId}/workflow`, { workflow_id: workflowId }),
+        queueItems: (workflowId: string, itemIds: string[]) =>
+            post<IBulkQueueResult>(`/workflows/${encodeURIComponent(workflowId)}/queue`, {
+                item_ids: itemIds,
+            }),
         // Stores the export bundle in the Marketplace; again replaces the entry.
         publish: (id: string) =>
             post<IPublishedWorkflow>(`/workflows/${encodeURIComponent(id)}/publish`, {}),

@@ -257,6 +257,19 @@ function agentRunWrite(min: ProjectRole, check?: IProjectRule['check']) {
     };
 }
 
+/** The single route's `member(ITEM)` rule applied to every id; ids matching no item are the handler's to report. */
+const bulkItemsMember: RouteRule = {
+    custom: async (req) => {
+        const ids = body(req)['item_ids'];
+        if (!Array.isArray(ids)) return;
+        const strs = ids.filter((i): i is string => typeof i === 'string');
+        if (strs.length === 0) return;
+        const rows = await db.selectFrom('items').select('project_id').distinct().where('id', 'in', strs).execute();
+        const { requireProjectRole } = await import('./authz.js');
+        for (const r of rows) await requireProjectRole(req, r.project_id, 'member');
+    },
+};
+
 const viewer = (project: Resolver): IProjectRule => ({ project, min: 'viewer' });
 const member = (project: Resolver, extra: Partial<IProjectRule> = {}): IProjectRule => ({ project, min: 'member', ...extra });
 const admin = (project: Resolver): IProjectRule => ({ project, min: 'admin' });
@@ -553,6 +566,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/workflow-runs/:id/resume': member(workflowRunParam, { check: ownTask(runItem) }),
     'GET /api/items/:id/workflow-runs': viewer(ITEM),
     'PUT /api/items/:id/workflow': member(ITEM),
+    'POST /api/workflows/:id/queue': bulkItemsMember,
     'POST /api/run': member(runTarget, {
         orphan: 'any',
         check: ownTask(async (req) => str(body(req)['issue_id'])),

@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { auditFrom } from '../services/audit.js';
 import { z } from 'zod';
 import {
+    BulkQueueSchema,
     CreateWorkflowFromTemplateSchema,
     CreateWorkflowSchema,
     SetItemWorkflowSchema,
@@ -373,5 +374,11 @@ export async function workflowsRoutes(app: FastifyInstance) {
         const { workflow_id } = parseBody(SetItemWorkflowSchema, req.body);
         await workflowsService.setItemWorkflow(id, workflow_id);
         return reply.status(204).send();
+    });
+
+    app.post('/api/workflows/:id/queue', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const { item_ids } = parseBody(BulkQueueSchema, req.body);
+        return reply.send(await workflowsService.queueItems(id, item_ids));
     });
 }

@@ -5,10 +5,11 @@ import { api } from '../api/api.js';
 // Every workflow query sits under ['workflows'] so one prefix invalidation
 // (SSE `workflow_run_updated`, a save) refreshes list, detail and templates.
 
-export function useWorkflows(projectId?: string | null) {
+export function useWorkflows(projectId?: string | null, opts: { enabled?: boolean } = {}) {
     return useQuery({
         queryKey: ['workflows', 'list', projectId ?? null],
         queryFn: () => api.workflows.list(projectId ?? undefined),
+        enabled: opts.enabled ?? true,
     });
 }
 
@@ -242,6 +243,19 @@ export function useSetItemWorkflow() {
                 void qc.invalidateQueries({ queryKey: [key] });
             }
             void qc.invalidateQueries({ queryKey: ['item-workflow-runs', itemId] });
+        },
+    });
+}
+
+export function useQueueItems() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: ({ workflowId, itemIds }: { workflowId: string; itemIds: string[] }) =>
+            api.workflows.queueItems(workflowId, itemIds),
+        onSuccess: () => {
+            for (const key of ['tasks', 'issues', 'workflow-queue']) {
+                void qc.invalidateQueries({ queryKey: [key] });
+            }
         },
     });
 }

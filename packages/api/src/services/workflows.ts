@@ -11,6 +11,7 @@ import {
     validateWorkflowGraph,
     type AgentEffort,
     type CreateWorkflowInput,
+    type IBulkQueueResult,
     type IWorkflow,
     type IWorkflowGraph,
     type IWorkflowRunDetail,
@@ -768,6 +769,21 @@ export const workflowsService = {
         // Start it now if its workflow picks up Ready Tasks, instead of up to
         // a minute later on the tick.
         if (workflowId) void kickWorkflowDispatch('task_queued');
+    },
+
+    async queueItems(workflowId: string, itemIds: string[]): Promise<IBulkQueueResult> {
+        if (!(await this.get(workflowId))) throw new ApiError('not_found', 'Workflow not found', 404);
+        const result: IBulkQueueResult = { queued: [], failed: [] };
+        for (const id of new Set(itemIds)) {
+            try {
+                await this.setItemWorkflow(id, workflowId);
+                result.queued.push(id);
+            } catch (err) {
+                if (!(err instanceof ApiError)) throw err;
+                result.failed.push({ id, error: err.message });
+            }
+        }
+        return result;
     },
 
     /** Delete guard: a workflow a Sub-tasks step runs cannot be deleted. */

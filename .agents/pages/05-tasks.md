@@ -14,6 +14,8 @@ List every Task across all projects (ADR 0015: a Task is the top-level item; its
 ## UI elements
 - **Test tag** — a row made by an agent test run (`is_test`) shows a small `TEST` pill (science icon, tooltip "Created by an agent test run") after the title, in the table and the mobile list. Test items are listed, not hidden (migration 002).
 
+- **Bulk queue** (table view, desktop only) — `TaskTable` gets a leading checkbox column (`aria-label="Select <id>"`, a click does not open the row) on rows where the caller can write. With one or more selected, a `role="region"` "Bulk actions" bar sits above the table: `N selected` (mono) · **Workflow** select (the `input_kind === 'item'` workflows that are global or the selection's project's) · **Queue** (disabled until a workflow is picked, and while pending) · **Clear**. Selection spanning projects shows `Select Tasks from one project to queue them together.` and no picker (the picker lists one project's workflows). Toast: all queued → `Queued N Tasks for <workflow name>` and the selection clears; some failed → `Queued N of M. <first failed id>: <its error>` and only the failed ids stay selected. Draft Tasks become Ready (as `PUT /api/items/:id/workflow` does).
+
 **Header**
 - "Tasks" title + subtitle: `N tasks` · project name (when `?project=`) · `M ready` — both counts are of the rows listed, so they follow every filter and search (no longer `GET /api/tasks/stats`, which counted archived Tasks and ignored filters)
 - No archive toggle: only open Tasks and those done in the last 7 days ever load here (Kanban and table). Older done Tasks are found on the **Search** page (`/search`), never on this page
@@ -48,14 +50,17 @@ None.
 ## Hooks used
 - `useTasks(projectId?)` — `['tasks', {…}]` → `GET /api/tasks`
 - `useTransitionTask` (toasts every refusal itself), `useProjects`, `useAgents`, `useSettings`
+- `useWorkflows(projectId, { enabled })` — fetched only while Tasks of exactly one project are selected; `useQueueItems()` — invalidates `['tasks']`, `['issues']`, `['workflow-queue']`
 
 ## API endpoints touched
 - `GET /api/tasks?project_id=…`
 - `PATCH /api/tasks/:id/status` (Kanban; always `override=false` — the override path is the status picker, not the board)
 - `GET /api/projects`, `GET /api/agents`, `GET /api/settings`
+- `GET /api/workflows?project_id=…` (bulk bar), `POST /api/workflows/:id/queue` `{ item_ids }` → `{ queued, failed }`
 
 ## Permissions / guards
 - **New task** (header, FAB, empty-table CTA) is hidden when the caller can write in none of their projects (viewer everywhere); Kanban cards of projects where the caller is a viewer don't drag (`KanbanItem.locked`) — `useProjectRoles(projectIds)`.
+- Task checkboxes (and so the bulk bar) appear only for rows in projects where the caller can write; a viewer never sees one. The API enforces it too: `POST /api/workflows/:id/queue` needs `member` on every project of the ids (404 if any is invisible, 403 for a viewer).
 - Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks

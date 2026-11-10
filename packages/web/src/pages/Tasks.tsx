@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
+import { useToast } from '../hooks/useToast.js';
+import { useQueueItems, useWorkflows } from '../hooks/useWorkflows.js';
 import {
     TaskFiltersBar,
     TaskTable,
@@ -22,7 +24,7 @@ import { useAgents } from '../hooks/useAgents.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useProjectRoles } from '../hooks/useTeam.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
-import type { IssueStatus, ITaskListItem } from '@atlas/shared';
+import type { IssueStatus, ITaskListItem, IWorkflow } from '@atlas/shared';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -34,6 +36,95 @@ function matchesSearch(t: ITaskListItem, q: string): boolean {
     return [t.id, t.title, t.description].some((v) => v.toLowerCase().includes(needle));
 }
 
+function BulkBar({
+    selected,
+    projectIds,
+    onQueue,
+    onClear,
+    pending,
+}: {
+    selected: number;
+    projectIds: string[];
+    onQueue: (workflowId: string) => void;
+    onClear: () => void;
+    pending: boolean;
+}) {
+    const [workflowId, setWorkflowId] = useState('');
+    const projectId = projectIds.length === 1 ? (projectIds[0] ?? null) : null;
+    const { data: workflows = [] } = useWorkflows(projectId, { enabled: projectId !== null });
+    const options = workflows.filter(
+        (w) => w.input_kind === 'item' && (!w.project_id || w.project_id === projectId)
+    );
+    return (
+        <Box
+            role="region"
+            aria-label="Bulk actions"
+            sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 3,
+                flexWrap: 'wrap',
+                mb: 3,
+                px: 4,
+                py: 2,
+                background: ATLAS_PALETTE.white,
+                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                borderRadius: '12px',
+            }}
+        >
+            <Typography
+                sx={{ fontSize: 13, fontFamily: '"JetBrains Mono", monospace', fontWeight: 600 }}
+            >
+                {selected} selected
+            </Typography>
+            {projectId === null ? (
+                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                    Select Tasks from one project to queue them together.
+                </Typography>
+            ) : (
+                <>
+                    <Box
+                        component="select"
+                        aria-label="Workflow"
+                        value={workflowId}
+                        onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                            setWorkflowId(e.target.value)
+                        }
+                        sx={{
+                            height: 32,
+                            px: 1.5,
+                            borderRadius: '8px',
+                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            background: ATLAS_PALETTE.white,
+                            color: ATLAS_PALETTE.slate,
+                            fontSize: 13,
+                            fontFamily: 'inherit',
+                        }}
+                    >
+                        <option value="">Workflow…</option>
+                        {options.map((w) => (
+                            <option key={w.id} value={w.id}>
+                                {w.name}
+                            </option>
+                        ))}
+                    </Box>
+                    <Button
+                        variant="contained"
+                        size="small"
+                        disabled={!workflowId || pending}
+                        onClick={() => onQueue(workflowId)}
+                    >
+                        Queue
+                    </Button>
+                </>
+            )}
+            <Button size="small" onClick={onClear}>
+                Clear
+            </Button>
+        </Box>
+    );
+}
+
 export function Tasks() {
     useSetPageTitle('Tasks');
     const navigate = useNavigate();
@@ -42,6 +133,9 @@ export function Tasks() {
     const [params, setParams] = useSearchParams();
     const [viewMode, setViewMode] = useState<ViewMode>(() => loadViewMode('tasks'));
     const transitionTask = useTransitionTask();
+    const queueItems = useQueueItems();
+    const toast = useToast();
+    const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
 
     useEffect(() => {
         saveViewMode('tasks', viewMode);
@@ -71,6 +165,47 @@ export function Tasks() {
         error: tasksError,
         refetch: refetchTasks,
     } = useTasks(projectId);
+
+    const selectedProjectIds = useMemo(
+        () => [
+            ...new Set(scopedTasks.filter((t) => selectedIds.has(t.id)).map((t) => t.project_id)),
+        ],
+        [scopedTasks, selectedIds]
+    );
+
+    function toggleSelect(id: string) {
+        setSelectedIds((prev) => {
+            const next = new Set(prev);
+            if (!next.delete(id)) next.add(id);
+            return next;
+        });
+    }
+
+    async function queueSelected(workflowId: string) {
+        const ids = [...selectedIds];
+        try {
+            const res = await queueItems.mutateAsync({ workflowId, itemIds: ids });
+            const first = res.failed[0];
+            if (!first) {
+                const wfName =
+                    qc
+                        .getQueriesData<IWorkflow[]>({ queryKey: ['workflows', 'list'] })
+                        .flatMap(([, d]) => d ?? [])
+                        .find((w) => w.id === workflowId)?.name ?? workflowId;
+                toast.show({
+                    message: `Queued ${res.queued.length} ${res.queued.length === 1 ? 'Task' : 'Tasks'} for ${wfName}`,
+                });
+                setSelectedIds(new Set());
+            } else {
+                toast.show({
+                    message: `Queued ${res.queued.length} of ${ids.length}. ${first.id}: ${first.error}`,
+                });
+                setSelectedIds(new Set(res.failed.map((f) => f.id)));
+            }
+        } catch (err) {
+            toast.show({ message: err instanceof Error ? err.message : 'Could not queue Tasks' });
+        }
+    }
 
     const ownerName = currentUser?.display_name ?? '';
     const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
@@ -258,14 +393,28 @@ export function Tasks() {
                     onOpen={(item) => navigate(`/tasks/${item.id}`)}
                 />
             ) : (
-                <TaskTable
-                    rows={filtered}
-                    projects={projects}
-                    agents={agents}
-                    ownerName={ownerName}
-                    ownerAccent={ownerAccent}
-                    onCreate={canCreate ? () => navigate('/tasks/new') : undefined}
-                />
+                <>
+                    {!isMobile && selectedIds.size > 0 && (
+                        <BulkBar
+                            selected={selectedIds.size}
+                            projectIds={selectedProjectIds}
+                            onQueue={(wf) => void queueSelected(wf)}
+                            onClear={() => setSelectedIds(new Set())}
+                            pending={queueItems.isPending}
+                        />
+                    )}
+                    <TaskTable
+                        rows={filtered}
+                        selectedIds={selectedIds}
+                        onToggleSelect={toggleSelect}
+                        selectable={(t) => roleOf(t.project_id).canWrite}
+                        projects={projects}
+                        agents={agents}
+                        ownerName={ownerName}
+                        ownerAccent={ownerAccent}
+                        onCreate={canCreate ? () => navigate('/tasks/new') : undefined}
+                    />
+                </>
             )}
             {canCreate && <PageFab onClick={() => navigate('/tasks/new')} label="New task" />}
         </Box>

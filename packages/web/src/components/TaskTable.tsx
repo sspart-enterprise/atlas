@@ -3,6 +3,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
+import Checkbox from '@mui/material/Checkbox';
 import AddRounded from '@mui/icons-material/AddRounded';
 import { useNavigate } from 'react-router-dom';
 import type { ITaskListItem, IProject } from '@atlas/shared';
@@ -36,6 +37,11 @@ interface Props {
     onPageSizeChange?: (size: TaskTablePageSize) => void;
     page?: number;
     onPageChange?: (page: number) => void;
+    /** Bulk selection: with `onToggleSelect` a leading checkbox column appears. */
+    selectedIds?: ReadonlySet<string>;
+    onToggleSelect?: (id: string) => void;
+    /** Rows it returns false for get no checkbox (default: every row). */
+    selectable?: (row: ITaskListItem) => boolean;
 }
 
 type SortKey = 'id' | 'title' | 'updated' | null;
@@ -52,6 +58,7 @@ const HEADER_SX = {
 // Fixed column widths so virtualised rows (which fall outside the parent
 // grid context) align with the header. Replaces the previous subgrid layout.
 const GRID_TEMPLATE = '24px 80px 1fr 80px 110px 110px 100px 100px';
+const SELECT_COLUMN = '28px ';
 const ROW_HEIGHT_PX = 64;
 const VIRTUALIZE_THRESHOLD = 60;
 
@@ -64,6 +71,8 @@ interface TaskRowProps {
     ownerAccent: string;
     isLast: boolean;
     onOpen: (id: string) => void;
+    /** Set when the table has a selection column. */
+    select?: { checked: boolean; enabled: boolean; onToggle: (id: string) => void } | undefined;
     /** Set in a virtualised body: the row's Y offset. A number, not a style
      *  object, so the memo holds while the list scrolls. */
     offsetY?: number | undefined;
@@ -78,6 +87,7 @@ const TaskRow = memo(function TaskRow({
     ownerAccent,
     isLast,
     onOpen,
+    select,
     offsetY,
 }: TaskRowProps) {
     // ButtonBase: the row opens from the keyboard (Tab, Enter/Space) too.
@@ -99,7 +109,7 @@ const TaskRow = memo(function TaskRow({
             }
             sx={{
                 display: 'grid',
-                gridTemplateColumns: GRID_TEMPLATE,
+                gridTemplateColumns: select ? SELECT_COLUMN + GRID_TEMPLATE : GRID_TEMPLATE,
                 columnGap: 3,
                 alignItems: 'center',
                 px: 5,
@@ -112,6 +122,19 @@ const TaskRow = memo(function TaskRow({
                 '&:hover, &.Mui-focusVisible': { background: ATLAS_PALETTE.cloud },
             }}
         >
+            {select &&
+                (select.enabled ? (
+                    <Checkbox
+                        size="small"
+                        checked={select.checked}
+                        onChange={() => select.onToggle(row.id)}
+                        onClick={(e) => e.stopPropagation()}
+                        slotProps={{ input: { 'aria-label': `Select ${row.id}` } }}
+                        sx={{ p: 0 }}
+                    />
+                ) : (
+                    <Box />
+                ))}
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {row.status === 'in_progress' && <LiveDot />}
             </Box>
@@ -210,6 +233,7 @@ interface VirtualBodyProps {
     ownerName: string;
     ownerAccent: string;
     onOpen: (id: string) => void;
+    selectFor: (row: ITaskListItem) => TaskRowProps['select'];
 }
 
 function VirtualBody({
@@ -219,6 +243,7 @@ function VirtualBody({
     ownerName,
     ownerAccent,
     onOpen,
+    selectFor,
 }: VirtualBodyProps) {
     const { parentRef, virtualizer, scrollMargin } = useShellVirtualizer(
         rows.length,
@@ -253,6 +278,7 @@ function VirtualBody({
                         ownerAccent={ownerAccent}
                         isLast={vi.index === rows.length - 1}
                         onOpen={onOpen}
+                        select={selectFor(row)}
                         offsetY={vi.start - scrollMargin}
                     />
                 );
@@ -272,6 +298,9 @@ export function TaskTable({
     onPageSizeChange,
     page: pageProp,
     onPageChange,
+    selectedIds,
+    onToggleSelect,
+    selectable,
 }: Props) {
     const navigate = useNavigate();
     const isMobile = useIsMobile();
@@ -325,6 +354,16 @@ export function TaskTable({
     // Stable per-row click handler so TaskRow memo bails across parent renders.
     const handleOpen = useCallback((id: string) => navigate(`/tasks/${id}`), [navigate]);
 
+    // Fresh object per row, but a checkbox row is cheap; rows without a selection column get undefined.
+    const selectFor = (row: ITaskListItem): TaskRowProps['select'] =>
+        onToggleSelect
+            ? {
+                  checked: selectedIds?.has(row.id) ?? false,
+                  enabled: selectable?.(row) ?? true,
+                  onToggle: onToggleSelect,
+              }
+            : undefined;
+
     if (isMobile) {
         return (
             <MobileTaskList
@@ -368,12 +407,14 @@ export function TaskTable({
             }}
         >
             <Box sx={{ overflowX: 'auto' }}>
-                <Box sx={{ minWidth: 920 }}>
+                <Box sx={{ minWidth: onToggleSelect ? 970 : 920 }}>
                     {/* Header — same fixed template as the body rows. */}
                     <Box
                         sx={{
                             display: 'grid',
-                            gridTemplateColumns: GRID_TEMPLATE,
+                            gridTemplateColumns: onToggleSelect
+                                ? SELECT_COLUMN + GRID_TEMPLATE
+                                : GRID_TEMPLATE,
                             columnGap: 3,
                             alignItems: 'center',
                             px: 5,
@@ -382,6 +423,7 @@ export function TaskTable({
                             borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
                         }}
                     >
+                        {onToggleSelect && <Box />}
                         <Box />
                         <SortableHeader
                             label="ID"
@@ -438,6 +480,7 @@ export function TaskTable({
                             ownerName={ownerName}
                             ownerAccent={ownerAccent}
                             onOpen={handleOpen}
+                            selectFor={selectFor}
                         />
                     ) : (
                         pageRows.map((row, i) => (
@@ -459,6 +502,7 @@ export function TaskTable({
                                 ownerAccent={ownerAccent}
                                 isLast={i === pageRows.length - 1}
                                 onOpen={handleOpen}
+                                select={selectFor(row)}
                             />
                         ))
                     )}

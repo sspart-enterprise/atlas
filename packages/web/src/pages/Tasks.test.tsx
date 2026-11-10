@@ -6,6 +6,7 @@ import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { Tasks } from './Tasks.js';
 import { makeProject, makeTaskListItem, makeAgent } from '../test-utils/factories.js';
+import { makeWorkflow } from '../test-utils/workflowFixtures.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -519,5 +520,102 @@ describe('Tasks page', () => {
         } finally {
             window.matchMedia = origMatchMedia;
         }
+    });
+
+    describe('bulk queue', () => {
+        let workflowRequests = 0;
+        function bulkHandlers(queueReply: object, extraTasks: object[] = []) {
+            workflowRequests = 0;
+            const queued: unknown[] = [];
+            server.use(
+                http.get(`${BASE}/workflows`, () => {
+                    workflowRequests++;
+                    return HttpResponse.json([
+                        makeWorkflow({ id: 'wf1', name: 'Delivery', project_id: null }),
+                        makeWorkflow({ id: 'wf2', name: 'Other project', project_id: 'p9' }),
+                        makeWorkflow({ id: 'wf3', name: 'Scheduled', input_kind: 'none' }),
+                    ]);
+                }),
+                http.post(`${BASE}/workflows/wf1/queue`, async ({ request }) => {
+                    queued.push(await request.json());
+                    return HttpResponse.json(queueReply);
+                }),
+                http.get(`${BASE}/projects`, () =>
+                    HttpResponse.json([makeProject(), makeProject({ id: 'p2', name: 'Two' })])
+                ),
+                http.get(`${BASE}/tasks`, () =>
+                    HttpResponse.json([
+                        makeTaskListItem({ id: 'ATL-1', title: 'Refunds automation' }),
+                        makeTaskListItem({ id: 'ATL-2', title: 'Auth hardening' }),
+                        ...extraTasks,
+                    ])
+                ),
+                ...baseHandlers()
+            );
+            return queued;
+        }
+        const pick = (id: string) =>
+            fireEvent.click(screen.getByRole('checkbox', { name: `Select ${id}` }));
+
+        it('queues the selection for the picked workflow and clears it', async () => {
+            const queued = bulkHandlers({ queued: ['ATL-1', 'ATL-2'], failed: [] });
+            renderWithProviders(<Tasks />, { initialEntries: ['/tasks'] });
+            await screen.findByText('Refunds automation');
+            expect(workflowRequests).toBe(0);
+            pick('ATL-1');
+            pick('ATL-2');
+            const bar = screen.getByRole('region', { name: 'Bulk actions' });
+            expect(within(bar).getByText('2 selected')).toBeInTheDocument();
+            const select = within(bar).getByRole('combobox', { name: 'Workflow' });
+            await waitFor(() => expect(within(select).getByText('Delivery')).toBeInTheDocument());
+            expect(within(select).queryByText('Other project')).not.toBeInTheDocument();
+            expect(within(select).queryByText('Scheduled')).not.toBeInTheDocument();
+            const queue = within(bar).getByRole('button', { name: 'Queue' });
+            expect(queue).toBeDisabled();
+            fireEvent.change(select, { target: { value: 'wf1' } });
+            fireEvent.click(queue);
+            await waitFor(() =>
+                expect(show).toHaveBeenCalledWith({ message: 'Queued 2 Tasks for Delivery' })
+            );
+            expect(queued).toEqual([{ item_ids: ['ATL-1', 'ATL-2'] }]);
+            await waitFor(() =>
+                expect(screen.queryByRole('region', { name: 'Bulk actions' })).not.toBeInTheDocument()
+            );
+        });
+
+        it('a partial failure names the first failed id and keeps only the failed selected', async () => {
+            bulkHandlers({ queued: ['ATL-1'], failed: [{ id: 'ATL-2', error: 'Item not found' }] });
+            renderWithProviders(<Tasks />, { initialEntries: ['/tasks'] });
+            await screen.findByText('Refunds automation');
+            pick('ATL-1');
+            pick('ATL-2');
+            const bar = screen.getByRole('region', { name: 'Bulk actions' });
+            const select = within(bar).getByRole('combobox', { name: 'Workflow' });
+            await waitFor(() => expect(within(select).getByText('Delivery')).toBeInTheDocument());
+            fireEvent.change(select, { target: { value: 'wf1' } });
+            fireEvent.click(within(bar).getByRole('button', { name: 'Queue' }));
+            await waitFor(() =>
+                expect(show).toHaveBeenCalledWith({ message: 'Queued 1 of 2. ATL-2: Item not found' })
+            );
+            await waitFor(() => expect(screen.getByText('1 selected')).toBeInTheDocument());
+            expect(screen.getByRole('checkbox', { name: 'Select ATL-2' })).toBeChecked();
+            expect(screen.getByRole('checkbox', { name: 'Select ATL-1' })).not.toBeChecked();
+        });
+
+        it('Tasks of two projects get the one-project sentence and no picker', async () => {
+            bulkHandlers({ queued: [], failed: [] }, [
+                makeTaskListItem({ id: 'TWO-1', title: 'Elsewhere', project_id: 'p2' }),
+            ]);
+            renderWithProviders(<Tasks />, { initialEntries: ['/tasks'] });
+            await screen.findByText('Refunds automation');
+            pick('ATL-1');
+            pick('TWO-1');
+            const bar = screen.getByRole('region', { name: 'Bulk actions' });
+            expect(
+                within(bar).getByText('Select Tasks from one project to queue them together.')
+            ).toBeInTheDocument();
+            expect(within(bar).queryByRole('combobox')).not.toBeInTheDocument();
+            expect(workflowRequests).toBe(0);
+        });
     });
 });

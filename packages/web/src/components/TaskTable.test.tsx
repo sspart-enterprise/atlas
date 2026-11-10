@@ -614,4 +614,51 @@ describe('TaskTable', () => {
         expect(text.indexOf('Newer')).toBeLessThan(text.indexOf('Older'));
         window.matchMedia = origMatchMedia;
     });
+    describe('selection column', () => {
+        const rows = [
+            makeTaskListItem({ id: 'ATL-1', title: 'Alpha' }),
+            makeTaskListItem({ id: 'ATL-2', title: 'Beta' }),
+        ];
+        const table = (extra: Partial<Parameters<typeof TaskTable>[0]> = {}) => (
+            <Routes>
+                <Route
+                    path="/"
+                    element={
+                        <TaskTable
+                            rows={rows}
+                            projects={[]}
+                            agents={[]}
+                            ownerName="Owner"
+                            ownerAccent="#0A0A0A"
+                            {...extra}
+                        />
+                    }
+                />
+                <Route path="/tasks/:id" element={<>task page</>} />
+            </Routes>
+        );
+
+        it('has no checkbox column without onToggleSelect', () => {
+            renderWithProviders(table());
+            expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+        });
+
+        it('a checkbox click toggles the row and does not open it', async () => {
+            const onToggleSelect = vi.fn();
+            renderWithProviders(table({ onToggleSelect, selectedIds: new Set(['ATL-2']) }));
+            expect(screen.getByRole('checkbox', { name: 'Select ATL-2' })).toBeChecked();
+            await userEvent.click(screen.getByRole('checkbox', { name: 'Select ATL-1' }));
+            expect(onToggleSelect).toHaveBeenCalledWith('ATL-1');
+            expect(screen.queryByText('task page')).not.toBeInTheDocument();
+        });
+
+        it('a row selectable() rejects has no checkbox', () => {
+            renderWithProviders(
+                table({ onToggleSelect: vi.fn(), selectable: (r) => r.id !== 'ATL-2' })
+            );
+            expect(screen.getByRole('checkbox', { name: 'Select ATL-1' })).toBeInTheDocument();
+            expect(screen.queryByRole('checkbox', { name: 'Select ATL-2' })).not.toBeInTheDocument();
+        });
+    });
+
 }, 15000);
