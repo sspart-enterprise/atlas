@@ -14,7 +14,7 @@ Org admins set monthly spend caps for the organisation, a project or a named per
 ## UI elements
 - `PageHeader` — icon `target`, **Budgets**, "Monthly spend caps. Over a cap, new work waits; running work finishes." Action **Add budget** (contained, primary).
 - **Table** (`aria-label="Budgets"`): **For** (`Organisation` · `Project · <name>` · `User · <display name>`) · **Monthly budget** (mono) · **Spent this month** (mono, `$X.XX · N%`; a chip **Over budget** when spent ≥ cap) · a determinate `LinearProgress` capped at 100 (red when over) · **Edit** / **Remove**.
-- **Remove** → `PUT /budgets {scope, scope_id, monthly_usd: null}`, toast "Budget removed".
+- **Remove** → `PUT /budgets {scope, scope_id, monthly_usd: null}`, toast "Budget removed"; on failure, toast "Could not remove the budget" with the API error.
 
 ## Modals / drawers
 - **BudgetDialog** (lazy, mounted only while open) — title **Add budget** / **Edit budget**. **For** select (Organisation / Project / User; locked when editing), then a **Project** (`useProjects`) or **User** (`useAdminUsers`) select, and **Monthly budget (USD)** (number). **Save** is disabled until the amount is a positive number and a target is picked → `PUT /budgets`, toast "Budget saved". An API refusal (unknown project/user 404, 400) shows in an `Alert` in the dialog.

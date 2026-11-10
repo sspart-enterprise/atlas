@@ -115,7 +115,11 @@ export function AdminBudgets() {
                                             onClick={() =>
                                                 remove.mutate(
                                                     { scope: b.scope, scope_id: b.scope_id, monthly_usd: null },
-                                                    { onSuccess: () => toast.show({ message: 'Budget removed' }) },
+                                                    {
+                                                        onSuccess: () => toast.show({ message: 'Budget removed' }),
+                                                        onError: (err) =>
+                                                            toast.show({ message: 'Could not remove the budget', detail: err.message }),
+                                                    },
                                                 )
                                             }
                                         >

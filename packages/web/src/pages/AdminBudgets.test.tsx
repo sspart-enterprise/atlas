@@ -94,6 +94,15 @@ describe('AdminBudgets', () => {
         expect(await screen.findByText('Budget removed')).toBeInTheDocument();
     });
 
+    it('a failed Remove says so', async () => {
+        mount([budget({ id: 3, scope: 'user', scope_id: 'u-ann', monthly_usd: 5 })]);
+        server.use(http.put(`${BASE}/budgets`, () => HttpResponse.json({ error: 'Budget changed, try again', kind: 'conflict' }, { status: 409 })));
+        const table = await screen.findByRole('table', { name: 'Budgets' });
+        await userEvent.click(within(table).getByRole('button', { name: 'Remove' }));
+        expect(await screen.findByText('Could not remove the budget')).toBeInTheDocument();
+        expect(screen.getByText('Budget changed, try again')).toBeInTheDocument();
+    });
+
     it('edits with the target locked', async () => {
         const sent: unknown[] = [];
         mount([budget({})], sent);

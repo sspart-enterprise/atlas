@@ -28,7 +28,7 @@ afterAll(async () => {
 type Method = 'GET' | 'PUT';
 const call = (cookie: string, method: Method, url: string, payload?: object) =>
     app.inject({ method, url, headers: { cookie, origin: TEST_ORIGIN }, ...(payload ? { payload } : {}) });
-const audits = () => testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail']).where('action', '=', 'budget.update').execute();
+const audits = () => testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail']).where('action', '=', 'budget.update').orderBy('id').execute();
 
 describe('budgets routes', () => {
     it('a) an org admin sets, lists and removes an org budget', async () => {
@@ -104,6 +104,20 @@ describe('budgets routes', () => {
         expect(rows[0]!.detail).toEqual({ scope: 'project', from: null, to: 25 });
         await call(admin.cookie, 'PUT', '/api/budgets', { scope: 'project', scope_id: 'p1', monthly_usd: null });
         expect((await audits())[1]!.detail).toEqual({ scope: 'project', from: 25, to: null });
+    });
+
+    it('a first save racing another first save for the same target gets 409, not 500', async () => {
+        // Another request's first save holds the new org row uncommitted; this one's insert waits on the unique index.
+        let pending: ReturnType<typeof call> | undefined;
+        await testDb.transaction().execute(async (trx) => {
+            await trx.insertInto('budgets').values({ scope: 'org', project_id: null, user_id: null, monthly_usd: 7 }).execute();
+            pending = call(admin.cookie, 'PUT', '/api/budgets', { scope: 'org', scope_id: null, monthly_usd: 9 });
+            await new Promise((r) => setTimeout(r, 300));
+        });
+        // Assigned inside the transaction callback, which has finished by now.
+        const res = await pending!;
+        expect(res.statusCode).toBe(409);
+        expect(res.json()).toMatchObject({ kind: 'conflict', error: 'Budget changed, try again' });
     });
 
     it('g) setting a budget re-arms alerts', async () => {

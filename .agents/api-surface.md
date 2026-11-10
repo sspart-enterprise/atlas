@@ -273,7 +273,7 @@ In-memory stream registry in `routes/events.ts`; each stream keeps its user, org
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/budgets` | Org admins. `IBudget[]` with `spent_usd` = this budget month's spend (`monthSpend`): org first, then projects, then users. |
-| PUT | `/api/budgets` | Org admins. `SetBudgetSchema { scope, scope_id, monthly_usd }` (`scope_id` null exactly for `org`; `monthly_usd` > 0 and ≤ 1,000,000, or null to remove). 404 `Project not found` / `User not found`. Replaces the target's row in one transaction (so both alert thresholds re-arm); a same-amount save is a no-op. Audits a real change as `budget.update {scope, from, to}`. 204. |
+| PUT | `/api/budgets` | Org admins. `SetBudgetSchema { scope, scope_id, monthly_usd }` (`scope_id` null exactly for `org`; `monthly_usd` > 0 and ≤ 1,000,000, or null to remove). 404 `Project not found` / `User not found`. Replaces the target's row in one transaction (so both alert thresholds re-arm); a same-amount save is a no-op; two first saves racing for one target: the loser gets 409 `Budget changed, try again` (unique index, not a 500). Audits a real change as `budget.update {scope, from, to}`. 204. |
 | GET | `/api/projects/:id/budget` | Project admins. `IBudget \| null`. |
 | PUT | `/api/projects/:id/budget` | Project admins. `SetProjectBudgetSchema { monthly_usd }` (null removes). Same write and audit as `PUT /api/budgets` for scope `project`. 204. |
 

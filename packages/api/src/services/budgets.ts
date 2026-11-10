@@ -219,6 +219,10 @@ export const budgetsService = {
                     .execute();
             }
             return before;
+        }).catch((err: unknown) => {
+            // Two first saves for one target: the loser's insert hits the partial unique index.
+            if ((err as { code?: string }).code === '23505') throw new ApiError('conflict', 'Budget changed, try again', 409);
+            throw err;
         });
         if (from === monthlyUsd) return;
         await auditFrom(req, 'budget.update', { type: 'budget', id: scopeId ?? 'org' }, { scope, from, to: monthlyUsd });
