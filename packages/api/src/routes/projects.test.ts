@@ -1335,6 +1335,24 @@ describe('project repos (ADR 0018)', () => {
         expect(bad.statusCode).toBe(400);
     });
 
+    it('h) POST /api/projects/:id/repos refuses a repo_url on another host', async () => {
+        await insertProject('p1', 'ATL', { name: 'Dhe Quest', git_path: '/ws/dhe' });
+        await insertTestCredential();
+        const { startClone } = await import('../services/clone-runner.js');
+        const cloneCalls = (startClone as ReturnType<typeof vi.fn>).mock.calls.length;
+        for (const payload of [
+            { mode: 'clone', name: 'web', repo_url: 'https://ghe.example.com/acme/web', credential_id: 'cred-1' },
+            { mode: 'connect', name: 'web', folder_path: '/ws/web', repo_url: 'https://ghe.example.com/acme/web', credential_id: 'cred-1' },
+        ]) {
+            const res = await app.inject({ method: 'POST', url: '/api/projects/p1/repos', payload });
+            expect(res.statusCode).toBe(400);
+            expect(JSON.parse(res.body).error).toBe('Only https://github.com URLs are supported');
+        }
+        expect((startClone as ReturnType<typeof vi.fn>).mock.calls.length).toBe(cloneCalls);
+        const rows = await testDb.selectFrom('project_repos').select('name').where('project_id', '=', 'p1').execute();
+        expect(rows.map((r) => r.name)).not.toContain('web');
+    });
+
     it('edits and removes any repo, and drops a removed repo from Tasks', async () => {
         await insertProject('p1', 'ATL', { git_path: '/ws/core' });
         await insertTestCredential();

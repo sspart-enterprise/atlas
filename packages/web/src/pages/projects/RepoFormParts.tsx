@@ -43,6 +43,8 @@ interface CredentialSelectProps {
     onChange: (id: string) => void;
     /** Leaves the form for Admin → Service credentials. */
     onManage: () => void;
+    /** `github_host` from settings. */
+    githubHost?: string;
 }
 
 export function CredentialSelect({
@@ -50,6 +52,7 @@ export function CredentialSelect({
     value,
     onChange,
     onManage,
+    githubHost = 'github.com',
 }: CredentialSelectProps) {
     return (
         <>
@@ -156,7 +159,7 @@ export function CredentialSelect({
                                             color: ATLAS_PALETTE.slate60,
                                         }}
                                     >
-                                        github.com · {c.scope || 'repo'}
+                                        {githubHost} · {c.scope || 'repo'}
                                     </Typography>
                                 </Box>
                             </Box>

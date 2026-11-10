@@ -805,6 +805,8 @@ export interface IOrgSettings {
     guardrails_published_at: string | null;
     // Reflects ATLAS_AI_ENABLED env var at read time; never persisted.
     ai_enabled: boolean;
+    // Reflects ATLAS_GITHUB_HOST at read time (default github.com); never persisted.
+    github_host: string;
 }
 
 /** One user's personal preferences. Tokens surface only as `_set` flags. */

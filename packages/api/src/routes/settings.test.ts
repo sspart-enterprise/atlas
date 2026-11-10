@@ -46,6 +46,7 @@ describe('org settings: GET / PATCH /api/settings', () => {
         expect(Object.keys(body).sort()).toEqual(
             [
                 'ai_enabled',
+                'github_host',
                 'guardrails_published_at',
                 'local_login_enabled',
                 'oidc_admin_group',
@@ -61,6 +62,7 @@ describe('org settings: GET / PATCH /api/settings', () => {
             ].sort(),
         );
         expect(body.oidc_client_secret_set).toBe(true);
+        expect(body.github_host).toBe('github.com');
         expect(res.body).not.toContain('sealed');
     });
 

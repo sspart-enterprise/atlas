@@ -48,6 +48,7 @@ services:
       ATLAS_LICENSE: ${ATLAS_LICENSE:-}
       ATLAS_LICENSE_PORTAL_URL: ${ATLAS_LICENSE_PORTAL_URL:-}
       ATLAS_TRUST_PROXY: ${ATLAS_TRUST_PROXY:-}
+      ATLAS_GITHUB_HOST: ${ATLAS_GITHUB_HOST:-github.com}
       ATLAS_LOG_LEVEL: ${ATLAS_LOG_LEVEL:-info}
       # Logs go to stdout (`docker compose logs`), not a file in the image.
       ATLAS_LOG_FILE: "off"

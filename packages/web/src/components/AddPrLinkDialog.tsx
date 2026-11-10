@@ -9,6 +9,8 @@ import CloseRounded from '@mui/icons-material/CloseRounded';
 import type { IssueType } from '@atlas/shared';
 import { useCreateIssueExternalLink } from '../hooks/useIssueExternalLinks.js';
 import { useToast } from '../hooks/useToast.js';
+import { useSettings } from '../hooks/useSettings.js';
+import { githubPrUrlRe } from '../utils/githubUrls.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 
 interface Props {
@@ -18,15 +20,12 @@ interface Props {
     issueId: string;
 }
 
-// Same canonical regex the server enforces; doing the check on the client
-// just lets us show the error inline before the round-trip.
-const GITHUB_PR_RE = /^https?:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+(?:[/?#].*)?$/;
-
 export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
     const [url, setUrl] = useState('');
     const [error, setError] = useState<string | null>(null);
     const createLink = useCreateIssueExternalLink(issueType, issueId);
     const toast = useToast();
+    const host = useSettings().data?.github_host ?? 'github.com';
 
     function handleClose() {
         if (createLink.isPending) return;
@@ -37,8 +36,9 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
 
     async function handleSubmit() {
         const trimmed = url.trim();
-        if (!GITHUB_PR_RE.test(trimmed)) {
-            setError('Enter a GitHub PR URL — https://github.com/<owner>/<repo>/pull/<number>');
+        // Same check the server runs; doing it here shows the error before the round-trip.
+        if (!githubPrUrlRe(host).test(trimmed)) {
+            setError(`Enter a GitHub PR URL — https://${host}/<owner>/<repo>/pull/<number>`);
             return;
         }
         setError(null);
@@ -85,7 +85,7 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
                     fullWidth
                     autoFocus
                     size="small"
-                    placeholder="https://github.com/owner/repo/pull/123"
+                    placeholder={`https://${host}/owner/repo/pull/123`}
                     value={url}
                     onChange={(e) => {
                         setUrl(e.target.value);

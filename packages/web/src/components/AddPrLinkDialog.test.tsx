@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { makeOrgSettings } from '../test-utils/factories.js';
 import { AddPrLinkDialog } from './AddPrLinkDialog.js';
 
 describe('AddPrLinkDialog', () => {
@@ -155,6 +156,37 @@ describe('AddPrLinkDialog', () => {
         });
         fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
         await waitFor(() => expect(screen.getByText(/422/i)).toBeInTheDocument());
+    });
+
+    it('on a GHES host, accepts that host’s PR URLs and names the host in the error', async () => {
+        const onClose = vi.fn();
+        const posted: string[] = [];
+        server.use(
+            http.get('http://localhost:3000/api/settings', () =>
+                HttpResponse.json(makeOrgSettings({ github_host: 'ghe.example.com' }))
+            ),
+            ...defaultHandlers,
+            http.post('http://localhost:3000/api/issues/task/S1/external-links', async ({ request }) => {
+                posted.push(((await request.json()) as { url: string }).url);
+                return HttpResponse.json({ id: 1 });
+            })
+        );
+        renderWithProviders(
+            <AddPrLinkDialog open onClose={onClose} issueType="task" issueId="S1" />
+        );
+        const input = screen.getByLabelText('GitHub PR URL');
+        await waitFor(() =>
+            expect(input).toHaveAttribute('placeholder', 'https://ghe.example.com/owner/repo/pull/123')
+        );
+        fireEvent.change(input, { target: { value: 'https://github.com/o/r/pull/1' } });
+        fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
+        expect(
+            screen.getByText('Enter a GitHub PR URL — https://ghe.example.com/<owner>/<repo>/pull/<number>')
+        ).toBeInTheDocument();
+        fireEvent.change(input, { target: { value: 'https://ghe.example.com/o/r/pull/1' } });
+        fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(posted).toEqual(['https://ghe.example.com/o/r/pull/1']);
     });
 
     it('X button calls onClose', () => {

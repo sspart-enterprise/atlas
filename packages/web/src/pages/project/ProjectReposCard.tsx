@@ -27,6 +27,7 @@ import {
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
+import { useSettings } from '../../hooks/useSettings.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { CloneStatusChip } from '../../components/CloneStatusChip.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
@@ -284,6 +285,7 @@ function EditRepoDialog({
     const toast = useToast();
     const navigate = useNavigate();
     const { data: credentials = [] } = useCredentials();
+    const githubHost = useSettings().data?.github_host ?? 'github.com';
     const [branch, setBranch] = useState(repo.default_branch);
     const [credentialId, setCredentialId] = useState(repo.credential_id ?? '');
 
@@ -328,6 +330,7 @@ function EditRepoDialog({
                             onClose();
                             navigate('/admin/credentials');
                         }}
+                        githubHost={githubHost}
                     />
                 </Box>
                 <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60, mt: 2 }}>

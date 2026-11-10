@@ -994,14 +994,13 @@ describe('UpdateExternalNotificationSchema — G-007 strictness', () => {
     });
 });
 
-// ── GithubRepoUrlSchema — the last uncovered line in @atlas/shared ─────────
+// ── GithubRepoUrlSchema ───────────────────────────────────────────────────
 //
-// `schemas/index.ts:522-527` is the refine behind every `repo_url`. It was the
-// one gap keeping the package off its ADR 0009 floor of 100% (measured 99.65%
-// statements / 97.05% functions on 2026-09-23), and it guards something real:
-// a repo URL becomes a `git clone` target that Atlas hands a credential to, so
-// the host has to be pinned, not merely well-formed.
-describe('CreateProjectRepoSchema — repo_url host pinning', () => {
+// The refine behind every `repo_url`. A repo URL becomes a `git clone` target
+// that Atlas hands a credential to, so it must be https with no userinfo and
+// exactly owner/repo. The host itself is pinned by the server against
+// ATLAS_GITHUB_HOST (`assertGithubUrl` in the repos route), not here.
+describe('CreateProjectRepoSchema — repo_url shape', () => {
     const clone = {
         mode: 'clone' as const,
         name: 'web',
@@ -1015,15 +1014,17 @@ describe('CreateProjectRepoSchema — repo_url host pinning', () => {
         if (res.success && res.data.mode === 'clone') expect(res.data.default_branch).toBe('main');
     });
 
-    it('rejects a well-formed URL on any other host', () => {
-        // .url() passes, so this is the refine talking and nothing else.
-        const res = CreateProjectRepoSchema.safeParse({
-            ...clone,
-            repo_url: 'https://gitlab.com/acme/web',
-        });
-        expect(res.success).toBe(false);
+    it('CreateProjectRepoSchema takes any https host with owner/repo, and still refuses http, userinfo and extra path', () => {
+        const ok = (repo_url: string) => CreateProjectRepoSchema.safeParse({ ...clone, repo_url }).success;
+        expect(ok('https://github.com/acme/web.git')).toBe(true);
+        expect(ok('https://ghe.example.com/acme/web')).toBe(true);
+        expect(ok('http://ghe.example.com/acme/web')).toBe(false);
+        expect(ok('https://user:pw@ghe.example.com/acme/web')).toBe(false);
+        expect(ok('https://ghe.example.com/acme/web/tree/main')).toBe(false);
+        expect(ok('https://ghe.example.com/acme')).toBe(false);
+        const res = CreateProjectRepoSchema.safeParse({ ...clone, repo_url: 'https://ghe.example.com/acme' });
         if (!res.success) {
-            expect(res.error.issues[0]?.message).toMatch(/Only https:\/\/github\.com URLs/);
+            expect(res.error.issues[0]?.message).toBe('Use an https:// repository URL: https://<host>/<owner>/<repo>');
         }
     });
 

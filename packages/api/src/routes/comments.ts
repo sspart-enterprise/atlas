@@ -7,6 +7,7 @@ import {
     parseGithubPrUrl,
     fetchGithubPrTitle,
 } from '../services/external-links.js';
+import { githubHost } from '../services/github-host.js';
 import { getItem } from '../services/items.js';
 import { assembleReplyContext } from '../services/reply-context.js';
 import {
@@ -267,7 +268,7 @@ export async function commentsRoutes(app: FastifyInstance) {
             const pr = parseGithubPrUrl(parsed.url);
             if (!pr) {
                 return reply.status(400).send({
-                    error: 'pull_request URL must be a GitHub PR (https://github.com/<owner>/<repo>/pull/<number>)',
+                    error: `pull_request URL must be a GitHub PR (https://${githubHost()}/<owner>/<repo>/pull/<number>)`,
                 });
             }
             externalRef = pr.number;

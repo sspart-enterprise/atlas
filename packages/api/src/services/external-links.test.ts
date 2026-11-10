@@ -393,6 +393,36 @@ describe('fetchGithubPrState', () => {
     });
 });
 
+describe('GitHub Enterprise Server host', () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+        vi.unstubAllGlobals();
+    });
+
+    it('e) on GHES, parses only that host’s PR URLs and reads them from its API', async () => {
+        vi.stubEnv('ATLAS_GITHUB_HOST', 'ghe.example.com');
+        const fetchMock = vi.fn(async () => new Response(JSON.stringify({ state: 'open' }), { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+        expect(parseGithubPrUrl('https://ghe.example.com/o/r/pull/7')).toEqual({ owner: 'o', repo: 'r', number: '7' });
+        for (const bad of [
+            'https://github.com/o/r/pull/7',
+            'https://ghe.example.com.evil.io/o/r/pull/7',
+            'https://ghe.example.com@evil.io/o/r/pull/7',
+        ]) {
+            expect(parseGithubPrUrl(bad)).toBeNull();
+            expect(await fetchGithubPr(bad, 'tok')).toBeNull();
+        }
+        expect(fetchMock).not.toHaveBeenCalled();
+        await fetchGithubPr('https://ghe.example.com/o/r/pull/7', 'tok');
+        expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe('https://ghe.example.com/api/v3/repos/o/r/pulls/7');
+    });
+
+    it('f) by default github.com still parses and a GHES URL does not', () => {
+        expect(parseGithubPrUrl('https://github.com/o/r/pull/7')).not.toBeNull();
+        expect(parseGithubPrUrl('https://ghe.example.com/o/r/pull/7')).toBeNull();
+    });
+});
+
 describe('PR state refresh', () => {
     const url = 'https://github.com/foo/bar/pull/42';
     let fetchMock: ReturnType<typeof vi.fn>;

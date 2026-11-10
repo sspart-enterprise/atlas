@@ -704,11 +704,13 @@ export const UpdateCredentialSchema = z.object({
         .optional(),
 });
 
+// https, no userinfo, exactly owner/repo. The host is checked by the server
+// against ATLAS_GITHUB_HOST (`assertGithubUrl` in the repos route).
 const GithubRepoUrlSchema = z
     .string()
     .url()
-    .refine((u) => u.startsWith('https://github.com/'), {
-        message: 'Only https://github.com URLs are supported',
+    .refine((u) => /^https:\/\/[^/@?#\s]+\/[^/]+\/[^/]+?(?:\.git)?\/?$/.test(u), {
+        message: 'Use an https:// repository URL: https://<host>/<owner>/<repo>',
     });
 
 // The client picks the job id and subscribes to SSE before it POSTs: the

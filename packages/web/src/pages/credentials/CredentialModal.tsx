@@ -27,6 +27,7 @@ import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, AtlasApiError } from '../../api/api.js';
 import { useRevealCredentialToken } from '../../hooks/useCredentials.js';
+import { useSettings } from '../../hooks/useSettings.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import type { ICredential } from '@atlas/shared';
 import { FormHeading } from '../../components/FormHeading.js';
@@ -52,6 +53,7 @@ const SECTION_LABEL_SX = {
 };
 
 export function CredentialModal({ open, mode, onClose }: Props) {
+    const githubHost = useSettings().data?.github_host ?? 'github.com';
     const qc = useQueryClient();
     // On edit we open directly into the form. On add we let the user pick
     // between PAT and GitHub App first.
@@ -907,7 +909,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             {(savedCred.kind === 'github_app'
                                 ? ([
                                       ['Label', savedCred.label],
-                                      ['Host', 'github.com'],
+                                      ['Host', githubHost],
                                       ['Kind', 'GitHub App'],
                                       ['App id', String(savedCred.app_id ?? '—')],
                                       [
@@ -923,7 +925,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                   ] as const)
                                 : ([
                                       ['Label', savedCred.label],
-                                      ['Host', 'github.com'],
+                                      ['Host', githubHost],
                                       ['Kind', 'Personal Access Token'],
                                       ['Scope', savedCred.scope || 'repo'],
                                       ['Fingerprint', savedCred.token_fingerprint ?? '—'],

@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { makeProject, makeProjectRepo } from '../../test-utils/factories.js';
+import { makeOrgSettings, makeProject, makeProjectRepo } from '../../test-utils/factories.js';
 import * as apiModule from '../../api/api.js';
 import { Toast } from '../../components/Toast.js';
 import { AddRepoDialog } from './AddRepoDialog.js';
@@ -75,6 +75,21 @@ describe('AddRepoDialog', () => {
             fireEvent.change(name(), { target: { value: 'web' } });
             expect(cloneButton()).toBeDisabled();
         }
+    });
+
+    it('on a GHES host, names it in the helper and accepts only its URLs', async () => {
+        server.use(
+            http.get(`${BASE}/settings`, () => HttpResponse.json(makeOrgSettings({ github_host: 'ghe.example.com' })))
+        );
+        renderDialog();
+        await screen.findByText(/My PAT/);
+        expect(await screen.findByText('HTTPS · ghe.example.com only.')).toBeInTheDocument();
+        expect(url()).toHaveAttribute('placeholder', 'https://ghe.example.com/acme/orion-web.git');
+        fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
+        fireEvent.change(name(), { target: { value: 'web' } });
+        expect(cloneButton()).toBeDisabled();
+        fireEvent.change(url(), { target: { value: 'https://ghe.example.com/acme/web.git' } });
+        await waitFor(() => expect(cloneButton()).toBeEnabled());
     });
 
     it('flags an invalid name and keeps submit disabled', async () => {

@@ -9,21 +9,24 @@ import { combineCi, type CiResult, type GithubCheckRun, type GithubCommitStatus 
 import type { RedPr } from './ci-follow-through.js';
 import { callRunner, isRunnerOnline } from './runner-rpc.js';
 import { executionMode, userRunner } from './runner-exec.js';
+import { githubApiBase, githubHost, githubRepoSlug } from './github-host.js';
 import type { ExternalLinkKind, ExternalPrState, IExternalCiCheck, IItemExternalLink, ILocalRpcResult } from '@atlas/shared';
 
 const execFileP = promisify(execFile);
 
 // Parses a GitHub PR URL into its constituents. Returns null for any URL that
-// doesn't match the GitHub pull-request shape — the REST route uses this to
-// 400 a 'pull_request' link with a non-PR URL.
-const GITHUB_PR_RE = /^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)(?:[/?#].*)?$/;
+// doesn't match the GitHub pull-request shape on the configured host
+// (ATLAS_GITHUB_HOST) — the REST route uses this to 400 a 'pull_request' link
+// with a non-PR URL. The host group excludes `@`, so userinfo can't smuggle one.
+const GITHUB_PR_RE = /^https?:\/\/([^/@?#\s]+)\/([^/]+)\/([^/]+)\/pull\/(\d+)(?:[/?#].*)?$/;
 
 export function parseGithubPrUrl(
     url: string,
 ): { owner: string; repo: string; number: string } | null {
     const m = GITHUB_PR_RE.exec(url.trim());
-    if (!m) return null;
-    return { owner: m[1]!, repo: m[2]!, number: m[3]! };
+    // The four groups are not optional, so a match fills every one.
+    if (!m || m[1]!.toLowerCase() !== githubHost()) return null;
+    return { owner: m[2]!, repo: m[3]!, number: m[4]! };
 }
 
 // Best-effort `gh pr view <url> --json title` to capture the PR title at link
@@ -64,7 +67,7 @@ const GITHUB_HEADERS = (token: string) => ({
 // timeout, bad JSON). Every GitHub read here is best-effort.
 async function githubGet(path: string, token: string): Promise<unknown> {
     try {
-        const r = await fetch(`https://api.github.com${path}`, {
+        const r = await fetch(`${githubApiBase()}${path}`, {
             headers: GITHUB_HEADERS(token),
             signal: AbortSignal.timeout(10_000),
         });
@@ -212,8 +215,8 @@ async function repoCredentials(
         .execute();
     const byRepo = new Map<string, string>();
     for (const r of repos) {
-        const m = /github\.com[/:]([^/]+)\/([^/]+?)(?:\.git)?\/?$/.exec(r.git_url ?? '');
-        if (m && r.credential_id) byRepo.set(`${m[1]}/${m[2]}`.toLowerCase(), r.credential_id);
+        const slug = githubRepoSlug(r.git_url);
+        if (slug && r.credential_id) byRepo.set(slug, r.credential_id);
     }
     return { byRepo, fallback: repos[0]?.credential_id ?? null };
 }

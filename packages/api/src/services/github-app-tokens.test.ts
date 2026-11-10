@@ -228,6 +228,26 @@ function readCredential(id: string) {
         .executeTakeFirstOrThrow();
 }
 
+describe('mintInstallationToken — GitHub Enterprise Server', () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it('g) on GHES the installation token is minted at https://ghe.example.com/api/v3/app/installations/<id>/access_tokens', async () => {
+        vi.stubEnv('ATLAS_GITHUB_HOST', 'ghe.example.com');
+        installFetchStub(() => jsonResponse({ token: 'ghs_test', expires_at: '2026-07-02T18:00:00Z' }));
+        await mintInstallationToken({
+            app_id: 12345,
+            app_private_key_encrypted: `enc(${makePem()})`,
+            app_installation_owner: 'sspartorg',
+            app_installation_id: 7,
+        });
+        expect(capturedRequests.map((r) => r.url)).toEqual([
+            'https://ghe.example.com/api/v3/app/installations/7/access_tokens',
+        ]);
+    });
+});
+
 describe('mintInstallationToken — error paths', () => {
     it('re-throws a non-404 failure from the installation lookup instead of trying /orgs', async () => {
         // The /orgs fallback exists for "this owner is an org, not a user".

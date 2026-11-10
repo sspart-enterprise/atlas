@@ -1,6 +1,7 @@
 import { createSign } from 'node:crypto';
 import { db } from '../db/kysely-client.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
+import { githubApiBase } from './github-host.js';
 
 // Mint short-lived GitHub App installation tokens from a stored
 // `credentials` row (kind = 'github_app'). Uses only `node:crypto` — no
@@ -103,7 +104,7 @@ async function ghApi<T>(
         },
         ...(method === 'POST' ? { body: JSON.stringify(jsonBody) } : {}),
     };
-    const r = await fetch(`https://api.github.com${pathname}`, init);
+    const r = await fetch(`${githubApiBase()}${pathname}`, init);
     if (!r.ok) {
         // Drain and discard the body — reading it prevents socket leaks
         // on undici, but the contents don't belong in our error path.

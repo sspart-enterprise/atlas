@@ -18,6 +18,8 @@ import { useCloneJob } from '../../hooks/useCloneJob.js';
 import { newJobId } from '../../hooks/sse-hub.js';
 import { useCloneProjectRepo, useConnectProjectRepo } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
+import { useSettings } from '../../hooks/useSettings.js';
+import { githubRepoUrlRe } from '../../utils/githubUrls.js';
 import { api } from '../../api/api.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { FolderPicker } from '../../components/FolderPicker.js';
@@ -30,7 +32,6 @@ import {
 } from '../projects/RepoFormParts.js';
 
 const MONO = '"JetBrains Mono", monospace';
-const REPO_RE = /^https:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/;
 // Mirrors RepoNameSchema: the name is the repo's folder in a multi-repo workspace.
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
@@ -41,8 +42,8 @@ interface Props {
     onClose: () => void;
 }
 
-function slugFromUrl(url: string): string {
-    const repo = url.trim().match(REPO_RE)?.[2] ?? '';
+function slugFromUrl(url: string, repoRe: RegExp): string {
+    const repo = url.trim().match(repoRe)?.[2] ?? '';
     return repo
         .toLowerCase()
         .replace(/[^a-z0-9-]+/g, '-')
@@ -56,6 +57,8 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const qc = useQueryClient();
     const toast = useToast();
     const { data: credentials = [] } = useCredentials();
+    const host = useSettings().data?.github_host ?? 'github.com';
+    const repoRe = githubRepoUrlRe(host);
     const cloneRepo = useCloneProjectRepo(projectId);
     const connectRepo = useConnectProjectRepo(projectId);
 
@@ -70,14 +73,14 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const [connectError, setConnectError] = useState<ConnectError | null>(null);
     const job = useCloneJob(cloneId);
 
-    const name = nameChoice ?? slugFromUrl(repoUrl);
+    const name = nameChoice ?? slugFromUrl(repoUrl, repoRe);
     const credentialId = credentialChoice ?? credentials[0]?.id ?? '';
     const cloning = cloneId !== null && job.status === 'cloning';
     const busy = cloning || cloneRepo.isPending || connectRepo.isPending;
     const nameInvalid = name !== '' && !NAME_RE.test(name);
     const canSubmit =
         NAME_RE.test(name) &&
-        REPO_RE.test(repoUrl.trim()) &&
+        repoRe.test(repoUrl.trim()) &&
         credentialId !== '' &&
         (mode === 'clone' ? defaultBranch.trim() !== '' : folder.trim() !== '') &&
         !busy;
@@ -240,10 +243,10 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             label="Repository URL"
                             value={repoUrl}
                             onChange={(e) => setRepoUrl(e.target.value)}
-                            placeholder="https://github.com/acme/orion-web.git"
+                            placeholder={`https://${host}/acme/orion-web.git`}
                             helperText={
                                 mode === 'clone'
-                                    ? 'HTTPS · github.com only.'
+                                    ? `HTTPS · ${host} only.`
                                     : "We verify this matches the folder's remote."
                             }
                             sx={{ mb: 3 }}
@@ -291,6 +294,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             value={credentialId}
                             onChange={setCredentialChoice}
                             onManage={manageCredentials}
+                            githubHost={host}
                         />
                     </>
                 )}

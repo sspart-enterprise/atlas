@@ -37,6 +37,7 @@ Fill in `deploy/.env`:
 | `ATLAS_MASTER_KEY` | Base64 of 32 random bytes: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Every stored secret (SSO client secret, git credentials, project secrets) is encrypted under it. |
 | `ATLAS_HTTP_PORT` | The host port your ingress forwards to (default 8080). |
 | `ATLAS_TRUST_PROXY` | `true`, or your proxies' addresses / CIDRs, so the audit log and login throttling see real client addresses. |
+| `ATLAS_GITHUB_HOST` | Optional. `github.com` (default), or the hostname of one GitHub Enterprise Server, for example `github.example.com`. See [GitHub Enterprise Server](#github-enterprise-server). |
 | `ATLAS_LICENSE`, `ATLAS_LICENSE_PORTAL_URL` | Optional. See [Licence](#5-licence). |
 
 > **Keep `ATLAS_MASTER_KEY` with your database backups.** Without it, a restored database cannot
@@ -223,6 +224,21 @@ runner exits at once; the unit stops retrying after 5 starts in 5 minutes.
 Set **labels** and **Tasks at once** (1 to 32) per runner on Admin → Runners; a workflow's required
 labels must all be on the runner. Turn shared runners on per project (org admins only). Revoke a
 shared runner from Admin → Runners.
+
+### GitHub Enterprise Server
+
+Atlas talks to one GitHub host: `github.com`, or one GitHub Enterprise Server (GHES).
+
+- Set `ATLAS_GITHUB_HOST=github.example.com` in `deploy/.env` **before first boot**. A bare hostname
+  only (a port is allowed: `github.example.com:8443`); anything else stops the server at boot with
+  `ATLAS_GITHUB_HOST must be a bare hostname`. Atlas reads the API at `https://<host>/api/v3`.
+- One install uses one host. Repo URLs and PR links on any other host are refused, so changing the
+  host later leaves existing repos and PR links pointing at the old one.
+- Create the service credentials (personal access token, GitHub App) on that host.
+- Each runner user runs `gh auth login --hostname github.example.com`, and `gh auth status` must be
+  clean for every host it lists. The runner's "gh logged in" check passes for any host `gh` knows,
+  so someone logged in to github.com only finds out when their first PR fails.
+- GHES needs runners: `ATLAS_EXECUTION=local` (single-machine development) supports github.com only.
 
 ## 7. Upgrades
 

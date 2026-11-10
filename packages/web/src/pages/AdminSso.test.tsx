@@ -24,6 +24,7 @@ const org: IOrgSettings = {
     oidc_groups_claim: 'groups',
     guardrails_published_at: null,
     ai_enabled: false,
+    github_host: 'github.com',
 };
 
 function renderSso(role: 'admin' | 'member' = 'admin', settings: IOrgSettings = org) {

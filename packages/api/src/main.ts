@@ -13,6 +13,7 @@ import { bootStep } from './utils/boot-errors.js';
 import { startMcpHost, stopMcpHost, type IMcpHostHandle } from './plugins/mcp-host.js';
 import { apiPort } from './config.js';
 import { assertMasterKey } from './services/crypto.js';
+import { githubHost } from './services/github-host.js';
 import { ensureSetupToken } from './services/setup.js';
 import { initLicense } from './services/license.js';
 import { registerStaticWeb } from './plugins/static-web.js';
@@ -165,6 +166,9 @@ async function main(): Promise<void> {
     // Before anything touches a stored secret: a missing or malformed key
     // fails the deploy here instead of on the first decrypt.
     await bootStep('ATLAS_MASTER_KEY check', async () => assertMasterKey());
+    await bootStep('ATLAS_GITHUB_HOST check', async () => {
+        githubHost();
+    });
     await bootStep('migration', migrateLatest);
     await bootStep('seed', runSeed);
     // Boot-time reap: every in_progress row is by definition a leftover
