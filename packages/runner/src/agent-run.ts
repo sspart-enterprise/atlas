@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { CLI_DIALECT, type IAgentRunPayload, type IAgentRunResult } from '@atlas/shared';
+import { atlasMcpConfigJson, CLI_DIALECT, CLI_DIALECTS, type IAgentRunPayload, type IAgentRunResult, type ICliDialectSpec } from '@atlas/shared';
 import { killTree, redact } from './command.js';
 import { checkoutLayout } from './layout.js';
 import { cliBinary, shellSpawn } from './probe.js';
@@ -97,71 +97,38 @@ function simulate(payload: IAgentRunPayload, ctx: IAgentRunContext): Promise<IAg
     });
 }
 
-/** Copilot has no strict MCP config: an item run denies every MCP server the user registered (deny beats allow-all). */
-function copilotDenyArgs(itemAttached: boolean): string[] {
-    if (!itemAttached) return [];
-    const servers = new Set(['github-mcp-server']);
+/** An item run denies every MCP server the user registered for dialects with no strict MCP config (deny beats allow-all). */
+export function userMcpServers(spec: ICliDialectSpec): string[] {
+    if (!spec.userMcpConfig) return [];
+    const { homeEnv, homeDir, file } = spec.userMcpConfig;
     try {
-        const home = process.env['COPILOT_HOME']?.trim() || join(homedir(), '.copilot');
-        const parsed = JSON.parse(readFileSync(join(home, 'mcp-config.json'), 'utf8')) as { mcpServers?: Record<string, unknown> };
-        for (const name of Object.keys(parsed.mcpServers ?? {})) if (name !== 'atlas') servers.add(name);
+        const home = process.env[homeEnv]?.trim() || join(homedir(), homeDir);
+        const parsed = JSON.parse(readFileSync(join(home, file), 'utf8')) as { mcpServers?: Record<string, unknown> };
+        return Object.keys(parsed.mcpServers ?? {}).filter((name) => name !== 'atlas');
     } catch {
-        /* no config: the built-in server is still denied */
+        return [];
     }
-    return [...servers].flatMap((s) => ['--deny-tool', s]);
 }
 
 function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext, scratch: string): Promise<IAgentRunResult> {
     const { agent } = payload;
-    const dialect = CLI_DIALECT[agent.cli];
-    const effortArgs = agent.cli === 'ollama' ? [] : ['--effort', agent.effort ?? 'medium'];
+    const spec = CLI_DIALECTS[CLI_DIALECT[agent.cli]];
+    const configJson = atlasMcpConfigJson(`${ctx.proxyUrl}/mcp`, payload.run_token);
     // The MCP config travels as a file: it holds the run token, and a JSON
     // argument would need shell quoting on Windows.
     const mcpConfig = join(scratch, 'mcp-config.json');
-    writeFileSync(
-        mcpConfig,
-        JSON.stringify({ mcpServers: { atlas: { type: 'http', url: `${ctx.proxyUrl}/mcp`, headers: { Authorization: `Bearer ${payload.run_token}` } } } }),
-        { encoding: 'utf8', mode: 0o600 },
-    );
-    const tools = 'Bash,Read,Write,Edit,Glob,Grep';
-    const args =
-        dialect === 'claude'
-            ? [
-                  '--print',
-                  '--verbose',
-                  ...(payload.item_attached ? ['--setting-sources', 'project,local', '--strict-mcp-config'] : []),
-                  '--mcp-config',
-                  mcpConfig,
-                  '--model',
-                  agent.model,
-                  ...effortArgs,
-                  '--output-format',
-                  'stream-json',
-                  '--allowedTools',
-                  payload.item_attached ? `mcp__atlas,mcp__playwright,${tools}` : `mcp__atlas,mcp__playwright,mcp__claude_ai_Atlassian,${tools}`,
-                  '--disallowedTools',
-                  'Task,WebFetch,WebSearch',
-              ]
-            : [
-                  '-p',
-                  `Execute the atlas-${agent.slug} agent — read .atlas/constitution.md, .atlas/current-task.md, .atlas/outcome.md, and the relevant template, then complete the work.`,
-                  '--agent',
-                  `atlas-${payload.run_id}`,
-                  '--model',
-                  agent.model,
-                  ...effortArgs,
-                  '--allow-all-tools',
-                  // Same-named, so it replaces the headerless `atlas` entry `configure` wrote.
-                  '--additional-mcp-config',
-                  `@${mcpConfig}`,
-                  ...copilotDenyArgs(payload.item_attached),
-                  '--autopilot',
-                  '--max-autopilot-continues',
-                  '30',
-                  '--add-dir',
-                  cwd,
-                  '--no-color',
-              ];
+    writeFileSync(mcpConfig, configJson, { encoding: 'utf8', mode: 0o600 });
+    const { args, stdin } = spec.agentRun({
+        cli: agent.cli,
+        model: agent.model,
+        effort: agent.effort ?? 'medium',
+        slug: agent.slug,
+        runId: payload.run_id,
+        cwd,
+        itemAttached: payload.item_attached,
+        mcp: { url: `${ctx.proxyUrl}/mcp`, configJson, configFile: mcpConfig },
+        userMcpServers: payload.item_attached ? userMcpServers(spec) : [],
+    });
     const env: NodeJS.ProcessEnv = {
         ...process.env,
         GIT_TERMINAL_PROMPT: '0',
@@ -224,11 +191,11 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
         });
         child.on('exit', (code) => finish(code));
         child.on('error', (err) => {
-            emit('stderr', `[ERROR] ${(err as NodeJS.ErrnoException).code === 'ENOENT' ? `[error-kind:cli_not_installed:{"binary":"${dialect}"}] ` : ''}${err.message}`);
+            emit('stderr', `[ERROR] ${(err as NodeJS.ErrnoException).code === 'ENOENT' ? `[error-kind:cli_not_installed:{"binary":"${spec.binary.name}"}] ` : ''}${err.message}`);
             finish(127);
         });
         // The slash command goes on stdin: the variadic tool flags would swallow a positional.
-        if (dialect === 'claude') child.stdin.write(`/atlas-${agent.slug}`);
+        if (stdin !== null) child.stdin.write(stdin);
         child.stdin.end();
     });
 }

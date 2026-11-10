@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import type { IRunnerDeviceCode, IRunnerDeviceToken } from '@atlas/shared';
+import type { CliDialect, IRunnerDeviceCode, IRunnerDeviceToken } from '@atlas/shared';
 import { saveConfig, type IRunnerConfig } from './config.js';
 import { probeCapabilities } from './probe.js';
 
@@ -55,6 +55,11 @@ function writeAtlasMcp(file: string, url: string): McpWrite {
  * points at this runner's local proxy, for each AI CLI found on the machine.
  * Ollama runs the claude binary, so it shares claude's entry.
  */
+const MCP_CONFIG_FILE: Record<CliDialect, (home: string) => string | null> = {
+    claude: (home) => join(process.env['CLAUDE_CONFIG_DIR']?.trim() || home, '.claude.json'),
+    copilot: (home) => join(process.env['COPILOT_HOME']?.trim() || join(home, '.copilot'), 'mcp-config.json'),
+};
+
 async function registerMcp(config: IRunnerConfig, opts: IConfigureOptions, log: (line: string) => void): Promise<void> {
     if (config.proxy_port === 0) {
         log('MCP not registered: port 0 picks a free port each run. Configure with --proxy-port <port> to register the atlas MCP server.');
@@ -62,21 +67,19 @@ async function registerMcp(config: IRunnerConfig, opts: IConfigureOptions, log: 
     }
     const clis = opts.clis ?? (await probeCapabilities(false));
     const home = opts.home ?? homedir();
-    const files = {
-        claude: join(process.env['CLAUDE_CONFIG_DIR']?.trim() || home, '.claude.json'),
-        copilot: join(process.env['COPILOT_HOME']?.trim() || join(home, '.copilot'), 'mcp-config.json'),
-    };
     const url = `http://127.0.0.1:${config.proxy_port}/mcp`;
-    for (const cli of ['claude', 'copilot'] as const) {
+    for (const cli of Object.keys(MCP_CONFIG_FILE) as CliDialect[]) {
+        const file = MCP_CONFIG_FILE[cli](home);
+        if (file === null) continue;
         if (!clis[cli]) {
             log(`${cli} not found; skipped its MCP registration.`);
             continue;
         }
-        const result = writeAtlasMcp(files[cli], url);
+        const result = writeAtlasMcp(file, url);
         log(
             result === 'unreadable'
-                ? `Could not read ${files[cli]} as a JSON object; add the atlas MCP server (${url}) by hand.`
-                : `atlas MCP server ${result === 'kept' ? 'already registered' : 'registered'} for ${cli}: ${files[cli]}`,
+                ? `Could not read ${file} as a JSON object; add the atlas MCP server (${url}) by hand.`
+                : `atlas MCP server ${result === 'kept' ? 'already registered' : 'registered'} for ${cli}: ${file}`,
         );
     }
 }

@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, 
 import { homedir, release, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { spawn as ptySpawn, type IPty } from 'node-pty';
-import { CLI_DIALECT, TERMINAL_COLS, TERMINAL_ROWS, type AgentCli, type ITerminalJobPayload, type ITerminalJobResult, type RunnerToServer } from '@atlas/shared';
+import { atlasMcpConfigJson, CLI_DIALECT, CLI_DIALECTS, TERMINAL_COLS, TERMINAL_ROWS, type AgentCli, type CliDialect, type ITerminalJobPayload, type ITerminalJobResult, type RunnerToServer } from '@atlas/shared';
 import { runSetup, writeFiles } from './agent-run.js';
 import { checkoutLayout } from './layout.js';
 import { cliBinary } from './probe.js';
@@ -16,8 +16,6 @@ import { createScreenState, type IScreenState, type IWindowsPtyInfo } from './sc
 
 const IDLE_CHECK_MS = 5_000;
 const MAX_TRANSCRIPT_BYTES = 10 * 1024 * 1024;
-const ALLOWED_TOOLS = 'mcp__atlas,mcp__playwright,mcp__claude_ai_Atlassian,Bash,Read,Write,Edit,Glob,Grep';
-const DISALLOWED_TOOLS = 'Task,WebFetch,WebSearch';
 
 function windowsPtyInfo(): IWindowsPtyInfo | undefined {
     if (process.platform !== 'win32') return undefined;
@@ -63,15 +61,16 @@ function recordedCwd(absPath: string): string {
     }
 }
 
+const TRANSCRIPT_FILES: Record<CliDialect, (cliSessionId: string, cwd: string | null) => string[]> = {
+    claude: (cliSessionId, cwd) =>
+        cwd ? [recordedCwd(cwd), cwd].map((c) => join(homedir(), '.claude', 'projects', encodeClaudeProjectDir(c), `${cliSessionId}.jsonl`)) : [],
+    copilot: (cliSessionId) => [join(homedir(), '.copilot', 'session-state', cliSessionId, 'events.jsonl')],
+};
+
 /** The CLI's own on-disk transcript of the session (the server parses cost and history from it). */
 export function readTranscript(cli: AgentCli, cliSessionId: string | null, cwd: string | null): string | null {
     if (!cliSessionId) return null;
-    const candidates =
-        CLI_DIALECT[cli] === 'copilot'
-            ? [join(homedir(), '.copilot', 'session-state', cliSessionId, 'events.jsonl')]
-            : cwd
-              ? [recordedCwd(cwd), cwd].map((c) => join(homedir(), '.claude', 'projects', encodeClaudeProjectDir(c), `${cliSessionId}.jsonl`))
-              : [];
+    const candidates = TRANSCRIPT_FILES[CLI_DIALECT[cli]](cliSessionId, cwd);
     for (const file of candidates) {
         try {
             if (statSync(file).size > MAX_TRANSCRIPT_BYTES) return null;
@@ -165,18 +164,20 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
         } else if (p.folder) cwd = folderOf(p.folder);
         else throw new Error('A terminal needs a checkout or a folder');
 
-        const dialect = CLI_DIALECT[p.cli];
-        const args = [p.action === 'resume' ? '--resume' : '--session-id', p.cli_session_id];
         // The token travels in a 0600 file: argv is visible to every process on the machine.
         const scratch = mkdtempSync(join(tmpdir(), `atlas-term-${p.session_id.slice(0, 8)}-`));
         const config = join(scratch, 'mcp-config.json');
         writeFileSync(
             config,
-            JSON.stringify({ mcpServers: { atlas: { type: 'http', url: `${ctx.proxyUrl}/mcp`, headers: { Authorization: `Bearer ${p.session_token}` } } } }),
+            atlasMcpConfigJson(`${ctx.proxyUrl}/mcp`, p.session_token),
             { encoding: 'utf8', mode: 0o600 },
         );
-        if (dialect === 'claude') args.push('--mcp-config', config, '--model', p.model, '--allowedTools', ALLOWED_TOOLS, '--disallowedTools', DISALLOWED_TOOLS);
-        else args.push('--model', p.model, '--allow-all-tools', '--additional-mcp-config', `@${config}`);
+        const args = CLI_DIALECTS[CLI_DIALECT[p.cli]].terminal({
+            model: p.model,
+            cliSessionId: p.cli_session_id,
+            resume: p.action === 'resume',
+            mcp: { url: `${ctx.proxyUrl}/mcp`, configFile: config },
+        });
 
         ctx.allowToken(p.session_token);
         const bin = cliBinary(p.cli);

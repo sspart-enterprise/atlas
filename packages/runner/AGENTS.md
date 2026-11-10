@@ -34,6 +34,8 @@ src/
 └── probe.ts       → capabilities reported in hello
 ```
 
+CLI argv comes from `CLI_DIALECTS` in `@atlas/shared`; per-dialect disk paths are the `Record<CliDialect, …>` tables in `terminal.ts` (`TRANSCRIPT_FILES`) and `configure.ts` (`MCP_CONFIG_FILE`).
+
 ## Hard rules
 
 - Message and payload types come from `@atlas/shared` (`runner-protocol/`) — never redeclare them here.
