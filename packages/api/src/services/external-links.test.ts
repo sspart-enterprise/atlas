@@ -23,7 +23,7 @@ import { credentialsService } from './credentials.js';
 import { eventsLog } from './events-log.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertItem } from '../../tests/_items.js';
-import { connectFake, makeSharedRunner } from '../../tests/_fake-runner.js';
+import { connectFake, makeRunner, makeSharedRunner } from '../../tests/_fake-runner.js';
 import type { RunnerRow } from './runners.js';
 import type * as NodeChildProcess from 'node:child_process';
 
@@ -652,6 +652,18 @@ describe('PR state refresh', () => {
                 expect(vi.mocked(callRunner).mock.calls[0]?.[0]).toBe(shared.id);
                 const row = await testDb.selectFrom('item_external_links').select('pr_state').where('url', '=', taskPr).executeTakeFirstOrThrow();
                 expect(row.pr_state).toBe('merged');
+            });
+
+            it('b3) the latest run was on someone\'s personal runner: never borrowed for the PR read', async () => {
+                const personal = await makeRunner();
+                await testDb
+                    .insertInto('workflow_runs')
+                    .values({ id: 'run-newest', workflow_id: 'wf-1', project_id: 'p1', item_id: 'ATL-EPIC', status: 'completed', runner_id: personal.id, graph_snapshot: '{}', started_at: '2026-03-01T00:00:00Z' } as never)
+                    .execute();
+                await connectFake(personal);
+                await connectFake(shared);
+                await externalLinks.syncReviewedTaskPrs();
+                expect(callRunner).not.toHaveBeenCalled();
             });
 
             it('b2) that runner offline too: skipped, unchecked, retried next tick', async () => {

@@ -245,23 +245,25 @@ async function syncPrStates(itemId: string, onlyStale: boolean): Promise<void> {
         return tokens.get(credentialId) ?? null;
     };
     // No credential: in runner mode the owner's runner reads it with their
-    // `gh`; failing that, the runner that ran the Task's latest run (a shared
-    // one, say) reads it with its own. Neither online → the link is left
-    // unchecked and the next tick retries.
+    // `gh`; failing that, the runner that ran the Task's latest run reads it
+    // with its own, when that runner is a shared one. Neither → the link is
+    // left unchecked and the next tick retries.
     let runner: Promise<string | null> | null = null;
     const prRunner = () =>
         (runner ??=
             executionMode() === 'runner'
                 ? userRunner(item.owner_user_id).catch(async () => {
                       const last = await db
-                          .selectFrom('workflow_runs')
-                          .select('runner_id')
-                          .where('item_id', '=', itemId)
-                          .where('parent_workflow_run_id', 'is', null)
-                          .orderBy('started_at', 'desc')
+                          .selectFrom('workflow_runs as wr')
+                          .leftJoin('runners as r', 'r.id', 'wr.runner_id')
+                          .select(['wr.runner_id', 'r.user_id'])
+                          .where('wr.item_id', '=', itemId)
+                          .where('wr.parent_workflow_run_id', 'is', null)
+                          .orderBy('wr.started_at', 'desc')
                           .limit(1)
                           .executeTakeFirst();
-                      return last?.runner_id && isRunnerOnline(last.runner_id) ? last.runner_id : null;
+                      // Never another person's personal runner: their `gh` would act for someone else's Task.
+                      return last?.runner_id && last.user_id === null && isRunnerOnline(last.runner_id) ? last.runner_id : null;
                   }).catch(() => null)
                 : Promise.resolve(null));
     let changed = false;
