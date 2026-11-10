@@ -572,7 +572,7 @@ export function App() {
                             >
                                 <Route index element={<Navigate to="/admin/org" replace />} />
                                 <Route
-                                    path="credentials"
+                                    path="/admin/credentials"
                                     element={
                                         <Wrap name="Credentials">
                                             <Credentials />
@@ -580,7 +580,7 @@ export function App() {
                                     }
                                 />
                                 <Route
-                                    path="secrets"
+                                    path="/admin/secrets"
                                     element={
                                         <Wrap name="SharedSecrets">
                                             <AdminSettings section="secrets" />
@@ -588,7 +588,7 @@ export function App() {
                                     }
                                 />
                                 <Route
-                                    path="models"
+                                    path="/admin/models"
                                     element={
                                         <Wrap name="ModelRegistry">
                                             <AdminSettings section="models" />
@@ -596,7 +596,7 @@ export function App() {
                                     }
                                 />
                                 <Route
-                                    path="org"
+                                    path="/admin/org"
                                     element={
                                         <Wrap name="OrgSettings">
                                             <AdminOrg />
@@ -604,7 +604,7 @@ export function App() {
                                     }
                                 />
                                 <Route
-                                    path="license"
+                                    path="/admin/license"
                                     element={
                                         <Wrap name="License">
                                             <AdminLicense />
@@ -612,7 +612,7 @@ export function App() {
                                     }
                                 />
                                 <Route
-                                    path="sso"
+                                    path="/admin/sso"
                                     element={
                                         <Wrap name="SSO">
                                             <AdminSso />
@@ -620,7 +620,7 @@ export function App() {
                                     }
                                 />
                                 <Route
-                                    path="users"
+                                    path="/admin/users"
                                     element={
                                         <Wrap name="Users">
                                             <AdminUsers />
@@ -628,7 +628,7 @@ export function App() {
                                     }
                                 />
                                 <Route
-                                    path="teams"
+                                    path="/admin/teams"
                                     element={
                                         <Wrap name="Teams">
                                             <AdminTeams />
@@ -636,7 +636,7 @@ export function App() {
                                     }
                                 />
                                 <Route
-                                    path="runners"
+                                    path="/admin/runners"
                                     element={
                                         <Wrap name="AdminRunners">
                                             <Runners scope="all" />
@@ -644,7 +644,7 @@ export function App() {
                                     }
                                 />
                                 <Route
-                                    path="audit"
+                                    path="/admin/audit"
                                     element={
                                         <Wrap name="AuditLog">
                                             <AdminAudit />
