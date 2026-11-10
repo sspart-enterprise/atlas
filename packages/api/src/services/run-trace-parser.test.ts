@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractRunTranscript, parseRunTrace } from './run-trace-parser.js';
+import { extractRunTranscript, parseRunTrace } from './cli-dialects.js';
 
 // Fixtures follow the real shapes on disk: `system/subtype:init` carries `cwd`
 // and no timestamp, assistant events carry `timestamp` and `parent_tool_use_id`,

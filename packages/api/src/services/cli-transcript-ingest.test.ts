@@ -12,7 +12,8 @@ vi.mock('node:os', async (importOrig) => {
     return { ...orig, homedir: () => fakeHome.current };
 });
 
-import { ingestTranscript, encodeClaudeProjectDir, claudeRecordedCwd } from './cli-transcript-ingest.js';
+import { ingestTranscript } from './cli-transcript-ingest.js';
+import { encodeClaudeProjectDir, claudeRecordedCwd } from './cli-dialects.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
 import { projectEnvFileService } from './project-env-file.js';

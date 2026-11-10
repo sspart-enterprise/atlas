@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
-import type { IAgent, IAgentRunPayload, IAgentRunResult, IssueType } from '@atlas/shared';
+import { CLI_DIALECT, type IAgent, type IAgentRunPayload, type IAgentRunResult, type IssueType } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
 import { projectScope, runScope } from './sse-streams.js';
@@ -18,6 +18,7 @@ import { redactSecretValues, setupScriptFor } from './project-setup-runner.js';
 import { callRunner, runnerInfo } from './runner-rpc.js';
 import { checkoutRef, isRunnerGone, jobSecretValues, secretValues } from './runner-exec.js';
 import { completeRun, errorRun, runOutputRegistry } from './agent-runner.js';
+import { API_DIALECTS } from './cli-dialects.js';
 
 /** Tags a step that failed because its runner vanished; the engine parks such a run `runner_offline`. */
 export const RUNNER_LOST_MARKER = '[runner-lost]';
@@ -105,7 +106,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
         {
             projectId: effectiveProjectId,
             ...(issueType && issueId ? { item: { type: issueType, id: issueId } } : {}),
-            ...(agent.cli === 'copilot' ? { activeRunCopilotAgent: { runId, agentId: agent.id } } : {}),
+            ...(API_DIALECTS[CLI_DIALECT[agent.cli]].stagesHomeAgentFile ? { activeRunCopilotAgent: { runId, agentId: agent.id } } : {}),
             includeOutcome: { agentId: agent.id },
         },
         async (stageDir) => {

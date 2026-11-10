@@ -1,20 +1,11 @@
-import { promises as fs, existsSync, realpathSync } from 'node:fs';
-import { homedir } from 'node:os';
-import path from 'node:path';
+import { promises as fs } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { db } from '../db/kysely-client.js';
 import { redactSecretValues } from './project-setup-runner.js';
 import { secretValues } from './runner-exec.js';
-import {
-    parseClaudePtyUsage,
-    parseClaudeSubagentUsage,
-    type ClaudeSubagentUsage,
-} from './pty-transcript-usage.js';
-import {
-    parseCopilotEventsUsage,
-    extractCopilotSubagentInvocations,
-    type CopilotSubagentInvocation,
-} from './copilot-events-usage.js';
+import { parseClaudeSubagentUsage, type ClaudeSubagentUsage } from './pty-transcript-usage.js';
+import { extractCopilotSubagentInvocations, type CopilotSubagentInvocation } from './copilot-events-usage.js';
+import { API_DIALECTS } from './cli-dialects.js';
 import { CLI_DIALECT, type AgentCli, type CliDialect } from '@atlas/shared';
 
 // Terminal v2 — copy a closed CLI session's on-disk JSONL transcript into
@@ -54,44 +45,6 @@ export interface TranscriptResult {
     source: CliKind;
 }
 
-/**
- * Pure string transform — Claude's filename rule for a project directory.
- * Replaces EVERY character that is not [a-zA-Z0-9-] with `-`. This was
- * discovered empirically: the previous "drop `:`, replace `\` / `/`" rule
- * was a guess that broke on any path containing `.` (e.g. user names like
- * `sspart`) or `_` (e.g. atlas's worktree dir `atlas__terminal__
- * <short>` which becomes `atlas--terminal--<short>` on disk). Claude
- * collapses none of the resulting dashes, so `C:\Users\X` becomes
- * `C--Users-X` (NOT `C-Users-X`).
- */
-export function encodeClaudeProjectDir(absPath: string): string {
-    return absPath.replace(/[^a-zA-Z0-9-]/g, '-');
-}
-
-/**
- * The cwd as Claude records it. Claude names the project dir after the
- * symlink-resolved cwd, so a worktree under a symlinked folder (every path
- * under macOS `/tmp`, which is `/private/tmp`) is filed somewhere the raw
- * path never encodes to. The worktree itself is often gone by ingest time
- * (Stop tears it down), so resolve the longest prefix that still exists and
- * re-attach the rest.
- */
-export function claudeRecordedCwd(absPath: string): string {
-    if (!path.isAbsolute(absPath)) return absPath;
-    let head = absPath;
-    const tail: string[] = [];
-    while (true) {
-        try {
-            return path.join(realpathSync(head), ...tail);
-        } catch {
-            const parent = path.dirname(head);
-            if (parent === head) return absPath;
-            tail.unshift(path.basename(head));
-            head = parent;
-        }
-    }
-}
-
 interface ResolvedPath {
     path: string | null;
     skipReason?: string;
@@ -106,25 +59,7 @@ function resolveTranscriptPath(row: {
     if (!row.claude_session_id) {
         return { path: null, skipReason: 'no claude_session_id on row' };
     }
-    if (row.cli === 'claude') {
-        if (!row.worktree_path) {
-            return { path: null, skipReason: 'no worktree_path on row' };
-        }
-        const file = (cwd: string) =>
-            path.join(homedir(), '.claude', 'projects', encodeClaudeProjectDir(cwd), `${row.claude_session_id}.jsonl`);
-        const resolved = file(claudeRecordedCwd(row.worktree_path));
-        return { path: existsSync(resolved) ? resolved : file(row.worktree_path) };
-    }
-    // copilot — dir name is `claude_session_id` (uuid Atlas passed via
-    // `--session-id`, which copilot honors). The original bug here was
-    // using `row.id` (Atlas's PK) which is a separate uuid. Worktree
-    // path is not needed for copilot's layout. Note: copilot writes
-    // `events.jsonl` lazily — only after the user interacts with the
-    // session, so a quick-exit session leaves no file on disk (ENOENT
-    // path below preserves whatever's already in `transcript_jsonl`).
-    return {
-        path: path.join(homedir(), '.copilot', 'session-state', row.claude_session_id, 'events.jsonl'),
-    };
+    return API_DIALECTS[row.cli].sessionTranscriptPath({ cliSessionId: row.claude_session_id, worktreePath: row.worktree_path });
 }
 
 /** Caller-supplied overrides for `ingestTranscript`. */
@@ -258,11 +193,7 @@ export async function ingestTranscript(
     // because a real row can lack a model.
     /* v8 ignore next */
     const fallbackModel = (row as { model?: string | null }).model ?? '';
-    const parsedUsage = !content
-        ? null
-        : cli === 'claude'
-        ? parseClaudePtyUsage(content, fallbackModel)
-        : parseCopilotEventsUsage(content);
+    const parsedUsage = !content ? null : API_DIALECTS[cli].parseSessionUsage(content, fallbackModel);
     // Ollama sessions are free. The token counts are real (Claude's JSONL
     // carries them regardless of backend), but `parseClaudePtyUsage` prices
     // them against Anthropic's table — and for an Ollama model id
@@ -306,13 +237,7 @@ export async function ingestTranscript(
     // breakdown. Failures here NEVER surface to the ingest caller
     // because they'd block transcript persistence; log + continue.
     try {
-        await ingestSubagents({
-            cli,
-            sessionId,
-            fallbackModel,
-            claudeParentTranscriptPath: cli === 'claude' ? resolved.path : null,
-            copilotJsonl: cli === 'copilot' ? content : null,
-        });
+        await SUBAGENT_INGEST[cli]({ sessionId, fallbackModel, transcriptPath: resolved.path, content });
     } catch (err) {
         // eslint-disable-next-line no-console
         console.warn(
@@ -324,34 +249,35 @@ export async function ingestTranscript(
 }
 
 interface SubagentIngestArgs {
-    cli: CliKind;
     sessionId: string;
     fallbackModel: string;
-    /** For Claude: the parent `<sid>.jsonl` path; we derive `<sid>/subagents/` from it. */
-    claudeParentTranscriptPath: string | null;
-    /** For Copilot: the events.jsonl content we already read. */
-    copilotJsonl: string | null;
+    /** The transcript file read from this machine; null when the runner sent the content. */
+    transcriptPath: string | null;
+    /** The transcript content already read. */
+    content: string | null;
 }
 
-async function ingestSubagents(args: SubagentIngestArgs): Promise<void> {
-    if (args.cli === 'claude') {
-        if (!args.claudeParentTranscriptPath) return;
+// Each entry writes to the DB, so the table lives here rather than in
+// `cli-dialects.ts`.
+const SUBAGENT_INGEST: Record<CliKind, (args: SubagentIngestArgs) => Promise<void>> = {
+    claude: async (args) => {
+        if (!args.transcriptPath) return;
         // Parent transcript lives at `<encoded>/<sid>.jsonl` — the
         // per-subagent JSONLs live at `<encoded>/<sid>/subagents/`.
         // Strip the `.jsonl` suffix from the parent path to get the
         // session-specific dir.
-        const parentSessionDir = args.claudeParentTranscriptPath.replace(/\.jsonl$/, '');
+        const parentSessionDir = args.transcriptPath.replace(/\.jsonl$/, '');
         const rows = await parseClaudeSubagentUsage(parentSessionDir, args.fallbackModel);
         if (rows.length === 0) return;
         await writeClaudeSubagentRows(args.sessionId, rows);
-        return;
-    }
-    // Copilot
-    if (!args.copilotJsonl) return;
-    const invocations = extractCopilotSubagentInvocations(args.copilotJsonl);
-    if (invocations.length === 0) return;
-    await writeCopilotSubagentRows(args.sessionId, invocations);
-}
+    },
+    copilot: async (args) => {
+        if (!args.content) return;
+        const invocations = extractCopilotSubagentInvocations(args.content);
+        if (invocations.length === 0) return;
+        await writeCopilotSubagentRows(args.sessionId, invocations);
+    },
+};
 
 async function writeClaudeSubagentRows(
     cliSessionId: string,

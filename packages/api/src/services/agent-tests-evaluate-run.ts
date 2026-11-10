@@ -8,7 +8,8 @@ import { collectTestWorkspace, type AgentTestEvidence } from './agent-test-works
 import { callRunner } from './runner-rpc.js';
 import type { IRepoOpResult } from '@atlas/shared';
 import { runTestScript } from './agent-test-script.js';
-import { extractRunTranscript, type RunTranscript } from './run-trace-parser.js';
+import { extractRunTranscript } from './cli-dialects.js';
+import type { RunTranscript } from './run-trace-parser.js';
 import {
     evaluateAgentTest,
     type AgentTestExpectations,

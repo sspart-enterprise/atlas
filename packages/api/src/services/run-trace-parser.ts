@@ -1,5 +1,3 @@
-import type { AgentCli } from '@atlas/shared';
-
 // What an agent actually DID, from the transcript it already wrote.
 //
 // Every dispatch stores its raw stream-json in `agent_runs.output_text`, and
@@ -95,7 +93,7 @@ function eachLine(output: string, visit: (event: Record<string, unknown>) => voi
     }
 }
 
-function empty(source: RunTraceSummary['source']): RunTraceSummary {
+export function emptyTrace(source: RunTraceSummary['source']): RunTraceSummary {
     return {
         source,
         turns: 0,
@@ -111,8 +109,8 @@ function empty(source: RunTraceSummary['source']): RunTraceSummary {
     };
 }
 
-function parseClaude(output: string, startedAt: string | null): RunTraceSummary {
-    const out = empty('claude');
+export function parseClaudeTrace(output: string, startedAt: string | null): RunTraceSummary {
+    const out = emptyTrace('claude');
     out.thinking_blocks = 0;
     out.subagent_turns = 0;
     out.errors = 0;
@@ -173,8 +171,8 @@ function parseClaude(output: string, startedAt: string | null): RunTraceSummary 
  * equivalent event, and tool arguments are not in `data`, so the files it
  * touched cannot be known. Those stay `null`.
  */
-function parseCopilot(output: string, startedAt: string | null): RunTraceSummary {
-    const out = empty('copilot');
+export function parseCopilotTrace(output: string, startedAt: string | null): RunTraceSummary {
+    const out = emptyTrace('copilot');
     out.errors = 0;
     let firstAt: string | null = null;
 
@@ -206,28 +204,6 @@ function parseCopilot(output: string, startedAt: string | null): RunTraceSummary
     return out;
 }
 
-/**
- * Summarise one dispatch's transcript.
- *
- * `null` when there is nothing to read — which is what every run before this
- * shipped returns, and why consumers must render it as "—" rather than zero.
- */
-export function parseRunTrace(
-    outputText: string | null | undefined,
-    cli: AgentCli | null | undefined,
-    startedAt?: string | null,
-): RunTraceSummary | null {
-    if (!outputText || outputText.trim().length === 0) return null;
-    const at = startedAt ?? null;
-    if (cli === 'copilot') return parseCopilot(outputText, at);
-    if (cli === 'claude') return parseClaude(outputText, at);
-    // An older run has no `cli` snapshot. Claude's shape is the one Atlas has
-    // written for most of its life, and a transcript it cannot read comes back
-    // as zeroes rather than a lie about a CLI it never ran.
-    const guess = parseClaude(outputText, at);
-    return guess.turns === 0 && guess.tool_calls === 0 ? empty('unknown') : { ...guess, source: 'unknown' };
-}
-
 /** A reply longer than this is cut: it feeds regex checks, a script and a judge prompt. */
 const REPLY_CAP = 20_000;
 /** Enough commands and tool calls for a check to find the one that matters. */
@@ -246,25 +222,11 @@ export interface RunTranscript {
 /**
  * The parts of a transcript a custom check asserts on.
  *
- * Kept beside `parseRunTrace` rather than inside it: the summary is stored on
- * every run and shipped to the web, while this is read only when a test judges
- * one — and a reply can be long.
+ * Kept beside the trace parsers rather than inside them: the summary is stored
+ * on every run and shipped to the web, while this is read only when a test
+ * judges one — and a reply can be long.
  */
-export function extractRunTranscript(
-    outputText: string | null | undefined,
-    cli: AgentCli | null | undefined,
-): RunTranscript {
-    if (!outputText || outputText.trim().length === 0) return { reply: null, commands: null, tool_calls: null };
-    if (cli === 'copilot') {
-        // Copilot reports tool names but not their arguments (see above).
-        let reply: string | null = null;
-        eachLine(outputText, (event) => {
-            const data = (event['data'] ?? {}) as Record<string, unknown>;
-            if (event['type'] === 'assistant.message' && typeof data['content'] === 'string') reply = data['content'];
-        });
-        return { reply: reply === null ? null : (reply as string).slice(0, REPLY_CAP), commands: null, tool_calls: null };
-    }
-
+export function extractClaudeTranscript(outputText: string): RunTranscript {
     let result: string | null = null;
     let lastText: string | null = null;
     const commands: string[] = [];
@@ -293,4 +255,14 @@ export function extractRunTranscript(
     // text is the fallback for a run that died before writing one.
     const reply = (result ?? lastText) as string | null;
     return { reply: reply === null ? null : reply.slice(0, REPLY_CAP), commands, tool_calls: calls };
+}
+
+export function extractCopilotTranscript(outputText: string): RunTranscript {
+    // Copilot reports tool names but not their arguments (see above).
+    let reply: string | null = null;
+    eachLine(outputText, (event) => {
+        const data = (event['data'] ?? {}) as Record<string, unknown>;
+        if (event['type'] === 'assistant.message' && typeof data['content'] === 'string') reply = data['content'];
+    });
+    return { reply: reply === null ? null : (reply as string).slice(0, REPLY_CAP), commands: null, tool_calls: null };
 }
