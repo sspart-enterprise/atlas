@@ -247,7 +247,7 @@ export function memoryAnswer(raw: string, cli: AgentCli): MemoryAnswer {
 /**
  * `prompt.oneshot`: in runner mode the regeneration runs on a
  * runner with its user's own Claude login — the one named, or the one that
- * ran the triggering run. Null = no runner to ask: the regeneration is skipped.
+ * ran the triggering run. Null = no runner to ask, or a shared one: the regeneration is skipped.
  * A simulated runner (AI off there) gets the simulated body, as AI-off does here.
  */
 async function runnerBody(agent: IAgent, recent: IAgentRun[], opts: RegenerateOpts): Promise<MemoryAnswer | null> {
@@ -255,6 +255,9 @@ async function runnerBody(agent: IAgent, recent: IAgentRun[], opts: RegenerateOp
         opts.runnerId ??
         (opts.runId ? (await db.selectFrom('agent_runs').select('runner_id').where('id', '=', opts.runId).executeTakeFirst())?.runner_id : null);
     if (!runnerId) return null;
+    // The prompt carries this org-level agent's recent runs from every project, including ones with shared runners off.
+    const runner = await db.selectFrom('runners').select('user_id').where('id', '=', runnerId).executeTakeFirst();
+    if (!runner?.user_id) return null;
     const answer = await callRunner<IPromptOneshotResult>(runnerId, 'prompt.oneshot', {
         prompt: buildMemoryPrompt(agent, recent),
         cli: agent.cli === 'ollama' ? 'ollama' : 'claude',

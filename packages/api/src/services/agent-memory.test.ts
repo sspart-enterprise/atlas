@@ -10,6 +10,8 @@ import {
 import { commentsService } from './comments.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertItem, insertAgent } from '../../tests/_items.js';
+import { connectFake, makeSharedRunner } from '../../tests/_fake-runner.js';
+import { resetRunnerGateway } from './runner-rpc.js';
 
 const base = {
     name: 'PO Writer',
@@ -100,6 +102,26 @@ describe('agentMemoryService', () => {
         // A simulated rewrite cost nothing anyone was billed for: recorded as unknown, not 0.
         const audit = await testDb.selectFrom('memory_regenerations').select('cost_usd').where('agent_id', '=', a.id).executeTakeFirstOrThrow();
         expect(audit.cost_usd).toBeNull();
+    });
+
+    it('a run on a shared runner does not regenerate there: other projects\' runs never reach that machine', async () => {
+        const saved = process.env['ATLAS_EXECUTION'];
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        try {
+            const a = await agentsService.create(base);
+            const shared = await makeSharedRunner();
+            const sock = await connectFake(shared);
+            sock.reply = () => ({ text: '', simulated: true });
+            await testDb.insertInto('agent_runs').values({ id: 'r-shared', agent_id: a.id, status: 'completed', runner_id: shared.id }).execute();
+            const before = await agentMemoryService.get(a.id);
+            const out = await agentMemoryService.regenerate(a.id, { runId: 'r-shared', trigger: 'cadence' });
+            expect(out.version).toBe(before.version);
+            expect(sock.of('job.start')).toHaveLength(0);
+        } finally {
+            resetRunnerGateway();
+            if (saved === undefined) delete process.env['ATLAS_EXECUTION'];
+            else process.env['ATLAS_EXECUTION'] = saved;
+        }
     });
 
     it('a priced rewrite is charged to its run, so spend totals count it', async () => {
