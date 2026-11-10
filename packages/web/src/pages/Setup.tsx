@@ -80,9 +80,21 @@ export function Setup() {
         complete.mutate(body, { onSuccess: () => navigate('/', { replace: true }) });
     };
 
+    // Enter submits the form, so every step's primary action lives here and
+    // its button is the form's submit button, under the same rule that enables it.
+    const canAdvance = [
+        !!token.trim(),
+        adminComplete,
+        !!license.trim(),
+        ssoComplete,
+        !!orgName.trim() && !complete.isPending,
+    ][step];
     const onSubmit = (e: FormEvent) => {
         e.preventDefault();
+        if (!canAdvance) return;
+        if (step === 3) setUseSso(true);
         if (step === 4) finish();
+        else next();
     };
 
     const errorCopy = setupErrorCopy(complete.error);
@@ -114,6 +126,7 @@ export function Setup() {
                             label="Email"
                             type="email"
                             autoComplete="username"
+                            autoFocus
                             value={admin.email}
                             onChange={(e) => setAdmin({ ...admin, email: e.target.value })}
                             required
@@ -248,42 +261,9 @@ export function Setup() {
                             Skip
                         </Button>
                     )}
-                    {step === 0 && (
-                        <Button variant="contained" onClick={next} disabled={!token.trim()}>
-                            Next
-                        </Button>
-                    )}
-                    {step === 1 && (
-                        <Button variant="contained" onClick={next} disabled={!adminComplete}>
-                            Next
-                        </Button>
-                    )}
-                    {step === 2 && (
-                        <Button variant="contained" onClick={next} disabled={!license.trim()}>
-                            Next
-                        </Button>
-                    )}
-                    {step === 3 && (
-                        <Button
-                            variant="contained"
-                            onClick={() => {
-                                setUseSso(true);
-                                next();
-                            }}
-                            disabled={!ssoComplete}
-                        >
-                            Next
-                        </Button>
-                    )}
-                    {step === 4 && (
-                        <Button
-                            type="submit"
-                            variant="contained"
-                            disabled={!orgName.trim() || complete.isPending}
-                        >
-                            Finish setup
-                        </Button>
-                    )}
+                    <Button type="submit" variant="contained" disabled={!canAdvance}>
+                        {step === 4 ? 'Finish setup' : 'Next'}
+                    </Button>
                 </Stack>
             </Stack>
         </AuthCard>
