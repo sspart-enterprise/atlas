@@ -136,7 +136,7 @@ export async function approveDeviceCode(code: string, userId: string, approve: b
 
 export interface RunnerRow {
     id: string;
-    user_id: string;
+    user_id: string | null;
     name: string;
     max_parallel_jobs: number;
 }
@@ -160,9 +160,9 @@ const LIVE_JOB_STATUSES = ['queued', 'sent', 'running'] as const;
 export async function listRunners(filter: { userId?: string } = {}): Promise<IRunner[]> {
     let q = db
         .selectFrom('runners as r')
-        .innerJoin('users as u', 'u.id', 'r.user_id')
+        .leftJoin('users as u', 'u.id', 'r.user_id')
         .select([
-            'r.id', 'r.user_id', 'u.display_name as user_display_name', 'r.name', 'r.hostname', 'r.os', 'r.version',
+            'r.id', 'r.user_id', 'u.display_name as user_display_name', 'r.labels', 'r.name', 'r.hostname', 'r.os', 'r.version',
             'r.capabilities', 'r.workspace_path', 'r.max_parallel_jobs', 'r.status', 'r.last_seen_at', 'r.revoked_at', 'r.created_at',
         ])
         .orderBy('r.created_at', 'asc');

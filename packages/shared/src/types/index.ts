@@ -321,6 +321,8 @@ export interface IProject {
     team_name: string | null;
     /** First segment of the branches Atlas creates here: `<prefix>/wf/<id>`, `<prefix>/terminal/<id>`. */
     branch_prefix: string;
+    /** Org admins let this project's work run on shared runners. */
+    shared_runners: boolean;
 }
 
 /** Jira status names (case-insensitive) per Atlas status. */
@@ -850,6 +852,8 @@ export type AuditAction =
     | 'project.team'
     | 'runner.register'
     | 'runner.revoke'
+    | 'runner.update'
+    | 'project.shared_runners'
     | 'agent.create'
     | 'agent.delete'
     | 'agent.prompt_update'

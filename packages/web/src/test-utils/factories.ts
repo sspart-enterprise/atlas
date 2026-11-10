@@ -34,6 +34,7 @@ export function makeProject(overrides: Partial<IProject> = {}): IProject {
         team_id: null,
         team_name: null,
         branch_prefix: 'atlas',
+        shared_runners: false,
         ...overrides,
     };
 }

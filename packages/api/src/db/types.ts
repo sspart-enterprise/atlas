@@ -377,6 +377,8 @@ export interface ProjectsTable {
     team_id: StrN;
     // Migration 009 — first segment of every branch Atlas creates for this project.
     branch_prefix: ColumnType<string, string | undefined, string>;
+    // Migration 014 — org admins let this project's work use shared runners.
+    shared_runners: ColumnType<boolean, boolean | undefined, boolean>;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
@@ -868,6 +870,7 @@ export interface WorkflowsTable {
     created_at: CreatedAt;
     updated_at: UpdatedAt;
     run_as_user_id: StrN;
+    runner_labels: ColumnType<string[], string[] | undefined, string[]>;
 }
 
 export interface WorkflowRunsTable {
@@ -1104,7 +1107,8 @@ export interface BudgetsTable {
 // Migration 003 (Enterprise P3) — runners and what they run.
 export interface RunnersTable {
     id: string;
-    user_id: string;
+    user_id: StrN;
+    labels: ColumnType<string[], string[] | undefined, string[]>;
     name: string;
     hostname: StrN;
     os: StrN;

@@ -36,6 +36,7 @@ export function makeWorkflow(overrides: Partial<IWorkflow> = {}): IWorkflow {
         schedule_time_of_day: null,
         schedule_weekday: null,
         cron_expr: null,
+        runner_labels: [],
         next_run_at: null,
         last_run_at: null,
         marketplace_source_id: null,

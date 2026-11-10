@@ -53,6 +53,9 @@ import {
     UpdateProfileSchema,
     UpdateProjectGuardrailSchema,
     UpdateProjectSchema,
+    UpdateRunnerSchema,
+    RunnerLabelsSchema,
+    RunnerApproveSchema,
     UpdateSubTaskSchema,
     UpdateTaskSchema,
     UpdateReminderSchema,
@@ -63,6 +66,7 @@ import {
     SetTeamMemberSchema,
 } from './index.js';
 import { ANALYTICS_WINDOWS } from '../types/index.js';
+import { UpdateWorkflowSchema } from '../workflows/index.js';
 
 // Each schema gets at least one happy-path parse + one sad-path rejection.
 // Happy paths drive the .refine() bodies and z.coerce conversions; sad paths
@@ -1085,5 +1089,25 @@ describe('AnalyticsQuerySchema', () => {
         expect(AnalyticsQuerySchema.safeParse({ tz: 'Mars/Olympus' }).success).toBe(false);
         expect(AnalyticsQuerySchema.safeParse({ window: '1y' }).success).toBe(false);
         expect(AnalyticsQuerySchema.safeParse({ days: '30' }).success).toBe(false);
+    });
+});
+
+describe('runner labels', () => {
+    it('accepts lowercase labels', () => expect(RunnerLabelsSchema.parse(['linux', 'gpu-a10', 'eu.west_1'])).toHaveLength(3));
+    it.each([['GPU'], ['has space'], ['-lead'], ['']])('rejects %j', (bad) => expect(RunnerLabelsSchema.safeParse([bad]).success).toBe(false));
+    it('rejects more than 10', () => expect(RunnerLabelsSchema.safeParse(Array.from({ length: 11 }, (_, i) => `l${i}`)).success).toBe(false));
+    it('approve: labels need shared', () => {
+        expect(RunnerApproveSchema.safeParse({ user_code: 'AAAA-BBBB', approve: true, labels: ['x'] }).success).toBe(false);
+        expect(RunnerApproveSchema.safeParse({ user_code: 'AAAA-BBBB', approve: true, shared: true, labels: ['x'] }).success).toBe(true);
+        expect(RunnerApproveSchema.safeParse({ user_code: 'AAAA-BBBB', approve: true }).success).toBe(true);
+    });
+    it('UpdateRunnerSchema bounds max_parallel_jobs to 1-32 and refuses unknown keys', () => {
+        expect(UpdateRunnerSchema.safeParse({ max_parallel_jobs: 33 }).success).toBe(false);
+        expect(UpdateRunnerSchema.safeParse({ max_parallel_jobs: 0 }).success).toBe(false);
+        expect(UpdateRunnerSchema.safeParse({ name: 'x' }).success).toBe(false);
+    });
+    it('workflow and project schemas take the new fields', () => {
+        expect(UpdateWorkflowSchema.parse({ runner_labels: ['gpu'] })).toEqual({ runner_labels: ['gpu'] });
+        expect(UpdateProjectSchema.parse({ shared_runners: true })).toEqual({ shared_runners: true });
     });
 });

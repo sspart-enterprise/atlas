@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { AgentCli, AgentEffort, ITask, RunOutcomeKind, RunStatus, SchedulePreset } from '../types/index.js';
-import { SchedulePresetSchema } from '../schemas/index.js';
+import { RunnerLabelsSchema, SchedulePresetSchema } from '../schemas/index.js';
 
 // `script` runs a command the Owner typed on the step, in every repo the Task
 // touches, with no AI in the loop. Atlas runs it, saves the full output under
@@ -74,6 +74,8 @@ export interface IWorkflow {
     schedule_time_of_day: string | null;
     schedule_weekday: number | null;
     cron_expr: string | null;
+    /** A runner must carry all of these to take a Task of this workflow. */
+    runner_labels: string[];
     next_run_at: string | null;
     last_run_at: string | null;
     /**
@@ -218,6 +220,7 @@ const WorkflowFieldsSchema = z.object({
         .nullable(),
     schedule_weekday: z.number().int().min(0).max(6).nullable(),
     cron_expr: z.string().max(200).nullable(),
+    runner_labels: RunnerLabelsSchema,
 });
 
 export const CreateWorkflowSchema = WorkflowFieldsSchema.partial().extend({

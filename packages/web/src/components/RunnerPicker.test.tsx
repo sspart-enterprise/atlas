@@ -15,6 +15,7 @@ function runner(over: Partial<IRunner>): IRunner {
         id: 'r-1',
         user_id: 'u-1',
         user_display_name: 'Mia',
+        labels: [],
         name: 'laptop',
         hostname: 'mia-mbp',
         os: 'darwin',

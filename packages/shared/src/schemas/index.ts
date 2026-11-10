@@ -235,6 +235,7 @@ export const UpdateProjectSchema = z
         // null takes the project out of its team.
         team_id: z.string().min(1).nullable().optional(),
         branch_prefix: z.string().regex(new RegExp(BRANCH_PREFIX_RE_SOURCE), 'Lowercase letters, digits, ".", "_" or "-", no slash').optional(),
+        shared_runners: z.boolean().optional(),
     })
     .strict();
 
@@ -1128,6 +1129,19 @@ export const RunnerDeviceCodeSchema = z
 export const RunnerDeviceTokenSchema = z.object({ device_code: z.string().min(1).max(200) }).strict();
 
 /** The signed-in user approves (or denies) the code the runner printed. */
+export const RunnerLabelsSchema = z.array(z.string().regex(/^[a-z0-9][a-z0-9._-]{0,39}$/)).max(10);
+
 export const RunnerApproveSchema = z
-    .object({ user_code: z.string().trim().min(1).max(20), approve: z.boolean() })
+    .object({
+        user_code: z.string().trim().min(1).max(20),
+        approve: z.boolean(),
+        shared: z.boolean().optional(),
+        labels: RunnerLabelsSchema.optional(),
+    })
+    .strict()
+    .refine((b) => !b.labels || b.shared === true, 'labels are for shared runners');
+
+export const UpdateRunnerSchema = z
+    .object({ labels: RunnerLabelsSchema.optional(), max_parallel_jobs: z.number().int().min(1).max(32).optional() })
     .strict();
+export type UpdateRunnerInput = z.infer<typeof UpdateRunnerSchema>;

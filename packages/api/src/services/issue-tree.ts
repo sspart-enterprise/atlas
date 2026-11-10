@@ -32,6 +32,7 @@ function projectFromRow(r: Record<string, unknown>): IProject {
         team_id: (r['team_id'] as string | null) ?? null,
         team_name: (r['team_name'] as string | null) ?? null,
         branch_prefix: r['branch_prefix'] as string,
+        shared_runners: r['shared_runners'] as boolean,
     };
 }
 

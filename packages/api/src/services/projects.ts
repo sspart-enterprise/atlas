@@ -85,6 +85,7 @@ function projectFromRow(r: Record<string, unknown>): IProject {
         team_id: (r['team_id'] as string | null) ?? null,
         team_name: (r['team_name'] as string | null) ?? null,
         branch_prefix: r['branch_prefix'] as string,
+        shared_runners: r['shared_runners'] as boolean,
     };
 }
 
@@ -107,6 +108,7 @@ export const projectsService = {
                 'p.team_id',
                 TEAM_NAME_SQL.as('team_name'),
                 'p.branch_prefix',
+                'p.shared_runners',
             ])
             .orderBy('p.created_at', 'desc')
             .execute();
@@ -145,6 +147,8 @@ export const projectsService = {
                     'p.team_id',
                     TEAM_NAME_SQL.as('team_name'),
                     'p.branch_prefix',
+                    'p.shared_runners',
+                'p.shared_runners',
                 ])
                 .$call((q) => scopeProjects(q, 'p.id', visible))
                 .orderBy('p.created_at', 'desc')
@@ -218,6 +222,7 @@ export const projectsService = {
                 'p.team_id',
                 TEAM_NAME_SQL.as('team_name'),
                 'p.branch_prefix',
+                'p.shared_runners',
             ])
             .where('p.id', '=', id)
             .executeTakeFirst();

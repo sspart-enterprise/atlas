@@ -24,9 +24,11 @@ export type RunnerStatus = 'online' | 'offline';
 /** A registered runner as the API returns it. Never carries its token. */
 export interface IRunner {
     id: string;
-    user_id: string;
-    /** Display name of the runner's user (Admin → Runners). */
-    user_display_name: string;
+    /** Null for a shared runner: it belongs to the org, not a user. */
+    user_id: string | null;
+    /** Display name of the runner's user (Admin → Runners); null for a shared runner. */
+    user_display_name: string | null;
+    labels: string[];
     name: string;
     hostname: string | null;
     os: string | null;

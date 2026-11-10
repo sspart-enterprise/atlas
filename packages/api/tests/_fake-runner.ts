@@ -79,6 +79,13 @@ export async function makeRunner(name = 'laptop', userId?: string): Promise<Runn
     return { id, user_id: uid, name, max_parallel_jobs: 1 };
 }
 
+/** An owner-less (shared) runners row. */
+export async function makeSharedRunner(name = 'build-01', labels: string[] = []): Promise<RunnerRow> {
+    const id = `runner-${Math.random().toString(36).slice(2)}`;
+    await testDb.insertInto('runners').values({ id, user_id: null, name, labels, token_hash: `h-${id}` }).execute();
+    return { id, user_id: null, name, max_parallel_jobs: 1 };
+}
+
 export function helloMsg(over: Record<string, unknown> = {}): Record<string, unknown> {
     return {
         type: 'hello',
