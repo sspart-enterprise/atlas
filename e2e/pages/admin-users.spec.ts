@@ -33,6 +33,13 @@ test.describe('Admin area', () => {
         await expect(page.getByRole('cell', { name: 'setup.complete' })).toBeVisible();
     });
 
+    test('Audit log exports as CSV', async ({ page }) => {
+        await page.goto('/admin/audit', { waitUntil: 'load' });
+        const download = page.waitForEvent('download');
+        await page.getByRole('link', { name: 'Export CSV' }).click();
+        expect((await download).suggestedFilename()).toMatch(/^atlas-audit-\d{4}-\d{2}-\d{2}\.csv$/);
+    });
+
     test('Audit log Load more neither drops nor repeats rows that share a timestamp', async ({ page }) => {
         // One INSERT shares now() across 60 rows, straddling the 50-row page.
         const tag = `e2e-page-${Date.now()}`;

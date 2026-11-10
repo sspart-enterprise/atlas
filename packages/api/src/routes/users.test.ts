@@ -148,6 +148,25 @@ describe('Admin → Users', () => {
         expect(new Set(seen).size).toBe(4);
     });
 
+    it('GET /api/admin/audit?format=csv downloads the log', async () => {
+        await ensureTestSession('admin');
+        const res = await app.inject({ method: 'GET', url: '/api/admin/audit?format=csv' });
+        expect(res.statusCode).toBe(200);
+        expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
+        expect(res.headers['content-disposition']).toMatch(/^attachment; filename="atlas-audit-\d{4}-\d{2}-\d{2}\.csv"$/);
+        expect(res.body.split('\r\n')[0]).toBe('created_at,user_id,user_email,action,target_type,target_id,detail,ip');
+    });
+
+    it('a member gets 403 for format=csv', async () => {
+        const res = await app.inject({ method: 'GET', url: '/api/admin/audit?format=csv', headers: { cookie: await ensureTestSession('member') } });
+        expect(res.statusCode).toBe(403);
+    });
+
+    it('format=xml is a 400', async () => {
+        const res = await app.inject({ method: 'GET', url: '/api/admin/audit?format=xml', headers: { cookie: await ensureTestSession('admin') } });
+        expect(res.statusCode).toBe(400);
+    });
+
     it('refuses a cursor that is not a row id', async () => {
         const res = await app.inject({ method: 'GET', url: '/api/admin/audit?before=2026-01-01T00:00:00Z', headers: { cookie: await ensureTestSession('admin') } });
         expect(res.statusCode).toBe(400);

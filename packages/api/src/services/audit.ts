@@ -2,6 +2,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 import type { FastifyRequest } from 'fastify';
 import type { AuditAction, IAuditEntry, IAuditPage } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
+import { listUsers } from './users.js';
 import type { DB } from '../db/types.js';
 
 /** Append one audit row. `detail` must never hold a secret value. */
@@ -89,4 +90,37 @@ export async function listAuditPage(opts: {
     }));
     const last = entries[entries.length - 1];
     return { entries, next_before: rows.length > opts.limit && last ? last.id : null };
+}
+
+export function csvCell(v: string | null): string {
+    if (v === null) return '';
+    const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+    return /["\r\n,]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** Admin → Audit log export: the whole filtered log, newest first, one chunk per page. */
+export async function* auditCsv(filter: { action?: string; user_id?: string }): AsyncGenerator<string> {
+    yield 'created_at,user_id,user_email,action,target_type,target_id,detail,ip\r\n';
+    const emails = new Map((await listUsers({ activeOnly: false })).map((u) => [u.id, u.email]));
+    let before: string | undefined;
+    do {
+        const page = await listAuditPage({ limit: 200, ...(before ? { before } : {}), ...filter });
+        yield page.entries
+            .map((e) =>
+                [
+                    e.created_at,
+                    e.user_id,
+                    e.user_id ? (emails.get(e.user_id) ?? null) : null,
+                    e.action,
+                    e.target_type,
+                    e.target_id,
+                    JSON.stringify(e.detail),
+                    e.ip,
+                ]
+                    .map(csvCell)
+                    .join(',') + '\r\n',
+            )
+            .join('');
+        before = page.next_before ?? undefined;
+    } while (before);
 }

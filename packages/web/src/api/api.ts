@@ -439,6 +439,11 @@ export const api = {
             const s = qs.toString();
             return get<IAuditPage>(`/admin/audit${s ? `?${s}` : ''}`);
         },
+        auditCsvUrl: (action?: string) => {
+            const qs = new URLSearchParams({ format: 'csv' });
+            if (action) qs.set('action', action);
+            return apiUrl(`/admin/audit?${qs}`);
+        },
         updateSso: (data: UpdateSsoInput) => put<IOrgSettings>('/admin/sso', data),
         teams: () => get<ITeamDetail[]>('/admin/teams'),
         createTeam: (name: string) => post<ITeam>('/admin/teams', { name }),

@@ -11,6 +11,7 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { AuditAction } from '@atlas/shared';
+import { api } from '../api/api.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
@@ -82,21 +83,36 @@ export function AdminAudit() {
                 title="Audit log"
                 subtitle="Sign-ins, people and membership changes, secrets, licences and runs. Nothing here can be edited or deleted."
                 actions={
-                    <TextField
-                        select
-                        size="small"
-                        label="Action"
-                        value={action}
-                        onChange={(e) => setAction(e.target.value)}
-                        sx={{ minWidth: 200 }}
-                    >
-                        <MenuItem value="">All actions</MenuItem>
-                        {ACTIONS.map((a) => (
-                            <MenuItem key={a} value={a}>
-                                {a}
-                            </MenuItem>
-                        ))}
-                    </TextField>
+                    <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                        <TextField
+                            select
+                            size="small"
+                            label="Action"
+                            value={action}
+                            onChange={(e) => setAction(e.target.value)}
+                            sx={{ minWidth: 200 }}
+                        >
+                            <MenuItem value="">All actions</MenuItem>
+                            {ACTIONS.map((a) => (
+                                <MenuItem key={a} value={a}>
+                                    {a}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                        <Button
+                            variant="outlined"
+                            component="a"
+                            href={api.admin.auditCsvUrl(action || undefined)}
+                            download
+                            startIcon={
+                                <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 18 }}>
+                                    download
+                                </Box>
+                            }
+                        >
+                            Export CSV
+                        </Button>
+                    </Box>
                 }
             />
             {isLoading || !data ? (

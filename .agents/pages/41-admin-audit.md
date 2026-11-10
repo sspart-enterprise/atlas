@@ -13,6 +13,7 @@ Org admins read the append-only audit trail: sign-ins, people and membership cha
 
 ## UI elements
 - **Action** filter (header select): All actions, or one `AuditAction`
+- **Export CSV** (header, outlined link, `download`): downloads the whole log as `atlas-audit-<date>.csv` (`GET /api/admin/audit?format=csv`), narrowed by the chosen Action
 - **Load more** (outlined, under the table): shown while the last page had a `next_before`; fetches the next 50 older entries (`?before=`) and appends them
 - **Table** (`aria-label="Audit log"`): When (mono, local time) · Who (display name from `GET /admin/users`, the raw id if unknown, `System` when null) · Action (mono) · Target (`<type> <id>`) · Detail (JSON, mono; never a secret value)
 

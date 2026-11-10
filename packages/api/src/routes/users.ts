@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { AddProjectMemberSchema, AdminCreateUserSchema, AdminUpdateUserSchema, UpdateProjectMemberSchema } from '@atlas/shared';
+import { Readable } from 'node:stream';
 import { z } from 'zod';
-import { listAuditPage } from '../services/audit.js';
+import { auditCsv, listAuditPage } from '../services/audit.js';
 import { projectMembersService } from '../services/project-members.js';
 import { adminCreateUser, adminUpdateUser, listUsers } from '../services/users.js';
 import { toPublicUser } from '../services/users.js';
@@ -12,6 +13,7 @@ const AuditQuerySchema = z.object({
     action: z.string().max(64).optional(),
     user_id: z.string().max(64).optional(),
     limit: z.coerce.number().int().min(1).max(200).default(50),
+    format: z.enum(['csv']).optional(),
 });
 
 // Admin → Users & seats, Admin → Audit log, Project Detail → Members.
@@ -39,6 +41,13 @@ export async function usersRoutes(app: FastifyInstance) {
 
     app.get('/api/admin/audit', async (req, reply) => {
         const q = AuditQuerySchema.parse(req.query ?? {});
+        if (q.format === 'csv') {
+            const day = new Date().toISOString().slice(0, 10);
+            return reply
+                .header('content-type', 'text/csv; charset=utf-8')
+                .header('content-disposition', `attachment; filename="atlas-audit-${day}.csv"`)
+                .send(Readable.from(auditCsv({ ...(q.action ? { action: q.action } : {}), ...(q.user_id ? { user_id: q.user_id } : {}) })));
+        }
         return reply.send(
             await listAuditPage({
                 limit: q.limit,
