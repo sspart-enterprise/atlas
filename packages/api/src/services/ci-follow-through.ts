@@ -4,7 +4,7 @@ import { commentsService } from './comments.js';
 import { notificationsService } from './notifications.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { subTasksService } from './sub-tasks.js';
-import { startWorkflowRun } from './workflow-engine.js';
+import { startWorkflowRun, taskHoldingRepoOf } from './workflow-engine.js';
 import { decideCiAction, MAX_CI_FIX_ATTEMPTS } from './ci-routing.js';
 
 // Follow through after the PR (migration 023): a Task in review whose PR went
@@ -65,6 +65,9 @@ export async function followThroughRedCi(taskId: string, pr: RedPr): Promise<voi
         hasSubtasksStep: Boolean(last?.graph.nodes.some((n) => n.type === 'subtasks')),
     });
     if (action.kind === 'none') return;
+    // Another Task holds the repo (ADR 0029): the start would 409. Leave the
+    // commit unclaimed so a later poll tries again once the repo is free.
+    if (action.kind !== 'notify' && (await taskHoldingRepoOf(taskId))) return;
 
     // Claim the commit before acting. The tick and a page-driven refresh can
     // both land here for the same sha; only the one whose UPDATE matches acts.

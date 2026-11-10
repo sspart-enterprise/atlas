@@ -179,6 +179,24 @@ describe('red CI on a Task in review', () => {
         expect((await comments())[0]?.body).toContain('a workflow run is already working this Task');
     });
 
+    it('waits, unclaimed, while another Task holds the repo, and fixes once it is free', async () => {
+        await seedWorkflow(SUBTASKS_GRAPH);
+        await insertItem({ id: 'ATL-U', type: 'task', project_id: 'p1', title: 'Other', status: 'in_progress' });
+        await testDb
+            .insertInto('workflow_runs')
+            .values({ id: 'r-other', workflow_id: 'wf', item_id: 'ATL-U', project_id: 'p1', status: 'running', graph_snapshot: SUBTASKS_GRAPH } as never)
+            .execute();
+        await tick();
+        expect(startWorkflowRun).not.toHaveBeenCalled();
+        expect(await subtasks()).toHaveLength(0);
+        expect((await link()).ci_handled_sha).toBeNull();
+
+        await testDb.updateTable('workflow_runs').set({ status: 'completed' }).where('id', '=', 'r-other').execute();
+        await tick();
+        expect(startWorkflowRun).toHaveBeenCalledWith('wf', TASK, undefined, { fromSubtasks: true });
+        expect(await subtasks()).toHaveLength(1);
+    });
+
     it('only notifies when the Task has no completed run to continue', async () => {
         await tick();
         expect(startWorkflowRun).not.toHaveBeenCalled();
