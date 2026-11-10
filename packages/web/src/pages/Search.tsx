@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import type { IAgent } from '@atlas/shared';
 import { SearchTextInput } from '../components/index.js';
@@ -8,7 +8,6 @@ import { useProjects } from '../hooks/useProjects.js';
 import { useProjectLabels } from '../hooks/useProjectLabels.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useSearch, useDebouncedValue } from '../hooks/useSearch.js';
-import { useToast } from '../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { SearchModeToggle, type SearchMode } from './search/SearchModeToggle.js';
 import { SearchFilterBuilder } from './search/SearchFilterBuilder.js';
@@ -24,7 +23,6 @@ import {
     promptHits,
     type FilterState,
     type SearchHit,
-    type SearchType,
 } from './search/searchViewModel.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -37,7 +35,7 @@ import { PageHeader } from '../components/PageHeader.js';
 // so they're still filtered client-side and mixed into the result set.
 export function Search() {
     useSetPageTitle('Search');
-    const toast = useToast();
+    const navigate = useNavigate();
     const [urlParams, setUrlParams] = useSearchParams();
     const { data: agents = [] } = useAgentsWithPrompts();
     const { data: projects = [] } = useProjects();
@@ -135,8 +133,14 @@ export function Search() {
         }
     }
 
-    function createType(_type: SearchType) {
-        toast.show({ message: 'Create from search is not wired up yet.' });
+    function createTask() {
+        const params = new URLSearchParams();
+        const title = mode === 'filters' ? filters.text.trim() : '';
+        if (title) params.set('title', title);
+        const [onlyProject, ...rest] = activeFilters.projectIds;
+        if (onlyProject && rest.length === 0) params.set('project', onlyProject);
+        const qs = params.toString();
+        navigate(qs ? `/tasks/new?${qs}` : '/tasks/new');
     }
 
     return (
@@ -215,7 +219,7 @@ export function Search() {
                     queryText={mode === 'query' ? committedQuery : null}
                     onDropStatus={dropStatus}
                     onDropProject={dropProject}
-                    onCreateType={createType}
+                    onCreateTask={createTask}
                 />
             ) : (
                 <SearchResults

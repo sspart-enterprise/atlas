@@ -80,7 +80,7 @@ export function TaskNew() {
 
     const activeAgents = useMemo(() => agents.filter((w) => w.status === 'active'), [agents]);
 
-    const [title, setTitle] = useState('');
+    const [title, setTitle] = useState(params.get('title') ?? '');
     const [description, setDescription] = useState('');
     // null = untouched: the `?project=` project, once projects have loaded.
     const [projectChoice, setProjectId] = useState<string | null>(null);

@@ -32,4 +32,14 @@ test.describe('/search', () => {
         await expect(page.getByRole('menuitem', { name: /Type/i }).first()).toBeVisible();
         await expect(page.getByRole('menuitem', { name: /Status/i }).first()).toBeVisible();
     });
+
+    test('Create a Task from an empty search opens the Task form with the text', async ({ page }) => {
+        await goto(page, '/search');
+        const text = 'zz no match & #1';
+        await page.getByLabel(/Search by title, description, or ID/i).fill(text);
+        await page.getByRole('button', { name: /Create a Task/i }).click();
+        await expect(page).toHaveURL(/\/tasks\/new\?title=/);
+        expect(new URL(page.url()).searchParams.get('title')).toBe(text);
+        await expect(page.getByPlaceholder(/Refund automation/i)).toHaveValue(text);
+    });
 });

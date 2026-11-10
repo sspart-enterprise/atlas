@@ -61,7 +61,7 @@ None.
 ## Edge cases / quirks
 - Switching modes resets the query parse state but keeps active filters in their respective pills.
 - KQL parser supports `field = "value"` and `AND` connector; other connectors or operators surface as "unknown" tokens.
-- `SearchEmptyState` has helper buttons for clearing filters and a **Create a Task / Sub-task** button (label from the first Type filter, default Task) that only toasts "Create from search is not wired up yet." (`Search.tsx:138`, see coming-soon).
+- `SearchEmptyState` has helper buttons for clearing filters and a **Create a Task** button, shown when the first Type filter is absent or Task (hidden for Sub-task and Prompt) → `/tasks/new?title=<search text>&project=<id>`: `title` only in Filters mode with text, `project` only when exactly one project is filtered (`Search.tsx` `createTask`).
 
 ## Connectivity
 - **Pages**: [Task Detail](07-task-detail.md), [Sub-task Detail](10-sub-task-detail.md) — search results click through.
@@ -70,4 +70,3 @@ None.
 - **Entities**: `task`, `sub_task`, `agent` (prompt search).
 
 ## Coming soon on this page
-- "Create from search" — see [coming-soon.md](../coming-soon.md).

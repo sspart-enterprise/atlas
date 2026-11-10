@@ -3,7 +3,7 @@ import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import { EmptyState } from '../../components/EmptyState.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
-import { TYPE_LABEL, type FilterState, type SearchType } from './searchViewModel.js';
+import type { FilterState } from './searchViewModel.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -12,7 +12,7 @@ interface Props {
     queryText: string | null;
     onDropStatus: () => void;
     onDropProject: () => void;
-    onCreateType: (type: SearchType) => void;
+    onCreateTask: () => void;
 }
 
 export function SearchEmptyState({
@@ -20,10 +20,9 @@ export function SearchEmptyState({
     queryText,
     onDropStatus,
     onDropProject,
-    onCreateType,
+    onCreateTask,
 }: Props) {
-    const createType: SearchType = filters.types[0] ?? 'task';
-    const createLabel = TYPE_LABEL[createType];
+    const canCreateTask = (filters.types[0] ?? 'task') === 'task';
 
     return (
         <EmptyState
@@ -102,30 +101,35 @@ export function SearchEmptyState({
                             Try a Different Project
                         </Button>
                     ) : null}
-                    <Button
-                        variant="contained"
-                        size="small"
-                        onClick={() => onCreateType(createType)}
-                        startIcon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 16 }}
-                            >
-                                add
-                            </Box>
-                        }
-                        sx={{
-                            textTransform: 'none',
-                            fontSize: 12.5,
-                            background: ATLAS_PALETTE.green,
-                            boxShadow: 'none',
-                            '&:hover': { background: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                        }}
-                    >
-                        Create a {createLabel}
-                    </Button>
+                    {canCreateTask ? (
+                        <Button
+                            variant="contained"
+                            size="small"
+                            onClick={onCreateTask}
+                            startIcon={
+                                <Box
+                                    component="span"
+                                    className="material-symbols-rounded"
+                                    aria-hidden="true"
+                                    sx={{ fontSize: 16 }}
+                                >
+                                    add
+                                </Box>
+                            }
+                            sx={{
+                                textTransform: 'none',
+                                fontSize: 12.5,
+                                background: ATLAS_PALETTE.green,
+                                boxShadow: 'none',
+                                '&:hover': {
+                                    background: ATLAS_PALETTE.greenDark,
+                                    boxShadow: 'none',
+                                },
+                            }}
+                        >
+                            Create a Task
+                        </Button>
+                    ) : null}
                 </>
             }
         />

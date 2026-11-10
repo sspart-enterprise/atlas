@@ -11,7 +11,6 @@ When a stub is shipped (or removed), delete its row here AND update the page doc
 | Feature | Location (file:line) | Page doc | Trigger UI | What it should do | Blocking on |
 |---|---|---|---|---|---|
 | **SSH key credential** | `CredentialModal.tsx:415-432` | [`20-credentials`](pages/20-credentials.md) | Kind picker radio (disabled) | Add an SSH key as a credential kind | Backend support for ssh kind |
-| **Search → "Create from search"** | `Search.tsx:138-140` (`createType`) | [`14-search`](pages/14-search.md) | Empty state's **Create a Task / Sub-task** button → toast "Create from search is not wired up yet." | One-click create with prefilled fields | New item creation from search |
 | **SSO group → team** | — (not built) | [`46-admin-teams`](pages/46-admin-teams.md) | None: team membership is set by hand on Admin → Teams | Map an OIDC group claim to a team at sign-in, as `oidc_admin_group` does for the org admin role | An IdP to test group claims against |
 
 ---

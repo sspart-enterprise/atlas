@@ -59,6 +59,15 @@ describe('TaskNew page', () => {
         expect(description.value).toBe('A long description.');
     });
 
+    it('pre-fills the title from ?title=', async () => {
+        server.use(...baseHandlers());
+        renderWithProviders(<TaskNew />, { initialEntries: ['/tasks/new?title=login%20page'] });
+        const title = (await screen.findByPlaceholderText(
+            /Refund automation/i
+        )) as HTMLInputElement;
+        expect(title.value).toBe('login page');
+    });
+
     it('triggers blur to mark fields as touched (title field)', async () => {
         server.use(...baseHandlers());
         renderWithProviders(<TaskNew />, { initialEntries: ['/tasks/new'] });
@@ -778,7 +787,10 @@ describe('TaskNew — workflow select (migration 022)', () => {
     const OTHER = makeWorkflow({ id: 'wf-other', name: 'Elsewhere', project_id: 'p2' });
     const SUB = makeWorkflow({ id: 'wf-sub', name: 'Build sub-task', input_kind: 'sub_task' });
 
-    function handlers(defaultWorkflowId: string | null, capture: (b: Record<string, unknown>) => void) {
+    function handlers(
+        defaultWorkflowId: string | null,
+        capture: (b: Record<string, unknown>) => void
+    ) {
         return [
             http.get(`${BASE}/projects`, () =>
                 HttpResponse.json([makeProject({ default_workflow_id: defaultWorkflowId })])
@@ -839,7 +851,9 @@ describe('TaskNew — workflow select (migration 022)', () => {
         renderWithProviders(<TaskNew />, { initialEntries: ['/tasks/new'] });
         await fillAndPickProject();
         await waitFor(() =>
-            expect(screen.getByRole('combobox', { name: 'Workflow' })).toHaveTextContent('Quick change')
+            expect(screen.getByRole('combobox', { name: 'Workflow' })).toHaveTextContent(
+                'Quick change'
+            )
         );
 
         fireEvent.click(screen.getByRole('button', { name: /^Submit$/i }));
@@ -856,7 +870,9 @@ describe('TaskNew — workflow select (migration 022)', () => {
         renderWithProviders(<TaskNew />, { initialEntries: ['/tasks/new'] });
         await fillAndPickProject();
         await waitFor(() =>
-            expect(screen.getByRole('combobox', { name: 'Workflow' })).toHaveTextContent('Quick change')
+            expect(screen.getByRole('combobox', { name: 'Workflow' })).toHaveTextContent(
+                'Quick change'
+            )
         );
 
         fireEvent.click(screen.getByRole('button', { name: /Save as draft/i }));
@@ -886,7 +902,7 @@ describe('TaskNew — workflow select (migration 022)', () => {
     });
 });
 
-it('Submit with no workflow: sends the form\'s Low default (by design), and a failed Ready says why in one toast', async () => {
+it("Submit with no workflow: sends the form's Low default (by design), and a failed Ready says why in one toast", async () => {
     show.mockClear();
     let body: Record<string, unknown> | null = null;
     server.use(
@@ -900,9 +916,7 @@ it('Submit with no workflow: sends the form\'s Low default (by design), and a fa
         )
     );
     renderWithProviders(<TaskNew />, { initialEntries: ['/tasks/new?project=p1'] });
-    expect(
-        screen.getByText(/anything the work needs to know/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/anything the work needs to know/)).toBeInTheDocument();
     expect(screen.queryByText(/PO Writer needs/)).not.toBeInTheDocument();
     fireEvent.change(await screen.findByPlaceholderText(/Refund automation/i), {
         target: { value: 'Queue me' },
@@ -910,7 +924,9 @@ it('Submit with no workflow: sends the form\'s Low default (by design), and a fa
     fireEvent.change(screen.getByPlaceholderText(/Refunds today are manual/i), {
         target: { value: 'desc' },
     });
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Atlas'));
+    await waitFor(() =>
+        expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Atlas')
+    );
     const submit = screen.getAllByRole('button', { name: /^Submit$/ })[0]!;
     await waitFor(() => expect(submit).toBeEnabled());
     fireEvent.click(submit);

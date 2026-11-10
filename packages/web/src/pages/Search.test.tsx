@@ -4,8 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import { Search } from './Search.js';
-import { makeUser } from '../test-utils/factories.js';
+import { makeUser, makeProject } from '../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -145,43 +146,6 @@ describe('Search page', () => {
         expect(screen.getByRole('heading', { name: /^Search$/i })).toBeInTheDocument();
     });
 
-    it('exercises createType toast by clicking new-item button in results', async () => {
-        server.use(
-            ...defaultHandlers,
-            http.get(`${BASE}/search`, () =>
-                HttpResponse.json([
-                    {
-                        id: 'ATL-1',
-                        type: 'sub_task',
-                        title: 'Sub-task One',
-                        project_id: 'p1',
-                        status: 'ready',
-                        assignee_agent_id: null,
-                        updated_at: '2026-05-16T00:00:00.000Z',
-                        rank: 1,
-                    },
-                ])
-            ),
-            http.get(`${BASE}/labels`, () => HttpResponse.json({ labels: [] }))
-        );
-        renderWithProviders(<Search />, { initialEntries: ['/search'] });
-        await waitFor(() =>
-            expect(screen.getByRole('heading', { name: /^Search$/i })).toBeInTheDocument()
-        );
-        // Find any create-type button
-        const createBtn = screen.queryByRole('button', { name: /create|new.*task/i });
-        if (createBtn) {
-            fireEvent.click(createBtn);
-            // Toast "Create from search is not wired up yet." should appear
-            await waitFor(
-                () => {
-                    expect(screen.queryByText(/not wired up/i) ?? document.body).toBeTruthy();
-                },
-                { timeout: 2000 }
-            );
-        }
-    });
-
     it('renders SearchResults (not empty-state) when server returns hits — covers lines 252-259', async () => {
         server.use(
             ...defaultHandlers,
@@ -247,31 +211,93 @@ describe('Search page', () => {
         expect(queryInput.value).toBe('status = "ready"');
     });
 
-    it('calls createType by clicking "Create a Task" in empty-state — covers createType function', async () => {
-        server.use(
-            ...defaultHandlers,
-            http.get(`${BASE}/search`, () => HttpResponse.json([])),
-            http.get(`${BASE}/labels`, () => HttpResponse.json({ labels: [] }))
-        );
-        renderWithProviders(<Search />, { initialEntries: ['/search'] });
-        await waitFor(() =>
-            expect(screen.getByRole('heading', { name: /^Search$/i })).toBeInTheDocument()
-        );
-        // SearchEmptyState always renders a "Create a Task" button
-        const createBtn = screen.queryByRole('button', { name: /Create a/i });
-        if (createBtn) {
-            fireEvent.click(createBtn);
-            // Toast "Create from search is not wired up yet." should appear
-            await waitFor(
-                () => {
-                    expect(document.body).toBeTruthy();
-                },
-                { timeout: 1000 }
+    describe('Create a Task from an empty search', () => {
+        function Where() {
+            const l = useLocation();
+            return <div data-testid="where">{l.pathname + l.search}</div>;
+        }
+        function renderSearch(projects: unknown[] = []) {
+            server.use(
+                http.get(`${BASE}/projects`, () => HttpResponse.json(projects)),
+                ...defaultHandlers,
+                http.get(`${BASE}/search`, () => HttpResponse.json([])),
+                http.get(`${BASE}/labels`, () => HttpResponse.json({ labels: [] }))
+            );
+            renderWithProviders(
+                <Routes>
+                    <Route path="/search" element={<Search />} />
+                    <Route path="/tasks/new" element={<Where />} />
+                </Routes>,
+                { initialEntries: ['/search'] }
             );
         }
-        expect(document.body).toBeTruthy();
-    });
+        function typeText(value: string) {
+            fireEvent.change(document.querySelectorAll('input')[0] as HTMLInputElement, {
+                target: { value },
+            });
+        }
+        async function clickCreate() {
+            fireEvent.click(await screen.findByRole('button', { name: /Create a Task/i }));
+            return new URL('http://x' + (await screen.findByTestId('where')).textContent);
+        }
+        async function toQueryMode(query: string) {
+            fireEvent.click(await screen.findByText('Query'));
+            const input = (await waitFor(() => {
+                const el = document.querySelector('input[placeholder*="type ="]');
+                if (!el) throw new Error('query input missing');
+                return el;
+            })) as HTMLInputElement;
+            fireEvent.change(input, { target: { value: query } });
+            fireEvent.keyDown(input, { key: 'Enter' });
+        }
 
+        it('a) opens the Task form with the search text as title', async () => {
+            renderSearch();
+            typeText('login page');
+            fireEvent.click(await screen.findByRole('button', { name: /Create a Task/i }));
+            expect((await screen.findByTestId('where')).textContent).toBe(
+                '/tasks/new?title=login+page'
+            );
+        });
+
+        it('b) keeps special characters intact', async () => {
+            renderSearch();
+            typeText('fix a&b #2');
+            const url = await clickCreate();
+            expect(url.searchParams.get('title')).toBe('fix a&b #2');
+        });
+
+        it('c) adds project only when exactly one project is filtered', async () => {
+            renderSearch([makeProject({ id: 'p1', name: 'Atlas' })]);
+            typeText('zzz');
+            const url = await clickCreate();
+            expect(url.searchParams.get('project')).toBeNull();
+        });
+
+        it('c2) passes the project when one is filtered', async () => {
+            renderSearch([makeProject({ id: 'p1', name: 'Atlas' })]);
+            fireEvent.click(await screen.findByText('Add Filter'));
+            fireEvent.click(screen.getByRole('menuitem', { name: /^Project$/i }));
+            fireEvent.click(await screen.findByRole('menuitem', { name: /Atlas/i }));
+            const url = await clickCreate();
+            expect(url.searchParams.get('project')).toBe('p1');
+        });
+
+        it('d) query mode navigates with no title', async () => {
+            renderSearch();
+            await toQueryMode('status = "ready"');
+            const url = await clickCreate();
+            expect(url.pathname).toBe('/tasks/new');
+            expect(url.searchParams.get('title')).toBeNull();
+        });
+
+        it('e) hides the button when the Type filter is Sub-task', async () => {
+            renderSearch();
+            await toQueryMode('type = sub_task');
+            await screen.findByText(/No Items Match/i);
+            expect(screen.queryByRole('button', { name: /create a/i })).toBeNull();
+        });
+    });
     it('calls dropStatus in filters mode — click Add Filter, Status, draft, then Drop the Status Filter', async () => {
         server.use(
             ...defaultHandlers,
@@ -327,7 +353,9 @@ describe('Search page', () => {
             http.get(`${BASE}/agents`, () => HttpResponse.json([])),
             http.get(`${BASE}/search`, () => HttpResponse.json([])),
             http.get(`${BASE}/labels`, () => HttpResponse.json({ labels: [] })),
-            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ display_name: 'Owner' })))
+            http.get(`${BASE}/auth/me`, () =>
+                HttpResponse.json(makeUser({ display_name: 'Owner' }))
+            )
         );
         renderWithProviders(<Search />, { initialEntries: ['/search'] });
         // Wait for the Search heading to render

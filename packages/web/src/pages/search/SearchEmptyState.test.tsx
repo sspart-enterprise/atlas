@@ -7,19 +7,19 @@ import { SearchEmptyState } from './SearchEmptyState.js';
 
 describe('SearchEmptyState', () => {
     it('renders and fires Create CTA', async () => {
-        const onCreateType = vi.fn();
+        const onCreateTask = vi.fn();
         renderWithProviders(
             <SearchEmptyState
                 filters={EMPTY_FILTERS}
                 queryText={null}
                 onDropStatus={vi.fn()}
                 onDropProject={vi.fn()}
-                onCreateType={onCreateType}
+                onCreateTask={onCreateTask}
             />
         );
         expect(screen.getByText(/No Items Match/)).toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: /Create/ }));
-        expect(onCreateType).toHaveBeenCalled();
+        expect(onCreateTask).toHaveBeenCalled();
     });
 
     it('renders Drop status and Drop project when active', () => {
@@ -29,7 +29,7 @@ describe('SearchEmptyState', () => {
                 queryText="status = ready"
                 onDropStatus={vi.fn()}
                 onDropProject={vi.fn()}
-                onCreateType={vi.fn()}
+                onCreateTask={vi.fn()}
             />
         );
         expect(screen.getByRole('button', { name: /Drop the Status/ })).toBeInTheDocument();
@@ -43,24 +43,10 @@ describe('SearchEmptyState', () => {
                 queryText="type = task"
                 onDropStatus={vi.fn()}
                 onDropProject={vi.fn()}
-                onCreateType={vi.fn()}
+                onCreateTask={vi.fn()}
             />
         );
         expect(screen.getByText('type = task')).toBeInTheDocument();
-    });
-
-    it('createLabel is "Sub-task" when first type is sub_task', () => {
-        renderWithProviders(
-            <SearchEmptyState
-                filters={{ ...EMPTY_FILTERS, types: ['sub_task'] }}
-                queryText={null}
-                onDropStatus={vi.fn()}
-                onDropProject={vi.fn()}
-                onCreateType={vi.fn()}
-            />
-        );
-        // Button label uses createLabel which is "Sub-task" when type=sub_task
-        expect(screen.getByRole('button', { name: /Create a Sub-task/ })).toBeInTheDocument();
     });
 
     it('createLabel defaults to "Task" when no type is filtered', () => {
@@ -70,7 +56,7 @@ describe('SearchEmptyState', () => {
                 queryText={null}
                 onDropStatus={vi.fn()}
                 onDropProject={vi.fn()}
-                onCreateType={vi.fn()}
+                onCreateTask={vi.fn()}
             />
         );
         expect(screen.getByRole('button', { name: /Create a Task/ })).toBeInTheDocument();
@@ -84,7 +70,7 @@ describe('SearchEmptyState', () => {
                 queryText={null}
                 onDropStatus={onDropStatus}
                 onDropProject={vi.fn()}
-                onCreateType={vi.fn()}
+                onCreateTask={vi.fn()}
             />
         );
         fireEvent.click(screen.getByRole('button', { name: /Drop the Status/ }));
@@ -99,29 +85,24 @@ describe('SearchEmptyState', () => {
                 queryText={null}
                 onDropStatus={vi.fn()}
                 onDropProject={onDropProject}
-                onCreateType={vi.fn()}
+                onCreateTask={vi.fn()}
             />
         );
         fireEvent.click(screen.getByRole('button', { name: /Different Project/ }));
         expect(onDropProject).toHaveBeenCalledOnce();
     });
 
-    it('L31 ?? "" branch — createLabel falls back to empty string prefix when createType is empty', () => {
-        // createType[0]?.toUpperCase() returns undefined when createType is '', so ?? '' fires.
-        // filters.types[0] = '' (cast as never) → createType = '' → label = '' + '' = ''
-        // The button will read "Create a " (no label suffix after the space).
+    it.each(['sub_task', 'prompt'] as const)('hides Create a Task when Type is %s', (type) => {
         renderWithProviders(
             <SearchEmptyState
-                filters={{ ...EMPTY_FILTERS, types: ['' as never] }}
+                filters={{ ...EMPTY_FILTERS, types: [type] }}
                 queryText={null}
                 onDropStatus={vi.fn()}
                 onDropProject={vi.fn()}
-                onCreateType={vi.fn()}
+                onCreateTask={vi.fn()}
             />
         );
-        // createLabel = (''[0]?.toUpperCase() ?? '') + ''.slice(1) = '' + '' = ''
-        // Button text becomes "Create a " — verify it renders without crashing
-        expect(screen.getByRole('button', { name: /Create a/ })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Create a/ })).toBeNull();
     });
 
     it('supplemental is undefined (falsy) when queryText is null (L47 false branch)', () => {
@@ -132,7 +113,7 @@ describe('SearchEmptyState', () => {
                 queryText={null}
                 onDropStatus={vi.fn()}
                 onDropProject={vi.fn()}
-                onCreateType={vi.fn()}
+                onCreateTask={vi.fn()}
             />
         );
         // The queryText code block should NOT be present
