@@ -29,7 +29,7 @@ import { ModelNotInRegistryError } from './agents.js';
 import { MarketplaceNotFoundError, marketplaceService } from './marketplace.js';
 import { workflowsService } from './workflows.js';
 
-const PortableWorkflowSchema = CreateWorkflowSchema.omit({ project_id: true, status: true }).extend({
+const PortableWorkflowSchema = CreateWorkflowSchema.omit({ project_id: true, status: true, runner_labels: true }).extend({
     input_kind: z.enum(WORKFLOW_INPUT_KINDS),
     graph: WorkflowGraphSchema,
 });
@@ -105,7 +105,7 @@ async function pack(
     loadSub: (id: string) => Promise<unknown>,
     loadAgent: (id: string) => Promise<AgentBundle>,
 ): Promise<{ filename: string; data: Buffer }> {
-    // Parsing strips everything local (id, project, status, timestamps).
+    // Parsing strips everything local (id, project, status, runner labels, timestamps).
     const workflow = PortableWorkflowSchema.parse(upgradeLegacyWorkflow(root));
     const zip = new JSZip();
     const refs = new Map<string, string>();

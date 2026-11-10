@@ -85,6 +85,7 @@ function toUpdate(w: IWorkflow): UpdateWorkflowInput {
         schedule_time_of_day: w.schedule_time_of_day,
         schedule_weekday: w.schedule_weekday,
         cron_expr: w.cron_expr,
+        runner_labels: w.runner_labels,
     };
 }
 

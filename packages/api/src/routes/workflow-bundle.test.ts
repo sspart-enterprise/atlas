@@ -136,6 +136,7 @@ describe('GET /api/workflows/:id/export', () => {
         const wf = JSON.parse(await zip.file('workflow.json')!.async('string'));
         expect(wf).not.toHaveProperty('id');
         expect(wf).not.toHaveProperty('project_id');
+        expect(wf).not.toHaveProperty('runner_labels');
         expect(wf).toMatchObject({
             format_version: 1,
             name: 'Delivery',

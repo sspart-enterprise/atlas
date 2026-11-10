@@ -294,4 +294,18 @@ describe('StartInspector', () => {
         await userEvent.click(active);
         expect(onChange).toHaveBeenLastCalledWith({ status: 'active' });
     });
+
+    it('edits required runner labels', async () => {
+        const onChange = mount({ runner_labels: ['linux'] });
+        const field = screen.getByLabelText('Runner labels');
+        expect(field).toHaveValue('linux');
+        await userEvent.type(field, ', GPU');
+        await userEvent.tab();
+        expect(onChange).toHaveBeenCalledWith({ runner_labels: ['linux', 'gpu'] });
+    });
+
+    it('hides Runner labels for a sub-task workflow', () => {
+        mount({ input_kind: 'sub_task' });
+        expect(screen.queryByLabelText('Runner labels')).toBeNull();
+    });
 });

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
@@ -5,6 +6,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import { WORKFLOW_INPUT_KINDS, type IProject, type IWorkflow } from '@atlas/shared';
+import { formatRunnerLabels, parseRunnerLabels } from '../../utils/runnerLabels.js';
 import { SelectableCard } from '../../components/SchedulePresetFields.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { INPUT_KIND_HINT, INPUT_KIND_LABEL } from './labels.js';
@@ -28,6 +30,7 @@ export function SectionLabel({ children }: { children: string }) {
 }
 
 export function StartInspector({ workflow: wf, projects, onChange }: Props) {
+    const [labelsText, setLabelsText] = useState(() => formatRunnerLabels(wf.runner_labels));
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <TextField
@@ -104,6 +107,18 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
                     }
                     helperText="Each Task runs on its own branch; its sub-tasks always run one at a time"
                     slotProps={{ htmlInput: { min: 1, max: 10 } }}
+                    fullWidth
+                />
+            )}
+
+            {wf.input_kind !== 'sub_task' && (
+                <TextField
+                    label="Runner labels"
+                    size="small"
+                    value={labelsText}
+                    onChange={(e) => setLabelsText(e.target.value)}
+                    onBlur={() => onChange({ runner_labels: parseRunnerLabels(labelsText) })}
+                    helperText="Only runners that carry every label run this workflow. Empty: any runner. Labels are set by an org admin on Admin → Runners."
                     fullWidth
                 />
             )}

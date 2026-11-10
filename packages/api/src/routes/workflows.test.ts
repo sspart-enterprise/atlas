@@ -117,6 +117,17 @@ describe('workflow CRUD', () => {
         expect((await app.inject({ method: 'GET', url: `/api/workflows/${wf.id}` })).statusCode).toBe(404);
     });
 
+    it('stores runner_labels and refuses a bad one', async () => {
+        const wf = (await createWorkflow()).json();
+        expect(wf.runner_labels).toEqual([]);
+        const ok = await app.inject({ method: 'PATCH', url: `/api/workflows/${wf.id}`, payload: { runner_labels: ['gpu'] } });
+        expect(ok.statusCode).toBe(200);
+        expect(ok.json().runner_labels).toEqual(['gpu']);
+        expect((await app.inject({ method: 'GET', url: `/api/workflows/${wf.id}` })).json().runner_labels).toEqual(['gpu']);
+        const bad = await app.inject({ method: 'PATCH', url: `/api/workflows/${wf.id}`, payload: { runner_labels: ['Has Space'] } });
+        expect(bad.statusCode).toBe(400);
+    });
+
     // An empty graph on a self-starting trigger would be picked up by the very
     // next dispatch tick and run every ready Task through nothing.
     it('creates a self-triggering workflow inactive until its graph has an agent', async () => {
