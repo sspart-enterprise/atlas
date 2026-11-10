@@ -18,8 +18,8 @@ export async function environmentSecretsRoutes(app: FastifyInstance) {
         return reply.send({ vars });
     });
 
-    // On-demand reveal for a single stored secret. Requires the same
-    // MCP-token gate as writes — matches enterprise secret-store
+    // On-demand reveal for a single stored secret. Signed-in org admins
+    // only, never a run token (ADR 0036) — matches enterprise secret-store
     // behaviour where reveal is an authenticated + auditable action,
     // not a batch broadcast on every settings-tab render.
     app.get(

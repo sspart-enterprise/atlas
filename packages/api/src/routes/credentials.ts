@@ -26,8 +26,8 @@ export async function credentialsRoutes(app: FastifyInstance) {
     // ciphertext (stripSecretsForApi), so the Credentials modal's eye icon
     // had nothing to show: it toggled the input type over a permanently
     // empty field. Mirrors the shared-secrets read model —
-    // GET /api/environment-secrets/:key/value — including the MCP-token
-    // gate and the audit log line, because reveal is an auditable action.
+    // GET /api/environment-secrets/:key/value — signed-in org admins only,
+    // never a run token, and the audit log line, because reveal is an auditable action.
     //
     // PAT only. A `github_app` row's token is an ephemeral minted
     // installation token that rotates on its own, so revealing it tells the
