@@ -134,11 +134,22 @@ export async function approveDeviceCode(
             .set({ token_hash: hashRunnerToken(token), revoked_at: null, hostname: pending.hostname, os: pending.os, ...labels })
             .where('id', '=', runnerId)
             .execute();
+        if (shared) {
+            // A shared machine re-configured elsewhere: the process on the old token must not keep its socket.
+            const { disconnectRunner } = await import('./runner-rpc.js');
+            disconnectRunner(runnerId, 'revoked');
+        }
     } else {
-        await db
-            .insertInto('runners')
-            .values({ id: runnerId, user_id: ownerId, name: pending.name, hostname: pending.hostname, os: pending.os, token_hash: hashRunnerToken(token), ...labels })
-            .execute();
+        try {
+            await db
+                .insertInto('runners')
+                .values({ id: runnerId, user_id: ownerId, name: pending.name, hostname: pending.hostname, os: pending.os, token_hash: hashRunnerToken(token), ...labels })
+                .execute();
+        } catch (err) {
+            // Two approvals of one name raced; the code stays pending, so approving it again rotates the winner.
+            if ((err as { code?: string }).code === '23505') throw new ApiError('conflict', `A runner named "${pending.name}" was just registered. Approve again.`, 409);
+            throw err;
+        }
     }
     const detail = shared ? { name: pending.name, shared: true, labels: shared.labels } : { name: pending.name };
     await writeAudit({ user_id: userId, action: 'runner.register', target_type: 'runner', target_id: runnerId, detail, ip });

@@ -2,6 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { IRunner, IRunnerDeviceCode, IRunnerDeviceToken } from '@atlas/shared';
 import { buildTestApp, createTestUser, TEST_ORIGIN } from '../../tests/_auth.js';
+import { sql } from 'kysely';
+import { connectFake, until } from '../../tests/_fake-runner.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { DEVICE_CODE_TTL_MS, hashRunnerToken, resetDeviceCodes, runnerByToken } from '../services/runners.js';
 
@@ -138,6 +140,15 @@ describe('My runners / Admin → Runners / Revoke', () => {
         expect((await testDb.selectFrom('audit_log').select('action').where('action', '=', 'runner.revoke').execute())).toHaveLength(1);
     });
 
+    it("a personal runner whose user is deactivated (even unrevoked) is no principal", async () => {
+        const mia = await createTestUser();
+        const { token } = await register(mia.cookie);
+        await testDb.updateTable('users').set({ status: 'deactivated' }).where('id', '=', mia.user.id).execute();
+        expect((await testDb.selectFrom('runners').select('revoked_at').executeTakeFirstOrThrow()).revoked_at).toBeNull();
+        expect(await runnerByToken(token)).toBeNull();
+        expect((await app.inject({ method: 'GET', url: '/api/runners/connect', headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(401);
+    });
+
     it('deactivating a user revokes their runners', async () => {
         const mia = await createTestUser();
         const admin = await createTestUser({ org_role: 'admin' });
@@ -186,6 +197,35 @@ describe('shared runners', () => {
         const rows = await testDb.selectFrom('runners').select(['id', 'revoked_at', 'labels', 'token_hash']).execute();
         expect(rows).toEqual([{ id: first.runnerId, revoked_at: null, labels: ['mac'], token_hash: hashRunnerToken(second.token) }]);
         expect((await app.inject({ method: 'GET', url: '/api/runners/connect', headers: { authorization: `Bearer ${first.token}` } })).statusCode).toBe(401);
+    });
+
+    it('re-approving a shared name drops the socket on the old token', async () => {
+        const { cookie } = await createTestUser({ org_role: 'admin' });
+        const first = await register(cookie, 'build-01', shared());
+        const sock = await connectFake({ id: first.runnerId, user_id: null, name: 'build-01', max_parallel_jobs: 1 });
+        expect(sock.closed).toBeNull();
+        await register(cookie, 'build-01', shared());
+        expect(sock.closed).not.toBeNull();
+    });
+
+    it('a shared approval that loses a race for its name answers 409', async () => {
+        const { cookie } = await createTestUser({ org_role: 'admin' });
+        const code = await deviceCode('build-01');
+        let res: Awaited<ReturnType<typeof approve>> | undefined;
+        // An uncommitted rival row: the approval's lookup misses it and its insert waits on the unique index.
+        await testDb.transaction().execute(async (trx) => {
+            await trx.insertInto('runners').values({ id: 'rival', user_id: null, name: 'build-01', token_hash: 'h-rival' }).execute();
+            const pending = approve(cookie, code.user_code, true, shared()).then((r) => (res = r));
+            await until(async () => {
+                const { rows } = await sql<{ n: number }>`select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and query ilike 'insert into "runners"%'`.execute(testDb);
+                return rows[0]!.n > 0;
+            }, 'the approval to wait on the rival row');
+            void pending;
+        });
+        await until(() => res !== undefined, 'the approval to answer');
+        expect(res!.statusCode).toBe(409);
+        expect(await testDb.selectFrom('runners').select('id').execute()).toEqual([{ id: 'rival' }]);
+        expect(await poll(code)).toEqual({ status: 'pending' });
     });
 
     it('d) a shared and a personal runner may share a name', async () => {
