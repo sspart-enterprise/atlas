@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, 
 import { homedir, release, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { spawn as ptySpawn, type IPty } from 'node-pty';
-import { TERMINAL_COLS, TERMINAL_ROWS, type ITerminalJobPayload, type ITerminalJobResult, type RunnerToServer } from '@atlas/shared';
+import { CLI_DIALECT, TERMINAL_COLS, TERMINAL_ROWS, type AgentCli, type ITerminalJobPayload, type ITerminalJobResult, type RunnerToServer } from '@atlas/shared';
 import { runSetup, writeFiles } from './agent-run.js';
 import { checkoutLayout } from './layout.js';
 import { cliBinary } from './probe.js';
@@ -18,8 +18,6 @@ const IDLE_CHECK_MS = 5_000;
 const MAX_TRANSCRIPT_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TOOLS = 'mcp__atlas,mcp__playwright,mcp__claude_ai_Atlassian,Bash,Read,Write,Edit,Glob,Grep';
 const DISALLOWED_TOOLS = 'Task,WebFetch,WebSearch';
-
-type Cli = 'claude' | 'copilot' | 'ollama';
 
 function windowsPtyInfo(): IWindowsPtyInfo | undefined {
     if (process.platform !== 'win32') return undefined;
@@ -66,10 +64,10 @@ function recordedCwd(absPath: string): string {
 }
 
 /** The CLI's own on-disk transcript of the session (the server parses cost and history from it). */
-export function readTranscript(cli: Cli, cliSessionId: string | null, cwd: string | null): string | null {
+export function readTranscript(cli: AgentCli, cliSessionId: string | null, cwd: string | null): string | null {
     if (!cliSessionId) return null;
     const candidates =
-        cli === 'copilot'
+        CLI_DIALECT[cli] === 'copilot'
             ? [join(homedir(), '.copilot', 'session-state', cliSessionId, 'events.jsonl')]
             : cwd
               ? [recordedCwd(cwd), cwd].map((c) => join(homedir(), '.claude', 'projects', encodeClaudeProjectDir(c), `${cliSessionId}.jsonl`))
@@ -167,7 +165,7 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
         } else if (p.folder) cwd = folderOf(p.folder);
         else throw new Error('A terminal needs a checkout or a folder');
 
-        const dialect = p.cli === 'copilot' ? 'copilot' : 'claude';
+        const dialect = CLI_DIALECT[p.cli];
         const args = [p.action === 'resume' ? '--resume' : '--session-id', p.cli_session_id];
         // The token travels in a 0600 file: argv is visible to every process on the machine.
         const scratch = mkdtempSync(join(tmpdir(), `atlas-term-${p.session_id.slice(0, 8)}-`));

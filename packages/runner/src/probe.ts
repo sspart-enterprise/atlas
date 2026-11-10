@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import type { IRunnerCapabilities } from '@atlas/shared';
+import { CLI_DIALECT, type AgentCli, type IRunnerCapabilities } from '@atlas/shared';
 
 const exec = promisify(execFile);
 
 /** The AI CLI every spawn (agent runs, terminals, one-shots, this probe) uses. Ollama runs Claude Code. */
-export function cliBinary(cli: 'claude' | 'copilot' | 'ollama'): string {
-    return cli === 'copilot' ? (process.env['ATLAS_COPILOT_BINARY'] ?? 'copilot') : (process.env['ATLAS_CLAUDE_BINARY'] ?? 'claude');
+export function cliBinary(cli: AgentCli): string {
+    return CLI_DIALECT[cli] === 'copilot' ? (process.env['ATLAS_COPILOT_BINARY'] ?? 'copilot') : (process.env['ATLAS_CLAUDE_BINARY'] ?? 'claude');
 }
 
 function quoteForCmd(arg: string): string {

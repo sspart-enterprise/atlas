@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import type { IAgentRunPayload, IAgentRunResult } from '@atlas/shared';
+import { CLI_DIALECT, type IAgentRunPayload, type IAgentRunResult } from '@atlas/shared';
 import { killTree, redact } from './command.js';
 import { checkoutLayout } from './layout.js';
 import { cliBinary, shellSpawn } from './probe.js';
@@ -113,7 +113,7 @@ function copilotDenyArgs(itemAttached: boolean): string[] {
 
 function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext, scratch: string): Promise<IAgentRunResult> {
     const { agent } = payload;
-    const dialect = agent.cli === 'copilot' ? 'copilot' : 'claude';
+    const dialect = CLI_DIALECT[agent.cli];
     const effortArgs = agent.cli === 'ollama' ? [] : ['--effort', agent.effort ?? 'medium'];
     // The MCP config travels as a file: it holds the run token, and a JSON
     // argument would need shell quoting on Windows.
