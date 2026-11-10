@@ -416,4 +416,12 @@ describe('GET /api/workflow-queue task_wait_reasons', () => {
         await run('r1', 'wf-dev', 'ATL-1', 'running');
         expect(await reasons()).toEqual({});
     });
+
+    it('h) an eval Task queued behind a real Task in its repo has no reason', async () => {
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'A', status: 'in_progress' });
+        await queued('ATL-2');
+        await testDb.updateTable('items').set({ is_test: true }).where('id', '=', 'ATL-2').execute();
+        await run('r1', 'wf-dev', 'ATL-1', 'running');
+        expect(await reasons()).toEqual({});
+    });
 });

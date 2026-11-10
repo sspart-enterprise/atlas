@@ -1491,6 +1491,14 @@ describe('manual start and one Task per repo', () => {
         expect(await tickWorkflowDispatch()).toBe(1);
         await expect(startWorkflowRun('wf-dev', 'ATL-3')).rejects.toMatchObject({ message: 'Task is running in the same repo. Wait for it to finish, or stop it.' });
     });
+
+    it('g) dispatch starts a queued eval Task in a repo a real Task holds', async () => {
+        await startWorkflowRun('wf-dev', 'ATL-2');
+        await testDb.updateTable('workflows').set({ trigger: 'item_ready', max_parallel_runs: 2 }).where('id', '=', 'wf-dev').execute();
+        await testDb.updateTable('items').set({ workflow_id: 'wf-dev', is_test: true }).where('id', '=', 'ATL-3').execute();
+        expect(await tickWorkflowDispatch()).toBe(1);
+        expect(await testDb.selectFrom('workflow_runs').select('status').where('item_id', '=', 'ATL-3').execute()).toEqual([{ status: 'running' }]);
+    });
 });
 
 describe('workflow engine — Owner notifications', () => {

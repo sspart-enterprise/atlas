@@ -132,7 +132,7 @@ async function loopBudget(run: Pick<RunRow, 'workflow_id'>): Promise<number> {
 async function loadItem(itemId: string) {
     return db
         .selectFrom('items')
-        .select(['id', 'type', 'title', 'status', 'project_id', 'worktree_branch', 'owner_user_id', 'is_test'])
+        .select(['id', 'type', 'title', 'status', 'project_id', 'worktree_branch', 'owner_user_id'])
         .where('id', '=', itemId)
         .executeTakeFirst();
 }
@@ -298,7 +298,7 @@ export async function startWorkflowRun(
         if (!parent) {
             const firstAgent = nodeById(graph, firstNodeId)?.agent_id ?? workflowId;
             await assertDepsAllDoneForDispatch(item.id, firstAgent);
-            const holder = item.is_test ? null : await taskHoldingRepoOf(item.id);
+            const holder = await taskHoldingRepoOf(item.id);
             if (holder) {
                 throw new WorkflowStartError('conflict', `${holder.title} is running in the same repo. Wait for it to finish, or stop it.`);
             }
@@ -1688,13 +1688,15 @@ export function sameRepo(a: string, b: string): RawBuilder<boolean> {
 // Tasks whose top-level run is running or parked in a repo of the Task under
 // `alias`: one at a time per repo (ADR 0029), since two runs in the same
 // checkout edit the same files and their pull requests conflict. Eval Tasks
-// (`is_test`) are throwaway and nobody merges their PRs, so they never hold one.
+// (`is_test`) are throwaway and nobody merges their PRs, so they neither hold
+// a repo nor wait for one.
 function repoHolders(alias: string): RawBuilder<{ id: string; title: string; started_at: string }> {
     return sql`select bi.id, bi.title, busy.started_at from workflow_runs busy
         join items bi on bi.id = busy.item_id
         where busy.status in ('running', 'waiting_for_owner')
           and busy.parent_workflow_run_id is null
           and bi.is_test = false
+          and not ${sql.ref(`${alias}.is_test`)}
           and bi.id <> ${sql.ref(`${alias}.id`)}
           and ${sameRepo('bi', alias)}`;
 }
@@ -1731,8 +1733,7 @@ export async function dispatchBlockers(
     if (itemIds.length === 0) return [];
     const { rows } = await sql<{ id: string; deps: string[]; holder: string | null }>`select i.id,
             array(select d.id from (${unmetDeps('i')}) d order by length(d.id), d.id) as deps,
-            case when i.is_test then null
-                else (select h.id from (${repoHolders('i')}) h order by h.started_at, h.id limit 1) end as holder
+            (select h.id from (${repoHolders('i')}) h order by h.started_at, h.id limit 1) as holder
         from items i
         where i.id in (${sql.join(itemIds)})`.execute(db);
     return rows;
