@@ -26,14 +26,23 @@ import { ProjectRightRail } from './project/ProjectRightRail.js';
 import { OverviewTab } from './project/OverviewTab.js';
 import { TasksTab } from './project/TasksTab.js';
 import { GuardrailsTab } from './project/GuardrailsTab.js';
-import { HistoryTab } from './project/HistoryTab.js';
-import { MembersTab } from './project/MembersTab.js';
-import { SetupTab } from './project/SetupTab.js';
-import { DefaultWorkflowCard } from './project/DefaultWorkflowCard.js';
-import { JiraStatusMapCard } from './project/JiraStatusMapCard.js';
-import { ProjectJiraCard } from './project/ProjectJiraCard.js';
-import { AddRepoDialog } from './project/AddRepoDialog.js';
 import { ProjectReposCard } from './project/ProjectReposCard.js';
+// Non-default tabs and dialogs: kept out of the page's first-visit bundle.
+const HistoryTab = lazyNamed(() => import('./project/HistoryTab.js'), 'HistoryTab');
+const MembersTab = lazyNamed(() => import('./project/MembersTab.js'), 'MembersTab');
+const SetupTab = lazyNamed(() => import('./project/SetupTab.js'), 'SetupTab');
+const DefaultWorkflowCard = lazyNamed(() => import('./project/DefaultWorkflowCard.js'), 'DefaultWorkflowCard');
+const JiraStatusMapCard = lazyNamed(
+    () => import('./project/JiraStatusMapCard.js').then((m) => ({ JiraStatusMapCard: m.JiraStatusMapCard })),
+    'JiraStatusMapCard'
+);
+const ProjectJiraCard = lazyNamed(() => import('./project/ProjectJiraCard.js'), 'ProjectJiraCard');
+const AddRepoDialog = lazyNamed(() => import('./project/AddRepoDialog.js'), 'AddRepoDialog');
+const RenameProjectModal = lazyNamed(() => import('./project/RenameProjectModal.js'), 'RenameProjectModal');
+const GenerateAiScaffoldDialog = lazyNamed(
+    () => import('./projects/GenerateAiScaffoldDialog.js'),
+    'GenerateAiScaffoldDialog'
+);
 const DeleteProjectModal = lazyNamed(
     () => import('./projects/DeleteProjectModal.js'),
     'DeleteProjectModal'
@@ -49,8 +58,6 @@ const ProjectEnvSecretsModal = lazyNamed(
     () => import('./project/ProjectEnvSecretsModal.js'),
     'ProjectEnvSecretsModal'
 );
-import { RenameProjectModal } from './project/RenameProjectModal.js';
-import { GenerateAiScaffoldDialog } from './projects/GenerateAiScaffoldDialog.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 
 import { relativeTime } from '../utils/time.js';
@@ -462,27 +469,25 @@ export function ProjectDetail() {
                     {currentTab === 'repos' && (
                         <ProjectReposCard project={project} displayId={displayId} />
                     )}
-                    {currentTab === 'jira' && (
-                        <>
-                            <Suspense fallback={null}>
+                    <Suspense fallback={null}>
+                        {currentTab === 'jira' && (
+                            <>
                                 <ProjectGithubIssuesCard project={project} />
-                            </Suspense>
-                            <ProjectJiraCard project={project} />
-                            <JiraStatusMapCard key={project.id} project={project} />
-                        </>
-                    )}
-                    {currentTab === 'setup' && (
-                        <>
-                            <DefaultWorkflowCard project={project} />
-                            <Suspense fallback={null}>
+                                <ProjectJiraCard project={project} />
+                                <JiraStatusMapCard key={project.id} project={project} />
+                            </>
+                        )}
+                        {currentTab === 'setup' && (
+                            <>
+                                <DefaultWorkflowCard project={project} />
                                 <BranchPrefixCard key={project.id} project={project} />
                                 <ProjectBudgetCard key={`budget-${project.id}`} projectId={project.id} />
-                            </Suspense>
-                            <SetupTab projectId={id} />
-                        </>
-                    )}
-                    {currentTab === 'members' && <MembersTab projectId={id} />}
-                    {currentTab === 'history' && <HistoryTab projectId={id} />}
+                                <SetupTab projectId={id} />
+                            </>
+                        )}
+                        {currentTab === 'members' && <MembersTab projectId={id} />}
+                        {currentTab === 'history' && <HistoryTab projectId={id} />}
+                    </Suspense>
                 </Box>
 
                 {showRail && (
@@ -506,20 +511,22 @@ export function ProjectDetail() {
                 </Suspense>
             )}
 
-            <RenameProjectModal
-                open={renameOpen}
-                project={project}
-                displayId={displayId}
-                onClose={() => setRenameOpen(false)}
-            />
+            <Suspense fallback={null}>
+                {renameOpen && (
+                    <RenameProjectModal
+                        open
+                        project={project}
+                        displayId={displayId}
+                        onClose={() => setRenameOpen(false)}
+                    />
+                )}
 
-            {addRepoOpen && <AddRepoDialog projectId={id} onClose={() => setAddRepoOpen(false)} />}
+                {addRepoOpen && <AddRepoDialog projectId={id} onClose={() => setAddRepoOpen(false)} />}
 
-            <GenerateAiScaffoldDialog
-                project={project}
-                open={aiScaffoldOpen}
-                onClose={() => setAiScaffoldOpen(false)}
-            />
+                {aiScaffoldOpen && (
+                    <GenerateAiScaffoldDialog project={project} open onClose={() => setAiScaffoldOpen(false)} />
+                )}
+            </Suspense>
         </Box>
     );
 }
