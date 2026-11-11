@@ -31,6 +31,9 @@ WORKDIR /app
 # Not root: the server runs agent CLIs, git and terminals that execute
 # model-directed commands. Mount the workspace folder writable by uid 1000.
 COPY --from=build --chown=node:node /app /app
+# The kit mounts a named volume here; a fresh volume takes this directory's
+# owner, so without it the volume is root-owned and the server cannot write.
+RUN mkdir -p /home/node/.atlas && chown node:node /home/node/.atlas
 USER node
 # Shown on the About page (GET /api/about); empty when the build passes none.
 ARG ATLAS_BUILD_SHA=""
