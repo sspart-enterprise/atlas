@@ -320,24 +320,24 @@ export const WRITABLE_RUN_STATUSES = ['queued', 'in_progress', 'cancelled'] as c
  * reaped by a survivor while this replica was frozen, its step retried — is
  * left alone: returns null and the caller reports nothing.
  */
-async function settleRun(
+export async function settleRun<S extends 'completed' | 'error' | 'setup_failed'>(
     runId: string,
-    status: 'completed' | 'error',
+    status: S,
     now: string,
     cols: Updateable<AgentRunsTable>,
-): Promise<'cancelled' | 'completed' | 'error' | null> {
+): Promise<S | 'cancelled' | null> {
     const row = await db
         .updateTable('agent_runs')
         .set({
             ...cols,
-            status: sql<'cancelled' | 'completed' | 'error'>`case when status = 'cancelled' then status else ${status} end`,
+            status: sql<S | 'cancelled'>`case when status = 'cancelled' then status else ${status} end`,
             completed_at: sql<string>`case when status = 'cancelled' then completed_at else ${now}::timestamptz end`,
         })
         .where('id', '=', runId)
         .where('status', 'in', WRITABLE_RUN_STATUSES)
         .returning('status')
         .executeTakeFirst();
-    return row ? (row.status as 'cancelled' | 'completed' | 'error') : null;
+    return row ? (row.status as S | 'cancelled') : null;
 }
 
 export async function completeRun(
@@ -1529,21 +1529,9 @@ export async function spawnAgentRun(
                         if (!setupResult.ok) break;
                     }
                     if (!setupResult.ok) {
-                        const current = await db
-                            .selectFrom('agent_runs')
-                            .select('status')
-                            .where('id', '=', runId)
-                            .executeTakeFirst();
-                        if ((current?.status as string | undefined) !== 'cancelled') {
-                            await db
-                                .updateTable('agent_runs')
-                                .set({
-                                    status: 'setup_failed',
-                                    setup_output_text: setupResult.output,
-                                    completed_at: new Date().toISOString(),
-                                })
-                                .where('id', '=', runId)
-                                .execute();
+                        const settled = await settleRun(runId, 'setup_failed', new Date().toISOString(), { setup_output_text: setupResult.output });
+                        if (!settled) return;
+                        if (settled === 'setup_failed') {
                             broadcastSSE({
                                 type: 'run_setup_failed',
                                 agentId,

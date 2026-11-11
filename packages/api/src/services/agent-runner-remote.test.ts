@@ -12,6 +12,7 @@ import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService } from './project-env-file.js';
 import { RUNNER_LOST_MARKER, spawnAgentRunOnRunner, type IRemoteRunInput } from './agent-runner-remote.js';
 import { replicaId } from './replica.js';
+import { reapRunsOf } from './orphan-runs.js';
 
 let runnerId: string;
 let userId: string;
@@ -119,6 +120,20 @@ describe('spawnAgentRunOnRunner', { timeout: 90_000 }, () => {
         const runId = await spawnAgentRunOnRunner(input());
         const done = await settled(runId);
         expect(done).toMatchObject({ status: 'setup_failed', setup_output_text: 'npm ci failed' });
+    });
+
+    it('a run reaped during its setup stays reaped when the setup failure arrives', async () => {
+        let start: { job_id: string } | null = null;
+        sock.reply = (msg) => {
+            start = msg as { job_id: string };
+            return undefined;
+        };
+        const runId = await spawnAgentRunOnRunner(input());
+        await until(async () => start !== null, 'job sent', 10_000);
+        expect(await reapRunsOf(replicaId())).toBe(1);
+        sock.receive({ type: 'job.result', job_id: start!.job_id, ok: true, result: { setup_failed: { kind: 'nonzero', output: 'npm ci failed', exit_code: 1 } } }); // reason: set above
+        await new Promise((r) => setTimeout(r, 500));
+        expect(await settled(runId)).toMatchObject({ status: 'error', setup_output_text: null });
     });
 
     it('fills a row POST /api/run already inserted, and skips a run cancelled before it started', async () => {

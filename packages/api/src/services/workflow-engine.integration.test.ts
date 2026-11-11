@@ -419,6 +419,21 @@ describe('workflow engine — a crashed step is retried once', () => {
         expect(await runOf(runId)).toMatchObject({ status: 'running', current_node_id: 'coder', park_reason: null });
     });
 
+    it('ignores a late report from a step its retry superseded', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        const crashed = await crash(RESTART);
+        await vi.advanceTimersByTimeAsync(STEP_RETRY_BACKOFF_MS);
+        await vi.waitFor(() => expect(spawned).toHaveLength(2));
+        // A frozen replica wakes and reports the crashed step after all.
+        await testDb.updateTable('agent_runs').set({ status: 'completed', outcome_kind: 'done' }).where('id', '=', crashed).execute();
+        await onStepFinished(crashed);
+        await testDb.updateTable('agent_runs').set({ status: 'error' }).where('id', '=', crashed).execute();
+        await onStepFinished(crashed);
+        await vi.advanceTimersByTimeAsync(STEP_RETRY_BACKOFF_MS);
+        expect(spawned).toHaveLength(2);
+        expect(await runOf(runId)).toMatchObject({ status: 'running', current_node_id: 'coder', park_reason: null });
+    });
+
     it('does not respawn a run the Owner stopped during the backoff', async () => {
         const runId = await startWorkflowRun('wf-dev', 'ATL-2');
         const crashed = await crash(RESTART);

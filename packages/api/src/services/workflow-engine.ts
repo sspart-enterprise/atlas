@@ -803,6 +803,18 @@ export async function onStepFinished(agentRunId: string): Promise<void> {
     // A stale report (the run already moved on, was stopped or parked) must
     // not advance anything.
     if (!run || run.status !== 'running' || run.current_node_id !== step.node_id) return;
+    // Nor may a step a later one superseded on the same node (its retry, or a
+    // later visit): e.g. a replica that froze, was reaped, and woke up.
+    // Compared in SQL: a timestamptz read into JS loses its microseconds.
+    const superseded = await db
+        .selectFrom('agent_runs as later')
+        .select('later.id')
+        .innerJoin('agent_runs as this', (j) => j.on('this.id', '=', agentRunId))
+        .whereRef('later.workflow_run_id', '=', 'this.workflow_run_id')
+        .whereRef('later.node_id', '=', 'this.node_id')
+        .whereRef('later.created_at', '>', 'this.created_at')
+        .executeTakeFirst();
+    if (superseded) return;
 
     if (step.status === 'cancelled') {
         await cancelWorkflowRun(run.id);

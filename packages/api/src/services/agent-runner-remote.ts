@@ -18,7 +18,7 @@ import { mintRunToken, RUN_TOKEN_TTL_MS } from './run-token.js';
 import { redactSecretValues, setupScriptFor } from './project-setup-runner.js';
 import { callRunner, runnerInfo } from './runner-rpc.js';
 import { checkoutRef, isRunnerGone, jobSecretValues, secretValues } from './runner-exec.js';
-import { completeRun, errorRun, runOutputRegistry, WRITABLE_RUN_STATUSES } from './agent-runner.js';
+import { completeRun, errorRun, runOutputRegistry, settleRun, WRITABLE_RUN_STATUSES } from './agent-runner.js';
 import { API_DIALECTS } from './cli-dialects.js';
 
 /** Tags a step that failed because its runner vanished; the engine parks such a run `runner_offline`. */
@@ -243,13 +243,9 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
     }
 
     async function failSetup(failed: { kind: string; output: string; exit_code?: number }): Promise<void> {
-        const current = await db.selectFrom('agent_runs').select('status').where('id', '=', runId).executeTakeFirst();
-        if (current?.status !== 'cancelled') {
-            await db
-                .updateTable('agent_runs')
-                .set({ status: 'setup_failed', setup_output_text: redactSecretValues(failed.output, mask), completed_at: new Date().toISOString() })
-                .where('id', '=', runId)
-                .execute();
+        const settled = await settleRun(runId, 'setup_failed', new Date().toISOString(), { setup_output_text: redactSecretValues(failed.output, mask) });
+        if (!settled) return;
+        if (settled === 'setup_failed') {
             broadcastSSE(
                 {
                     type: 'run_setup_failed',
