@@ -64,7 +64,13 @@ function Form({ projectId, budget }: { projectId: string; budget: IBudget | null
                     slotProps={{ htmlInput: { min: 0, step: 'any' } }}
                     sx={{ minWidth: 280 }}
                 />
-                <Button variant="contained" onClick={save} disabled={draft === saved || !valid || set.isPending}>
+                {/* The Setup tab has other cards with a Save button; the name tells them apart. */}
+                <Button
+                    variant="contained"
+                    aria-label="Save budget"
+                    onClick={save}
+                    disabled={draft === saved || !valid || set.isPending}
+                >
                     Save
                 </Button>
             </Box>

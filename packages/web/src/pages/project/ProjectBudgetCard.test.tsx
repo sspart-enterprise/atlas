@@ -46,7 +46,7 @@ describe('ProjectBudgetCard', () => {
         const sent: unknown[] = [];
         mount('admin', null, sent);
         const field = await screen.findByRole('spinbutton', { name: 'Monthly budget (USD)' });
-        const save = screen.getByRole('button', { name: 'Save' });
+        const save = screen.getByRole('button', { name: 'Save budget' });
         expect(save).toBeDisabled();
         await userEvent.type(field, '40');
         await userEvent.click(save);
@@ -61,7 +61,7 @@ describe('ProjectBudgetCard', () => {
         const field = screen.getByRole('spinbutton', { name: 'Monthly budget (USD)' });
         expect(field).toHaveValue(25);
         await userEvent.clear(field);
-        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Save budget' }));
         await waitFor(() => expect(sent).toEqual([{ monthly_usd: null }]));
     });
 });
