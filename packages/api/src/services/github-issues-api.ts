@@ -109,7 +109,10 @@ export async function listComments(token: string, repo: string, number: number):
 }
 
 export async function postComment(token: string, repo: string, number: number, body: string): Promise<number> {
-    return (await ghRequest<{ id: number }>(token, 'POST', `/repos/${repo}/issues/${number}/comments`, { body })).data.id;
+    const { data } = await ghRequest<{ id?: unknown }>(token, 'POST', `/repos/${repo}/issues/${number}/comments`, { body });
+    // A transferred issue answers 301 and fetch re-sends the POST as a GET: nothing was posted.
+    if (typeof data?.id !== 'number') throw new ApiError('upstream_unavailable', `GitHub did not create the comment on #${number}`, 502);
+    return data.id;
 }
 
 export async function closeIssue(token: string, repo: string, number: number): Promise<void> {

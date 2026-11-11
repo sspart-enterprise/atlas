@@ -115,4 +115,8 @@ describe('github-issues-api', () => {
             expect((err as Error).message).not.toContain(token);
         }
     });
+    it('postComment throws when GitHub answers without a comment id (e.g. a redirect re-sent as GET)', async () => {
+        stub(() => json([]));
+        await expect(postComment('t', 'o/r', 1, 'hi')).rejects.toMatchObject({ kind: 'upstream_unavailable' });
+    });
 });

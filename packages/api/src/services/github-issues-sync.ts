@@ -6,10 +6,10 @@ import { credentialsService } from './credentials.js';
 import { externalLinks } from './external-links.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { type GhComment, type GhIssue, closeIssue, ghRequest, listComments, listIssues, postComment } from './github-issues-api.js';
-import { githubRepoSlug } from './github-host.js';
+import { githubHost, githubRepoSlug } from './github-host.js';
 import { notificationsService } from './notifications.js';
 import { projectReposService } from './project-repos.js';
-import { tasksService } from './tasks.js';
+import { assertOwnerEligible, tasksService } from './tasks.js';
 import { type TrackerBridge, assertTaskWorkflow, milestoneLine, quoteUntrusted, taskPullRequests } from './tracker-common.js';
 import { workflowsService } from './workflows.js';
 
@@ -285,12 +285,26 @@ async function refreshIssue(c: Ctx, row: IssueRow, issue: GhIssue, itemId: strin
     }
 }
 
+/** The owner can still own Tasks in the source's project (tasks.ts's rule: active, and org admin or project member/admin). */
+async function ownerEligible(source: IGithubIssueSource): Promise<boolean> {
+    if (!source.owner_user_id) return false;
+    return assertOwnerEligible(source.project_id, source.owner_user_id).then(
+        () => true,
+        (err: unknown) => {
+            if (err instanceof ApiError) return false;
+            throw err;
+        },
+    );
+}
+
 /** One source's pull. Returns notes for the sync message; throws when GitHub fails. */
 async function pullSource(source: IGithubIssueSource, result: IGithubIssuesSyncResult): Promise<string[]> {
     const owner = source.owner_user_id
         ? await db.selectFrom('users').select('status').where('id', '=', source.owner_user_id).executeTakeFirst()
         : undefined;
     if (owner?.status !== 'active') return ['Source skipped: its owner is no longer active.'];
+    // Its Tasks would run on the owner's runner: someone who lost the project must not get new ones.
+    if (!(await ownerEligible(source))) return ['Source skipped: its owner can no longer own Tasks in this project.'];
     // The source cascades away with its repo, so the repo is here.
     const repoRow = await projectReposService.get(source.repo_id);
     const repo = githubRepoSlug(repoRow?.git_url ?? null);
@@ -327,9 +341,7 @@ async function recordSync(source: IGithubIssueSource, ok: boolean, message: stri
         .execute();
     // Notify on a NEW failure only: the same failure every poll would spam.
     if (ok || (source.last_sync_ok === false && source.last_sync_message === text)) return;
-    const owner = source.owner_user_id
-        ? await db.selectFrom('users').select('status').where('id', '=', source.owner_user_id).executeTakeFirst()
-        : undefined;
+    const ownerCanAct = await ownerEligible(source);
     const repo = await projectReposService.get(source.repo_id);
     const n = await notificationsService.create({
         event_type: 'github_sync',
@@ -338,8 +350,8 @@ async function recordSync(source: IGithubIssueSource, ok: boolean, message: stri
         kind: 'needs_you',
         agent_id: null,
         link_url: `/projects/${source.project_id}?tab=jira`,
-        // An owner who left can't act on it: the project's admins can.
-        ...(owner?.status === 'active' ? { user_id: source.owner_user_id } : { project_id: source.project_id }),
+        // An owner who left (or lost the project) can't act on it: the project's admins can.
+        ...(ownerCanAct ? { user_id: source.owner_user_id } : { project_id: source.project_id }),
     });
     await sendExternalForEach(n, 'github.sync_failed').catch(() => {
         /* outward delivery is best-effort; the row and the log carry it */
@@ -374,11 +386,19 @@ async function noteOnSources(repoId: string, note: string): Promise<void> {
         .execute();
 }
 
-async function headline(taskId: string, status: Exclude<IssueStatus, 'draft'>, workflowId: string | null, prUrl: string | null) {
+async function headline(
+    taskId: string,
+    repo: string,
+    status: Exclude<IssueStatus, 'draft'>,
+    workflowId: string | null,
+    prUrl: string | null,
+) {
     const wf = status === 'ready' && workflowId ? await workflowsService.get(workflowId) : null;
     const line = milestoneLine(status, wf?.name ?? null);
     if (status !== 'in_review' && status !== 'done') return line;
-    const prs = (await taskPullRequests(taskId, prUrl)).map((p) => (p.pr_state ? `${p.url} (${p.pr_state})` : p.url));
+    // Only this issue's repo: a sibling repo may be private and the issue public.
+    const own = `https://${githubHost()}/${repo}/pull/`.toLowerCase();
+    const prs = (await taskPullRequests(taskId, prUrl)).filter((p) => p.url.toLowerCase().startsWith(own)).map((p) => (p.pr_state ? `${p.url} (${p.pr_state})` : p.url));
     return prs.length === 0 ? line : `${line} Pull request${prs.length > 1 ? 's' : ''}: ${prs.join(', ')}`;
 }
 
@@ -423,7 +443,7 @@ async function push(projectId: string | null, result: IGithubIssuesSyncResult): 
             const token = tokens.get(r.repo_id);
             if (!token) continue;
             const reopened = r.done_synced_at !== null ? 'reopened, ' : '';
-            const body = `**Atlas ${r.task_id}**: ${reopened}${await headline(r.task_id, status, r.workflow_id, r.pr_url)}`;
+            const body = `**Atlas ${r.task_id}**: ${reopened}${await headline(r.task_id, r.github_repo, status, r.workflow_id, r.pr_url)}`;
             const commentId = await postComment(token, r.github_repo, r.number, body);
             result.comments_posted++;
             await db
@@ -498,9 +518,10 @@ async function tick(now: Date = new Date()): Promise<void> {
 
 /** A project's "Sync now": pull every source now, then push that project's Tasks. */
 async function syncProject(projectId: string): Promise<IGithubIssuesSyncResult> {
-    const sources = await listSources(projectId);
-    if (sources.length === 0) throw new ApiError('validation_error', 'Add a GitHub Issues source on this project first', 400);
     return exclusive(async () => {
+        // Read under the lock: a tick that just ran has updated each source's last sync.
+        const sources = await listSources(projectId);
+        if (sources.length === 0) throw new ApiError('validation_error', 'Add a GitHub Issues source on this project first', 400);
         const result = emptyResult();
         let failure: unknown = null;
         let synced = 0;

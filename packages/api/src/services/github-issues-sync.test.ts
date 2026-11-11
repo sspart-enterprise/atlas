@@ -367,6 +367,21 @@ describe('githubIssuesSync pull', () => {
         expect(fakeFetch).not.toHaveBeenCalled();
     });
 
+    it('skips a source whose owner lost project access (not org admin, viewer or no access), without calling GitHub', async () => {
+        issues = [issue(12)];
+        await testDb.updateTable('users').set({ org_role: 'member' }).where('id', '=', OWNER).execute();
+        await sync();
+        expect((await githubIssuesSync.listSources('p1'))[0]?.last_sync_message).toBe(
+            'Source skipped: its owner can no longer own Tasks in this project.',
+        );
+        await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: OWNER, role: 'viewer' }).execute();
+        await sync();
+        expect(fakeFetch).not.toHaveBeenCalled();
+        expect(await testDb.selectFrom('items').selectAll().execute()).toHaveLength(0);
+        await testDb.updateTable('project_members').set({ role: 'member' }).where('user_id', '=', OWNER).execute();
+        expect((await sync()).imported).toBe(1);
+    });
+
     it('a repo linked to two projects imports into the first only (R-5)', async () => {
         issues = [issue(12)];
         await sync();
@@ -404,7 +419,7 @@ describe('githubIssuesSync push and tick', () => {
         expect(posted).toHaveLength(1);
     });
 
-    it('b) in_review lists every PR with its state', async () => {
+    it("b) in_review lists every PR of the issue's own repo with its state, never a sibling repo's", async () => {
         issues = [issue(12)];
         await sync();
         const task = await taskOf(12);
@@ -418,7 +433,7 @@ describe('githubIssuesSync push and tick', () => {
             .execute();
         await githubIssuesSync.tick();
         expect(posted.map((p) => p.body)).toEqual([
-            `**Atlas ${task.id}**: ready for review. Pull requests: ${PR('core', 7)} (open), ${PR('web', 3)} (open)`,
+            `**Atlas ${task.id}**: ready for review. Pull request: ${PR('core', 7)} (open)`,
         ]);
     });
 
@@ -582,6 +597,27 @@ describe('githubIssuesSync watermark and failure recipients', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it('syncProject waiting on a running tick reads its sources after the tick, so a repeated failure notifies once', async () => {
+        offline = true;
+        const t = githubIssuesSync.tick();
+        await githubIssuesSync.syncProject('p1').catch(() => undefined);
+        await t;
+        const failed = (await notes()).filter((n) => n.external_event_key === 'github.sync_failed');
+        expect(failed).toHaveLength(1);
+    });
+
+    it("an owner who lost project access has failures go to the project's admins", async () => {
+        await testDb.updateTable('users').set({ org_role: 'member' }).where('id', '=', OWNER).execute();
+        await testDb
+            .insertInto('users')
+            .values({ id: 'padmin', email: 'padmin@test.atlas', display_name: 'P Admin', org_role: 'member' })
+            .execute();
+        await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: 'padmin', role: 'admin' }).execute();
+        await sync();
+        const failed = (await notes()).filter((n) => n.external_event_key === 'github.sync_failed');
+        expect(failed.map((n) => n.user_id)).toEqual(['padmin']);
     });
 
     it("an inactive owner's failure goes to the project's admins, not to the inactive owner", async () => {

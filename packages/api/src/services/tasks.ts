@@ -53,7 +53,7 @@ interface UpdateInput {
 }
 
 /** A Task owner must be an active person who can work on the project. */
-async function assertOwnerEligible(projectId: string, userId: string): Promise<void> {
+export async function assertOwnerEligible(projectId: string, userId: string): Promise<void> {
     const user = await db.selectFrom('users').select(['status', 'org_role']).where('id', '=', userId).executeTakeFirst();
     if (!user || user.status !== 'active') throw new ApiError('validation_error', 'The owner must be an active user', 400);
     if (user.org_role === 'admin') return;
