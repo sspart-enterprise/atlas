@@ -42,6 +42,7 @@ describe('probeCapabilities', () => {
             claude: true,
             copilot: true,
             ollama: true,
+            codex: false,
             versions: { git: 'git version 1.2.3', gh: 'gh version 1.2.3', claude: 'claude version 1.2.3', copilot: 'copilot version 1.2.3' },
             logged_in: { gh: true },
             simulated: false,
@@ -63,5 +64,15 @@ describe('probeCapabilities', () => {
         process.env['ATLAS_COPILOT_BINARY'] = 'C:/tools/copilot.cmd';
         h.present = new Set(['C:/tools/claude.cmd', 'C:/tools/copilot.cmd']);
         expect(await probeCapabilities(true)).toMatchObject({ claude: true, copilot: true, ollama: true });
+    });
+
+    it('reports codex when its binary answers --version, honouring ATLAS_CODEX_BINARY', async () => {
+        process.env['ATLAS_CODEX_BINARY'] = '/opt/codex/bin/codex';
+        h.present = new Set(['/opt/codex/bin/codex', 'codex']);
+        const caps = await probeCapabilities(true);
+        expect(caps.codex).toBe(true);
+        expect(caps.versions['codex']).toBe('/opt/codex/bin/codex version 1.2.3');
+        expect(caps.claude).toBe(false);
+        expect(h.calls.some((c) => c.bin === 'codex')).toBe(false);
     });
 });

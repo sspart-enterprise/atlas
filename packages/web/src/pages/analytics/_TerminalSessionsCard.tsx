@@ -77,6 +77,7 @@ const CLI_ACCENT: Record<AgentCli, string> = {
     claude: '#6366F1',
     copilot: '#22C55E',
     ollama: ATLAS_PALETTE.amber,
+    codex: ATLAS_PALETTE.slate60,
 };
 
 function relativeShort(iso: string): string {

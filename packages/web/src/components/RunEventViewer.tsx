@@ -35,6 +35,8 @@ type RunEventSource = 'agent-stream-json' | 'claude-pty' | 'copilot';
 export const RUN_EVENT_SOURCE: Record<CliDialect, { run: RunEventSource; pty: RunEventSource }> = {
     claude: { run: 'agent-stream-json', pty: 'claude-pty' },
     copilot: { run: 'copilot', pty: 'copilot' },
+    // TEMP wave-4b task 7
+    codex: { run: 'agent-stream-json', pty: 'claude-pty' },
 };
 
 

@@ -225,7 +225,19 @@ const copilot: ICliDialectSpec = {
     },
 };
 
-export const CLI_DIALECTS: Record<CliDialect, ICliDialectSpec> = { claude, copilot };
+// TEMP wave-4b task 3: the real argv replaces these throws.
+const codex: ICliDialectSpec = {
+    binary: { env: 'ATLAS_CODEX_BINARY', name: 'codex' },
+    userMcpConfig: null,
+    agentRun() {
+        throw new Error('codex: not implemented');
+    },
+    terminal() {
+        throw new Error('codex: not implemented');
+    },
+};
+
+export const CLI_DIALECTS: Record<CliDialect, ICliDialectSpec> = { claude, copilot, codex };
 
 /** `??`, not `||`: an empty override counts as set, as it always has. */
 export function cliBinaryFor(cli: AgentCli, env: Record<string, string | undefined>): string {

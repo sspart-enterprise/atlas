@@ -38,6 +38,11 @@ const CLI_META: Record<AgentCli, { title: string; sub: string; chip: string }> =
         sub: 'Claude Code pointed at your local Ollama server — free, no account. Models must be pulled with `ollama pull` first.',
         chip: 'cli · ollama',
     },
+    codex: {
+        title: 'OpenAI Codex CLI',
+        sub: "OpenAI Codex. Auth comes from `codex login` on the runner's machine.",
+        chip: 'cli · codex',
+    },
 };
 
 export function ModelRegistryTab() {

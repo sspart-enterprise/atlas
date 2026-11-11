@@ -1,6 +1,7 @@
 import type { ColumnType, Generated } from 'kysely';
 import type {
     AgentCli,
+    CliDialect,
     BudgetScope,
     IExternalCiCheck,
     IWorkflowGraph,
@@ -634,7 +635,7 @@ export interface ItemExternalLinksTable {
 
 /** Shape written by `services/run-trace-parser.ts`. Declared here so the column is typed, not `unknown`. */
 export interface RunTraceSummaryJson {
-    source: 'claude' | 'copilot' | 'unknown';
+    source: CliDialect | 'unknown';
     turns: number;
     tool_calls: number;
     tools: Record<string, number>;

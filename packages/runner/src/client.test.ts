@@ -12,7 +12,7 @@ const probe = vi.hoisted(() => ({ calls: [] as boolean[] }));
 vi.mock('./probe.js', () => ({
     probeCapabilities: async (ai: boolean) => {
         probe.calls.push(ai);
-        return { git: true, gh: false, claude: false, copilot: false, ollama: false, versions: {}, logged_in: { gh: null }, simulated: !ai };
+        return { git: true, gh: false, claude: false, copilot: false, ollama: false, codex: false, versions: {}, logged_in: { gh: null }, simulated: !ai };
     },
 }));
 
@@ -21,7 +21,7 @@ const { startRunner, RUNNER_VERSION } = await import('./client.js');
 const root = mkdtempSync(join(tmpdir(), 'atlas-runner-client-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const CAPS: IRunnerCapabilities = { git: true, gh: false, claude: false, copilot: false, ollama: false, versions: {}, logged_in: { gh: null }, simulated: true };
+const CAPS: IRunnerCapabilities = { git: true, gh: false, claude: false, copilot: false, ollama: false, codex: false, versions: {}, logged_in: { gh: null }, simulated: true };
 
 // ── A minimal RFC 6455 server: enough of the Org server's side of /api/runners/connect ──
 

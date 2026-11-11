@@ -2,9 +2,9 @@ import type { AgentCli, CliDialect } from '../types/index.js';
 
 // The CLI registry. Every enumeration of "which CLIs exist" derives from
 // `AGENT_CLIS` — pickers, filters, Model Registry cards, bundle validation.
-// Adding a fourth CLI means adding one entry here plus one entry in each
+// Adding a CLI means adding one entry here plus one entry in each
 // `Record<AgentCli, …>` below; `tsc` enumerates the rest.
-export const AGENT_CLIS = ['claude', 'copilot', 'ollama'] as const;
+export const AGENT_CLIS = ['claude', 'copilot', 'ollama', 'codex'] as const;
 
 // Which binary + argv dialect a CLI value actually speaks.
 //
@@ -20,6 +20,7 @@ export const CLI_DIALECT: Record<AgentCli, CliDialect> = {
     claude: 'claude',
     copilot: 'copilot',
     ollama: 'claude',
+    codex: 'codex',
 };
 
 /** Full display name. Used in pickers, filters, and section headings. */
@@ -27,6 +28,7 @@ export const CLI_LABEL: Record<AgentCli, string> = {
     claude: 'Claude Code',
     copilot: 'GitHub Copilot',
     ollama: 'Ollama',
+    codex: 'OpenAI Codex',
 };
 
 /** Compact display name for chips, legends, and chart segments. */
@@ -34,6 +36,7 @@ export const CLI_SHORT_LABEL: Record<AgentCli, string> = {
     claude: 'Claude',
     copilot: 'Copilot',
     ollama: 'Ollama',
+    codex: 'Codex',
 };
 
 // Default model when a create payload omits `model`. The web dialog and the
@@ -45,6 +48,7 @@ export const DEFAULT_MODEL_BY_CLI: Record<AgentCli, string> = {
     claude: 'claude-opus-5-5',
     copilot: 'claude-sonnet-4.6',
     ollama: 'qwen3.5',
+    codex: 'gpt-5.3-codex',
 };
 
 /** True when `cli` runs the Claude Code binary (i.e. `claude` or `ollama`). */

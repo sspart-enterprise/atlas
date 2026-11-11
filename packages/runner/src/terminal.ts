@@ -65,6 +65,10 @@ const TRANSCRIPT_FILES: Record<CliDialect, (cliSessionId: string, cwd: string | 
     claude: (cliSessionId, cwd) =>
         cwd ? [recordedCwd(cwd), cwd].map((c) => join(homedir(), '.claude', 'projects', encodeClaudeProjectDir(c), `${cliSessionId}.jsonl`)) : [],
     copilot: (cliSessionId) => [join(homedir(), '.copilot', 'session-state', cliSessionId, 'events.jsonl')],
+    // TEMP wave-4b task 4.
+    codex: () => {
+        throw new Error('codex: not implemented');
+    },
 };
 
 /** The CLI's own on-disk transcript of the session (the server parses cost and history from it). */

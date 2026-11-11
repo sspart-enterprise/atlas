@@ -14,12 +14,14 @@ let app: FastifyInstance;
 const saved = {
     claude: process.env['ATLAS_CLAUDE_BINARY'],
     copilot: process.env['ATLAS_COPILOT_BINARY'],
+    codex: process.env['ATLAS_CODEX_BINARY'],
 };
 
 beforeEach(async () => {
     __resetCliAvailabilityCacheForTest();
     process.env['ATLAS_CLAUDE_BINARY'] = process.execPath;
     process.env['ATLAS_COPILOT_BINARY'] = '/nonexistent/atlas-test/copilot';
+    process.env['ATLAS_CODEX_BINARY'] = '/nonexistent/atlas-test/codex';
     if (!app) {
         app = await buildTestApp({ logger: false });
         await app.ready();
@@ -52,6 +54,7 @@ describe('GET /api/cli/availability', () => {
                 version: null,
             },
             { cli: 'ollama', binary: process.execPath, available: true, version: process.version },
+            { cli: 'codex', binary: '/nonexistent/atlas-test/codex', available: false, version: null },
         ]);
     });
 

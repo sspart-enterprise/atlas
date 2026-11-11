@@ -24,7 +24,7 @@ function runner(over: Partial<IRunner> = {}): IRunner {
         hostname: 'mia-mbp',
         os: 'darwin',
         version: '0.2.0',
-        capabilities: { claude: true, copilot: false, ollama: true, gh: true, git: true, versions: {}, logged_in: { gh: false }, simulated: false },
+        capabilities: { claude: true, copilot: false, ollama: true, codex: false, gh: true, git: true, versions: {}, logged_in: { gh: false }, simulated: false },
         workspace_path: '/w',
         max_parallel_jobs: 2,
         status: 'online',
@@ -93,7 +93,7 @@ describe('My runners', () => {
                     runner({
                         id: 'r-3',
                         name: 'sim',
-                        capabilities: { claude: false, copilot: true, ollama: false, gh: false, git: true, versions: {}, logged_in: { gh: false }, simulated: true },
+                        capabilities: { claude: false, copilot: true, ollama: false, codex: false, gh: false, git: true, versions: {}, logged_in: { gh: false }, simulated: true },
                         live_jobs: [],
                     }),
                 ]),

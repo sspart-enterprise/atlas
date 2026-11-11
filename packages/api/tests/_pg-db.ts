@@ -187,6 +187,10 @@ async function reseedCliModels(): Promise<void> {
             { id: 'seed-copilot-gpt-4-1', cli: 'copilot', model_name: 'gpt-4.1', note: 'Older GPT.', sort_order: 9 },
             { id: 'seed-copilot-opus-4-7', cli: 'copilot', model_name: 'claude-opus-4.7', note: 'Latest-gen Opus.', sort_order: 10 },
             { id: 'seed-copilot-gpt-5-2', cli: 'copilot', model_name: 'gpt-5.2', note: 'GPT-5 mid-tier.', sort_order: 11 },
+            { id: 'seed-ollama-qwen3-5', cli: 'ollama', model_name: 'qwen3.5', note: 'Local.', sort_order: 1 },
+            // Migration 017.
+            { id: 'seed-codex-gpt-5-3-codex', cli: 'codex', model_name: 'gpt-5.3-codex', note: 'Code-tuned. The default for Codex agents.', sort_order: 1 },
+            { id: 'seed-codex-gpt-5-4', cli: 'codex', model_name: 'gpt-5.4', note: 'General reasoning.', sort_order: 2 },
         ])
         .onConflict((oc) => oc.columns(['cli', 'model_name']).doNothing())
         .execute();

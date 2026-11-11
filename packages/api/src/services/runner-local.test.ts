@@ -107,6 +107,7 @@ describe('runnerCliAvailability', () => {
             { cli: 'claude', binary: 'claude', available: true, version: '2.0.1' },
             { cli: 'copilot', binary: 'copilot', available: false, version: null },
             { cli: 'ollama', binary: 'claude', available: true, version: '2.0.1' },
+            { cli: 'codex', binary: 'codex', available: false, version: null },
         ]);
     });
 
@@ -121,6 +122,13 @@ describe('runnerCliAvailability', () => {
         await connectFake(await makeSharedRunner(), { capabilities: { ...SIMULATED_CAPS, simulated: false, claude: true, versions: { claude: '2.1.0' } } });
         const claude = (await runnerCliAvailability(userId)).find((c) => c.cli === 'claude');
         expect(claude).toEqual({ cli: 'claude', binary: 'claude', available: true, version: '2.1.0' });
+    });
+
+    it('lists codex in CLI availability from the runner hello', async () => {
+        sock.close();
+        await connectFake(runner, { capabilities: { ...SIMULATED_CAPS, simulated: false, codex: true, versions: { codex: '1.2.3' } } });
+        const list = await runnerCliAvailability(userId);
+        expect(list.find((c) => c.cli === 'codex')).toEqual({ cli: 'codex', binary: 'codex', available: true, version: '1.2.3' });
     });
 
     it('a found CLI with no version reports null', async () => {

@@ -43,6 +43,7 @@ const checks: Check[] = [
     { name: 'claude', cmd: 'claude', args: ['--version'], optional: true },
     { name: 'copilot', cmd: 'copilot', args: ['--version'], optional: true },
     { name: 'ollama', cmd: 'ollama', args: ['--version'], optional: true },
+    { name: 'codex', cmd: 'codex', args: ['--version'], optional: true },
     { name: 'gh', cmd: 'gh', args: ['--version'], optional: true },
 ];
 

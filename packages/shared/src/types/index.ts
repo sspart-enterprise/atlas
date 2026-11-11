@@ -3,7 +3,7 @@ import type { WorkflowRunStatus } from '../workflows/index.js';
 // `ollama` is Claude Code pointed at Ollama's Anthropic-compatible API — same
 // binary, same flags, different base URL. See `CLI_DIALECT` in ../cli/index.ts
 // before branching on this type anywhere.
-export type AgentCli = 'claude' | 'copilot' | 'ollama';
+export type AgentCli = 'claude' | 'copilot' | 'ollama' | 'codex';
 
 /** Whether the binary behind an agent CLI is runnable on the API host. */
 export interface ICliAvailability {
@@ -18,10 +18,10 @@ export interface ICliAvailability {
 // Which binary + argv dialect a CLI value speaks. Ollama runs the Claude Code
 // binary, so it is `claude`. Branch on this — via `CLI_DIALECT` — anywhere the
 // question is "how do I talk to this CLI", never on `AgentCli` directly.
-export type CliDialect = 'claude' | 'copilot';
-// Task 6 — reasoning-effort knob shared by both CLIs (verified live —
-// `claude --effort` and `copilot --reasoning-effort` accept the same six
-// values).
+export type CliDialect = 'claude' | 'copilot' | 'codex';
+// Reasoning-effort knob, passed three ways: `claude --effort`, `copilot
+// --effort` (both verified live with these six values) and Codex's
+// `-c model_reasoning_effort=<level>` (no flag for `none`).
 export type AgentEffort = 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type AgentStatus = 'active' | 'inactive';
 export type AgentCategory = 'software-dev' | 'marketing' | 'content' | 'design';

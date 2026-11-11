@@ -14,7 +14,7 @@ export interface IConfigureOptions {
     /** Poll interval override (tests). */
     intervalMs?: number;
     /** Which AI CLIs to register the MCP server for; probed when absent. */
-    clis?: { claude: boolean; copilot: boolean };
+    clis?: Partial<Record<CliDialect, boolean>>;
     /** Home folder holding the CLIs' configs (tests); defaults to the user's. */
     home?: string;
 }
@@ -53,6 +53,9 @@ function writeAtlasMcp(file: string, url: string): McpWrite {
 const MCP_CONFIG_FILE: Record<CliDialect, (home: string) => string | null> = {
     claude: (home) => join(process.env['CLAUDE_CONFIG_DIR']?.trim() || home, '.claude.json'),
     copilot: (home) => join(process.env['COPILOT_HOME']?.trim() || join(home, '.copilot'), 'mcp-config.json'),
+    // Codex runs and terminals get the Atlas server by `-c` flags, and a Codex
+    // session outside Atlas would get 401 from the proxy: nothing to register.
+    codex: () => null,
 };
 
 /**

@@ -36,6 +36,15 @@ describe('CLI registry', () => {
         expect(isClaudeDialect('ollama')).toBe(true);
         expect(isClaudeDialect('copilot')).toBe(false);
     });
+
+    it('codex is its own dialect with a label and a default model', () => {
+        expect(AGENT_CLIS).toEqual(['claude', 'copilot', 'ollama', 'codex']);
+        expect(CLI_DIALECT.codex).toBe('codex');
+        expect(CLI_LABEL.codex).toBe('OpenAI Codex');
+        expect(CLI_SHORT_LABEL.codex).toBe('Codex');
+        expect(DEFAULT_MODEL_BY_CLI.codex).toBe('gpt-5.3-codex');
+        expect(asAgentCli('codex')).toBe('codex');
+    });
 });
 
 describe('asAgentCli', () => {

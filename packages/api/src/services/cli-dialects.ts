@@ -104,7 +104,21 @@ export const API_DIALECTS: Record<CliDialect, IApiDialect> = {
         }),
         parseSessionUsage: (content) => parseCopilotEventsUsage(content),
     },
+    // TEMP wave-4b task 4: the Codex parsers replace these throws.
+    codex: {
+        parseCost: codexNotImplemented,
+        parseTrace: codexNotImplemented,
+        extractTranscript: codexNotImplemented,
+        finalText: codexNotImplemented,
+        stagesHomeAgentFile: false,
+        sessionTranscriptPath: codexNotImplemented,
+        parseSessionUsage: codexNotImplemented,
+    },
 };
+
+function codexNotImplemented(): never {
+    throw new Error('codex: not implemented');
+}
 
 // Ollama runs are free. They emit Claude stream-json, so the token counts are
 // real and worth keeping, but `total_cost_usd` in that payload is whatever the

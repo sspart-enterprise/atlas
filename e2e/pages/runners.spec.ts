@@ -36,12 +36,12 @@ test.describe('My runners', () => {
                 JSON.stringify({
                     type: 'hello',
                     version: '0.2.0',
-                    protocol: 2, // RUNNER_PROTOCOL_VERSION
+                    protocol: 3, // RUNNER_PROTOCOL_VERSION
                     instance: 'e2e',
                     os: 'linux',
                     hostname: 'e2e-box',
                     workspace_path: '/tmp/e2e-runner',
-                    capabilities: { claude: true, copilot: false, ollama: true, gh: true, git: true, versions: {}, logged_in: { gh: true }, simulated: false },
+                    capabilities: { claude: true, copilot: false, ollama: true, codex: false, gh: true, git: true, versions: {}, logged_in: { gh: true }, simulated: false },
                     live_jobs: [],
                     live_sessions: [],
                 }),

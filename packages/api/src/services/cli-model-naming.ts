@@ -27,6 +27,7 @@ const FALLBACK_MODEL_BY_CLI: Record<AgentCli, string> = {
     claude: 'sonnet',
     copilot: 'gpt-5',
     ollama: 'qwen3.5',
+    codex: 'gpt-5.3-codex',
 };
 
 export function normalizeModelForCli(

@@ -5,6 +5,7 @@ import pg from 'pg';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AGENT_CLIS, DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { testDb, truncateAll } from '../../tests/_pg-db.js';
 import { runSeed } from '../db/seed.js';
 import { loadCatalog } from '../marketplace/catalog-loader.js';
@@ -102,7 +103,7 @@ describe('migrations (Knex, via globalSetup)', () => {
     });
 
     it.each(['agents', 'cli_models', 'marketplace_agents', 'cli_sessions'])(
-        '%s.cli CHECK allows `ollama` (migration 029)',
+        '%s.cli CHECK allows `ollama` (migration 029) and `codex` (017_codex_cli)',
         async (table) => {
             // All four constraints have to move together. Miss one and the
             // failure is asymmetric and confusing: the Owner can pick Ollama in
@@ -119,6 +120,7 @@ describe('migrations (Knex, via globalSetup)', () => {
         `.execute(testDb);
             expect(rows.rows).toHaveLength(1);
             expect(rows.rows[0]?.check_clause).toContain("'ollama'");
+            expect(rows.rows[0]?.check_clause).toContain("'codex'");
         },
     );
 
@@ -248,6 +250,9 @@ async function reseedCliModels(): Promise<void> {
             { id: 'seed-copilot-gpt-4-1', cli: 'copilot', model_name: 'gpt-4.1', note: 'Older GPT.', sort_order: 9 },
             { id: 'seed-copilot-opus-4-7', cli: 'copilot', model_name: 'claude-opus-4.7', note: 'Latest-gen Opus.', sort_order: 10 },
             { id: 'seed-copilot-gpt-5-2', cli: 'copilot', model_name: 'gpt-5.2', note: 'GPT-5 mid-tier.', sort_order: 11 },
+            { id: 'seed-ollama-qwen3-5', cli: 'ollama', model_name: 'qwen3.5', note: 'Local.', sort_order: 1 },
+            { id: 'seed-codex-gpt-5-3-codex', cli: 'codex', model_name: 'gpt-5.3-codex', note: 'Code-tuned. The default for Codex agents.', sort_order: 1 },
+            { id: 'seed-codex-gpt-5-4', cli: 'codex', model_name: 'gpt-5.4', note: 'General reasoning.', sort_order: 2 },
         ])
         .onConflict((oc) => oc.columns(['cli', 'model_name']).doNothing())
         .execute();
@@ -484,6 +489,48 @@ describe('015_oidc_groups on an upgrade', () => {
             await knex.raw(`UPDATE org_settings SET oidc_issuer = NULL WHERE id = 1`);
             await knex.migrate.up();
             expect(await row()).toEqual({ oidc_groups_scope: 'groups', oidc_groups_claim: 'groups' });
+        } finally {
+            await knex.destroy();
+            await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+            await admin.end();
+        }
+    }, 120_000);
+});
+
+// The shared test DB's cli_models is truncated by sibling files, so the
+// registry the migrations seed is checked on a throwaway database.
+describe('017_codex_cli', () => {
+    it('every CLI default model is in the registry after migrations; down removes codex', async () => {
+        const base = new URL(process.env['DATABASE_URL'] as string);
+        const name = `${base.pathname.slice(1)}_m017_${randomBytes(4).toString('hex')}`;
+        const adminUrl = new URL(base);
+        adminUrl.pathname = '/postgres';
+        const admin = new pg.Client({ connectionString: adminUrl.toString() });
+        await admin.connect();
+        await admin.query(`CREATE DATABASE "${name}"`);
+        const url = new URL(base);
+        url.pathname = `/${name}`;
+        const knex = Knex({
+            client: 'pg',
+            connection: url.toString(),
+            migrations: {
+                directory: path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations'),
+                extension: 'ts',
+                loadExtensions: ['.ts'],
+                tableName: '_knex_migrations',
+            },
+            pool: { min: 0, max: 1 },
+        });
+        try {
+            await knex.migrate.latest();
+            for (const cli of AGENT_CLIS) {
+                const { rows } = await knex.raw(`SELECT id FROM cli_models WHERE cli = ? AND model_name = ?`, [cli, DEFAULT_MODEL_BY_CLI[cli]]);
+                expect(rows, cli).toHaveLength(1);
+            }
+
+            await knex.migrate.down({ name: '017_codex_cli.ts' });
+            expect((await knex.raw(`SELECT id FROM cli_models WHERE cli = 'codex'`)).rows).toEqual([]);
+            await expect(knex.raw(`INSERT INTO cli_models (id, cli, model_name) VALUES ('x', 'codex', 'x')`)).rejects.toThrow(/cli_models_cli_check/);
         } finally {
             await knex.destroy();
             await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);

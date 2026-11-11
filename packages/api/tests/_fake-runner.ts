@@ -11,6 +11,7 @@ export const SIMULATED_CAPS: IRunnerCapabilities = {
     claude: false,
     copilot: false,
     ollama: false,
+    codex: false,
     gh: false,
     git: true,
     versions: {},

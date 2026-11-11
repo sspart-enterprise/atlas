@@ -185,8 +185,9 @@ describe('ModelRegistryTab', () => {
             expect(screen.getByText('Claude CLI')).toBeInTheDocument();
             expect(screen.getByText('GitHub Copilot CLI')).toBeInTheDocument();
             expect(screen.getByText('Ollama')).toBeInTheDocument();
+            expect(screen.getByText('OpenAI Codex CLI')).toBeInTheDocument();
         });
-        expect(AGENT_CLIS).toHaveLength(3);
+        expect(AGENT_CLIS).toHaveLength(4);
     });
 
     it('renders model note when model has a note field', async () => {

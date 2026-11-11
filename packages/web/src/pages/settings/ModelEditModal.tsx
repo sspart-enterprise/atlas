@@ -18,6 +18,7 @@ const MODEL_NAME_PLACEHOLDER: Record<AgentCli, string> = {
     claude: 'claude-opus-5-5…',
     copilot: 'gpt-5.5…',
     ollama: 'qwen3.5 or gpt-oss:120b-cloud…',
+    codex: 'gpt-5.3-codex…',
 };
 
 interface Props {

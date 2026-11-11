@@ -18,6 +18,7 @@ vi.mock('../services/compile-prompt.js', () => ({
     compilePromptFor: vi.fn().mockResolvedValue({ prompt: 'compiled', tokens: 100 }),
 }));
 
+import { DEFAULT_MODEL_BY_CLI, type AgentCli } from '@atlas/shared';
 import { buildTestApp } from '../../tests/_auth.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
@@ -35,7 +36,7 @@ let app: FastifyInstance;
 // rows here so the route validator has something to compare against.
 const BASELINE_CLI_MODELS: ReadonlyArray<{
     id: string;
-    cli: 'claude' | 'copilot';
+    cli: AgentCli;
     model_name: string;
     sort_order: number;
 }> = [
@@ -64,6 +65,7 @@ const BASELINE_CLI_MODELS: ReadonlyArray<{
         model_name: 'gpt-5.3-codex',
         sort_order: 7,
     },
+    { id: 'test-cli-codex-gpt-5-3-codex', cli: 'codex', model_name: 'gpt-5.3-codex', sort_order: 1 },
 ];
 
 async function ensureCliModelsBaseline(): Promise<void> {
@@ -122,6 +124,25 @@ describe('POST /api/agents — model registry validation', () => {
         // The error names at least one valid copilot model so the Owner
         // can recover without leaving the page.
         expect(body.error).toMatch(/claude-sonnet-4\.6|gpt-/);
+    });
+});
+
+describe('POST /api/agents — codex', () => {
+    it('creates a Codex agent on its default model', async () => {
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/agents',
+            payload: {
+                id: 'agent-codex',
+                name: 'Codex coder',
+                category: 'software-dev',
+                cli: 'codex',
+                model: DEFAULT_MODEL_BY_CLI.codex,
+                accent_color: '#000000',
+            },
+        });
+        expect(res.statusCode).toBe(201);
+        expect(res.json()).toMatchObject({ cli: 'codex', model: 'gpt-5.3-codex' });
     });
 });
 

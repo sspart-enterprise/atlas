@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -148,6 +148,15 @@ describe('atlas-runner configure', () => {
             delete process.env['CLAUDE_CONFIG_DIR'];
             delete process.env['COPILOT_HOME'];
         }
+    });
+
+    it('does not write a Codex config even when codex is installed', async () => {
+        const home = join(root, 'codex-home');
+        const lines: string[] = [];
+        answers = [{ status: 'approved', runner_id: 'r-6', token: 't', name: 'r6' }];
+        await configureRunner({ url: base, name: 'r6', workspace: root, proxyPort: 4612, intervalMs: 1, home, log: (l) => lines.push(l), clis: { claude: false, copilot: false, codex: true } });
+        expect(existsSync(join(home, '.codex', 'config.toml'))).toBe(false);
+        expect(lines.join('\n')).not.toMatch(/codex/i);
     });
 
     it('probes the machine for its CLIs when none are given', async () => {

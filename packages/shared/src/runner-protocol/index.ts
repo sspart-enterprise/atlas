@@ -6,13 +6,14 @@
 import type { AgentCli } from '../types/index.js';
 
 /** Bumped on an incompatible change; the server refuses a runner whose major differs. */
-export const RUNNER_PROTOCOL_VERSION = 2;
+export const RUNNER_PROTOCOL_VERSION = 3;
 
 /** What a runner found on its machine (`hello`). */
 export interface IRunnerCapabilities {
     claude: boolean;
     copilot: boolean;
     ollama: boolean;
+    codex: boolean;
     gh: boolean;
     git: boolean;
     versions: Record<string, string>;

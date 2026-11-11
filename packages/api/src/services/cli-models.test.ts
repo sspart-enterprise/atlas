@@ -1,4 +1,5 @@
 import { describe, expect, it, beforeEach, afterAll } from 'vitest';
+import type { AgentCli } from '@atlas/shared';
 import { sql } from 'kysely';
 import { cliModelsService } from './cli-models.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
@@ -9,7 +10,7 @@ import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 // poisoning later test files in the same session, restore the
 // migration-001 + 059 baseline rows in afterAll.
 
-const BASELINE_CLI_MODELS: ReadonlyArray<{ id: string; cli: 'claude' | 'copilot'; model_name: string; sort_order: number }> = [
+const BASELINE_CLI_MODELS: ReadonlyArray<{ id: string; cli: AgentCli; model_name: string; sort_order: number }> = [
     { id: 'seed-claude-opus-4-7', cli: 'claude', model_name: 'claude-opus-4-7', sort_order: 1 },
     { id: 'seed-claude-opus-4-7-1m', cli: 'claude', model_name: 'claude-opus-4-7[1m]', sort_order: 2 },
     { id: 'seed-claude-opus-4-6', cli: 'claude', model_name: 'claude-opus-4-6', sort_order: 3 },
@@ -26,6 +27,9 @@ const BASELINE_CLI_MODELS: ReadonlyArray<{ id: string; cli: 'claude' | 'copilot'
     { id: 'seed-copilot-gpt-4-1', cli: 'copilot', model_name: 'gpt-4.1', sort_order: 9 },
     { id: 'seed-copilot-opus-4-7', cli: 'copilot', model_name: 'claude-opus-4.7', sort_order: 10 },
     { id: 'seed-copilot-gpt-5-2', cli: 'copilot', model_name: 'gpt-5.2', sort_order: 11 },
+    { id: 'seed-ollama-qwen3-5', cli: 'ollama', model_name: 'qwen3.5', sort_order: 1 },
+    { id: 'seed-codex-gpt-5-3-codex', cli: 'codex', model_name: 'gpt-5.3-codex', sort_order: 1 },
+    { id: 'seed-codex-gpt-5-4', cli: 'codex', model_name: 'gpt-5.4', sort_order: 2 },
 ];
 
 beforeEach(async () => {
