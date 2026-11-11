@@ -5,6 +5,7 @@ import {
     extractCodexTranscript,
     parseCodexCost,
     parseCodexRolloutUsage,
+    codexSearchText,
     parseCodexTrace,
 } from './codex-output-parser.js';
 import { parseRunOutcome } from './run-outcome-parser.js';
@@ -106,5 +107,25 @@ describe('codex-output-parser', () => {
     it('i) rollout usage: the last token_count that has numbers, or null', () => {
         expect(parseCodexRolloutUsage(ROLLOUT_FIX)).toEqual({ input_tokens: 315, cache_read_tokens: 24448, output_tokens: 122, cache_creation_tokens: null, total_cost_usd: null, credits: null });
         expect(parseCodexRolloutUsage('{"type":"session_meta","payload":{}}')).toBeNull();
+    });
+    it('j) rollout search text: user and assistant messages and tool calls; no system prompt, tool output or duplicate events', () => {
+        // Rollout shape unverified against a live run (Wave 4b R3): response_item payloads follow codex's published layout.
+        const out = S(
+            { type: 'session_meta', payload: { id: '0', cwd: '/work/repo', instructions: 'METAINSTR' } },
+            { type: 'response_item', payload: { type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'DEVPROMPT' }] } },
+            { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'why is the build red' }] } },
+            { type: 'event_msg', payload: { type: 'user_message', message: 'why is the build red' } },
+            { type: 'response_item', payload: { type: 'reasoning', summary: [{ type: 'summary_text', text: 'REASONING' }] } },
+            { type: 'response_item', payload: { type: 'function_call', name: 'shell', arguments: JSON.stringify({ command: ['bash', '-lc', 'pnpm test'] }), call_id: 'c1' } },
+            { type: 'response_item', payload: { type: 'function_call', name: 'apply_patch', arguments: '{not json', call_id: 'c2' } },
+            { type: 'response_item', payload: { type: 'local_shell_call', action: { type: 'exec', command: ['git', 'status'] }, call_id: 'c3' } },
+            { type: 'response_item', payload: { type: 'function_call_output', call_id: 'c1', output: 'TOOLOUTPUT' } },
+            { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'The lint step fails' }] } },
+            { type: 'turn_context', payload: { cwd: '/work/repo', model: 'MODELCTX' } },
+        );
+        const text = codexSearchText(out);
+        for (const s of ['why is the build red', 'shell', 'bash -lc pnpm test', 'apply_patch', 'local_shell_call', 'git status', 'The lint step fails']) expect(text).toContain(s);
+        for (const s of ['METAINSTR', 'DEVPROMPT', 'REASONING', 'TOOLOUTPUT', 'MODELCTX']) expect(text).not.toContain(s);
+        expect(text.split('why is the build red')).toHaveLength(2);
     });
 });

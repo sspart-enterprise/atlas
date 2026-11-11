@@ -167,6 +167,41 @@ export function parseCodexRolloutUsage(content: string): CostFields | null {
     return costFields(t);
 }
 
+const commandText = (v: unknown): unknown => (Array.isArray(v) ? v.filter((p) => typeof p === 'string').join(' ') : v);
+
+function callArguments(raw: unknown): Obj {
+    try {
+        return typeof raw === 'string' ? obj(JSON.parse(raw)) : {};
+    } catch {
+        return {};
+    }
+}
+
+/**
+ * A terminal session's rollout: what the person and the agent said, and the
+ * tools it called. Only `response_item` is read; `event_msg` repeats the same
+ * messages. Shape unverified against a live run (Wave 4b R3).
+ */
+function rolloutSearchText(p: Obj, push: (v: unknown) => void): void {
+    if (p['type'] === 'message' && (p['role'] === 'user' || p['role'] === 'assistant')) {
+        if (!Array.isArray(p['content'])) return;
+        for (const block of p['content']) {
+            const b = obj(block);
+            if (b['type'] === 'input_text' || b['type'] === 'output_text') push(b['text']);
+        }
+        return;
+    }
+    if (p['type'] === 'function_call') {
+        push(p['name']);
+        push(commandText(callArguments(p['arguments'])['command']));
+        return;
+    }
+    if (p['type'] === 'local_shell_call') {
+        push(p['type']);
+        push(commandText(obj(p['action'])['command']));
+    }
+}
+
 /** The replies, tool names, commands and changed paths; reasoning and command output are left out. */
 export function codexSearchText(output: string): string {
     const out: string[] = [];
@@ -176,6 +211,7 @@ export function codexSearchText(output: string): string {
     eachLine(
         output,
         (event) => {
+            if (event['type'] === 'response_item') return rolloutSearchText(obj(event['payload']), push);
             if (event['type'] !== 'item.completed') return;
             const item = obj(event['item']);
             if (item['type'] === 'agent_message') push(item['text']);
