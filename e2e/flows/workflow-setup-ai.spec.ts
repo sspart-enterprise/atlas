@@ -49,8 +49,10 @@ async function startRun(request: APIRequestContext, title: string): Promise<{ ta
     const picked = await request.put(`${AI}/api/items/${task.id}/workflow`, { data: { workflow_id: workflowId } });
     expect(picked.status(), await picked.text()).toBeLessThan(300);
     const { run_id } = await post<{ run_id: string }>(request, `/api/workflows/${workflowId}/runs`, { item_id: task.id });
+    lastRunId = run_id;
     return { taskId: task.id, runId: run_id };
 }
+let lastRunId = '';
 
 const runStatus = (runId: string) => q1(`SELECT status FROM workflow_runs WHERE id = '${runId}'`);
 const setSetup = (request: APIRequestContext, body: string) =>
@@ -123,7 +125,13 @@ test.afterAll(async () => {
     rmSync(FIX_DIR, { recursive: true, force: true });
 });
 
-test.afterEach(() => {
+test.afterEach(async ({ request }) => {
+    // A Task holds the project's one repo while its run is live (one Task per repo, ADR 0029),
+    // so the next test's start needs this run over.
+    if (lastRunId && !/^(completed|failed|cancelled)$/.test(runStatus(lastRunId))) {
+        await request.post(`${AI}/api/workflow-runs/${lastRunId}/stop`);
+        await expect.poll(() => runStatus(lastRunId), { timeout: 30_000 }).toMatch(/^(completed|failed|cancelled)$/);
+    }
     rmSync(CLI_LOG, { force: true });
     rmSync(SETUP_OUT, { force: true });
 });

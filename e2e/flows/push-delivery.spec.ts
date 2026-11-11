@@ -5,7 +5,7 @@ import { createServer, type Server } from 'node:https';
 import { test, expect, type APIRequestContext } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
 import { API, apiGet, apiPost, chainGraph, createTask, createWorkflow, setPrefs } from '../helpers/api.js';
-import { sql } from '../helpers/db.js';
+import { one, sql } from '../helpers/db.js';
 
 // Web push end to end, short of Google's push service: the API's real
 // `web-push` send (VAPID + aes128gcm) lands on a local push endpoint, which
@@ -93,13 +93,24 @@ async function settings(request: APIRequestContext, data: Record<string, unknown
     await setPrefs(request, data);
 }
 
+const runIds: string[] = [];
+// A parked Task holds the project's one repo (one Task per repo, ADR 0029), so each test
+// stops its runs before the next test starts one.
+test.afterEach(async ({ request }) => {
+    for (const id of runIds.splice(0)) {
+        await request.post(`${API}/api/workflow-runs/${id}/stop`);
+        await expect.poll(() => one(`SELECT status FROM workflow_runs WHERE id = '${id}'`), { timeout: 30_000 }).toMatch(/^(completed|failed|cancelled)$/);
+    }
+});
+
 /** A real producer: a workflow whose only step is the Owner parks its Task. */
 async function park(request: APIRequestContext, name: string): Promise<string> {
     const wf = await createWorkflow(request, name, chainGraph({ type: 'owner' }));
     const task = await createTask(request, `${name} task`);
     const queued = await request.put(`${API}/api/items/${task.id}/workflow`, { data: { workflow_id: wf.id } });
     expect(queued.status(), await queued.text()).toBeLessThan(300);
-    await apiPost(request, `/api/workflows/${wf.id}/runs`, { item_id: task.id });
+    const run = await apiPost<{ run_id: string }>(request, `/api/workflows/${wf.id}/runs`, { item_id: task.id });
+    runIds.push(run.run_id);
     return task.id;
 }
 
