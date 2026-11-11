@@ -90,12 +90,11 @@ const TaskRow = memo(function TaskRow({
     select,
     offsetY,
 }: TaskRowProps) {
-    // ButtonBase: the row opens from the keyboard (Tab, Enter/Space) too.
+    // ButtonBase: the row opens from the keyboard (Tab, Enter/Space) too. The
+    // selection checkbox sits beside it, not inside: a control nested in a
+    // role="button" is unreachable to screen readers (axe nested-interactive).
     return (
-        <ButtonBase
-            component="div"
-            disableRipple
-            onClick={() => onOpen(row.id)}
+        <Box
             style={
                 offsetY === undefined
                     ? undefined
@@ -109,17 +108,15 @@ const TaskRow = memo(function TaskRow({
             }
             sx={{
                 display: 'grid',
-                gridTemplateColumns: select ? SELECT_COLUMN + GRID_TEMPLATE : GRID_TEMPLATE,
+                gridTemplateColumns: select ? SELECT_COLUMN + '1fr' : '1fr',
                 columnGap: 3,
                 alignItems: 'center',
-                px: 5,
+                pl: select ? 5 : 0,
                 height: ROW_HEIGHT_PX,
                 borderBottom: isLast ? 'none' : `1px solid ${ATLAS_PALETTE.slate06}`,
                 width: '100%',
-                textAlign: 'left',
-                cursor: 'pointer',
                 transition: 'background 120ms ease',
-                '&:hover, &.Mui-focusVisible': { background: ATLAS_PALETTE.cloud },
+                '&:hover, &:has(.Mui-focusVisible)': { background: ATLAS_PALETTE.cloud },
             }}
         >
             {select &&
@@ -128,99 +125,117 @@ const TaskRow = memo(function TaskRow({
                         size="small"
                         checked={select.checked}
                         onChange={() => select.onToggle(row.id)}
-                        onClick={(e) => e.stopPropagation()}
                         slotProps={{ input: { 'aria-label': `Select ${row.id}` } }}
                         sx={{ p: 0 }}
                     />
                 ) : (
                     <Box />
                 ))}
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {row.status === 'in_progress' && <LiveDot />}
-            </Box>
-            <Typography
+            <ButtonBase
+                component="div"
+                disableRipple
+                onClick={() => onOpen(row.id)}
                 sx={{
-                    fontSize: 12,
-                    fontFamily: '"JetBrains Mono", monospace',
-                    color: ATLAS_PALETTE.slate60,
+                    display: 'grid',
+                    gridTemplateColumns: GRID_TEMPLATE,
+                    columnGap: 3,
+                    alignItems: 'center',
+                    pl: select ? 0 : 5,
+                    pr: 5,
+                    height: '100%',
+                    width: '100%',
+                    minWidth: 0,
+                    textAlign: 'left',
+                    cursor: 'pointer',
                 }}
             >
-                {row.id}
-            </Typography>
-
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 18, color: ATLAS_PALETTE.cerulean, flexShrink: 0 }}
-                >
-                    flag
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {row.status === 'in_progress' && <LiveDot />}
                 </Box>
                 <Typography
                     sx={{
-                        fontSize: 14,
-                        fontWeight: 500,
-                        color: ATLAS_PALETTE.slate,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        flexShrink: 1,
-                        minWidth: 0,
+                        fontSize: 12,
+                        fontFamily: '"JetBrains Mono", monospace',
+                        color: ATLAS_PALETTE.slate60,
                     }}
                 >
-                    {row.title}
+                    {row.id}
                 </Typography>
-                {row.is_test && <TestItemTag />}
-                {project && <ProjectTag projectId={project.id} name={project.name} clickable />}
-            </Box>
 
-            <Typography
-                sx={{
-                    fontSize: 13,
-                    fontFamily: '"JetBrains Mono", monospace',
-                    color: ATLAS_PALETTE.slate,
-                    textAlign: 'center',
-                }}
-            >
-                {row.sub_task_count}
-            </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
+                    <Box
+                        component="span"
+                        className="material-symbols-rounded"
+                        aria-hidden="true"
+                        sx={{ fontSize: 18, color: ATLAS_PALETTE.cerulean, flexShrink: 0 }}
+                    >
+                        flag
+                    </Box>
+                    <Typography
+                        sx={{
+                            fontSize: 14,
+                            fontWeight: 500,
+                            color: ATLAS_PALETTE.slate,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 1,
+                            minWidth: 0,
+                        }}
+                    >
+                        {row.title}
+                    </Typography>
+                    {row.is_test && <TestItemTag />}
+                    {project && <ProjectTag projectId={project.id} name={project.name} clickable />}
+                </Box>
 
-            {reporter ? (
-                <AgentChip agent={reporter} size="sm" layout="stacked" />
-            ) : (
-                <AgentChip
-                    agent={{ name: ownerName, accent_color: ownerAccent }}
-                    size="sm"
-                    layout="stacked"
-                />
-            )}
+                <Typography
+                    sx={{
+                        fontSize: 13,
+                        fontFamily: '"JetBrains Mono", monospace',
+                        color: ATLAS_PALETTE.slate,
+                        textAlign: 'center',
+                    }}
+                >
+                    {row.sub_task_count}
+                </Typography>
 
-            {assignee ? (
-                <AgentChip agent={assignee} size="sm" layout="stacked" />
-            ) : (
-                <AgentChip
-                    agent={{ name: ownerName, accent_color: ownerAccent }}
-                    size="sm"
-                    layout="stacked"
-                />
-            )}
+                {reporter ? (
+                    <AgentChip agent={reporter} size="sm" layout="stacked" />
+                ) : (
+                    <AgentChip
+                        agent={{ name: ownerName, accent_color: ownerAccent }}
+                        size="sm"
+                        layout="stacked"
+                    />
+                )}
 
-            <Box>
-                <StatusChip status={row.status} size="sm" />
-            </Box>
+                {assignee ? (
+                    <AgentChip agent={assignee} size="sm" layout="stacked" />
+                ) : (
+                    <AgentChip
+                        agent={{ name: ownerName, accent_color: ownerAccent }}
+                        size="sm"
+                        layout="stacked"
+                    />
+                )}
 
-            <Typography
-                sx={{
-                    fontSize: 12,
-                    color: ATLAS_PALETTE.slate60,
-                    textAlign: 'right',
-                    fontFamily: '"JetBrains Mono", monospace',
-                }}
-            >
-                {relativeTime(row.updated_at)}
-            </Typography>
-        </ButtonBase>
+                <Box>
+                    <StatusChip status={row.status} size="sm" />
+                </Box>
+
+                <Typography
+                    sx={{
+                        fontSize: 12,
+                        color: ATLAS_PALETTE.slate60,
+                        textAlign: 'right',
+                        fontFamily: '"JetBrains Mono", monospace',
+                    }}
+                >
+                    {relativeTime(row.updated_at)}
+                </Typography>
+            </ButtonBase>
+        </Box>
     );
 });
 

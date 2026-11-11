@@ -652,6 +652,12 @@ describe('TaskTable', () => {
             expect(screen.queryByText('task page')).not.toBeInTheDocument();
         });
 
+        it('the checkbox sits beside the row button, not inside it (axe nested-interactive)', () => {
+            renderWithProviders(table({ onToggleSelect: vi.fn() }));
+            const box = screen.getByRole('checkbox', { name: 'Select ATL-1' });
+            expect(box.closest('[role="button"]')).toBeNull();
+        });
+
         it('a row selectable() rejects has no checkbox', () => {
             renderWithProviders(
                 table({ onToggleSelect: vi.fn(), selectable: (r) => r.id !== 'ATL-2' })
