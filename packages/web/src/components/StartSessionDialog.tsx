@@ -210,7 +210,7 @@ export function StartSessionDialog({
                         Start a Terminal session
                     </Typography>
                     <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
-                        Spawns Claude Code or GitHub Copilot CLI in a fresh worktree for the chosen
+                        Spawns Claude Code, GitHub Copilot or Codex in a fresh worktree for the chosen
                         project.
                     </Typography>
                 </Box>

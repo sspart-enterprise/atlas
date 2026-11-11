@@ -69,6 +69,9 @@ interface Props {
 // no failing test to catch it.
 const CLI_LABEL: Record<AgentCli, string> = CLI_SHORT_LABEL;
 
+// CLIs whose session logs carry no per-subagent usage: the breakdown is a list only.
+const NO_SUBAGENT_COST: ReadonlySet<AgentCli> = new Set<AgentCli>(['copilot', 'codex']);
+
 // Per-CLI accent, scoped to this card because the bar split is the only place
 // that needs one. Claude is the agentic palette's blue (same family as agent
 // runs), Copilot the brand green, Ollama amber — three values that stay
@@ -612,7 +615,7 @@ function SubagentPanel({
                     </Box>
                 );
             })}
-            {cli === 'copilot' && (
+            {NO_SUBAGENT_COST.has(cli) && (
                 <Typography
                     sx={{
                         mt: 0.5,
@@ -622,7 +625,7 @@ function SubagentPanel({
                         fontStyle: 'italic',
                     }}
                 >
-                    Copilot events.jsonl does not record per-subagent token/cost — list only.
+                    {CLI_LABEL[cli]} does not record per-subagent token/cost — list only.
                 </Typography>
             )}
         </Box>

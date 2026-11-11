@@ -92,6 +92,25 @@ function extractFinalResult(output: string | null): string {
             /* keep searching */
         }
     }
+    // Codex fallback — last completed `agent_message` item.
+    for (let i = lines.length - 1; i >= 0; i--) {
+        /* v8 ignore next -- unreachable: same noUncheckedIndexedAccess guard as the loop above */
+        const line = (lines[i] ?? '').trim();
+        if (!line.startsWith('{')) continue;
+        try {
+            const obj = JSON.parse(line) as { type?: unknown; item?: { type?: unknown; text?: unknown } };
+            if (
+                obj.type === 'item.completed' &&
+                obj.item?.type === 'agent_message' &&
+                typeof obj.item.text === 'string' &&
+                obj.item.text.trim()
+            ) {
+                return obj.item.text.trim();
+            }
+        } catch {
+            /* keep searching */
+        }
+    }
     return '';
 }
 

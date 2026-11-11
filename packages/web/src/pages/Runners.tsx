@@ -26,7 +26,7 @@ import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 import { NotFound } from './NotFound.js';
 
-const CLIS = ['claude', 'copilot', 'gh', 'git'] as const;
+const CLIS = ['claude', 'copilot', 'codex', 'gh', 'git'] as const;
 
 function statusOf(r: IRunner): { label: string; color: 'success' | 'default' | 'error' } {
     if (r.revoked_at) return { label: 'Revoked', color: 'error' };
@@ -165,7 +165,7 @@ function AddRunner() {
         <Paper variant="outlined" sx={{ p: 2.5, mb: 3 }}>
             <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 1 }}>Add runner</Typography>
             <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 1.5 }}>
-                A runner runs your Tasks on your machine with your own git, GitHub and Claude/Copilot logins. Configure it once, then
+                A runner runs your Tasks on your machine with your own git, GitHub and AI CLI logins. Configure it once, then
                 start it whenever you want Atlas to work for you. Each name is one runner. Needs Node 22 or newer.
             </Typography>
             <Box

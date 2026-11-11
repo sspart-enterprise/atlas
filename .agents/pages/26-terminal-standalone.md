@@ -67,3 +67,6 @@ Spend is still tracked: `ingestTranscript` resolves the CLI's on-disk JSONL from
 
 ## Coming soon on this page
 - (none)
+
+## Codex
+Codex standalone sessions have no `/atlas-*` commands; **Resume** reopens the folder's last Codex session (`codex resume --last`), so two Codex sessions in the same folder resume whichever was used last.

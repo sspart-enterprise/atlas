@@ -30,13 +30,12 @@ const PREVIEW_MAX = 140;
 // but the regex is harmless on them.
 const ATLAS_API_ERROR_RE = /\[atlas-api-\d{3}\]/;
 
-type RunEventSource = 'agent-stream-json' | 'claude-pty' | 'copilot';
+type RunEventSource = 'agent-stream-json' | 'claude-pty' | 'copilot' | 'codex';
 
 export const RUN_EVENT_SOURCE: Record<CliDialect, { run: RunEventSource; pty: RunEventSource }> = {
     claude: { run: 'agent-stream-json', pty: 'claude-pty' },
     copilot: { run: 'copilot', pty: 'copilot' },
-    // TEMP wave-4b task 7
-    codex: { run: 'agent-stream-json', pty: 'claude-pty' },
+    codex: { run: 'codex', pty: 'codex' },
 };
 
 
@@ -203,16 +202,32 @@ function extractCopilotPreview(obj: Record<string, unknown>): string {
     return '';
 }
 
+// Codex exec events (`item.*`) and rollout lines (`payload.type`) share one preview.
+function extractCodexPreview(obj: Record<string, unknown>): string {
+    const item = obj['item'] as Record<string, unknown> | undefined;
+    const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+    if (item) {
+        if (item['type'] === 'mcp_tool_call' && str(item['server']) && str(item['tool'])) {
+            return shortenPreview(`mcp__${item['server'] as string}__${item['tool'] as string}`);
+        }
+        return shortenPreview(str(item['text']) ?? str(item['command']) ?? str(item['type']) ?? '');
+    }
+    const payload = obj['payload'] as Record<string, unknown> | undefined;
+    return shortenPreview(str(payload?.['type']) ?? str(obj['type']) ?? '');
+}
+
 const PREVIEW: Record<RunEventSource, (obj: Record<string, unknown>) => string> = {
     'agent-stream-json': extractStreamJsonPreview,
     'claude-pty': extractClaudePtyPreview,
     copilot: extractCopilotPreview,
+    codex: extractCodexPreview,
 };
 
 const DEFAULT_VIEW: Record<RunEventSource, 'text' | 'timeline'> = {
     'agent-stream-json': 'timeline',
     'claude-pty': 'timeline',
     copilot: 'text',
+    codex: 'timeline',
 };
 
 function extractPreview(obj: Record<string, unknown>, source: RunEventSource): string {

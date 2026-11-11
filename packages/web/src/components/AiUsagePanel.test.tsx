@@ -57,4 +57,18 @@ describe('AiUsagePanel', () => {
         expect(container.firstChild).not.toBeNull();
         expect(screen.getByText('AI Usage')).toBeInTheDocument();
     });
+
+    it('shows tokens and a dash for cost when only the cost is null (Codex)', () => {
+        render(
+            <AiUsagePanel
+                total_cost_usd={null}
+                input_tokens={100}
+                output_tokens={20}
+                cache_creation_tokens={null}
+                cache_read_tokens={0}
+            />
+        );
+        expect(screen.getByText('Cost').nextSibling).toHaveTextContent('—');
+        expect(screen.queryByText(/\$/)).toBeNull();
+    });
 });

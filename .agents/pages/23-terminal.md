@@ -3,7 +3,7 @@
 **Route:** `/terminal` • **Component:** `packages/web/src/pages/Terminal.tsx` • **Slug:** `terminal`
 
 ## Purpose
-List every PTY-backed Claude Code, GitHub Copilot, or Ollama CLI session scoped to a **project worktree**. Filter the list by status, CLI, project, or free-text search; click a card to open the single-session view; create a new session from the Start Session dialog.
+List every PTY-backed Claude Code, GitHub Copilot, Codex, or Ollama CLI session scoped to a **project worktree**. Filter the list by status, CLI, project, or free-text search; click a card to open the single-session view; create a new session from the Start Session dialog.
 
 **Project sessions only.** The page fetches `useCliSessions({ standalone: false })`; folder-scoped sessions live on [Terminal — Standalone](26-terminal-standalone.md), which is an independent channel with its own create dialog and opposite Stop semantics (leave-untouched, not finalize-and-tear-down). Every filter here — project, branch, item — is empty for a standalone session, which is why the two are separate surfaces rather than one filtered list.
 
@@ -22,7 +22,7 @@ List every PTY-backed Claude Code, GitHub Copilot, or Ollama CLI session scoped 
 
 **Filter row (`TerminalFilters`)**
 - **Status pills** (single-select with All): All · Active · Paused · Closed · Errored. Each pill carries the status's accent color and a material-symbols icon. Count chip shows the unfiltered session count per status.
-- **CLI dropdown chip**: Any · Claude Code · GitHub Copilot · Ollama. Options render from `AGENT_CLIS`; the icon comes from `utils/cliIcons.ts` (`Terminal.tsx:14`), a module deliberately split out of `cliPresentation.ts`.
+- **CLI dropdown chip**: Any · Claude Code · GitHub Copilot · Ollama · Codex. Options render from `AGENT_CLIS`; the icon comes from `utils/cliIcons.ts` (`Terminal.tsx:14`), a module deliberately split out of `cliPresentation.ts`.
 - **Project dropdown chip**: Any · then every project from `useProjects()`.
 - **Search field**: substring match against `title`, `worktree_branch`, `id`, and `item_id`. `/` keyboard shortcut focuses it (inherited from `SearchPillTextField`).
 - Filter state persists to `localStorage` under `atlas.terminal-filters.v1` so a reload preserves the chip configuration.
@@ -78,3 +78,8 @@ List every PTY-backed Claude Code, GitHub Copilot, or Ollama CLI session scoped 
 ## Coming soon on this page
 - Multi-pane workspace entry-point (Task 2 — split-button caret on Start Session linking to `/terminal/layout`).
 - "View transcript" affordance on closed/errored cards (Task 3 — routes to `/terminal/:id/history`).
+
+## Codex sessions
+- Codex cannot be given a session id up front: a new session starts plain, and **Resume** runs `codex resume --last`, which reopens the folder's last Codex session (two standalone Codex sessions in one folder resume whichever was used last).
+- The staged `/atlas-*` slash commands are Claude and Copilot only; they are not available in a Codex session.
+- The analytics card lists sub-agents for Codex without per-subagent cost, as for Copilot.

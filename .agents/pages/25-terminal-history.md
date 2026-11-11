@@ -3,7 +3,7 @@
 **Route:** `/terminal/:id/history` • **Component:** `packages/web/src/pages/TerminalHistory.tsx` • **Slug:** `terminal-history`
 
 ## Purpose
-Re-open a *closed* or *errored* terminal session's transcript by reading the JSONL the CLI itself wrote to its on-disk state directory. Same mental model as Atlas's automatic-agent-run detail page, but the bytes come from `~/.claude/projects/...` or `~/.copilot/session-state/.../events.jsonl` instead of from a `--output-format=stream-json` capture.
+Re-open a *closed* or *errored* terminal session's transcript by reading the JSONL the CLI itself wrote to its on-disk state directory. Same mental model as Atlas's automatic-agent-run detail page, but the bytes come from `~/.claude/projects/...` or `~/.copilot/session-state/.../events.jsonl`, or Codex's rollout file under `$CODEX_HOME/sessions/` (read on a runner only; with `ATLAS_EXECUTION=local` a Codex session stores no transcript and the panel shows its no-transcript state) instead of from a `--output-format=stream-json` capture.
 
 ## When the route is reachable
 - `Terminal.tsx` (the list page) routes `closed`/`errored` cards to `/terminal/:id/history` and `active`/`paused` cards to `/terminal/:id` (live xterm).
@@ -17,7 +17,7 @@ Re-open a *closed* or *errored* terminal session's transcript by reading the JSO
 - **Loading transcript**: terminal-state session loaded, `useCliSessionTranscript().isLoading` → centered spinner.
 - **Transcript fetch error**: red Alert with the error message.
 - **Transcript unavailable** (file missing on disk + DB null): info Alert "Transcript unavailable — the CLI may have removed its on-disk copy".
-- **Populated**: the shared `<RunEventViewer>` renders the transcript with `source='claude-pty' | 'copilot'` (`TerminalHistory.tsx:16,177-185`), plus an `AiUsagePanel` cost card (`:195-201`). **There is no `JsonlTranscriptViewer` component** — it does not exist in the codebase.
+- **Populated**: the shared `<RunEventViewer>` renders the transcript with `source='claude-pty' | 'copilot' | 'codex'` (`TerminalHistory.tsx:16,177-185`), plus an `AiUsagePanel` cost card (`:195-201`). **There is no `JsonlTranscriptViewer` component** — it does not exist in the codebase.
 
 ## UI elements
 

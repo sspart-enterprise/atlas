@@ -505,6 +505,26 @@ describe('AgentRunDetail page', () => {
         await screen.findByText('Completed');
     });
 
+    it('shows the final answer of a Codex run and "—" for its cost', async () => {
+        const CODEX_OUTPUT = [
+            '{"type":"item.completed","item":{"id":"item_6","type":"agent_message","text":"All done"}}',
+            '{"type":"turn.completed","usage":{"input_tokens":5,"output_tokens":20}}',
+        ].join('\n');
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent({ cli: 'codex' }))),
+            http.get(`${BASE}/run/${RUN_ID}`, () =>
+                HttpResponse.json(
+                    makeRun({ output_text: CODEX_OUTPUT, total_cost_usd: null, input_tokens: 5, output_tokens: 20 })
+                )
+            )
+        );
+        renderPage();
+        expect((await screen.findAllByText('All done')).length).toBeGreaterThan(0);
+        expect(screen.queryByText(/\$0\.00/)).toBeNull();
+        expect(screen.getByText('Cost').nextSibling).toHaveTextContent('—');
+    });
+
     it('renders run with null issue_id (freedom mode)', async () => {
         server.use(
             ...defaultHandlers,

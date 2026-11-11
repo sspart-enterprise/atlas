@@ -9,7 +9,7 @@ import { RunEventViewer, RUN_EVENT_SOURCE, type RunEventViewerProps } from './Ru
 
 function renderViewer(
     content: string | null,
-    source: 'agent-stream-json' | 'claude-pty' | 'copilot' = 'agent-stream-json',
+    source: 'agent-stream-json' | 'claude-pty' | 'copilot' | 'codex' = 'agent-stream-json',
     overrides: Partial<RunEventViewerProps> = {}
 ) {
     return renderWithProviders(<RunEventViewer content={content} source={source} {...overrides} />);
@@ -718,5 +718,27 @@ describe('RUN_EVENT_SOURCE', () => {
     it('maps every dialect to a run source and a terminal source', () => {
         expect(RUN_EVENT_SOURCE.claude).toEqual({ run: 'agent-stream-json', pty: 'claude-pty' });
         expect(RUN_EVENT_SOURCE.copilot).toEqual({ run: 'copilot', pty: 'copilot' });
+    });
+});
+
+describe('RunEventViewer — codex events', () => {
+    const OUT = [
+        '{"type":"item.completed","item":{"id":"item_1","type":"command_execution","command":"bash -lc ls","status":"completed"}}',
+        '{"type":"item.completed","item":{"id":"item_3","type":"mcp_tool_call","server":"atlas","tool":"get_item","status":"completed"}}',
+        '{"type":"item.completed","item":{"id":"item_6","type":"agent_message","text":"All done"}}',
+        '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":2}}',
+        '{"timestamp":"t","type":"event_msg","payload":{"type":"token_count"}}',
+    ].join('\n');
+
+    it('renders a Codex run as a timeline with a preview per event', () => {
+        renderViewer(OUT, 'codex');
+        expect(screen.getAllByText(/bash -lc ls/)[0]).toBeInTheDocument();
+        expect(screen.getByText(/All done/)).toBeInTheDocument();
+        expect(screen.getByText(/mcp__atlas__get_item/)).toBeInTheDocument();
+        expect(screen.getByText(/token_count/)).toBeInTheDocument();
+    });
+
+    it('maps the codex dialect', () => {
+        expect(RUN_EVENT_SOURCE.codex).toEqual({ run: 'codex', pty: 'codex' });
     });
 });

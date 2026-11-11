@@ -14,9 +14,9 @@ import { formatCostUsd, formatTokenCount } from '../utils/formatCost.js';
 // Inputs come from `agent_runs` / `cli_sessions` row columns; both tables
 // expose the same shape (`total_cost_usd`, `input_tokens`,
 // `output_tokens`, `cache_creation_tokens`, `cache_read_tokens`). The
-// panel hides itself entirely when `total_cost_usd` is null — that's the
-// "no cost data available" state (copilot interactive sessions, simulated
-// runs, runs whose CLI crashed before emitting usage). Caller can also
+// panel hides itself entirely when cost AND tokens are null (copilot
+// interactive sessions, simulated runs, runs whose CLI crashed before
+// emitting usage). Tokens without a cost (Codex) show Cost as "—". Caller can also
 // short-circuit (e.g. AgentRunDetail also gates on `isSimulatedRun`).
 
 export interface AiUsagePanelProps {
@@ -34,9 +34,9 @@ export function AiUsagePanel({
     cache_creation_tokens,
     cache_read_tokens,
 }: AiUsagePanelProps) {
-    if (total_cost_usd == null) return null;
+    if (total_cost_usd == null && input_tokens == null && output_tokens == null) return null;
     const rows: Array<{ label: string; value: string; sub?: string }> = [
-        { label: 'Cost', value: formatCostUsd(total_cost_usd) },
+        { label: 'Cost', value: total_cost_usd == null ? '—' : formatCostUsd(total_cost_usd) },
         {
             label: 'Context',
             value: formatTokenCount((input_tokens ?? 0) + (cache_read_tokens ?? 0)),

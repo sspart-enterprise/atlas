@@ -93,7 +93,7 @@ describe('My runners', () => {
                     runner({
                         id: 'r-3',
                         name: 'sim',
-                        capabilities: { claude: false, copilot: true, ollama: false, codex: false, gh: false, git: true, versions: {}, logged_in: { gh: false }, simulated: true },
+                        capabilities: { claude: false, copilot: true, ollama: false, codex: true, gh: false, git: true, versions: {}, logged_in: { gh: false }, simulated: true },
                         live_jobs: [],
                     }),
                 ]),
@@ -112,6 +112,7 @@ describe('My runners', () => {
         const sim = screen.getByTestId('runner-row-sim');
         expect(within(sim).getByText('simulated')).toBeInTheDocument();
         expect(within(sim).getByText('copilot')).toBeInTheDocument();
+        expect(within(sim).getByText('codex')).toBeInTheDocument();
         // gh not installed, so no "not logged into GitHub" nag.
         expect(within(sim).queryByText(/isn’t logged into GitHub/)).not.toBeInTheDocument();
         // The admin view has no Add runner card and no "none online" nag.
