@@ -47,7 +47,7 @@ pnpm eval:run -- --project ATL --execute           # the real thing
 pnpm eval:run -- --project ATL --execute --only ambiguous-must-escalate
 pnpm eval:score -- --label before-prompt-diet      # score whatever is in the DB
 pnpm eval:score -- --no-save                       # files only, nothing written to the database
-pnpm eval:score -- --import results/<file>.json    # save an old scorecard JSON as a row, scores nothing
+pnpm eval:score -- --import evals/results/<file>.json    # save an old scorecard JSON as a row, scores nothing
 ```
 
 **`--execute` spends real money.** One delivery run over two capabilities is

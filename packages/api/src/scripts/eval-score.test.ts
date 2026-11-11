@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RoutedStep } from '../services/agent-scorecard.js';
-import { assertImportSize, checkExpectation, importInput, labelFromFile, promptVersionsByAgent, readImportFile, saveFailureMessage, type Fixture } from './eval-score.js';
+import { assertImportSize, checkExpectation, importInput, labelFromFile, parseArgs, promptVersionsByAgent, readImportFile, saveFailureMessage, type Fixture } from './eval-score.js';
 
 // `eval-run.ts` has declared `terminal_status`, `min_sub_tasks` and
 // `requires_pr` since the harness shipped and read none of them, so "the
@@ -113,5 +113,16 @@ describe('eval-score import and save helpers', () => {
         const ok = readImportFile(JSON.stringify({ generated_at: '2026-09-24T12:13:49.520Z', totals: { runs: 1 }, runs: [] }));
         expect(ok.agents).toEqual([]);
         expect(() => readImportFile(JSON.stringify({ generated_at: '2026-09-24T12:13:49.520Z', totals: [], runs: [] }))).toThrow(/not a scorecard/);
+    });
+    it('i) a relative --import or --out resolves from where pnpm was invoked, not packages/api', () => {
+        vi.stubEnv('INIT_CWD', '/repo');
+        try {
+            const args = parseArgs(['--import', 'evals/results/v4.json', '--out', 'out']);
+            expect(args.importFile).toBe('/repo/evals/results/v4.json');
+            expect(args.out).toBe('/repo/out');
+            expect(parseArgs(['--import', '/abs/x.json']).importFile).toBe('/abs/x.json');
+        } finally {
+            vi.unstubAllEnvs();
+        }
     });
 });

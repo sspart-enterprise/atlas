@@ -54,7 +54,10 @@ interface Args {
     importFile: string | null;
 }
 
-function parseArgs(argv: string[]): Args {
+// pnpm -F … exec runs us in packages/api; INIT_CWD is where the user typed the command.
+const fromInvocation = (path: string) => resolve(process.env['INIT_CWD'] ?? process.cwd(), path);
+
+export function parseArgs(argv: string[]): Args {
     const args: Args = { since: null, project: null, runs: [], out: DEFAULT_OUT, label: '', save: true, importFile: null };
     for (let i = 0; i < argv.length; i++) {
         const flag = argv[i];
@@ -62,10 +65,10 @@ function parseArgs(argv: string[]): Args {
         if (flag === '--since' && value) { args.since = value; i++; }
         else if (flag === '--project' && value) { args.project = value; i++; }
         else if (flag === '--run' && value) { args.runs.push(value); i++; }
-        else if (flag === '--out' && value) { args.out = resolve(value); i++; }
+        else if (flag === '--out' && value) { args.out = fromInvocation(value); i++; }
         else if (flag === '--label' && value) { args.label = value; i++; }
         else if (flag === '--no-save') args.save = false;
-        else if (flag === '--import' && value) { args.importFile = resolve(value); i++; }
+        else if (flag === '--import' && value) { args.importFile = fromInvocation(value); i++; }
         else if (flag === '--help' || flag === '-h') {
             console.log('usage: eval-score [--since ISO] [--project ID] [--run ID]... [--out DIR] [--label NAME] [--no-save] | --import FILE.json');
             process.exit(0);
