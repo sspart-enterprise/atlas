@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkExpectation, type Fixture } from './eval-score.js';
+import { vi } from 'vitest';
+import type { RoutedStep } from '../services/agent-scorecard.js';
+import { checkExpectation, importInput, labelFromFile, promptVersionsByAgent, readImportFile, type Fixture } from './eval-score.js';
 
 // `eval-run.ts` has declared `terminal_status`, `min_sub_tasks` and
 // `requires_pr` since the harness shipped and read none of them, so "the
@@ -63,5 +65,33 @@ describe('checkExpectation', () => {
 
     it('passes a fixture with no expect block rather than inventing a bar', () => {
         expect(checkExpectation({ id: 'f', title: 't' }, { status: 'completed', pr_urls: [] }, 0).passed).toBe(true);
+    });
+});
+
+describe('eval-score import and save helpers', () => {
+    it('a) promptVersionsByAgent keeps distinct versions per agent', () => {
+        const step = (agent_id: string, prompt_version: number | null) => ({ agent_id, prompt_version }) as RoutedStep;
+        expect(promptVersionsByAgent([step('a', 3), step('a', 3), step('a', 4), step('b', null)])).toEqual({ a: [3, 4], b: [] });
+    });
+    it('b) labelFromFile strips the timestamp', () => {
+        expect(labelFromFile('/x/2026-09-24T12-13-49-520Z-v4-full-12.json')).toBe('v4-full-12');
+        expect(labelFromFile('/x/2026-10-02T18-52-09-542Z.json')).toBe('');
+    });
+    it('c) importInput carries the file as an import with no prompt versions', () => {
+        const input = importInput({ generated_at: '2026-09-24T12:13:49.520Z', totals: { runs: 12 }, agents: [], runs: [] }, 'v4-full-12');
+        expect(input).toMatchObject({ source: 'import', label: 'v4-full-12', generated_at: '2026-09-24T12:13:49.520Z' });
+        expect(input).not.toHaveProperty('prompt_versions');
+    });
+    it('d) importing the module does not start scoring', async () => {
+        const exit = vi.spyOn(process, 'exit');
+        await import('./eval-score.js');
+        expect(exit).not.toHaveBeenCalled();
+    });
+    it('e) readImportFile refuses a file that is not a scorecard instead of throwing a TypeError', () => {
+        // the shape of evals/results/*v1-live-runs.json: eval-run's output, no agents or totals
+        expect(() => readImportFile(JSON.stringify({ project: { id: 'p' }, created: [] }))).toThrow(/not a scorecard/);
+        expect(() => readImportFile('not json')).toThrow(/not a scorecard/);
+        expect(() => readImportFile(JSON.stringify({ generated_at: 'nope', totals: {}, agents: [], runs: [] }))).toThrow(/generated_at/);
+        expect(readImportFile(JSON.stringify({ generated_at: '2026-09-24T12:13:49.520Z', totals: { runs: 1 }, agents: [], runs: [] })).totals).toEqual({ runs: 1 });
     });
 });

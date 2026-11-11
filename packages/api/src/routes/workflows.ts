@@ -300,8 +300,10 @@ export async function workflowsRoutes(app: FastifyInstance) {
     //
     // The same fixture primitive as an agent test, run through the whole chain
     // instead of one agent. `evals/` does this from a terminal today: 12
-    // fixtures, 257 dispatches, $129.30 and 327 minutes on the v4 set, with the
-    // scorecard in a gitignored markdown file.
+    // fixtures, 257 dispatches, $129.30 and 327 minutes on the v4 set. The
+    // Markdown scorecard is tracked, the raw JSON is gitignored, and each
+    // `eval:score` run is also saved to `eval_scorecards` and shown on Fleet
+    // performance.
 
     app.get('/api/workflows/:id/tests', async (req, reply) => {
         const { id } = req.params as { id: string };

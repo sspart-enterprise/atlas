@@ -46,6 +46,8 @@ pnpm eval:run                                      # dry run: validate + print t
 pnpm eval:run -- --project ATL --execute           # the real thing
 pnpm eval:run -- --project ATL --execute --only ambiguous-must-escalate
 pnpm eval:score -- --label before-prompt-diet      # score whatever is in the DB
+pnpm eval:score -- --no-save                       # files only, nothing written to the database
+pnpm eval:score -- --import results/<file>.json    # save an old scorecard JSON as a row, scores nothing
 ```
 
 **`--execute` spends real money.** One delivery run over two capabilities is
@@ -233,3 +235,7 @@ linked `depends_on`, in that order.
   artifact that explains a change.
 - `<timestamp>-<label>.json` — the raw per-run telemetry. **Gitignored**, per
   AGENTS.md rule 6: raw evidence stays local.
+
+Each scoring run is also saved to the database (skip with `--no-save`) and shown
+under Agents → Fleet performance → Golden set (org admins), with the Atlas
+version, catalog versions, models, efforts and prompt versions it measured.

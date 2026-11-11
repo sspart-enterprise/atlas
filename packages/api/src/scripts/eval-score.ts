@@ -24,7 +24,7 @@
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { db } from '../db/kysely-client.js';
 import {
     iso,
@@ -33,6 +33,7 @@ import {
     type AgentScore,
     type RoutedStep,
 } from '../services/agent-scorecard.js';
+import { saveScorecard, type SaveScorecardInput } from '../services/eval-scorecards.js';
 
 // Anchor output at the repo root, not at packages/api/ — pnpm --filter changes
 // CWD into the package, which would otherwise write evals/ under packages/api/.
@@ -49,10 +50,12 @@ interface Args {
     runs: string[];
     out: string;
     label: string;
+    save: boolean;
+    importFile: string | null;
 }
 
 function parseArgs(argv: string[]): Args {
-    const args: Args = { since: null, project: null, runs: [], out: DEFAULT_OUT, label: '' };
+    const args: Args = { since: null, project: null, runs: [], out: DEFAULT_OUT, label: '', save: true, importFile: null };
     for (let i = 0; i < argv.length; i++) {
         const flag = argv[i];
         const value = argv[i + 1];
@@ -61,12 +64,14 @@ function parseArgs(argv: string[]): Args {
         else if (flag === '--run' && value) { args.runs.push(value); i++; }
         else if (flag === '--out' && value) { args.out = resolve(value); i++; }
         else if (flag === '--label' && value) { args.label = value; i++; }
+        else if (flag === '--no-save') args.save = false;
+        else if (flag === '--import' && value) { args.importFile = resolve(value); i++; }
         else if (flag === '--help' || flag === '-h') {
-            console.log('usage: eval-score [--since ISO] [--project ID] [--run ID]... [--out DIR] [--label NAME]');
+            console.log('usage: eval-score [--since ISO] [--project ID] [--run ID]... [--out DIR] [--label NAME] [--no-save] | --import FILE.json');
             process.exit(0);
         }
     }
-    if (!args.since && args.runs.length === 0) {
+    if (!args.since && args.runs.length === 0 && !args.importFile) {
         const d = new Date(Date.now() - DEFAULT_WINDOW_DAYS * 86_400_000);
         args.since = d.toISOString();
     }
@@ -145,8 +150,69 @@ export function checkExpectation(
     return { fixture_id: fx.id, passed: failures.length === 0, failures };
 }
 
+export function promptVersionsByAgent(routed: RoutedStep[]): Record<string, number[]> {
+    const out: Record<string, Set<number>> = {};
+    for (const r of routed) {
+        if (!r.agent_id) continue;
+        const set = (out[r.agent_id] ??= new Set());
+        if (r.prompt_version != null) set.add(r.prompt_version);
+    }
+    return Object.fromEntries(Object.entries(out).map(([id, set]) => [id, [...set].sort((a, b) => a - b)]));
+}
+
+export function labelFromFile(path: string): string {
+    const base = path.split(/[\\/]/).pop() ?? '';
+    return base.replace(/\.json$/, '').replace(/^\d{4}-\d{2}-\d{2}T[\d-]+Z-?/, '');
+}
+
+const MAX_IMPORT_BYTES = 20_000_000;
+
+interface ScorecardFile {
+    generated_at: string;
+    scope?: unknown;
+    totals: Record<string, number>;
+    agents: AgentScore[];
+    runs: Array<Record<string, unknown>>;
+}
+
+export function importInput(file: ScorecardFile, label: string): SaveScorecardInput {
+    return {
+        source: 'import',
+        label,
+        generated_at: file.generated_at,
+        scope: file.scope ?? {},
+        totals: file.totals,
+        agents: file.agents,
+        runs: file.runs,
+    };
+}
+
+// Not every JSON in evals/results/ is a scorecard (eval-run writes `*-runs.json`
+// with `created` and no totals); refuse those by name rather than TypeError.
+export function readImportFile(text: string): ScorecardFile {
+    if (text.length > MAX_IMPORT_BYTES) throw new Error(`not a scorecard: file is larger than ${MAX_IMPORT_BYTES / 1_000_000} MB`);
+    let f: Partial<ScorecardFile> | null;
+    try { f = JSON.parse(text) as Partial<ScorecardFile> | null; } catch { f = null; }
+    if (!f || typeof f.totals !== 'object' || f.totals === null || (f.agents !== undefined && !Array.isArray(f.agents)) || !Array.isArray(f.runs)) {
+        throw new Error('not a scorecard: expected an eval:score JSON with `totals` and `runs`');
+    }
+    if (typeof f.generated_at !== 'string' || Number.isNaN(Date.parse(f.generated_at))) {
+        throw new Error('not a scorecard: `generated_at` is missing or not a date');
+    }
+    return { ...f, agents: f.agents ?? [] } as ScorecardFile;
+}
+
+async function importFile(path: string): Promise<void> {
+    const file = readImportFile(readFileSync(path, 'utf8'));
+    const label = labelFromFile(path);
+    await saveScorecard(importInput(file, label));
+    console.log(`Imported ${label} (${file.runs.length} runs) from ${path}`);
+    await db.destroy();
+}
+
 async function main(): Promise<void> {
     const args = parseArgs(process.argv.slice(2));
+    if (args.importFile) return importFile(args.importFile);
 
     // Steps 1-6 — scoping, routing replay and per-agent aggregation — now
     // live in `services/agent-scorecard.ts`, because the product's agent page
@@ -237,14 +303,15 @@ async function main(): Promise<void> {
         fixtures_failed: runReport.filter((r) => r.fixture && !r.fixture.passed).length,
     };
 
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const generatedAt = new Date().toISOString();
+    const stamp = generatedAt.replace(/[:.]/g, '-');
     const name = args.label ? `${stamp}-${args.label}` : stamp;
     mkdirSync(args.out, { recursive: true });
 
     const jsonPath = join(args.out, `${name}.json`);
     writeFileSync(
         jsonPath,
-        JSON.stringify({ generated_at: new Date().toISOString(), scope: args, totals, agents, runs: runReport }, null, 2),
+        JSON.stringify({ generated_at: generatedAt, scope: args, totals, agents, runs: runReport }, null, 2),
     );
 
     const mdPath = join(args.out, `${name}.md`);
@@ -253,7 +320,29 @@ async function main(): Promise<void> {
     console.log(`Scored ${totals.runs} run(s), ${totals.dispatches} dispatch(es).`);
     console.log(`  ${jsonPath}`);
     console.log(`  ${mdPath}`);
+    let saveFailed = false;
+    if (args.save) {
+        try {
+            await saveScorecard({
+                source: 'score',
+                label: args.label,
+                generated_at: generatedAt,
+                scope: args,
+                totals,
+                agents,
+                runs: runReport,
+                prompt_versions: promptVersionsByAgent(routed),
+            });
+            console.log('  saved: Agents → Fleet performance → Golden set');
+        } catch (err) {
+            console.error(
+                `Could not save the scorecard to the database (is the eval_scorecards migration applied?): ${err instanceof Error ? err.message : String(err)}`,
+            );
+            saveFailed = true;
+        }
+    }
     await db.destroy();
+    if (saveFailed) process.exit(1);
 }
 
 function pct(n: number, d: number): string {
@@ -350,8 +439,10 @@ function renderScorecard(
     return lines.join('\n');
 }
 
-main().catch(async (err) => {
-    console.error(err);
-    await db.destroy().catch(() => undefined);
-    process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    main().catch(async (err) => {
+        console.error(err instanceof Error && err.message.startsWith('not a scorecard') ? err.message : err);
+        await db.destroy().catch(() => undefined);
+        process.exit(1);
+    });
+}

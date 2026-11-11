@@ -67,11 +67,15 @@ export interface SaveScorecardInput {
     prompt_versions?: Record<string, number[]>;
 }
 
-const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
-const numOrNull = (v: unknown): number | null => (typeof v === 'number' ? v : null);
+const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 function toRunRow(r: Record<string, unknown>): EvalRunRow {
-    const gates = Array.isArray(r['gates']) ? (r['gates'] as Array<{ script_id: string; verdict: string }>) : [];
+    const rawGates = Array.isArray(r['gates']) ? r['gates'] : [];
+    if (!rawGates.every((g) => typeof g === 'object' && g !== null)) throw new Error('runs[].gates must be objects');
+    const gates = rawGates as Array<{ script_id: string; verdict: string }>;
+    const prs = Array.isArray(r['pr_urls']) ? r['pr_urls'] : [];
+    if (!prs.every((u) => typeof u === 'string')) throw new Error('runs[].pr_urls must be strings');
     return {
         id: String(r['id']),
         item_id: typeof r['item_id'] === 'string' ? r['item_id'] : null,
@@ -81,12 +85,32 @@ function toRunRow(r: Record<string, unknown>): EvalRunRow {
         cost_usd: num(r['cost_usd']),
         wall_clock_s: num(r['wall_clock_s']),
         loop_count: num(r['loop_count']),
-        pr_urls: Array.isArray(r['pr_urls']) ? (r['pr_urls'] as string[]) : [],
+        pr_urls: prs as string[],
         gates: gates.map((g) => ({ script_id: g.script_id, verdict: g.verdict })),
     };
 }
 
-export async function saveScorecard(input: SaveScorecardInput): Promise<string> {
+const MAX_RUNS = 5000;
+const MAX_AGENTS = 200;
+
+function validateInput(input: SaveScorecardInput): string {
+    if (!input || typeof input !== 'object') throw new Error('scorecard must be an object');
+    if (!Array.isArray(input.runs) || input.runs.length > MAX_RUNS) throw new Error(`runs must be an array of at most ${MAX_RUNS}`);
+    if (!Array.isArray(input.agents) || input.agents.length > MAX_AGENTS) throw new Error(`agents must be an array of at most ${MAX_AGENTS}`);
+    if (!input.runs.every((r) => typeof r === 'object' && r !== null)) throw new Error('runs must be objects');
+    if (!input.agents.every((a) => typeof a === 'object' && a !== null && typeof a.agent_id === 'string')) {
+        throw new Error('agents must be objects with an agent_id');
+    }
+    if (typeof input.totals !== 'object' || input.totals === null) throw new Error('totals must be an object');
+    if (typeof input.generated_at !== 'string' || Number.isNaN(Date.parse(input.generated_at))) throw new Error('generated_at is not a date');
+    const label = String(input.label ?? '').trim();
+    if (label.length > 200) throw new Error('label is longer than 200 characters');
+    return label;
+}
+
+export async function saveScorecard(raw: SaveScorecardInput): Promise<string> {
+    const label = validateInput(raw);
+    const input = { ...raw, label, agents: raw.agents.map((a) => ({ ...a, models: a.models ?? {}, efforts: a.efforts ?? {} })) };
     const scored = input.source === 'score';
     const lock = scored ? readCatalogLock() : {};
     const runs = input.runs.map(toRunRow);

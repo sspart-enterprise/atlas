@@ -59,4 +59,17 @@ describe('eval scorecards', () => {
         expect(list[0]).not.toHaveProperty('agents');
         expect(list[0]).not.toHaveProperty('runs');
     });
+    it('f) rejects malformed input with an error naming the field, and tolerates missing models/efforts', async () => {
+        await expect(saveScorecard({ ...base, runs: Array.from({ length: 5001 }, () => ({})) })).rejects.toThrow(/runs/);
+        await expect(saveScorecard({ ...base, generated_at: 'nope' })).rejects.toThrow(/generated_at/);
+        await expect(saveScorecard({ ...base, label: 'x'.repeat(201) })).rejects.toThrow(/label/);
+        await expect(saveScorecard({ ...base, runs: [{ id: 'r', pr_urls: [1] }] })).rejects.toThrow(/pr_urls/);
+        await expect(saveScorecard({ ...base, runs: [{ id: 'r', gates: ['x'] }] })).rejects.toThrow(/gates/);
+        const bare = { agent_id: 'agent-coder' } as unknown as AgentScore;
+        const id = await saveScorecard({ ...base, label: '  padded  ', agents: [bare], runs: [{ id: 'r', cost_usd: Infinity }] });
+        const got = await getScorecard(id);
+        expect(got?.label).toBe('padded');
+        expect(got?.versions['agent-coder']?.models).toEqual([]);
+        expect(got?.runs[0]?.cost_usd).toBe(0);
+    });
 });
