@@ -100,14 +100,20 @@ async function startB(port: number, publicUrl: string): Promise<IReplicaB> {
             resolve();
         }),
     );
-    await until(
-        'replica B ready',
-        async () => {
-            if (gone) throw new Error(`replica B exited during boot:\n${out}`);
-            return (await fetch(`http://127.0.0.1:${port}/api/ready`).catch(() => null))?.status === 200;
-        },
-        120_000,
-    );
+    try {
+        await until(
+            'replica B ready',
+            async () => {
+                if (gone) throw new Error(`replica B exited during boot:\n${out}`);
+                return (await fetch(`http://127.0.0.1:${port}/api/ready`).catch(() => null))?.status === 200;
+            },
+            120_000,
+        );
+    } catch (err) {
+        // `b` is never assigned, so afterAll cannot stop it.
+        child.kill('SIGKILL');
+        throw err;
+    }
     // Set by spawn once the process started, which /api/ready answering proves.
     const pid = child.pid as number;
     return { port, pid, out: () => out, kill: () => void child.kill('SIGKILL'), exited };
@@ -329,7 +335,9 @@ describe('two API replicas (A in process, B a real main.ts) behind one front', (
             },
             70_000,
         );
+        const before = await tickRow();
         expect(await runScheduledTick()).toBe(false);
+        expect(await tickRow()).toEqual(before);
     });
 
     it('d) a runner connected to B is online on A, and A can run a job on it', async () => {
