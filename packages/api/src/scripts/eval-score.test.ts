@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { vi } from 'vitest';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { RoutedStep } from '../services/agent-scorecard.js';
-import { checkExpectation, importInput, labelFromFile, promptVersionsByAgent, readImportFile, type Fixture } from './eval-score.js';
+import { assertImportSize, checkExpectation, importInput, labelFromFile, promptVersionsByAgent, readImportFile, saveFailureMessage, type Fixture } from './eval-score.js';
 
 // `eval-run.ts` has declared `terminal_status`, `min_sub_tasks` and
 // `requires_pr` since the harness shipped and read none of them, so "the
@@ -93,5 +95,23 @@ describe('eval-score import and save helpers', () => {
         expect(() => readImportFile('not json')).toThrow(/not a scorecard/);
         expect(() => readImportFile(JSON.stringify({ generated_at: 'nope', totals: {}, agents: [], runs: [] }))).toThrow(/generated_at/);
         expect(readImportFile(JSON.stringify({ generated_at: '2026-09-24T12:13:49.520Z', totals: { runs: 1 }, agents: [], runs: [] })).totals).toEqual({ runs: 1 });
+    });
+    it('f) the migration hint shows only for a missing table', () => {
+        const missing = Object.assign(new Error('relation "eval_scorecards" does not exist'), { code: '42P01' });
+        expect(saveFailureMessage(missing)).toContain('is the eval_scorecards migration applied?');
+        const bad = saveFailureMessage(new Error('label is longer than 200 characters'));
+        expect(bad).toContain('label is longer than 200 characters');
+        expect(bad).not.toContain('migration');
+    });
+    it('g) the size cap is checked on bytes before reading', () => {
+        const path = join(mkdtempSync(join(tmpdir(), 'evsc-')), 'x.json');
+        writeFileSync(path, 'x'.repeat(100));
+        expect(() => assertImportSize(path, 50)).toThrow(/larger than/);
+        expect(() => assertImportSize(path, 200)).not.toThrow();
+    });
+    it('h) a file without agents imports as an empty agent list; totals must be an object', () => {
+        const ok = readImportFile(JSON.stringify({ generated_at: '2026-09-24T12:13:49.520Z', totals: { runs: 1 }, runs: [] }));
+        expect(ok.agents).toEqual([]);
+        expect(() => readImportFile(JSON.stringify({ generated_at: '2026-09-24T12:13:49.520Z', totals: [], runs: [] }))).toThrow(/not a scorecard/);
     });
 });

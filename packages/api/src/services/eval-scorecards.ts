@@ -90,6 +90,9 @@ function toRunRow(r: Record<string, unknown>): EvalRunRow {
     };
 }
 
+const plain = (v: unknown): Record<string, number> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, number>) : {};
+
 const MAX_RUNS = 5000;
 const MAX_AGENTS = 200;
 
@@ -110,7 +113,7 @@ function validateInput(input: SaveScorecardInput): string {
 
 export async function saveScorecard(raw: SaveScorecardInput): Promise<string> {
     const label = validateInput(raw);
-    const input = { ...raw, label, agents: raw.agents.map((a) => ({ ...a, models: a.models ?? {}, efforts: a.efforts ?? {} })) };
+    const input = { ...raw, label, agents: raw.agents.map((a) => ({ ...a, models: plain(a.models), efforts: plain(a.efforts) })) };
     const scored = input.source === 'score';
     const lock = scored ? readCatalogLock() : {};
     const runs = input.runs.map(toRunRow);

@@ -22,7 +22,7 @@
 //   pnpm eval:score -- --since 2026-09-01 --label before-prompt-diet
 //   pnpm eval:score -- --run <workflowRunId> --run <workflowRunId>
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { db } from '../db/kysely-client.js';
@@ -189,11 +189,23 @@ export function importInput(file: ScorecardFile, label: string): SaveScorecardIn
 
 // Not every JSON in evals/results/ is a scorecard (eval-run writes `*-runs.json`
 // with `created` and no totals); refuse those by name rather than TypeError.
+export function assertImportSize(path: string, max = MAX_IMPORT_BYTES): void {
+    if (statSync(path).size > max) throw new Error(`not a scorecard: file is larger than ${max / 1_000_000} MB`);
+}
+
+export function saveFailureMessage(err: unknown): string {
+    const message = err instanceof Error ? err.message : String(err);
+    // 42P01 = Postgres undefined_table: the only error the migration hint is true for.
+    const missingTable = typeof err === 'object' && err !== null && (err as { code?: unknown }).code === '42P01';
+    return missingTable
+        ? `Could not save the scorecard to the database (is the eval_scorecards migration applied?): ${message}`
+        : `Could not save the scorecard to the database: ${message}`;
+}
+
 export function readImportFile(text: string): ScorecardFile {
-    if (text.length > MAX_IMPORT_BYTES) throw new Error(`not a scorecard: file is larger than ${MAX_IMPORT_BYTES / 1_000_000} MB`);
     let f: Partial<ScorecardFile> | null;
     try { f = JSON.parse(text) as Partial<ScorecardFile> | null; } catch { f = null; }
-    if (!f || typeof f.totals !== 'object' || f.totals === null || (f.agents !== undefined && !Array.isArray(f.agents)) || !Array.isArray(f.runs)) {
+    if (!f || typeof f.totals !== 'object' || f.totals === null || Array.isArray(f.totals) || (f.agents !== undefined && !Array.isArray(f.agents)) || !Array.isArray(f.runs)) {
         throw new Error('not a scorecard: expected an eval:score JSON with `totals` and `runs`');
     }
     if (typeof f.generated_at !== 'string' || Number.isNaN(Date.parse(f.generated_at))) {
@@ -203,6 +215,7 @@ export function readImportFile(text: string): ScorecardFile {
 }
 
 async function importFile(path: string): Promise<void> {
+    assertImportSize(path);
     const file = readImportFile(readFileSync(path, 'utf8'));
     const label = labelFromFile(path);
     await saveScorecard(importInput(file, label));
@@ -335,9 +348,7 @@ async function main(): Promise<void> {
             });
             console.log('  saved: Agents → Fleet performance → Golden set');
         } catch (err) {
-            console.error(
-                `Could not save the scorecard to the database (is the eval_scorecards migration applied?): ${err instanceof Error ? err.message : String(err)}`,
-            );
+            console.error(saveFailureMessage(err));
             saveFailed = true;
         }
     }
