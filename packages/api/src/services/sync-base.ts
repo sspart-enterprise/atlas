@@ -6,8 +6,12 @@ export type SyncBaseResult =
 
 const DETAIL_MAX = 300;
 
+/** For a checkout with no git identity (a headless runner): the merge commit needs one. */
+const FALLBACK_IDENTITY = ['-c', 'user.name=Atlas', '-c', 'user.email=atlas@localhost'];
+
 function detailOf(r: { stdout: string; stderr: string }): string {
-    return (r.stderr.trim() || r.stdout.trim()).slice(0, DETAIL_MAX);
+    // A remote URL can embed a token (`https://user:token@host`); never pass it on.
+    return (r.stderr.trim() || r.stdout.trim()).replace(/\/\/[^/@\s]+@/g, '//***@').slice(0, DETAIL_MAX);
 }
 
 /**
@@ -16,12 +20,17 @@ function detailOf(r: { stdout: string; stderr: string }): string {
  * fetch or the merge failed for a reason other than conflicting paths.
  */
 export async function syncWithBase(git: GitRun, base: string): Promise<SyncBaseResult> {
-    const before = (await git(['rev-parse', 'HEAD'])).stdout.trim();
+    if (!base || base.startsWith('-')) return { ok: false, conflicts: [], detail: `invalid default branch name ${JSON.stringify(base)}` };
+
+    const head = await git(['rev-parse', 'HEAD']);
+    if (head.code !== 0) return { ok: false, conflicts: [], detail: detailOf(head) };
+    const before = head.stdout.trim();
 
     const fetch = await git(['fetch', 'origin', base]);
     if (fetch.code !== 0) return { ok: false, conflicts: [], detail: detailOf(fetch) };
 
-    const merge = await git(['merge', '--no-edit', `origin/${base}`]);
+    const identity = (await git(['var', 'GIT_COMMITTER_IDENT'])).code === 0 ? [] : FALLBACK_IDENTITY;
+    const merge = await git([...identity, 'merge', '--no-edit', `origin/${base}`]);
     if (merge.code !== 0) {
         const unmerged = await git(['diff', '--name-only', '--diff-filter=U']);
         const conflicts = unmerged.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -29,6 +38,7 @@ export async function syncWithBase(git: GitRun, base: string): Promise<SyncBaseR
         return { ok: false, conflicts, detail: detailOf(merge) };
     }
 
-    const after = (await git(['rev-parse', 'HEAD'])).stdout.trim();
-    return { ok: true, merged: after !== before };
+    const after = await git(['rev-parse', 'HEAD']);
+    if (after.code !== 0) return { ok: false, conflicts: [], detail: detailOf(after) };
+    return { ok: true, merged: after.stdout.trim() !== before };
 }

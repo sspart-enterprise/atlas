@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import type * as ScriptStepLogModule from './script-step-log.js';
 import type * as ExternalLinksModule from './external-links.js';
 import type * as WorktreeOrchestratorModule from './worktree-orchestrator.js';
+import type { SyncBaseResult } from './sync-base.js';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -41,6 +42,7 @@ const git = vi.hoisted(() => ({
     pushWorktree: vi.fn(async () => ({ pushed: true, alreadyUpToDate: false })),
     openPullRequest: vi.fn(async () => ({ opened: true, url: 'https://github.com/o/r/pull/7', alreadyExists: false })),
     cleanupWorktreeAfterPush: vi.fn(async () => ({ worktreeRemoved: true, branchDeleted: true, dbCleared: false, warnings: [] })),
+    syncWorktreeWithBase: vi.fn(async (): Promise<SyncBaseResult> => ({ ok: true, merged: false })),
 }));
 vi.mock('./worktree-orchestrator.js', async (importOriginal) => ({
     ...(await importOriginal<typeof WorktreeOrchestratorModule>()),
@@ -760,6 +762,57 @@ describe('workflow engine — multi-repo Tasks (ADR 0017/0018)', () => {
         expect(git.openPullRequest).toHaveBeenCalledTimes(1);
         expect(await linksOf()).toEqual(['https://github.com/o/core/pull/1']);
         expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+    });
+
+    it('End merges the default branch: d) a repo the Task did not change is merged first, then skipped', async () => {
+        await testDb.updateTable('project_repos').set({ max_concurrent_tasks: 2 }).where('id', 'in', ['p1', 'repo-web']).execute();
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        writeFileSync(join(ws, 'core', 'api.txt'), 'endpoint\n');
+        // Another Task in the same clone fetched: origin/main moved under this one.
+        const web = (...args: string[]) => execFileSync('git', ['-C', join(ws, 'web'), ...args], { encoding: 'utf8' }).trim();
+        web('checkout', '-q', '-b', 'side');
+        writeFileSync(join(ws, 'web', 'other.txt'), 'merged by someone else\n');
+        web('add', '-A');
+        web('commit', '-qm', 'other task');
+        web('update-ref', 'refs/remotes/origin/main', 'HEAD');
+        web('checkout', '-q', '-');
+        git.syncWorktreeWithBase.mockImplementation(async (path: string) => {
+            execFileSync('git', ['-C', path, 'merge', '-q', '--no-edit', 'origin/main'], { stdio: 'ignore' });
+            return { ok: true, merged: true };
+        });
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+
+        expect(git.syncWorktreeWithBase).toHaveBeenCalledWith(join(ws, 'core'), 'main', null, 'p1');
+        expect(git.syncWorktreeWithBase).toHaveBeenCalledWith(join(ws, 'web'), 'main', null, 'repo-web');
+        expect(git.pushWorktree).toHaveBeenCalledTimes(1);
+        expect(git.pushWorktree).toHaveBeenCalledWith(join(ws, 'core'), 'atlas/wf/ATL-2', null, 'p1');
+        expect(sendExternal.mock.calls.at(-1)?.[1]).toContain('web: no changes');
+        expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+        git.syncWorktreeWithBase.mockImplementation(async () => ({ ok: true, merged: false }));
+    });
+
+    it('End merges the default branch: one repo conflicting parks the Task; resuming delivers the other once', async () => {
+        await testDb.updateTable('project_repos').set({ max_concurrent_tasks: 2 }).where('id', 'in', ['p1', 'repo-web']).execute();
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        writeFileSync(join(ws, 'core', 'api.txt'), 'endpoint\n');
+        writeFileSync(join(ws, 'web', 'client.txt'), 'client\n');
+        git.syncWorktreeWithBase
+            .mockResolvedValueOnce({ ok: true, merged: false })
+            .mockResolvedValueOnce({ ok: false, conflicts: ['client.txt'], detail: 'CONFLICT' });
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+
+        expect((await runOf(runId)).park_reason).toBe(
+            "web: atlas/wf/ATL-2 conflicts with main (client.txt). In the run's checkout run `git merge origin/main`, fix the conflicts and commit. Resume the run to retry delivery.",
+        );
+        expect(git.pushWorktree).toHaveBeenCalledTimes(1);
+        expect(git.cleanupWorktreeAfterPush).not.toHaveBeenCalled();
+        expect(existsSync(ws)).toBe(true);
+
+        await resumeWorkflowRun(runId);
+        expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+        expect(await linksOf()).toEqual(['https://github.com/o/core/pull/1', 'https://github.com/o/web/pull/2']);
     });
 
     it('a Script step runs in each repo, logs each under its repo name, and stops at the first red one', async () => {
@@ -2217,5 +2270,141 @@ describe('budgets', () => {
         expect(await tickWorkflowDispatch()).toBe(0);
         expect(await testDb.selectFrom('workflow_runs').select('id').where('workflow_id', '=', 'wf-nightly').execute()).toEqual([]);
         expect(await failedNotes()).toEqual([{ message: expect.stringMatching(/^wf-nightly: could not start .* Over budget: project .*'s monthly budget is used up\./) }]);
+    });
+});
+
+describe('workflow engine — End merges the default branch', () => {
+    beforeEach(async () => {
+        // ADR 0040 / R-3: only a repo that allows several Tasks merges at End.
+        await testDb.updateTable('project_repos').set({ max_concurrent_tasks: 2 }).where('id', '=', 'p1').execute();
+    });
+    const toEnd = async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+        return runId;
+    };
+
+    it('a) a PR delivery merges before it pushes', async () => {
+        const runId = await toEnd();
+        expect(git.syncWorktreeWithBase).toHaveBeenCalledWith('/tmp/atlas-wf-test', 'main', null, 'p1');
+        expect(git.syncWorktreeWithBase.mock.invocationCallOrder[0]).toBeLessThan(git.pushWorktree.mock.invocationCallOrder[0]!);
+        expect(git.pushWorktree.mock.invocationCallOrder[0]).toBeLessThan(git.openPullRequest.mock.invocationCallOrder[0]!);
+        expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+    });
+
+    it('b) a conflict parks at End and pushes nothing; c) resuming after the owner merged by hand delivers', async () => {
+        git.syncWorktreeWithBase.mockResolvedValueOnce({ ok: false, conflicts: ['src/a.ts', 'src/b.ts'], detail: 'CONFLICT' });
+        const runId = await toEnd();
+        expect(await runOf(runId)).toMatchObject({
+            status: 'waiting_for_owner',
+            parked_node_id: 'end',
+            park_reason:
+                "atlas/wf/ATL-2 conflicts with main (src/a.ts, src/b.ts). In the run's checkout run `git merge origin/main`, fix the conflicts and commit. Resume the run to retry delivery.",
+        });
+        expect(await parkKind(runId)).toBe('delivery_failed');
+        expect(git.pushWorktree).not.toHaveBeenCalled();
+        expect(git.openPullRequest).not.toHaveBeenCalled();
+        expect(git.cleanupWorktreeAfterPush).not.toHaveBeenCalled();
+
+        await resumeWorkflowRun(runId);
+        // R-2: resuming at End does not re-provision (rebase) the checkout.
+        expect(git.ensureWorktree).toHaveBeenCalledTimes(1);
+        expect(git.syncWorktreeWithBase).toHaveBeenCalledTimes(2);
+        expect((await runOf(runId)).status).toBe('completed');
+    });
+
+    it('e) a failed fetch parks with the reason', async () => {
+        git.syncWorktreeWithBase.mockResolvedValueOnce({ ok: false, conflicts: [], detail: 'could not read from remote' });
+        const runId = await toEnd();
+        expect((await runOf(runId)).park_reason).toBe(
+            'Could not merge main into atlas/wf/ATL-2: could not read from remote. Resume the run to retry delivery.',
+        );
+        expect(git.pushWorktree).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { why: 'push_to_default', set: { push_to_default: true, raises_pr: false } },
+        { why: 'keep local (push_code off)', set: { push_code: false, raises_pr: false } },
+        { why: 'push branch, no PR', set: { raises_pr: false } },
+    ])('f) no merge for $why', async ({ set }) => {
+        await testDb.updateTable('workflows').set(set).where('id', '=', 'wf-dev').execute();
+        expect(await runOf(await toEnd())).toMatchObject({ status: 'completed' });
+        expect(git.syncWorktreeWithBase).not.toHaveBeenCalled();
+    });
+
+    it('f) no merge when stopping a run', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await cancelWorkflowRun(runId);
+        expect(git.pushWorktree).toHaveBeenCalled();
+        expect(git.syncWorktreeWithBase).not.toHaveBeenCalled();
+    });
+
+    it('f) no merge at a repo limit of 1 (R-3: delivery is exactly as before)', async () => {
+        await testDb.updateTable('project_repos').set({ max_concurrent_tasks: 1 }).where('id', '=', 'p1').execute();
+        expect(await runOf(await toEnd())).toMatchObject({ status: 'completed' });
+        expect(git.syncWorktreeWithBase).not.toHaveBeenCalled();
+    });
+
+    it('g) more than five conflicting files are counted, not listed', async () => {
+        git.syncWorktreeWithBase.mockResolvedValueOnce({ ok: false, conflicts: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], detail: 'CONFLICT' });
+        const runId = await toEnd();
+        expect((await runOf(runId)).park_reason).toContain('conflicts with main (a, b, c, d, e and 2 more).');
+    });
+
+    it('R-2 with real git: the owner resolves the conflict by hand, resume keeps that merge and pushes it', async () => {
+        const real = await vi.importActual<typeof WorktreeOrchestratorModule>('./worktree-orchestrator.js');
+        const root = mkdtempSync(join(tmpdir(), 'atlas-end-merge-'));
+        try {
+            const remote = join(root, 'remote.git');
+            const other = join(root, 'other');
+            const wt = join(root, 'wt');
+            const g = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
+            const id = (dir: string) => { g(dir, 'config', 'user.email', 'test@atlas.local'); g(dir, 'config', 'user.name', 'Atlas Test'); };
+            g(root, 'init', '-q', '--bare', '-b', 'main', remote);
+            g(root, 'clone', '-q', remote, other);
+            id(other);
+            g(other, 'checkout', '-q', '-b', 'main');
+            writeFileSync(join(other, 'a.txt'), 'base\n');
+            g(other, 'add', '-A');
+            g(other, 'commit', '-qm', 'init');
+            g(other, 'push', '-q', '-u', 'origin', 'main');
+            g(root, 'clone', '-q', remote, wt);
+            id(wt);
+            g(wt, 'checkout', '-q', '-b', 'atlas/wf/ATL-2');
+            writeFileSync(join(wt, 'a.txt'), 'task side\n');
+            g(wt, 'commit', '-qam', 'task');
+            writeFileSync(join(other, 'a.txt'), 'main side\n');
+            g(other, 'commit', '-qam', 'main moved');
+            g(other, 'push', '-q', 'origin', 'main');
+
+            git.ensureWorktree.mockResolvedValueOnce({ path: wt, branch: 'atlas/wf/ATL-2', freshlyCreated: false });
+            git.syncWorktreeWithBase.mockImplementation(real.syncWorktreeWithBase);
+            const pushedHeads: string[] = [];
+            git.pushWorktree.mockImplementation((async (path: string) => {
+                pushedHeads.push(g(path, 'rev-parse', 'HEAD'));
+                return { pushed: true, alreadyUpToDate: false };
+            }) as never);
+
+            const runId = await toEnd();
+            expect((await runOf(runId)).park_reason).toMatch(/^atlas\/wf\/ATL-2 conflicts with main \(a\.txt\)/);
+            expect(g(wt, 'status', '--porcelain')).toBe('');
+            expect(existsSync(join(wt, '.git', 'MERGE_HEAD'))).toBe(false);
+
+            // The owner merges by hand in the run's checkout, as the park reason says.
+            expect(() => g(wt, 'merge', '--no-edit', 'origin/main')).toThrow();
+            writeFileSync(join(wt, 'a.txt'), 'both sides\n');
+            g(wt, 'commit', '-qam', 'merge main by hand');
+            const ownerMerge = g(wt, 'rev-parse', 'HEAD');
+
+            await resumeWorkflowRun(runId);
+            expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+            expect(pushedHeads).toEqual([ownerMerge]);
+            expect(g(wt, 'rev-list', '--parents', '-n', '1', 'HEAD').split(' ')).toHaveLength(3);
+        } finally {
+            git.syncWorktreeWithBase.mockImplementation(async () => ({ ok: true, merged: false }));
+            git.pushWorktree.mockImplementation(async () => ({ pushed: true, alreadyUpToDate: false }));
+            rmSync(root, { recursive: true, force: true });
+        }
     });
 });

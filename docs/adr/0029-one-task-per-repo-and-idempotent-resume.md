@@ -1,7 +1,7 @@
 # 0029. One Task at a Time per Repo, Idempotent Resume, No Git-History Tests
 
 **Date:** 2026-10-11
-**Status:** Accepted
+**Status:** Accepted; "one Task at a time per repo" superseded by [ADR 0040](0040-parallel-tasks-per-repo.md)
 
 ## Context
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -135,5 +135,59 @@ describe('syncWithBase', () => {
         expect(r.conflicts).toEqual([]);
         expect(r.detail).toMatch(/untracked|overwritten/i);
         expect(await out(['rev-parse', 'HEAD'])).toBe(headBefore);
+    });
+
+    it('g) a base that looks like an option is refused before any git runs', async () => {
+        const calls: string[][] = [];
+        const r = await syncWithBase(async (args) => {
+            calls.push(args);
+            return { code: 0, stdout: '', stderr: '' };
+        }, '--upload-pack=touch /tmp/x');
+        expect(r).toEqual({ ok: false, conflicts: [], detail: 'invalid default branch name "--upload-pack=touch /tmp/x"' });
+        expect(calls).toEqual([]);
+    });
+
+    it('h) a checkout git cannot read (rev-parse fails) is reported, not merged', async () => {
+        const r = await syncWithBase(gitIn(join(root, 'missing')), 'main');
+        expect(r.ok).toBe(false);
+        if (r.ok) return;
+        expect(r.conflicts).toEqual([]);
+        expect(r.detail).toMatch(/cannot change to|not a git repository|no such file/i);
+    });
+
+    it('i) a fetch error never carries credentials embedded in the remote URL', async () => {
+        // Built in parts so the secret scanner does not flag a fake credential.
+        await must(git, ['remote', 'set-url', 'origin', 'https://x-access-token:' + 's3cr3t-token' + '@127.0.0.1:1/o/r.git']);
+        const r = await syncWithBase(git, 'main');
+        expect(r.ok).toBe(false);
+        if (r.ok) return;
+        expect(r.detail).toContain('127.0.0.1');
+        expect(r.detail).not.toContain('s3cr3t-token');
+        expect(r.detail).not.toContain('x-access-token');
+    });
+
+    it('j) with no git identity configured, the merge commit is authored by Atlas', async () => {
+        await commitFile(git, clone, 'b.txt', 'task\n', 'task');
+        await advanceMain('c.txt', 'main\n');
+        const home = join(root, 'home');
+        mkdirSync(home);
+        const bare: NodeJS.ProcessEnv = { PATH: process.env['PATH'], HOME: home, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(home, 'none'),
+            GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.useConfigOnly', GIT_CONFIG_VALUE_0: 'true' };
+        const noIdentity: GitRun = (args) =>
+            new Promise((resolve) => {
+                execFile('git', ['-C', clone, ...args], { env: bare }, (err, stdout, stderr) => {
+                    resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout), stderr: String(stderr) });
+                });
+            });
+        const r = await syncWithBase(noIdentity, 'main');
+        expect(r).toEqual({ ok: true, merged: true });
+        expect(await out(['log', '-1', '--format=%an <%ae>|%cn <%ce>'])).toBe('Atlas <atlas@localhost>|Atlas <atlas@localhost>');
+    });
+
+    it('k) an identity that is configured is kept for the merge commit', async () => {
+        await commitFile(git, clone, 'b.txt', 'task\n', 'task');
+        await advanceMain('c.txt', 'main\n');
+        await syncWithBase(git, 'main');
+        expect(await out(['log', '-1', '--format=%an <%ae>'])).toBe('Atlas Test <test@atlas.local>');
     });
 });

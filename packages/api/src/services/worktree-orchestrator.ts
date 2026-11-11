@@ -73,6 +73,7 @@ import {
 } from './git-credentials.js';
 import { gitInvokeEnv } from './git-env.js';
 import { withProjectGitLock } from './project-git-lock.js';
+import { syncWithBase, type SyncBaseResult } from './sync-base.js';
 
 const exec = promisify(execFile);
 
@@ -959,6 +960,36 @@ async function pushWorktreeInner(
     } finally {
         cleanupGitConfig(gitConfigPath);
     }
+}
+
+/**
+ * ADR 0040 — merges the moved default branch into the run's branch before End
+ * pushes it, with the repo's credential for the fetch and its `[user]` for the
+ * merge commit (same config as `pushWorktree`).
+ */
+export async function syncWorktreeWithBase(
+    worktreePath: string,
+    base: string,
+    credentialId: string | null,
+    projectId: string,
+): Promise<SyncBaseResult> {
+    return withProjectGitLock(projectId, async () => {
+        const { configPath } = await buildGitConfig(credentialId);
+        const env = gitInvokeEnv(configPath);
+        try {
+            return await syncWithBase(
+                (args) =>
+                    new Promise((done) => {
+                        execFile('git', ['-C', worktreePath, ...args], { env, timeout: 120_000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+                            done({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout), stderr: String(stderr) });
+                        });
+                    }),
+                base,
+            );
+        } finally {
+            cleanupGitConfig(configPath);
+        }
+    });
 }
 
 // Plan E — open a pull request against the project's default branch
