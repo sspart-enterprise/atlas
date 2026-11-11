@@ -73,6 +73,19 @@ describe('codex-output-parser', () => {
         expect(t.tool_sequence).toEqual(['command_execution', 'command_execution', 'collab_tool_call', 'command_execution', 'mcp__unknown']);
         expect(extractCodexTranscript(out).tool_calls.at(-1)?.name).toBe('mcp__unknown');
     });
+    it('e3) turn.failed counts as an error only when no error event came before it in that turn', () => {
+        // The fake CLI's `auth` mode prints exactly this.
+        const authOnly = S({ type: 'turn.failed', error: { message: 'not logged in' } });
+        expect(parseCodexTrace(authOnly, null).errors).toBe(1);
+        const repeated = S(
+            { type: 'turn.started' },
+            { type: 'error', message: 'stream error' },
+            { type: 'turn.failed', error: { message: 'stream error' } },
+            { type: 'turn.started' },
+            { type: 'turn.failed', error: { message: 'again' } },
+        );
+        expect(parseCodexTrace(repeated, null).errors).toBe(2);
+    });
     it('f) the outcome block survives JSON escaping', () => {
         const text = 'Done. Path "C:\\\\x".\n\n```atlas-outcome\noutcome: done\nsummary: Said "hi" \\ ok.\n```';
         const out = S({ type: 'item.completed', item: { id: 'i9', type: 'agent_message', text } }, { type: 'turn.completed', usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1, reasoning_output_tokens: 0 } });

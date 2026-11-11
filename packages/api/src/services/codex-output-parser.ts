@@ -95,9 +95,13 @@ export function parseCodexTrace(output: string, _startedAt: string | null): RunT
     out.thinking_blocks = 0;
     out.errors = 0;
     const files = new Set<string>();
+    let turnHadError = false;
     eachLine(output, (event) => {
-        if (event['type'] === 'error') {
+        if (event['type'] === 'turn.started') turnHadError = false;
+        // An unauthenticated run prints only `turn.failed`; when an `error` came first, it repeats that error.
+        if (event['type'] === 'error' || (event['type'] === 'turn.failed' && !turnHadError)) {
             (out.errors as number) += 1;
+            turnHadError = event['type'] === 'error';
             return;
         }
         if (event['type'] !== 'item.completed') return;
