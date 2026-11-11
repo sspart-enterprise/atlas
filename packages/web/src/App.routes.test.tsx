@@ -28,6 +28,7 @@ vi.mock('./pages/Setup.js', () => stub('Setup'));
 vi.mock('./pages/Login.js', () => stub('Login'));
 vi.mock('./pages/AdminLicense.js', () => stub('AdminLicense'));
 vi.mock('./pages/AdminSso.js', () => stub('AdminSso'));
+vi.mock('./pages/AdminEmail.js', () => stub('AdminEmail'));
 vi.mock('./pages/AdminOrg.js', () => stub('AdminOrg'));
 vi.mock('./pages/AdminUsers.js', () => stub('AdminUsers'));
 vi.mock('./pages/AdminTeams.js', () => stub('AdminTeams'));
@@ -135,6 +136,7 @@ describe('App routes', () => {
         ['/admin/jira', 'Settings'],
         ['/admin/license', 'AdminLicense'],
         ['/admin/sso', 'AdminSso'],
+        ['/admin/email', 'AdminEmail'],
         ['/admin/org', 'AdminOrg'],
         ['/admin/users', 'AdminUsers'],
         ['/admin/teams', 'AdminTeams'],
@@ -176,6 +178,7 @@ describe('App routes', () => {
             '/admin/users',
             '/admin/teams',
             '/admin/sso',
+            '/admin/email',
             '/admin/runners',
             '/admin/credentials',
             '/admin/secrets',

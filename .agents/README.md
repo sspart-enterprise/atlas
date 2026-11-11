@@ -99,6 +99,7 @@ This folder is the **single source of truth for application behavior** — what 
 - [`pages/47-admin-hub.md`](pages/47-admin-hub.md) — `/admin` (the hub every `/admin/*` page sits in)
 - [`pages/48-about.md`](pages/48-about.md) — `/about`
 - [`pages/49-admin-budgets.md`](pages/49-admin-budgets.md) — `/admin/budgets`
+- [`pages/50-admin-email.md`](pages/50-admin-email.md) — `/admin/email`
 
 ---
 

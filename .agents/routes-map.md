@@ -44,6 +44,7 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 | `/admin/org` | `AdminOrg` (org admins; members get Not found) — Org settings: organisation name + scheduling timezone (no licence/SSO, they have their own pages) | `useCurrentUser`, `useSettings`, `useUpdateOrgSettings` | `GET /settings`, `PATCH /settings` | — | Doc: [`pages/45-admin-org-settings.md`](pages/45-admin-org-settings.md). Sidenav → Admin → hub → Org settings. |
 | `/admin/license` | `AdminLicense` (org admins; members get Not found) | `useCurrentUser`, `useLicenseStatus`, `useUploadLicense` | `GET /license`, `PUT /admin/license`, link to `GET /admin/license/usage-report` | — | — Doc: [`pages/39-admin-license.md`](pages/39-admin-license.md). Sidenav → Admin → hub → License. |
 | `/admin/sso` | `AdminSso` (org admins; members get Not found) | `useCurrentUser`, `useSettings`, `useUpdateSso` | `GET /settings`, `PUT /admin/sso` | — | Doc: [`pages/44-admin-sso.md`](pages/44-admin-sso.md). Sidenav → Admin → hub → SSO. |
+| `/admin/email` | `AdminEmail` (org admins; members get Not found) | `useCurrentUser`, `useEmailSettings`, `useUpdateEmailSettings`, `useSendTestEmail` | `GET/PUT /admin/email`, `POST /admin/email/test` | — | Doc: [`pages/50-admin-email.md`](pages/50-admin-email.md). Sidenav → Admin → hub → Email. |
 | `/admin/users` | `AdminUsers` (org admins; members get Not found) | `useCurrentUser`, `useAdminUsers`, `useCreateUser`, `useUpdateUser`, `useLicenseStatus` | `GET /admin/users`, `POST /admin/users`, `PATCH /admin/users/:id`, `GET /license` | `AddUserDialog` | Doc: [`pages/40-admin-users.md`](pages/40-admin-users.md) |
 | `/admin/teams` | `AdminTeams` (org admins; members get Not found) | `useCurrentUser`, `useAdminTeams`, `useAdminUsers`, `useCreateTeam`, `useUpdateTeam`, `useDeleteTeam`, `useSetTeamMember`, `useRemoveTeamMember` | `GET /admin/teams`, `GET /admin/users`, `POST /admin/teams`, `PATCH/DELETE /admin/teams/:id`, `PUT/DELETE /admin/teams/:id/members/:userId` | `TeamNameDialog` (create / edit: name + IdP group), `ConfirmActionModal` (delete) | Doc: [`pages/46-admin-teams.md`](pages/46-admin-teams.md). Sidenav → Admin → hub → Teams. |
 | `/admin/budgets` | `AdminBudgets` (org admins; members get Not found) | `useCurrentUser`, `useBudgets`, `useSetBudget`, `useProjects`, `useAdminUsers` | `GET /budgets`, `PUT /budgets`, `GET /projects`, `GET /admin/users` | `BudgetDialog` (add / edit, lazy) | Doc: [`pages/49-admin-budgets.md`](pages/49-admin-budgets.md). Sidenav → Admin → hub → Budgets. |
@@ -114,6 +115,7 @@ ADMIN HUB (pages/AdminLayout.tsx — section list beside the page, a scrollable 
   Users               /admin/users
   Teams               /admin/teams
   SSO                 /admin/sso
+  Email               /admin/email
   Runners             /admin/runners
   Budgets             /admin/budgets
   Service credentials /admin/credentials

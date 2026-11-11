@@ -13,6 +13,7 @@ const ADMIN_NAV_ITEMS = [
     { key: 'admin-users', icon: 'group', label: 'Users', path: '/admin/users' },
     { key: 'admin-teams', icon: 'category', label: 'Teams', path: '/admin/teams' },
     { key: 'admin-sso', icon: 'security', label: 'SSO', path: '/admin/sso' },
+    { key: 'admin-email', icon: 'mail', label: 'Email', path: '/admin/email' },
     { key: 'admin-runners', icon: 'dns', label: 'Runners', path: '/admin/runners' },
     { key: 'admin-budgets', icon: 'target', label: 'Budgets', path: '/admin/budgets' },
     { key: 'admin-credentials', icon: 'password', label: 'Service credentials', path: '/admin/credentials' },

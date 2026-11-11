@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, type UpdateOrgSettingsInput, type UpdateSsoInput } from '../api/api.js';
+import { api, type UpdateEmailInput, type UpdateOrgSettingsInput, type UpdateSsoInput } from '../api/api.js';
 
 // Org settings are session-stable in MOST fields — they only change via
 // useUpdateOrgSettings below, which writes the cache in place.
@@ -55,4 +55,24 @@ export function useUpdateSso() {
             qc.setQueryData(['settings'], settings);
         },
     });
+}
+
+/** Admin → Email: the org's SMTP settings (the password is never returned, only `password_set`). */
+export function useEmailSettings() {
+    return useQuery({ queryKey: ['admin', 'email'], queryFn: () => api.admin.email.get(), retry: false });
+}
+
+export function useUpdateEmailSettings() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (data: UpdateEmailInput) => api.admin.email.update(data),
+        onSuccess: (settings) => {
+            qc.setQueryData(['admin', 'email'], settings);
+        },
+    });
+}
+
+/** Sends a test email to the signed-in admin using the saved settings. */
+export function useSendTestEmail() {
+    return useMutation({ mutationFn: () => api.admin.email.test() });
 }

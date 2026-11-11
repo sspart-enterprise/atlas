@@ -31,6 +31,7 @@ import type {
     IJiraSource,
     IJiraSyncResult,
     IJiraTestResult,
+    IEmailSettings,
     IOrgSettings,
     IUser,
     IUserPreferences,
@@ -261,6 +262,16 @@ export interface UpdateSsoInput {
     groups_claim?: string;
 }
 
+/** PUT /admin/email body — mirrors `UpdateEmailSettingsSchema`; omit `password` to keep the stored one. */
+export interface UpdateEmailInput {
+    host: string;
+    port: number;
+    security: IEmailSettings['security'];
+    username: string | null;
+    password?: string;
+    from_address: string;
+}
+
 /** PATCH /me/preferences body — mirrors `UpdatePreferencesSchema`; null clears a secret. */
 export type UpdatePreferencesInput = Partial<
     Pick<IUser, 'display_name' | 'accent_color'> &
@@ -452,6 +463,12 @@ export const api = {
             return apiUrl(`/admin/audit?${qs}`);
         },
         updateSso: (data: UpdateSsoInput) => put<IOrgSettings>('/admin/sso', data),
+        email: {
+            get: () => get<IEmailSettings>('/admin/email'),
+            update: (data: UpdateEmailInput) => put<IEmailSettings>('/admin/email', data),
+            // A failed send is a 400 { ok: false, error }, which request() throws with `error` as the message.
+            test: () => post<{ ok: true }>('/admin/email/test', {}),
+        },
         teams: () => get<ITeamDetail[]>('/admin/teams'),
         createTeam: (input: { name: string; idp_group: string | null }) => post<ITeam>('/admin/teams', input),
         updateTeam: (id: string, input: { name: string; idp_group?: string | null }) =>
