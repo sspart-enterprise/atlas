@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IGithubIssuesSyncResult } from '@atlas/shared';
+import pg from 'pg';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => undefined,
@@ -417,6 +418,25 @@ describe('githubIssuesSync push and tick', () => {
         expect(await ghRow()).toMatchObject({ pushed_status: 'ready', posted_comment_ids: [1001], done_synced_at: null });
         await githubIssuesSync.tick();
         expect(posted).toHaveLength(1);
+    });
+
+    it('the tick skips, without waiting, while another replica holds the sync lock', async () => {
+        issues = [issue(12)];
+        await sync();
+        const other = new pg.Client({ connectionString: process.env['DATABASE_URL'] });
+        await other.connect();
+        try {
+            await other.query(`select pg_advisory_lock(hashtext('atlas:trackers:github-issues'))`);
+            const started = Date.now();
+            await githubIssuesSync.tick();
+            expect(Date.now() - started).toBeLessThan(1000);
+            expect(posted).toHaveLength(0);
+            await other.query(`select pg_advisory_unlock(hashtext('atlas:trackers:github-issues'))`);
+            await githubIssuesSync.tick();
+            expect(posted).toHaveLength(1);
+        } finally {
+            await other.end();
+        }
     });
 
     it("b) in_review lists every PR of the issue's own repo with its state, never a sibling repo's", async () => {

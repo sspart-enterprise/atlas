@@ -46,10 +46,12 @@
 //                and-deleted remote branches.
 //            (`cleanupWorktreeAfterPush` in this module.)
 //
-// Concurrency: `withProjectGitLock(projectId, ...)` wraps each of the
-// four exported entry points (`ensureWorktree`, `pushWorktree`,
-// `openPullRequest`, `cleanupWorktreeAfterPush`). In-process only — a
-// future multi-process orchestrator needs `pg_advisory_lock`.
+// Concurrency: `withProjectGitLock(<project repo id>, ...)` wraps each of the
+// exported entry points (`ensureWorktree`, `pushWorktree`, `syncWorktreeWithBase`,
+// `openPullRequest`, `cleanupWorktreeAfterPush`); every caller passes the
+// repo id (the parameters named `projectId` predate multi-repo projects), so
+// all operations on one clone share a key. In runner mode the lock also holds
+// across API replicas (`project-git-lock.ts`).
 // ============================================================================
 
 import { execFile } from 'node:child_process';

@@ -27,7 +27,7 @@ import { tasksService } from './tasks.js';
 import { type TrackerBridge, assertTaskWorkflow, milestoneLine, quoteUntrusted, taskPullRequests } from './tracker-common.js';
 import { open, seal } from './user-preferences.js';
 import { workflowsService } from './workflows.js';
-import { withAdvisoryLock } from './cluster-lock.js';
+import { tryWithAdvisoryLock, withAdvisoryLock } from './cluster-lock.js';
 
 // Jira bridge (ADR 0016, sources per repo from ADR 0017). No AI anywhere: the
 // one-minute scheduler tick runs each source's JQL, with its owner's own Jira
@@ -1484,13 +1484,17 @@ async function push(
 // ── Orchestration ────────────────────────────────────────────────────────────
 
 let running: Promise<unknown> | null = null;
+const LOCK_KEY = 'atlas:trackers:jira';
 
 // Stops the tick and "Sync now" (on this replica or another) from importing
 // the same issue twice: one pass at a time per replica, and the advisory lock
 // across replicas.
-async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+async function exclusive<T>(
+    fn: () => Promise<T>,
+    lock: (fn: () => Promise<T>) => Promise<T> = (f) => withAdvisoryLock(LOCK_KEY, f),
+): Promise<T> {
     while (running) await running.catch(() => undefined);
-    const p = withAdvisoryLock('atlas:trackers:jira', fn);
+    const p = lock(fn);
     running = p;
     try {
         return await p;
@@ -1584,6 +1588,12 @@ async function fullSync(
 
 const ready = (u: UserRow | undefined): boolean => connected(u) && u.jira_enabled;
 
+// The minute tick skips a pass another replica holds (a long "Sync now") rather
+// than wait: waiting would stall the rest of that minute's jobs.
+const tickLock = async (f: () => Promise<void>): Promise<void> => {
+    await tryWithAdvisoryLock(LOCK_KEY, f);
+};
+
 async function tick(now: Date = new Date()): Promise<void> {
     if (running) return;
     const owners = (
@@ -1612,7 +1622,7 @@ async function tick(now: Date = new Date()): Promise<void> {
                 // Recorded on that owner's row; one bad token never stops the next owner.
             }
         }
-    });
+    }, tickLock);
 }
 
 export const jiraSync = {

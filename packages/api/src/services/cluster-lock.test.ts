@@ -3,7 +3,7 @@ import pg from 'pg';
 import { sql } from 'kysely';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { db } from '../db/kysely-client.js';
-import { claimTick, withAdvisoryLock } from './cluster-lock.js';
+import { claimTick, tryWithAdvisoryLock, withAdvisoryLock } from './cluster-lock.js';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const clients: pg.Client[] = [];
@@ -69,6 +69,20 @@ describe('withAdvisoryLock', () => {
             }),
         ).rejects.toThrow('x');
         await expect(withAdvisoryLock('k', async () => 1)).resolves.toBe(1);
+    });
+
+    it('tryWithAdvisoryLock skips fn while another session holds the key, and runs it once free', async () => {
+        const other = await rawClient();
+        await other.query(`select pg_advisory_lock(hashtext('k'))`);
+        let ran = 0;
+        expect(await tryWithAdvisoryLock('k', async () => void ran++)).toBe(false);
+        await other.query(`select pg_advisory_unlock(hashtext('k'))`);
+        expect(await tryWithAdvisoryLock('k', async () => void ran++)).toBe(true);
+        expect(ran).toBe(1);
+        // released again: the other session can take it at once
+        const { rows } = await other.query<{ got: boolean }>(`select pg_try_advisory_lock(hashtext('k')) as got`);
+        expect(rows[0]?.got).toBe(true);
+        await other.query(`select pg_advisory_unlock(hashtext('k'))`);
     });
 
     it('many held locks whose work uses the main pool do not starve it', async () => {

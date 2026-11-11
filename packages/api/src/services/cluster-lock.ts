@@ -41,6 +41,7 @@ function locks(): pg.Pool {
     return lockPool;
 }
 
+// ponytail: if the lock connection drops while `fn` runs, Postgres frees the lock and exclusion is lost for the rest of `fn` — only logged; abort `fn` on loss if that ever matters.
 const logLost = (err: Error) => {
     process.stderr.write(`[cluster-lock] lock connection lost: ${err.message}\n`);
 };
@@ -51,13 +52,36 @@ const logLost = (err: Error) => {
  * queries use the main pool as usual.
  */
 export async function withAdvisoryLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const held = await locked(key, true, fn);
+    // A waiting lock is always taken, so `fn` always ran.
+    return (held as { value: T }).value;
+}
+
+/**
+ * Run `fn` only if the advisory lock `key` is free right now; false when
+ * another session holds it (`fn` did not run). For periodic work that must
+ * not stall behind a long holder.
+ */
+export async function tryWithAdvisoryLock(key: string, fn: () => Promise<unknown>): Promise<boolean> {
+    return (await locked(key, false, fn)) !== null;
+}
+
+async function locked<T>(key: string, wait: boolean, fn: () => Promise<T>): Promise<{ value: T } | null> {
     const conn = await locks().connect();
     conn.on('error', logLost);
     let healthy = false;
     try {
-        await conn.query('select pg_advisory_lock(hashtext($1))', [key]);
+        if (wait) {
+            await conn.query('select pg_advisory_lock(hashtext($1))', [key]);
+        } else {
+            const { rows } = await conn.query<{ got: boolean }>('select pg_try_advisory_lock(hashtext($1)) as got', [key]);
+            if (!rows[0]?.got) {
+                healthy = true;
+                return null;
+            }
+        }
         try {
-            return await fn();
+            return { value: await fn() };
         } finally {
             await conn.query('select pg_advisory_unlock(hashtext($1))', [key]).then(
                 () => {

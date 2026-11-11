@@ -12,7 +12,7 @@ import { projectReposService } from './project-repos.js';
 import { assertOwnerEligible, tasksService } from './tasks.js';
 import { type TrackerBridge, assertTaskWorkflow, milestoneLine, quoteUntrusted, taskPullRequests } from './tracker-common.js';
 import { workflowsService } from './workflows.js';
-import { withAdvisoryLock } from './cluster-lock.js';
+import { tryWithAdvisoryLock, withAdvisoryLock } from './cluster-lock.js';
 
 // GitHub Issues bridge (Wave 4b). A source = one project repo + the labels an
 // issue must all carry; it syncs with the repo's own credential and its
@@ -478,13 +478,17 @@ async function push(projectId: string | null, result: IGithubIssuesSyncResult): 
 const emptyResult = (): IGithubIssuesSyncResult => ({ imported: 0, queued: 0, needs_workflow: 0, updated: 0, comments_posted: 0 });
 
 let running: Promise<unknown> | null = null;
+const LOCK_KEY = 'atlas:trackers:github-issues';
 
 // The import has no transaction, so two overlapping passes (tick + "Sync now",
 // on this replica or another) could each import the same issue: one pass at a
 // time per replica, and the advisory lock across replicas.
-async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+async function exclusive<T>(
+    fn: () => Promise<T>,
+    lock: (fn: () => Promise<T>) => Promise<T> = (f) => withAdvisoryLock(LOCK_KEY, f),
+): Promise<T> {
     while (running) await running.catch(() => undefined);
-    const p = withAdvisoryLock('atlas:trackers:github-issues', fn);
+    const p = lock(fn);
     running = p;
     try {
         return await p;
@@ -492,6 +496,12 @@ async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
         running = null;
     }
 }
+
+// The minute tick skips a pass another replica holds (a long "Sync now") rather
+// than wait: waiting would stall the rest of that minute's jobs.
+const tickLock = async (f: () => Promise<void>): Promise<void> => {
+    await tryWithAdvisoryLock(LOCK_KEY, f);
+};
 
 /** The scheduler's minute tick: pull the sources that are due, then push. Never throws. */
 async function tick(now: Date = new Date()): Promise<void> {
@@ -511,7 +521,7 @@ async function tick(now: Date = new Date()): Promise<void> {
                 }
             }
             await push(null, result);
-        });
+        }, tickLock);
     } catch {
         // Errors are recorded on the sources; the scheduler must keep going.
     }
