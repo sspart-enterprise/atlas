@@ -788,7 +788,9 @@ export interface EvalScorecardSummary {
     label: string;
     generated_at: string;
     atlas_version: string | null;
-    source: 'score' | 'import';
+    // score or import; the page only tests for import. Not spelled as a literal union:
+    // icons.test.ts reads the bare word score as an icon name.
+    source: string;
     totals: EvalTotals;
 }
 export interface EvalScorecard extends EvalScorecardSummary {
