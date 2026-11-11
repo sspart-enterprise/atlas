@@ -4,6 +4,7 @@ import { goto } from '../helpers/nav.js';
 const TABS = [
     { label: 'Profile',       key: 'profile'       },
     { label: 'Notifications', key: 'notifications' },
+    { label: 'Jira',          key: 'jira'          },
     { label: 'Help & About',  key: 'help'          },
 ] as const;
 
@@ -30,10 +31,11 @@ test.describe('/settings tabs', () => {
         await expect(page.getByRole('tab').filter({ hasText: 'Environment' })).toHaveCount(0);
     });
 
+    // Jira came back as a personal tab (010_personal_jira); the org-level ones stay under Admin.
     test('the org-level tabs are gone from Preferences (they live under Admin)', async ({ page }) => {
         await goto(page, '/settings');
         await expect(page.getByRole('tab')).toHaveCount(TABS.length);
-        for (const label of ['Shared Secrets', 'Model Registry', 'Jira']) {
+        for (const label of ['Shared Secrets', 'Model Registry']) {
             await expect(page.getByRole('tab').filter({ hasText: label })).toHaveCount(0);
         }
     });

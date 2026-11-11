@@ -102,7 +102,8 @@ async function serveFixture(page: Page): Promise<void> {
     );
     // Quiet hours on, so the held row can name its send time.
     await page.route(
-        (url) => url.pathname === '/api/settings',
+        // Quiet hours are a personal preference now; the held row reads them from there.
+        (url) => url.pathname === '/api/me/preferences',
         async (r) => {
             if (r.request().method() !== 'GET') return r.continue();
             const res = await r.fetch();
@@ -234,7 +235,7 @@ test.describe('/notifications feed routing', () => {
 
     const cases: Array<[string, RegExp]> = [
         ['Stand-up notes', /\/reminders$/],
-        ['Jira sync failed', /\/admin\/jira$/],
+        ['Jira sync failed', /\/settings\?tab=jira$/],
         ['Delivery needs you on ATL-12', /\/workflows\/wf-e2e\/runs\/run-e2e$/],
     ];
     for (const [text, url] of cases) {
