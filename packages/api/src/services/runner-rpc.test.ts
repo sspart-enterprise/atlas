@@ -8,7 +8,7 @@ import { FakeSocket, SIMULATED_CAPS, connectFake, helloMsg, makeRunner, until } 
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent } from '../../tests/_items.js';
 import { createPeer, type Peer } from '../../tests/_peer.js';
-import { replicaId, replicaTimings, startReplica, stopReplica } from './replica.js';
+import { refreshLive, replicaId, replicaTimings, startReplica, stopReplica } from './replica.js';
 import { busHooks, startBus, stopBus } from './replica-bus.js';
 import {
     RunnerGoneError,
@@ -678,13 +678,59 @@ describe('across replicas: jobs', () => {
         sock.receive({ type: 'job.result', job_id: jobId, ok: false, error: 'cancelled' });
         await until(() => peer.received.some((m) => m.t === 'runner.from'), 'forwarded');
     });
+    it('g3) a job whose waiting replica died while the holder relayed it is cancelled at its next event', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        const caller = await createPeer();
+        try {
+            const jobId = await insertJob({ runner_id: runner.id, replica_id: caller.id, status: 'running' });
+            const event = { type: 'job.event', job_id: jobId, stream: 'stdout', lines: ['x'] };
+            sock.receive(event);
+            await until(() => caller.received.some((m) => m.t === 'runner.from'), 'relayed');
+            await testDb.updateTable('runner_jobs').set({ status: 'lost' }).where('id', '=', jobId).execute();
+            await testDb.deleteFrom('api_replicas').where('id', '=', caller.id).execute();
+            await refreshLive();
+            sock.receive(event);
+            await until(() => sock.of('job.cancel').some((m) => m.job_id === jobId), 'cancel');
+            expect(caller.received.filter((m) => m.t === 'runner.from')).toHaveLength(1);
+        } finally {
+            await caller.close();
+        }
+    });
+    it('g4) a Stop that outran the job start is repeated by the holder at the first event', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        const jobId = await insertJob({ runner_id: runner.id, replica_id: peer.id, status: 'cancelled' });
+        sock.receive({ type: 'job.event', job_id: jobId, stream: 'stdout', lines: ['x'] });
+        await until(() => sock.of('job.cancel').some((m) => m.job_id === jobId), 'cancel');
+        await until(() => peer.received.some((m) => m.t === 'runner.from'), 'still relayed');
+    });
+    it('g5) a frame naming another runner’s job is not relayed', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        const other = await makeRunner('desk');
+        const jobId = await insertJob({ runner_id: other.id, replica_id: peer.id, status: 'running' });
+        sock.receive({ type: 'job.result', job_id: jobId, ok: true, result: 1 });
+        await until(() => sock.of('ack').length === 1, 'acked');
+        expect(peer.received.some((m) => m.t === 'runner.from')).toBe(false);
+    });
     it('h) a revoke on another replica closes the socket here and fails this replica’s jobs at once', async () => {
         await connect(runner, { instance: 'i1' }, sock);
         const p = callRunner(runner.id, 'command.run', {});
         await until(() => sock.of('job.start').length === 1, 'start');
+        await setRunner(runner.id, { revoked_at: new Date().toISOString() });
         await peer.broadcast({ t: 'runner.revoked', runnerId: runner.id });
         await expect(p).rejects.toBeInstanceOf(RunnerGoneError);
         expect(sock.closed?.code).toBe(RUNNER_CLOSE.refused);
+    });
+    it('h3) a revoke message for a runner the database does not show revoked is ignored', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        await peer.broadcast({ t: 'runner.revoked', runnerId: runner.id });
+        await new Promise((r) => setTimeout(r, 200));
+        expect(sock.closed).toBeNull();
+    });
+    it('h4) a runner re-keyed on another replica loses its socket here', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        await setRunner(runner.id, { token_hash: 'h-rotated' });
+        await peer.broadcast({ t: 'runner.revoked', runnerId: runner.id });
+        await until(() => sock.closed?.code === RUNNER_CLOSE.refused, 'closed');
     });
     it('h2) a revoke here is announced to the other replicas', async () => {
         await connect(runner, { instance: 'i1' }, sock);

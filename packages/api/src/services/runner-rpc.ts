@@ -70,6 +70,8 @@ interface IConnection {
     liveJobs: Set<string>;
     /** Set once this replica's claim on the row committed; see `refreshRemoteRunners`. */
     claimSeq: number | null;
+    /** The token hash the claim saw; a `runner.revoked` from another replica closes the socket only if the row was revoked or re-keyed since. */
+    tokenHash: string | null;
 }
 
 interface IPendingJob {
@@ -199,6 +201,7 @@ async function markOffline(runnerId: string): Promise<void> {
 function dropConnection(conn: IConnection): void {
     if (connections.get(conn.runner.id) !== conn) return;
     connections.delete(conn.runner.id);
+    forgetRoutes(conn.runner.id);
     startGrace(conn.runner.id);
     void markOffline(conn.runner.id).then(() => busBroadcast({ t: 'runners.changed' }));
     terminalHooks.drop?.(conn.runner.id);
@@ -221,6 +224,8 @@ function onRunnerMoved(runnerId: string): void {
 }
 
 /** A frame sent while a bus connection was down is gone: resend every remote job's start, so a missed result comes back. */
+// ponytail: resends every remote job's full payload, once per reconnect and once per replica's `runner.resync`;
+// send a "results owed?" probe instead if payloads or replica counts grow.
 function resyncRemoteJobs(): void {
     for (const job of pending.values()) if (remote.has(job.runnerId)) resend(job);
 }
@@ -270,6 +275,7 @@ async function readRemote(): Promise<void> {
             }
             // The runner process moved to another replica.
             connections.delete(id);
+            forgetRoutes(id);
             conn.socket.close(RUNNER_CLOSE.replaced, 'replaced');
         }
         if (prev.get(id)?.replica !== info.replica) onRunnerMoved(id);
@@ -299,6 +305,9 @@ export async function closeRunnerSockets(): Promise<void> {
  * cancel, its agent CLI keeps writing in the worktree while the retried step starts a second one there.
  */
 export async function loseJobsOf(deadId: string): Promise<void> {
+    // On a booting replica's first beat the mirror is still empty (and the bus not started): a cancel that
+    // cannot be routed now is sent by the holder at the job's next event, or at the runner's next hello.
+    await refreshRemoteRunners();
     const rows = await db
         .updateTable('runner_jobs')
         .set({ status: 'lost', finished_at: new Date().toISOString() })
@@ -318,7 +327,7 @@ export function registerRunnerBus(): void {
         if (conn) send(conn.socket, m['msg'] as ServerToRunner);
     });
     onBus('runner.from', (m) => onFrame(m['runnerId'] as string, m['msg'] as RunnerToServer, null));
-    onBus('runner.revoked', (m) => dropRevoked(m['runnerId'] as string));
+    onBus('runner.revoked', (m) => onRemoteRevoke(m['runnerId'] as string));
     onBus('runner.resync', resyncRemoteJobs);
     replicaHooks.beat.push(refreshRemoteRunners);
     // Order matters: cancel the dead replica's jobs while its runners still route, then release them.
@@ -328,6 +337,16 @@ export function registerRunnerBus(): void {
         busBroadcast({ t: 'runner.resync' });
         refreshRemoteRunners().catch((err: unknown) => appLog().warn({ err }, '[runner] presence refresh after reconnect failed'));
     });
+}
+
+/** Another replica revoked or re-keyed a runner. The sender is unauthenticated, so the row decides. */
+async function onRemoteRevoke(runnerId: string): Promise<void> {
+    const row = await db.selectFrom('runners').select(['revoked_at', 'token_hash']).where('id', '=', runnerId).executeTakeFirst();
+    if (!row) return;
+    const conn = connections.get(runnerId);
+    const rekeyed = conn !== undefined && conn.tokenHash !== null && conn.tokenHash !== row.token_hash;
+    // A re-keyed runner held elsewhere: its jobs here wait out the grace and follow the new process.
+    if (row.revoked_at !== null || rekeyed) dropRevoked(runnerId);
 }
 
 function dropRevoked(runnerId: string): void {
@@ -398,6 +417,7 @@ async function onHello(
         lastSeen: Date.now(),
         liveJobs: new Set(msg.live_jobs),
         claimSeq: null,
+        tokenHash: null,
     };
     connections.set(runner.id, conn);
     // Accept traffic (and a close) from here on, not after the awaits below:
@@ -431,7 +451,7 @@ async function onHello(
                 eb('connected_replica', 'not in', eb.selectFrom('api_replicas').select('id').where('heartbeat_at', '>', deadAfter)),
             ]),
         )
-        .returning('id')
+        .returning(['id', 'token_hash'])
         .executeTakeFirst();
     if (!claimed) {
         if (connections.get(runner.id) === conn) connections.delete(runner.id);
@@ -440,6 +460,7 @@ async function onHello(
         return;
     }
     conn.claimSeq = ++claimSeq;
+    conn.tokenHash = claimed.token_hash;
     onlinePeak = Math.max(onlinePeak, onlineCount());
     // The socket closed while the row was written: its jobs are in their grace period now,
     // and the offline write may have run before the claim landed.
@@ -504,25 +525,40 @@ async function onResult(job: IPendingJob, msg: Extract<RunnerToServer, { type: '
 type JobFrame = Extract<RunnerToServer, { type: 'job.event' | 'job.result' }>;
 
 /**
- * Holder side: which live replica waits for a job this replica did not start. Cached per job so a stream of
- * events costs one read; forgotten at the result.
+ * Holder side: where a job this replica did not start is relayed. Only a live route is kept (so a runner's
+ * made-up job ids never grow it), checked against the live replicas at each frame and forgotten at the result
+ * or when the runner leaves. Each lookup chains on the job's previous one, so its frames leave in order.
  */
-// ponytail: an entry whose result never passes through here (the runner moved away) stays until restart; a few bytes per job.
-const owners = new Map<string, Promise<string | null>>();
+const routes = new Map<string, { runnerId: string; route: Promise<string | null> }>();
 
-function ownerOf(jobId: string, fresh: boolean): Promise<string | null> {
-    const prior = owners.get(jobId) ?? Promise.resolve(null);
-    if (!fresh && owners.has(jobId)) return prior;
-    // Chained on the earlier lookup, so frames of one job leave in the order they arrived.
-    const next = prior.then(async () => {
-        const row = await db.selectFrom('runner_jobs').select(['replica_id', 'status']).where('id', '=', jobId).executeTakeFirst();
-        // `cancelled` is still waiting: the runner's answer to the cancel settles the caller's promise.
-        const waiting = row && ['queued', 'sent', 'running', 'cancelled'].includes(row.status);
-        const owner = waiting ? row.replica_id : null;
-        return owner && owner !== replicaId() && liveReplicaIds().includes(owner) ? owner : null;
+function forgetRoutes(runnerId: string): void {
+    for (const [jobId, r] of routes) if (r.runnerId === runnerId) routes.delete(jobId);
+}
+
+function ownerOf(runnerId: string, msg: JobFrame): Promise<string | null> {
+    const jobId = msg.job_id;
+    const prior = routes.get(jobId)?.route ?? Promise.resolve(null);
+    const route = prior
+        .then(async (cached) => {
+            if (msg.type === 'job.event' && cached && liveReplicaIds().includes(cached)) return cached;
+            const row = await db.selectFrom('runner_jobs').select(['replica_id', 'status', 'runner_id']).where('id', '=', jobId).executeTakeFirst();
+            if (!row || row.runner_id !== runnerId) return null;
+            // Still running a job the server gave up on or stopped (a dead caller's job, a Stop that outran the start):
+            // stop it from here, where the runner is reachable.
+            if (msg.type === 'job.event' && ['lost', 'failed', 'cancelled'].includes(row.status)) sendToRunner(runnerId, { type: 'job.cancel', job_id: jobId });
+            // `cancelled` is still waiting: the runner's answer to the cancel settles the caller's promise.
+            const owner = ['queued', 'sent', 'running', 'cancelled'].includes(row.status) ? row.replica_id : null;
+            return owner && owner !== replicaId() && liveReplicaIds().includes(owner) ? owner : null;
+        })
+        .catch((err: unknown) => {
+            appLog().warn({ err, jobId }, '[runner] job route lookup failed');
+            return null;
+        });
+    routes.set(jobId, { runnerId, route });
+    void route.then((owner) => {
+        if ((owner === null || msg.type === 'job.result') && routes.get(jobId)?.route === route) routes.delete(jobId);
     });
-    owners.set(jobId, next.catch(() => null));
-    return next;
+    return route;
 }
 
 /**
@@ -559,8 +595,7 @@ function onFrame(runnerId: string, msg: RunnerToServer, conn: IConnection | null
 
 async function forward(runnerId: string, msg: JobFrame): Promise<void> {
     const isResult = msg.type === 'job.result';
-    const owner = await ownerOf(msg.job_id, isResult);
-    if (isResult) owners.delete(msg.job_id);
+    const owner = await ownerOf(runnerId, msg);
     if (owner) {
         // The owner acknowledges once it has settled the job (`runner.to`).
         busSendTo(owner, { t: 'runner.from', runnerId, msg });
@@ -705,7 +740,7 @@ export function resetRunnerGateway(): void {
     remote = new Map();
     for (const job of pending.values()) settle(job);
     pending.clear();
-    owners.clear();
+    routes.clear();
     onlinePeak = 0;
     if (sweeper) clearInterval(sweeper);
     sweeper = null;
