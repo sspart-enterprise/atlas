@@ -27,6 +27,8 @@ import type {
     ITaskFullResponse,
     ISubTaskFullResponse,
     IAgentRun,
+    IGithubIssueSource,
+    IGithubIssuesSyncResult,
     IJiraConfig,
     IJiraSource,
     IJiraSyncResult,
@@ -289,6 +291,11 @@ export type UpdatePreferencesInput = Partial<
 >;
 
 /** A source's editable fields; it belongs to a project, so `project_id` and `id` are the route. */
+export type GithubIssueSourceInput = {
+    repo_id: string;
+    labels: string[];
+    workflow_id: string | null;
+};
 export type JiraSourceInput = Pick<IJiraSource, 'jql' | 'workflow_id' | 'repo_ids'>;
 
 const get = <T>(path: string) => request<T>(path);
@@ -412,6 +419,19 @@ export const api = {
         disconnect: () => request<IJiraConfig>('/me/jira', { method: 'DELETE' }),
     },
     // Migration 010 — sources are a project's query+workflow+repos combos.
+    githubIssues: {
+        list: (projectId: string) =>
+            get<IGithubIssueSource[]>(`/projects/${projectId}/github-issue-sources`),
+        create: (projectId: string, data: GithubIssueSourceInput) =>
+            post<IGithubIssueSource>(`/projects/${projectId}/github-issue-sources`, data),
+        update: (projectId: string, id: number, data: Partial<Omit<GithubIssueSourceInput, 'repo_id'>>) =>
+            patch<IGithubIssueSource>(`/projects/${projectId}/github-issue-sources/${id}`, data),
+        remove: (projectId: string, id: number) =>
+            del(`/projects/${projectId}/github-issue-sources/${id}`),
+        sync: (projectId: string) =>
+            post<IGithubIssuesSyncResult>(`/projects/${projectId}/github-issues-sync`, {}),
+    },
+
     jiraSources: {
         list: (projectId: string) => get<IJiraSource[]>(`/projects/${projectId}/jira-sources`),
         create: (projectId: string, data: JiraSourceInput) =>

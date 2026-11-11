@@ -158,12 +158,12 @@ test.describe('Jira bridge', () => {
         // used to rely on Sync now running from a switched-off bridge, which
         // is the bug that let a disabled integration post one comment to a
         // live board and then go silent for good.
-        await expect(page.getByRole('button', { name: 'Sync now' })).toBeDisabled();
+        await expect(page.getByRole('button', { name: 'Sync now' }).last()).toBeDisabled();
         // click(), not check(): the switch reflects server config, so its checked
         // state only settles after the PUT round-trips and the query updates.
         await page.getByLabel('Jira sync enabled').click();
         await expect(page.getByText('Jira sync on')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Sync now' })).toBeEnabled();
+        await expect(page.getByRole('button', { name: 'Sync now' }).last()).toBeEnabled();
 
         // The token never comes back from the API.
         const cfgRes = await request.get(`${API}/api/me/jira`);
@@ -174,14 +174,14 @@ test.describe('Jira bridge', () => {
         const projects = await apiGet<{ id: string; name: string }[]>(request, '/api/projects');
         const projectId = projects.find((p) => p.name === PROJECT_NAME)?.id ?? projects[0]!.id;
         await goto(page, `/projects/${projectId}?tab=jira`);
-        await page.getByRole('button', { name: 'Add source' }).click();
+        await page.getByRole('button', { name: 'Add source' }).last().click();
         await page.getByLabel('JQL').fill('project = FAKE');
         await page.getByLabel('Workflow').click();
         await page.getByRole('option', { name: workflowName }).click();
         await page.getByRole('button', { name: 'Save' }).click();
         await expect(page.getByText('Source added')).toBeVisible();
 
-        await page.getByRole('button', { name: 'Sync now' }).click();
+        await page.getByRole('button', { name: 'Sync now' }).last().click();
         await expect(page.getByText(/Jira sync for .+: 1 imported/)).toBeVisible();
 
         const tasks = await apiGet<
@@ -222,7 +222,7 @@ test.describe('Jira bridge', () => {
         // The next sync reports Done to Jira and closes the issue.
         calls = [];
         await goto(page, '/settings?tab=jira');
-        await page.getByRole('button', { name: 'Sync now' }).click();
+        await page.getByRole('button', { name: 'Sync now' }).last().click();
         await expect(page.getByText(/Jira sync:/)).toBeVisible();
         const final = calls.filter((c) => c.method === 'POST' && c.path.endsWith('/comment'));
         expect(final).toHaveLength(1);
@@ -234,7 +234,7 @@ test.describe('Jira bridge', () => {
 
         // Idempotent: another sync neither re-imports nor re-closes.
         calls = [];
-        await page.getByRole('button', { name: 'Sync now' }).click();
+        await page.getByRole('button', { name: 'Sync now' }).last().click();
         await expect(page.getByText(/Jira sync( for .+)?: 0 imported, 0 comment\(s\) posted/)).toBeVisible();
         expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
     });
@@ -304,7 +304,7 @@ test.describe('Jira bridge', () => {
         await extra.blur();
         await expect.poll(async () => (await cfg()).extra_fields).toEqual([]);
 
-        const sync = page.getByRole('button', { name: 'Sync now' });
+        const sync = page.getByRole('button', { name: 'Sync now' }).last();
         await expect(sync).toBeDisabled();
         await page.getByLabel('Jira sync enabled').click();
         await expect.poll(async () => (await cfg()).enabled).toBe(true);

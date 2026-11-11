@@ -28,7 +28,7 @@ const ROUTES: Route[] = [
     { name: 'project tasks', path: `${P}?tab=tasks`, ready: (p) => p.getByText(/Showing \d+ tasks? in this project/), actions: (p) => [p.getByRole('link', { name: 'Open in Tasks' }), p.getByRole('button', { name: /ETM-1\b/ })] },
     { name: 'project guard-rails', path: `${P}?tab=guardrails`, ready: (p) => p.getByText('Guard-rails are active'), actions: (p) => [p.getByRole('button', { name: 'Add rule' }).first(), p.getByRole('tab', { name: /Scripts/ })] },
     { name: 'project repos', path: `${P}?tab=repos`, ready: (p) => p.getByTestId('repo-row-project'), actions: (p) => [p.getByRole('button', { name: 'Add repo' }), p.getByRole('button', { name: 'Actions for project' })] },
-    { name: 'project jira', path: `${P}?tab=jira`, ready: (p) => p.getByText('Jira sources'), actions: (p) => [p.getByRole('button', { name: 'Add source' }), p.getByLabel('Jira statuses for Ready')] },
+    { name: 'project jira', path: `${P}?tab=jira`, ready: (p) => p.getByText('Jira sources'), actions: (p) => [p.getByRole('button', { name: 'Add source' }).last(), p.getByLabel('Jira statuses for Ready')] },
     { name: 'project setup', path: `${P}?tab=setup`, ready: (p) => p.getByText('Setup scripts'), actions: (p) => [p.getByRole('button', { name: 'Edit setup scripts for project' }), p.getByRole('combobox', { name: /Default workflow/ })] },
     { name: 'project history', path: `${P}?tab=history`, ready: (p) => p.getByText('Agent activity'), actions: (p) => [p.getByRole('tab', { name: /Overview/ })] },
     { name: 'tasks list', path: '/tasks', ready: (p) => p.getByText('E2E linked task'), actions: (p) => [p.getByRole('button', { name: 'New task' }), p.getByLabel('Search tasks'), p.getByRole('button', { name: /E2E linked task/ })] },

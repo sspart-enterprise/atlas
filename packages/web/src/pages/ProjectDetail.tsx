@@ -39,6 +39,10 @@ const DeleteProjectModal = lazyNamed(
     'DeleteProjectModal'
 );
 // Setup-tab only (project admins): kept out of the page's first-visit bundle.
+const ProjectGithubIssuesCard = lazyNamed(
+    () => import('./project/ProjectGithubIssuesCard.js'),
+    'ProjectGithubIssuesCard'
+);
 const BranchPrefixCard = lazyNamed(() => import('./project/BranchPrefixCard.js'), 'BranchPrefixCard');
 const ProjectBudgetCard = lazyNamed(() => import('./project/ProjectBudgetCard.js'), 'ProjectBudgetCard');
 const ProjectEnvSecretsModal = lazyNamed(
@@ -372,7 +376,7 @@ export function ProjectDetail() {
                             </Box>
                         }
                         iconPosition="start"
-                        label="Jira"
+                        label="Trackers"
                     />
                 )}
                 {canAdmin && (
@@ -460,6 +464,9 @@ export function ProjectDetail() {
                     )}
                     {currentTab === 'jira' && (
                         <>
+                            <Suspense fallback={null}>
+                                <ProjectGithubIssuesCard project={project} />
+                            </Suspense>
                             <ProjectJiraCard project={project} />
                             <JiraStatusMapCard key={project.id} project={project} />
                         </>
