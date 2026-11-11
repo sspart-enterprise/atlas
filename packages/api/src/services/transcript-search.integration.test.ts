@@ -12,8 +12,13 @@ vi.mock('./external-notifications.js', () => {
 vi.mock('./web-push.js', () => ({ sendWebPushForNotification: vi.fn().mockResolvedValue(undefined) }));
 // Cold-transforming the engine on `notifyStep`'s dynamic import costs seconds; these runs have no step.
 vi.mock('./workflow-engine.js', () => ({ onStepFinished: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('./cli-dialects.js', async (importOriginal) => {
+    const real = await importOriginal<typeof import('./cli-dialects.js')>();
+    return { ...real, extractSearchText: vi.fn(real.extractSearchText) };
+});
 
 import { completeRun, errorRun } from './agent-runner.js';
+import { extractSearchText } from './cli-dialects.js';
 import { backfillTranscriptSearch, indexRunTranscript } from './transcript-search.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
@@ -104,19 +109,42 @@ describe('transcript search index', () => {
         await seedRun('r-live', { status: 'in_progress', output_text: '[stderr] streaming' });
         await seedSession(sessionId, '{"type":"user","message":{"content":"hello"}}');
         const [a, b] = await Promise.all([backfillTranscriptSearch(), backfillTranscriptSearch()]);
-        expect(await backfillTranscriptSearch()).toBe(0);
+        expect(await backfillTranscriptSearch()).toEqual({ written: 0, more: false });
         const rows = await testDb.selectFrom('transcript_search').select(['run_id', 'cli_session_id', 'body']).execute();
         expect(rows).toHaveLength(4);
         expect(rows.some((r) => r.run_id === 'r-live')).toBe(false);
         expect(rows.find((r) => r.run_id === 'r-3')?.body).toBe('');
         expect(rows.find((r) => r.cli_session_id === sessionId)?.body).toContain('hello');
-        expect(a + b).toBeGreaterThanOrEqual(4);
+        expect(a.written + b.written).toBeGreaterThanOrEqual(4);
     });
 
     it('e2) backfill works through the backlog in batches', async () => {
         for (const id of ['r-1', 'r-2', 'r-3']) await seedRun(id, { status: 'completed', output_text: `[stderr] ${id}` });
-        expect(await backfillTranscriptSearch(2)).toBe(2);
-        expect(await backfillTranscriptSearch(2)).toBe(1);
-        expect(await backfillTranscriptSearch(2)).toBe(0);
+        expect(await backfillTranscriptSearch(2)).toEqual({ written: 2, more: true });
+        expect(await backfillTranscriptSearch(2)).toEqual({ written: 1, more: false });
+        expect(await backfillTranscriptSearch(2)).toEqual({ written: 0, more: false });
+    });
+
+    it('e3) a transcript that cannot be extracted is indexed empty and the backlog still drains', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        for (const id of ['r-1', 'r-2', 'r-3']) await seedRun(id, { status: 'completed', output_text: `[stderr] ${id}` });
+        vi.mocked(extractSearchText).mockImplementation(() => {
+            throw new Error('parser blew up');
+        });
+        try {
+            expect(await backfillTranscriptSearch(2)).toEqual({ written: 2, more: true });
+            expect(await backfillTranscriptSearch(2)).toEqual({ written: 1, more: false });
+        } finally {
+            vi.mocked(extractSearchText).mockRestore();
+            warn.mockRestore();
+        }
+        const rows = await testDb.selectFrom('transcript_search').select('body').execute();
+        expect(rows.map((r) => r.body)).toEqual(['', '', '']);
+    });
+
+    it('e4) a JSON-escaped NUL in a transcript is dropped, not a failed index write', async () => {
+        await seedRun('r-nul', { status: 'completed', output_text: '{"type":"result","result":"a\\u0000b"}' });
+        await backfillTranscriptSearch();
+        expect((await body('run_id', 'r-nul'))?.body).toContain('ab');
     });
 });

@@ -246,7 +246,11 @@ async function main(): Promise<void> {
     void (async () => {
         try {
             let total = 0;
-            for (let n = await backfillTranscriptSearch(); n > 0; n = await backfillTranscriptSearch()) total += n;
+            for (let more = true; more; ) {
+                const page = await backfillTranscriptSearch();
+                total += page.written;
+                more = page.more;
+            }
             server.log.info(`[transcript-search] backfilled ${total} transcripts`);
         } catch (err) {
             server.log.error({ err }, '[transcript-search] backfill failed');

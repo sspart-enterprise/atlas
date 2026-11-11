@@ -188,5 +188,6 @@ export const SEARCH_TEXT_CAP = 200_000;
 /** The searchable extract of a stored (already masked) transcript; `''` when there is none. */
 export function extractSearchText(raw: string | null | undefined, cli: AgentCli | null | undefined): string {
     if (!raw || raw.trim().length === 0) return '';
-    return API_DIALECTS[CLI_DIALECT[cli ?? 'claude']].searchText(raw).slice(0, SEARCH_TEXT_CAP);
+    // A JSON-escaped \u0000 decodes to a NUL, which Postgres text refuses.
+    return API_DIALECTS[CLI_DIALECT[cli ?? 'claude']].searchText(raw).replaceAll('\0', '').slice(0, SEARCH_TEXT_CAP);
 }

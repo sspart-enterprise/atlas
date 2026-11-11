@@ -29,14 +29,15 @@ export function indexSessionTranscript(sessionId: string, stored: string | null,
     return index('cli_session_id', sessionId, stored, cli);
 }
 
-// Indexes up to `batch` finished runs and `batch` sessions that have no row yet;
-// returns the rows it wrote. Replicas racing on the same rows collide on the
-// UNIQUE columns and skip, so running it twice at once is safe.
-export async function backfillTranscriptSearch(batch = 25): Promise<number> {
+// Indexes up to `batch` finished runs and `batch` sessions that have no row yet.
+// Every row it picks ends up indexed (an extract that throws indexes as '') or
+// gone (its source was deleted), so `more` is false once a page comes back short.
+// Replicas racing on the same rows collide on the UNIQUE columns and skip.
+export async function backfillTranscriptSearch(batch = 25): Promise<{ written: number; more: boolean }> {
     const runs = await db
         .selectFrom('agent_runs as r')
         .leftJoin('agents as a', 'a.id', 'r.agent_id')
-        .select(['r.id', 'r.output_text', sql<AgentCli | null>`coalesce(r.cli, a.cli)`.as('cli')])
+        .select(['r.id', 'r.output_text as raw', sql<AgentCli | null>`coalesce(r.cli, a.cli)`.as('cli')])
         .where('r.output_text', 'is not', null)
         .where('r.status', 'not in', ['queued', 'in_progress'])
         .where(({ not, exists, selectFrom }) => not(exists(selectFrom('transcript_search as t').select('t.id').whereRef('t.run_id', '=', 'r.id'))))
@@ -45,27 +46,31 @@ export async function backfillTranscriptSearch(batch = 25): Promise<number> {
         .execute();
     const sessions = await db
         .selectFrom('cli_sessions as s')
-        .select(['s.id', 's.transcript_jsonl', 's.cli'])
+        .select(['s.id', 's.transcript_jsonl as raw', 's.cli'])
         .where('s.transcript_jsonl', 'is not', null)
         .where(({ not, exists, selectFrom }) => not(exists(selectFrom('transcript_search as t').select('t.id').whereRef('t.cli_session_id', '=', 's.id'))))
         .orderBy('s.id')
         .limit(batch)
         .execute();
-    const rows = [
-        ...runs.map((r) => ({ run_id: r.id, cli_session_id: null, body: extractSearchText(r.output_text, r.cli) })),
-        ...sessions.map((s) => ({ run_id: null, cli_session_id: s.id, body: extractSearchText(s.transcript_jsonl, s.cli) })),
-    ];
     let written = 0;
-    for (const row of rows) {
-        try {
-            const res = await db.insertInto('transcript_search').values(row).onConflict((oc) => oc.doNothing()).executeTakeFirst();
-            written += Number(res.numInsertedOrUpdatedRows ?? 0);
-        } catch (err) {
-            // A source deleted since the select fails its FK; the rest of the batch still goes in.
-            console.warn(`[transcript-search] backfill skipped ${row.run_id ?? row.cli_session_id}: ${(err as Error).message}`);
+    for (const [col, rows] of [['run_id', runs], ['cli_session_id', sessions]] as const) {
+        for (const r of rows) {
+            let body = '';
+            try {
+                body = extractSearchText(r.raw, r.cli);
+            } catch (err) {
+                console.warn(`[transcript-search] backfill could not extract ${r.id}, indexed empty: ${(err as Error).message}`);
+            }
+            try {
+                const res = await db.insertInto('transcript_search').values({ [col]: r.id, body }).onConflict((oc) => oc.doNothing()).executeTakeFirst();
+                written += Number(res.numInsertedOrUpdatedRows ?? 0);
+            } catch (err) {
+                // A source deleted since the select fails its FK; the rest of the batch still goes in.
+                console.warn(`[transcript-search] backfill skipped ${r.id}: ${(err as Error).message}`);
+            }
         }
     }
-    return written;
+    return { written, more: runs.length === batch || sessions.length === batch };
 }
 
 export interface TranscriptHit {
