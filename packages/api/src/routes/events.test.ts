@@ -2,12 +2,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
-import { closeTestDb, truncateAll } from '../../tests/_pg-db.js';
-import { insertProject } from '../../tests/_items.js';
+import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { TEST_ORIGIN, addMember, createTestUser } from '../../tests/_auth.js';
 import { buildApp } from '../server.js';
 import { broadcastSSE } from './events.js';
-import { refreshStreamScopes } from '../services/sse-streams.js';
+import { refreshStreamScopes, runScope } from '../services/sse-streams.js';
 
 // A member receives the project's events, a non-member none;
 // a user-scoped event reaches only that user; an unscoped one only admins.
@@ -89,5 +89,24 @@ describe('SSE scope', () => {
         expect(s.received.some((e) => e.includes('BEFORE'))).toBe(false);
         expect(s.received.some((e) => e.includes('AFTER'))).toBe(true);
         s.close();
+    });
+
+    it("sends a workflow step's live output to its Task's project, not the org", async () => {
+        await insertProject('p1', 'PRA');
+        await insertProject('p2', 'PRB');
+        await insertAgent({ id: 'ag' });
+        const task = await insertItem({ type: 'task', project_id: 'p2' });
+        // Workflow steps on an item store no project of their own.
+        await testDb.insertInto('agent_runs').values({ id: 'step', agent_id: 'ag', project_id: null, item_id: task, status: 'in_progress' }).execute();
+        const p1 = await createTestUser();
+        const p2 = await createTestUser();
+        await addMember('p1', p1.user.id, 'member');
+        await addMember('p2', p2.user.id, 'viewer');
+        const [s1, s2] = await Promise.all([listen(p1.cookie), listen(p2.cookie)]);
+        broadcastSSE({ type: 'counts_changed', issueId: 'LIVE' }, runScope('step'));
+        await settle();
+        expect(s2.received.some((e) => e.includes('LIVE'))).toBe(true);
+        expect(s1.received).toEqual([]);
+        [s1, s2].forEach((s) => s.close());
     });
 });

@@ -1,5 +1,6 @@
 import type { SSEEvent } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
+import { runProject } from './transcript-search.js';
 
 // SSE filtering. The open streams and who each may hear live here,
 // apart from routes/events.ts (the route and `broadcastSSE`), so the scope
@@ -89,11 +90,11 @@ export async function cliSessionScope(id: string): Promise<SseScope> {
     }
 }
 
-/** An agent run's project, or org-wide for a project-less run. */
+/** A run's live output goes where its transcript is readable: its Task's project, else its own (D12). */
 export async function runScope(runId: string): Promise<SseScope> {
     try {
-        const row = await db.selectFrom('agent_runs').select('project_id').where('id', '=', runId).executeTakeFirst();
-        return row ? projectScope(row.project_id) : 'admins';
+        const project = await runProject(runId);
+        return project === undefined ? 'admins' : projectScope(project);
     } catch {
         return 'admins';
     }
