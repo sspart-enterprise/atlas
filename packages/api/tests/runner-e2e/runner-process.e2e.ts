@@ -2,7 +2,8 @@
 // through tsx exactly as `npm i -g …tgz` installs it) as a child process,
 // registered through its own device-code flow, against this API listening on
 // loopback in runner mode. AI is ON in the runner; `claude` on its PATH is
-// tests/runner-e2e/fake-claude.mjs and `gh` is tests/runner-e2e/fake-gh.cjs. Nothing in the gateway, the engine or the
+// tests/runner-e2e/fake-claude.mjs, `codex` is tests/runner-e2e/fake-codex.mjs
+// and `gh` is tests/runner-e2e/fake-gh.cjs. Nothing in the gateway, the engine or the
 // runner is mocked; the in-process twin is src/services/runner-integration.test.ts.
 //
 // The cases share one org, one project and two personal runners (plus a
@@ -36,12 +37,14 @@ vi.mock('../../src/services/license-key.js', async () => ({
 
 const RUNNER_BIN = fileURLToPath(new URL('../../../runner/bin/atlas-runner.mjs', import.meta.url));
 const FAKE_CLAUDE = fileURLToPath(new URL('./fake-claude.mjs', import.meta.url));
+const FAKE_CODEX = fileURLToPath(new URL('./fake-codex.mjs', import.meta.url));
 const FAKE_GH = fileURLToPath(new URL('./fake-gh.cjs', import.meta.url));
 const IS_WIN = process.platform === 'win32';
 
 const scratch = mkdtempSync(join(tmpdir(), 'atlas-runner-e2e-'));
 const fakeBin = join(scratch, 'bin');
 const fakeClaude = join(fakeBin, IS_WIN ? 'claude.cmd' : 'claude');
+const fakeCodex = join(fakeBin, IS_WIN ? 'codex.cmd' : 'codex');
 const savedTimings = { ...runnerTimings };
 const savedEnv = { ...process.env };
 
@@ -99,9 +102,11 @@ async function machine(label: string): Promise<IMachine> {
         HOME: home,
         USERPROFILE: home,
         COPILOT_HOME: join(home, '.copilot'),
+        CODEX_HOME: join(home, '.codex'),
         ATLAS_RUNNER_HOME: join(home, '.atlas-runner'),
         ATLAS_AI_ENABLED: 'true',
         ATLAS_CLAUDE_BINARY: fakeClaude,
+        ATLAS_CODEX_BINARY: fakeCodex,
         GIT_AUTHOR_NAME: `Runner ${label}`,
         GIT_AUTHOR_EMAIL: `${label}@runner.test`,
         GIT_COMMITTER_NAME: `Runner ${label}`,
@@ -300,10 +305,15 @@ let hop: IHop;
 
 beforeAll(async () => {
     mkdirSync(fakeBin, { recursive: true });
-    if (IS_WIN) writeFileSync(fakeClaude, `@echo off\r\n"${process.execPath}" "${FAKE_CLAUDE}" %*\r\n`);
-    else {
-        writeFileSync(fakeClaude, `#!/bin/sh\nexec "${process.execPath}" "${FAKE_CLAUDE}" "$@"\n`);
-        chmodSync(fakeClaude, 0o755);
+    for (const [shim, script] of [
+        [fakeClaude, FAKE_CLAUDE],
+        [fakeCodex, FAKE_CODEX],
+    ] as const) {
+        if (IS_WIN) writeFileSync(shim, `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`);
+        else {
+            writeFileSync(shim, `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
+            chmodSync(shim, 0o755);
+        }
     }
     if (IS_WIN) {
         try {
@@ -377,6 +387,7 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         expect(row?.capabilities.claude).toBe(true);
         expect(row?.capabilities.simulated).toBe(false);
         expect(row?.capabilities.versions['claude']).toContain('fake-claude e2e');
+        expect(row?.capabilities.versions['codex']).toContain('fake-codex e2e');
         // configure registered the runner's local proxy as the `atlas` MCP server for the claude it found.
         const claudeJson = JSON.parse(readFileSync(join(m.home, '.claude.json'), 'utf8')) as { mcpServers: Record<string, { url: string }> };
         expect(claudeJson.mcpServers['atlas']?.url).toBe(`http://127.0.0.1:${m.proxyPort}/mcp`);
@@ -449,6 +460,88 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
             expect(a.proc.count(/\[job\] local\.rpc /)).toBeGreaterThanOrEqual(2);
         } finally {
             await testDb.updateTable('workflows').set({ raises_pr: false }).where('id', '=', workflowId).execute();
+        }
+    });
+
+    it('a) runs a Codex Task end to end on the runner and opens the PR', async () => {
+        const agentIds = [...new Set(workflowsService.templateAgentIds('delivery'))];
+        const saved = await testDb.selectFrom('agents').select(['id', 'cli', 'model']).where('id', 'in', agentIds).execute();
+        await testDb.updateTable('agents').set({ cli: 'codex', model: 'gpt-5.3-codex' }).where('id', 'in', agentIds).execute();
+        await testDb.updateTable('workflows').set({ raises_pr: true }).where('id', '=', workflowId).execute();
+        try {
+            const itemId = await queueTask(projectId, workflowId, admin.id, 'E2E Codex happy path');
+            await kickWorkflowDispatch('test');
+            const run = await finished(itemId);
+            expect({ status: run.status, park_reason: run.park_reason, runner_id: run.runner_id }).toEqual({ status: 'completed', park_reason: null, runner_id: a.runnerId });
+
+            const steps = await testDb
+                .selectFrom('agent_runs')
+                .select(['status', 'outcome_kind', 'output_text', 'input_tokens', 'cache_read_tokens', 'output_tokens', 'total_cost_usd', 'trace_summary'])
+                .where('workflow_run_id', '=', run.id)
+                .execute();
+            expect(steps.length).toBeGreaterThanOrEqual(5);
+            for (const step of steps) {
+                expect(step).toMatchObject({ status: 'completed', outcome_kind: 'done', input_tokens: 6, cache_read_tokens: 4, output_tokens: 20, total_cost_usd: null });
+                expect(step.output_text).toContain('fake-codex working on Follow the instructions in .claude/commands/atlas-');
+                expect(step.trace_summary).toMatchObject({ source: 'codex', tools: { command_execution: 1, file_change: 1 } });
+            }
+
+            const repo = await testDb.selectFrom('project_repos').select('git_path').where('project_id', '=', projectId).executeTakeFirstOrThrow();
+            const agentFile = execFileSync('git', ['-C', repo.git_path, 'show', `atlas/wf/${itemId}:e2e-agent.txt`], { encoding: 'utf8' });
+            expect(agentFile).toContain('proxy_authorized=200');
+            expect(agentFile).toContain('proxy_bogus=401');
+            // The run token reaches codex by env var name only, never in argv.
+            expect(agentFile).toContain('token_in_argv=false');
+            expect(agentFile).toContain('bearer_token_env_var=ATLAS_RUN_TOKEN');
+            const link = await testDb.selectFrom('item_external_links').select('url').where('item_id', '=', itemId).executeTakeFirstOrThrow();
+            expect(link.url).toMatch(/\/pull\/\d+$/);
+        } finally {
+            await testDb.updateTable('workflows').set({ raises_pr: false }).where('id', '=', workflowId).execute();
+            for (const s of saved) await testDb.updateTable('agents').set({ cli: s.cli, model: s.model }).where('id', '=', s.id).execute();
+        }
+    });
+
+    it('b) relays a Codex terminal and stores its transcript on Stop', async () => {
+        const created = await app.inject({ method: 'POST', url: '/api/cli/sessions', headers: { cookie: admin.cookie, origin: TEST_ORIGIN }, payload: { project_id: projectId, branch_name: 'e2e-codex-term', cli: 'codex' } });
+        expect(created.statusCode).toBe(201);
+        const session = created.json() as { id: string; runner_id: string };
+        expect(session.runner_id).toBe(a.runnerId);
+
+        const viewer = await openStream(session.id, admin.cookie);
+        await until('the PTY greeting', () => viewer.text().includes('[fake-codex] new session'));
+        viewer.send('hello codex\r');
+        await until('the typed line echoed back', () => viewer.text().includes('echo: hello codex'));
+
+        const stopped = await app.inject({ method: 'POST', url: `/api/cli/sessions/${session.id}/stop`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN }, payload: {} });
+        expect(stopped.statusCode).toBe(200);
+        await viewer.closed;
+        const row = await testDb.selectFrom('cli_sessions').select(['transcript_jsonl', 'output_tokens', 'total_cost_usd']).where('id', '=', session.id).executeTakeFirstOrThrow();
+        expect(row.transcript_jsonl).toContain('session_meta');
+        expect(row).toMatchObject({ output_tokens: expect.any(Number), total_cost_usd: null });
+    });
+
+    it('c) a Codex step that is not logged in errors with the CLI message instead of hanging', async () => {
+        const agentIds = [...new Set(workflowsService.templateAgentIds('delivery'))];
+        const saved = await testDb.selectFrom('agents').select(['id', 'cli', 'model']).where('id', 'in', agentIds).execute();
+        await testDb.updateTable('agents').set({ cli: 'codex', model: 'gpt-5.3-codex' }).where('id', 'in', agentIds).execute();
+        writeFileSync(join(a.m.home, 'fake-codex.json'), JSON.stringify({ mode: 'auth' }));
+        try {
+            const itemId = await queueTask(projectId, workflowId, admin.id, 'E2E Codex not logged in');
+            await kickWorkflowDispatch('test');
+            const run = await until('the run to park', async () => {
+                const r = await runOf(itemId);
+                return r && r.status !== 'running' ? r : null;
+            });
+            expect(run.status).toBe('waiting_for_owner');
+            const step = await testDb.selectFrom('agent_runs').select(['status', 'output_text']).where('workflow_run_id', '=', run.id).executeTakeFirstOrThrow();
+            expect(step.status).toBe('error');
+            expect(step.output_text).toContain('Not logged in. Run codex login.');
+            // Free the repo for the next Task (ADR 0029).
+            const stop = await app.inject({ method: 'POST', url: `/api/workflow-runs/${run.id}/stop`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN } });
+            expect(stop.statusCode).toBe(200);
+        } finally {
+            rmSync(join(a.m.home, 'fake-codex.json'), { force: true });
+            for (const s of saved) await testDb.updateTable('agents').set({ cli: s.cli, model: s.model }).where('id', '=', s.id).execute();
         }
     });
 
