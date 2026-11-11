@@ -9,6 +9,7 @@ import {
     parseCodexTrace,
 } from './codex-output-parser.js';
 import { parseRunOutcome } from './run-outcome-parser.js';
+import { FILES_CAP, SEQUENCE_CAP } from './run-trace-parser.js';
 
 // Both fixtures are hand-written from codex 0.167.1's field names and its
 // published examples (Task 1 report, F1 and F5): unverified against a live run.
@@ -127,5 +128,39 @@ describe('codex-output-parser', () => {
         for (const s of ['why is the build red', 'shell', 'bash -lc pnpm test', 'apply_patch', 'local_shell_call', 'git status', 'The lint step fails']) expect(text).toContain(s);
         for (const s of ['METAINSTR', 'DEVPROMPT', 'REASONING', 'TOOLOUTPUT', 'MODELCTX']) expect(text).not.toContain(s);
         expect(text.split('why is the build red')).toHaveLength(2);
+    });
+    it('k) a trace counts each path once, skips a path that is not text, and marks truncated past the caps', () => {
+        const change = (path: unknown) => ({ path, kind: 'update' });
+        const many = Array.from({ length: FILES_CAP + 1 }, (_, n) => change(`f${n}.ts`));
+        const out = S(
+            { type: 'item.completed', item: { id: 'c1', type: 'file_change', status: 'completed', changes: [change('a.ts'), change('a.ts'), change(7)] } },
+        );
+        expect(parseCodexTrace(out, null)).toMatchObject({ files_touched: ['a.ts'], truncated: false });
+        const big = S({ type: 'item.completed', item: { id: 'c2', type: 'file_change', status: 'completed', changes: many } });
+        expect(parseCodexTrace(big, null)).toMatchObject({ truncated: true });
+        expect(parseCodexTrace(big, null).files_touched).toHaveLength(FILES_CAP);
+        const calls = S(
+            ...Array.from({ length: SEQUENCE_CAP + 1 }, (_, n) => ({ type: 'item.completed', item: { id: `w${n}`, type: 'web_search', query: 'q' } })),
+        );
+        const t = parseCodexTrace(calls, null);
+        expect(t).toMatchObject({ tool_calls: SEQUENCE_CAP + 1, truncated: true });
+        expect(t.tool_sequence).toHaveLength(SEQUENCE_CAP);
+    });
+    it('l) the transcript records a web search query; a collab call has no input', () => {
+        const out = S(
+            { type: 'item.completed', item: { id: 'w', type: 'web_search', query: 'vitest coverage' } },
+            { type: 'item.completed', item: { id: 'c', type: 'collab_tool_call', status: 'completed' } },
+        );
+        expect(extractCodexTranscript(out).tool_calls).toEqual([
+            { name: 'web_search', input: { query: 'vitest coverage' } },
+            { name: 'collab_tool_call', input: {} },
+        ]);
+    });
+    it('m) rollout search text skips a message with no content array and a call whose arguments are not a string', () => {
+        const out = S(
+            { type: 'response_item', payload: { type: 'message', role: 'user', content: 'plain' } },
+            { type: 'response_item', payload: { type: 'function_call', name: 'shell', arguments: { command: ['SECRETARG'] } } },
+        );
+        expect(codexSearchText(out)).toBe('shell');
     });
 });

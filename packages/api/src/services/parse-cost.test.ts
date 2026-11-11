@@ -198,6 +198,29 @@ describe('parseCopilotCostFromOutput', () => {
     });
 });
 
+describe('parseCopilotCostFromOutput noise tolerance', () => {
+    it('skips plain and malformed lines, ignores a turn without outputTokens, and reads ↑ with no cached part as new input', () => {
+        const cost = parseCopilotCostFromOutput(
+            [
+                'Thinking…',
+                '{not json',
+                '{"type":"assistant.message","data":{"content":"no count"}}',
+                '{"type":"assistant.message","data":{"outputTokens":7}}',
+                '{"type":"result","exitCode":0}',
+                '[stderr] Tokens     ↑ 1.5k • ↓ 2k',
+            ].join('\n'),
+        );
+        expect(cost).toMatchObject({ input_tokens: 1500, cache_read_tokens: null, output_tokens: 2000, credits: null });
+    });
+
+    it('drops a short-form count that is not a number and keeps the JSONL output total', () => {
+        const cost = parseCopilotCostFromOutput(
+            ['{"type":"assistant.message","data":{"outputTokens":9}}', '{"type":"result"}', '[stderr] Tokens ↑ 1.2.3k • ↓ 4..5'].join('\n'),
+        );
+        expect(cost).toMatchObject({ input_tokens: null, output_tokens: 9 });
+    });
+});
+
 describe('parseCostFromOutput (dispatcher)', () => {
     it('routes Claude output through the Claude parser', () => {
         const cost = parseCostFromOutput(CLAUDE_FIXTURE, 'claude');

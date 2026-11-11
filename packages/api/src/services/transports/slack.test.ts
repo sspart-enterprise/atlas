@@ -52,4 +52,13 @@ describe('slackTransport', () => {
         expect(await slackTransport.test(channel())).toEqual({ ok: true, endpoint_label: 'Slack (incoming webhook)' });
         expect(await slackTransport.test(channel(null))).toEqual({ ok: false, error: 'No webhook URL configured' });
     });
+
+    it('send() without a webhook posts nothing; test() reports a refusal or a non-Error failure', async () => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('invalid_token', { status: 403 }));
+        await slackTransport.send('hi', channel(null));
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(await slackTransport.test(channel())).toEqual({ ok: false, error: 'Slack webhook error 403: invalid_token' });
+        fetchSpy.mockRejectedValueOnce('offline');
+        expect(await slackTransport.test(channel())).toEqual({ ok: false, error: 'offline' });
+    });
 });

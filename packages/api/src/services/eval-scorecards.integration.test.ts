@@ -63,6 +63,13 @@ describe('eval scorecards', () => {
         await expect(saveScorecard({ ...base, runs: Array.from({ length: 5001 }, () => ({})) })).rejects.toThrow(/runs/);
         await expect(saveScorecard({ ...base, generated_at: 'nope' })).rejects.toThrow(/generated_at/);
         await expect(saveScorecard({ ...base, label: 'x'.repeat(201) })).rejects.toThrow(/label/);
+        const bad = (v: unknown) => saveScorecard(v as SaveScorecardInput);
+        await expect(bad(null)).rejects.toThrow('scorecard must be an object');
+        await expect(bad({ ...base, runs: 'all' })).rejects.toThrow(/runs must be an array/);
+        await expect(bad({ ...base, agents: Array.from({ length: 201 }, () => agent('a')) })).rejects.toThrow(/agents must be an array/);
+        await expect(bad({ ...base, runs: [null] })).rejects.toThrow('runs must be objects');
+        await expect(bad({ ...base, agents: [{ steps: 1 }] })).rejects.toThrow('agents must be objects with an agent_id');
+        await expect(bad({ ...base, totals: null })).rejects.toThrow('totals must be an object');
         await expect(saveScorecard({ ...base, runs: [{ id: 'r', pr_urls: [1] }] })).rejects.toThrow(/pr_urls/);
         await expect(saveScorecard({ ...base, runs: [{ id: 'r', gates: ['x'] }] })).rejects.toThrow(/gates/);
         const bare = { agent_id: 'agent-coder' } as unknown as AgentScore;

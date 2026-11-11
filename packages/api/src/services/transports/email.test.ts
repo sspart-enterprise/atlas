@@ -113,4 +113,25 @@ describe('emailTransport', () => {
         });
         expect(mocks.createTransport).not.toHaveBeenCalled();
     });
+
+    it('h) a server without a username sends no auth; tls sets secure; a blank message still has a subject', async () => {
+        await sendMail({ ...smtp, security: 'tls', username: null, password: null }, 'pat@acme.test', 's', 't');
+        expect(options()).toMatchObject({ secure: true, requireTLS: false, ignoreTLS: false, auth: undefined });
+        await sendMail({ ...smtp, password: null }, 'pat@acme.test', 's', 't');
+        expect(options()).toMatchObject({ auth: { user: 'bot', pass: '' } });
+        expect(subjectOf('')).toBe('Atlas: ');
+    });
+
+    it('i) send() without an address or mail server sends nothing; test() without an address says so', async () => {
+        await emailTransport.send('m', { ...channel, email: null });
+        await emailTransport.send('m', { ...channel, smtp: null });
+        expect(mocks.createTransport).not.toHaveBeenCalled();
+        await expect(emailTransport.test({ ...channel, email: null })).resolves.toEqual({ ok: false, error: 'Your account has no email address' });
+    });
+
+    it('j) a non-Error failure is still reported', async () => {
+        mocks.sendMail.mockRejectedValue('421 busy');
+        await expect(sendTestMail(smtp, 'admin@acme.test')).resolves.toEqual({ ok: false, error: '421 busy' });
+        await expect(emailTransport.send('m', channel)).rejects.toThrow('Email could not be sent');
+    });
 });
