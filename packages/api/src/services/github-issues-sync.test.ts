@@ -21,6 +21,7 @@ import { githubHost } from './github-host.js';
 import type { GhComment, GhIssue } from './github-issues-api.js';
 import { GITHUB_POLL_MINUTES, composeIssueDescription, githubIssuesSync } from './github-issues-sync.js';
 import { tasksService } from './tasks.js';
+import type { IssueStatus } from '@atlas/shared';
 
 const OWNER = 'gh-owner';
 const HTML = (n: number) => `https://${githubHost()}/acme/core/issues/${n}`;
@@ -30,6 +31,11 @@ let issues: GhIssue[];
 let comments: Map<number, GhComment[]>;
 let failComments: number | null;
 let listUrls: string[];
+let posted: { number: number; body: string }[];
+let closed: number[];
+let failClose: boolean;
+let offline: boolean;
+let brokenStatus: number;
 
 function issue(number: number, over: Partial<GhIssue> = {}): GhIssue {
     return {
@@ -51,15 +57,27 @@ function comment(id: number, body: string, association = 'MEMBER', login = 'main
     return { id, user: { login }, author_association: association, body, created_at: '2026-11-01T11:00:00Z' };
 }
 
-const fakeFetch = vi.fn(async (input: string | URL) => {
+const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
+    if (offline) throw new TypeError('fetch failed');
     const url = new URL(String(input));
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
     const m = /^\/repos\/acme\/core\/issues\/(\d+)\/comments$/.exec(url.pathname);
+    if (m && init?.method === 'POST') {
+        posted.push({ number: Number(m[1]), body: (JSON.parse(String(init.body)) as { body: string }).body });
+        return json({ id: 1000 + posted.length }, 201);
+    }
+    const one = /^\/repos\/acme\/core\/issues\/(\d+)$/.exec(url.pathname);
+    if (one && init?.method === 'PATCH') {
+        if (failClose) return json({ message: 'boom' }, 500);
+        closed.push(Number(one[1]));
+        return json({});
+    }
     if (m) {
         if (failComments) return json({ message: 'slow down' }, failComments);
         const n = Number(m[1]);
         return json(comments.get(n) ?? []);
     }
+    if (url.pathname === '/repos/acme/broken/issues') return json({ message: 'nope' }, brokenStatus);
     if (url.pathname === '/repos/acme/core/issues') {
         listUrls.push(String(input));
         return json(issues);
@@ -125,6 +143,11 @@ beforeEach(async () => {
     comments = new Map();
     failComments = null;
     listUrls = [];
+    posted = [];
+    closed = [];
+    failClose = false;
+    offline = false;
+    brokenStatus = 404;
     fakeFetch.mockClear();
     sendExternal.mockClear();
     vi.stubGlobal('fetch', fakeFetch);
@@ -361,5 +384,215 @@ describe('githubIssuesSync pull', () => {
         expect(result).toMatchObject({ imported: 0, updated: 0 });
         expect(await testDb.selectFrom('items').selectAll().execute()).toHaveLength(1);
         expect((await taskOf(12)).status).toBe(first.status);
+    });
+});
+
+const setStatus = (id: string, status: IssueStatus) => testDb.updateTable('items').set({ status }).where('id', '=', id).execute();
+const ghRow = () => testDb.selectFrom('github_issues').selectAll().executeTakeFirstOrThrow();
+const sourceMessage = async () => (await githubIssuesSync.listSources('p1'))[0]?.last_sync_message;
+const PR = (repo: string, n: number) => `https://${githubHost()}/acme/${repo}/pull/${n}`;
+
+describe('githubIssuesSync push and tick', () => {
+    it('a) ready posts "**Atlas T-1**: queued on the Delivery workflow." once, and not again on the next tick', async () => {
+        issues = [issue(12)];
+        await sync();
+        const task = await taskOf(12);
+        await githubIssuesSync.tick();
+        expect(posted).toEqual([{ number: 12, body: `**Atlas ${task.id}**: queued on the Delivery workflow.` }]);
+        expect(await ghRow()).toMatchObject({ pushed_status: 'ready', posted_comment_ids: [1001], done_synced_at: null });
+        await githubIssuesSync.tick();
+        expect(posted).toHaveLength(1);
+    });
+
+    it('b) in_review lists every PR with its state', async () => {
+        issues = [issue(12)];
+        await sync();
+        const task = await taskOf(12);
+        await setStatus(task.id, 'in_review');
+        await testDb
+            .insertInto('item_external_links')
+            .values([
+                { item_id: task.id, link_kind: 'pull_request', url: PR('core', 7), pr_state: 'open' },
+                { item_id: task.id, link_kind: 'pull_request', url: PR('web', 3), pr_state: 'open' },
+            ])
+            .execute();
+        await githubIssuesSync.tick();
+        expect(posted.map((p) => p.body)).toEqual([
+            `**Atlas ${task.id}**: ready for review. Pull requests: ${PR('core', 7)} (open), ${PR('web', 3)} (open)`,
+        ]);
+    });
+
+    it('c) done posts the final comment, closes the issue as completed, and goes quiet; reopening says so', async () => {
+        issues = [issue(12)];
+        await sync();
+        const task = await taskOf(12);
+        await setStatus(task.id, 'done');
+        await testDb.updateTable('items').set({ pr_url: PR('core', 9) }).where('id', '=', task.id).execute();
+        await githubIssuesSync.tick();
+        expect(posted.map((p) => p.body)).toEqual([`**Atlas ${task.id}**: done. Pull request: ${PR('core', 9)}`]);
+        expect(closed).toEqual([12]);
+        const patch = fakeFetch.mock.calls.find(([, init]) => init?.method === 'PATCH');
+        expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ state: 'closed', state_reason: 'completed' });
+        const row = await ghRow();
+        expect(row).toMatchObject({ state: 'closed', pushed_status: 'done' });
+        expect(row.done_synced_at).not.toBeNull();
+        await githubIssuesSync.tick();
+        expect(posted).toHaveLength(1);
+        expect(closed).toHaveLength(1);
+
+        await setStatus(task.id, 'ready');
+        await githubIssuesSync.tick();
+        expect(posted[1]?.body).toBe(`**Atlas ${task.id}**: reopened, queued on the Delivery workflow.`);
+        expect((await ghRow()).done_synced_at).toBeNull();
+    });
+
+    it('d) the poll after that close does not move or notify anything', async () => {
+        issues = [issue(12)];
+        await sync();
+        const task = await taskOf(12);
+        await setStatus(task.id, 'done');
+        await githubIssuesSync.tick();
+        const notificationsBefore = await notes();
+        // GitHub now returns state 'closed'; row.state is already 'closed'
+        issues = [issue(12, { state: 'closed' })];
+        await sync();
+        expect(await notes()).toEqual(notificationsBefore);
+        expect((await taskOf(12)).status).toBe('done');
+    });
+
+    it('e) a draft Task posts nothing', async () => {
+        await testDb.updateTable('github_issue_sources').set({ workflow_id: null }).execute();
+        issues = [issue(12)];
+        await sync();
+        expect((await taskOf(12)).status).toBe('draft');
+        await githubIssuesSync.tick();
+        await githubIssuesSync.tick();
+        expect(posted).toEqual([]);
+        expect((await ghRow()).pushed_status).toBe('draft');
+    });
+
+    it('f) a failed close is reported once and the final comment is not posted twice', async () => {
+        issues = [issue(12)];
+        await sync();
+        const task = await taskOf(12);
+        await setStatus(task.id, 'done');
+        failClose = true;
+        await githubIssuesSync.tick();
+        await githubIssuesSync.tick();
+        expect(posted).toHaveLength(1);
+        expect(closed).toEqual([]);
+        const msg = await sourceMessage();
+        const note = 'Could not close core#12: GitHub 500 on /repos/acme/core/issues/12';
+        expect(msg).toContain(note);
+        expect(msg?.split(note)).toHaveLength(2);
+        expect((await ghRow()).state).toBe('open');
+    });
+
+    it('g) tick pulls a source only when 5 minutes have passed, but pushes every tick', async () => {
+        issues = [issue(12)];
+        await githubIssuesSync.tick();
+        expect(listUrls).toHaveLength(1);
+        expect(posted).toHaveLength(1);
+        const task = await taskOf(12);
+        await setStatus(task.id, 'in_progress');
+        await githubIssuesSync.tick(new Date(Date.now() + 4 * 60_000));
+        expect(listUrls).toHaveLength(1);
+        expect(posted.map((p) => p.body)).toEqual([
+            `**Atlas ${task.id}**: queued on the Delivery workflow.`,
+            `**Atlas ${task.id}**: work in progress.`,
+        ]);
+        await githubIssuesSync.tick(new Date(Date.now() + 5 * 60_000));
+        expect(listUrls).toHaveLength(2);
+    });
+
+    async function brokenFirst() {
+        await testDb.deleteFrom('github_issue_sources').execute();
+        const cred = (await testDb.selectFrom('project_repos').select('credential_id').where('id', '=', 'r1').executeTakeFirstOrThrow()).credential_id!;
+        await insertProjectRepo('p1', { id: 'r0', name: 'broken', git_url: `https://${githubHost()}/acme/broken.git`, credential_id: cred });
+        await addSource({ repo_id: 'r0' });
+        await addSource();
+    }
+
+    it('h) one source failing does not stop the next source; a rate limit does', async () => {
+        await brokenFirst();
+        issues = [issue(12)];
+        await githubIssuesSync.tick();
+        expect(await testDb.selectFrom('items').selectAll().execute()).toHaveLength(1);
+        const [broken, core] = await githubIssuesSync.listSources('p1');
+        expect(broken).toMatchObject({ last_sync_ok: false });
+        expect(core).toMatchObject({ last_sync_ok: true });
+
+        await truncateAll();
+        listUrls = [];
+        await testDb
+            .insertInto('users')
+            .values({ id: OWNER, email: 'gh-owner@test.atlas', display_name: 'GH Owner', org_role: 'admin' })
+            .execute();
+        const cred = await credentialsService.create({
+            label: 'GH', host: 'github', kind: 'pat', username: 'octo', token: 'ghp_test', scope: 'repo', expires_at: null,
+        } as never);
+        await insertProject('p1', 'ATL');
+        await insertProjectRepo('p1', { id: 'r1', name: 'core', git_url: `https://${githubHost()}/acme/core.git`, credential_id: cred.id });
+        await insertWorkflow('wf', 'Delivery');
+        await brokenFirst();
+        brokenStatus = 429;
+        await githubIssuesSync.tick();
+        expect(listUrls).toHaveLength(0);
+        expect(await testDb.selectFrom('items').selectAll().execute()).toHaveLength(0);
+    });
+
+    it('i) tick resolves even when GitHub is unreachable', async () => {
+        issues = [issue(12)];
+        await sync();
+        await setStatus((await taskOf(12)).id, 'in_progress');
+        offline = true;
+        await expect(githubIssuesSync.tick(new Date(Date.now() + 10 * 60_000))).resolves.toBeUndefined();
+        expect(posted).toEqual([]);
+        expect((await ghRow()).pushed_status).toBeNull();
+    });
+
+    it('syncProject pulls every source now, pushes, and refuses a project with none', async () => {
+        issues = [issue(12)];
+        await githubIssuesSync.tick();
+        issues = [issue(12), issue(13)];
+        const result = await githubIssuesSync.syncProject('p1');
+        expect(result).toMatchObject({ imported: 1, queued: 1, comments_posted: 1 });
+        expect(posted.map((p) => p.number)).toEqual([12, 13]);
+        await insertProject('p2', 'TWO');
+        await expect(githubIssuesSync.syncProject('p2')).rejects.toMatchObject({
+            status: 400,
+            message: 'Add a GitHub Issues source on this project first',
+        });
+    });
+});
+
+describe('githubIssuesSync watermark and failure recipients', () => {
+    it('stamps last_sync_at with the time the pass started, not when it ended', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            const start = new Date('2026-11-11T10:00:00Z');
+            vi.setSystemTime(start);
+            fakeFetch.mockImplementationOnce(async () => {
+                vi.setSystemTime(new Date(start.getTime() + 3 * 60_000)); // a slow pass
+                return new Response('[]', { status: 200 });
+            });
+            await sync();
+            const [source] = await githubIssuesSync.listSources('p1');
+            expect(source?.last_sync_at).toBe(start.toISOString());
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("an inactive owner's failure goes to the project's admins, not to the inactive owner", async () => {
+        await testDb.updateTable('users').set({ status: 'deactivated' }).where('id', '=', OWNER).execute();
+        await testDb
+            .insertInto('users')
+            .values({ id: 'padmin', email: 'padmin@test.atlas', display_name: 'P Admin', org_role: 'member' })
+            .execute();
+        await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: 'padmin', role: 'admin' }).execute();
+        await sync();
+        const failed = (await notes()).filter((n) => n.external_event_key === 'github.sync_failed');
+        expect(failed.map((n) => n.user_id)).toEqual(['padmin']);
     });
 });

@@ -24,7 +24,7 @@ import { sendExternalForEach } from './external-notifications.js';
 import { projectReposService } from './project-repos.js';
 import { projectsService } from './projects.js';
 import { tasksService } from './tasks.js';
-import { assertTaskWorkflow, milestoneLine, quoteUntrusted, taskPullRequests } from './tracker-common.js';
+import { type TrackerBridge, assertTaskWorkflow, milestoneLine, quoteUntrusted, taskPullRequests } from './tracker-common.js';
 import { open, seal } from './user-preferences.js';
 import { workflowsService } from './workflows.js';
 
@@ -1693,4 +1693,4 @@ export const jiraSync = {
     createSource,
     updateSource,
     deleteSource,
-};
+} satisfies TrackerBridge & Record<string, unknown>;

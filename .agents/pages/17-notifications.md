@@ -44,7 +44,7 @@ Two-tab notifications hub. The **Notification Log** tab is the delivery queue (s
 - Each row is a `NotificationCard` (all widths): event icon (`EventTypeIcon`) · event label, message (2 lines), **Needs you** chip on its own status line, mono meta `item id · type · agent · age` · chevron. Unread rows have a blue edge bar. The card is a focusable `role="button"` (Enter/Space open it).
 - Clicking marks it read and opens `notificationLinkUrl(row)` (@atlas/shared) — the same chain the web-push click uses: stored `link_url` → `/tasks/:id` · `/sub-tasks/:id` → `/reminders` → `/settings?tab=jira` → `/projects/:id` → `/notifications`. Producers stamp `link_url` at create time (workflow runs `/workflows/:id/runs/:runId`, standalone agent runs `/agents/:id/runs/:runId`, terminal `/terminal/:id`; migration 010 backfilled older rows).
 - A reminder card whose row carries `reminder_id` (fires since migration 011) swaps the chevron for a **Snooze reminder** button: Snooze 10 minutes / 1 hour / until tomorrow 9:00 (Owner zone) + **Open Reminders**. Snoozing marks it read. The card itself isn't clickable then (no button inside a button). See [Reminders](21-reminders.md).
-- `EventTypeIcon` has an entry per produced `event_type`: `workflow_run`, `agent_completed(_no_item)`, `agent_error(_no_item)`, `ci_failed`, `reminder`, `jira_sync`, `mcp_external` (send glyph, "Sent by Claude"), `terminal.waiting_for_input`, `budget` (alert at 80% / 100% of a monthly budget; falls back to the generic icon). Fills are theme soft tokens, so they flip with dark mode.
+- `EventTypeIcon` has an entry per produced `event_type`: `workflow_run`, `agent_completed(_no_item)`, `agent_error(_no_item)`, `ci_failed`, `reminder`, `jira_sync`, `github_sync`, `mcp_external` (send glyph, "Sent by Claude"), `terminal.waiting_for_input`, `budget` (alert at 80% / 100% of a monthly budget; falls back to the generic icon). Fills are theme soft tokens, so they flip with dark mode.
 
 ## Why these affordances exist
 - **Two tabs (Notification Log / In-App Feed)** â€” Notification Log is the diagnostic surface; In-App is the unread inbox. Splitting them prevents diagnostics from drowning actionable items.
@@ -97,12 +97,13 @@ None.
   | Standalone agent run finished / errored | `agent_completed_no_item` / `agent_error_no_item` | `agent.run_finished_no_item` / `agent.failed_no_item` |
   | CI failed on a Task's PR | `ci_failed` | `ci.failed` |
   | Jira sync failed (once per new failure; to the user whose connection failed) | `jira_sync` | `jira.sync_failed` |
+  | GitHub Issues sync failed (once per new failure; to the source owner, or the project's admins when the owner is no longer active) | `github_sync` | `github.sync_failed` |
   | Reminder fired with channel External or Both | `reminder` | `reminder.fired` |
   | Budget at 80% / 100% of its cap (once each per month; no toggle) | `budget` | `budget.alert` (no Settings toggle) |
   | Terminal idle (default OFF) | `terminal.waiting_for_input` | `terminal.waiting_for_input` |
   | MCP `send-external` | `mcp_external` (log-only) | its own free-form `event_key`, if any |
 
-  In-app only (no outward send): Jira imports / moves, sub-task done. (Auto-fetch and its `autofetch_*` rows and `autofetch.failed` key were removed in Enterprise P5.)
+  In-app only (no outward send): Jira and GitHub Issues imports / moves, sub-task done. (Auto-fetch and its `autofetch_*` rows and `autofetch.failed` key were removed in Enterprise P5.)
 - **Telegram is sent as plain text** (no `parse_mode`), capped at 4096 characters. With `parse_mode: 'Markdown'` Telegram rejected every message carrying an unbalanced `_` / `*` / `[` (paths, check names, error text) with 400 "can't parse entities" — most workflow parks never arrived (fixed 2026-10-17). Both transports time out after 15 s, so a hung send cannot stall the minute tick.
 - **Test Message** (`POST /api/me/preferences/notify-test`) deliberately bypasses both checks â€” the Owner pressed Send Test, so a silent success would be indistinguishable from misconfiguration.
 

@@ -43,4 +43,10 @@ export async function githubIssuesRoutes(app: FastifyInstance) {
         }
         return reply.status(204).send();
     });
+
+    app.post('/api/projects/:projectId/github-issues-sync', async (req, reply) => {
+        const { projectId } = req.params as { projectId: string };
+        if (!(await projectExists(projectId, reply))) return;
+        return reply.send(await githubIssuesSync.syncProject(projectId));
+    });
 }

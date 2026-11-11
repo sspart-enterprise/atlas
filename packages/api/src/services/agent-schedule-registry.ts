@@ -3,16 +3,18 @@ import { remindersService } from './reminders.js';
 import { flushDeferredExternal } from './external-notifications.js';
 import { refreshExpiring as refreshExpiringAppTokens } from './github-app-tokens.js';
 import { externalLinks } from './external-links.js';
+import { githubIssuesSync } from './github-issues-sync.js';
 import { jiraSync } from './jira-sync.js';
 import { checkBudgetAlerts } from './budgets.js';
 import { checkInIfDue } from './license.js';
 import { onStepFinished, reconcileWorkflowRuns, tickWorkflowDispatch } from './workflow-engine.js';
+import type { TrackerBridge } from './tracker-common.js';
 
 // Single clock-driven poller. One setInterval ticks every minute and runs,
 // in order: the stuck-run watchdog, due reminders, the quiet-hours flush of
 // held outward sends, GitHub App token
-// pre-warm, the workflow-run reconcile sweep, PR-state sync, the Jira
-// bridge, workflow dispatch, and the daily licence check-in (which no-ops
+// pre-warm, the workflow-run reconcile sweep, PR-state sync, the tracker
+// bridges (Jira, GitHub Issues), workflow dispatch, and the daily licence check-in (which no-ops
 // until a day has passed since its last attempt).
 //
 // ADR 0014 — agents no longer have schedules or queues. Workflows do: the
@@ -76,9 +78,15 @@ export async function tickAgentScheduler(): Promise<void> {
         return null;
     });
 
-    // Before dispatch, so a Task the Jira bridge just queued starts this tick.
-    await runJob('jira', async () => {
-        await jiraSync.tick(now);
+    // Before dispatch, so a Task a tracker bridge just queued starts this tick.
+    await runJob('trackers', async () => {
+        for (const t of [jiraSync, githubIssuesSync] satisfies TrackerBridge[]) {
+            try {
+                await t.tick(now);
+            } catch {
+                // Each tick records its own failures; one tracker never stops the other.
+            }
+        }
         return null;
     });
 

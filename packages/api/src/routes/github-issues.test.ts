@@ -166,3 +166,24 @@ describe('/api/projects/:projectId/github-issue-sources', () => {
         for (const b of bodies) expect(b).not.toContain(TOKEN);
     });
 });
+
+describe('POST /api/projects/:projectId/github-issues-sync', () => {
+    const SYNC = '/api/projects/p1/github-issues-sync';
+
+    it('j) returns the result; 400 with no sources; 403 for a project member', async () => {
+        const none = await app.inject({ method: 'POST', url: SYNC });
+        expect(none.statusCode).toBe(400);
+        expect(none.json().error).toBe('Add a GitHub Issues source on this project first');
+
+        await create({ repo_id: 'p1', labels: ['atlas'] });
+        const res = await app.inject({ method: 'POST', url: SYNC });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({ imported: 0, queued: 0, needs_workflow: 0, updated: 0, comments_posted: 0 });
+        expect(res.body).not.toContain(TOKEN);
+
+        const member = await createTestUser({ display_name: 'Member' });
+        await addMember('p1', member.user.id, 'member');
+        expect((await app.inject({ method: 'POST', url: SYNC, headers: { cookie: member.cookie } })).statusCode).toBe(403);
+        expect((await app.inject({ method: 'POST', url: '/api/projects/nope/github-issues-sync' })).statusCode).toBe(404);
+    });
+});

@@ -1,15 +1,16 @@
-import type { IGithubIssueSource, IGithubIssuesSyncResult } from '@atlas/shared';
+import type { IGithubIssueSource, IGithubIssuesSyncResult, IssueStatus } from '@atlas/shared';
+import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { credentialsService } from './credentials.js';
 import { externalLinks } from './external-links.js';
 import { sendExternalForEach } from './external-notifications.js';
-import { type GhComment, type GhIssue, ghRequest, listComments, listIssues } from './github-issues-api.js';
+import { type GhComment, type GhIssue, closeIssue, ghRequest, listComments, listIssues, postComment } from './github-issues-api.js';
 import { githubRepoSlug } from './github-host.js';
 import { notificationsService } from './notifications.js';
 import { projectReposService } from './project-repos.js';
 import { tasksService } from './tasks.js';
-import { assertTaskWorkflow, quoteUntrusted } from './tracker-common.js';
+import { type TrackerBridge, assertTaskWorkflow, milestoneLine, quoteUntrusted, taskPullRequests } from './tracker-common.js';
 import { workflowsService } from './workflows.js';
 
 // GitHub Issues bridge (Wave 4b). A source = one project repo + the labels an
@@ -316,15 +317,19 @@ async function pullSource(source: IGithubIssueSource, result: IGithubIssuesSyncR
 const summarize = (r: IGithubIssuesSyncResult) =>
     `Imported ${r.imported} (${r.queued} queued, ${r.needs_workflow} need a workflow), refreshed ${r.updated}.`;
 
-async function recordSync(source: IGithubIssueSource, ok: boolean, message: string): Promise<void> {
+async function recordSync(source: IGithubIssueSource, ok: boolean, message: string, startedAt: Date): Promise<void> {
     const text = message.slice(0, 2_000);
     await db
         .updateTable('github_issue_sources')
-        .set({ last_sync_at: new Date().toISOString(), last_sync_ok: ok, last_sync_message: text })
+        // The pass's start is the watermark: an issue updated during a long pass is listed again next time.
+        .set({ last_sync_at: startedAt.toISOString(), last_sync_ok: ok, last_sync_message: text })
         .where('id', '=', source.id)
         .execute();
     // Notify on a NEW failure only: the same failure every poll would spam.
-    if (ok || (source.last_sync_ok === false && source.last_sync_message === text) || !source.owner_user_id) return;
+    if (ok || (source.last_sync_ok === false && source.last_sync_message === text)) return;
+    const owner = source.owner_user_id
+        ? await db.selectFrom('users').select('status').where('id', '=', source.owner_user_id).executeTakeFirst()
+        : undefined;
     const repo = await projectReposService.get(source.repo_id);
     const n = await notificationsService.create({
         event_type: 'github_sync',
@@ -333,7 +338,8 @@ async function recordSync(source: IGithubIssueSource, ok: boolean, message: stri
         kind: 'needs_you',
         agent_id: null,
         link_url: `/projects/${source.project_id}?tab=jira`,
-        user_id: source.owner_user_id,
+        // An owner who left can't act on it: the project's admins can.
+        ...(owner?.status === 'active' ? { user_id: source.owner_user_id } : { project_id: source.project_id }),
     });
     await sendExternalForEach(n, 'github.sync_failed').catch(() => {
         /* outward delivery is best-effort; the row and the log carry it */
@@ -342,14 +348,183 @@ async function recordSync(source: IGithubIssueSource, ok: boolean, message: stri
 
 /** Pull one source and record the outcome on it. Rethrows a GitHub failure (a rate limit ends the caller's pass). */
 async function syncSource(source: IGithubIssueSource, result: IGithubIssuesSyncResult): Promise<void> {
+    const startedAt = new Date();
     try {
         const notes = await pullSource(source, result);
         const skipped = notes.some((n) => n.startsWith('Source skipped'));
-        await recordSync(source, !skipped, skipped ? notes.join(' ') : [summarize(result), ...notes].join(' '));
+        await recordSync(source, !skipped, skipped ? notes.join(' ') : [summarize(result), ...notes].join(' '), startedAt);
     } catch (err) {
-        await recordSync(source, false, err instanceof Error ? err.message : String(err));
+        await recordSync(source, false, err instanceof Error ? err.message : String(err), startedAt);
         throw err;
     }
 }
 
-export const githubIssuesSync = { listSources, createSource, updateSource, deleteSource, syncSource };
+// ── Push: Atlas → GitHub ─────────────────────────────────────────────────────
+
+const errMsg = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const stopsPass = (err: unknown) => err instanceof ApiError && (err.kind === 'rate_limited' || err.kind === 'credentials_invalid');
+
+/** Add a note to the sources of this repo, once: the next pull's summary replaces it. */
+async function noteOnSources(repoId: string, note: string): Promise<void> {
+    await db
+        .updateTable('github_issue_sources')
+        .set({ last_sync_message: sql<string>`left(concat_ws(' ', last_sync_message, ${note}::text), 2000)` })
+        .where('repo_id', '=', repoId)
+        .where(sql<boolean>`position(${note}::text in coalesce(last_sync_message, '')) = 0`)
+        .execute();
+}
+
+async function headline(taskId: string, status: Exclude<IssueStatus, 'draft'>, workflowId: string | null, prUrl: string | null) {
+    const wf = status === 'ready' && workflowId ? await workflowsService.get(workflowId) : null;
+    const line = milestoneLine(status, wf?.name ?? null);
+    if (status !== 'in_review' && status !== 'done') return line;
+    const prs = (await taskPullRequests(taskId, prUrl)).map((p) => (p.pr_state ? `${p.url} (${p.pr_state})` : p.url));
+    return prs.length === 0 ? line : `${line} Pull request${prs.length > 1 ? 's' : ''}: ${prs.join(', ')}`;
+}
+
+/** Milestone comments for every Task whose status moved since the last post; close the issue at done. */
+async function push(projectId: string | null, result: IGithubIssuesSyncResult): Promise<void> {
+    const rows = await db
+        .selectFrom('github_issues as g')
+        .innerJoin('items as i', 'i.id', 'g.item_id')
+        .select([
+            'g.id',
+            'g.github_repo',
+            'g.number',
+            'g.repo_id',
+            'g.posted_comment_ids',
+            'g.done_synced_at',
+            'i.id as task_id',
+            'i.status',
+            'i.pr_url',
+            'i.workflow_id',
+        ])
+        .where((eb) => eb('i.status', 'is distinct from', eb.ref('g.pushed_status')))
+        // Finished issues stay quiet, unless their Task was reopened in Atlas.
+        .where((eb) => eb.or([eb('g.done_synced_at', 'is', null), eb('i.status', '!=', 'done')]))
+        .$if(projectId !== null, (q) => q.where('i.project_id', '=', projectId as string))
+        .orderBy('g.id')
+        .execute();
+    const tokens = new Map<string, string | null>();
+    for (const r of rows) {
+        if (!r.repo_id) continue;
+        const status = r.status as IssueStatus;
+        // Atlas writes when it acts (Jira's G-013): a draft posts nothing.
+        if (status === 'draft') {
+            await db.updateTable('github_issues').set({ pushed_status: 'draft' }).where('id', '=', r.id).execute();
+            continue;
+        }
+        const ref = `${r.github_repo.split('/')[1]}#${r.number}`;
+        try {
+            if (!tokens.has(r.repo_id)) {
+                const repo = await projectReposService.get(r.repo_id);
+                tokens.set(r.repo_id, repo?.credential_id ? await credentialsService.getToken(repo.credential_id) : null);
+            }
+            const token = tokens.get(r.repo_id);
+            if (!token) continue;
+            const reopened = r.done_synced_at !== null ? 'reopened, ' : '';
+            const body = `**Atlas ${r.task_id}**: ${reopened}${await headline(r.task_id, status, r.workflow_id, r.pr_url)}`;
+            const commentId = await postComment(token, r.github_repo, r.number, body);
+            result.comments_posted++;
+            await db
+                .updateTable('github_issues')
+                .set({
+                    posted_comment_ids: JSON.stringify([...r.posted_comment_ids, commentId]),
+                    pushed_status: status,
+                    done_synced_at: status === 'done' ? new Date().toISOString() : null,
+                })
+                .where('id', '=', r.id)
+                .execute();
+            if (status !== 'done') continue;
+            // done_synced_at is set, so a failed close is reported, not retried
+            // (retrying would re-post the final comment every tick).
+            try {
+                await closeIssue(token, r.github_repo, r.number);
+                await db.updateTable('github_issues').set({ state: 'closed' }).where('id', '=', r.id).execute();
+            } catch (err) {
+                await noteOnSources(r.repo_id, `Could not close ${ref}: ${errMsg(err)}`);
+                if (stopsPass(err)) break;
+            }
+        } catch (err) {
+            await noteOnSources(r.repo_id, `Could not comment on ${ref}: ${errMsg(err)}`);
+            if (stopsPass(err)) break;
+        }
+    }
+}
+
+// ── Orchestration ────────────────────────────────────────────────────────────
+
+const emptyResult = (): IGithubIssuesSyncResult => ({ imported: 0, queued: 0, needs_workflow: 0, updated: 0, comments_posted: 0 });
+
+let running: Promise<unknown> | null = null;
+
+// ponytail: in-process lock; the API is a single process. The import has no
+// transaction, so two overlapping passes (tick + "Sync now") could each import
+// the same issue.
+async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    while (running) await running.catch(() => undefined);
+    const p = fn();
+    running = p;
+    try {
+        return await p;
+    } finally {
+        running = null;
+    }
+}
+
+/** The scheduler's minute tick: pull the sources that are due, then push. Never throws. */
+async function tick(now: Date = new Date()): Promise<void> {
+    if (running) return;
+    try {
+        await exclusive(async () => {
+            const due = (await sourceQuery().execute())
+                .map(toSource)
+                .filter((s) => !s.last_sync_at || now.getTime() - Date.parse(s.last_sync_at) >= GITHUB_POLL_MINUTES * 60_000);
+            const result = emptyResult();
+            for (const source of due) {
+                try {
+                    await syncSource(source, result);
+                } catch (err) {
+                    // Recorded on that source; only a rate limit ends the pull loop.
+                    if (err instanceof ApiError && err.kind === 'rate_limited') break;
+                }
+            }
+            await push(null, result);
+        });
+    } catch {
+        // Errors are recorded on the sources; the scheduler must keep going.
+    }
+}
+
+/** A project's "Sync now": pull every source now, then push that project's Tasks. */
+async function syncProject(projectId: string): Promise<IGithubIssuesSyncResult> {
+    const sources = await listSources(projectId);
+    if (sources.length === 0) throw new ApiError('validation_error', 'Add a GitHub Issues source on this project first', 400);
+    return exclusive(async () => {
+        const result = emptyResult();
+        let failure: unknown = null;
+        let synced = 0;
+        for (const source of sources) {
+            try {
+                await syncSource(source, result);
+                synced++;
+            } catch (err) {
+                failure ??= err;
+                if (err instanceof ApiError && err.kind === 'rate_limited') break;
+            }
+        }
+        await push(projectId, result);
+        if (synced === 0) throw failure;
+        return result;
+    });
+}
+
+export const githubIssuesSync = {
+    listSources,
+    createSource,
+    updateSource,
+    deleteSource,
+    syncSource,
+    syncProject,
+    tick,
+} satisfies TrackerBridge & Record<string, unknown>;

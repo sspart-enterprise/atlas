@@ -38,6 +38,12 @@ export async function up(knex: Knex): Promise<void> {
             UNIQUE (github_repo, number)
         )
     `);
+    // Every FK gets a leading index (hot-path-indexes.test.ts).
+    await knex.raw(`CREATE INDEX github_issue_sources_project_id_idx ON github_issue_sources (project_id)`);
+    await knex.raw(`CREATE INDEX github_issue_sources_repo_id_idx ON github_issue_sources (repo_id)`);
+    await knex.raw(`CREATE INDEX github_issue_sources_workflow_id_idx ON github_issue_sources (workflow_id)`);
+    await knex.raw(`CREATE INDEX github_issue_sources_owner_user_id_idx ON github_issue_sources (owner_user_id)`);
+    await knex.raw(`CREATE INDEX github_issues_repo_id_idx ON github_issues (repo_id)`);
     await knex.raw(`ALTER TABLE item_external_links DROP CONSTRAINT item_external_links_link_kind_check`);
     await knex.raw(
         `ALTER TABLE item_external_links ADD CONSTRAINT item_external_links_link_kind_check CHECK (link_kind = ANY (ARRAY['pull_request'::text, 'jira_issue'::text, 'github_issue'::text]))`,

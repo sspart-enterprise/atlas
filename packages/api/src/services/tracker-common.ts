@@ -6,10 +6,7 @@ import { workflowsService } from './workflows.js';
 // What the issue-tracker bridges (Jira, GitHub Issues) genuinely share. Each
 // bridge keeps its own fetch, compose and push code; only these pieces are common.
 
-/**
- * What the one-minute scheduler job calls on each tracker bridge.
- * @public First used by the scheduler job once GitHub Issues joins it.
- */
+/** What the one-minute scheduler job calls on each tracker bridge. */
 export interface TrackerBridge {
     tick(now?: Date): Promise<void>;
 }
