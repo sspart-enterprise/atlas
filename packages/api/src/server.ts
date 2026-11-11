@@ -11,6 +11,7 @@ import websocket from '@fastify/websocket';
 import { ATLAS_VERSION } from './config.js';
 import { settingsRoutes } from './routes/settings.js';
 import { jiraRoutes } from './routes/jira.js';
+import { githubIssuesRoutes } from './routes/github-issues.js';
 import { agentsRoutes } from './routes/agents.js';
 import { marketplaceRoutes } from './routes/marketplace.js';
 import { rolesRoutes } from './routes/roles.js';
@@ -387,6 +388,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     await server.register(runnersRoutes);
     await server.register(settingsRoutes);
     await server.register(jiraRoutes);
+    await server.register(githubIssuesRoutes);
     await server.register(agentsRoutes);
     await server.register(workflowsRoutes);
     await server.register(workflowQueueRoutes);

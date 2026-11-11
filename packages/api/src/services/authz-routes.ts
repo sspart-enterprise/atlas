@@ -518,6 +518,11 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/projects/:projectId/jira-sources': admin(PP),
     'PATCH /api/projects/:projectId/jira-sources/:id': admin(PP),
     'DELETE /api/projects/:projectId/jira-sources/:id': admin(PP),
+    // GitHub Issues sources store no secret (each uses its repo's credential).
+    'GET /api/projects/:projectId/github-issue-sources': viewer(PP),
+    'POST /api/projects/:projectId/github-issue-sources': admin(PP),
+    'PATCH /api/projects/:projectId/github-issue-sources/:id': admin(PP),
+    'DELETE /api/projects/:projectId/github-issue-sources/:id': admin(PP),
     'GET /api/projects/:projectId/guardrails': viewer(PP),
     'POST /api/projects/:projectId/guardrails': admin(PP),
     'PATCH /api/projects/:projectId/guardrails/:id': admin(PP),
