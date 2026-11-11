@@ -3,14 +3,17 @@ import type { FastifyInstance } from 'fastify';
 import { closeTestDb } from '../../tests/_pg-db.js';
 import { buildApp } from '../server.js';
 import { replicaId, setReplicaState } from '../services/replica.js';
+import { startBus, stopBus } from '../services/replica-bus.js';
 
 let app: FastifyInstance;
 
 beforeAll(async () => {
     app = await buildApp({ logger: false });
     await app.ready();
+    await startBus();
 });
 afterAll(async () => {
+    await stopBus();
     await app.close();
     await closeTestDb();
 });
@@ -28,5 +31,13 @@ describe('GET /api/ready', () => {
         const draining = await app.inject({ method: 'GET', url: '/api/ready' });
         expect(draining.statusCode).toBe(503);
         expect(draining.json()).toEqual({ status: 'draining', replica: replicaId() });
+    });
+
+    it('is 503 when the bus is not connected', async () => {
+        setReplicaState('ready');
+        await stopBus();
+        const res = await app.inject({ method: 'GET', url: '/api/ready' });
+        expect(res.statusCode).toBe(503);
+        expect(res.json()).toEqual({ status: 'unavailable', replica: replicaId() });
     });
 });

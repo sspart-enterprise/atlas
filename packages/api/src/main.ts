@@ -18,7 +18,8 @@ import { githubHost } from './services/github-host.js';
 import { ensureSetupToken } from './services/setup.js';
 import { initLicense } from './services/license.js';
 import { withBootLock } from './db/boot-lock.js';
-import { liveReplicaIds, setReplicaState, startReplica, stopReplica } from './services/replica.js';
+import { liveReplicaIds, refreshLive, setReplicaState, startReplica, stopReplica } from './services/replica.js';
+import { busBroadcast, onBus, startBus, stopBus } from './services/replica-bus.js';
 import { registerStaticWeb } from './plugins/static-web.js';
 
 const isDev = process.env['NODE_ENV'] !== 'production';
@@ -207,6 +208,13 @@ async function main(): Promise<void> {
         await bootKnex.destroy();
     }
     await bootStep('replica', () => startReplica());
+    onBus('replica.joined', () => {
+        refreshLive().catch((err: unknown) => {
+            console.warn(`[replica] refresh after a join failed: ${(err as Error).message}`);
+        });
+    });
+    await bootStep('replica bus', startBus);
+    busBroadcast({ t: 'replica.joined' });
     if (liveReplicaIds().length > 1) {
         console.warn('[replica] another API replica is alive. Running more than one replica is not supported yet.');
     }
@@ -332,6 +340,9 @@ async function main(): Promise<void> {
             // A database already gone must not keep the HTTP server open; the row then goes stale in 30 s.
             await stopReplica().catch((err: unknown) => {
                 server.log.warn({ err }, '[replica] could not mark this replica stopped');
+            });
+            await stopBus().catch((err: unknown) => {
+                server.log.warn({ err }, '[bus] could not close the bus connection');
             });
             await stopMcpHost(mcpHost);
             await server.close();

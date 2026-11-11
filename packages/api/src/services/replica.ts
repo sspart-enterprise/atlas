@@ -55,7 +55,7 @@ export function liveReplicaIds(): readonly string[] {
 
 const deadInterval = () => sql<Date>`now() - make_interval(secs => ${replicaTimings.deadMs / 1000})`;
 
-async function refreshLive(): Promise<void> {
+export async function refreshLive(): Promise<void> {
     const rows = await db.selectFrom('api_replicas').select('id').where('heartbeat_at', '>=', deadInterval()).orderBy('id').execute();
     live = rows.map((r) => r.id);
 }

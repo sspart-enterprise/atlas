@@ -65,6 +65,7 @@ import { registerCompression } from './plugins/compression.js';
 import { sql } from 'kysely';
 import { db } from './db/kysely-client.js';
 import { replicaId, replicaState } from './services/replica.js';
+import { busConnected } from './services/replica-bus.js';
 
 // ATLAS_LOG_LEVEL is the source of truth for the Fastify logger level.
 // Set in the deployment env; a change takes effect
@@ -387,6 +388,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
         const replica = replicaId();
         const status = replicaState();
         if (status !== 'ready') return reply.code(503).send({ status, replica });
+        if (!busConnected()) return reply.code(503).send({ status: 'unavailable', replica });
         try {
             await sql`select 1`.execute(db);
         } catch {
