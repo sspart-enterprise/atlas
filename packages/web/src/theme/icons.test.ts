@@ -38,7 +38,8 @@ function usedIcons(): Set<string> {
     // shared UI constants (guardrail categories), so any literal counts.
     for (const file of [
         ...sources(join(WEB, 'src'), '**/*.{ts,tsx}'),
-        ...sources(SHARED, '**/*.ts'),
+        // shared/cli is CLI spawn specs (argv, MCP JSON like type: 'http'), never UI.
+        ...sources(SHARED, '**/*.ts').filter((f) => !f.includes('/shared/src/cli/')),
     ]) {
         const src = readFileSync(file, 'utf8');
         for (const m of src.matchAll(/(['"`])([a-z0-9_]+)\1/g)) add(m[2]);
