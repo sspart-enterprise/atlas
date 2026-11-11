@@ -19,6 +19,7 @@ export async function up(knex: Knex): Promise<void> {
             pending_enc text NOT NULL,
             expires_at timestamptz NOT NULL
         );
+        CREATE INDEX runner_device_codes_expires_at_idx ON runner_device_codes (expires_at);
         ALTER TABLE runners ADD COLUMN connected_replica text, ADD COLUMN connected_instance text;
         ALTER TABLE runner_jobs ADD COLUMN replica_id text;
         ALTER TABLE agent_runs ADD COLUMN replica_id text;

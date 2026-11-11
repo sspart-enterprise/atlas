@@ -2,6 +2,7 @@
 // token lookup, live jobs and revoke edges (routes/runners.test.ts covers HTTP).
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestUser } from '../../tests/_auth.js';
+import { sql } from 'kysely';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
 import {
@@ -84,6 +85,29 @@ describe('device codes', () => {
         expect(await connectRequest(code.user_code)).toBeNull();
         await createDeviceCode({ name: 'new' });
         expect(await testDb.selectFrom('runner_device_codes').select('user_code').execute()).toHaveLength(1);
+    });
+
+    it('e) a user code that keeps colliding is tried 5 times, then fails', async () => {
+        await sql`CREATE SEQUENCE dc_attempts`.execute(testDb);
+        await sql`CREATE FUNCTION dc_collide() RETURNS trigger AS $$ BEGIN PERFORM nextval('dc_attempts'); RAISE unique_violation; END $$ LANGUAGE plpgsql`.execute(testDb);
+        await sql`CREATE TRIGGER dc_collide BEFORE INSERT ON runner_device_codes FOR EACH ROW EXECUTE FUNCTION dc_collide()`.execute(testDb);
+        try {
+            await expect(createDeviceCode({ name: 'x' })).rejects.toMatchObject({ code: '23505' });
+            const { rows } = await sql<{ last_value: string }>`SELECT last_value FROM dc_attempts`.execute(testDb);
+            expect(Number(rows[0]!.last_value)).toBe(5);
+        } finally {
+            await sql`DROP TRIGGER dc_collide ON runner_device_codes`.execute(testDb);
+            await sql`DROP FUNCTION dc_collide`.execute(testDb);
+            await sql`DROP SEQUENCE dc_attempts`.execute(testDb);
+        }
+    });
+
+    it('f) an expired code is never handed out, even before a sweep', async () => {
+        const { user } = await createTestUser();
+        const code = await createDeviceCode({ name: 'laptop' });
+        await approveDeviceCode(code.user_code, user.id, true, null);
+        await testDb.updateTable('runner_device_codes').set({ expires_at: new Date(Date.now() - 1000).toISOString() }).execute();
+        expect(await pollDeviceCode(code.device_code)).toEqual({ status: 'expired' });
     });
 
     it('a short or odd code is normalised and unknown', async () => {

@@ -15,6 +15,7 @@ const POLL_INTERVAL_S = 3;
 // No 0/O/1/I: the user reads the code off one screen and types it into another.
 const USER_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const TOKEN_PREFIX = 'atrn_';
+const MAX_USER_CODE_TRIES = 5;
 
 interface IPendingCode {
     user_code: string;
@@ -51,7 +52,7 @@ export function isRunnerToken(token: string): boolean {
 export async function createDeviceCode(input: { name: string; hostname?: string | undefined; os?: string | undefined }): Promise<IRunnerDeviceCode> {
     await sweep();
     const deviceCode = randomBytes(32).toString('base64url');
-    for (;;) {
+    for (let attempt = 1; ; attempt++) {
         const pending: IPendingCode = {
             user_code: userCode(),
             name: input.name,
@@ -70,7 +71,7 @@ export async function createDeviceCode(input: { name: string; hostname?: string 
                 })
                 .execute();
         } catch (err) {
-            if ((err as { code?: string }).code === '23505') continue;
+            if ((err as { code?: string }).code === '23505' && attempt < MAX_USER_CODE_TRIES) continue;
             throw err;
         }
         return {
@@ -85,13 +86,12 @@ export async function createDeviceCode(input: { name: string; hostname?: string 
 
 /** The runner's poll. An answer is handed out once: the row is deleted in the same statement that returns it. */
 export async function pollDeviceCode(deviceCode: string): Promise<IRunnerDeviceToken> {
-    await sweep();
     const hash = hashRunnerToken(deviceCode);
-    const row = await db.selectFrom('runner_device_codes').select('pending_enc').where('device_code_hash', '=', hash).executeTakeFirst();
+    const row = await db.selectFrom('runner_device_codes').select('pending_enc').where('device_code_hash', '=', hash).where('expires_at', '>', now()).executeTakeFirst();
     if (!row) return { status: 'expired' };
     const pending = JSON.parse(decrypt(row.pending_enc)) as IPendingCode;
     if (pending.answer.status === 'pending') return pending.answer;
-    const taken = await db.deleteFrom('runner_device_codes').where('device_code_hash', '=', hash).returning('pending_enc').executeTakeFirst();
+    const taken = await db.deleteFrom('runner_device_codes').where('device_code_hash', '=', hash).where('expires_at', '>', now()).returning('pending_enc').executeTakeFirst();
     return taken ? (JSON.parse(decrypt(taken.pending_enc)) as IPendingCode).answer : { status: 'expired' };
 }
 
@@ -122,7 +122,6 @@ export async function approveDeviceCode(
     ip: string | null,
     shared: { labels: string[] } | null = null,
 ): Promise<{ runner_id: string } | null> {
-    await sweep();
     const userCodeKey = normalizeUserCode(code);
     const token = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
     const ownerId = shared ? null : userId;
