@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as CliDialects from './cli-dialects.js';
 
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 vi.mock('./external-notifications.js', () => {
@@ -13,7 +14,7 @@ vi.mock('./web-push.js', () => ({ sendWebPushForNotification: vi.fn().mockResolv
 // Cold-transforming the engine on `notifyStep`'s dynamic import costs seconds; these runs have no step.
 vi.mock('./workflow-engine.js', () => ({ onStepFinished: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('./cli-dialects.js', async (importOriginal) => {
-    const real = await importOriginal<typeof import('./cli-dialects.js')>();
+    const real = await importOriginal<typeof CliDialects>();
     return { ...real, extractSearchText: vi.fn(real.extractSearchText) };
 });
 
