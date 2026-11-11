@@ -222,6 +222,23 @@ describe('agent run writes', () => {
         await expect(custom('DELETE /api/run/:id').custom(asUser(alice), user(alice))).rejects.toMatchObject({ status: 403 });
     });
 
+    it("a workflow step on a Task is governed by the Task's project, not its own null project", async () => {
+        await insertProject('p2', 'PRB');
+        const t2 = await insertItem({ type: 'task', project_id: 'p2', title: 'T2' });
+        await testDb.insertInto('project_members').values([
+            { project_id: 'p1', user_id: alice, role: 'admin' },
+            { project_id: 'p2', user_id: bob, role: 'admin' },
+        ]).execute();
+        // Workflow steps on an item store no project of their own; carol started it.
+        const carol = (await createTestUser()).user.id;
+        await testDb.insertInto('agent_runs').values({ id: 'step', agent_id: 'agent-coder', project_id: null, item_id: t2, status: 'in_progress', triggered_by_user_id: carol } as never).execute();
+        await testDb.insertInto('agent_runs').values({ id: 'mixed', agent_id: 'agent-coder', project_id: 'p1', item_id: t2, status: 'completed' } as never).execute();
+        const as = (id: string, runId: string) => rq({ params: { id: runId }, principal: { kind: 'user', user: { id, org_role: 'member' } } } as never);
+        await expect(custom('POST /api/run/:id/stop').custom(as(bob, 'step'), user(bob))).resolves.toBeUndefined();
+        await expect(custom('DELETE /api/run/:id').custom(as(alice, 'mixed'), user(alice))).rejects.toMatchObject({ status: 404 });
+        await expect(custom('DELETE /api/run/:id').custom(as(carol, 'step'), user(carol))).rejects.toMatchObject({ status: 404 });
+    });
+
     it('the run stop check tolerates a run with no item', async () => {
         await testDb.insertInto('agent_runs').values({ id: 'ar2', agent_id: 'agent-coder', project_id: 'p1', status: 'in_progress' } as never).execute();
         await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: bob, role: 'member' }).execute();

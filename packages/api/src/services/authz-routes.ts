@@ -238,20 +238,22 @@ const agentMemoryWrite = async (req: FastifyRequest, subject: ISubject) => {
     throw new ApiError('forbidden', 'Org admins only', 403);
 };
 
-/** A project-less agent run: its starter or an org admin may stop or delete it. */
+/** A run is written under the project it is read under (D12); an org-level run by its starter or an org admin. */
 function agentRunWrite(min: ProjectRole, check?: IProjectRule['check']) {
     return {
         custom: async (req: FastifyRequest, subject: ISubject) => {
             const id = params(req)['id'];
             if (!id) return;
-            const row = await db.selectFrom('agent_runs').select(['project_id', 'triggered_by_user_id']).where('id', '=', id).executeTakeFirst();
+            const row = await db.selectFrom('agent_runs').select('triggered_by_user_id').where('id', '=', id).executeTakeFirst();
             if (!row) return;
-            if (row.project_id === null) {
+            const project = await runProject(id);
+            if (project === undefined) return;
+            if (project === null) {
                 if (subject.orgAdmin || (subject.userId && row.triggered_by_user_id === subject.userId)) return;
                 throw new ApiError('forbidden', 'Only who started this run or an org admin can do that', 403);
             }
             const { requireProjectRole } = await import('./authz.js');
-            const role = await requireProjectRole(req, row.project_id, min);
+            const role = await requireProjectRole(req, project, min);
             if (check) await check(req, role, subject);
         },
     };
