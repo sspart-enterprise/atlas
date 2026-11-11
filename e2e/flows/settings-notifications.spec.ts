@@ -298,7 +298,7 @@ test('Email: the admin sets the mail server, a test email and the user Send Test
         await expect(page.getByText(me.email)).toBeVisible();
         await page.getByRole('button', { name: 'Send Test Message' }).click();
         await expect.poll(() => smtp.messages.length).toBe(2);
-        expect(smtp.messages[1]).toMatch(new RegExp(`^To:.*${me.email.replace('.', '\\.')}`, 'mi'));
+        expect(smtp.messages[1]).toMatch(new RegExp(`^To:.*${me.email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'mi'));
         await expect(page.getByText(/^Connected/)).toBeVisible();
     } finally {
         await setPrefs(request, { notify_provider: before });

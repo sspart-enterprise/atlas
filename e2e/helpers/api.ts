@@ -58,7 +58,7 @@ export function createTask(request: APIRequestContext, title: string) {
 // notification channel, toggles and quiet hours on their preferences.
 export type Me = { id: string; display_name: string; accent_color: string; org_role: string };
 export type Prefs = {
-    notify_provider: 'telegram' | 'teams';
+    notify_provider: 'telegram' | 'teams' | 'slack' | 'email';
     notify_token_set: boolean;
     notify_chat_id: string | null;
     notify_webhook_set: boolean;
