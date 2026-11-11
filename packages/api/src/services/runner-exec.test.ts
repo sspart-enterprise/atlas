@@ -138,6 +138,19 @@ describe('pickRunner', () => {
         expect(await pickRunner(userId, wf(graph, true, true), 'p1')).toBe(withGh.id);
     });
 
+    it('a Codex agent needs a runner that reported codex; otherwise the Queue says "missing CLI codex"', async () => {
+        await insertAgent({ id: 'ag-codex', cli: 'codex' as never, model: 'gpt-5.3-codex' });
+        const graph = { nodes: [{ id: 'n1', type: 'agent', agent_id: 'ag-codex', position: { x: 0, y: 0 } }], edges: [] } as IWorkflowGraph;
+        const noCodex = await makeRunner('no-codex', userId);
+        await connectFake(noCodex, { capabilities: { ...REAL, claude: true, codex: false } });
+        expect(await pickRunner(userId, wf(graph), 'p1')).toBeNull();
+        expect(await runnerFit(userId, wf(graph), 'p1')).toEqual({ reason: 'missing CLI codex' });
+
+        const withCodex = await makeRunner('codex', userId);
+        await connectFake(withCodex, { capabilities: { ...REAL, codex: true } });
+        expect(await pickRunner(userId, wf(graph), 'p1')).toBe(withCodex.id);
+    });
+
     it('skips a runner with no free slot', async () => {
         const r = await makeRunner('a', userId);
         await testDb.updateTable('runners').set({ max_parallel_jobs: 1 }).where('id', '=', r.id).execute();
