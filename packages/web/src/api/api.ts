@@ -268,7 +268,7 @@ export interface UpdateEmailInput {
     port: number;
     security: IEmailSettings['security'];
     username: string | null;
-    password?: string;
+    password?: string | null;
     from_address: string;
 }
 

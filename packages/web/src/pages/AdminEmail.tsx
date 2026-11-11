@@ -62,14 +62,15 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                         security,
                         username: user || null,
                         from_address: from.trim(),
-                        ...(password ? { password } : {}),
+                        // No username means no sign-in: clear a stored password rather than keep it unused.
+                        ...(user === '' && saved.password_set ? { password: null } : password ? { password } : {}),
                     },
                     {
                         onSuccess: () => {
                             setPassword('');
                             toast.show({ message: 'Mail server saved' });
                         },
-                        onError: (err) => toast.show({ message: err.message }),
+                        // A failure shows in the Alert under the form, once.
                     }
                 );
             }}
@@ -160,7 +161,7 @@ export function AdminEmail() {
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
             <PageHeader
-                icon="mail"
+                icon="email"
                 title="Email"
                 subtitle="The mail server Atlas uses to send notification emails. Each user chooses Email under Preferences → Notifications."
             />

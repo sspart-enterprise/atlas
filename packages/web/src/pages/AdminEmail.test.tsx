@@ -77,6 +77,32 @@ describe('AdminEmail', () => {
         expect(sent[1]).toMatchObject({ password: 's3cret' });
     });
 
+    it('emptying Username clears the stored password (password: null)', async () => {
+        const sent: unknown[] = [];
+        server.use(
+            http.put(`${BASE}/admin/email`, async ({ request }) => {
+                sent.push(await request.json());
+                return HttpResponse.json(saved);
+            })
+        );
+        renderEmail();
+        await userEvent.clear(await screen.findByLabelText(/^Username/));
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(sent).toHaveLength(1));
+        expect(sent[0]).toMatchObject({ username: null, password: null });
+    });
+
+    it('a failed save shows its error once', async () => {
+        server.use(
+            http.put(`${BASE}/admin/email`, () => HttpResponse.json({ error: 'Bad from address' }, { status: 400 }))
+        );
+        renderEmail();
+        await userEvent.type(await screen.findByLabelText(/SMTP host/), 'x');
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        expect(await screen.findByText('Bad from address')).toBeInTheDocument();
+        expect(screen.getAllByText('Bad from address')).toHaveLength(1);
+    });
+
     it('c) picking TLS moves 587 to 465 but leaves a custom port alone', async () => {
         renderEmail();
         await screen.findByLabelText(/SMTP host/);
