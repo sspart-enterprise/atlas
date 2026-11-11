@@ -88,17 +88,17 @@ describe('device codes', () => {
     });
 
     it('e) a user code that keeps colliding is tried 5 times, then fails', async () => {
-        await sql`CREATE SEQUENCE dc_attempts`.execute(testDb);
-        await sql`CREATE FUNCTION dc_collide() RETURNS trigger AS $$ BEGIN PERFORM nextval('dc_attempts'); RAISE unique_violation; END $$ LANGUAGE plpgsql`.execute(testDb);
-        await sql`CREATE TRIGGER dc_collide BEFORE INSERT ON runner_device_codes FOR EACH ROW EXECUTE FUNCTION dc_collide()`.execute(testDb);
         try {
+            await sql`CREATE SEQUENCE dc_attempts`.execute(testDb);
+            await sql`CREATE FUNCTION dc_collide() RETURNS trigger AS $$ BEGIN PERFORM nextval('dc_attempts'); RAISE unique_violation; END $$ LANGUAGE plpgsql`.execute(testDb);
+            await sql`CREATE TRIGGER dc_collide BEFORE INSERT ON runner_device_codes FOR EACH ROW EXECUTE FUNCTION dc_collide()`.execute(testDb);
             await expect(createDeviceCode({ name: 'x' })).rejects.toMatchObject({ code: '23505' });
             const { rows } = await sql<{ last_value: string }>`SELECT last_value FROM dc_attempts`.execute(testDb);
             expect(Number(rows[0]!.last_value)).toBe(5);
         } finally {
-            await sql`DROP TRIGGER dc_collide ON runner_device_codes`.execute(testDb);
-            await sql`DROP FUNCTION dc_collide`.execute(testDb);
-            await sql`DROP SEQUENCE dc_attempts`.execute(testDb);
+            await sql`DROP TRIGGER IF EXISTS dc_collide ON runner_device_codes`.execute(testDb);
+            await sql`DROP FUNCTION IF EXISTS dc_collide`.execute(testDb);
+            await sql`DROP SEQUENCE IF EXISTS dc_attempts`.execute(testDb);
         }
     });
 
