@@ -102,15 +102,16 @@ async function claimDead(): Promise<void> {
 
 /**
  * Refreshes this replica's own heartbeat unless a survivor has claimed the row.
- * After a lapse (a database outage stales every row at once) it holds off
- * claiming peers for deadMs, so they get a beat in before being reaped.
+ * After a lapse — any missed beat, since a short outage leaves peers' gaps a
+ * beat apart — it holds off claiming peers for deadMs, so they get a beat in
+ * before being reaped.
  */
 async function heartbeat(): Promise<boolean> {
     const { rows } = await sql<{ lapsed: boolean }>`
         UPDATE api_replicas r SET heartbeat_at = now()
         FROM (SELECT heartbeat_at FROM api_replicas WHERE id = ${id}) prev
         WHERE r.id = ${id} AND r.claimed_by IS NULL
-        RETURNING prev.heartbeat_at < ${deadInterval()} AS lapsed`.execute(db);
+        RETURNING prev.heartbeat_at < now() - make_interval(secs => ${(replicaTimings.beatMs * 1.5) / 1000}) AS lapsed`.execute(db);
     if (rows[0]) {
         if (rows[0].lapsed) claimHoldUntil = Date.now() + replicaTimings.deadMs;
         return true;

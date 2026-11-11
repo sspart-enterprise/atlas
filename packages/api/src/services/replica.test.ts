@@ -140,6 +140,7 @@ describe('replica registry', () => {
     });
 
     it('d2c) after its own heartbeat lapsed, a replica waits deadMs before claiming peers that lapsed in the same outage', async () => {
+        replicaTimings.beatMs = 10_000; // the lapse test reads beatMs; the suite's 1 h value only parks the timer
         await testDb
             .updateTable('api_replicas')
             .set({ heartbeat_at: sql<string>`now() - make_interval(secs => ${(replicaTimings.deadMs + 1_000) / 1000})` })
@@ -154,6 +155,23 @@ describe('replica registry', () => {
         await beatOnce();
         expect(seen).toEqual([]);
         expect(await replicaRow('peer2')).toMatchObject({ claimed_by: null });
+    });
+
+    it('d2d) a missed beat shorter than deadMs still holds claims (peers came out of the outage a beat behind)', async () => {
+        replicaTimings.beatMs = 10_000; // the lapse test reads beatMs; the suite's 1 h value only parks the timer
+        await testDb
+            .updateTable('api_replicas')
+            .set({ heartbeat_at: sql<string>`now() - make_interval(secs => ${(replicaTimings.deadMs - 1_000) / 1000})` })
+            .where('id', '=', replicaId())
+            .execute();
+        await insertReplica('peer3', { heartbeatAgoMs: replicaTimings.deadMs + 9_000 });
+        const seen: string[] = [];
+        replicaHooks.dead.push(async (id) => {
+            seen.push(id);
+        });
+        await beatOnce();
+        expect(seen).toEqual([]);
+        expect(await replicaRow('peer3')).toMatchObject({ claimed_by: null });
     });
 
     it('d3) a slow dead-replica cleanup does not hold up its own heartbeat', async () => {

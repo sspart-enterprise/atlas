@@ -369,7 +369,8 @@ describe('two API replicas (A in process, B a real main.ts) behind one front', (
         await until('the runner reconnected to A', async () => (await runnerRow(runner.runnerId)).connected_replica === replicaId(), 60_000);
         // A claims dead B within deadMs (30 s) plus one beat; its step is errored and retried.
         await until('the step reaped', async () => (await testDb.selectFrom('agent_runs').select('status').where('id', '=', step.id).executeTakeFirstOrThrow()).status === 'error', 90_000);
-        expect(await testDb.selectFrom('api_replicas').select('id').execute()).toHaveLength(1);
+        // The claimer deletes B's row only after every dead hook (retry included) returns.
+        await until('B row deleted', async () => (await testDb.selectFrom('api_replicas').select('id').execute()).length === 1, 30_000);
         const run = await until(
             'the run to complete on A',
             async () => {
