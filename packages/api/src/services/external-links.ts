@@ -56,7 +56,7 @@ export async function fetchGithubPrTitle(
     }
 }
 
-const GITHUB_HEADERS = (token: string) => ({
+export const GITHUB_HEADERS = (token: string) => ({
     Accept: 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
     'User-Agent': 'atlas/external-links',
