@@ -278,7 +278,10 @@ async function readRemote(): Promise<void> {
             forgetRoutes(id);
             conn.socket.close(RUNNER_CLOSE.replaced, 'replaced');
         }
-        if (prev.get(id)?.replica !== info.replica) onRunnerMoved(id);
+        const was = prev.get(id)?.replica;
+        // A runner that reconnected forgot its viewers: they reattach through the new holder.
+        if (conn || (was !== undefined && was !== info.replica)) terminalHooks.drop?.(id);
+        if (was !== info.replica) onRunnerMoved(id);
     }
     for (const id of prev.keys()) if (!next.has(id) && !connections.has(id)) onRunnerGone(id);
     onlinePeak = Math.max(onlinePeak, onlineCount());
@@ -354,6 +357,7 @@ function dropRevoked(runnerId: string): void {
     if (conn) {
         send(conn.socket, { type: 'refused', reason: 'revoked', message: 'This runner was revoked. Configure it again to reconnect.' });
         connections.delete(runnerId);
+        forgetRoutes(runnerId);
         conn.socket.close(RUNNER_CLOSE.refused, 'revoked');
     }
     remote.delete(runnerId);
@@ -522,6 +526,36 @@ async function onResult(job: IPendingJob, msg: Extract<RunnerToServer, { type: '
     sendToRunner(job.runnerId, { type: 'ack', job_id: msg.job_id });
 }
 
+type TerminalFrame = Extract<RunnerToServer, { type: 'pty.data' | 'session.status' }>;
+
+/** A viewer id is `<replica id>.<uuid>` (`terminal-relay.ts`). */
+const replicaOfViewer = (viewer: string): string => viewer.split('.', 1)[0] ?? '';
+
+// ponytail: terminal bytes cross Postgres NOTIFY when browser and runner are on different replicas (one NOTIFY per frame). If typing lags under load, proxy the browser WebSocket to the holding replica instead.
+/** Holder side: a PTY frame goes to the replicas whose viewers it names. In memory only: no database read per frame. */
+function relayTerminal(runnerId: string, msg: TerminalFrame): void {
+    const toReplica = (replica: string, m: TerminalFrame): void => {
+        if (replica === replicaId()) terminalHooks.message?.(runnerId, m);
+        else if (liveReplicaIds().includes(replica)) busSendTo(replica, { t: 'runner.from', runnerId, msg: m });
+    };
+    if (msg.type === 'pty.data') {
+        const byReplica = new Map<string, string[]>();
+        for (const v of msg.viewers) {
+            const r = replicaOfViewer(v);
+            byReplica.set(r, [...(byReplica.get(r) ?? []), v]);
+        }
+        for (const [r, viewers] of byReplica) toReplica(r, { ...msg, viewers });
+        return;
+    }
+    if (msg.status === 'not_live' && msg.viewer) {
+        toReplica(replicaOfViewer(msg.viewer), msg);
+        return;
+    }
+    // `idle` raises one notification, here. `exited` closes viewers on every replica; the pause is a conditional update, so one replica announces it.
+    terminalHooks.message?.(runnerId, msg);
+    if (msg.status === 'exited') busBroadcast({ t: 'runner.from', runnerId, msg });
+}
+
 type JobFrame = Extract<RunnerToServer, { type: 'job.event' | 'job.result' }>;
 
 /**
@@ -567,7 +601,8 @@ function ownerOf(runnerId: string, msg: JobFrame): Promise<string | null> {
  */
 function onFrame(runnerId: string, msg: RunnerToServer, conn: IConnection | null): void {
     if (msg.type === 'pty.data' || msg.type === 'session.status') {
-        terminalHooks.message?.(runnerId, msg);
+        if (conn) relayTerminal(runnerId, msg);
+        else terminalHooks.message?.(runnerId, msg);
         return;
     }
     if (msg.type !== 'job.event' && msg.type !== 'job.result') return;

@@ -151,7 +151,7 @@ describe('hello', () => {
         attachRunnerSocket(sock, runner);
         sock.receive(hello());
         await until(() => sock.of('welcome').length > 0, 'welcome');
-        sock.receive({ type: 'pty.data', session_id: 's', data: 'aGk=', viewers: [] });
+        sock.receive({ type: 'pty.data', session_id: 's', data: 'aGk=', viewers: [`${replicaId()}.v`] });
         expect(frames).toHaveLength(1);
         sock.close();
         expect(isRunnerOnline(runner.id)).toBe(false);
@@ -185,7 +185,7 @@ describe('traffic', () => {
         const frames: unknown[] = [];
         terminalHooks.message = (_id, msg) => frames.push(msg);
         const sock = await connect();
-        sock.receive({ type: 'pty.data', session_id: 's', data: 'aGk=', viewers: [] });
+        sock.receive({ type: 'pty.data', session_id: 's', data: 'aGk=', viewers: [`${replicaId()}.v`] });
         sock.receive({ type: 'session.status', session_id: 's', status: 'exited' });
         expect(frames).toHaveLength(2);
         await testDb.updateTable('runners').set({ status: 'offline' }).where('id', '=', runner.id).execute();

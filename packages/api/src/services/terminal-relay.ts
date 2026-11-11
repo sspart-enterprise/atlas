@@ -4,6 +4,7 @@ import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
 import { cliSessionScope } from './sse-streams.js';
 import { notifyTerminalWaiting, type WebSocketLike } from './cli-session-host.js';
+import { replicaId } from './replica.js';
 import { isRunnerOnline, sendToRunner, terminalHooks } from './runner-rpc.js';
 
 // Terminal relay: a runner-pinned session's PTY lives on the
@@ -13,7 +14,9 @@ import { isRunnerOnline, sendToRunner, terminalHooks } from './runner-rpc.js';
 // when the PTY ended (→ paused), went quiet (→ idle notification) or was
 // never live for an attaching viewer.
 //
-// ponytail: in-memory, one API replica (default 6), like the gateway.
+// A viewer lives on the replica holding the browser socket, and its id starts
+// with that replica's id: the replica holding the runner splits each frame by
+// that prefix (`runner-rpc.ts`) and relays the rest over the bus.
 
 interface IViewer {
     sessionId: string;
@@ -47,7 +50,7 @@ export function attachViewer(sessionId: string, runnerId: string, ws: WebSocketL
         }
         return;
     }
-    const id = randomUUID();
+    const id = `${replicaId()}.${randomUUID()}`;
     viewers.set(id, { sessionId, runnerId, ws });
     ws.on('message', (data) => {
         sendToRunner(runnerId, { type: 'pty.input', session_id: sessionId, data: data.toString('utf8') });
@@ -58,6 +61,14 @@ export function attachViewer(sessionId: string, runnerId: string, ws: WebSocketL
     ws.on('close', gone);
     ws.on('error', gone);
     sendToRunner(runnerId, { type: 'pty.attach', session_id: sessionId, viewer: id });
+}
+
+/** Shutdown: this replica's browser terminals reconnect to another replica, and their runners stop sending to them. */
+export function closeAllViewers(notice: string): void {
+    for (const [id, v] of viewers) {
+        sendToRunner(v.runnerId, { type: 'pty.detach', session_id: v.sessionId, viewer: id });
+        closeViewer(id, notice);
+    }
 }
 
 async function markPaused(sessionIds: string[]): Promise<void> {

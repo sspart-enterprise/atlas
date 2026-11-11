@@ -20,6 +20,7 @@ import { liveReplicaIds, refreshLive, replicaHooks, setReplicaState, startReplic
 import { busBroadcast, onBus, startBus, stopBus } from './services/replica-bus.js';
 import { closeAllStreams, registerSseBus } from './services/sse-streams.js';
 import { closeRunnerSockets, registerRunnerBus } from './services/runner-rpc.js';
+import { closeAllViewers } from './services/terminal-relay.js';
 import { registerStaticWeb } from './plugins/static-web.js';
 
 const isDev = process.env['NODE_ENV'] !== 'production';
@@ -246,6 +247,8 @@ async function main(): Promise<void> {
                 clearInterval(orphanReaperTimer);
                 orphanReaperTimer = null;
             }
+            // Before the runner sockets and the bus close: the detach for a runner held elsewhere still travels.
+            closeAllViewers('\r\n[atlas-terminal] this server is restarting; reconnecting\r\n');
             // Runners reconnect to a live replica; before stopReplica so the bus still carries the change.
             await closeRunnerSockets().catch((err: unknown) => {
                 server.log.warn({ err }, '[runner] could not hand runners back');
