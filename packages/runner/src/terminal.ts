@@ -81,6 +81,10 @@ const TRANSCRIPT_FILES: Record<CliDialect, (cliSessionId: string, cwd: string | 
         // skipped, because the server parses the transcript as JSONL text.
         const files = names
             .filter((n) => /(^|[\\/])rollout-[^\\/]*\.jsonl$/.test(n))
+            // `YYYY/MM/DD/rollout-<timestamp>-…` sorts by creation, so only the newest names are statted.
+            .sort()
+            .reverse()
+            .slice(0, 200)
             .map((n) => join(sessions, n))
             .map((file) => ({ file, mtime: mtimeOf(file) }))
             // A rollout last written before this terminal started is an earlier session's

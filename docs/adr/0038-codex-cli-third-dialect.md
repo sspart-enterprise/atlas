@@ -28,7 +28,7 @@ Codex is a dialect: `AgentCli` and `CliDialect` gain `'codex'` (labels "OpenAI C
 13. **Seeded models:** `gpt-5.3-codex` (default) and `gpt-5.4`. Admins edit the list in Admin → Model registry → OpenAI Codex CLI.
 14. **Presentation:** icon MUI `CodeRounded`, chart accent `ATLAS_PALETTE.slate60`.
 
-Reading a run (`codex-output-parser.ts`): only `item.completed` items count; `todo_list` and `item.updated` are ignored; `collab_tool_call` counts as a tool of that name; MCP calls are named `mcp__<server>__<tool>` (`mcp__unknown` if either is missing); errors are `error` events plus items whose status is `failed`/`declined` or whose `exit_code` is non-zero (`turn.failed` repeats the `error` event, so it is not counted again). A terminal's rollout is the newest `rollout-*.jsonl` under `$CODEX_HOME|~/.codex/sessions` whose first line is a `session_meta` for the session's folder, written after the terminal started; a `.jsonl.zst` (Codex's opt-in compression) is skipped.
+Reading a run (`codex-output-parser.ts`): only `item.completed` items count; `todo_list` and `item.updated` are ignored; `collab_tool_call` counts as a tool of that name; MCP calls are named `mcp__<server>__<tool>` (`mcp__unknown` if either is missing); errors are `error` events plus items whose status is `failed`/`declined` or whose `exit_code` is non-zero plus a `turn.failed` with no `error` event before it in the same turn (an unauthenticated run prints only `turn.failed`; when an `error` came first, `turn.failed` is assumed to repeat it, unverified against a live run). A terminal's rollout is the newest `rollout-*.jsonl` under `$CODEX_HOME|~/.codex/sessions` whose first line is a `session_meta` for the session's folder, written after the terminal started; a `.jsonl.zst` (Codex's opt-in compression) is skipped.
 
 ### What Codex cannot do in Atlas, and how the product shows it
 
@@ -36,7 +36,7 @@ Reading a run (`codex-output-parser.ts`): only `item.completed` items count; `to
 |---|---|---|
 | Slash-command staging (`/atlas-<slug>`) | No. Runs get a pointer prompt instead (Decision 5). In a terminal, the staged `/atlas-*` commands are not available. | Agent runs work. `.agents/pages/23-terminal.md` and the README state that `/atlas-*` commands are Claude and Copilot only. |
 | Named allowed / disallowed tools | No (Decision 4). | Nothing; ADR and README state the guard rails. |
-| Cost in dollars | No (Decision 6). | Tokens shown, cost "—"; README and X7 say Codex spend is not capped by budgets. |
+| Cost in dollars | No (Decision 6). | Tokens shown, cost "—"; README and ADR 0034 say Codex spend is not capped by budgets. |
 | Sub-agent turns in the run trace | Not reported. | `subagent_turns: null` → "—" in the trace panel, never 0. |
 | Time to first token | Not reported (the stream has no timestamps). | `ttft_ms: null` → "—". |
 | Per-sub-agent usage in terminal analytics | No. | The session row shows no sub-agent breakdown. |
@@ -65,7 +65,7 @@ Also unverified: the exit code of an `exec` whose turn fails, and that an unauth
 
 ## Consequences
 
-- **Budgets do not cap Codex.** A Codex run's cost is `null` and counts as $0 toward every budget (ADR 0034, known limits). Analytics shows its tokens, not its cost.
+- **Budgets do not cap Codex.** A Codex run's cost is `null` and counts as $0 toward every budget (ADR 0034, known limits). Analytics shows its tokens, not its cost. A Codex login on a shared runner is spent by every project that uses the runner and is not capped by budgets. Follow-up options: a token-denominated cap, or an org setting that keeps Codex off shared runners.
 - **Every runner must be upgraded.** `IRunnerCapabilities` gained `codex`, so `RUNNER_PROTOCOL_VERSION` went from 2 to 3. A server on this release refuses an older runner with "Update your runner: … protocol 3 …" until it is reinstalled from My runners (`npm i -g …/runner/atlas-runner.tgz`, or `docker restart` for the shared-runner image). Without the bump an old runner would be sent `cli: 'codex'` jobs it cannot run.
 - One-shot prompts (memory regeneration, the agent-test judge) still need Claude Code on the runner.
 - A Codex run's `files_touched` keeps the absolute paths `file_change` reports, since the exec stream has no cwd to strip; agent-test expectations match by substring, so a `files_untouched` term that appears in the workspace path would hit.
@@ -75,7 +75,7 @@ Also unverified: the exit code of an `exec` whose turn fails, and that an unauth
 - **Formats unverified against a live run.** The U3, U4 nesting, U5, U7, U8, U9 and U10 items above, the failing and unauthenticated exit behaviour, whether `changes[].path` is absolute, and whether the pointer prompt (Decision 5) is followed. The release-readiness manual rows cover each one; record the Codex version of that run here.
 - **Null cost.** See the first consequence.
 - **A user `[mcp_servers.atlas]` entry can conflict.** Terminals and runs with no Task load `~/.codex/config.toml`. If it already defines an `atlas` server, for example a stdio one with `command`, Atlas's `-c mcp_servers.atlas.url=…` is merged into it and Codex may refuse the server or fail to reach Atlas. Task runs are unaffected (`--ignore-user-config`). The install guide tells users to remove or rename that entry.
-- **Terminal transcripts are found by a heuristic.** Codex cannot be told a session id, so the runner takes the newest rollout for the session's folder among the last 50 by mtime, skipping rollouts last written before the terminal started. Two Codex sessions open in the same folder at the same time can still be matched to each other's rollout, and when the runner restarted between start and stop it no longer knows the start time and falls back to the newest match. The scan of `~/.codex/sessions` is recursive and unbounded before the newest-50 cut.
+- **Terminal transcripts are found by a heuristic.** Codex cannot be told a session id, so the runner takes the newest rollout for the session's folder among the last 50 by mtime, skipping rollouts last written before the terminal started. Two Codex sessions open in the same folder at the same time can still be matched to each other's rollout, and when the runner restarted between start and stop it no longer knows the start time and falls back to the newest match. The runner lists `~/.codex/sessions` recursively but stats only the 200 newest rollouts by name (names start with their creation timestamp), so a terminal kept open while 200 newer Codex sessions start loses its transcript.
 - **Codex terminals prompt for approvals.** Terminals pass no sandbox or approval flags, so the TUI keeps Codex's own defaults and asks before acting; Claude and Copilot terminals do not. This is stricter, not weaker, than the other CLIs.
 - **Protocol 3.** Until each runner is reinstalled it is refused and takes no work (see Consequences).
 

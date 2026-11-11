@@ -300,6 +300,25 @@ describe('readTranscript', () => {
             delete process.env['CODEX_HOME'];
         }
     });
+
+    it('stats only the 200 newest Codex rollouts by name, so a long history is not scanned', () => {
+        const codexHome = join(root, 'codex-long');
+        const day = join(codexHome, 'sessions', '2026', '11', '10');
+        mkdirSync(day, { recursive: true });
+        const dir = join(root, 'codex-long-cwd');
+        writeFileSync(join(day, 'rollout-2026-11-10T00-00-00-old.jsonl'), JSON.stringify({ type: 'session_meta', payload: { cwd: dir } }));
+        for (let i = 0; i < 200; i++) {
+            const name = join(day, `rollout-2026-11-10T01-00-${String(i).padStart(3, '0')}-x.jsonl`);
+            writeFileSync(name, JSON.stringify({ type: 'session_meta', payload: { cwd: '/other' } }));
+            utimesSync(name, 1, 1);
+        }
+        process.env['CODEX_HOME'] = codexHome;
+        try {
+            expect(readTranscript('codex', 'u', dir)).toBeNull();
+        } finally {
+            delete process.env['CODEX_HOME'];
+        }
+    });
 });
 
 describe('screen state', () => {
