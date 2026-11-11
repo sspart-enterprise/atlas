@@ -136,24 +136,10 @@ describe('ProjectDetail page', () => {
             { initialEntries: ['/projects/p1'] }
         );
         await screen.findByRole('tab', { name: /overview/i });
-        // Find the "more" / project actions menu button
-        const moreBtn =
-            screen.queryByRole('button', { name: /project actions/i }) ??
-            screen.queryByText('more_horiz');
-        if (moreBtn) {
-            fireEvent.click(moreBtn);
-            const renameItem = screen.queryByText(/Rename project/i);
-            if (renameItem) {
-                fireEvent.click(renameItem);
-                // RenameProjectModal should open
-                await waitFor(
-                    () => {
-                        expect(screen.queryByRole('dialog') ?? document.body).toBeTruthy();
-                    },
-                    { timeout: 2000 }
-                );
-            }
-        }
+        fireEvent.click(screen.getByRole('button', { name: /project actions/i }));
+        fireEvent.click(await screen.findByText(/Rename project/i));
+        // The modal is lazy-loaded: this proves its chunk resolves and it opens.
+        expect(await screen.findByRole('dialog')).toBeTruthy();
     });
 
     it('exercises handleManageSecrets via ProjectActionsMenu Manage Secrets', async () => {
@@ -397,12 +383,8 @@ describe('ProjectDetail page', () => {
             const scaffoldItem = screen.queryByText(/AI.*scaffold|scaffold.*AI|Generate.*AI/i);
             if (scaffoldItem) {
                 fireEvent.click(scaffoldItem);
-                await waitFor(
-                    () => {
-                        expect(document.querySelector('[role="dialog"]')).toBeTruthy();
-                    },
-                    { timeout: 5000 }
-                ).catch(() => {});
+                // The dialog is lazy-loaded: this proves its chunk resolves and it opens.
+                await screen.findByRole('dialog');
                 const cancelBtn = screen.queryByRole('button', { name: /Cancel/i });
                 if (cancelBtn) {
                     fireEvent.click(cancelBtn);
