@@ -67,9 +67,10 @@ if (args[0] === 'exec' && args.includes('--json') && args.at(-1) === '-') {
     const authorized = await status(`${api}/api/agents`, token);
     const bogus = await status(`${api}/api/agents`, 'atr_not-a-live-token');
     const file = join(process.cwd(), 'e2e-agent.txt');
+    const commandFile = /\.claude\/commands\/atlas-[\w-]+\.md/.exec(prompt)?.[0];
     writeFileSync(
         file,
-        `prompt=${prompt}\nproxy_authorized=${authorized}\nproxy_bogus=${bogus}\ntoken_in_argv=${Boolean(token) && args.some((a) => a.includes(token))}\nargv=${JSON.stringify(args)}\n`,
+        `prompt=${prompt}\ncommand_file=${Boolean(commandFile) && existsSync(join(process.cwd(), commandFile))}\nproxy_authorized=${authorized}\nproxy_bogus=${bogus}\ntoken_in_argv=${Boolean(token) && args.some((a) => a.includes(token))}\nargv=${JSON.stringify(args)}\n`,
         'utf8'
     );
     emit({ type: 'thread.started', thread_id: '00000000-0000-0000-0000-000000000000' });

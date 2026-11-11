@@ -490,6 +490,8 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
             const agentFile = execFileSync('git', ['-C', repo.git_path, 'show', `atlas/wf/${itemId}:e2e-agent.txt`], { encoding: 'utf8' });
             expect(agentFile).toContain('proxy_authorized=200');
             expect(agentFile).toContain('proxy_bogus=401');
+            // The pointer prompt names a command file that was staged in the run's folder.
+            expect(agentFile).toContain('command_file=true');
             // The run token reaches codex by env var name only, never in argv.
             expect(agentFile).toContain('token_in_argv=false');
             expect(agentFile).toContain('bearer_token_env_var=ATLAS_RUN_TOKEN');
