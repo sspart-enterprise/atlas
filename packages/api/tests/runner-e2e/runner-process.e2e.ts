@@ -387,7 +387,7 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         expect(row?.capabilities.claude).toBe(true);
         expect(row?.capabilities.simulated).toBe(false);
         expect(row?.capabilities.versions['claude']).toContain('fake-claude e2e');
-        expect(row?.capabilities.versions['codex']).toContain('fake-codex e2e');
+        expect(row?.capabilities.versions['codex']).toBe('codex-cli 9.9.9 (fake-codex e2e)');
         // configure registered the runner's local proxy as the `atlas` MCP server for the claude it found.
         const claudeJson = JSON.parse(readFileSync(join(m.home, '.claude.json'), 'utf8')) as { mcpServers: Record<string, { url: string }> };
         expect(claudeJson.mcpServers['atlas']?.url).toBe(`http://127.0.0.1:${m.proxyPort}/mcp`);

@@ -20,7 +20,7 @@ import { join } from 'node:path';
 
 const args = process.argv.slice(2);
 if (args[0] === '--version') {
-    process.stdout.write('9.9.9 (fake-codex e2e)\n');
+    process.stdout.write('codex-cli 9.9.9 (fake-codex e2e)\n');
     process.exit(0);
 }
 
@@ -75,6 +75,25 @@ if (args[0] === 'exec' && args.includes('--json') && args.at(-1) === '-') {
     emit({ type: 'thread.started', thread_id: '00000000-0000-0000-0000-000000000000' });
     emit({ type: 'turn.started' });
     emit({
+        type: 'item.started',
+        item: {
+            id: 'item_1',
+            type: 'command_execution',
+            command: 'bash -lc ls',
+            aggregated_output: '',
+            exit_code: null,
+            status: 'in_progress',
+        },
+    });
+    emit({
+        type: 'item.updated',
+        item: {
+            id: 'item_0',
+            type: 'todo_list',
+            items: [{ text: 'write e2e-agent.txt', completed: false }],
+        },
+    });
+    emit({
         type: 'item.completed',
         item: {
             id: 'item_1',
@@ -109,6 +128,7 @@ if (args[0] === 'exec' && args.includes('--json') && args.at(-1) === '-') {
             cached_input_tokens: 4,
             output_tokens: 20,
             reasoning_output_tokens: 0,
+            cache_write_input_tokens: 0,
         },
     });
     process.exit(0);
@@ -132,6 +152,7 @@ appendFileSync(
     [
         {
             timestamp: '2026-11-10T10:00:00.000Z',
+            ordinal: 0,
             type: 'session_meta',
             payload: {
                 id: '00000000-0000-0000-0000-000000000000',
@@ -142,6 +163,7 @@ appendFileSync(
         },
         {
             timestamp: '2026-11-10T10:00:05.000Z',
+            ordinal: 1,
             type: 'event_msg',
             payload: {
                 type: 'token_count',
@@ -155,6 +177,13 @@ appendFileSync(
                     },
                 },
             },
+        },
+        // Ignored by the reader; real 0.167.1 rollouts carry it beside token_count.
+        {
+            timestamp: '2026-11-10T10:00:05.000Z',
+            ordinal: 2,
+            type: 'token_usage_record',
+            payload: { input_tokens: 10, cached_input_tokens: 4, output_tokens: 20 },
         },
     ]
         .map((l) => `${JSON.stringify(l)}\n`)
