@@ -215,6 +215,11 @@ test.describe('Team model: what each role sees and may do', () => {
             await expect(page.getByRole('button', { name: 'Tidy up' })).toHaveCount(0);
             expect((await ctx.request.patch(`${API}/api/workflows/${t.wf.id}`, { data: { name: 'Hijacked' } })).status()).toBe(403);
 
+            // A's parked Task holds the project's one repo (one Task per repo, ADR 0029;
+            // a Task with no repo_ids holds the first repo), so A stops it before Mel starts hers.
+            await request.post(`${API}/api/workflow-runs/${t.runId}/stop`);
+            await expect.poll(() => one(`SELECT status FROM workflow_runs WHERE id = '${t.runId}'`), { timeout: 30_000 }).toBe('cancelled');
+
             // Mel's own Task, created in the UI: comment, queue, start, stop.
             await goto(page, `/tasks/new?project=${PROJECT_ID}`);
             const title = `Mel's Task ${Date.now()}`;
