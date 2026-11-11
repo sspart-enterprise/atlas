@@ -12,7 +12,7 @@ Every agent that took a workflow step in the window, side by side, plus what the
 - **Error**: `Alert severity="error"` with the API message.
 - **Empty** (no agent rows AND no delivery runs): dashed `EmptyState` "Nothing to compare yet" — "No workflow runs in the last {N} days. Agents appear here once a workflow step runs."
 - **Deliveries but no agent rows**: tiles render, the table box reads "No agent took a workflow step in this window."
-- **Populated**: tiles, then the table.
+- **Populated**: tiles, then the table, then the Golden set section.
 
 ## UI elements
 **Header**
@@ -32,7 +32,7 @@ Every agent that took a workflow step in the window, side by side, plus what the
 
 ## Golden set section (org admins, lazy)
 - `GoldenSetSection` (`pages/fleet/`), mounted after the comparison table and also in the empty and "no agent rows" states, via `lazyNamed` inside `<Suspense fallback={null}>`. Renders **nothing** while loading, on any error (a non-admin's 403 included, no second alert) or when no scorecard is stored.
-- `h4` **Golden set**, then the honesty line: "Atlas's own golden set: N fixture Tasks run through the delivery workflow on sandbox repos. The numbers are comparable across Atlas versions and models. They are not a public benchmark." N comes from the newest scorecard with `fixtures_checked`; without one the line says "fixture Tasks" with no number.
+- `h4` **Golden set**, then the honesty line: "Atlas's own golden set: N fixture Tasks run through the delivery workflow on sandbox repos. The numbers are comparable across Atlas versions and models. They are not a public benchmark." N is the largest `fixtures_checked` across the stored scorecards (a newer slice does not shrink it); without one the line says "fixture Tasks" with no number.
 - Table `Golden-set scorecards`, newest first: Date · Label (+ `imported`) · Atlas · Fixtures (`—` when not checked) · Runs · Dispatches · Cost · Cost per PR (`—` with no PR) · Gates (`N red of M`, ` · K skipped`, `—` with no results). Clicking a row (one open at a time) fetches that scorecard once and shows `Fixtures` and `Agents measured` tables (catalog version `—` for an agent no longer in the catalog).
 - **No pass rate or first-attempt column** (ADR 0023). Scoring is a terminal job: `pnpm eval:score`, see `evals/README.md`.
 - Hooks `useEvalScorecards()` (`['eval-scorecards']`, no retry), `useEvalScorecard(id)`. Endpoints `GET /api/evals/scorecards[?limit=]`, `GET /api/evals/scorecards/:id` (org admin).
@@ -44,12 +44,14 @@ Every agent that took a workflow step in the window, side by side, plus what the
 
 ## Hooks used
 - `useFleetPerformance(days)` (`hooks/useAgentTests.ts`) — `['fleet-performance', days]`.
+- `useEvalScorecards()` — `['eval-scorecards']`, no retry; `useEvalScorecard(id)` (`hooks/useEvalScorecards.ts`) — Golden set section.
 
 ## API endpoints touched
 - `GET /api/agents/performance?days=30|90` — see `api-surface.md`.
+- `GET /api/evals/scorecards[?limit=]`, `GET /api/evals/scorecards/:id` — Golden set section.
 
 ## Permissions / guards
-- Signed-in users only (`AuthGate`).
+- Route: any signed-in user (`AuthGate`). Data: org admins only — `GET /api/agents/performance` and both `/api/evals/scorecards` endpoints are `org_admin`; a member sees the Error alert (403) and the Golden set section is never mounted.
 
 ## Edge cases / quirks
 - Agent-test items (`items.is_test`) are excluded from the delivery tiles but not from the agent rows — the same scope as the Performance tab, which counts any workflow step. (Analytics → Workflows leaves them out of its agent rows via `exclude_test_items`; this page does not.)

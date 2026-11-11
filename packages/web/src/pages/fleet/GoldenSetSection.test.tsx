@@ -65,6 +65,12 @@ describe('GoldenSetSection', () => {
         expect(within(row).getByText('1.4.0')).toBeVisible();
     });
 
+    it('b2) the honesty line counts the largest set scored, not the newest slice', async () => {
+        const slice = { ...v5, id: 'id-slice', label: 'slice', generated_at: '2026-11-05T10:00:00Z', totals: totals({ fixtures_checked: 1, fixtures_failed: 0 }) };
+        mount([slice, v5]);
+        expect(await screen.findByText(/2 fixture Tasks run through the delivery workflow/)).toBeVisible();
+    });
+
     it('c) an import with missing totals and no PR shows dashes, never zero or NaN', async () => {
         const { container } = mount([imported]);
         const row = (await screen.findByRole('button', { name: 'baseline-pre-v1' })).closest('tr') as HTMLElement;

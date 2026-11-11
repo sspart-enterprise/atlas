@@ -176,8 +176,8 @@ export function GoldenSetSection() {
     const { data } = useEvalScorecards();
     const [openId, setOpenId] = useState<string | null>(null);
     if (!data || data.length === 0) return null;
-    // Derived from the stored scorecards (ruling D20): the set grows.
-    const fixtures = data.find((s) => s.totals.fixtures_checked)?.totals.fixtures_checked;
+    // Derived from the stored scorecards (ruling D20); the largest, so a newer slice does not shrink the set.
+    const fixtures = Math.max(0, ...data.map((s) => s.totals.fixtures_checked ?? 0));
     return (
         <Box component="section" sx={{ mt: 6 }}>
             <Typography variant="h4" sx={{ mb: 0.5 }}>
