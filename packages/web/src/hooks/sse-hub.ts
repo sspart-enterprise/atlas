@@ -61,6 +61,9 @@ const eventListeners = new Set<SSEEventListener>();
 
 let es: EventSource | null = null;
 let wasOpenOnce = false;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let retryMs = 1_000;
+const MAX_RETRY_MS = 30_000;
 
 // Dev-only telemetry: total SSE events received on this tab since the
 // hub was first opened. Read via `window.__sseHub.getEventsReceived()`
@@ -76,13 +79,14 @@ const debugSse = Boolean(import.meta.env['VITE_ATLAS_DEBUG_SSE']);
 
 function ensureConnection(): void {
     if (es) return;
-    setSSEState('connecting');
+    setSSEState(wasOpenOnce ? 'reconnecting' : 'connecting');
     const source = new EventSource('/api/events');
     es = source;
 
     source.onopen = () => {
         const wasReconnect = wasOpenOnce;
         wasOpenOnce = true;
+        retryMs = 1_000;
         setSSEState('open');
         if (debugSse) console.debug('[sse-hub]', wasReconnect ? 'reconnect' : 'open');
     };
@@ -124,12 +128,24 @@ function ensureConnection(): void {
         // EventSource auto-reconnects; surface the state so the topbar pill
         // can flip to "reconnecting" until `onopen` fires again.
         setSSEState('reconnecting');
+        // A non-200 answer (a draining API replica's 503) closes it for good:
+        // reopen ourselves, with backoff, so the balancer picks a live replica.
+        if (source.readyState !== EventSource.CLOSED || es !== source) return;
+        source.close();
+        es = null;
+        retryTimer = setTimeout(() => {
+            retryTimer = null;
+            if (eventListeners.size > 0) ensureConnection();
+        }, retryMs);
+        retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
     };
 }
 
 function teardownConnection(): void {
-    if (!es) return;
-    es.close();
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = null;
+    retryMs = 1_000;
+    es?.close();
     es = null;
     // Reset the was-open marker so a future subscribe starts a fresh
     // "initial open" cycle. `wasOpenOnce` gates the reconnect-time query

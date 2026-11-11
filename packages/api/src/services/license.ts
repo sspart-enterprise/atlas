@@ -87,6 +87,8 @@ export function licenseState(payload: LicensePayload | null, now: Date): Exclude
 }
 
 let cache: { payload: LicensePayload | null; error: string | null } = { payload: null, error: null };
+// Reloads can overlap (a bus message during an upload): only the latest one's read is applied.
+let loadGeneration = 0;
 
 function currentState(now: Date): LicenseState {
     return cache.error ? 'invalid' : licenseState(cache.payload, now);
@@ -106,7 +108,9 @@ export async function installId(ex: Executor = db): Promise<string> {
 
 /** Re-read and re-verify the stored licence into the in-memory cache. */
 export async function loadLicense(): Promise<void> {
+    const gen = ++loadGeneration;
     const row = await db.selectFrom('org_settings').select(['license', 'install_id']).where('id', '=', 1).executeTakeFirstOrThrow();
+    if (gen !== loadGeneration) return;
     if (!row.license) {
         cache = { payload: null, error: null };
         return;

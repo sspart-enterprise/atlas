@@ -3,6 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type * as LicenseKeyModule from './license-key.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { createPeer, type Peer } from '../../tests/_peer.js';
+import { Kysely } from 'kysely';
+import type { DB } from '../db/types.js';
 import { replicaTimings, startReplica, stopReplica } from './replica.js';
 import { startBus, stopBus } from './replica-bus.js';
 import {
@@ -288,6 +290,42 @@ describe('check-in', () => {
         await install({ mode: 'online', license_id: 'online' });
         expect(await checkInIfDue()).toBe('skipped');
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+});
+
+describe('concurrent reloads', () => {
+    it('a slow earlier reload does not overwrite a later one', async () => {
+        await testDb.updateTable('org_settings').set({ license: testLicense({ seats: 3 }) }).where('id', '=', 1).execute();
+        // The first reload reads now (seats 3) but finishes last.
+        let release: () => void = () => undefined;
+        const held = new Promise<void>((r) => {
+            release = r;
+        });
+        // `db` is a lazy proxy, so the spy goes on the class.
+        const real = Kysely.prototype.selectFrom;
+        const wrap = (b: object): object =>
+            new Proxy(b, {
+                get(t, p) {
+                    const v = Reflect.get(t, p) as unknown;
+                    if (typeof v !== 'function') return v;
+                    return (...args: unknown[]) => {
+                        const r = (v as (...a: unknown[]) => unknown).apply(t, args);
+                        if (p === 'executeTakeFirstOrThrow') return (r as Promise<unknown>).then(async (row) => (await held, row));
+                        return r && typeof r === 'object' ? wrap(r) : r;
+                    };
+                },
+            });
+        vi.spyOn(Kysely.prototype, 'selectFrom').mockImplementationOnce(function (this: Kysely<DB>, ...args: unknown[]) {
+            return wrap((real as (...a: unknown[]) => object).apply(this, args));
+        } as typeof real);
+        const slow = loadLicense();
+        await new Promise((r) => setTimeout(r, 50));
+        await testDb.updateTable('org_settings').set({ license: testLicense({ seats: 9 }) }).where('id', '=', 1).execute();
+        await loadLicense();
+        release();
+        await slow;
+        expect((await getLicenseStatus(true)).detail?.seats).toBe(9);
+        vi.restoreAllMocks();
     });
 });
 

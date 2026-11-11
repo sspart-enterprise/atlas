@@ -122,6 +122,7 @@ async function main(): Promise<void> {
     registerLicenseBus();
     await bootStep('replica bus', startBus);
     busBroadcast({ t: 'replica.joined' });
+    busBroadcast({ t: 'license' });
     if (liveReplicaIds().length > 1) {
         console.warn('[replica] another API replica is alive. Running more than one replica is not supported yet.');
     }

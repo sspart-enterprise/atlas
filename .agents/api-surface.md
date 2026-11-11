@@ -177,7 +177,7 @@ A08 â€” `POST /api/agents` and `PATCH /api/agents/:id` accept an optional `
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/events` | Open SSE stream. Long-lived. 30s heartbeat. |
+| GET | `/api/events` | Open SSE stream. Long-lived. 30s heartbeat. 503 `{error:'draining'}` while this replica shuts down (the web reopens the stream, reaching another replica). |
 
 In-memory stream registry in `routes/events.ts`; each stream keeps its user, org role and project memberships. Dropped on server restart. **Scoped (P2):** `broadcastSSE(event, scope)` requires `{ projectId }` (members + org admins), `{ userId }` (that user), `'org'` (everyone signed in) or `'admins'`, or a promise of one (`itemScope`, `runScope`, `cliSessionScope`). `refreshStreamScopes(userId)` after membership/role changes; deactivation closes the user's streams. **Delivery across replicas (Wave 5a):** a broadcast reaches local streams and is published on the replica bus as `{ t: 'sse', event, scope }` (a promised scope once it resolves); each other replica filters it against its own streams. A scope refresh is published as `{ t: 'sse.scope', userId }`. Best effort: an event published while a replica's bus is down does not reach that replica's streams. At shutdown a replica ends its streams (`closeAllStreams`) so browsers reconnect elsewhere. `routes/events.test.ts` pins member-receives / non-member-doesn't.
 

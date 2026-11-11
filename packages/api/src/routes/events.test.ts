@@ -9,7 +9,7 @@ import { buildApp } from '../server.js';
 import { broadcastSSE } from './events.js';
 import { closeAllStreams, itemScope, refreshStreamScopes, registerSseBus, runScope } from '../services/sse-streams.js';
 import { createPeer, type Peer } from '../../tests/_peer.js';
-import { replicaTimings, startReplica, stopReplica } from '../services/replica.js';
+import { replicaTimings, setReplicaState, startReplica, stopReplica } from '../services/replica.js';
 import { startBus, stopBus } from '../services/replica-bus.js';
 
 // A member receives the project's events, a non-member none;
@@ -194,6 +194,29 @@ describe('SSE across replicas', () => {
         await refreshStreamScopes('u-x');
         await until(() => peer.received.length === 1);
         expect(peer.received[0]).toEqual({ t: 'sse.scope', userId: 'u-x' });
+    });
+
+    it('a local broadcast reaches a local stream exactly once while the bus is up', async () => {
+        const member = await createTestUser();
+        await addMember('p1', member.user.id, 'viewer');
+        const s = await listen(member.cookie);
+        broadcastSSE({ type: 'counts_changed', issueId: 'ONCE' }, { projectId: 'p1' });
+        await until(() => peer.received.length === 1);
+        await settle();
+        expect(s.received.filter((e) => e.includes('ONCE'))).toHaveLength(1);
+        s.close();
+    });
+
+    it('a draining replica refuses a new stream, so one that was still loading its scope cannot hold server.close', async () => {
+        const one = await createTestUser();
+        setReplicaState('draining');
+        try {
+            const res = await fetch(`${base}/api/events`, { headers: { cookie: one.cookie, origin: TEST_ORIGIN } });
+            expect(res.status).toBe(503);
+            await res.body?.cancel();
+        } finally {
+            setReplicaState('ready');
+        }
     });
 
     it('e) closeAllStreams ends every local stream', async () => {

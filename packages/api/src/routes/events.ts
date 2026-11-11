@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { SSEEvent } from '@atlas/shared';
 import { publicOrigin, requireUser } from '../services/principal.js';
 import { busBroadcast } from '../services/replica-bus.js';
+import { replicaState } from '../services/replica.js';
 import { loadScope, sendScoped, streams, type IStream, type SseScope } from '../services/sse-streams.js';
 
 /**
@@ -34,6 +35,8 @@ export async function eventsRoutes(app: FastifyInstance) {
             close: () => {},
         };
         await loadScope(stream);
+        // Draining: closeAllStreams may already have run, and a stream added now would hold server.close().
+        if (replicaState() === 'draining') return reply.code(503).send({ error: 'draining' });
 
         // Hijack the reply so Fastify 5 stops managing this response — without
         // this the handler's pending Promise keeps the framework waiting for a

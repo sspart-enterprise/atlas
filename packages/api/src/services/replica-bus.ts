@@ -71,6 +71,8 @@ export function busConnected(): boolean {
     return connected;
 }
 
+// ponytail: the send chain is an unbounded in-memory queue; a slow or stalled database grows it
+// with every broadcast (each SSE event is one). Cap it (drop oldest, count drops) if memory shows it.
 function send(channel: string, body: string): void {
     if (!started) return;
     const frames = encodeFrames(replicaId(), seq++, body);

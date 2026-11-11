@@ -158,6 +158,57 @@ describe('sse-hub fan-out', () => {
     });
 });
 
+describe('sse-hub reconnect after a refused stream', () => {
+    type Inst = { readyState: number; onopen: (() => void) | null; onerror: (() => void) | null };
+    const instances = () => (window.EventSource as unknown as { _instances: Inst[] })._instances;
+
+    it('reopens a stream the browser closed for good (a draining replica answered 503), with backoff', () => {
+        vi.useFakeTimers();
+        try {
+            const off = subscribeToEvents(() => undefined);
+            const first = instances()[0];
+            first?.onopen?.();
+            if (first) first.readyState = 2;
+            first?.onerror?.();
+            expect(getSSEState()).toBe('reconnecting');
+            expect(hub().getIsConnectionOpen()).toBe(false);
+            vi.advanceTimersByTime(1_000);
+            expect(hub().getIsConnectionOpen()).toBe(true);
+            expect(getSSEState()).toBe('reconnecting');
+            const second = instances()[instances().length - 1];
+            expect(second).not.toBe(first);
+            // Refused again: the next try waits twice as long.
+            if (second) second.readyState = 2;
+            second?.onerror?.();
+            vi.advanceTimersByTime(1_000);
+            expect(hub().getIsConnectionOpen()).toBe(false);
+            vi.advanceTimersByTime(1_000);
+            expect(hub().getIsConnectionOpen()).toBe(true);
+            instances()[instances().length - 1]?.onopen?.();
+            expect(getSSEState()).toBe('open');
+            off();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('does not reopen after the last subscriber left', () => {
+        vi.useFakeTimers();
+        try {
+            const off = subscribeToEvents(() => undefined);
+            const first = instances()[0];
+            if (first) first.readyState = 2;
+            first?.onerror?.();
+            off();
+            vi.advanceTimersByTime(60_000);
+            expect(hub().getIsConnectionOpen()).toBe(false);
+            expect(getSSEState()).toBe('connecting');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});
+
 describe('sse-hub debug logging (VITE_ATLAS_DEBUG_SSE)', () => {
     it('logs open, reconnect and each event when the flag is set', async () => {
         vi.stubEnv('VITE_ATLAS_DEBUG_SSE', '1');
