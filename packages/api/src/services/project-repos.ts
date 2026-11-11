@@ -68,6 +68,7 @@ function fromRow(r: RepoRow): IProjectRepo {
         clone_status: r.clone_status,
         setup_sh_body: r.setup_sh_body,
         setup_ps1_body: r.setup_ps1_body,
+        max_concurrent_tasks: r.max_concurrent_tasks,
     };
 }
 
@@ -157,6 +158,7 @@ async function update(
         credential_id?: string | undefined;
         setup_sh_body?: string | undefined;
         setup_ps1_body?: string | undefined;
+        max_concurrent_tasks?: number | undefined;
     }
 ): Promise<IProjectRepo> {
     if (patch.credential_id !== undefined) {

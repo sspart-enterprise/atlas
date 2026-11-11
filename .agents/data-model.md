@@ -188,10 +188,11 @@ Fields: `id, name, issue_key_prefix, description, status, guardrails_md, default
 - A project with **no** repos is a normal state (its last repo was removed, or it was created before one was added): it can hold Tasks but cannot queue them.
 
 ### IProjectRepo (ADR 0017, migrations 043 + 045)
-A git repo of a project. Fields: `id, project_id, name, git_url, git_path, credential_id, default_branch, clone_status, setup_sh_body, setup_ps1_body`. (`verify_command` was dropped by migration 006, ADR 0028.)
+A git repo of a project. Fields: `id, project_id, name, git_url, git_path, credential_id, default_branch, clone_status, setup_sh_body, setup_ps1_body, max_concurrent_tasks`. (`verify_command` was dropped by migration 006, ADR 0028.)
 - Every repo is an ordinary `project_repos` row; **there is no primary**. A repo that predates ADR 0018 carries its project's id, which is what kept its worktrees, git-lock key and Jira sources valid through migration 045.
 - `name` is a slug unique within the project and is the repo's folder name in a multi-repo workspace. Each repo has its own credential, default branch, clone status and setup scripts.
 - **Order matters**: `position, created_at`. The *first* repo of a Task holds Task-wide files, hosts the multi-repo workspace folder, and lends its credential to the agents as `GH_TOKEN`.
+- `max_concurrent_tasks` (migration 020, `integer NOT NULL DEFAULT 1`, CHECK 1–10): how many Tasks may hold the repo at once (ADR 0040). Stored here; the dispatch rule reads it in a later task.
 - `clone_status` âˆˆ `pending | cloning | ready | error`
 - Verification is no longer a per-repo field. It is the workflow's **Script** steps (`graph` nodes of type `script` with a typed `command`, ADR 0028). Migration 006 dropped `project_repos.verify_command` and rewrote every saved `gate` node (in `workflows.graph` and `workflow_runs.graph_snapshot`) to an empty `script` step.
 

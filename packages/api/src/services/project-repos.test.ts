@@ -30,6 +30,17 @@ describe('projectReposService', () => {
         expect(repos[0]).not.toHaveProperty('primary');
     });
 
+    it('a new repo allows one Task at a time', async () => {
+        await insertProject('p1', 'ATL');
+        expect((await projectReposService.list('p1'))[0]?.max_concurrent_tasks).toBe(1);
+    });
+
+    it('update stores max_concurrent_tasks', async () => {
+        await insertProject('p1', 'ATL');
+        const r = await projectReposService.update('p1', 'p1', { max_concurrent_tasks: 3 });
+        expect(r.max_concurrent_tasks).toBe(3);
+    });
+
     it('gives a project with no repos an empty list, not an error', async () => {
         await insertProject('p1', 'ATL', { no_repo: true });
         expect(await projectReposService.list('p1')).toEqual([]);

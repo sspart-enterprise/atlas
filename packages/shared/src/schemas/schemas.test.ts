@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     AnalyticsQuerySchema,
     CreateJiraSourceSchema,
+    UpdateProjectRepoSchema,
     CreateGithubIssueSourceSchema,
     UpdateGithubIssueSourceSchema,
     JiraStatusMapSchema,
@@ -1134,5 +1135,14 @@ describe('GitHub Issues source schemas', () => {
     });
     it('UpdateGithubIssueSourceSchema refuses repo_id', () => {
         expect(UpdateGithubIssueSourceSchema.safeParse({ repo_id: 'r2' }).success).toBe(false);
+    });
+});
+
+describe('UpdateProjectRepoSchema', () => {
+    it('bounds max_concurrent_tasks to 1–10 integers', () => {
+        expect(UpdateProjectRepoSchema.safeParse({ max_concurrent_tasks: 3 }).success).toBe(true);
+        for (const bad of [0, 11, 1.5, '2']) {
+            expect(UpdateProjectRepoSchema.safeParse({ max_concurrent_tasks: bad }).success).toBe(false);
+        }
     });
 });

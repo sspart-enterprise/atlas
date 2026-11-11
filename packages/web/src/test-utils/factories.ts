@@ -52,6 +52,7 @@ export function makeProjectRepo(overrides: Partial<IProjectRepo> = {}): IProject
         clone_status: 'ready',
         setup_sh_body: '',
         setup_ps1_body: '',
+        max_concurrent_tasks: 1,
         ...overrides,
     };
 }

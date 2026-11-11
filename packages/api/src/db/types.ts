@@ -368,6 +368,7 @@ export interface ProjectReposTable {
     >;
     setup_sh_body: Str;
     setup_ps1_body: Str;
+    max_concurrent_tasks: Int;
     position: Int;
     created_at: CreatedAt;
 }

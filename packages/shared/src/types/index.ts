@@ -345,6 +345,7 @@ export interface IProjectRepo {
     clone_status: CloneStatus;
     setup_sh_body: string;
     setup_ps1_body: string;
+    max_concurrent_tasks: number;
 }
 
 export interface ICredential {

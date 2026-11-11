@@ -795,6 +795,7 @@ export const UpdateProjectRepoSchema = z
         credential_id: z.string().min(1).optional(),
         setup_sh_body: z.string().optional(),
         setup_ps1_body: z.string().optional(),
+        max_concurrent_tasks: z.number().int().min(1).max(10).optional(),
     })
     .strict();
 
