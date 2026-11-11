@@ -7,8 +7,9 @@
 //
 //   --version / auth status          the runner's probe (logged in)
 //   pr create … / pr edit / pr view <branch> --json url   opens "the" PR: prints PR_URL
+//                                    (create/edit save their --body to ~/fake-gh-pr-body.md)
 //   pr view <url> --json …           the PR as gh prints it; `~/fake-gh.json` { "state": "MERGED" } sets its state (default OPEN)
-const { existsSync, readFileSync, writeSync } = require('node:fs');
+const { existsSync, readFileSync, writeFileSync, writeSync } = require('node:fs');
 const { homedir } = require('node:os');
 const { basename, join } = require('node:path');
 
@@ -19,7 +20,11 @@ function main(args) {
     const [cmd, sub, target] = args;
     if (cmd === '--version') return out('gh version 0.0.0-fake (e2e)'), 0;
     if (cmd === 'auth' && sub === 'status') return 0;
-    if (cmd === 'pr' && (sub === 'create' || sub === 'edit')) return out(PR_URL), 0;
+    if (cmd === 'pr' && (sub === 'create' || sub === 'edit')) {
+        const body = args.indexOf('--body');
+        if (body >= 0) writeFileSync(join(homedir(), 'fake-gh-pr-body.md'), args[body + 1] ?? '');
+        return out(PR_URL), 0;
+    }
     if (cmd === 'pr' && sub === 'view' && target === PR_URL) {
         const control = join(homedir(), 'fake-gh.json');
         const state = existsSync(control) ? JSON.parse(readFileSync(control, 'utf8')).state : 'OPEN';

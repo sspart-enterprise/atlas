@@ -26,6 +26,7 @@ import { workflowsService } from '../../src/services/workflows.js';
 import { kickWorkflowDispatch } from '../../src/services/workflow-engine.js';
 import { ensureSetupToken } from '../../src/services/setup.js';
 import { externalLinks } from '../../src/services/external-links.js';
+import { projectEnvFileService } from '../../src/services/project-env-file.js';
 import { callRunner, isRunnerOnline, resetRunnerGateway, runnerTimings } from '../../src/services/runner-rpc.js';
 import {
     cleanupRunners,
@@ -38,6 +39,7 @@ import {
     runOf,
     runRunner,
     scratch,
+    setupScript,
     sleep,
     tuneFakeClaude,
     until,
@@ -84,14 +86,18 @@ interface IHop {
     url: string;
     /** Drop the runner's side only: the server keeps a dead socket it has not noticed (half-open). */
     cutRunnerSide: () => void;
+    /** Everything the API sent the runner through this hop since the last call (the WS frames are not compressed). */
+    takeSent: () => string;
     close: () => Promise<void>;
 }
 
 function tcpHop(target: () => number): Promise<IHop> {
     const pairs: Array<{ down: Socket; up: Socket }> = [];
+    let sent: Buffer[] = [];
     const server: Server = createServer((down) => {
         const up = new Socket();
         up.connect(target(), '127.0.0.1');
+        up.on('data', (c: Buffer) => sent.push(c));
         down.pipe(up);
         up.pipe(down);
         const pair = { down, up };
@@ -115,6 +121,11 @@ function tcpHop(target: () => number): Promise<IHop> {
                         p.down.destroy();
                         // `up` stays open and silent: the server sees no close.
                     }
+                },
+                takeSent: () => {
+                    const text = Buffer.concat(sent).toString('latin1');
+                    sent = [];
+                    return text;
                 },
                 close: () =>
                     new Promise<void>((r) => {
@@ -281,6 +292,15 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
             // The fake gh opened the PR from the runner; the Task waits for review.
             expect(await link()).toEqual({ url: 'https://github.com/atlas-e2e-fake/repo/pull/7', pr_state: null });
             expect(await statusOf()).toBe('in_review');
+            // The description the runner's gh was handed carries the run receipt (ADR 0015).
+            const body = readFileSync(join(a.m.home, 'fake-gh-pr-body.md'), 'utf8');
+            expect(body).toContain('## Run receipt');
+            expect(body).toContain('| Agent | Model | Runs | Cost |');
+            expect(body).toMatch(/\*\*Total: (\$\d+\.\d\d|n\/a)\*\* across \d+ agent runs?\./);
+            expect(body).toMatch(/\| Coder \| \S+ \| \d+ \| \$\d+\.\d\d \|/);
+            // One line per distinct check (last verdict wins), with its repo.
+            expect(body).toContain('Checks: 2 passed, 0 failed.');
+            expect(body).toContain('- `node --test` (atlas-test-sample) — pass');
 
             const tick = async () => {
                 await testDb.updateTable('item_external_links').set({ pr_state_checked_at: null }).where('item_id', '=', itemId).execute();
@@ -476,6 +496,38 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         // Bob's own work picks Bob's runner, never Ada's, and Ada's runner is not Bob's to name.
         const standalone = await app.inject({ method: 'POST', url: '/api/cli/sessions/standalone', headers: { cookie: member.cookie, origin: TEST_ORIGIN }, payload: { folder_path: b.m.home, runner_id: a.runnerId } });
         expect(standalone.statusCode).toBe(404);
+    });
+
+    it('sends a runner only the secrets its setup script references (ADR 0036)', async () => {
+        const used = 'e2e-used-secret-7f3a9c41d2';
+        const unused = 'e2e-unused-secret-b8e05d6a17';
+        const repo = await testDb.selectFrom('project_repos').select('id').where('project_id', '=', projectId).executeTakeFirstOrThrow();
+        await projectEnvFileService.dbUpsert(projectId, [
+            { key: 'USED', value: used },
+            { key: 'UNUSED', value: unused },
+        ]);
+        await setupScript(repo.id, 'echo ${variable.USED} > .atlas-probe\necho ${variable.USED}\n');
+        try {
+            hop.takeSent();
+            const itemId = await queueTask(projectId, workflowId, member.id, 'Bob’s task with secrets');
+            await kickWorkflowDispatch('test');
+            const run = await finished(itemId);
+            expect(run).toMatchObject({ status: 'completed', runner_id: b.runnerId });
+            // Every byte the API sent Bob's runner: the referenced secret went (in the setup script), the other never did.
+            const sent = hop.takeSent();
+            expect(sent).toContain('"job_type":"agent.run"');
+            expect(sent).toContain(used);
+            expect(sent).not.toContain(unused);
+            // What the runner sent back is stored masked.
+            const steps = await testDb.selectFrom('agent_runs').select('output_text').where('workflow_run_id', '=', run.id).execute();
+            for (const s of steps) {
+                expect(s.output_text ?? '').not.toContain(used);
+                expect(s.output_text ?? '').not.toContain(unused);
+            }
+        } finally {
+            await setupScript(repo.id, '');
+            await projectEnvFileService.dbUpsert(projectId, []);
+        }
     });
 
     it('completes a Task on a shared runner while its owner’s runner is offline', async () => {
