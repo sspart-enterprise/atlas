@@ -23,6 +23,7 @@ export async function up(knex: Knex): Promise<void> {
         ALTER TABLE runners ADD COLUMN connected_replica text, ADD COLUMN connected_instance text;
         ALTER TABLE runner_jobs ADD COLUMN replica_id text;
         ALTER TABLE agent_runs ADD COLUMN replica_id text;
+        CREATE INDEX agent_runs_live_replica_idx ON agent_runs (replica_id) WHERE status IN ('queued', 'in_progress');
     `);
 }
 

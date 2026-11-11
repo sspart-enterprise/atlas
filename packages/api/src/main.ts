@@ -6,9 +6,7 @@ import { backfillTranscriptSearch } from './services/transcript-search.js';
 import { syncToolCatalog } from './services/tool-catalog-sync.js';
 import { syncAgentDefaults } from './services/agent-defaults-sync.js';
 import { sweepOrphanSetupTmpfiles } from './services/project-setup-runner.js';
-import { parseCostFromOutput, runOutputRegistry } from './services/agent-runner.js';
-import { asAgentCli } from '@atlas/shared';
-import { onStepFinished } from './services/workflow-engine.js';
+import { reapOwnZombies, reapRunsOf, reapUnownedRuns } from './services/orphan-runs.js';
 import knexConfig from './db/knex-config.js';
 import { bootStep } from './utils/boot-errors.js';
 import { startMcpHost, stopMcpHost, type IMcpHostHandle } from './plugins/mcp-host.js';
@@ -18,7 +16,7 @@ import { githubHost } from './services/github-host.js';
 import { ensureSetupToken } from './services/setup.js';
 import { initLicense, registerLicenseBus } from './services/license.js';
 import { withBootLock } from './db/boot-lock.js';
-import { liveReplicaIds, refreshLive, setReplicaState, startReplica, stopReplica } from './services/replica.js';
+import { liveReplicaIds, refreshLive, replicaHooks, setReplicaState, startReplica, stopReplica } from './services/replica.js';
 import { busBroadcast, onBus, startBus, stopBus } from './services/replica-bus.js';
 import { closeAllStreams, registerSseBus } from './services/sse-streams.js';
 import { registerStaticWeb } from './plugins/static-web.js';
@@ -37,30 +35,25 @@ process.on('unhandledRejection', (reason) => {
     console.error(`[api] unhandled promise rejection (kept alive): ${msg}`);
 });
 
-// ATL-2 follow-up — failOrphanedRuns historically only ran as a
-// bootStep, which meant a run that died mid-stream (CLI crash, agent
-// exits without calling performer_done, etc.) would sit in_progress
-// forever as long as the API stayed up. This timer fires the reaper on
-// a fixed cadence so stranded runs get reclaimed without an API
-// restart. Re-entry guard `orphanReaperRunning` prevents two fires from
-// stomping each other if a cycle ever stretches past the interval.
-//
-// Two cadences:
-//   • Tick interval = 60 s — how often the reaper *checks* for
-//     stranded runs.
-//   • Periodic cutoff = 30 min — runs younger than this are NEVER
-//     reaped on a periodic tick, even if the in-memory registry says
-//     the CLI is gone (the registry filter inside failOrphanedRuns
-//     also protects them, but the cutoff is the second safety net).
-//     Real Architect/QA Writer runs take 3-10 min; Coder runs can go
-//     10-30 min. The 30 min floor is comfortably above those ceilings.
-//
-// Pre-2026-06-01 the cutoff was 60 s on the periodic path too — that
-// killed ATL-4 / ATL-5 mid-stream when their Architect / QA Writer
-// runs crossed the 60 s mark.
+// Orphan-run reaper (services/orphan-runs.ts). A crash-restart used to leave
+// in-flight runs `queued`/`in_progress` forever, stranding their item; ATL-2
+// added a periodic pass so a run that died mid-stream (CLI crash, no
+// performer_done) is reclaimed without an API restart. Each run now carries
+// the replica driving it, so:
+//   • A dead replica's runs (including this install's previous process) are
+//     reaped by whichever replica claims its row, at any age — see the dead
+//     hook registered before `startReplica`.
+//   • Periodic, every 60 s: this replica's own runs older than 30 min whose
+//     CLI is no longer in `runOutputRegistry` (set at spawn, deleted on close
+//     and on error). Real Architect/QA Writer runs take 3-10 min, Coder runs
+//     10-30 min; the 30 min floor is the second safety net behind the registry.
+//     Pre-2026-06-01 the periodic cutoff was 60 s and had no registry filter —
+//     that killed ATL-4 / ATL-5 mid-stream.
+//   • Boot, once: rows with no replica id (written before migration 023)
+//     older than 60 s, only while this replica is alone.
+// Re-entry guard `orphanReaperRunning` keeps two fires from overlapping.
 const ORPHAN_REAPER_INTERVAL_MS = 60_000;
 const ORPHAN_REAPER_PERIODIC_CUTOFF_MS = 30 * 60_000;
-const PROCESS_STARTED_AT = Date.now();
 const SHUTDOWN_FORCE_EXIT_MS = 25_000;
 let orphanReaperTimer: NodeJS.Timeout | null = null;
 let orphanReaperRunning = false;
@@ -75,101 +68,6 @@ async function migrateLatest(): Promise<void> {
         }
     } finally {
         await knex.destroy();
-    }
-}
-
-// W3 ship-readiness — orphaned-run cleanup. A crash-restart leaves any
-// in-flight run stuck in 'queued' or 'in_progress' forever, which strands
-// the underlying item in 'in_progress' and clogs the Queue UI. Mark any
-// row whose run started > cutoffMs ago and is still non-terminal as
-// 'error', append a note to output_text (no error_text column exists),
-// and report each to the workflow engine, which parks its workflow run.
-//
-// Two call sites with different cutoffMs:
-//   • Boot (`cutoffMs: 60_000`): runs once during bootStep. At boot the
-//     in-memory `runOutputRegistry` is empty, so every in_progress row
-//     is by definition stranded from a prior process; 60 s only
-//     protects a row that was mid-insert during a graceful restart.
-//   • Periodic (`cutoffMs: 30 * 60_000`): runs on a setInterval during
-//     normal operation. Combined with the registry skip below, only
-//     genuine zombies (Node thinks the child is alive when it isn't)
-//     get reaped. A 30-minute floor is comfortably above the maximum
-//     expected Architect/Coder run time so healthy long runs are safe.
-//
-// `runOutputRegistry` membership is the live-CLI signal. The registry
-// is `.set(runId, '')` in spawnCli and `.delete(runId)` in BOTH the
-// close-handler AND the error-handler — so a runId stays in the map
-// iff the close/error path hasn't fired yet, i.e. the spawned child
-// is still alive from this process's perspective. Skip any candidate
-// orphan whose runId is in the registry; never kill a live run.
-//
-// Pre-2026-06-01 this function used a single 60 s cutoff and ran only
-// at boot; making it periodic without the registry filter killed
-// healthy 60-second-plus runs mid-stream (ATL-4, ATL-5 incident).
-async function failOrphanedRuns(opts: { cutoffMs: number }): Promise<void> {
-    try {
-        const cutoff = new Date(Date.now() - opts.cutoffMs).toISOString();
-        const knex = Knex(knexConfig);
-        try {
-            const candidates = await knex('agent_runs')
-                .select('id as run_id')
-                .whereIn('status', ['queued', 'in_progress'])
-                .andWhere('started_at', '<', cutoff);
-
-            // Never reap a run whose CLI is still alive in this process: the
-            // close handler hasn't fired, and reaping would race completeRun.
-            const orphans = candidates.filter((r) => !runOutputRegistry.has(r.run_id));
-            if (candidates.length > orphans.length) {
-                console.log(
-                    `[api] orphan reaper: skipped ${candidates.length - orphans.length} run(s) still alive in registry`,
-                );
-            }
-            if (orphans.length === 0) return;
-
-            const orphanRunIds = orphans.map((r) => r.run_id);
-            const result = await knex('agent_runs')
-                .whereIn('id', orphanRunIds)
-                .whereIn('status', ['queued', 'in_progress'])
-                .update({
-                    status: 'error',
-                    output_text: knex.raw(
-                        "COALESCE(output_text, '') || ?",
-                        ['\n[ERROR] API restarted before run completed'],
-                    ),
-                    completed_at: new Date().toISOString(),
-                });
-            if (result > 0) {
-                console.log(`[api] orphaned runs cleaned up: ${result}`);
-            }
-            // A dead run was still billed for every turn its last flush captured.
-            const unpriced = await knex('agent_runs').select('id', 'cli', 'output_text').whereIn('id', orphanRunIds).whereNull('total_cost_usd');
-            // One row that cannot be priced must not cost the batch its step reports below.
-            for (const r of unpriced as Array<{ id: string; cli: string | null; output_text: string | null }>) {
-                try {
-                    const cost = parseCostFromOutput(r.output_text ?? '', asAgentCli(r.cli));
-                    if (cost) await knex('agent_runs').where('id', r.id).update(cost);
-                } catch (err) {
-                    console.warn(`[api] orphan reaper: cost not recorded for ${r.id}: ${(err as Error).message}`);
-                }
-            }
-
-            // ADR 0014 — the workflow engine owns the item, the worktree and
-            // delivery. Reporting the dead step parks its workflow run with
-            // the Owner (worktree kept, committed work intact); pushing or
-            // deleting the shared worktree here would destroy other steps'
-            // work.
-            for (const runId of orphanRunIds) {
-                await onStepFinished(runId).catch((err: unknown) => {
-                    console.warn(`[api] orphan reaper: step report failed for ${runId}: ${(err as Error).message}`);
-                });
-            }
-        } finally {
-            await knex.destroy();
-        }
-    } catch (err) {
-        console.warn(
-            `[api] orphaned-run cleanup skipped: ${(err as Error).message}`,
-        );
     }
 }
 
@@ -209,6 +107,11 @@ async function main(): Promise<void> {
     } finally {
         await bootKnex.destroy();
     }
+    // Before the first beat, which may claim a dead replica (this install's
+    // previous process included): a hook registered later would miss it.
+    replicaHooks.dead.push(async (dead) => {
+        await reapRunsOf(dead);
+    });
     await bootStep('replica', () => startReplica());
     onBus('replica.joined', () => {
         refreshLive().catch((err: unknown) => {
@@ -222,11 +125,14 @@ async function main(): Promise<void> {
     if (liveReplicaIds().length > 1) {
         console.warn('[replica] another API replica is alive. Running more than one replica is not supported yet.');
     }
-    // Boot-time reap: every in_progress row is by definition a leftover
-    // from a prior process (this process just started; the registry is
-    // empty), so a 60 s cutoff is the right floor — only protects rows
-    // mid-insert during a graceful restart.
-    await bootStep('orphan run cleanup', () => failOrphanedRuns({ cutoffMs: 60_000 }));
+    // Boot-time reap of rows that carry no replica id (written before
+    // migration 023): nobody can be driving them only if this replica is
+    // alone. Runs a previous process owned are its dead hook's, not this step's.
+    await bootStep('orphan run cleanup', async () => {
+        await reapUnownedRuns(60_000).catch((err: unknown) => {
+            console.warn(`[api] orphaned-run cleanup skipped: ${(err as Error).message}`);
+        });
+    });
     // 2026-06-22 — Terminal v1. CLI sessions whose PTY died with the
     // previous process get flipped to `paused` so the Resume affordance
     // is offered. See `failOrphanedCliSessions` for the rationale.
@@ -285,27 +191,16 @@ async function main(): Promise<void> {
         }
     })();
 
-    // Periodic orphan-run reaper. Boot already ran `failOrphanedRuns`
-    // once via bootStep above; this timer keeps it ticking so runs that
-    // die mid-stream get reclaimed within ~1 minute even when the API
-    // never restarts. `unref()` so the timer never blocks Node's exit
-    // if the SIGINT/SIGTERM shutdown path is skipped.
     orphanReaperTimer = setInterval(() => {
         if (orphanReaperRunning) return;
         orphanReaperRunning = true;
-        void (async () => {
-            try {
-                // A row that started before this process booted can't be one
-                // of its runs, so it's reaped on the first tick instead of
-                // waiting out the 30-min floor (the boot pass skips rows
-                // under 60 s old — a step killed in its first minute by an
-                // API restart would otherwise hold its workflow run for 30 min).
-                const sinceBoot = Date.now() - PROCESS_STARTED_AT;
-                await failOrphanedRuns({ cutoffMs: Math.min(ORPHAN_REAPER_PERIODIC_CUTOFF_MS, sinceBoot) });
-            } finally {
+        reapOwnZombies(ORPHAN_REAPER_PERIODIC_CUTOFF_MS)
+            .catch((err: unknown) => {
+                console.warn(`[api] orphaned-run cleanup skipped: ${(err as Error).message}`);
+            })
+            .finally(() => {
                 orphanReaperRunning = false;
-            }
-        })();
+            });
     }, ORPHAN_REAPER_INTERVAL_MS);
     orphanReaperTimer.unref();
 

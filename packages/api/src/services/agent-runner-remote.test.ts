@@ -11,6 +11,7 @@ import { agentsService } from './agents.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService } from './project-env-file.js';
 import { RUNNER_LOST_MARKER, spawnAgentRunOnRunner, type IRemoteRunInput } from './agent-runner-remote.js';
+import { replicaId } from './replica.js';
 
 let runnerId: string;
 let userId: string;
@@ -132,6 +133,18 @@ describe('spawnAgentRunOnRunner', { timeout: 90_000 }, () => {
         await new Promise((r) => setTimeout(r, 500));
         expect(payloads()).toHaveLength(1);
         expect(await status('gone')).toBe('cancelled');
+    });
+
+    it('a run adopted through existingRunId belongs to the replica that drives it', async () => {
+        await testDb.insertInto('agent_runs').values({ id: 'adopted', agent_id: 'agent-coder', status: 'queued', replica_id: 'other' } as never).execute();
+        sock.reply = () => ({ exit: 0, output: '' });
+        await spawnAgentRunOnRunner(input({ existingRunId: 'adopted' }));
+        await settled('adopted');
+        const row = await testDb.selectFrom('agent_runs').select('replica_id').where('id', '=', 'adopted').executeTakeFirstOrThrow();
+        expect(row.replica_id).toBe(replicaId());
+        const own = await spawnAgentRunOnRunner(input());
+        expect((await testDb.selectFrom('agent_runs').select('replica_id').where('id', '=', own).executeTakeFirstOrThrow()).replica_id).toBe(replicaId());
+        await settled(own);
     });
 
     describe('a workflow step on a multi-repo Task', () => {

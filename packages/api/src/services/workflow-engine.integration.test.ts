@@ -107,6 +107,7 @@ import { spawnAgentRun } from './agent-runner.js';
 import { workflowsService } from './workflows.js';
 import { tasksService } from './tasks.js';
 import { agentTestsService } from './agent-tests.js';
+import { reapRunsOf } from './orphan-runs.js';
 
 const node = (id: string, type: 'start' | 'agent' | 'owner' | 'subtasks' | 'script' | 'end', extra: Record<string, string> = {}) => ({
     id,
@@ -406,6 +407,16 @@ describe('workflow engine — a crashed step is retried once', () => {
         });
         await vi.advanceTimersByTimeAsync(STEP_RETRY_BACKOFF_MS);
         expect(spawned).toHaveLength(1);
+    });
+
+    it('retries a step lost with its replica', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        const step = spawned.at(-1)!; // reason: startWorkflowRun spawned the coder step
+        await testDb.updateTable('agent_runs').set({ replica_id: 'dead1' }).where('id', '=', step.runId).execute();
+        expect(await reapRunsOf('dead1')).toBe(1);
+        const log = await testDb.selectFrom('agent_runs').select('output_text').where('id', '=', step.runId).executeTakeFirstOrThrow();
+        expect(log.output_text).toMatch(/\[atlas\] Retrying this step automatically at /);
+        expect(await runOf(runId)).toMatchObject({ status: 'running', current_node_id: 'coder', park_reason: null });
     });
 
     it('does not respawn a run the Owner stopped during the backoff', async () => {

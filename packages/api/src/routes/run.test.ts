@@ -34,6 +34,7 @@ import { TEST_ORIGIN, TEST_USER_ID, addMember, buildTestApp, createTestUser, ens
 import { runOutputRegistry } from '../services/agent-runner.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
+import { replicaId } from '../services/replica.js';
 
 let app: FastifyInstance;
 
@@ -90,6 +91,13 @@ describe('POST /api/run — ad-hoc agent runs (ADR 0014)', () => {
 
         expect(res.statusCode).toBe(202);
         expect(typeof res.json().runId).toBe('string');
+    });
+
+    it('records which replica started the run', async () => {
+        await insertAgent({ id: 'agent-freedom', status: 'active' });
+        const res = await app.inject({ method: 'POST', url: '/api/run', payload: { agent_id: 'agent-freedom' } });
+        const row = await testDb.selectFrom('agent_runs').select('replica_id').where('id', '=', res.json().runId).executeTakeFirstOrThrow();
+        expect(row.replica_id).toBe(replicaId());
     });
 
     it('returns 400 when agent_id is missing', async () => {

@@ -26,6 +26,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
+import { replicaId } from './replica.js';
 import { broadcastSSE } from '../routes/events.js';
 import { projectScope, runScope } from './sse-streams.js';
 import { buildPrompt } from './prompt-builder.js';
@@ -1438,6 +1439,7 @@ export async function spawnAgentRun(
                     started_at: now,
                     parent_run_id: workflowRun?.retryOf ?? null,
                     triggered_by_user_id: triggeredByUserId,
+                    replica_id: replicaId(),
                     ...runConfig,
                 })
                 .execute();
@@ -1476,7 +1478,7 @@ export async function spawnAgentRun(
             // tripped `agent_runs_one_live_per_item`.
             const promoted = await db
                 .updateTable('agent_runs')
-                .set({ status: 'in_progress' })
+                .set({ status: 'in_progress', replica_id: replicaId() })
                 .where('id', '=', runId)
                 .where('status', '=', 'queued')
                 .executeTakeFirst();

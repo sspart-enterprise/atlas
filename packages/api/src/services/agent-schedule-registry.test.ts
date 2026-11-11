@@ -55,6 +55,8 @@ describe('sweepStuckRuns', () => {
             .executeTakeFirst();
         expect(row?.status).toBe('error');
         expect(row?.output_text).toContain('watchdog');
+        const indexed = await testDb.selectFrom('transcript_search').select('body').where('run_id', '=', 'run-stuck-1').executeTakeFirst();
+        expect(indexed?.body).toContain('watchdog');
     });
 
     it('does NOT touch a run that has output_text (not stuck)', async () => {

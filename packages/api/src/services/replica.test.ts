@@ -97,6 +97,43 @@ describe('replica registry', () => {
         expect(beat).not.toHaveBeenCalled();
     });
 
+    it('d2) a replica whose own row went stale is fenced, not revived, and never reaps itself', async () => {
+        await testDb
+            .updateTable('api_replicas')
+            .set({ heartbeat_at: sql<string>`now() - make_interval(secs => ${(replicaTimings.deadMs + 1_000) / 1000})` })
+            .where('id', '=', replicaId())
+            .execute();
+        const seen: string[] = [];
+        replicaHooks.dead.push(async (id) => {
+            seen.push(id);
+        });
+        await beatOnce();
+        expect(onFenced).toHaveBeenCalledTimes(1);
+        expect(seen).toEqual([]);
+        expect((await replicaRow(replicaId()))!.heartbeat_at.getTime()).toBeLessThan(Date.now() - replicaTimings.deadMs); // reason: only the heartbeat was changed
+    });
+
+    it('d3) a slow dead-replica cleanup does not hold up its own heartbeat', async () => {
+        replicaTimings.beatMs = 30;
+        await startReplica({ onFenced });
+        let release = () => {};
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        let calls = 0;
+        replicaHooks.dead.push(async () => {
+            calls += 1;
+            await gate;
+        });
+        await insertReplica('dead3', { heartbeatAgoMs: replicaTimings.deadMs + 1_000 });
+        await vi.waitFor(() => expect(calls).toBe(1));
+        const before = (await replicaRow(replicaId()))!.heartbeat_at.getTime(); // reason: own row exists
+        await vi.waitFor(async () => expect((await replicaRow(replicaId()))!.heartbeat_at.getTime()).toBeGreaterThan(before)); // reason: own row exists
+        expect(calls).toBe(1);
+        release();
+        await vi.waitFor(async () => expect(await replicaRow('dead3')).toBeUndefined());
+    });
+
     it('runs every beat hook on a healthy beat', async () => {
         const beat = vi.fn(async () => {});
         replicaHooks.beat.push(beat);

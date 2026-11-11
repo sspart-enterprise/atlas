@@ -10,6 +10,7 @@ import { checkBudgetAlerts } from './budgets.js';
 import { checkInIfDue } from './license.js';
 import { onStepFinished, reconcileWorkflowRuns, tickWorkflowDispatch } from './workflow-engine.js';
 import type { TrackerBridge } from './tracker-common.js';
+import { indexRunTranscript } from './transcript-search.js';
 
 // Single clock-driven poller. One setInterval ticks every minute on every
 // replica; the first replica to claim the minute (`runScheduledTick`) runs,
@@ -144,22 +145,21 @@ export async function sweepStuckRuns(): Promise<number> {
     if (stuck.length === 0) return 0;
 
     const nowIso = new Date().toISOString();
+    const outputText =
+        '[watchdog] run stuck: no output_text in 30 minutes — subprocess presumed dead. ' +
+        'Auto-erroring so the workflow can park it with the Owner.';
     for (const row of stuck) {
         const flipped = await db
             .updateTable('agent_runs')
-            .set({
-                status: 'error',
-                completed_at: nowIso,
-                output_text:
-                    '[watchdog] run stuck: no output_text in 30 minutes — subprocess presumed dead. ' +
-                    'Auto-erroring so the workflow can park it with the Owner.',
-            })
+            .set({ status: 'error', completed_at: nowIso, output_text: outputText })
             .where('id', '=', row.id)
             .where('status', '=', 'in_progress') // race-safe: only flip if still in_progress
             .executeTakeFirst();
         // This path never reaches errorRun, so report the step directly or
         // its workflow run would wait for a step that is already dead.
-        if (flipped.numUpdatedRows > 0n) await onStepFinished(row.id);
+        if (flipped.numUpdatedRows === 0n) continue;
+        await indexRunTranscript(row.id, outputText, null);
+        await onStepFinished(row.id);
     }
     return stuck.length;
 }

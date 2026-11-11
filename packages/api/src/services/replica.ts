@@ -6,9 +6,9 @@ import { executionMode } from './runner-exec.js';
 
 // One row per API process in `api_replicas`, heartbeated on the database clock.
 // A row silent for `deadMs` belongs to a dead replica: a survivor runs the dead
-// hooks with its id, then deletes it. A replica that finds its own row gone was
-// declared dead while still alive (long GC, Postgres outage) and exits: its runs
-// were already retried elsewhere.
+// hooks with its id, then deletes it. A replica that finds its own row gone or
+// stale was declared dead while still alive (long GC, Postgres outage) and exits:
+// its runs were already retried elsewhere.
 
 /** Mutable for tests, like `runnerTimings`. */
 export const replicaTimings = { beatMs: 10_000, deadMs: 30_000 };
@@ -30,6 +30,7 @@ let state: ReplicaState = 'starting';
 let live: readonly string[] = [];
 let timer: NodeJS.Timeout | null = null;
 let beating = false;
+let sweeping = false;
 let fenced: () => void = defaultOnFenced;
 
 function defaultOnFenced(): void {
@@ -61,7 +62,7 @@ export async function refreshLive(): Promise<void> {
 }
 
 async function claimDead(): Promise<void> {
-    const dead = await db.selectFrom('api_replicas').select('id').where('heartbeat_at', '<', deadInterval()).execute();
+    const dead = await db.selectFrom('api_replicas').select('id').where('id', '!=', id).where('heartbeat_at', '<', deadInterval()).execute();
     for (const { id: deadId } of dead) {
         try {
             for (const hook of replicaHooks.dead) await hook(deadId);
@@ -75,13 +76,25 @@ async function claimDead(): Promise<void> {
     }
 }
 
-export async function beatOnce(): Promise<void> {
-    const res = await db.updateTable('api_replicas').set({ heartbeat_at: sql<string>`now()` }).where('id', '=', id).executeTakeFirst();
-    if (res.numUpdatedRows === 0n) {
-        stopTimer();
-        fenced();
-        return;
-    }
+/**
+ * Refreshes this replica's own heartbeat, under the same staleness test a
+ * survivor uses to claim it: once a row is stale it can never be refreshed,
+ * so a survivor reaping it and the replica itself always agree it is dead.
+ */
+async function heartbeat(): Promise<boolean> {
+    const res = await db
+        .updateTable('api_replicas')
+        .set({ heartbeat_at: sql<string>`now()` })
+        .where('id', '=', id)
+        .where('heartbeat_at', '>=', deadInterval())
+        .executeTakeFirst();
+    if (res.numUpdatedRows > 0n) return true;
+    stopTimer();
+    fenced();
+    return false;
+}
+
+async function sweep(): Promise<void> {
     await refreshLive();
     await claimDead();
     for (const hook of replicaHooks.beat) {
@@ -89,6 +102,10 @@ export async function beatOnce(): Promise<void> {
             console.warn(`[replica] beat hook failed: ${(err as Error).message}`);
         });
     }
+}
+
+export async function beatOnce(): Promise<void> {
+    if (await heartbeat()) await sweep();
 }
 
 function stopTimer(): void {
@@ -105,10 +122,23 @@ export async function startReplica(opts: { onFenced?: () => void } = {}): Promis
         .execute();
     await beatOnce();
     stopTimer();
+    // The heartbeat never waits behind a sweep: reaping a dead replica's runs
+    // can outlast deadMs, and a replica stuck there would be declared dead.
     timer = setInterval(() => {
         if (beating) return;
         beating = true;
-        beatOnce()
+        heartbeat()
+            .then((ok) => {
+                if (!ok || sweeping) return;
+                sweeping = true;
+                sweep()
+                    .catch((err: unknown) => {
+                        console.warn(`[replica] sweep failed: ${(err as Error).message}`);
+                    })
+                    .finally(() => {
+                        sweeping = false;
+                    });
+            })
             .catch((err: unknown) => {
                 console.warn(`[replica] heartbeat failed: ${(err as Error).message}`);
             })

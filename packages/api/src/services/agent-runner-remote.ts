@@ -4,6 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { CLI_DIALECT, type IAgent, type IAgentRunPayload, type IAgentRunResult, type IssueType } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
+import { replicaId } from './replica.js';
 import { broadcastSSE } from '../routes/events.js';
 import { projectScope, runScope } from './sse-streams.js';
 import { stageCliWorktree } from './worktree-stage.js';
@@ -154,6 +155,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
                 started_at: new Date().toISOString(),
                 parent_run_id: workflowRun?.retryOf ?? null,
                 triggered_by_user_id: input.triggeredByUserId,
+                replica_id: replicaId(),
                 ...runConfig,
             })
             .execute();
@@ -171,7 +173,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
     return runId;
 
     async function execute(): Promise<void> {
-        const promoted = await db.updateTable('agent_runs').set({ status: 'in_progress' }).where('id', '=', runId).where('status', '=', 'queued').executeTakeFirst();
+        const promoted = await db.updateTable('agent_runs').set({ status: 'in_progress', replica_id: replicaId() }).where('id', '=', runId).where('status', '=', 'queued').executeTakeFirst();
         if (promoted.numUpdatedRows === 0n) return;
         broadcastSSE({ type: 'agent_status', agentId: agent.id, runId, ...item, status: 'in_progress' }, projectScope(effectiveProjectId));
 

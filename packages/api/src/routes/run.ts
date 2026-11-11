@@ -10,6 +10,7 @@ import { broadcastSSE } from './events.js';
 import { projectScope, runScope } from '../services/sse-streams.js';
 import { asAgentRun } from '../services/agents.js';
 import { db } from '../db/kysely-client.js';
+import { replicaId } from '../services/replica.js';
 import { ApiError } from '../utils/errors.js';
 import { assertLicenseWritable } from '../services/license.js';
 import { assertWithinBudget } from '../services/budgets.js';
@@ -91,6 +92,7 @@ export async function runRoutes(app: FastifyInstance) {
                 prompt_snapshot: null,
                 started_at: now,
                 runner_id: runnerId,
+                replica_id: replicaId(),
             })
             .execute();
 
