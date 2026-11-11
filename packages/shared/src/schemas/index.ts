@@ -586,7 +586,7 @@ export const ReorderSubTasksSchema = z.object({
     ids: z.array(z.string().min(1)).min(1).max(500),
 });
 
-export const CredentialHostSchema = z.enum(['github']);
+export const CredentialHostSchema = z.enum(['github', 'gitlab', 'generic']);
 export const CredentialKindSchema = z.enum(['pat', 'github_app']);
 
 // human_* fields flow into shell (prepare-commit-msg hook), git-config, and
@@ -649,7 +649,7 @@ export const CreatePatCredentialSchema = z.object({
 
 export const CreateGithubAppCredentialSchema = z.object({
     label: z.string().min(1).max(80),
-    host: CredentialHostSchema.default('github'),
+    host: z.literal('github').default('github'),
     kind: z.literal('github_app'),
     bot_info_path: z.string().min(1).max(1024),
     app_installation_owner: z.string().min(1).max(120),
@@ -675,11 +675,14 @@ export const CreateGithubAppCredentialSchema = z.object({
 // 'pat' when it's missing. Preserves back-compat with callers that were
 // authored before the `github_app` kind existed (see `api.credentials.create`
 // in `packages/web/src/api/api.ts`) and with the existing PAT test suite.
+// GitLab takes any username with a token but documents `oauth2`, so a GitLab
+// credential defaults to it; every other host keeps `x-access-token`.
 export const CreateCredentialSchema = z.preprocess((val) => {
-    if (val && typeof val === 'object' && !('kind' in val)) {
-        return { ...(val as Record<string, unknown>), kind: 'pat' };
-    }
-    return val;
+    if (!val || typeof val !== 'object') return val;
+    const out = { ...(val as Record<string, unknown>) };
+    if (!('kind' in out)) out['kind'] = 'pat';
+    if (out['host'] === 'gitlab' && !('username' in out)) out['username'] = 'oauth2';
+    return out;
 }, z.discriminatedUnion('kind', [CreatePatCredentialSchema, CreateGithubAppCredentialSchema]));
 
 // Updates only touch metadata that's safe to edit after creation. Tokens
@@ -722,12 +725,13 @@ export const UpdateCredentialSchema = z.object({
         .optional(),
 });
 
-// https, no userinfo, exactly owner/repo. The host is checked by the server
-// against ATLAS_GITHUB_HOST (`assertGithubUrl` in the repos route).
-const GithubRepoUrlSchema = z
+// https, no userinfo, two or more path segments (GitLab nested groups, Azure
+// Repos). The host and the provider's exact path shape are checked by the
+// server in the repos route.
+const RepoUrlSchema = z
     .string()
     .url()
-    .refine((u) => /^https:\/\/[^/@?#\s]+\/[^/]+\/[^/]+?(?:\.git)?\/?$/.test(u), {
+    .refine((u) => /^https:\/\/[^/@?#\s]+\/[^?#\s]+\/[^/?#\s]+?(?:\.git)?\/?$/.test(u), {
         message: 'Use an https:// repository URL: https://<host>/<owner>/<repo>',
     });
 
@@ -768,7 +772,7 @@ export const CreateProjectRepoSchema = z.discriminatedUnion('mode', [
         .object({
             mode: z.literal('clone'),
             name: RepoNameSchema,
-            repo_url: GithubRepoUrlSchema,
+            repo_url: RepoUrlSchema,
             credential_id: z.string().min(1),
             default_branch: z.string().min(1).default('main'),
             // Client-chosen so it can subscribe before the POST; see newJobId.
@@ -780,7 +784,7 @@ export const CreateProjectRepoSchema = z.discriminatedUnion('mode', [
             mode: z.literal('connect'),
             name: RepoNameSchema,
             folder_path: z.string().min(1),
-            repo_url: GithubRepoUrlSchema,
+            repo_url: RepoUrlSchema,
             credential_id: z.string().min(1),
         })
         .strict(),
@@ -796,6 +800,12 @@ export const UpdateProjectRepoSchema = z
         setup_sh_body: z.string().optional(),
         setup_ps1_body: z.string().optional(),
         max_concurrent_tasks: z.number().int().min(1).max(10).optional(),
+        branch_url_template: z
+            .string()
+            .max(500)
+            .regex(/^https:\/\/[^/@\s?#]+\/\S*\{branch\}\S*$/, 'Use an https:// URL that contains {branch}')
+            .nullable()
+            .optional(),
     })
     .strict();
 

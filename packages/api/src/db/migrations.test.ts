@@ -586,3 +586,63 @@ describe('019_github_issues', () => {
         }
     }, 120_000);
 });
+
+describe('024_git_providers', () => {
+    it('024 allows gitlab and generic PATs, refuses a gitlab App, adds branch links and the template column; down restores GitHub-only', async () => {
+        const base = new URL(process.env['DATABASE_URL'] as string);
+        const name = `${base.pathname.slice(1)}_m024_${randomBytes(4).toString('hex')}`;
+        const adminUrl = new URL(base);
+        adminUrl.pathname = '/postgres';
+        const admin = new pg.Client({ connectionString: adminUrl.toString() });
+        await admin.connect();
+        await admin.query(`CREATE DATABASE "${name}"`);
+        const url = new URL(base);
+        url.pathname = `/${name}`;
+        const knex = Knex({
+            client: 'pg',
+            connection: url.toString(),
+            migrations: {
+                directory: path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations'),
+                extension: 'ts',
+                loadExtensions: ['.ts'],
+                tableName: '_knex_migrations',
+            },
+            pool: { min: 0, max: 1 },
+        });
+        const pat = (id: string, host: string) =>
+            knex.raw(`INSERT INTO credentials (id, label, host, kind, token_encrypted, token_fingerprint) VALUES (?, ?, ?, 'pat', 'enc', 'fp')`, [id, id, host]);
+        const app = (id: string, host: string) =>
+            knex.raw(
+                `INSERT INTO credentials (id, label, host, kind, app_id, app_private_key_encrypted, app_installation_owner) VALUES (?, ?, ?, 'github_app', 1, 'enc', 'o')`,
+                [id, id, host],
+            );
+        const linkKindCheck = async (): Promise<string> =>
+            (await knex.raw(`SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'item_external_links_link_kind_check'`)).rows[0].def;
+        const templateColumn = async (): Promise<number> =>
+            (await knex.raw(`SELECT 1 FROM information_schema.columns WHERE table_name = 'project_repos' AND column_name = 'branch_url_template'`)).rows.length;
+        try {
+            await knex.migrate.latest();
+            await pat('gh', 'github');
+            await pat('gl', 'gitlab');
+            await pat('gen', 'generic');
+            await app('app', 'github');
+            await expect(pat('bb', 'bitbucket')).rejects.toThrow(/credentials_host_check/);
+            await expect(app('glapp', 'gitlab')).rejects.toThrow(/credentials_app_host_check/);
+            expect(await linkKindCheck()).toContain("'branch'");
+            expect(await linkKindCheck()).toContain('github_issue');
+            expect(await templateColumn()).toBe(1);
+
+            await knex.migrate.down({ name: '024_git_providers.ts' });
+            const ids = (await knex.raw(`SELECT id FROM credentials ORDER BY id`)).rows.map((r: { id: string }) => r.id);
+            expect(ids).toEqual(['app', 'gh']);
+            await expect(pat('gl2', 'gitlab')).rejects.toThrow(/credentials_host_check/);
+            expect(await linkKindCheck()).not.toContain("'branch'");
+            expect(await linkKindCheck()).toContain('github_issue');
+            expect(await templateColumn()).toBe(0);
+        } finally {
+            await knex.destroy();
+            await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+            await admin.end();
+        }
+    }, 120_000);
+});

@@ -88,7 +88,7 @@ describe('enum schemas', () => {
         ['IssueStatusSchema', IssueStatusSchema, 'draft', 'archived'],
         ['SubTaskStatusSchema', SubTaskStatusSchema, 'ready', 'archived'],
         ['IssuePrioritySchema', IssuePrioritySchema, 'normal', 'p0'],
-        ['CredentialHostSchema', CredentialHostSchema, 'github', 'gitlab'],
+        ['CredentialHostSchema', CredentialHostSchema, 'github', 'gitea'],
         ['CredentialKindSchema', CredentialKindSchema, 'pat', 'ssh'],
         ['GuardrailCategorySchema', GuardrailCategorySchema, 'file_system', 'auth'],
         ['GuardrailSeveritySchema', GuardrailSeveritySchema, 'block', 'fatal'],
@@ -457,6 +457,24 @@ describe('credential schemas', () => {
                 kind: 'github_app',
             }).success,
         ).toBe(false);
+    });
+
+    it('a GitLab credential defaults its git username to oauth2', () => {
+        const out = CreateCredentialSchema.parse({ label: 'gl', host: 'gitlab', token: 'glpat-aaaaaaaa' });
+        expect(out).toMatchObject({ host: 'gitlab', kind: 'pat', username: 'oauth2' });
+    });
+
+    it('a generic credential keeps the username it was given, else x-access-token', () => {
+        expect(CreateCredentialSchema.parse({ label: 'g', host: 'generic', username: 'ci-bot', token: 'pw123456' })).toMatchObject({ username: 'ci-bot' });
+        expect(CreateCredentialSchema.parse({ label: 'g', host: 'generic', token: 'pw123456' })).toMatchObject({ username: 'x-access-token' });
+    });
+
+    it('CreateCredentialSchema refuses a non-object body', () => {
+        expect(CreateCredentialSchema.safeParse(null).success).toBe(false);
+    });
+
+    it('a GitHub App is GitHub only', () => {
+        expect(CreateCredentialSchema.safeParse({ label: 'a', host: 'gitlab', kind: 'github_app', bot_info_path: '/x', app_installation_owner: 'o' }).success).toBe(false);
     });
 
     it('UpdateCredentialSchema accepts partial input', () => {
@@ -1029,13 +1047,12 @@ describe('CreateProjectRepoSchema — repo_url shape', () => {
         if (res.success && res.data.mode === 'clone') expect(res.data.default_branch).toBe('main');
     });
 
-    it('CreateProjectRepoSchema takes any https host with owner/repo, and still refuses http, userinfo and extra path', () => {
+    it('CreateProjectRepoSchema takes any https host with owner/repo, and still refuses http, userinfo and a single segment', () => {
         const ok = (repo_url: string) => CreateProjectRepoSchema.safeParse({ ...clone, repo_url }).success;
         expect(ok('https://github.com/acme/web.git')).toBe(true);
         expect(ok('https://ghe.example.com/acme/web')).toBe(true);
         expect(ok('http://ghe.example.com/acme/web')).toBe(false);
         expect(ok('https://user:pw@ghe.example.com/acme/web')).toBe(false);
-        expect(ok('https://ghe.example.com/acme/web/tree/main')).toBe(false);
         expect(ok('https://ghe.example.com/acme')).toBe(false);
         const res = CreateProjectRepoSchema.safeParse({ ...clone, repo_url: 'https://ghe.example.com/acme' });
         if (!res.success) {
@@ -1048,6 +1065,20 @@ describe('CreateProjectRepoSchema — repo_url shape', () => {
             CreateProjectRepoSchema.safeParse({ ...clone, repo_url: 'http://github.com/acme/web' })
                 .success
         ).toBe(false);
+    });
+
+    it('repo_url takes nested paths but still refuses http, userinfo and a single segment', () => {
+        const ok = (repo_url: string) => CreateProjectRepoSchema.safeParse({ mode: 'clone', name: 'web', repo_url, credential_id: 'c1' }).success;
+        expect(ok('https://gitlab.com/acme/platform/api.git')).toBe(true);
+        expect(ok('https://dev.azure.com/acme/proj/_git/api')).toBe(true);
+        for (const bad of ['http://gitlab.com/acme/api', 'https://u:p@gitlab.com/acme/api', 'https://gitlab.com/acme']) expect(ok(bad)).toBe(false);
+    });
+
+    it('branch_url_template is https, carries {branch}, ≤500 chars, or null', () => {
+        const ok = (t: unknown) => UpdateProjectRepoSchema.safeParse({ branch_url_template: t }).success;
+        expect(ok('https://git.example.com/{owner}/{repo}/src/branch/{branch}')).toBe(true);
+        expect(ok(null)).toBe(true);
+        for (const bad of ['http://h/{branch}', 'https://h/src/main', 'https://u:p@h/{branch}', `https://h/${'x'.repeat(500)}{branch}`]) expect(ok(bad)).toBe(false);
     });
 
     it('applies the same rule to the connect branch', () => {

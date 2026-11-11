@@ -55,6 +55,11 @@ export function assertGithubUrl(url: string): void {
     if (u?.protocol !== 'https:' || u.host !== githubHost()) {
         throw new ApiError('validation_error', `Only https://${githubHost()} URLs are supported`, 400);
     }
+    // The shared schema takes nested paths for other providers; GitHub is exactly
+    // owner/repo. Checked on the parsed pathname, which has already dropped `:443`.
+    if (!/^\/[^/]+\/[^/]+?(?:\.git)?\/?$/.test(u.pathname)) {
+        throw new ApiError('validation_error', `Use an https:// repository URL: https://${githubHost()}/<owner>/<repo>`, 400);
+    }
 }
 
 export function githubRepoSlug(gitUrl: string | null): string | null {

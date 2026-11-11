@@ -2,6 +2,7 @@ import type { ColumnType, Generated } from 'kysely';
 import type {
     AgentCli,
     CliDialect,
+    CredentialHost,
     BudgetScope,
     IExternalCiCheck,
     IWorkflowGraph,
@@ -319,7 +320,8 @@ export interface AgentPromptVersionsTable {
 export interface CredentialsTable {
     id: string;
     label: string;
-    host: 'github';
+    // Migration 024 — the credential's git provider.
+    host: CredentialHost;
     kind: ColumnType<'pat' | 'github_app', 'pat' | 'github_app' | undefined, 'pat' | 'github_app'>;
     username: Str;
     // Nullable since migration 023: `github_app` rows start without a minted
@@ -371,6 +373,8 @@ export interface ProjectReposTable {
     max_concurrent_tasks: Int;
     position: Int;
     created_at: CreatedAt;
+    // Migration 024 — generic git only: the branch page URL, `{branch}` replaced.
+    branch_url_template: StrN;
 }
 
 export interface ProjectsTable {
@@ -652,7 +656,7 @@ export interface GithubIssuesTable {
 export interface ItemExternalLinksTable {
     id: Generated<number>;
     item_id: string;
-    link_kind: 'pull_request' | 'jira_issue' | 'github_issue';
+    link_kind: 'pull_request' | 'jira_issue' | 'github_issue' | 'branch';
     url: string;
     title: StrN;
     external_ref: StrN;

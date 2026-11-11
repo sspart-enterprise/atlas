@@ -4,7 +4,7 @@ import { join, isAbsolute, resolve, parse as parsePath } from 'node:path';
 import { db } from '../db/kysely-client.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { refreshCredential, LAZY_REFRESH_MS, GhApiError } from './github-app-tokens.js';
-import type { ICredential } from '@atlas/shared';
+import type { CredentialHost, ICredential } from '@atlas/shared';
 
 /**
  * Thrown by credentialsService.create/update when the caller supplies
@@ -27,7 +27,7 @@ export class CredentialValidationError extends Error {
 export type CredentialCreateInput =
     | {
           label: string;
-          host: 'github';
+          host: CredentialHost;
           kind: 'pat';
           username: string;
           token: string;
@@ -85,7 +85,7 @@ function rowToCredential(row: Record<string, unknown>): ICredential {
     return {
         id: row['id'] as string,
         label: row['label'] as string,
-        host: row['host'] as 'github',
+        host: row['host'] as CredentialHost,
         kind: row['kind'] as ICredential['kind'],
         username: row['username'] as string,
         token_encrypted: (row['token_encrypted'] as string | null) ?? null,

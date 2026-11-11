@@ -91,6 +91,7 @@ import type {
     ICliSessionTranscriptResponse,
     RunStatus,
     UpdateRunnerInput,
+    CredentialHost,
 } from '@atlas/shared';
 import type {
     CreateWorkflowInput,
@@ -887,7 +888,7 @@ export const api = {
             data:
                 | {
                       label: string;
-                      host?: 'github';
+                      host?: CredentialHost;
                       kind?: 'pat';
                       username?: string;
                       token: string;

@@ -53,6 +53,8 @@ export function makeProjectRepo(overrides: Partial<IProjectRepo> = {}): IProject
         setup_sh_body: '',
         setup_ps1_body: '',
         max_concurrent_tasks: 1,
+        branch_url_template: null,
+        provider: 'github',
         ...overrides,
     };
 }

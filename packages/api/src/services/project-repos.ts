@@ -69,6 +69,9 @@ function fromRow(r: RepoRow): IProjectRepo {
         setup_sh_body: r.setup_sh_body,
         setup_ps1_body: r.setup_ps1_body,
         max_concurrent_tasks: r.max_concurrent_tasks,
+        branch_url_template: r.branch_url_template,
+        // Task 2 derives this from git_url (providerFor).
+        provider: 'github',
     };
 }
 

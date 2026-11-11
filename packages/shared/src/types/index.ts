@@ -120,7 +120,10 @@ export interface IRunOutcome {
     checklist?: IRunOutcomeChecklistItem[];
 }
 
-export type CredentialHost = 'github';
+export type GitProviderId = 'github' | 'gitlab' | 'generic';
+export const GIT_PROVIDER_LABELS: Record<GitProviderId, string> = { github: 'GitHub', gitlab: 'GitLab', generic: 'Generic git' };
+// ADR 0036: a credential's host is the provider it belongs to.
+export type CredentialHost = GitProviderId;
 export type CredentialKind = 'pat' | 'github_app';
 export type CloneStatus = 'pending' | 'cloning' | 'ready' | 'error';
 
@@ -346,6 +349,10 @@ export interface IProjectRepo {
     setup_sh_body: string;
     setup_ps1_body: string;
     max_concurrent_tasks: number;
+    /** Generic git only: where "Branch pushed" links to; `{branch}` is replaced. */
+    branch_url_template: string | null;
+    /** Derived from `git_url` on every read, never stored. */
+    provider: GitProviderId;
 }
 
 export interface ICredential {
@@ -1118,9 +1125,10 @@ export interface IIssueLink {
     created_at: string;
 }
 
-// External (off-platform) link attached to an item: PR URLs, and the Jira or
-// GitHub issue a Task was imported from (written only by that tracker's bridge).
-export type ExternalLinkKind = 'pull_request' | 'jira_issue' | 'github_issue';
+// External (off-platform) link attached to an item: PR URLs, the Jira or
+// GitHub issue a Task was imported from (written only by that tracker's bridge),
+// and the branch a generic-git delivery pushed (written only by delivery).
+export type ExternalLinkKind = 'pull_request' | 'jira_issue' | 'github_issue' | 'branch';
 
 // Kinds a caller may add by hand (UI, MCP). Tracker links come only from the bridges.
 export const EXTERNAL_LINK_KINDS: ExternalLinkKind[] = ['pull_request'];

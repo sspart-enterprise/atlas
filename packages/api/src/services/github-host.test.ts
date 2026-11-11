@@ -78,4 +78,9 @@ describe('github-host', () => {
         vi.stubEnv('ATLAS_GITHUB_API_BASE', '');
         expect(githubApiBase()).toBe('https://api.github.com');
     });
+
+    it('g) assertGithubUrl refuses a path that is not exactly owner/repo', () => {
+        vi.stubEnv('ATLAS_GITHUB_HOST', '');
+        expect(() => assertGithubUrl('https://github.com/acme/web/tree/main')).toThrow('Use an https:// repository URL: https://github.com/<owner>/<repo>');
+    });
 });
