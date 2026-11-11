@@ -1,6 +1,7 @@
 import { visibleProjectIds } from '../services/authz.js';
 import type { FastifyInstance } from 'fastify';
 import { searchItems } from '../services/items.js';
+import { searchTranscripts } from '../services/transcript-search.js';
 import { ISSUE_TYPES } from '@atlas/shared';
 import type { IssueStatus } from '@atlas/shared';
 import type { ItemType } from '../db/types.js';
@@ -137,5 +138,31 @@ export async function searchRoutes(app: FastifyInstance) {
             rank: h.rank,
         }));
         return reply.send(out);
+    });
+
+    // What agents and terminal sessions said and did. Needs free text: a
+    // filter-only request has nothing to match a transcript against.
+    app.get('/api/search/transcripts', async (req, reply) => {
+        const params = req.query as SearchQuery & { kind?: string };
+        // Bounded: websearch_to_tsquery takes any text, but a huge query buys nothing.
+        const q = (params.q?.trim() ?? '').slice(0, 200);
+        if (q.length < 2) return reply.send([]);
+        const asked = splitCsv(params.kind).filter((k): k is 'run' | 'terminal' => k === 'run' || k === 'terminal');
+        const { updated_after, updated_before } = updatedRangeBounds(params.updated);
+        const limitRaw = Number.parseInt(params.limit ?? '', 10);
+        const projectIds = splitCsv(params.project_id);
+        const agentIds = splitCsv(params.agent_id);
+        const hits = await searchTranscripts({
+            q,
+            kinds: asked.length > 0 ? asked : ['run', 'terminal'],
+            visible: await visibleProjectIds(req),
+            userId: req.principal?.kind === 'user' ? req.principal.user.id : null,
+            ...(projectIds.length > 0 ? { projectIds } : {}),
+            ...(agentIds.length > 0 ? { agentIds } : {}),
+            ...(updated_after ? { updatedAfter: updated_after } : {}),
+            ...(updated_before ? { updatedBefore: updated_before } : {}),
+            limit: Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, 50) : 20,
+        });
+        return reply.send(hits);
     });
 }

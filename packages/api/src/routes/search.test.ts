@@ -8,9 +8,9 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
-import { truncateAll, closeTestDb } from '../../tests/_pg-db.js';
-import { insertProject, insertItem } from '../../tests/_items.js';
+import { TEST_ORIGIN, TEST_USER_ID, addMember, buildTestApp, createTestUser, ensureTestSession, runAs } from '../../tests/_auth.js';
+import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
+import { insertAgent, insertProject, insertItem } from '../../tests/_items.js';
 
 let app: FastifyInstance;
 
@@ -221,4 +221,112 @@ describe('GET /api/search', () => {
         const body = JSON.parse(res.body);
         expect(Array.isArray(body)).toBe(true);
     });
+});
+
+describe('GET /api/search/transcripts', () => {
+    type Persona = 'admin' | { cookie: string };
+    const admin: Persona = 'admin';
+    let mem: Persona;
+    let view: Persona;
+    let none: Persona;
+    const agentId = 'agent-ts';
+
+    const get = (who: Persona, url: string) =>
+        app.inject({ method: 'GET', url, ...(who === 'admin' ? {} : { headers: { cookie: who.cookie, origin: TEST_ORIGIN } }) });
+    const ids = async (who: Persona, qs = 'q=flamingo') =>
+        (await get(who, `/api/search/transcripts?${qs}`))
+            .json()
+            .map((h: { kind: string; id: string }) => `${h.kind}:${h.id}`)
+            .sort();
+
+    const seedRun = async (id: string, project_id: string | null, item_id: string | null, body = 'the agent said flamingo twice') => {
+        await testDb.insertInto('agent_runs').values({ id, agent_id: agentId, project_id, item_id, status: 'completed', completed_at: new Date().toISOString() }).execute();
+        await testDb.insertInto('transcript_search').values({ run_id: id, body }).execute();
+    };
+    const seedSession = async (id: string, user_id: string, project_id: string | null) => {
+        await testDb.insertInto('cli_sessions').values({ id, user_id, project_id, title: `session ${id}`, status: 'closed', model: 'm', cli: 'claude' }).execute();
+        await testDb.insertInto('transcript_search').values({ cli_session_id: id, body: 'typed flamingo into the terminal' }).execute();
+    };
+
+    beforeEach(async () => {
+        await ensureTestSession('admin');
+        await insertProject('P1', 'PRA');
+        await insertProject('P2', 'PRB');
+        await insertAgent({ id: agentId, status: 'active' });
+        const m = await createTestUser();
+        const v = await createTestUser();
+        const n = await createTestUser();
+        await addMember('P1', m.user.id, 'member');
+        await addMember('P1', v.user.id, 'viewer');
+        mem = m;
+        view = v;
+        none = n;
+        const t1 = await insertItem({ id: 'PRA-1', type: 'task', project_id: 'P1', title: 'Task in P1' });
+        const t2 = await insertItem({ id: 'PRB-1', type: 'task', project_id: 'P2', title: 'Task in P2' });
+        await seedRun('rP1', null, t1);
+        await seedRun('rP2', null, t2);
+        await seedRun('rOrg', null, null);
+        await seedRun('rMixed', null, t2);
+        await seedSession('sMem', m.user.id, 'P1');
+        await seedSession('sAdmin', TEST_USER_ID.admin, null);
+    });
+
+    it('a) org admin: every run, only their own terminal session', async () => {
+        expect(await ids(admin)).toEqual(['run:rMixed', 'run:rOrg', 'run:rP1', 'run:rP2', 'terminal:sAdmin'].sort());
+    });
+    it('b) project member: their project, org-level runs, their own session', async () => {
+        expect(await ids(mem)).toEqual(['run:rOrg', 'run:rP1', 'terminal:sMem'].sort());
+    });
+    it("c) project viewer reads the same runs as a member, and no one else's session", async () => {
+        expect(await ids(view)).toEqual(['run:rOrg', 'run:rP1'].sort());
+    });
+    it('d) a member of no project sees only org-level runs', async () => {
+        expect(await ids(none)).toEqual(['run:rOrg']);
+    });
+    it('e) a run token gets no terminal hits', async () => {
+        const res = await app.inject({ method: 'GET', url: '/api/search/transcripts?q=flamingo', headers: await runAs(agentId, 'P1') });
+        expect(res.statusCode).toBe(200);
+        const hits = res.json() as Array<{ kind: string; id: string }>;
+        expect(hits.map((h) => h.id).sort()).toEqual(['rOrg', 'rP1']);
+        expect(hits.every((h) => h.kind === 'run')).toBe(true);
+    });
+    it('f) project_id never widens what the caller may see', async () => {
+        expect(await ids(mem, 'q=flamingo&project_id=P2')).toEqual([]);
+        expect(await ids(mem, 'q=flamingo&project_id=P1')).toEqual(['run:rP1', 'terminal:sMem']);
+    });
+    it('f2) agent_id narrows runs and drops terminal hits', async () => {
+        expect(await ids(admin, `q=flamingo&agent_id=${agentId}`)).toEqual(['run:rMixed', 'run:rOrg', 'run:rP1', 'run:rP2']);
+        expect(await ids(admin, 'q=flamingo&agent_id=other')).toEqual([]);
+    });
+    it('f3) kind and updated filter the hits', async () => {
+        expect(await ids(admin, 'q=flamingo&kind=terminal')).toEqual(['terminal:sAdmin']);
+        expect(await ids(admin, 'q=flamingo&updated=older')).toEqual([]);
+        expect(await ids(admin, 'q=flamingo&updated=today&kind=run')).toHaveLength(4);
+    });
+    it('g) query syntax in the text never errors', async () => {
+        for (const q of ['"unclosed', 'a & | !b', 'foo:*', "it's", 'x'.repeat(5000)]) {
+            expect((await get(admin, `/api/search/transcripts?q=${encodeURIComponent(q)}`)).statusCode).toBe(200);
+        }
+    });
+    it('h) a hit carries a snippet around the match and no markup', async () => {
+        const hit = (await get(admin, '/api/search/transcripts?q=flamingo&kind=run')).json()[0];
+        expect(hit.snippet).toContain('flamingo');
+        expect(hit.snippet).not.toMatch(/<b>|<\/b>/);
+        expect(hit.snippet.length).toBeLessThan(600);
+    });
+    it('h2) a run hit carries its Task title and project, an ad-hoc run its fallback title', async () => {
+        const hits = (await get(admin, '/api/search/transcripts?q=flamingo&kind=run')).json() as Array<{ id: string; title: string; project_id: string | null }>;
+        expect(hits.find((h) => h.id === 'rMixed')).toMatchObject({ title: 'Task in P2', project_id: 'P2' });
+        expect(hits.find((h) => h.id === 'rOrg')).toMatchObject({ title: 'Ad-hoc run', project_id: null });
+    });
+    it('i) q shorter than 2 characters returns []', async () => {
+        expect((await get(admin, '/api/search/transcripts?q=f')).json()).toEqual([]);
+    });
+    it('j) 20 transcripts at the cap answer in under 2 seconds', async () => {
+        const big = 'flamingo ' + 'lorem ipsum '.repeat(16_000);
+        for (let k = 0; k < 20; k++) await seedRun(`rBig${k}`, null, null, big);
+        const t0 = Date.now();
+        expect((await get(admin, '/api/search/transcripts?q=flamingo&kind=run')).json()).toHaveLength(20);
+        expect(Date.now() - t0).toBeLessThan(2000);
+    }, 30_000);
 });

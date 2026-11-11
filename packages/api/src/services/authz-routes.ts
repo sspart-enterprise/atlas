@@ -545,6 +545,8 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/sub-tasks': 'list',
     'GET /api/issues/tree': 'list',
     'GET /api/search': 'list',
+    // Runs by visibleProjectIds; terminal hits are the caller's own sessions, none for a run token.
+    'GET /api/search/transcripts': 'list',
     'GET /api/tasks/:id': viewer(ITEM),
     'GET /api/tasks/:id/full': viewer(ITEM),
     'POST /api/tasks': member(bodyProject('project_id')),
