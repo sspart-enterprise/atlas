@@ -9,7 +9,7 @@ import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent } from '../../tests/_items.js';
 import { createPeer, type Peer } from '../../tests/_peer.js';
 import { replicaId, replicaTimings, startReplica, stopReplica } from './replica.js';
-import { startBus, stopBus } from './replica-bus.js';
+import { busHooks, startBus, stopBus } from './replica-bus.js';
 import {
     RunnerGoneError,
     attachRunnerSocket,
@@ -18,6 +18,7 @@ import {
     closeRunnerSockets,
     disconnectRunner,
     isRunnerOnline,
+    loseJobsOf,
     onlineRunnerIds,
     refreshRemoteRunners,
     registerRunnerBus,
@@ -46,6 +47,13 @@ let runner: RunnerRow;
 
 const connect = (r: RunnerRow = runner, over: Record<string, unknown> = {}, sock?: FakeSocket) => connectFake(r, over, sock);
 const hello = helloMsg;
+
+let busRegistered = false;
+function registerBusOnce(): void {
+    if (busRegistered) return;
+    busRegistered = true;
+    registerRunnerBus();
+}
 
 async function jobRow(id: string) {
     return testDb.selectFrom('runner_jobs').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
@@ -297,12 +305,12 @@ describe('cancelAgentRunJob', () => {
         const agentId = await insertAgent();
         await testDb.insertInto('agent_runs').values({ id: 'ar-1', agent_id: agentId, status: 'in_progress' } as never).execute();
         const sock = await connect();
-        expect(cancelAgentRunJob('no-run')).toBe(false);
+        expect(await cancelAgentRunJob('no-run')).toBe(false);
         void callRunner(runner.id, 'command.run', {}).catch(() => undefined);
         void callRunner(runner.id, 'agent.run', {}, { agentRunId: 'ar-1' }).catch(() => undefined);
         await until(() => sock.of('job.start').length === 2, 'starts');
         const id = sock.of('job.start').find((m) => m.job_type === 'agent.run')!.job_id;
-        expect(cancelAgentRunJob('ar-1')).toBe(true);
+        expect(await cancelAgentRunJob('ar-1')).toBe(true);
         expect(sock.of('job.cancel')).toEqual([{ type: 'job.cancel', job_id: id }]);
         await until(async () => (await jobRow(id)).status === 'cancelled', 'cancelled');
     });
@@ -315,7 +323,7 @@ describe('cancelAgentRunJob', () => {
         void callRunner(runner.id, 'agent.run', {}, { agentRunId: 'ar-2' }).catch(() => undefined);
         await until(() => sock.of('job.start').length === 1, 'start');
         sock.close();
-        expect(cancelAgentRunJob('ar-2')).toBe(true);
+        expect(await cancelAgentRunJob('ar-2')).toBe(true);
         expect(sock.of('job.cancel')).toHaveLength(0);
     });
 });
@@ -410,7 +418,7 @@ describe('across replicas: presence', () => {
 
     beforeAll(async () => {
         replicaTimings.beatMs = 3_600_000;
-        registerRunnerBus();
+        registerBusOnce();
         await startBus();
     });
     beforeEach(async () => {
@@ -515,5 +523,188 @@ describe('across replicas: presence', () => {
         expect(sock.closed?.code).toBe(1001);
         expect(await runnerRow(runner.id)).toMatchObject({ status: 'offline', connected_replica: null });
         expect(isRunnerOnline(runner.id)).toBe(false);
+    });
+});
+
+describe('across replicas: jobs', () => {
+    let peer: Peer;
+    let sock: FakeSocket;
+    type Sent = { type: string; job_id?: string };
+    const setRunner = (id: string, set: Record<string, unknown>) => testDb.updateTable('runners').set(set as never).where('id', '=', id).execute();
+    const toRunner = (p: Peer): Sent[] => p.received.filter((m) => m.t === 'runner.to').map((m) => m['msg'] as Sent);
+    async function found<T>(fn: () => T | undefined, what: string): Promise<T> {
+        let v: T | undefined;
+        await until(() => (v = fn()) !== undefined, what);
+        return v as T;
+    }
+    async function remoteRunner(): Promise<void> {
+        await setRunner(runner.id, { status: 'online', connected_replica: peer.id, connected_instance: 'i1' });
+        await peer.broadcast({ t: 'runners.changed' });
+        await until(() => isRunnerOnline(runner.id), 'mirror');
+    }
+    async function insertJob(v: { runner_id: string; replica_id: string; status: string; agent_run_id?: string }): Promise<string> {
+        const id = `job-${Math.random().toString(36).slice(2)}`;
+        await testDb.insertInto('runner_jobs').values({ id, type: 'command.run', payload_redacted: '{}', ...v } as never).execute();
+        return id;
+    }
+
+    beforeAll(async () => {
+        replicaTimings.beatMs = 3_600_000;
+        registerBusOnce();
+        await startBus();
+    });
+    beforeEach(async () => {
+        await startReplica({ onFenced: () => undefined });
+        peer = await createPeer();
+        sock = new FakeSocket();
+    });
+    afterEach(async () => {
+        await peer.close();
+    });
+    afterAll(async () => {
+        await stopBus();
+        await stopReplica();
+    });
+
+    it('a) a job for a runner on another replica goes over the bus and its events and result come back', async () => {
+        await remoteRunner();
+        const lines: string[] = [];
+        const p = callRunner<{ ok: number }>(runner.id, 'command.run', { cmd: 'x' }, { onEvent: (_s, l) => lines.push(...l) });
+        const start = await found(() => toRunner(peer).find((m) => m.type === 'job.start'), 'start');
+        const jobId = start.job_id as string;
+        expect(await jobRow(jobId)).toMatchObject({ replica_id: replicaId(), status: 'sent' });
+        await peer.sendTo(replicaId(), { t: 'runner.from', runnerId: runner.id, msg: { type: 'job.event', job_id: jobId, stream: 'stdout', lines: ['a', 'b'] } });
+        await until(async () => (await jobRow(jobId)).status === 'running', 'running');
+        await peer.sendTo(replicaId(), { t: 'runner.from', runnerId: runner.id, msg: { type: 'job.result', job_id: jobId, ok: true, result: { ok: 1 } } });
+        await expect(p).resolves.toEqual({ ok: 1 });
+        expect(lines).toEqual(['a', 'b']);
+        await until(async () => (await jobRow(jobId)).status === 'done', 'done');
+        await until(() => toRunner(peer).some((m) => m.type === 'ack' && m.job_id === jobId), 'ack');
+    });
+    it('a2) a result delivered twice settles once and is acked both times', async () => {
+        await remoteRunner();
+        const p = callRunner(runner.id, 'command.run', {});
+        const start = await found(() => toRunner(peer).find((m) => m.type === 'job.start'), 'start');
+        const result = { t: 'runner.from', runnerId: runner.id, msg: { type: 'job.result', job_id: start.job_id, ok: true, result: 1 } };
+        await peer.sendTo(replicaId(), result);
+        await expect(p).resolves.toBe(1);
+        await peer.sendTo(replicaId(), result);
+        await until(() => toRunner(peer).filter((m) => m.type === 'ack').length === 2, 'two acks');
+    });
+    it('b) the holding replica forwards another replica’s result and leaves the ack to it', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        const jobId = await insertJob({ runner_id: runner.id, replica_id: peer.id, status: 'running' });
+        sock.receive({ type: 'job.event', job_id: jobId, stream: 'stdout', lines: ['x'] });
+        sock.receive({ type: 'job.result', job_id: jobId, ok: true, result: 7 });
+        await until(() => peer.received.some((m) => m.t === 'runner.from' && (m['msg'] as Sent).type === 'job.result' && (m['msg'] as Sent).job_id === jobId), 'forwarded');
+        expect(peer.received.filter((m) => m.t === 'runner.from').map((m) => (m['msg'] as Sent).type)).toEqual(['job.event', 'job.result']);
+        expect(sock.sent.some((m) => m.type === 'ack')).toBe(false);
+        await peer.sendTo(replicaId(), { t: 'runner.to', runnerId: runner.id, msg: { type: 'ack', job_id: jobId } });
+        await until(() => sock.sent.some((m) => m.type === 'ack' && m.job_id === jobId), 'ack');
+    });
+    it('c) a result nobody is waiting for is acked and dropped', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        const lost = await insertJob({ runner_id: runner.id, replica_id: 'dead1', status: 'lost' });
+        const orphan = await insertJob({ runner_id: runner.id, replica_id: 'dead2', status: 'running' });
+        sock.receive({ type: 'job.result', job_id: lost, ok: true, result: 1 });
+        sock.receive({ type: 'job.result', job_id: orphan, ok: true, result: 1 });
+        sock.receive({ type: 'job.result', job_id: 'unknown-job', ok: true, result: 1 });
+        await until(() => sock.of('ack').length === 3, 'three acks');
+        expect(peer.received.some((m) => m.t === 'runner.from')).toBe(false);
+    });
+    it('d) when the runner moves to a third replica the job start is sent again, there', async () => {
+        await remoteRunner();
+        const peer2 = await createPeer();
+        try {
+            const p = callRunner(runner.id, 'command.run', {});
+            p.catch(() => undefined);
+            const start = await found(() => toRunner(peer).find((m) => m.type === 'job.start'), 'start');
+            await setRunner(runner.id, { connected_replica: peer2.id });
+            await peer2.broadcast({ t: 'runners.changed' });
+            await until(() => toRunner(peer2).some((m) => m.type === 'job.start' && m.job_id === start.job_id), 'resent start');
+        } finally {
+            await peer2.close();
+        }
+    });
+    it('d2) when a runner held here moves to another replica its job start follows it', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        const p = callRunner(runner.id, 'command.run', {});
+        p.catch(() => undefined);
+        await until(() => sock.of('job.start').length === 1, 'start');
+        const jobId = sock.of('job.start')[0]!.job_id;
+        await setRunner(runner.id, { connected_replica: peer.id });
+        await peer.broadcast({ t: 'runners.changed' });
+        await until(() => toRunner(peer).some((m) => m.type === 'job.start' && m.job_id === jobId), 'start follows');
+        expect(sock.closed?.code).toBe(RUNNER_CLOSE.replaced);
+    });
+    it('e) when the runner disappears everywhere the job fails after the grace period', async () => {
+        runnerTimings.graceMs = 100;
+        await remoteRunner();
+        const p = callRunner(runner.id, 'command.run', {});
+        p.catch(() => undefined);
+        await found(() => toRunner(peer).find((m) => m.type === 'job.start'), 'start');
+        await setRunner(runner.id, { status: 'offline', connected_replica: null });
+        await peer.broadcast({ t: 'runners.changed' });
+        await expect(p).rejects.toBeInstanceOf(RunnerGoneError);
+    });
+    it('f) after the bus reconnects, the start of every remote job is sent again so a missed result is resent', async () => {
+        await remoteRunner();
+        const p = callRunner(runner.id, 'command.run', {});
+        p.catch(() => undefined);
+        await until(() => toRunner(peer).filter((m) => m.type === 'job.start').length === 1, 'start');
+        for (const hook of busHooks.reconnected) hook();
+        await until(() => toRunner(peer).filter((m) => m.type === 'job.start').length === 2, 'resent');
+    });
+    it('f2) another replica’s bus reconnecting also resends the starts', async () => {
+        await remoteRunner();
+        const p = callRunner(runner.id, 'command.run', {});
+        p.catch(() => undefined);
+        await until(() => toRunner(peer).filter((m) => m.type === 'job.start').length === 1, 'start');
+        await peer.broadcast({ t: 'runner.resync' });
+        await until(() => toRunner(peer).filter((m) => m.type === 'job.start').length === 2, 'resent');
+    });
+    it('g) Stop reaches a job this replica did not start', async () => {
+        const agentId = await insertAgent();
+        await testDb.insertInto('agent_runs').values({ id: 'ar-x', agent_id: agentId, status: 'in_progress' } as never).execute();
+        await remoteRunner();
+        const jobId = await insertJob({ runner_id: runner.id, replica_id: peer.id, status: 'running', agent_run_id: 'ar-x' });
+        expect(await cancelAgentRunJob('ar-x')).toBe(true);
+        await until(() => toRunner(peer).some((m) => m.type === 'job.cancel' && m.job_id === jobId), 'cancel');
+        expect((await jobRow(jobId)).status).toBe('cancelled');
+    });
+    it('g2) a cancelled job’s result still reaches the replica that waits for it', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        const jobId = await insertJob({ runner_id: runner.id, replica_id: peer.id, status: 'cancelled' });
+        sock.receive({ type: 'job.result', job_id: jobId, ok: false, error: 'cancelled' });
+        await until(() => peer.received.some((m) => m.t === 'runner.from'), 'forwarded');
+    });
+    it('h) a revoke on another replica closes the socket here and fails this replica’s jobs at once', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        const p = callRunner(runner.id, 'command.run', {});
+        await until(() => sock.of('job.start').length === 1, 'start');
+        await peer.broadcast({ t: 'runner.revoked', runnerId: runner.id });
+        await expect(p).rejects.toBeInstanceOf(RunnerGoneError);
+        expect(sock.closed?.code).toBe(RUNNER_CLOSE.refused);
+    });
+    it('h2) a revoke here is announced to the other replicas', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        disconnectRunner(runner.id, 'revoked');
+        await until(() => peer.received.some((m) => m.t === 'runner.revoked' && m['runnerId'] === runner.id), 'announced');
+    });
+    it('i) a hello that still runs a job the server gave up on is told to cancel it', async () => {
+        const lost = await insertJob({ runner_id: runner.id, replica_id: 'dead1', status: 'lost' });
+        const live = await insertJob({ runner_id: runner.id, replica_id: peer.id, status: 'running' });
+        await connect(runner, { instance: 'i1', live_jobs: [lost, live] }, sock);
+        await until(() => sock.of('job.cancel').length > 0, 'cancel');
+        expect(sock.of('job.cancel')).toEqual([{ type: 'job.cancel', job_id: lost }]);
+    });
+    it('j) a dead replica’s jobs are lost and cancelled on the runner', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        const jobId = await insertJob({ runner_id: runner.id, replica_id: 'dead1', status: 'running' });
+        const other = await insertJob({ runner_id: runner.id, replica_id: peer.id, status: 'running' });
+        await loseJobsOf('dead1');
+        expect((await jobRow(jobId)).status).toBe('lost');
+        expect((await jobRow(other)).status).toBe('running');
+        expect(sock.of('job.cancel')).toEqual([{ type: 'job.cancel', job_id: jobId }]);
     });
 });

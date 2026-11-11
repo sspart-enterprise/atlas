@@ -110,10 +110,12 @@ async function main(): Promise<void> {
     }
     // Before the first beat, which may claim a dead replica (this install's
     // previous process included): a hook registered later would miss it.
+    // Dead hooks run in order: cancel its runner jobs, release its runners, then
+    // reap its runs, so the step retry never picks a runner nobody holds.
+    registerRunnerBus();
     replicaHooks.dead.push(async (dead) => {
         await reapRunsOf(dead);
     });
-    registerRunnerBus();
     await bootStep('replica', () => startReplica());
     onBus('replica.joined', () => {
         refreshLive().catch((err: unknown) => {

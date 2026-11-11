@@ -192,7 +192,7 @@ export async function cancelRun(
     if (!child) {
         // A runner-executed step: stop its job on the runner.
         const { cancelAgentRunJob } = await import('./runner-rpc.js');
-        return { cancelled: cancelAgentRunJob(runId), pidKilled: null };
+        return { cancelled: await cancelAgentRunJob(runId), pidKilled: null };
     }
     const pid = child.pid ?? null;
     await killProcessTree(pid);

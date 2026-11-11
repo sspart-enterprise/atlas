@@ -11,8 +11,8 @@ import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { appLog } from './app-log.js';
 import { publicOrigin } from './principal.js';
-import { replicaHooks, replicaId, replicaTimings } from './replica.js';
-import { busBroadcast, busHooks, onBus } from './replica-bus.js';
+import { liveReplicaIds, replicaHooks, replicaId, replicaTimings } from './replica.js';
+import { busBroadcast, busHooks, busSendTo, onBus } from './replica-bus.js';
 import type { RunnerRow } from './runners.js';
 
 // The runner gateway and `callRunner`. Each connected
@@ -24,9 +24,12 @@ import type { RunnerRow } from './runners.js';
 //
 // A runner's socket is held by one API replica (`runners.connected_replica`);
 // every other replica mirrors it from the database (`remote`) so it is online
-// everywhere. A server restart drops in-flight promises; `reconcileWorkflowRuns`
-// is the backstop, and a result the runner resends afterwards is acknowledged
-// and dropped.
+// everywhere. A job is a promise on the replica that called `callRunner`
+// (`runner_jobs.replica_id`); the holder is a pipe: `runner.to` carries frames
+// down to the socket, `runner.from` carries a job's events and result back up.
+// A server restart drops in-flight promises; `reconcileWorkflowRuns` is the
+// backstop, and a result the runner resends afterwards is acknowledged and
+// dropped.
 
 /** Mutable so tests can shrink the windows; production never changes them. */
 export const runnerTimings = {
@@ -74,12 +77,12 @@ interface IPendingJob {
     runnerId: string;
     type: RunnerJobType;
     payload: unknown;
-    agentRunId: string | null;
     onEvent?: ((stream: string, lines: string[]) => void) | undefined;
     resolve: (result: unknown) => void;
     reject: (err: Error) => void;
     timeout: NodeJS.Timeout | null;
     grace: NodeJS.Timeout | null;
+    running: boolean;
 }
 
 const connections = new Map<string, IConnection>();
@@ -107,13 +110,20 @@ function send(socket: ISocket, msg: ServerToRunner): void {
     }
 }
 
-/** A message outside any job (PTY input, attach/detach). False when the runner is not connected. */
+/** To the runner's socket here, or over the bus to the replica holding it. False when no live replica holds it. */
 export function sendToRunner(runnerId: string, msg: ServerToRunner): boolean {
     const conn = connections.get(runnerId);
-    if (!conn) return false;
-    send(conn.socket, msg);
+    if (conn) {
+        send(conn.socket, msg);
+        return true;
+    }
+    const held = remote.get(runnerId);
+    if (!held) return false;
+    busSendTo(held.replica, { t: 'runner.to', runnerId, msg });
     return true;
 }
+
+const resend = (job: IPendingJob): boolean => sendToRunner(job.runnerId, { type: 'job.start', job_id: job.id, job_type: job.type, payload: job.payload });
 
 export function isRunnerOnline(runnerId: string): boolean {
     return connections.has(runnerId) || remote.has(runnerId);
@@ -200,8 +210,20 @@ function onRunnerGone(runnerId: string): void {
     terminalHooks.drop?.(runnerId);
 }
 
-/** A runner now held by another replica (new, or moved there). Task 7 routes its jobs. */
-function onRunnerMoved(_runnerId: string): void {}
+/** A runner now held by another replica (new, or moved there): its jobs follow it. The runner ignores a start it is running and resends the result of one it finished. */
+function onRunnerMoved(runnerId: string): void {
+    for (const job of pending.values()) {
+        if (job.runnerId !== runnerId) continue;
+        if (job.grace) clearTimeout(job.grace);
+        job.grace = null;
+        resend(job);
+    }
+}
+
+/** A frame sent while a bus connection was down is gone: resend every remote job's start, so a missed result comes back. */
+function resyncRemoteJobs(): void {
+    for (const job of pending.values()) if (remote.has(job.runnerId)) resend(job);
+}
 
 let refreshing: Promise<void> = Promise.resolve();
 
@@ -272,25 +294,57 @@ export async function closeRunnerSockets(): Promise<void> {
     busBroadcast({ t: 'runners.changed' });
 }
 
+/**
+ * Dead hook: the jobs a dead replica was waiting on are lost, and stopped on their runner. Without the
+ * cancel, its agent CLI keeps writing in the worktree while the retried step starts a second one there.
+ */
+export async function loseJobsOf(deadId: string): Promise<void> {
+    const rows = await db
+        .updateTable('runner_jobs')
+        .set({ status: 'lost', finished_at: new Date().toISOString() })
+        .where('replica_id', '=', deadId)
+        .where('status', 'in', ['queued', 'sent', 'running'])
+        .returning(['id', 'runner_id'])
+        .execute();
+    for (const r of rows) sendToRunner(r.runner_id, { type: 'job.cancel', job_id: r.id });
+}
+
 /** Called from main.ts (not at module load: replica-bus → replica → … → runner-rpc is an import cycle). */
 export function registerRunnerBus(): void {
     onBus('runners.changed', refreshRemoteRunners);
+    // The sender is unauthenticated: a frame is only ever passed to the socket held here, or matched to a job by its row.
+    onBus('runner.to', (m) => {
+        const conn = connections.get(m['runnerId'] as string);
+        if (conn) send(conn.socket, m['msg'] as ServerToRunner);
+    });
+    onBus('runner.from', (m) => onFrame(m['runnerId'] as string, m['msg'] as RunnerToServer, null));
+    onBus('runner.revoked', (m) => dropRevoked(m['runnerId'] as string));
+    onBus('runner.resync', resyncRemoteJobs);
     replicaHooks.beat.push(refreshRemoteRunners);
-    replicaHooks.dead.push(releaseRunnersOf);
+    // Order matters: cancel the dead replica's jobs while its runners still route, then release them.
+    replicaHooks.dead.push(loseJobsOf, releaseRunnersOf);
     busHooks.reconnected.push(() => {
+        resyncRemoteJobs();
+        busBroadcast({ t: 'runner.resync' });
         refreshRemoteRunners().catch((err: unknown) => appLog().warn({ err }, '[runner] presence refresh after reconnect failed'));
     });
 }
 
-/** Close a runner's socket (revoke, user deactivated). Its jobs fail at once: it is not coming back. */
-export function disconnectRunner(runnerId: string, reason: 'revoked'): void {
+function dropRevoked(runnerId: string): void {
     const conn = connections.get(runnerId);
     if (conn) {
-        send(conn.socket, { type: 'refused', reason, message: 'This runner was revoked. Configure it again to reconnect.' });
+        send(conn.socket, { type: 'refused', reason: 'revoked', message: 'This runner was revoked. Configure it again to reconnect.' });
         connections.delete(runnerId);
         conn.socket.close(RUNNER_CLOSE.refused, 'revoked');
     }
+    remote.delete(runnerId);
     for (const job of pending.values()) if (job.runnerId === runnerId) loseJob(job, 'The runner was revoked');
+}
+
+/** Close a runner's socket (revoke, user deactivated), here and on every replica. Its jobs fail at once: it is not coming back. */
+export function disconnectRunner(runnerId: string, _reason: 'revoked'): void {
+    dropRevoked(runnerId);
+    busBroadcast({ t: 'runner.revoked', runnerId });
 }
 
 function ensureSweeper(): void {
@@ -409,6 +463,16 @@ async function onHello(
         }
         if (!conn.liveJobs.has(job.id)) send(socket, { type: 'job.start', job_id: job.id, job_type: job.type, payload: job.payload });
     }
+    // A job the runner still runs that nobody waits for any more (its replica died while the runner was away).
+    if (msg.live_jobs.length > 0) {
+        const over = await db
+            .selectFrom('runner_jobs')
+            .select('id')
+            .where('id', 'in', msg.live_jobs)
+            .where('status', 'in', ['done', 'failed', 'lost', 'cancelled'])
+            .execute();
+        for (const r of over) send(socket, { type: 'job.cancel', job_id: r.id });
+    }
     // Not awaited: resuming spawns steps, and the hello must not wait on them.
     onlineWork = (workflowHooks.online?.(runner.id) ?? Promise.resolve()).catch((err: unknown) => appLog().warn({ err }, '[runner] resuming parked runs failed'));
 }
@@ -419,26 +483,91 @@ export function runnerOnlineSettled(): Promise<void> {
     return onlineWork;
 }
 
-async function onResult(socket: ISocket, msg: Extract<RunnerToServer, { type: 'job.result' }>): Promise<void> {
-    const job = pending.get(msg.job_id);
-    if (job) {
-        settle(job);
-        // An agent run's full transcript is in agent_runs already; keep the job row small. A command's
-        // output is masked only with what the runner was sent, so it is never stored here (ADR 0036).
-        const r = msg.ok ? (msg.result as { exit?: unknown; kind?: unknown; exit_code?: unknown; log_path?: unknown }) : null;
-        const stored = !msg.ok
-            ? { error: msg.error }
-            : job.type === 'agent.run'
-              ? { exit: r?.exit ?? null }
-              : job.type === 'command.run'
-                ? { kind: r?.kind ?? null, exit_code: r?.exit_code ?? null, log_path: r?.log_path ?? null }
-                : msg.result;
-        await setJobStatus(job.id, msg.ok ? 'done' : 'failed', stored);
-        if (msg.ok) job.resolve(msg.result);
-        else job.reject(new Error(msg.error));
+async function onResult(job: IPendingJob, msg: Extract<RunnerToServer, { type: 'job.result' }>): Promise<void> {
+    settle(job);
+    // An agent run's full transcript is in agent_runs already; keep the job row small. A command's
+    // output is masked only with what the runner was sent, so it is never stored here (ADR 0036).
+    const r = msg.ok ? (msg.result as { exit?: unknown; kind?: unknown; exit_code?: unknown; log_path?: unknown }) : null;
+    const stored = !msg.ok
+        ? { error: msg.error }
+        : job.type === 'agent.run'
+          ? { exit: r?.exit ?? null }
+          : job.type === 'command.run'
+            ? { kind: r?.kind ?? null, exit_code: r?.exit_code ?? null, log_path: r?.log_path ?? null }
+            : msg.result;
+    await setJobStatus(job.id, msg.ok ? 'done' : 'failed', stored);
+    if (msg.ok) job.resolve(msg.result);
+    else job.reject(new Error(msg.error));
+    sendToRunner(job.runnerId, { type: 'ack', job_id: msg.job_id });
+}
+
+type JobFrame = Extract<RunnerToServer, { type: 'job.event' | 'job.result' }>;
+
+/**
+ * Holder side: which live replica waits for a job this replica did not start. Cached per job so a stream of
+ * events costs one read; forgotten at the result.
+ */
+// ponytail: an entry whose result never passes through here (the runner moved away) stays until restart; a few bytes per job.
+const owners = new Map<string, Promise<string | null>>();
+
+function ownerOf(jobId: string, fresh: boolean): Promise<string | null> {
+    const prior = owners.get(jobId) ?? Promise.resolve(null);
+    if (!fresh && owners.has(jobId)) return prior;
+    // Chained on the earlier lookup, so frames of one job leave in the order they arrived.
+    const next = prior.then(async () => {
+        const row = await db.selectFrom('runner_jobs').select(['replica_id', 'status']).where('id', '=', jobId).executeTakeFirst();
+        // `cancelled` is still waiting: the runner's answer to the cancel settles the caller's promise.
+        const waiting = row && ['queued', 'sent', 'running', 'cancelled'].includes(row.status);
+        const owner = waiting ? row.replica_id : null;
+        return owner && owner !== replicaId() && liveReplicaIds().includes(owner) ? owner : null;
+    });
+    owners.set(jobId, next.catch(() => null));
+    return next;
+}
+
+/**
+ * One path for a job frame, from the socket held here (`conn`) or from the holder over the bus (`conn` null).
+ * Idempotent: a frame delivered twice finds its job already settled and is only acknowledged again.
+ */
+function onFrame(runnerId: string, msg: RunnerToServer, conn: IConnection | null): void {
+    if (msg.type === 'pty.data' || msg.type === 'session.status') {
+        terminalHooks.message?.(runnerId, msg);
+        return;
     }
-    // Acknowledge even an unknown job: the runner may forget it either way.
-    send(socket, { type: 'ack', job_id: msg.job_id });
+    if (msg.type !== 'job.event' && msg.type !== 'job.result') return;
+    const job = pending.get(msg.job_id);
+    if (job && job.runnerId === runnerId) {
+        if (msg.type === 'job.result') {
+            void onResult(job, msg).catch((err: unknown) => appLog().error({ err }, '[runner] result failed'));
+            return;
+        }
+        job.onEvent?.(msg.stream, msg.lines);
+        conn?.liveJobs.add(job.id);
+        if (!job.running) {
+            job.running = true;
+            void setJobStatus(job.id, 'running');
+        }
+        return;
+    }
+    if (!conn) {
+        // Nobody here waits for it (settled, timed out, or a duplicate): the runner may forget it.
+        if (msg.type === 'job.result') sendToRunner(runnerId, { type: 'ack', job_id: msg.job_id });
+        return;
+    }
+    void forward(runnerId, msg).catch((err: unknown) => appLog().error({ err, jobId: msg.job_id }, '[runner] forwarding a job frame failed'));
+}
+
+async function forward(runnerId: string, msg: JobFrame): Promise<void> {
+    const isResult = msg.type === 'job.result';
+    const owner = await ownerOf(msg.job_id, isResult);
+    if (isResult) owners.delete(msg.job_id);
+    if (owner) {
+        // The owner acknowledges once it has settled the job (`runner.to`).
+        busSendTo(owner, { t: 'runner.from', runnerId, msg });
+        return;
+    }
+    // Unknown, finished, or its replica is gone: acknowledge even so, the runner may forget it either way.
+    if (isResult) sendToRunner(runnerId, { type: 'ack', job_id: msg.job_id });
 }
 
 /** Wire one accepted `/api/runners/connect` socket. The principal hook already checked the token. */
@@ -476,17 +605,8 @@ export function attachRunnerSocket(socket: ISocket, runner: RunnerRow): void {
                 .where((eb) => eb.or([eb('connected_replica', '=', replicaId()), eb('connected_replica', 'is', null)]))
                 .execute()
                 .catch(() => undefined);
-        } else if (msg.type === 'job.event') {
-            const job = pending.get(msg.job_id);
-            if (job?.onEvent) job.onEvent(msg.stream, msg.lines);
-            if (job && !conn.liveJobs.has(job.id)) {
-                conn.liveJobs.add(job.id);
-                void setJobStatus(job.id, 'running');
-            }
-        } else if (msg.type === 'pty.data' || msg.type === 'session.status') {
-            terminalHooks.message?.(runner.id, msg);
-        } else if (msg.type === 'job.result') {
-            void onResult(socket, msg).catch((err: unknown) => appLog().error({ err }, '[runner] result failed'));
+        } else {
+            onFrame(runner.id, msg, conn);
         }
     });
     socket.on('close', () => {
@@ -517,8 +637,7 @@ export interface ICallRunnerOptions {
  * does not reattach within the grace period.
  */
 export async function callRunner<T>(runnerId: string, type: RunnerJobType, payload: unknown, opts: ICallRunnerOptions = {}): Promise<T> {
-    const conn = connections.get(runnerId);
-    if (!conn) {
+    if (!isRunnerOnline(runnerId)) {
         const row = await db.selectFrom('runners').select('name').where('id', '=', runnerId).executeTakeFirst();
         throw new RunnerGoneError(runnerId, `Runner ${row?.name ?? runnerId} is offline`);
     }
@@ -534,6 +653,7 @@ export async function callRunner<T>(runnerId: string, type: RunnerJobType, paylo
             workflow_run_id: opts.workflowRunId ?? null,
             agent_run_id: opts.agentRunId ?? null,
             cli_session_id: opts.cliSessionId ?? null,
+            replica_id: replicaId(),
         })
         .execute();
     return new Promise<T>((resolve, reject) => {
@@ -542,37 +662,40 @@ export async function callRunner<T>(runnerId: string, type: RunnerJobType, paylo
             runnerId,
             type,
             payload,
-            agentRunId: opts.agentRunId ?? null,
             onEvent: opts.onEvent,
             resolve: resolve as (r: unknown) => void,
             reject,
             timeout: null,
             grace: null,
+            running: false,
         };
         if (opts.timeoutMs) {
             job.timeout = setTimeout(() => {
                 settle(job);
                 void setJobStatus(id, 'failed', { error: 'timeout' });
-                const c = connections.get(runnerId);
-                if (c) send(c.socket, { type: 'job.cancel', job_id: id });
+                sendToRunner(runnerId, { type: 'job.cancel', job_id: id });
                 reject(new Error(`The runner did not answer within ${opts.timeoutMs} ms`));
             }, opts.timeoutMs);
         }
         pending.set(id, job);
-        send(conn.socket, { type: 'job.start', job_id: id, job_type: type, payload });
+        // The runner left between the check and the insert: the grace period decides, as for a drop.
+        if (!resend(job)) startGrace(runnerId);
     });
 }
 
-/** Stop the runner job executing an agent run (Stop on a run page). */
-export function cancelAgentRunJob(agentRunId: string): boolean {
-    for (const job of pending.values()) {
-        if (job.agentRunId !== agentRunId) continue;
-        const c = connections.get(job.runnerId);
-        if (c) send(c.socket, { type: 'job.cancel', job_id: job.id });
-        void setJobStatus(job.id, 'cancelled');
-        return true;
-    }
-    return false;
+/** Stop the runner job executing an agent run (Stop on a run page), on whichever replica started it. Its caller settles on the runner's result. */
+export async function cancelAgentRunJob(agentRunId: string): Promise<boolean> {
+    const row = await db
+        .selectFrom('runner_jobs')
+        .select(['id', 'runner_id'])
+        .where('agent_run_id', '=', agentRunId)
+        .where('status', 'in', ['sent', 'running'])
+        .orderBy('created_at', 'desc')
+        .executeTakeFirst();
+    if (!row) return false;
+    sendToRunner(row.runner_id, { type: 'job.cancel', job_id: row.id });
+    await setJobStatus(row.id, 'cancelled');
+    return true;
 }
 
 /** Test hook: forget every connection and job. */
@@ -582,6 +705,7 @@ export function resetRunnerGateway(): void {
     remote = new Map();
     for (const job of pending.values()) settle(job);
     pending.clear();
+    owners.clear();
     onlinePeak = 0;
     if (sweeper) clearInterval(sweeper);
     sweeper = null;

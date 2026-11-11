@@ -22,6 +22,7 @@ export async function up(knex: Knex): Promise<void> {
         CREATE INDEX runner_device_codes_expires_at_idx ON runner_device_codes (expires_at);
         ALTER TABLE runners ADD COLUMN connected_replica text, ADD COLUMN connected_instance text;
         ALTER TABLE runner_jobs ADD COLUMN replica_id text;
+        CREATE INDEX runner_jobs_live_replica_idx ON runner_jobs (replica_id) WHERE status IN ('queued', 'sent', 'running');
         ALTER TABLE agent_runs ADD COLUMN replica_id text;
         CREATE INDEX agent_runs_live_replica_idx ON agent_runs (replica_id) WHERE status IN ('queued', 'in_progress');
     `);
