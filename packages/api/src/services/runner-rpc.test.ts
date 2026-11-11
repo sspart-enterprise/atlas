@@ -2,19 +2,26 @@
 // in-process integration test (runner-integration.test.ts) cannot provoke on
 // purpose — refusals, a second process, heartbeats lapsing, grace expiry,
 // timeouts and cancels.
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RUNNER_CLOSE, RUNNER_PROTOCOL_VERSION } from '@atlas/shared';
 import { FakeSocket, SIMULATED_CAPS, connectFake, helloMsg, makeRunner, until } from '../../tests/_fake-runner.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent } from '../../tests/_items.js';
+import { createPeer, type Peer } from '../../tests/_peer.js';
+import { replicaId, replicaTimings, startReplica, stopReplica } from './replica.js';
+import { startBus, stopBus } from './replica-bus.js';
 import {
     RunnerGoneError,
     attachRunnerSocket,
     callRunner,
     cancelAgentRunJob,
+    closeRunnerSockets,
     disconnectRunner,
     isRunnerOnline,
     onlineRunnerIds,
+    refreshRemoteRunners,
+    registerRunnerBus,
+    releaseRunnersOf,
     resetRunnerGateway,
     runnerInfo,
     runnerTimings,
@@ -384,5 +391,109 @@ describe('drops, grace and revoke', () => {
         await connect();
         await new Promise((r) => setTimeout(r, 50));
         expect(isRunnerOnline(runner.id)).toBe(true);
+    });
+});
+
+describe('across replicas: presence', () => {
+    let peer: Peer;
+    let sock: FakeSocket;
+    const caps = { ...CAPS, claude: true };
+    const runnerRow = (id: string) => testDb.selectFrom('runners').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
+    const setRunner = (id: string, set: Record<string, unknown>) =>
+        testDb
+            .updateTable('runners')
+            .set({ ...set, ...(set['capabilities'] ? { capabilities: JSON.stringify(set['capabilities']) } : {}) } as never)
+            .where('id', '=', id)
+            .execute();
+    const settle = () => new Promise((r) => setTimeout(r, 100));
+    const helloAs = (s: FakeSocket, r: RunnerRow, over: Record<string, unknown>) => connect(r, over, s);
+
+    beforeAll(async () => {
+        replicaTimings.beatMs = 3_600_000;
+        registerRunnerBus();
+        await startBus();
+    });
+    beforeEach(async () => {
+        await startReplica({ onFenced: () => undefined });
+        peer = await createPeer();
+        sock = new FakeSocket();
+    });
+    afterEach(async () => {
+        await peer.close();
+    });
+    afterAll(async () => {
+        await stopBus();
+        await stopReplica();
+    });
+
+    it('a) a hello records which replica and which runner process hold the socket', async () => {
+        await helloAs(sock, runner, { instance: 'i1' });
+        expect(await runnerRow(runner.id)).toMatchObject({ status: 'online', connected_replica: replicaId(), connected_instance: 'i1' });
+        await until(() => peer.received.some((m) => m.t === 'runners.changed'), 'runners.changed');
+    });
+    it('b) a second process under the same name is refused while a live replica holds the first', async () => {
+        await setRunner(runner.id, { status: 'online', connected_replica: peer.id, connected_instance: 'other' });
+        await helloAs(sock, runner, { instance: 'i1' });
+        expect(sock.sent.at(-1)).toMatchObject({ type: 'refused', reason: 'already_connected' });
+        expect(sock.closed?.code).toBe(RUNNER_CLOSE.refused);
+        expect(isRunnerOnline(runner.id)).toBe(false);
+        expect((await runnerRow(runner.id)).connected_replica).toBe(peer.id);
+    });
+    it('c) the same runner process reconnecting here takes over from the other replica', async () => {
+        await setRunner(runner.id, { status: 'online', connected_replica: peer.id, connected_instance: 'i1' });
+        await helloAs(sock, runner, { instance: 'i1' });
+        expect(sock.sent.some((m) => m.type === 'welcome')).toBe(true);
+        expect((await runnerRow(runner.id)).connected_replica).toBe(replicaId());
+    });
+    it('d) a runner last held by a replica that is gone is accepted', async () => {
+        await setRunner(runner.id, { status: 'online', connected_replica: 'no-such-replica', connected_instance: 'other' });
+        await helloAs(sock, runner, { instance: 'i1' });
+        expect(sock.sent.some((m) => m.type === 'welcome')).toBe(true);
+    });
+    it('e) a runner held by another replica is online here too, with what it reported', async () => {
+        await setRunner(runner.id, { status: 'online', connected_replica: peer.id, os: 'win32', capabilities: caps });
+        await peer.broadcast({ t: 'runners.changed' });
+        await until(() => isRunnerOnline(runner.id), 'mirror');
+        expect(onlineRunnerIds()).toContain(runner.id);
+        expect(runnerInfo(runner.id)).toEqual({ os: 'win32', capabilities: caps });
+        expect(takeRunnersOnlinePeak()).toBe(1);
+    });
+    it('f) an old socket closing here does not mark offline a runner another replica now holds', async () => {
+        await helloAs(sock, runner, { instance: 'i1' });
+        await setRunner(runner.id, { connected_replica: peer.id });
+        sock.close();
+        await settle();
+        expect((await runnerRow(runner.id)).status).toBe('online');
+    });
+    it('g) when the other replica announces it took the runner, the local socket is closed as replaced', async () => {
+        await helloAs(sock, runner, { instance: 'i1' });
+        await setRunner(runner.id, { connected_replica: peer.id });
+        await peer.broadcast({ t: 'runners.changed' });
+        await until(() => sock.closed?.code === RUNNER_CLOSE.replaced, 'replaced');
+        expect(isRunnerOnline(runner.id)).toBe(true);
+        expect((await runnerRow(runner.id)).status).toBe('online');
+    });
+    it('g2) a mirrored runner that goes offline starts the grace of jobs waiting on it', async () => {
+        const drops: string[] = [];
+        terminalHooks.drop = (id) => drops.push(id);
+        await setRunner(runner.id, { status: 'online', connected_replica: peer.id });
+        await refreshRemoteRunners();
+        expect(isRunnerOnline(runner.id)).toBe(true);
+        await setRunner(runner.id, { status: 'offline', connected_replica: null });
+        await peer.broadcast({ t: 'runners.changed' });
+        await until(() => !isRunnerOnline(runner.id), 'gone');
+        expect(drops).toEqual([runner.id]);
+    });
+    it('h) a dead replica’s runners go offline', async () => {
+        await setRunner(runner.id, { status: 'online', connected_replica: 'dead1' });
+        await releaseRunnersOf('dead1');
+        expect(await runnerRow(runner.id)).toMatchObject({ status: 'offline', connected_replica: null });
+    });
+    it('i) closeRunnerSockets marks them offline and closes with 1001', async () => {
+        await helloAs(sock, runner, { instance: 'i1' });
+        await closeRunnerSockets();
+        expect(sock.closed?.code).toBe(1001);
+        expect(await runnerRow(runner.id)).toMatchObject({ status: 'offline', connected_replica: null });
+        expect(isRunnerOnline(runner.id)).toBe(false);
     });
 });

@@ -541,7 +541,8 @@ One migration holds every table and column of the multi-replica plan (ADR 0041).
 - `cluster_ticks`: `name text PK, last_run_at timestamptz` — once-per-cluster ticks (Task 4).
 - `runner_device_codes`: `device_code_hash text PK, user_code text UNIQUE, pending_enc text, expires_at timestamptz` — `atlas-runner configure` codes shared by every replica (Task 9).
 - `agent_runs.replica_id text`: the replica driving the run. Written with `replicaId()` on every insert of a `queued` row (`routes/run.ts`, `agent-runner.ts`, `agent-runner-remote.ts`) and again by the promote to `in_progress` (a run adopted through `existingRunId` may have been inserted by another replica's request). Read only by the orphan reaper (`services/orphan-runs.ts`): a dead replica's runs, this replica's own zombies, and `NULL` rows from before this migration while one replica is alive. Partial index `agent_runs_live_replica_idx (replica_id) WHERE status IN ('queued','in_progress')`.
-- `runners.connected_replica`, `runners.connected_instance` (Task 6), `runner_jobs.replica_id` (Task 7): text, null until those tasks write them.
+- `runners.connected_replica`, `runners.connected_instance`: the replica holding the runner's socket and the runner process's `instance`. Set by the hello's claim (`runner-rpc.ts`); `connected_replica` is cleared with `status = 'offline'` by the holder (drop, shutdown) or by a survivor's dead hook. Other replicas read online rows held by a live replica as their presence mirror.
+- `runner_jobs.replica_id` (Task 7): text, null until that task writes it.
 
 ### `items_live` (migration 016, filter dropped by 002)
 

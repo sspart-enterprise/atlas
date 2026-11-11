@@ -19,6 +19,7 @@ import { withBootLock } from './db/boot-lock.js';
 import { liveReplicaIds, refreshLive, replicaHooks, setReplicaState, startReplica, stopReplica } from './services/replica.js';
 import { busBroadcast, onBus, startBus, stopBus } from './services/replica-bus.js';
 import { closeAllStreams, registerSseBus } from './services/sse-streams.js';
+import { closeRunnerSockets, registerRunnerBus } from './services/runner-rpc.js';
 import { registerStaticWeb } from './plugins/static-web.js';
 
 const isDev = process.env['NODE_ENV'] !== 'production';
@@ -112,6 +113,7 @@ async function main(): Promise<void> {
     replicaHooks.dead.push(async (dead) => {
         await reapRunsOf(dead);
     });
+    registerRunnerBus();
     await bootStep('replica', () => startReplica());
     onBus('replica.joined', () => {
         refreshLive().catch((err: unknown) => {
@@ -242,6 +244,10 @@ async function main(): Promise<void> {
                 clearInterval(orphanReaperTimer);
                 orphanReaperTimer = null;
             }
+            // Runners reconnect to a live replica; before stopReplica so the bus still carries the change.
+            await closeRunnerSockets().catch((err: unknown) => {
+                server.log.warn({ err }, '[runner] could not hand runners back');
+            });
             // A database already gone must not keep the HTTP server open; the row then goes stale in 30 s.
             await stopReplica().catch((err: unknown) => {
                 server.log.warn({ err }, '[replica] could not mark this replica stopped');

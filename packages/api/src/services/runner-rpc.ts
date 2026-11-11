@@ -7,9 +7,12 @@ import {
     type RunnerToServer,
     type ServerToRunner,
 } from '@atlas/shared';
+import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { appLog } from './app-log.js';
 import { publicOrigin } from './principal.js';
+import { replicaHooks, replicaId, replicaTimings } from './replica.js';
+import { busBroadcast, busHooks, onBus } from './replica-bus.js';
 import type { RunnerRow } from './runners.js';
 
 // The runner gateway and `callRunner`. Each connected
@@ -19,9 +22,11 @@ import type { RunnerRow } from './runners.js';
 // if not, they fail with `RunnerGoneError` and the engine parks the run
 // `runner_offline`.
 //
-// ponytail: in-memory, one API replica (default 6). A server restart
-// drops in-flight promises; `reconcileWorkflowRuns` is the backstop, and a
-// result the runner resends afterwards is acknowledged and dropped.
+// A runner's socket is held by one API replica (`runners.connected_replica`);
+// every other replica mirrors it from the database (`remote`) so it is online
+// everywhere. A server restart drops in-flight promises; `reconcileWorkflowRuns`
+// is the backstop, and a result the runner resends afterwards is acknowledged
+// and dropped.
 
 /** Mutable so tests can shrink the windows; production never changes them. */
 export const runnerTimings = {
@@ -60,6 +65,8 @@ interface IConnection {
     capabilities: IRunnerCapabilities;
     lastSeen: number;
     liveJobs: Set<string>;
+    /** Set once this replica's claim on the row committed; see `refreshRemoteRunners`. */
+    claimSeq: number | null;
 }
 
 interface IPendingJob {
@@ -77,6 +84,9 @@ interface IPendingJob {
 
 const connections = new Map<string, IConnection>();
 const pending = new Map<string, IPendingJob>();
+/** Runners whose socket another live replica holds, as read from `runners`. */
+let remote = new Map<string, { replica: string; os: string; capabilities: IRunnerCapabilities }>();
+let claimSeq = 0;
 let onlinePeak = 0;
 
 /** Set by `terminal-relay.ts`: PTY traffic and the moments a runner arrives or leaves. */
@@ -106,23 +116,26 @@ export function sendToRunner(runnerId: string, msg: ServerToRunner): boolean {
 }
 
 export function isRunnerOnline(runnerId: string): boolean {
-    return connections.has(runnerId);
+    return connections.has(runnerId) || remote.has(runnerId);
 }
 
 export function onlineRunnerIds(): string[] {
-    return [...connections.keys()];
+    return [...new Set([...connections.keys(), ...remote.keys()])];
 }
 
 /** What a connected runner reported in its hello; null when it is not connected. */
 export function runnerInfo(runnerId: string): { os: string; capabilities: IRunnerCapabilities } | null {
-    const c = connections.get(runnerId);
+    const c = connections.get(runnerId) ?? remote.get(runnerId);
     return c ? { os: c.os, capabilities: c.capabilities } : null;
 }
 
+const onlineCount = (): number => onlineRunnerIds().length;
+
 /** Check-in: the most runners online at once since the last read; the read resets it. */
 export function takeRunnersOnlinePeak(): number {
-    const peak = Math.max(onlinePeak, connections.size);
-    onlinePeak = connections.size;
+    const now = onlineCount();
+    const peak = Math.max(onlinePeak, now);
+    onlinePeak = now;
     return peak;
 }
 
@@ -162,16 +175,106 @@ function startGrace(runnerId: string): void {
     }
 }
 
+/** Only while this replica still holds the row: another replica may have taken the runner since. */
 async function markOffline(runnerId: string): Promise<void> {
-    await db.updateTable('runners').set({ status: 'offline' }).where('id', '=', runnerId).execute().catch(() => undefined);
+    await db
+        .updateTable('runners')
+        .set({ status: 'offline', connected_replica: null })
+        .where('id', '=', runnerId)
+        .where('connected_replica', '=', replicaId())
+        .execute()
+        .catch(() => undefined);
 }
 
 function dropConnection(conn: IConnection): void {
     if (connections.get(conn.runner.id) !== conn) return;
     connections.delete(conn.runner.id);
     startGrace(conn.runner.id);
-    void markOffline(conn.runner.id);
+    void markOffline(conn.runner.id).then(() => busBroadcast({ t: 'runners.changed' }));
     terminalHooks.drop?.(conn.runner.id);
+}
+
+/** A runner another replica held is gone: its jobs here wait out their grace. */
+function onRunnerGone(runnerId: string): void {
+    startGrace(runnerId);
+    terminalHooks.drop?.(runnerId);
+}
+
+/** A runner now held by another replica (new, or moved there). Task 7 routes its jobs. */
+function onRunnerMoved(_runnerId: string): void {}
+
+let refreshing: Promise<void> = Promise.resolve();
+
+/**
+ * Re-read which runners other live replicas hold. Serialized so an older read
+ * never lands after a newer one; idempotent, so a redelivered or missed
+ * `runners.changed` only costs a read.
+ */
+export function refreshRemoteRunners(): Promise<void> {
+    refreshing = refreshing.catch(() => undefined).then(readRemote);
+    return refreshing;
+}
+
+async function readRemote(): Promise<void> {
+    const seqAtRead = claimSeq;
+    const rows = await db
+        .selectFrom('runners')
+        .select(['id', 'os', 'capabilities', 'connected_replica'])
+        .where('status', '=', 'online')
+        .where('revoked_at', 'is', null)
+        .where('connected_replica', '!=', replicaId())
+        .where('connected_replica', 'in', (qb) =>
+            qb
+                .selectFrom('api_replicas')
+                .select('id')
+                .where('heartbeat_at', '>', sql<Date>`now() - make_interval(secs => ${replicaTimings.deadMs / 1000})`),
+        )
+        .execute();
+    const prev = remote;
+    const next = new Map<string, { replica: string; os: string; capabilities: IRunnerCapabilities }>();
+    for (const r of rows) {
+        // Not null: filtered by the `in` above. `os`/`capabilities` are written by the same hello that claims.
+        next.set(r.id, { replica: r.connected_replica as string, os: r.os ?? '', capabilities: r.capabilities as IRunnerCapabilities });
+    }
+    remote = next;
+    for (const [id, info] of next) {
+        const conn = connections.get(id);
+        // The runner process moved to another replica. A socket whose claim committed after this
+        // read started is newer than the row we read, so it stays.
+        if (conn && conn.claimSeq !== null && conn.claimSeq <= seqAtRead) {
+            connections.delete(id);
+            conn.socket.close(RUNNER_CLOSE.replaced, 'replaced');
+        }
+        if (prev.get(id)?.replica !== info.replica) onRunnerMoved(id);
+    }
+    for (const id of prev.keys()) if (!next.has(id) && !connections.has(id)) onRunnerGone(id);
+    onlinePeak = Math.max(onlinePeak, onlineCount());
+}
+
+/** Dead hook: the runners a dead replica held are offline until they reconnect to a live one. */
+export async function releaseRunnersOf(deadId: string): Promise<void> {
+    await db.updateTable('runners').set({ status: 'offline', connected_replica: null }).where('connected_replica', '=', deadId).execute();
+    busBroadcast({ t: 'runners.changed' });
+    await refreshRemoteRunners();
+}
+
+/** Shutdown: hand every local runner back; each reconnects (to a live replica) by itself. */
+export async function closeRunnerSockets(): Promise<void> {
+    const conns = [...connections.values()];
+    connections.clear();
+    await Promise.all(conns.map((c) => markOffline(c.runner.id)));
+    for (const c of conns) c.socket.close(1001, 'server shutting down');
+    busBroadcast({ t: 'runners.changed' });
+}
+
+/** Called from main.ts (not at module load: replica-bus → replica → … → runner-rpc is an import cycle). */
+export function registerRunnerBus(): void {
+    onBus('runners.changed', refreshRemoteRunners);
+    replicaHooks.beat.push(refreshRemoteRunners);
+    replicaHooks.dead.push(releaseRunnersOf);
+    busHooks.reconnected.push(() => {
+        refreshRemoteRunners().catch((err: unknown) => appLog().warn({ err }, '[runner] presence refresh after reconnect failed'));
+    });
 }
 
 /** Close a runner's socket (revoke, user deactivated). Its jobs fail at once: it is not coming back. */
@@ -235,15 +338,18 @@ async function onHello(
         capabilities: msg.capabilities,
         lastSeen: Date.now(),
         liveJobs: new Set(msg.live_jobs),
+        claimSeq: null,
     };
     connections.set(runner.id, conn);
     // Accept traffic (and a close) from here on, not after the awaits below:
     // a result or PTY frame the runner sends right after `welcome` would
     // otherwise be dropped, and a socket closing mid-hello never deregistered.
     accepted(conn);
-    onlinePeak = Math.max(onlinePeak, connections.size);
     ensureSweeper();
-    await db
+    const deadAfter = sql<Date>`now() - make_interval(secs => ${replicaTimings.deadMs / 1000})`;
+    // The claim: refused while a live replica holds a different process under this name.
+    // The same process (it moved, or the old socket is not noticed dead yet) takes over.
+    const claimed = await db
         .updateTable('runners')
         .set({
             status: 'online',
@@ -253,12 +359,37 @@ async function onHello(
             version: msg.version,
             capabilities: JSON.stringify(msg.capabilities),
             workspace_path: msg.workspace_path,
+            connected_replica: replicaId(),
+            connected_instance: msg.instance,
         })
         .where('id', '=', runner.id)
-        .execute();
-    // The socket closed while the row was written: its jobs are in their grace period now.
-    if (connections.get(runner.id) !== conn) return;
+        .where((eb) =>
+            eb.or([
+                eb('connected_replica', 'is', null),
+                eb('connected_replica', '=', replicaId()),
+                eb('status', '=', 'offline'),
+                eb('connected_instance', '=', msg.instance),
+                eb('connected_replica', 'not in', eb.selectFrom('api_replicas').select('id').where('heartbeat_at', '>', deadAfter)),
+            ]),
+        )
+        .returning('id')
+        .executeTakeFirst();
+    if (!claimed) {
+        if (connections.get(runner.id) === conn) connections.delete(runner.id);
+        send(socket, { type: 'refused', reason: 'already_connected', message: `Runner "${runner.name}" is already connected from another process.` });
+        socket.close(RUNNER_CLOSE.refused, 'already connected');
+        return;
+    }
+    conn.claimSeq = ++claimSeq;
+    onlinePeak = Math.max(onlinePeak, onlineCount());
+    // The socket closed while the row was written: its jobs are in their grace period now,
+    // and the offline write may have run before the claim landed.
+    if (connections.get(runner.id) !== conn) {
+        if (!connections.has(runner.id)) void markOffline(runner.id);
+        return;
+    }
     send(socket, { type: 'welcome', runner_id: runner.id, name: runner.name });
+    busBroadcast({ t: 'runners.changed' });
     await (terminalHooks.hello?.(runner.id, msg.live_sessions) ?? Promise.resolve()).catch((err: unknown) => appLog().warn({ err }, '[runner] session reconcile failed'));
     if (connections.get(runner.id) !== conn) return;
     // Reattach: every job this runner owes us is either still running there
@@ -334,6 +465,7 @@ export function attachRunnerSocket(socket: ISocket, runner: RunnerRow): void {
                 .updateTable('runners')
                 .set({ last_seen_at: new Date().toISOString(), status: 'online' })
                 .where('id', '=', runner.id)
+                .where('connected_replica', '=', replicaId())
                 .execute()
                 .catch(() => undefined);
         } else if (msg.type === 'job.event') {
@@ -439,6 +571,7 @@ export function cancelAgentRunJob(agentRunId: string): boolean {
 export function resetRunnerGateway(): void {
     for (const c of connections.values()) c.socket.close();
     connections.clear();
+    remote = new Map();
     for (const job of pending.values()) settle(job);
     pending.clear();
     onlinePeak = 0;
