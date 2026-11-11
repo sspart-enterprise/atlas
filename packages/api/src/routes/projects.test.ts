@@ -1353,6 +1353,37 @@ describe('project repos (ADR 0018)', () => {
         expect(rows.map((r) => r.name)).not.toContain('web');
     });
 
+    async function insertCredentialOf(id: string, label: string, host: 'github' | 'gitlab') {
+        await insertTestCredential(id);
+        await testDb.updateTable('credentials').set({ label, host }).where('id', '=', id).execute();
+    }
+
+    it('c) POST repos refuses a GitHub credential on a GitLab URL, naming both providers', async () => {
+        await insertProject('p1', 'ATL', { name: 'Dhe Quest', git_path: '/ws/dhe' });
+        await insertCredentialOf('cred-gh', 'gh-pat', 'github');
+        const { startClone } = await import('../services/clone-runner.js');
+        const cloneCalls = (startClone as ReturnType<typeof vi.fn>).mock.calls.length;
+        for (const payload of [
+            { mode: 'clone', name: 'api', repo_url: 'https://gitlab.com/acme/api', credential_id: 'cred-gh' },
+            { mode: 'connect', name: 'api', folder_path: '/ws/api', repo_url: 'https://gitlab.com/acme/api', credential_id: 'cred-gh' },
+        ]) {
+            const res = await app.inject({ method: 'POST', url: '/api/projects/p1/repos', payload });
+            expect(res.statusCode).toBe(400);
+            expect(res.json().error).toBe('gh-pat is a GitHub credential; gitlab.com is a GitLab repo. Pick a GitLab credential.');
+        }
+        expect((startClone as ReturnType<typeof vi.fn>).mock.calls.length).toBe(cloneCalls);
+    });
+
+    it('d) PATCH repos refuses swapping in a credential of another provider', async () => {
+        await insertProject('p1', 'ATL', { git_path: '/ws/core', git_url: 'https://github.com/org/repo' });
+        await insertCredentialOf('cred-gl', 'gl-pat', 'gitlab');
+        const res = await app.inject({ method: 'PATCH', url: '/api/projects/p1/repos/p1', payload: { credential_id: 'cred-gl' } });
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toBe('gl-pat is a GitLab credential; github.com is a GitHub repo. Pick a GitHub credential.');
+        const row = await testDb.selectFrom('project_repos').select('credential_id').where('id', '=', 'p1').executeTakeFirstOrThrow();
+        expect(row.credential_id).not.toBe('cred-gl');
+    });
+
     it('edits and removes any repo, and drops a removed repo from Tasks', async () => {
         await insertProject('p1', 'ATL', { git_path: '/ws/core' });
         await insertTestCredential();

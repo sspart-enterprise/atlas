@@ -84,6 +84,8 @@ export function fingerprint(token: string): string {
         ? 'ghp_'
         : token.startsWith('github_pat_')
           ? 'gpat_'
-          : 'tok_';
+          : token.startsWith('glpat-')
+            ? 'glpat_'
+            : 'tok_';
     return `${prefix}${'•'.repeat(16)}${tail}`;
 }

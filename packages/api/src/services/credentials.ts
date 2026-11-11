@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, isAbsolute, resolve, parse as parsePath } from 'node:path';
 import { db } from '../db/kysely-client.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
+import { assertCredentialFitsUrl } from './git-providers/provider-id.js';
 import { refreshCredential, LAZY_REFRESH_MS, GhApiError } from './github-app-tokens.js';
 import type { CredentialHost, ICredential } from '@atlas/shared';
 
@@ -297,14 +298,19 @@ export const credentialsService = {
      * one is missing or within LAZY_REFRESH_MS of expiring; the background
      * scheduler tick handles the majority of refreshes ahead of time, but
      * the lazy path guarantees correctness even if the loop is silent.
+     *
+     * `gitUrl` is the repo the token is for: a credential of another
+     * provider throws `CredentialMismatchError` before anything is decrypted
+     * or minted, so its token never reaches the wrong host.
      */
-    async getToken(id: string): Promise<string> {
+    async getToken(id: string, gitUrl?: string): Promise<string> {
         const row = await db
             .selectFrom('credentials')
-            .select(['kind', 'token_encrypted', 'expires_at'])
+            .select(['kind', 'token_encrypted', 'expires_at', 'label', 'host'])
             .where('id', '=', id)
             .executeTakeFirst();
         if (!row) throw new Error(`Credential ${id} not found`);
+        if (gitUrl !== undefined) assertCredentialFitsUrl(row, gitUrl);
 
         if (row.kind === 'github_app') {
             const nowPlusThreshold = Date.now() + LAZY_REFRESH_MS;

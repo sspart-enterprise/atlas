@@ -7,6 +7,7 @@ import { externalLinks } from './external-links.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { type GhComment, type GhIssue, closeIssue, ghRequest, listComments, listIssues, postComment } from './github-issues-api.js';
 import { githubHost, githubRepoSlug } from './github-host.js';
+import { CredentialMismatchError } from './git-providers/provider-id.js';
 import { notificationsService } from './notifications.js';
 import { projectReposService } from './project-repos.js';
 import { assertOwnerEligible, tasksService } from './tasks.js';
@@ -83,9 +84,10 @@ async function createSource(
     // here, not at the next poll. Unreachable or rate limited: save anyway
     // (the sync reports it).
     try {
-        const token = await credentialsService.getToken(repo.credential_id);
+        const token = await credentialsService.getToken(repo.credential_id, repo.git_url);
         await ghRequest(token, 'GET', `/repos/${slug}/issues?per_page=1`);
     } catch (err) {
+        if (err instanceof CredentialMismatchError) throw err;
         if (err instanceof ApiError && (err.kind === 'credentials_invalid' || err.kind === 'not_found')) {
             throw new ApiError(
                 'validation_error',
@@ -310,7 +312,7 @@ async function pullSource(source: IGithubIssueSource, result: IGithubIssuesSyncR
     const repoRow = await projectReposService.get(source.repo_id);
     const repo = githubRepoSlug(repoRow?.git_url ?? null);
     if (!repoRow?.credential_id || !repo) return [`Source skipped: ${repoRow?.name ?? source.repo_id} has no GitHub credential.`];
-    const c: Ctx = { source, token: await credentialsService.getToken(repoRow.credential_id), repo, repoName: repoRow.name, result };
+    const c: Ctx = { source, token: await credentialsService.getToken(repoRow.credential_id, repoRow.git_url), repo, repoName: repoRow.name, result };
     const since =
         source.last_sync_ok && source.last_sync_at ? new Date(Date.parse(source.last_sync_at) - 2 * 60_000).toISOString() : null;
     const { issues, capped } = await listIssues(c.token, repo, { labels: source.labels, since });
@@ -439,7 +441,7 @@ async function push(projectId: string | null, result: IGithubIssuesSyncResult): 
         try {
             if (!tokens.has(r.repo_id)) {
                 const repo = await projectReposService.get(r.repo_id);
-                tokens.set(r.repo_id, repo?.credential_id ? await credentialsService.getToken(repo.credential_id) : null);
+                tokens.set(r.repo_id, repo?.credential_id ? await credentialsService.getToken(repo.credential_id, repo.git_url) : null);
             }
             const token = tokens.get(r.repo_id);
             if (!token) continue;

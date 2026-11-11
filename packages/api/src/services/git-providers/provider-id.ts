@@ -1,4 +1,5 @@
-import type { GitProviderId } from '@atlas/shared';
+import { GIT_PROVIDER_LABELS, type GitProviderId } from '@atlas/shared';
+import { ApiError } from '../../utils/errors.js';
 import { githubHost } from '../github-host.js';
 import { envHost } from './host-env.js';
 
@@ -49,4 +50,26 @@ export function providerIdFor(gitUrl: string | null): GitProviderId {
     // No parseable host ('', a local path, file://) is GitHub: what those repos did before providers.
     // ponytail: an unclaimed host is GitHub too until the generic record exists (Task 7).
     return ownerOf(urlHost(gitUrl)) ?? 'github';
+}
+
+/**
+ * A credential of one provider attached to another provider's repo. A 400 when
+ * a route throws it; at run time it stops the token before it reaches the
+ * wrong host (a pair stored before the gate, or a host env changed since).
+ */
+export class CredentialMismatchError extends ApiError {
+    constructor(message: string) {
+        super('validation_error', message, 400);
+        this.name = 'CredentialMismatchError';
+    }
+}
+
+/** Throws unless the credential's provider is the one that owns `gitUrl`. */
+export function assertCredentialFitsUrl(cred: { label: string; host: GitProviderId }, gitUrl: string): void {
+    const repo = providerIdFor(gitUrl);
+    if (cred.host === repo) return;
+    const want = GIT_PROVIDER_LABELS[repo];
+    throw new CredentialMismatchError(
+        `${cred.label} is a ${GIT_PROVIDER_LABELS[cred.host]} credential; ${urlHost(gitUrl) ?? gitUrl} is a ${want} repo. Pick a ${want} credential.`,
+    );
 }

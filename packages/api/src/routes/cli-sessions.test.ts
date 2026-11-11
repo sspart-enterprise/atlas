@@ -789,6 +789,7 @@ describe('lifecycle: pause / resume / preflight-stop / stop', () => {
             configPath: '/tmp/fake-git-config',
             configDir: '/tmp/fake-git-dir',
             token: 'ghp_faketoken',
+            ghToken: 'ghp_faketoken',
             humanGhLogin: null,
             humanName: 'Pat Human',
             humanEmail: 'pat@example.test',
@@ -1390,6 +1391,7 @@ describe('worktree ground-rules staging', () => {
         buildGitAuthMock.mockResolvedValueOnce({
             configPath: '/tmp/fake-atlas-git.config',
             token: 'ghs_fake_pty_token',
+            ghToken: 'ghs_fake_pty_token',
         });
         const res = await app.inject({
             method: 'POST',
@@ -2867,12 +2869,32 @@ describe('POST /api/cli/sessions/standalone', () => {
         expect(mockPtys).toHaveLength(0);
     });
 
+    it('keeps a GitLab token out of GH_TOKEN in the PTY', async () => {
+        await insertCredential('cred-1');
+        buildGitAuthMock.mockResolvedValue({
+            configPath: '/tmp/fake-git-config',
+            configDir: '/tmp/fake-git-dir',
+            token: 'glpat-faketoken',
+            ghToken: null,
+            humanGhLogin: null,
+            humanName: null,
+            humanEmail: null,
+        });
+        const res = await createStandalone({ credential_id: 'cred-1' });
+        expect(res.statusCode).toBe(201);
+        const pty = mockPtys.at(-1);
+        expect(pty?.env['GIT_CONFIG_GLOBAL']).toBe('/tmp/fake-git-config');
+        expect(pty?.env['GH_TOKEN']).not.toBe('glpat-faketoken');
+        expect(pty?.env['GITHUB_TOKEN']).not.toBe('glpat-faketoken');
+    });
+
     it('builds git auth from the picked credential and passes it to the PTY', async () => {
         await insertCredential('cred-1');
         buildGitAuthMock.mockResolvedValue({
             configPath: '/tmp/fake-git-config',
             configDir: '/tmp/fake-git-dir',
             token: 'ghp_faketoken',
+            ghToken: 'ghp_faketoken',
             humanGhLogin: null,
             humanName: null,
             humanEmail: null,

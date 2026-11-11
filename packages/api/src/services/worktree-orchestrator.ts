@@ -76,6 +76,7 @@ import {
 import { gitInvokeEnv } from './git-env.js';
 import { withProjectGitLock } from './project-git-lock.js';
 import { syncWithBase, unfinishedMerge, type GitRun, type SyncBaseResult } from './sync-base.js';
+import { CredentialMismatchError } from './git-providers/provider-id.js';
 
 const exec = promisify(execFile);
 
@@ -155,6 +156,9 @@ export interface EnsureWorktreeInput {
         git_path: string | null;
         credential_id: string | null;
         default_branch?: string | null;
+        /** Refuses a credential of another provider before the first fetch,
+         *  so every run and terminal on a mismatched repo stops here. */
+        git_url?: string;
     };
     /**
      * Plan #7 — when false, a Path-3 net-new worktree skips the
@@ -518,7 +522,7 @@ async function ensureWorktreeInner(
     // Idempotent; safe on fresh installs that never ran C.
     await scrubSharedConfigDuplicateAuth(repo.git_path);
 
-    const { configPath: gitConfigPath } = await buildGitConfig(repo.credential_id);
+    const { configPath: gitConfigPath } = await buildGitConfig(repo.credential_id, repo.git_url);
     const projectCtx: GitInvokeContext = {
         cwd: repo.git_path,
         gitConfigPath,
@@ -830,15 +834,24 @@ export async function pushWorktree(
     credentialId: string | null,
     projectId: string,
 ): Promise<PushWorktreeResult> {
-    return withProjectGitLock(projectId, () =>
-        pushWorktreeInner(worktreePath, branch, credentialId),
-    );
+    return withProjectGitLock(projectId, async () => {
+        // `projectId` is the repo's id (ADR 0018). Its URL lets getToken refuse
+        // a credential of another provider before the push carries its token.
+        const repo = await db.selectFrom('project_repos').select('git_url').where('id', '=', projectId).executeTakeFirst();
+        try {
+            return await pushWorktreeInner(worktreePath, branch, credentialId, repo?.git_url);
+        } catch (err) {
+            if (err instanceof CredentialMismatchError) return { pushed: false, alreadyUpToDate: false, error: err.message };
+            throw err;
+        }
+    });
 }
 
 async function pushWorktreeInner(
     worktreePath: string,
     branch: string,
     credentialId: string | null,
+    gitUrl: string | undefined,
 ): Promise<PushWorktreeResult> {
     // Hard-fail when auth is not wired. Spawning `git push` without an
     // extraheader on Windows hands the request to the system credential
@@ -846,7 +859,7 @@ async function pushWorktreeInner(
     // to break. Surface a clear error so the Owner knows what to fix
     // in Project Settings instead of being trained to dismiss prompts.
     const { configPath: gitConfigPath, transient: authTransient } =
-        await buildGitConfig(credentialId);
+        await buildGitConfig(credentialId, gitUrl);
     if (!gitConfigPath) {
         // Distinguish transient mint failures (GitHub 5xx during
         // installation-token refresh) from permanent misconfiguration.
@@ -1075,7 +1088,7 @@ async function openPullRequestInner(opts: {
         return { opened: false, url: null, alreadyExists: false, error: reason };
     }
     const gitConfigPath = gitAuth.configPath;
-    const env = gitInvokeEnv(gitConfigPath, gitAuth.token);
+    const env = gitInvokeEnv(gitConfigPath, gitAuth.ghToken);
     // Migration 025 — when the credential has a `human_gh_login`, assign
     // the human as PR assignee and prepend `Requested-By: @<login>` to
     // the body, so the PR is traceable to the human even when the App is

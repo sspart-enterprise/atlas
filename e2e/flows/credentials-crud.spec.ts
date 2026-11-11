@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
 import { API, apiGet } from '../helpers/api.js';
+import { retire, seedPerson, signedInAs } from '../helpers/team.js';
 
 // Git credentials: a PAT's full life — add (with commit identity), edit
 // twice, replace + reveal the token, delete — plus the mobile Add FAB.
 
-type Cred = { id: string; label: string; scope: string; human_name: string | null; human_email: string | null; token_fingerprint: string | null };
+type Cred = { id: string; label: string; host: string; username: string; scope: string; human_name: string | null; human_email: string | null; token_fingerprint: string | null };
 const creds = (request: import('@playwright/test').APIRequestContext) => apiGet<Cred[]>(request, '/api/credentials');
 
 test.afterAll(async ({ request }) => {
@@ -129,4 +130,47 @@ test('credentials are cards on phones: label and actions reachable without sidew
     const box = await menu.boundingBox();
     expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('adds a GitLab access token and a generic credential; the table names each provider; neither can be revealed by a member', async ({ page, request, browser }) => {
+    const add = async (host: 'GitLab' | 'Generic git', label: string, token: string, username?: string) => {
+        await page.getByRole('button', { name: /Add credential/ }).first().click();
+        await page.getByRole('button', { name: 'Continue' }).click();
+        const d = page.getByRole('dialog');
+        await d.getByRole('combobox', { name: 'Host' }).click();
+        await page.getByRole('option', { name: host }).click();
+        await d.getByLabel(/^Label/).fill(label);
+        if (username) await d.getByLabel(/^Username/).fill(username);
+        await d.getByLabel(/^Token/).fill(token);
+        await d.getByRole('button', { name: 'Save credential' }).click();
+        await expect(page.getByText(`as ${host} · ${label}.`)).toBeVisible();
+        await page.keyboard.press('Escape');
+    };
+    await goto(page, '/admin/credentials');
+    await add('GitLab', 'e2e-pat-gl', 'glpat-e2eFAKEtoken000001');
+    await add('Generic git', 'e2e-pat-generic', 'e2eFAKEpassword0001', 'ci-bot');
+
+    const all = await creds(request);
+    const gl = all.find((c) => c.label === 'e2e-pat-gl')!;
+    const generic = all.find((c) => c.label === 'e2e-pat-generic')!;
+    expect(gl).toMatchObject({ host: 'gitlab', username: 'oauth2' });
+    expect(gl.token_fingerprint).toMatch(/^glpat_•+0001$/);
+    expect(generic).toMatchObject({ host: 'generic', username: 'ci-bot' });
+    for (const [label, provider] of [['e2e-pat-gl', 'GitLab'], ['e2e-pat-generic', 'Generic git']] as const) {
+        const row = page.getByText(label, { exact: true }).locator('xpath=ancestor::*[.//button[@aria-label="Credential actions"]][1]');
+        await expect(row.getByText(provider, { exact: true })).toBeVisible();
+    }
+
+    const member = seedPerson('CredPeek');
+    const ctx = await signedInAs(browser, member);
+    try {
+        for (const c of [gl, generic]) {
+            const res = await ctx.request.get(`${API}/api/credentials/${c.id}/token`);
+            expect(res.status()).toBe(403);
+            expect(await res.text()).not.toContain('e2eFAKE');
+        }
+    } finally {
+        await ctx.close();
+        retire(member);
+    }
 });

@@ -5,7 +5,7 @@ import type { IProjectRepo } from '@atlas/shared';
 import type { DB } from '../db/types.js';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
-import { providerIdFor } from './git-providers/provider-id.js';
+import { assertCredentialFitsUrl, providerIdFor } from './git-providers/provider-id.js';
 
 // ADR 0018 — a Project's repos. Every repo is a `project_repos` row and they
 // are all equal; the rows carrying a project's own id are the ones migration
@@ -166,8 +166,17 @@ async function update(
     }
 ): Promise<IProjectRepo> {
     if (patch.credential_id !== undefined) {
-        const cred = await db.selectFrom('credentials').select('id').where('id', '=', patch.credential_id).executeTakeFirst();
+        const cred = await db.selectFrom('credentials').select(['id', 'label', 'host']).where('id', '=', patch.credential_id).executeTakeFirst();
         if (!cred) throw new ApiError('validation_error', 'Credential not found', 400);
+        const repo = await db
+            .selectFrom('project_repos')
+            .select(['git_url', 'credential_id'])
+            .where('id', '=', repoId)
+            .where('project_id', '=', projectId)
+            .executeTakeFirst();
+        // Only a swap is checked, so a pair stored before this gate can still
+        // be edited in its other fields (run time refuses to use it).
+        if (repo && repo.credential_id !== cred.id) assertCredentialFitsUrl(cred, repo.git_url);
     }
     const values = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
     const q = db.updateTable('project_repos').where('id', '=', repoId).where('project_id', '=', projectId);
@@ -182,6 +191,12 @@ async function update(
                   .executeTakeFirst();
     if (!row) throw new ApiError('not_found', 'Repo not found', 404);
     return fromRow(row);
+}
+
+/** 400 when the credential belongs to another provider than the one owning `gitUrl`. A missing credential is left to the caller's own check. */
+async function assertCredentialFits(credentialId: string, gitUrl: string): Promise<void> {
+    const cred = await db.selectFrom('credentials').select(['label', 'host']).where('id', '=', credentialId).executeTakeFirst();
+    if (cred) assertCredentialFitsUrl(cred, gitUrl);
 }
 
 /** Unregisters a repo (its folder stays on disk) and drops it from every Task of the project. */
@@ -239,6 +254,7 @@ export const projectReposService = {
     forTask,
     validateIds,
     assertNameFree,
+    assertCredentialFits,
     insert,
     update,
     remove,

@@ -857,3 +857,65 @@ describe('CredentialModal — reveal, guards and failures', () => {
         await waitFor(() => expect(body).toMatchObject({ human_email: 'me@x.dev', human_gh_login: 'me' }));
     });
 });
+
+// ─── Git providers ───────────────────────────────────────────────────────────
+
+describe('CredentialModal — git providers', () => {
+    async function openFormWithHost(host: 'GitLab' | 'Generic git') {
+        let body: Record<string, unknown> | null = null;
+        server.use(
+            http.post(`${BASE}/credentials`, async ({ request }) => {
+                body = (await request.json()) as Record<string, unknown>;
+                return HttpResponse.json({ ...savedCred, host: body['host'] });
+            })
+        );
+        renderWithProviders(<CredentialModal open mode={{ kind: 'add' }} onClose={vi.fn()} />);
+        await userEvent.click(screen.getByRole('button', { name: /Continue/i }));
+        await userEvent.click(await screen.findByRole('combobox', { name: 'Host' }));
+        await userEvent.click(await screen.findByRole('option', { name: host }));
+        return () => body;
+    }
+
+    it('g) picking GitLab posts host gitlab with no username; picking Generic git requires a username', { timeout: 30_000 }, async () => {
+        const sent = await openFormWithHost('GitLab');
+        expect(screen.getByLabelText(/^Token/)).toHaveAttribute('placeholder', 'glpat-…');
+        expect(
+            screen.getByText('A personal, project or group access token with the api and write_repository scopes.')
+        ).toBeInTheDocument();
+        expect(screen.queryByLabelText(/^Username/)).toBeNull();
+        await userEvent.type(screen.getByLabelText(/^Label/), 'gl-bot');
+        await userEvent.type(screen.getByLabelText(/^Token/), 'glpat-1234567890');
+        await userEvent.click(screen.getByRole('button', { name: /Verify & save|Save credential/i }));
+        await waitFor(() => expect(sent()).toMatchObject({ host: 'gitlab', kind: 'pat', token: 'glpat-1234567890' }));
+        expect(sent()).not.toHaveProperty('username');
+        await waitFor(() => expect(screen.getByText(/as GitLab · my-bot/)).toBeInTheDocument());
+    });
+
+    it('g2) Generic git asks for a username, refuses a blank one, and posts it', { timeout: 30_000 }, async () => {
+        const sent = await openFormWithHost('Generic git');
+        expect(screen.getByLabelText(/^Token or password/)).toBeInTheDocument();
+        const username = screen.getByLabelText(/^Username/);
+        expect(username).toHaveValue('x-access-token');
+        expect(
+            screen.getByText('Your account on the git host. Leave it as x-access-token for a token that ignores the username.')
+        ).toBeInTheDocument();
+        await userEvent.clear(username);
+        await userEvent.type(screen.getByLabelText(/^Label/), 'ci');
+        await userEvent.type(screen.getByLabelText(/^Token/), 'hunter2hunter2');
+        await userEvent.click(screen.getByRole('button', { name: /Verify & save|Save credential/i }));
+        await waitFor(() => expect(screen.getByText(/Enter the username for the git host/i)).toBeInTheDocument());
+        expect(sent()).toBeNull();
+        await userEvent.type(username, 'ci-bot');
+        await userEvent.click(screen.getByRole('button', { name: /Verify & save|Save credential/i }));
+        await waitFor(() => expect(sent()).toMatchObject({ host: 'generic', kind: 'pat', username: 'ci-bot' }));
+    });
+
+    it('locks the Host in edit mode to the credential’s own provider', async () => {
+        renderWithProviders(
+            <CredentialModal open mode={{ kind: 'edit', credential: { ...existingCred, host: 'gitlab' } }} onClose={vi.fn()} />
+        );
+        const host = await screen.findByRole('combobox', { name: 'Host' });
+        expect(host).toHaveAttribute('aria-disabled', 'true');
+        expect(host).toHaveTextContent('GitLab');
+    });
+});

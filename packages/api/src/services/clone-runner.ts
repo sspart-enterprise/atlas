@@ -49,7 +49,7 @@ export async function startClone(input: StartCloneInput, onCloned?: OnCloned): P
     if (!cred) throw new Error(`Credential ${input.credential_id} not found`);
 
     const cloneId = input.clone_id ?? randomUUID();
-    const token = await credentialsService.getToken(input.credential_id);
+    const token = await credentialsService.getToken(input.credential_id, input.repo_url);
     const authedUrl = injectToken(input.repo_url, cred.username, token);
 
     // Mirrors the pattern in reclone-runner.ts:101 — scrub the token from

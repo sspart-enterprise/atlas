@@ -1264,10 +1264,12 @@ export async function spawnAgentRun(
     // explicit for project-level runs, via the item otherwise.
     // ADR 0018 — agents get one GH_TOKEN: the credential of the first repo the
     // run works on (a Task's first repo, or the project's first repo for a
-    // project-scope run). Pushes and PRs still use each repo's own credential,
-    // because the engine performs them.
+    // project-scope run), and only when that credential is GitHub's (a
+    // multi-repo run takes its first GitHub repo's). Pushes and PRs still use
+    // each repo's own credential, because the engine performs them.
     let effectiveProjectId: string | null = projectId;
     let projectCredentialId: string | null = null;
+    let projectGitUrl: string | undefined;
     let repoIdsForRun: string[] = [];
     if (projectId) {
         const proj = await db
@@ -1291,6 +1293,7 @@ export async function spawnAgentRun(
             repo_ids: repoIdsForRun,
         });
         projectCredentialId = firstRepo?.credential_id ?? null;
+        projectGitUrl = firstRepo?.git_url;
     }
 
     // Only a workflow run provisions a worktree (once, shared by every step).
@@ -1366,12 +1369,12 @@ export async function spawnAgentRun(
     if (effectiveProjectId && multiRepo && multiRepo.length > 1) {
         try {
             const auth = await buildMultiRepoGitAuth(
-                multiRepo.map(({ repo }) => ({ gitPath: repo.git_path, credentialId: repo.credential_id })),
+                multiRepo.map(({ repo }) => ({ gitPath: repo.git_path, credentialId: repo.credential_id, gitUrl: repo.git_url })),
             );
             if (auth) {
                 gitConfigPath = auth.configPath;
                 gitConfigDirs = auth.configDirs;
-                ghToken = auth.token;
+                ghToken = auth.ghToken;
                 humanName = auth.humanName;
                 humanEmail = auth.humanEmail;
             }
@@ -1383,11 +1386,11 @@ export async function spawnAgentRun(
         }
     } else if (effectiveProjectId && projectCredentialId) {
         try {
-            const auth = await buildGitAuth(projectCredentialId);
+            const auth = await buildGitAuth(projectCredentialId, projectGitUrl);
             if (auth) {
                 gitConfigPath = auth.configPath;
                 gitConfigDirs = [auth.configDir];
-                ghToken = auth.token;
+                ghToken = auth.ghToken;
                 humanName = auth.humanName;
                 humanEmail = auth.humanEmail;
             }

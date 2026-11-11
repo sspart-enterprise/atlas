@@ -10,7 +10,7 @@ import ErrorOutline from '@mui/icons-material/ErrorOutline';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
-import type { ICredential } from '@atlas/shared';
+import { GIT_PROVIDER_LABELS, type ICredential } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 
@@ -103,7 +103,9 @@ export function CredentialSelect({
                         if (!c) return <em>Pick a credential</em>;
                         return (
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                                <GitHubIcon sx={{ fontSize: 16, color: ATLAS_PALETTE.slate70 }} />
+                                {c.host === 'github' && (
+                                    <GitHubIcon sx={{ fontSize: 16, color: ATLAS_PALETTE.slate70 }} />
+                                )}
                                 <Typography
                                     sx={{
                                         fontSize: 13,
@@ -111,7 +113,7 @@ export function CredentialSelect({
                                         fontWeight: 500,
                                     }}
                                 >
-                                    GitHub · {c.label}
+                                    {GIT_PROVIDER_LABELS[c.host]} · {c.label}
                                 </Typography>
                                 <Box
                                     sx={{
@@ -141,7 +143,9 @@ export function CredentialSelect({
                                     width: '100%',
                                 }}
                             >
-                                <GitHubIcon sx={{ fontSize: 16, color: ATLAS_PALETTE.slate70 }} />
+                                {c.host === 'github' && (
+                                    <GitHubIcon sx={{ fontSize: 16, color: ATLAS_PALETTE.slate70 }} />
+                                )}
                                 <Box sx={{ flex: 1, minWidth: 0 }}>
                                     <Typography
                                         sx={{
@@ -150,7 +154,7 @@ export function CredentialSelect({
                                             fontWeight: 500,
                                         }}
                                     >
-                                        GitHub · {c.label}
+                                        {GIT_PROVIDER_LABELS[c.host]} · {c.label}
                                     </Typography>
                                     <Typography
                                         sx={{
@@ -159,7 +163,9 @@ export function CredentialSelect({
                                             color: ATLAS_PALETTE.slate60,
                                         }}
                                     >
-                                        {githubHost} · {c.scope || 'repo'}
+                                        {/* Only GitHub has its host here: the prop carries no other. */}
+                                        {c.host === 'github' && `${githubHost} · `}
+                                        {c.scope || 'repo'}
                                     </Typography>
                                 </Box>
                             </Box>

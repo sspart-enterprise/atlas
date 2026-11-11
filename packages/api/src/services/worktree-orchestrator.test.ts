@@ -1038,6 +1038,18 @@ describe('pushWorktree — orchestrator-driven git push', () => {
         expect(result.pushed).toBe(false);
         expect(result.error).toMatch(/credential cred-missing not found/);
     });
+
+    it('reports a credential of another provider as the push error, without pushing', async () => {
+        const { pushWorktree } = await import('./worktree-orchestrator.js');
+        const { CredentialMismatchError } = await import('./git-providers/provider-id.js');
+        const msg = 'gl-pat is a GitLab credential; github.com is a GitHub repo. Pick a GitHub credential.';
+        buildGitConfigMock.mockRejectedValueOnce(new CredentialMismatchError(msg));
+
+        const result = await pushWorktree('/tmp/wt', 'atlas/dev/ATL-205', 'cred-gl', 'p1');
+
+        expect(result).toEqual({ pushed: false, alreadyUpToDate: false, error: msg });
+        expect(execFileMock.mock.calls.filter((c) => (c[1] as string[]).includes('push'))).toHaveLength(0);
+    });
 });
 
 // Owner's "remote is source of truth" lifecycle — cleanup runs AFTER

@@ -53,6 +53,16 @@ describe('credentialsService', () => {
         expect(tok).toBe(baseInput.token);
     });
 
+    it('getToken for a repo refuses a credential of another provider, and serves one that fits', async () => {
+        const gl = await credentialsService.create({ ...baseInput, label: 'gl-pat', host: 'gitlab', username: 'oauth2', token: 'glpat-aaaaaaaa1111' });
+        await expect(credentialsService.getToken(gl.id, 'https://github.com/acme/web')).rejects.toThrow(
+            'gl-pat is a GitLab credential; github.com is a GitHub repo. Pick a GitHub credential.',
+        );
+        await expect(credentialsService.getToken(gl.id, 'https://gitlab.com/acme/api')).resolves.toBe('glpat-aaaaaaaa1111');
+        const gh = await credentialsService.create(baseInput);
+        await expect(credentialsService.getToken(gh.id, 'https://gitlab.com/acme/api')).rejects.toThrow(/GH PAT is a GitHub credential/);
+    });
+
     it('getToken throws when the credential does not exist', async () => {
         await expect(credentialsService.getToken('nope')).rejects.toThrow(/not found/);
     });

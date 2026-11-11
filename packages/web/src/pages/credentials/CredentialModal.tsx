@@ -29,7 +29,7 @@ import { api, AtlasApiError } from '../../api/api.js';
 import { useRevealCredentialToken } from '../../hooks/useCredentials.js';
 import { useSettings } from '../../hooks/useSettings.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
-import type { ICredential } from '@atlas/shared';
+import { GIT_PROVIDER_LABELS, type CredentialHost, type ICredential } from '@atlas/shared';
 import { FormHeading } from '../../components/FormHeading.js';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
 import { FolderPicker } from '../../components/FolderPicker.js';
@@ -52,8 +52,22 @@ const SECTION_LABEL_SX = {
     display: 'block',
 };
 
+// The PAT form's token copy per provider; the GitHub entry is the original copy.
+const TOKEN_COPY: Record<CredentialHost, { placeholder: string; helper: string }> = {
+    github: { placeholder: 'ghp_…', helper: 'ghp_… classic or fine-grained.' },
+    gitlab: {
+        placeholder: 'glpat-…',
+        helper: 'A personal, project or group access token with the api and write_repository scopes.',
+    },
+    generic: { placeholder: '', helper: 'The token or password the git host accepts over HTTPS.' },
+};
+
 export function CredentialModal({ open, mode, onClose }: Props) {
-    const githubHost = useSettings().data?.github_host ?? 'github.com';
+    const settings = useSettings().data;
+    const githubHost = settings?.github_host ?? 'github.com';
+    // A generic credential has no configured host to show.
+    const hostName = (h: CredentialHost) =>
+        h === 'github' ? githubHost : h === 'gitlab' ? (settings?.gitlab_host ?? GIT_PROVIDER_LABELS.gitlab) : GIT_PROVIDER_LABELS.generic;
     const qc = useQueryClient();
     // On edit we open directly into the form. On add we let the user pick
     // between PAT and GitHub App first.
@@ -69,6 +83,12 @@ export function CredentialModal({ open, mode, onClose }: Props) {
     const paperRef = useRef<HTMLDivElement | null>(null);
     const [chosenKind, setChosenKind] = useState<'pat' | 'app'>(initialKind);
     const [label, setLabel] = useState(mode.kind === 'edit' ? mode.credential.label : '');
+    // The provider the credential belongs to. Fixed once saved, and always
+    // GitHub for a GitHub App; only a new PAT picks it.
+    const [host, setHost] = useState<CredentialHost>(mode.kind === 'edit' ? mode.credential.host : 'github');
+    // Generic git only: GitHub and GitLab tokens ignore the username, so the
+    // server sets theirs.
+    const [username, setUsername] = useState('x-access-token');
     const [token, setToken] = useState('');
     // Plaintext fetched on demand from GET /credentials/:id/token. Transient:
     // never cached, dropped as soon as the Owner types a replacement or hides.
@@ -106,6 +126,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
         if (mode.kind === 'edit') {
             setView('form');
             setLabel(mode.credential.label);
+            setHost(mode.credential.host);
             setScope(mode.credential.scope);
             setToken('');
             setRevealedToken(null);
@@ -119,6 +140,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
         } else {
             setView('kind');
             setLabel('');
+            setHost('github');
+            setUsername('x-access-token');
             setScope('');
             setToken('');
             setRevealedToken(null);
@@ -185,9 +208,11 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                   })
                 : api.credentials.create({
                       label: label.trim(),
-                      host: 'github',
+                      host,
                       kind: 'pat',
-                      username: 'x-access-token',
+                      // GitLab's username comes from the server (oauth2).
+                      ...(host === 'github' ? { username: 'x-access-token' } : {}),
+                      ...(host === 'generic' ? { username: username.trim() } : {}),
                       token: token.trim(),
                       scope: scope.trim(),
                       expires_at: null,
@@ -264,6 +289,10 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                     setError('Paste a valid Personal Access Token.');
                     return;
                 }
+                if (host === 'generic' && !username.trim()) {
+                    setError('Enter the username for the git host.');
+                    return;
+                }
             }
             create.mutate();
         } else {
@@ -279,6 +308,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
     function resetForAddAnother() {
         setView('kind');
         setLabel('');
+        setHost('github');
+        setUsername('x-access-token');
         setToken('');
         setRevealedToken(null);
         setScope('');
@@ -398,7 +429,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                             <Typography
                                                 sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}
                                             >
-                                                GitHub · GitLab · Bitbucket
+                                                GitHub · GitLab · any git host
                                             </Typography>
                                         </Box>
                                     }
@@ -498,8 +529,9 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                 <Select
                                     labelId="credential-host-label"
                                     label="Host"
-                                    value="github"
-                                    disabled
+                                    value={chosenKind === 'app' ? 'github' : host}
+                                    onChange={(e) => setHost(e.target.value as CredentialHost)}
+                                    disabled={mode.kind === 'edit' || chosenKind === 'app'}
                                 >
                                     <MenuItem value="github">
                                         <Box
@@ -509,6 +541,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                             GitHub
                                         </Box>
                                     </MenuItem>
+                                    <MenuItem value="gitlab">{GIT_PROVIDER_LABELS.gitlab}</MenuItem>
+                                    <MenuItem value="generic">{GIT_PROVIDER_LABELS.generic}</MenuItem>
                                 </Select>
                             </FormControl>
                             <TextField
@@ -523,23 +557,40 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             />
                         </Box>
 
+                        {chosenKind === 'pat' && host === 'generic' && mode.kind === 'add' && (
+                            <TextField
+                                fullWidth
+                                size="small"
+                                required
+                                label="Username"
+                                value={username}
+                                onChange={(e) => setUsername(e.target.value)}
+                                helperText="Your account on the git host. Leave it as x-access-token for a token that ignores the username."
+                                sx={{ mb: 3 }}
+                            />
+                        )}
+
                         {chosenKind === 'pat' && (
                             <TextField
                                 fullWidth
                                 size="small"
                                 required={mode.kind !== 'edit'}
-                                label="Token"
+                                label={host === 'generic' ? 'Token or password' : 'Token'}
                                 type={showToken ? 'text' : 'password'}
                                 value={revealedToken ?? token}
                                 onChange={(e) => {
                                     setToken(e.target.value);
                                     setRevealedToken(null);
                                 }}
-                                placeholder={mode.kind === 'edit' ? '••••••••••••••••' : 'ghp_…'}
+                                placeholder={
+                                    mode.kind === 'edit'
+                                        ? '••••••••••••••••'
+                                        : TOKEN_COPY[host].placeholder
+                                }
                                 helperText={
                                     mode.kind === 'edit'
                                         ? 'Leave blank to keep existing token.'
-                                        : 'ghp_… classic or fine-grained.'
+                                        : TOKEN_COPY[host].helper
                                 }
                                 sx={{ mb: 3 }}
                                 slotProps={{
@@ -895,7 +946,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             }}
                         >
                             <strong>Encrypted at rest.</strong> Available in the New Project picker
-                            as GitHub · {savedCred.label}.
+                            as {GIT_PROVIDER_LABELS[savedCred.host]} · {savedCred.label}.
                         </Alert>
 
                         <Box
@@ -925,7 +976,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                   ] as const)
                                 : ([
                                       ['Label', savedCred.label],
-                                      ['Host', githubHost],
+                                      ['Host', hostName(savedCred.host)],
                                       ['Kind', 'Personal Access Token'],
                                       ['Scope', savedCred.scope || 'repo'],
                                       ['Fingerprint', savedCred.token_fingerprint ?? '—'],

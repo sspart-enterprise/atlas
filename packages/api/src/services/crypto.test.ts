@@ -86,6 +86,10 @@ describe('crypto', () => {
             expect(fingerprint('github_pat_xxxx9999')).toBe(`gpat_${'•'.repeat(16)}9999`);
         });
 
+        it('f) a glpat- token fingerprints as glpat_ + last 4 chars', () => {
+            expect(fingerprint('glpat-aaaaaaaaaaaa7777')).toBe(`glpat_${'•'.repeat(16)}7777`);
+        });
+
         it('falls back to tok_ for unknown prefixes', () => {
             expect(fingerprint('abc1234567xxxx')).toBe(`tok_${'•'.repeat(16)}xxxx`);
         });

@@ -7,7 +7,7 @@ import { callRunner } from '../runner-rpc.js';
 import type { OpenPullRequestResult } from '../worktree-orchestrator.js';
 import { testApiBase } from './host-env.js';
 import type { GitProvider, PrRead, PrRef } from './index.js';
-import { gitlabHost, ownerOf, urlHost } from './provider-id.js';
+import { CredentialMismatchError, gitlabHost, ownerOf, urlHost } from './provider-id.js';
 
 // GitLab (gitlab.com or one self-managed host per install, ATLAS_GITLAB_HOST)
 // over REST v4. A token is only ever sent to gitlabApiBase(): every path below
@@ -151,7 +151,13 @@ async function openMr(input: { gitUrl: string; branch: string; base: string; tit
     const { gitUrl, branch, base, title, body, credentialId } = input;
     // The same texts as openPullRequest, so a missing credential reads the same on either host.
     if (!credentialId) return failed('project credential_id is not configured — set it in Project Settings and re-run');
-    const token = await credentialsService.getToken(credentialId).catch(() => null);
+    let token: string | null;
+    try {
+        token = await credentialsService.getToken(credentialId, gitUrl);
+    } catch (err) {
+        if (err instanceof CredentialMismatchError) return failed(err.message);
+        token = null;
+    }
     if (!token) return failed(`project credential ${credentialId} not found or token unreadable — re-attach it in Project Settings`);
     const path = repoPath(gitUrl);
     if (!path) return failed(`${gitUrl} is not a project on ${gitlabHost()}`);

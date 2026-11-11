@@ -64,14 +64,16 @@ import {
 // throwing through the route handler. Local `git commit`, session
 // lifecycle, and worktree probing all still work under null auth;
 // only push/PR need credentialed access and they surface their own
-// auth error paths.
+// auth error paths. A credential of another provider degrades the same way:
+// its token stays out of the PTY, and the session start (ensureWorktree)
+// and the Stop push (pushWorktree) each report the mismatch.
 async function safeBuildGitAuth(
-    credentialId: string | null,
+    ...args: Parameters<typeof buildGitAuth>
 ): Promise<GitAuth | null> {
     try {
-        return await buildGitAuth(credentialId);
+        return await buildGitAuth(...args);
     } catch (err) {
-        if (err instanceof GitAuthUnavailableError) {
+        if (err instanceof GitAuthUnavailableError || err instanceof CredentialMismatchError) {
             // eslint-disable-next-line no-console
             console.warn(err.message);
             return null;
@@ -87,6 +89,7 @@ import {
 } from '../services/worktree-diff.js';
 import { externalLinks } from '../services/external-links.js';
 import { prProviderFor, providerFor } from '../services/git-providers/index.js';
+import { CredentialMismatchError } from '../services/git-providers/provider-id.js';
 import { broadcastSSE } from './events.js';
 import { cliSessionScope } from '../services/sse-streams.js';
 import { executionMode } from '../services/runner-exec.js';
@@ -455,6 +458,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                     git_path: repo.git_path,
                     credential_id: repo.credential_id,
                     default_branch: repo.default_branch,
+                    git_url: repo.git_url,
                 },
                 pushUpstream: false,
             });
@@ -555,9 +559,9 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         // transient GitHub 5xx during lazy mint; degrade to no-auth so
         // the session can still start (git commit is local, git push
         // will surface its own auth error) rather than 500-ing.
-        const gitAuth = await safeBuildGitAuth(repo.credential_id);
+        const gitAuth = await safeBuildGitAuth(repo.credential_id, repo.git_url);
         const gitConfigPath = gitAuth?.configPath ?? null;
-        const ghToken = gitAuth?.token ?? null;
+        const ghToken = gitAuth?.ghToken ?? null;
 
         // Insert the row. If this throws (e.g. unique-constraint race on
         // cli_sessions_one_active_per_project_branch, DB pool exhaustion),
@@ -782,7 +786,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                     model,
                     initialPrompt: initialPrompt ?? undefined,
                     gitConfigPath: gitAuth?.configPath ?? null,
-                    ghToken: gitAuth?.token ?? null,
+                    ghToken: gitAuth?.ghToken ?? null,
                 });
             } catch (err) {
                 /* v8 ignore next */
@@ -913,9 +917,12 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         // replaced by a project default.
         const sessionRepo = session.repo_id ? await projectReposService.get(session.repo_id) : null;
         const resumeCredentialId = session.credential_id ?? sessionRepo?.credential_id ?? null;
-        const gitAuthResume = await safeBuildGitAuth(resumeCredentialId);
+        // A standalone session has no repo to match its credential against.
+        const gitAuthResume = sessionRepo
+            ? await safeBuildGitAuth(resumeCredentialId, sessionRepo.git_url)
+            : await safeBuildGitAuth(resumeCredentialId);
         const gitConfigPath = gitAuthResume?.configPath ?? null;
-        const ghToken = gitAuthResume?.token ?? null;
+        const ghToken = gitAuthResume?.ghToken ?? null;
         try {
             hostResumeSession({
                 sessionId: id,
@@ -1126,11 +1133,11 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         // repo the session was checked out on, not to the project.
         const stopRepo = session.repo_id ? await projectReposService.get(session.repo_id) : null;
         const finalizeAuth = stopRepo
-            ? await safeBuildGitAuth(session.credential_id ?? stopRepo.credential_id)
+            ? await safeBuildGitAuth(session.credential_id ?? stopRepo.credential_id, stopRepo.git_url)
             : null;
         const finalizeEnv = gitInvokeEnv(
             finalizeAuth?.configPath ?? null,
-            finalizeAuth?.token ?? null,
+            finalizeAuth?.ghToken ?? null,
         );
 
         try {

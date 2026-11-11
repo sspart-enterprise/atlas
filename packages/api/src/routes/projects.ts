@@ -209,7 +209,7 @@ export async function projectsRoutes(app: FastifyInstance) {
             const cred = await credentialsService.get(repo.credential_id);
             if (cred) {
                 try {
-                    const token = await credentialsService.getToken(repo.credential_id);
+                    const token = await credentialsService.getToken(repo.credential_id, repo.git_url);
                     authB64 = Buffer.from(`${cred.username}:${token}`, 'utf8').toString('base64');
                 } catch {
                     authB64 = null;
@@ -335,6 +335,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         const body = CreateProjectRepoSchema.parse(req.body);
         providerFor(body.repo_url).assertRepoUrl(body.repo_url);
+        await projectReposService.assertCredentialFits(body.credential_id, body.repo_url);
         await projectReposService.assertNameFree(id, body.name);
         if (body.mode === 'connect') {
             const verified = await checkLocalClone(body);

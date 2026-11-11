@@ -191,19 +191,23 @@ async function repoCredentials(
     projectId: string
 ): Promise<{ byRepo: Map<string, string>; fallback: Map<string, string | null> }> {
     const repos = await db
-        .selectFrom('project_repos')
-        .select(['git_url', 'credential_id'])
-        .where('project_id', '=', projectId)
-        .orderBy('position', 'asc')
-        .orderBy('created_at', 'asc')
+        .selectFrom('project_repos as r')
+        .leftJoin('credentials as c', 'c.id', 'r.credential_id')
+        .select(['r.git_url', 'r.credential_id', 'c.host'])
+        .where('r.project_id', '=', projectId)
+        .orderBy('r.position', 'asc')
+        .orderBy('r.created_at', 'asc')
         .execute();
     const byRepo = new Map<string, string>();
     const fallback = new Map<string, string | null>();
     for (const r of repos) {
         const provider = providerFor(r.git_url);
         const slug = provider.repoSlug(r.git_url);
-        if (slug && r.credential_id) byRepo.set(`${provider.id}:${slug}`, r.credential_id);
-        if (!fallback.has(provider.id)) fallback.set(provider.id, r.credential_id);
+        // A credential of another provider (stored before the repo gate) lends
+        // nothing: its token must not reach this provider's API.
+        const credentialId = r.host === provider.id ? r.credential_id : null;
+        if (slug && credentialId) byRepo.set(`${provider.id}:${slug}`, credentialId);
+        if (!fallback.has(provider.id)) fallback.set(provider.id, credentialId);
     }
     return { byRepo, fallback };
 }

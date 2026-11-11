@@ -129,3 +129,25 @@ describe('CredentialsTable', () => {
         expect(onEdit).toHaveBeenCalledWith('cred-test');
     });
 });
+
+describe('CredentialsTable — git providers', () => {
+    it('h) a GitLab credential row reads GitLab, with no GitHub icon', () => {
+        renderWithProviders(
+            <CredentialsTable
+                rows={[makeCred({ host: 'gitlab', token_fingerprint: 'glpat_••••••••••••••••abcd' })]}
+                onEdit={vi.fn()}
+                onDelete={vi.fn()}
+            />
+        );
+        expect(screen.getByText('GitLab')).toBeInTheDocument();
+        expect(screen.queryByText('GitHub')).toBeNull();
+        expect(screen.queryByTestId('GitHubIcon')).toBeNull();
+    });
+
+    it('a generic credential row reads Generic git', () => {
+        renderWithProviders(
+            <CredentialsTable rows={[makeCred({ host: 'generic' })]} onEdit={vi.fn()} onDelete={vi.fn()} />
+        );
+        expect(screen.getByText('Generic git')).toBeInTheDocument();
+    });
+});

@@ -11,6 +11,7 @@ import { realpathSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildGitAuth, buildGitConfig, buildMultiRepoGitAuth, cleanupGitConfig } from './git-credentials.js';
+import { CredentialMismatchError } from './git-providers/provider-id.js';
 
 function shAvailable(): boolean {
     try {
@@ -438,6 +439,36 @@ describe('buildGitAuth', () => {
         // the trailer. See `assertHumanAttributionWarning` below.
         expect(readFile(auth!.configPath)).toContain('name = atlas-app-bot[bot]');
     });
+
+    const pat = (id: string, host: string, username: string) => ({
+        id, kind: 'pat', host, label: `${host}-pat`, username,
+        app_id: null, app_slug: null, human_name: null, human_email: null, human_gh_login: null,
+    });
+
+    it('a) a GitLab PAT authenticates git as oauth2:<token> and has no ghToken', async () => {
+        svc.get.mockResolvedValueOnce(pat('gl', 'gitlab', 'oauth2'));
+        svc.getToken.mockResolvedValueOnce('glpat-aaaaaaaa');
+        const auth = await buildGitAuth('gl');
+        cleanupDirs.push(auth!.configDir);
+        expect(readFile(auth!.configPath)).toContain(Buffer.from('oauth2:glpat-aaaaaaaa').toString('base64'));
+        expect(auth).toMatchObject({ token: 'glpat-aaaaaaaa', ghToken: null });
+    });
+
+    it('b) a GitHub PAT has ghToken = token', async () => {
+        svc.get.mockResolvedValueOnce(pat('gh', 'github', 'x-access-token'));
+        svc.getToken.mockResolvedValueOnce('ghp_bbbbbbbb');
+        const auth = await buildGitAuth('gh');
+        cleanupDirs.push(auth!.configDir);
+        expect(auth).toMatchObject({ token: 'ghp_bbbbbbbb', ghToken: 'ghp_bbbbbbbb' });
+    });
+
+    it('hands the repo URL to getToken and lets a provider mismatch through unwrapped', async () => {
+        svc.get.mockResolvedValueOnce(pat('gl', 'gitlab', 'oauth2'));
+        const mismatch = new CredentialMismatchError('gl-pat is a GitLab credential; github.com is a GitHub repo. Pick a GitHub credential.');
+        svc.getToken.mockRejectedValueOnce(mismatch);
+        await expect(buildGitAuth('gl', 'https://github.com/acme/web')).rejects.toBe(mismatch);
+        expect(svc.getToken).toHaveBeenCalledWith('gl', 'https://github.com/acme/web');
+    });
 });
 
 describe('cleanupGitConfig', () => {
@@ -620,5 +651,29 @@ describe('buildMultiRepoGitAuth', () => {
         const cfg = readFile(auth!.configPath);
         expect(cfg).toContain('clone-ok');
         expect(cfg).not.toContain('clone-bad');
+    });
+
+    it('e) GH_TOKEN comes from the first GitHub repo, never from a GitLab one', async () => {
+        svc.getToken.mockImplementation(async (id: unknown) => (id === 'gl' ? 'glpat-cccccccc' : 'ghp_dddddddd'));
+        svc.get.mockImplementation(async (id: unknown) => ({ ...credential(String(id), 'bot', null), kind: 'pat', host: id === 'gl' ? 'gitlab' : 'github' }));
+        const mixed = await buildMultiRepoGitAuth([
+            { gitPath: '/tmp/clone-gl', credentialId: 'gl', gitUrl: 'https://gitlab.com/acme/api' },
+            { gitPath: '/tmp/clone-gh', credentialId: 'gh', gitUrl: 'https://github.com/acme/web' },
+        ]);
+        cleanupDirs.push(...mixed!.configDirs);
+        expect(mixed).toMatchObject({ token: 'glpat-cccccccc', ghToken: 'ghp_dddddddd' });
+        const gitlabOnly = await buildMultiRepoGitAuth([{ gitPath: '/tmp/clone-gl', credentialId: 'gl', gitUrl: 'https://gitlab.com/acme/api' }]);
+        cleanupDirs.push(...gitlabOnly!.configDirs);
+        expect(gitlabOnly!.ghToken).toBeNull();
+        expect(svc.getToken).toHaveBeenCalledWith('gl', 'https://gitlab.com/acme/api');
+    });
+
+    it('fails the whole build on a provider mismatch instead of silently skipping the repo', async () => {
+        const mismatch = new CredentialMismatchError('x');
+        svc.getToken.mockRejectedValue(mismatch);
+        svc.get.mockResolvedValue({ ...credential('gl', 'bot', null), kind: 'pat', host: 'gitlab' });
+        await expect(
+            buildMultiRepoGitAuth([{ gitPath: '/tmp/clone-gh', credentialId: 'gl', gitUrl: 'https://github.com/acme/web' }]),
+        ).rejects.toBe(mismatch);
     });
 });

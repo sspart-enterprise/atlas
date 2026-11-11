@@ -6,7 +6,7 @@ import EditOutlined from '@mui/icons-material/EditOutlined';
 import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
-import type { ICredential } from '@atlas/shared';
+import { GIT_PROVIDER_LABELS, type ICredential } from '@atlas/shared';
 import { CredentialRowMenu } from './CredentialRowMenu.js';
 import { relativeTime } from '../../utils/time.js';
 
@@ -197,11 +197,13 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                 </Box>
 
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                                    <GitHubIcon
-                                        sx={{ fontSize: 14, color: ATLAS_PALETTE.slate70 }}
-                                    />
+                                    {c.host === 'github' && (
+                                        <GitHubIcon
+                                            sx={{ fontSize: 14, color: ATLAS_PALETTE.slate70 }}
+                                        />
+                                    )}
                                     <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate }}>
-                                        GitHub
+                                        {GIT_PROVIDER_LABELS[c.host]}
                                     </Typography>
                                 </Box>
 

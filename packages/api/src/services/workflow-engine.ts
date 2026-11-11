@@ -466,6 +466,7 @@ async function prepareWorktree(run: RunRow, pushUpstream: boolean): Promise<Erro
                     git_path: repo.git_path,
                     credential_id: repo.credential_id,
                     default_branch: repo.default_branch,
+                    git_url: repo.git_url,
                 },
                 pushUpstream,
                 ...(workspace ? { path } : {}),

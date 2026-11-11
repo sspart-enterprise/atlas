@@ -76,6 +76,17 @@ describe('CredentialSelect', () => {
         );
         expect(screen.getByRole('combobox', { name: 'Git credential' })).toHaveTextContent('App');
     });
+
+    it('names a GitLab credential by its provider, with no GitHub icon or host', () => {
+        render(
+            <CredentialSelect credentials={[cred({ host: 'gitlab', label: 'gl' })]} value="cred-1" onChange={vi.fn()} onManage={vi.fn()} />
+        );
+        const combo = screen.getByRole('combobox', { name: 'Git credential' });
+        expect(combo).toHaveTextContent('GitLab · gl');
+        expect(within(combo).queryByTestId('GitHubIcon')).toBeNull();
+        fireEvent.mouseDown(combo);
+        expect(within(screen.getByRole('listbox')).getByText('repo')).toBeInTheDocument();
+    });
 });
 
 describe('ConnectErrorDetails', () => {

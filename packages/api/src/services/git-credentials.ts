@@ -2,6 +2,7 @@ import { writeFileSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
 import { credentialsService } from './credentials.js';
+import { CredentialMismatchError } from './git-providers/provider-id.js';
 
 // Per-call git auth helpers.
 //
@@ -45,6 +46,9 @@ export interface GitAuth {
     configDir: string;
     /** Installation token (`ghs_...` for github_app, PAT string for pat). */
     token: string;
+    /** `token` when the credential is GitHub's, else null. The only source
+     *  of `GH_TOKEN`: a GitLab or generic token must never reach `gh`. */
+    ghToken: string | null;
     /** github_app-only. `null` when the credential has no human_gh_login. */
     humanGhLogin: string | null;
     /** github_app-only. `null` when the credential has no human_name. Used
@@ -80,9 +84,14 @@ export class GitAuthUnavailableError extends Error {
  * lazy mint fails (previously the raw ghApi error propagated as an
  * unhandled 500 across every route that touched credentialed git ops).
  * See the module docstring for what files are written.
+ *
+ * `gitUrl` is the repo the auth is for. A credential of another provider
+ * throws `CredentialMismatchError` (from `getToken`), unwrapped: it is a
+ * configuration error to fix, not a transient one to retry.
  */
 export async function buildGitAuth(
     credentialId: string | null,
+    gitUrl?: string,
 ): Promise<GitAuth | null> {
     if (!credentialId) return null;
     const cred = await credentialsService.get(credentialId);
@@ -93,8 +102,9 @@ export async function buildGitAuth(
     // slug on the very first push of a newly-added App credential.
     let token: string;
     try {
-        token = await credentialsService.getToken(credentialId);
+        token = await credentialsService.getToken(credentialId, gitUrl);
     } catch (err) {
+        if (err instanceof CredentialMismatchError) throw err;
         throw new GitAuthUnavailableError(credentialId, err);
     }
     const enriched =
@@ -198,6 +208,7 @@ export async function buildGitAuth(
             configPath,
             configDir,
             token,
+            ghToken: enriched.host === 'github' ? token : null,
             // Deliberately still github_app-only. Callers use these to append
             // an explicit `Co-Authored-By` trailer; on a PAT the same person
             // is already the commit author via the `[user]` block above, and
@@ -224,6 +235,8 @@ export interface RepoAuthInput {
     /** The repo's CLONE path (`project_repos.git_path`), not the checkout. */
     gitPath: string;
     credentialId: string | null;
+    /** The repo's URL, so a credential of another provider is refused. */
+    gitUrl?: string;
 }
 
 export interface MultiRepoGitAuth {
@@ -233,9 +246,11 @@ export interface MultiRepoGitAuth {
      *  All of them must be passed to `cleanupGitConfig`. */
     configDirs: string[];
     /** The first repo's token / human fields, for callers that need ONE
-     *  (`GH_TOKEN`, an explicit `--trailer`). Per-repo values live in the
-     *  included configs. */
+     *  (an explicit `--trailer`). Per-repo values live in the included
+     *  configs. `GH_TOKEN` takes `ghToken` below instead. */
     token: string | null;
+    /** The first GitHub repo's token, which need not be the first repo's. */
+    ghToken: string | null;
     humanName: string | null;
     humanEmail: string | null;
 }
@@ -275,7 +290,12 @@ export async function buildMultiRepoGitAuth(
         // the others still get their identity, and the caller's existing
         // best-effort handling covers the gap. Matches how `commitPending`
         // treats a failed `buildGitAuth`.
-        const auth = await buildGitAuth(repo.credentialId).catch(() => null);
+        // A provider mismatch is not "unmintable": it fails the build so the
+        // caller reports it, rather than the repo silently running unauthenticated.
+        const auth = await buildGitAuth(repo.credentialId, repo.gitUrl).catch((err: unknown) => {
+            if (err instanceof CredentialMismatchError) throw err;
+            return null;
+        });
         if (auth) built.push({ gitPath: repo.gitPath, auth });
     }
     const [first] = built;
@@ -306,6 +326,7 @@ export async function buildMultiRepoGitAuth(
         configPath,
         configDirs: [configDir, ...built.map((b) => b.auth.configDir)],
         token: first.auth.token,
+        ghToken: built.find((b) => b.auth.ghToken)?.auth.ghToken ?? null,
         humanName: first.auth.humanName,
         humanEmail: first.auth.humanEmail,
     };
@@ -331,9 +352,10 @@ export async function buildMultiRepoGitAuth(
  */
 export async function buildGitConfig(
     credentialId: string | null,
+    gitUrl?: string,
 ): Promise<{ configPath: string | null; transient: boolean }> {
     try {
-        const auth = await buildGitAuth(credentialId);
+        const auth = await buildGitAuth(credentialId, gitUrl);
         return { configPath: auth ? auth.configPath : null, transient: false };
     } catch (err) {
         if (err instanceof GitAuthUnavailableError) {

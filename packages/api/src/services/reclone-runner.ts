@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { broadcastSSE } from '../routes/events.js';
 import { projectReposService } from './project-repos.js';
 import { credentialsService } from './credentials.js';
+import { CredentialMismatchError } from './git-providers/provider-id.js';
 import { gitInvokeEnv } from './git-env.js';
 import { withProjectGitLock } from './project-git-lock.js';
 import { notificationsService } from './notifications.js';
@@ -90,8 +91,9 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
     }
     let token: string;
     try {
-        token = await credentialsService.getToken(credentialId);
-    } catch {
+        token = await credentialsService.getToken(credentialId, repo.git_url);
+    } catch (err) {
+        if (err instanceof CredentialMismatchError) throw err;
         throw new Error(
             'Original credential was deleted. Re-attach a credential in Settings -> Credentials.',
         );
