@@ -10,7 +10,8 @@ import { appLog } from './app-log.js';
 // Best-effort like `recordGateResult`: a receipt is evidence about the run,
 // not part of delivery, so any failure logs and leaves the receipt out.
 
-const cell = (text: string) => text.replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim();
+// Backslashes first, so a name ending in `\` cannot unescape the pipe that follows.
+const cell = (text: string) => text.replace(/\s+/g, ' ').trim().replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 // Inside a code span a backslash does not escape, so a backtick is swapped out.
 const code = (text: string) => text.replace(/\s+/g, ' ').replace(/`/g, "'").trim().slice(0, 80);
 const usd = (n: number | null) => (n === null ? 'n/a' : `$${n.toFixed(2)}`);

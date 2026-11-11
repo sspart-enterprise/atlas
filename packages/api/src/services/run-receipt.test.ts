@@ -157,4 +157,13 @@ describe('runReceiptLines', () => {
         expect(bullet.match(/`/g)).toHaveLength(2);
         expect(bullet.length).toBeLessThan(100);
     });
+
+    it('h2) a backslash before a pipe in a name cannot unescape it', async () => {
+        await insertAgent({ id: 'a-slash', name: 'Back\\| slash \\' });
+        await agentRun({ agent: 'a-slash', item: 'ATL-1', cost: 0.1, model: 'm\\' });
+        const md = await receipt();
+        const tableLines = md.split('\n').filter((l) => l.startsWith('|'));
+        // A pipe is a column break when an even number of backslashes precede it.
+        for (const line of tableLines) expect(line.match(/(?<!\\)(?:\\\\)*\|/g)).toHaveLength(5);
+    });
 });
