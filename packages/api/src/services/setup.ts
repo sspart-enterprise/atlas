@@ -7,7 +7,7 @@ import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { writeAudit } from './audit.js';
 import { deriveSubkey, encrypt } from './crypto.js';
-import { installId, installLicense, loadLicense } from './license.js';
+import { installId, installLicense, reloadLicenseEverywhere } from './license.js';
 import { hashPassword } from './passwords.js';
 import { createSession } from './sessions.js';
 import { countUsers, createUser, type UserRow } from './users.js';
@@ -98,6 +98,6 @@ export async function completeSetup(
         if (input.license) await installLicense(input.license, { user_id: admin.id, ip: meta.ip }, 'setup', trx);
         return admin;
     });
-    if (input.license) await loadLicense();
+    if (input.license) await reloadLicenseEverywhere();
     return { user, session: await createSession(user.id, meta) };
 }

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
@@ -7,7 +7,10 @@ import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { TEST_ORIGIN, addMember, createTestUser } from '../../tests/_auth.js';
 import { buildApp } from '../server.js';
 import { broadcastSSE } from './events.js';
-import { refreshStreamScopes, runScope } from '../services/sse-streams.js';
+import { closeAllStreams, itemScope, refreshStreamScopes, registerSseBus, runScope } from '../services/sse-streams.js';
+import { createPeer, type Peer } from '../../tests/_peer.js';
+import { replicaTimings, startReplica, stopReplica } from '../services/replica.js';
+import { startBus, stopBus } from '../services/replica-bus.js';
 
 // A member receives the project's events, a non-member none;
 // a user-scoped event reaches only that user; an unscoped one only admins.
@@ -28,14 +31,20 @@ afterAll(async () => {
     await closeTestDb();
 });
 
-function listen(cookie: string): Promise<{ received: string[]; close: () => void }> {
+type Listener = { received: string[]; ended: boolean; close: () => void };
+
+function listen(cookie: string): Promise<Listener> {
     return new Promise((resolve, reject) => {
         const received: string[] = [];
         const req = http.get(`${base}/api/events`, { headers: { cookie, origin: TEST_ORIGIN } }, (res) => {
+            const l: Listener = { received, ended: false, close: () => req.destroy() };
             res.setEncoding('utf8');
+            res.on('end', () => {
+                l.ended = true;
+            });
             res.on('data', (chunk: string) => {
                 for (const line of chunk.split('\n')) if (line.startsWith('data: ')) received.push(line.slice(6));
-                if (chunk.includes(': connected')) resolve({ received, close: () => req.destroy() });
+                if (chunk.includes(': connected')) resolve(l);
             });
         });
         req.on('error', (err) => {
@@ -108,5 +117,89 @@ describe('SSE scope', () => {
         expect(s2.received.some((e) => e.includes('LIVE'))).toBe(true);
         expect(s1.received).toEqual([]);
         [s1, s2].forEach((s) => s.close());
+    });
+});
+
+async function until(fn: () => boolean | Promise<boolean>, timeoutMs = 5_000): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    while (!(await fn())) {
+        if (Date.now() > deadline) throw new Error('timed out');
+        await new Promise((r) => setTimeout(r, 20));
+    }
+}
+
+describe('SSE across replicas', () => {
+    let peer: Peer;
+    beforeAll(async () => {
+        replicaTimings.beatMs = 3_600_000;
+        registerSseBus();
+        await startBus();
+    });
+    beforeEach(async () => {
+        await startReplica({ onFenced: () => undefined });
+        await insertProject('p1', 'PRO');
+        peer = await createPeer();
+    });
+    afterEach(async () => {
+        await peer.close();
+    });
+    afterAll(async () => {
+        await stopBus();
+        await stopReplica();
+    });
+
+    it('a) an event published on another replica reaches a local stream in its scope only', async () => {
+        const member = await createTestUser();
+        const outsider = await createTestUser();
+        await addMember('p1', member.user.id, 'viewer');
+        const [m, o] = await Promise.all([listen(member.cookie), listen(outsider.cookie)]);
+        await peer.broadcast({
+            t: 'sse',
+            event: { type: 'counts_changed', issueId: 'PRO-1', timestamp: new Date().toISOString() },
+            scope: { projectId: 'p1' },
+        });
+        await until(() => m.received.length === 1);
+        expect(JSON.parse(m.received[0] ?? '{}')).toMatchObject({ type: 'counts_changed', issueId: 'PRO-1' });
+        await settle();
+        expect(o.received).toEqual([]);
+        [m, o].forEach((s) => s.close());
+    });
+
+    it('b) a local broadcast is published with its scope for the other replicas', async () => {
+        broadcastSSE({ type: 'counts_changed', issueId: 'PRO-1' }, { projectId: 'p1' });
+        await until(() => peer.received.length === 1);
+        expect(peer.received[0]).toMatchObject({ t: 'sse', scope: { projectId: 'p1' }, event: { type: 'counts_changed', issueId: 'PRO-1' } });
+    });
+
+    it('c) a scope still being looked up is published once it resolves', async () => {
+        const item = await insertItem({ type: 'task', project_id: 'p1' });
+        broadcastSSE({ type: 'counts_changed', issueId: item }, itemScope(item));
+        await until(() => peer.received.length === 1);
+        expect(peer.received[0]?.['scope']).toEqual({ projectId: 'p1' });
+    });
+
+    it('d) a membership change made on another replica re-scopes local streams', async () => {
+        const joiner = await createTestUser();
+        const s = await listen(joiner.cookie);
+        await addMember('p1', joiner.user.id, 'member');
+        await peer.broadcast({ t: 'sse.scope', userId: joiner.user.id });
+        await until(() => {
+            broadcastSSE({ type: 'counts_changed', issueId: 'AFTER' }, { projectId: 'p1' });
+            return s.received.length > 0;
+        });
+        s.close();
+    });
+
+    it('d2) a local scope refresh is published for the other replicas', async () => {
+        await refreshStreamScopes('u-x');
+        await until(() => peer.received.length === 1);
+        expect(peer.received[0]).toEqual({ t: 'sse.scope', userId: 'u-x' });
+    });
+
+    it('e) closeAllStreams ends every local stream', async () => {
+        const one = await createTestUser();
+        const s = await listen(one.cookie);
+        closeAllStreams();
+        await until(() => s.ended);
     });
 });

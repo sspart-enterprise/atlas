@@ -9,11 +9,14 @@ import type { DB } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
 import { writeAudit } from './audit.js';
 import { LICENSE_PUBLIC_KEY_PEM } from './license-key.js';
+import { busBroadcast, busHooks, onBus } from './replica-bus.js';
 
 // A licence is `<base64url(payload JSON)>.<base64url(Ed25519 sig)>`,
 // signed by the License Portal over the first part's ASCII. It lives in
-// `org_settings.license`; the verified payload is cached here and re-read at
-// boot and after every change (upload, setup, check-in, ATLAS_LICENSE).
+// `org_settings.license`; the verified payload is cached here (per replica) and
+// re-read at boot and after every change (upload, setup, check-in,
+// ATLAS_LICENSE). A change made at runtime reloads every replica's cache over
+// the replica bus.
 
 type Executor = Kysely<DB> | Transaction<DB>;
 
@@ -113,6 +116,21 @@ export async function loadLicense(): Promise<void> {
     } catch (err) {
         cache = { payload: null, error: err instanceof Error ? err.message : String(err) };
     }
+}
+
+/** After a licence change: reload here, then on every other replica. */
+export async function reloadLicenseEverywhere(): Promise<void> {
+    await loadLicense();
+    busBroadcast({ t: 'license' });
+}
+
+/** Called once from main.ts before the bus starts (not at module load: import cycle via replica.ts). */
+export function registerLicenseBus(): void {
+    onBus('license', () => loadLicense());
+    // A change announced while the bus was down is lost: re-read on reconnect.
+    busHooks.reconnected.push(() => {
+        loadLicense().catch((err: unknown) => console.warn(`[license] reload failed: ${(err as Error).message}`));
+    });
 }
 
 /**
@@ -271,7 +289,7 @@ export async function checkInIfDue(now: Date = new Date()): Promise<'ok' | 'fail
         const body = (await res.json()) as { license?: unknown };
         if (typeof body.license !== 'string') throw new Error('portal answered without a license');
         await installLicense(body.license, { user_id: null, ip: null }, 'check_in');
-        await loadLicense();
+        await reloadLicenseEverywhere();
         await writeCheckIn({ last_attempt_at: attempt, last_check_in_at: attempt, last_check_in_error: null });
         return 'ok';
     } catch (err) {

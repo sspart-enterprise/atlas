@@ -12,7 +12,8 @@ import { liveReplicaIds, replicaId } from './replica.js';
 // Delivery is best effort: while the connection is down, sends are dropped.
 
 export type BusMessage = { t: string } & Record<string, unknown>;
-type Handler = (msg: BusMessage, from: string) => void;
+// `from` is the sender's own claim in the frame header, unauthenticated: never authorise on it.
+type Handler = (msg: BusMessage, from: string) => void | Promise<void>;
 
 export const BUS_ALL = 'atlas_bus';
 export const busChannel = (replica: string): string => `atlas_bus_${replica}`;
@@ -97,12 +98,20 @@ export function busSendTo(replica: string, msg: BusMessage): void {
 function deliver(from: string, json: string): void {
     const msg = JSON.parse(json) as BusMessage;
     const handler = handlers.get(msg.t);
-    if (handler) handler(msg, from);
+    if (!handler) return;
+    Promise.resolve(handler(msg, from)).catch((err: unknown) => {
+        console.warn(`[bus] ${msg.t} handler for message from ${from} failed: ${(err as Error).message}`);
+    });
 }
 
 async function connect(): Promise<void> {
     const me = replicaId();
-    const c = new pg.Client({ connectionString: loadConfig().databaseUrl, application_name: 'atlas-bus' });
+    const c = new pg.Client({
+        connectionString: loadConfig().databaseUrl,
+        application_name: 'atlas-bus',
+        // A half-open LISTEN connection otherwise goes silent without an error.
+        keepAlive: true,
+    });
     const assemble = { [BUS_ALL]: createAssembler(), [busChannel(me)]: createAssembler() };
     c.on('notification', (n) => {
         if (!n.payload || n.payload.startsWith(`${me}:`)) return;

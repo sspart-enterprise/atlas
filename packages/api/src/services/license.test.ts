@@ -1,7 +1,10 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as LicenseKeyModule from './license-key.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { createPeer, type Peer } from '../../tests/_peer.js';
+import { replicaTimings, startReplica, stopReplica } from './replica.js';
+import { startBus, stopBus } from './replica-bus.js';
 import {
     TEST_LICENSE_PUBLIC_KEY_PEM,
     daysFrom,
@@ -13,12 +16,15 @@ import {
     LicenseError,
     assertLicenseWritable,
     checkInIfDue,
+    getLicenseStatus,
     hasFeature,
     initLicense,
     installLicense,
     isLicenseWritable,
     licenseState,
     loadLicense,
+    registerLicenseBus,
+    reloadLicenseEverywhere,
     seatAvailable,
     verifyLicenseToken,
 } from './license.js';
@@ -282,5 +288,45 @@ describe('check-in', () => {
         await install({ mode: 'online', license_id: 'online' });
         expect(await checkInIfDue()).toBe('skipped');
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+});
+
+describe('across replicas', () => {
+    let peer: Peer;
+    async function until(fn: () => Promise<boolean> | boolean, timeoutMs = 5_000): Promise<void> {
+        const deadline = Date.now() + timeoutMs;
+        while (!(await fn())) {
+            if (Date.now() > deadline) throw new Error('timed out');
+            await new Promise((r) => setTimeout(r, 20));
+        }
+    }
+    beforeAll(async () => {
+        replicaTimings.beatMs = 3_600_000;
+        registerLicenseBus();
+        await startBus();
+    });
+    beforeEach(async () => {
+        await startReplica({ onFenced: () => undefined });
+        peer = await createPeer();
+    });
+    afterEach(async () => {
+        await peer.close();
+    });
+    afterAll(async () => {
+        await stopBus();
+        await stopReplica();
+    });
+
+    it('f) a licence installed on another replica is picked up', async () => {
+        await testDb.updateTable('org_settings').set({ license: testLicense() }).where('id', '=', 1).execute();
+        await peer.broadcast({ t: 'license' });
+        await until(async () => (await getLicenseStatus(true)).detail?.state === 'valid');
+    });
+
+    it('reloadLicenseEverywhere reloads here and tells the other replicas', async () => {
+        await testDb.updateTable('org_settings').set({ license: testLicense() }).where('id', '=', 1).execute();
+        await reloadLicenseEverywhere();
+        expect((await getLicenseStatus(true)).detail?.state).toBe('valid');
+        await until(() => peer.received.some((m) => m.t === 'license'));
     });
 });

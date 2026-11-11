@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { LicenseUploadSchema } from '@atlas/shared';
-import { getLicenseStatus, installLicense, loadLicense, usageReport } from '../services/license.js';
+import { getLicenseStatus, installLicense, reloadLicenseEverywhere, usageReport } from '../services/license.js';
 import { requireOrgAdmin, requireUser } from '../services/principal.js';
 
 // Every user reads the licence status the banners need;
@@ -16,7 +16,7 @@ export async function licenseRoutes(app: FastifyInstance) {
         const admin = requireOrgAdmin(req);
         const { license } = LicenseUploadSchema.parse(req.body);
         await installLicense(license, { user_id: admin.id, ip: req.ip ?? null }, 'upload');
-        await loadLicense();
+        await reloadLicenseEverywhere();
         return reply.send(await getLicenseStatus(true));
     });
 

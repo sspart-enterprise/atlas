@@ -1,20 +1,26 @@
 import type { FastifyInstance } from 'fastify';
 import type { SSEEvent } from '@atlas/shared';
 import { publicOrigin, requireUser } from '../services/principal.js';
+import { busBroadcast } from '../services/replica-bus.js';
 import { loadScope, sendScoped, streams, type IStream, type SseScope } from '../services/sse-streams.js';
 
 /**
  * Push an event to the streams its scope reaches (scopes in
- * services/sse-streams.ts). `scope` may be a lookup still in flight
- * (`itemScope`, `runScope`, `cliSessionScope`); the event goes once it lands.
+ * services/sse-streams.ts), here and, over the replica bus, on every other
+ * replica. `scope` may be a lookup still in flight (`itemScope`, `runScope`,
+ * `cliSessionScope`); the event goes once it lands.
  */
 export function broadcastSSE(event: Omit<SSEEvent, 'timestamp'>, scope: SseScope | Promise<SseScope>): void {
     const stamped: SSEEvent = { ...event, timestamp: new Date().toISOString() };
+    const send = (s: SseScope): void => {
+        sendScoped(stamped, s);
+        busBroadcast({ t: 'sse', event: stamped, scope: s });
+    };
     if (scope instanceof Promise) {
-        void scope.then((s) => sendScoped(stamped, s)).catch(() => {});
+        void scope.then(send).catch(() => {});
         return;
     }
-    sendScoped(stamped, scope);
+    send(scope);
 }
 
 export async function eventsRoutes(app: FastifyInstance) {
@@ -57,17 +63,17 @@ export async function eventsRoutes(app: FastifyInstance) {
         stream.send = (event: SSEEvent) => {
             reply.raw.write(`data: ${JSON.stringify(event)}\n\n`);
         };
-        // A deactivated user's open stream ends with their sessions.
-        stream.close = () => {
-            streams.delete(stream);
-            reply.raw.end();
-        };
-        streams.add(stream);
-
         // Heartbeat every 30s to keep connection alive
         const heartbeat = setInterval(() => {
             reply.raw.write(': heartbeat\n\n');
         }, 30_000);
+        // A deactivated user's open stream ends with their sessions; all end at shutdown.
+        stream.close = () => {
+            clearInterval(heartbeat);
+            streams.delete(stream);
+            reply.raw.end();
+        };
+        streams.add(stream);
 
         req.raw.on('close', () => {
             clearInterval(heartbeat);

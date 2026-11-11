@@ -16,10 +16,11 @@ import { apiPort, assertTrialConfig } from './config.js';
 import { assertMasterKey } from './services/crypto.js';
 import { githubHost } from './services/github-host.js';
 import { ensureSetupToken } from './services/setup.js';
-import { initLicense } from './services/license.js';
+import { initLicense, registerLicenseBus } from './services/license.js';
 import { withBootLock } from './db/boot-lock.js';
 import { liveReplicaIds, refreshLive, setReplicaState, startReplica, stopReplica } from './services/replica.js';
 import { busBroadcast, onBus, startBus, stopBus } from './services/replica-bus.js';
+import { closeAllStreams, registerSseBus } from './services/sse-streams.js';
 import { registerStaticWeb } from './plugins/static-web.js';
 
 const isDev = process.env['NODE_ENV'] !== 'production';
@@ -60,6 +61,7 @@ process.on('unhandledRejection', (reason) => {
 const ORPHAN_REAPER_INTERVAL_MS = 60_000;
 const ORPHAN_REAPER_PERIODIC_CUTOFF_MS = 30 * 60_000;
 const PROCESS_STARTED_AT = Date.now();
+const SHUTDOWN_FORCE_EXIT_MS = 25_000;
 let orphanReaperTimer: NodeJS.Timeout | null = null;
 let orphanReaperRunning = false;
 
@@ -213,6 +215,8 @@ async function main(): Promise<void> {
             console.warn(`[replica] refresh after a join failed: ${(err as Error).message}`);
         });
     });
+    registerSseBus();
+    registerLicenseBus();
     await bootStep('replica bus', startBus);
     busBroadcast({ t: 'replica.joined' });
     if (liveReplicaIds().length > 1) {
@@ -328,6 +332,11 @@ async function main(): Promise<void> {
         // anything that still broadcasts runs before stopReplica, and the
         // MCP host and HTTP server close last.
         setReplicaState('draining');
+        // A step that hangs (a dead database, a stuck socket) must not keep the process up.
+        setTimeout(() => {
+            server.log.error(`[api] shutdown did not finish in ${SHUTDOWN_FORCE_EXIT_MS / 1000} s; exiting`);
+            process.exit(1);
+        }, SHUTDOWN_FORCE_EXIT_MS).unref();
         try {
             const { stopAgentSchedulerPoller } = await import(
                 './services/agent-schedule-registry.js'
@@ -345,6 +354,8 @@ async function main(): Promise<void> {
                 server.log.warn({ err }, '[bus] could not close the bus connection');
             });
             await stopMcpHost(mcpHost);
+            // Open SSE streams would hold server.close(); ended, browsers reconnect to another replica.
+            closeAllStreams();
             await server.close();
         } catch (err) {
             server.log.error({ err }, '[api] error during shutdown');

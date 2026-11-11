@@ -1,10 +1,13 @@
 import type { SSEEvent } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
+import { busBroadcast, busHooks, onBus } from './replica-bus.js';
 import { runProject } from './transcript-search.js';
 
 // SSE filtering. The open streams and who each may hear live here,
 // apart from routes/events.ts (the route and `broadcastSSE`), so the scope
 // helpers keep working where a test replaces the route module.
+// Streams are per replica: every broadcast and scope refresh is also published
+// on the replica bus, and each replica delivers to its own streams.
 
 /**
  * Who an event is for. Required at every `broadcastSSE` call site:
@@ -49,10 +52,34 @@ export async function loadScope(s: IStream): Promise<void> {
     s.projects = new Set(rows.map((r) => r.project_id));
 }
 
-/** Re-read a user's role and memberships on their open streams (membership or role changed). */
-export async function refreshStreamScopes(userId: string): Promise<void> {
+async function refreshLocal(userId: string): Promise<void> {
     const mine = [...streams].filter((s) => s.userId === userId);
     await Promise.all(mine.map((s) => loadScope(s).catch(() => {})));
+}
+
+/** Re-read a user's role and memberships on their open streams, on every replica (membership or role changed). */
+export async function refreshStreamScopes(userId: string): Promise<void> {
+    await refreshLocal(userId);
+    busBroadcast({ t: 'sse.scope', userId });
+}
+
+/** Shutdown: browsers reconnect at once, to a replica still serving. */
+export function closeAllStreams(): void {
+    for (const s of [...streams]) s.close();
+}
+
+/**
+ * Called once from main.ts before the bus starts. Not at module load: this
+ * module and replica-bus.ts sit on an import cycle (via replica.ts).
+ */
+export function registerSseBus(): void {
+    // Bus messages come from our own replicas through our own database.
+    onBus('sse', (msg) => sendScoped(msg['event'] as SSEEvent, msg['scope'] as SseScope));
+    onBus('sse.scope', (msg) => refreshLocal(String(msg['userId'])));
+    // A scope refresh sent while the bus was down is lost: re-read every open stream.
+    busHooks.reconnected.push(() => {
+        for (const s of [...streams]) loadScope(s).catch(() => {});
+    });
 }
 
 /** Re-read the scopes of everyone on these teams (a team's people or projects changed). */

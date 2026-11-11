@@ -167,4 +167,15 @@ describe('replica bus', () => {
         expect(warn).toHaveBeenCalled();
         warn.mockRestore();
     });
+
+    it('g2) an async handler that rejects is logged with its type and sender', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        onBus('async-bad', async () => {
+            throw new Error('later boom');
+        });
+        await peer.broadcast({ t: 'async-bad' });
+        await until(() => warn.mock.calls.some((c) => String(c[0]).includes('later boom')));
+        expect(String(warn.mock.calls.find((c) => String(c[0]).includes('later boom'))?.[0])).toContain(`async-bad handler for message from ${peer.id}`);
+        warn.mockRestore();
+    });
 });
