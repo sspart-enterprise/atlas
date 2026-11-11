@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import type * as ChildProcess from 'node:child_process';
 
 // The in-process CLI wrapper with `node:child_process` mocked: no binary runs,
@@ -90,6 +91,20 @@ describe('spawnCli (node:child_process mocked)', () => {
         expect(opts.stdio).toEqual(['pipe', 'pipe', 'pipe']);
         expect(opts.env['ATLAS_RUN_TOKEN']).toMatch(/\S/);
         expect(child.stdinText()).toBe('/atlas-coder');
+    });
+
+    it('keeps the run token out of argv: the MCP config is a 0600 file, removed when the run ends', async () => {
+        await insertAgent({ id: 'agent-coder', cli: 'claude', model: 'claude-opus-4-7', status: 'active' });
+        const runId = await spawnAgentRun({ agentId: 'agent-coder', issueType: null, issueId: null });
+        const { args, opts } = await spawned();
+        const token = opts.env['ATLAS_RUN_TOKEN']!;
+        expect(args.some((a) => a.includes(token))).toBe(false);
+        const file = args[args.indexOf('--mcp-config') + 1]!;
+        expect(statSync(file).mode & 0o777).toBe(0o600);
+        expect(readFileSync(file, 'utf8')).toContain(token);
+        child.emit('exit', 0);
+        await vi.waitFor(async () => expect(await runStatus(runId)).toBe('completed'));
+        expect(existsSync(file)).toBe(false);
     });
 
     it('spawns copilot with -p trigger, per-run --agent and no stdin prompt', async () => {

@@ -17,6 +17,7 @@ import { promisify } from 'node:util';
 import {
     unlinkSync,
     mkdtempSync,
+    writeFileSync,
     rmSync,
     mkdirSync,
     appendFileSync,
@@ -824,9 +825,16 @@ function spawnCli(opts: SpawnCliOptions): void {
         runToken,
         redact,
     } = opts;
+    // The MCP config holds the run token, so it goes in a 0600 file in a
+    // private temp dir: argv is visible to every process on the machine.
+    const mcpDir = mkdtempSync(join(tmpdir(), `atlas-mcp-${runId}-`));
+    const mcpConfigFile = join(mcpDir, 'mcp-config.json');
+    const mcpConfigJson = atlasMcpConfigJson(ATLAS_MCP_URL, runToken);
+    writeFileSync(mcpConfigFile, mcpConfigJson, { encoding: 'utf8', mode: 0o600 });
     // One helper for both the exit and the error handler below, so they can
     // never drift on which dirs get removed.
     const cleanupGitDirs = (): void => {
+        rmSync(mcpDir, { recursive: true, force: true });
         if (gitConfigDirs && gitConfigDirs.length > 0) {
             for (const d of gitConfigDirs) cleanupGitConfig(d);
         } else if (gitConfigPath) {
@@ -848,7 +856,7 @@ function spawnCli(opts: SpawnCliOptions): void {
         runId,
         cwd,
         itemAttached: issueId !== null,
-        mcp: { url: ATLAS_MCP_URL, configJson: atlasMcpConfigJson(ATLAS_MCP_URL, runToken), configFile: null },
+        mcp: { url: ATLAS_MCP_URL, configJson: mcpConfigJson, configFile: mcpConfigFile },
         userMcpServers: issueId !== null ? userMcpServers(spec) : [],
     });
 
@@ -890,6 +898,7 @@ function spawnCli(opts: SpawnCliOptions): void {
         if (copilotUserAgentPath) {
             try { unlinkSync(copilotUserAgentPath); } catch { /* already gone */ }
         }
+        rmSync(mcpDir, { recursive: true, force: true });
         const classification = classifyRunError(err as NodeJS.ErrnoException, bin);
         void errorRun(
             runId,
