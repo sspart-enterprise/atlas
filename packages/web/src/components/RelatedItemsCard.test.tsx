@@ -489,7 +489,7 @@ describe('RelatedItemsCard', () => {
             );
             fireEvent.click(screen.getByRole('button', { name: /Add PR link/i }));
             // Dialog renders with the URL input.
-            expect(screen.getByLabelText('GitHub PR URL')).toBeInTheDocument();
+            expect(screen.getByLabelText('Pull request URL')).toBeInTheDocument();
         });
 
         it('cancelling the confirmation leaves the PR link alone', async () => {
@@ -514,7 +514,7 @@ describe('RelatedItemsCard', () => {
             fireEvent.click(screen.getByLabelText('Remove PR link'));
             // The copy has to be honest about what survives: the PR stays open.
             expect(
-                await screen.findByText(/nothing is closed, merged or deleted on GitHub/i)
+                await screen.findByText(/nothing is closed, merged or deleted on the git host/i)
             ).toBeInTheDocument();
             fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
             expect(calls).toEqual([]);

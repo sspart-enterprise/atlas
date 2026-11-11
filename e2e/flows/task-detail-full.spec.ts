@@ -210,10 +210,10 @@ for (const k of KINDS) {
 
             await page.getByRole('button', { name: 'Add PR link' }).click();
             const pr = page.getByRole('dialog');
-            await pr.getByLabel('GitHub PR URL').fill('not a url');
+            await pr.getByLabel('Pull request URL').fill('not a url');
             await pr.getByRole('button', { name: 'Add link' }).click();
-            await expect(pr.getByText(/Enter a GitHub PR URL/)).toBeVisible();
-            await pr.getByLabel('GitHub PR URL').fill(`https://github.com/atlas-e2e/does-not-exist/pull/${k.kind === 'task' ? 7 : 8}`);
+            await expect(pr.getByText(/Enter a pull request URL/)).toBeVisible();
+            await pr.getByLabel('Pull request URL').fill(`https://github.com/atlas-e2e/does-not-exist/pull/${k.kind === 'task' ? 7 : 8}`);
             await pr.getByRole('button', { name: 'Add link' }).click();
             await expect(page.getByText('PR link added')).toBeVisible({ timeout: 15_000 });
             await expect(page.getByText(`#${k.kind === 'task' ? 7 : 8}`).first()).toBeVisible();

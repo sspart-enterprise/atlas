@@ -154,19 +154,22 @@ test.describe('Add repo, clone', () => {
         expect(existsSync(join(WORKSPACE, 'robin-repos-missing'))).toBe(false);
     });
 
-    test('the form refuses a non-GitHub URL and a bad name before posting', async ({ page }) => {
+    test('a GitLab URL needs a GitLab credential, and the form refuses a bad name before posting', async ({ page }) => {
         const dialog = await openAddRepo(page);
         await dialog.getByLabel('Repository URL').fill('https://gitlab.com/acme/web.git');
+        await expect(dialog.getByText('GitLab', { exact: true })).toBeVisible();
+        await expect(dialog.getByText('Add a GitLab credential in Admin → Service credentials first.')).toBeVisible();
         await dialog.getByLabel('Name').fill('Bad Name');
         await expect(dialog.getByText('Lowercase letters, digits and dashes (max 40).')).toBeVisible();
         await expect(dialog.getByRole('button', { name: 'Clone repo' })).toBeDisabled();
         await dialog.getByLabel('Name').fill('web');
         await expect(dialog.getByRole('button', { name: 'Clone repo' })).toBeDisabled();
+        // The server takes the GitLab URL but refuses the GitHub credential on it.
         const res = await page.request.post(`${API}/api/projects/${projectId}/repos`, {
             data: { mode: 'clone', name: 'web', repo_url: 'https://gitlab.com/acme/web.git', credential_id: credId },
         });
         expect(res.status()).toBe(400);
-        expect(await res.text()).toContain('Only https://github.com URLs are supported');
+        expect(await res.text()).toContain(`${CRED} is a GitHub credential; gitlab.com is a GitLab repo. Pick a GitLab credential.`);
         await page.keyboard.press('Escape');
     });
 

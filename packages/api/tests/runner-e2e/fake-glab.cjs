@@ -5,7 +5,8 @@
 //
 //   --version / auth status          the runner's probe (logged in)
 //   config get host                  the host glab is configured for: gitlab.com
-//   mr create … / mr update …        opens "the" MR: prints MR_URL (saves --description to ~/fake-glab-mr-body.md)
+//   mr create … / mr update …        opens "the" MR: prints MR_URL (saves --description to ~/fake-glab-mr-body.md);
+//                                    refused without `--repo REPO_URL`, and create without `--source-branch <branch>`
 //   mr view <branch> … --output json the MR's web_url
 //   api --hostname=gitlab.com projects/atlas-e2e-fake%2Frepo/merge_requests/7
 //                                    the MR as GitLab's API returns it; `~/fake-glab.json` { "state": "merged" } sets its state (default opened)
@@ -14,6 +15,8 @@ const { homedir } = require('node:os');
 const { basename, join } = require('node:path');
 
 const MR_URL = 'https://gitlab.com/atlas-e2e-fake/repo/-/merge_requests/7';
+// The test repo's git_url: glab must be pinned to it, not to the checkout's remote.
+const REPO_URL = 'https://gitlab.com/atlas-e2e-fake/repo.git';
 const MR_API = 'projects/atlas-e2e-fake%2Frepo/merge_requests/7';
 
 function main(args) {
@@ -23,6 +26,12 @@ function main(args) {
     if (cmd === 'auth' && sub === 'status') return 0;
     if (cmd === 'config' && sub === 'get' && args[2] === 'host') return out('gitlab.com'), 0;
     if (cmd === 'mr' && (sub === 'create' || sub === 'update')) {
+        const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+        const branch = sub === 'create' ? flag('--source-branch') : args[2];
+        if (flag('--repo') !== REPO_URL || !branch || branch.startsWith('-')) {
+            writeSync(2, `fake glab: mr ${sub} needs --repo ${REPO_URL} and a source branch: ${args.join(' ')}\n`);
+            return 1;
+        }
         const body = args.indexOf('--description');
         if (body >= 0) writeFileSync(join(homedir(), 'fake-glab-mr-body.md'), args[body + 1] ?? '');
         return out(MR_URL), 0;

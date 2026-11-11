@@ -10,7 +10,7 @@ import type { IssueType } from '@atlas/shared';
 import { useCreateIssueExternalLink } from '../hooks/useIssueExternalLinks.js';
 import { useToast } from '../hooks/useToast.js';
 import { useSettings } from '../hooks/useSettings.js';
-import { githubPrUrlRe } from '../utils/githubUrls.js';
+import { githubPrUrlRe, gitlabMrUrlRe } from '../utils/githubUrls.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 
 interface Props {
@@ -25,7 +25,10 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
     const [error, setError] = useState<string | null>(null);
     const createLink = useCreateIssueExternalLink(issueType, issueId);
     const toast = useToast();
-    const host = useSettings().data?.github_host ?? 'github.com';
+    const settings = useSettings().data;
+    const host = settings?.github_host ?? 'github.com';
+    // Empty until settings load: matches no MR URL rather than guessing a host.
+    const gitlabHost = settings?.gitlab_host ?? '';
 
     function handleClose() {
         if (createLink.isPending) return;
@@ -37,8 +40,10 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
     async function handleSubmit() {
         const trimmed = url.trim();
         // Same check the server runs; doing it here shows the error before the round-trip.
-        if (!githubPrUrlRe(host).test(trimmed)) {
-            setError(`Enter a GitHub PR URL — https://${host}/<owner>/<repo>/pull/<number>`);
+        if (!githubPrUrlRe(host).test(trimmed) && !(gitlabHost && gitlabMrUrlRe(gitlabHost).test(trimmed))) {
+            setError(
+                `Enter a pull request URL — https://${host}/<owner>/<repo>/pull/<number> or https://${gitlabHost}/<group>/<project>/-/merge_requests/<number>`
+            );
             return;
         }
         setError(null);
@@ -70,7 +75,7 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
                     <Box>
                         <Typography sx={{ fontSize: 16, fontWeight: 600 }}>Add PR link</Typography>
                         <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
-                            Attach a GitHub Pull Request URL to this item.
+                            Attach a GitHub pull request or a GitLab merge request to this item.
                         </Typography>
                     </Box>
                     <IconButton
@@ -94,7 +99,7 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
                     onKeyDown={(e) => {
                         if (e.key === 'Enter') void handleSubmit();
                     }}
-                    inputProps={{ 'aria-label': 'GitHub PR URL' }}
+                    inputProps={{ 'aria-label': 'Pull request URL' }}
                     error={Boolean(error)}
                     helperText={error ?? ' '}
                     disabled={createLink.isPending}

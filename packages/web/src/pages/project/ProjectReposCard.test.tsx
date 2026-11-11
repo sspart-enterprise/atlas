@@ -29,6 +29,7 @@ const WEB = makeProjectRepo({
 const CREDENTIAL = {
     id: 'cred-1',
     label: 'My PAT',
+    host: 'github',
     kind: 'pat',
     scope: 'repo',
     username: null,
@@ -316,6 +317,23 @@ describe('ProjectReposCard', () => {
         await waitFor(() =>
             expect(body).toEqual({ default_branch: 'develop', credential_id: 'cred-1' })
         );
+    });
+
+    it('the Edit dialog offers only credentials of the repo’s provider', async () => {
+        const gl = makeProjectRepo({ id: 'r-gl', name: 'gl', provider: 'gitlab', git_url: 'https://gitlab.com/acme/gl.git' });
+        mockRepos([gl]);
+        server.use(
+            http.get(`${BASE}/credentials`, () =>
+                HttpResponse.json([CREDENTIAL, { ...CREDENTIAL, id: 'cred-gl', label: 'GL bot', host: 'gitlab' }])
+            )
+        );
+        renderCard();
+
+        await clickRowAction('gl', 'Edit');
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.mouseDown(await within(dialog).findByRole('combobox'));
+        await screen.findByRole('option', { name: /GL bot/ });
+        expect(screen.queryByRole('option', { name: /My PAT/ })).toBeNull();
     });
 
     it('saves a repo’s default branch; setup scripts moved to the Setup tab', async () => {

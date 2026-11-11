@@ -13,7 +13,7 @@ describe('AddPrLinkDialog', () => {
         renderWithProviders(
             <AddPrLinkDialog open={false} onClose={vi.fn()} issueType="task" issueId="S1" />
         );
-        expect(screen.queryByLabelText('GitHub PR URL')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Pull request URL')).not.toBeInTheDocument();
     });
 
     it('shows the URL field and Add/Cancel buttons when open', () => {
@@ -21,7 +21,7 @@ describe('AddPrLinkDialog', () => {
         renderWithProviders(
             <AddPrLinkDialog open onClose={vi.fn()} issueType="task" issueId="S1" />
         );
-        expect(screen.getByLabelText('GitHub PR URL')).toBeInTheDocument();
+        expect(screen.getByLabelText('Pull request URL')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Add link/i })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Cancel/i })).toBeInTheDocument();
     });
@@ -38,12 +38,12 @@ describe('AddPrLinkDialog', () => {
         renderWithProviders(
             <AddPrLinkDialog open onClose={vi.fn()} issueType="task" issueId="S1" />
         );
-        const input = screen.getByLabelText('GitHub PR URL');
+        const input = screen.getByLabelText('Pull request URL');
         fireEvent.change(input, {
-            target: { value: 'https://gitlab.com/foo/bar/-/merge_requests/1' },
+            target: { value: 'https://bitbucket.org/foo/bar/pull-requests/1' },
         });
         fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
-        expect(screen.getByText(/GitHub PR URL/i)).toBeInTheDocument();
+        expect(screen.getByText(/Enter a pull request URL/i)).toBeInTheDocument();
         expect(calls).toEqual([]);
     });
 
@@ -72,7 +72,7 @@ describe('AddPrLinkDialog', () => {
         renderWithProviders(
             <AddPrLinkDialog open onClose={onClose} issueType="task" issueId="S1" />
         );
-        fireEvent.change(screen.getByLabelText('GitHub PR URL'), {
+        fireEvent.change(screen.getByLabelText('Pull request URL'), {
             target: { value: 'https://github.com/foo/bar/pull/42' },
         });
         fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
@@ -101,7 +101,7 @@ describe('AddPrLinkDialog', () => {
         renderWithProviders(
             <AddPrLinkDialog open onClose={onClose} issueType="task" issueId="S1" />
         );
-        const input = screen.getByLabelText('GitHub PR URL');
+        const input = screen.getByLabelText('Pull request URL');
         fireEvent.change(input, { target: { value: 'https://github.com/foo/bar/pull/9' } });
         fireEvent.keyDown(input, { key: 'Enter' });
         await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -130,15 +130,15 @@ describe('AddPrLinkDialog', () => {
         renderWithProviders(
             <AddPrLinkDialog open onClose={vi.fn()} issueType="task" issueId="S1" />
         );
-        const input = screen.getByLabelText('GitHub PR URL');
+        const input = screen.getByLabelText('Pull request URL');
         // Trigger a validation error first
         fireEvent.change(input, { target: { value: 'not-a-valid-url' } });
         fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
-        expect(screen.getByText(/GitHub PR URL/i)).toBeInTheDocument();
+        expect(screen.getByText(/Enter a pull request URL/i)).toBeInTheDocument();
         // Now change the input — error should clear
         fireEvent.change(input, { target: { value: 'https://github.com/owner/repo/pull/1' } });
         // Error text should be gone (helper text reverts to ' ')
-        expect(screen.queryByText(/Enter a GitHub PR URL/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Enter a pull request URL/i)).not.toBeInTheDocument();
     });
 
     it('API error from the server is shown inline', async () => {
@@ -151,7 +151,7 @@ describe('AddPrLinkDialog', () => {
         renderWithProviders(
             <AddPrLinkDialog open onClose={vi.fn()} issueType="task" issueId="S1" />
         );
-        fireEvent.change(screen.getByLabelText('GitHub PR URL'), {
+        fireEvent.change(screen.getByLabelText('Pull request URL'), {
             target: { value: 'https://github.com/foo/bar/pull/42' },
         });
         fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
@@ -174,19 +174,52 @@ describe('AddPrLinkDialog', () => {
         renderWithProviders(
             <AddPrLinkDialog open onClose={onClose} issueType="task" issueId="S1" />
         );
-        const input = screen.getByLabelText('GitHub PR URL');
+        const input = screen.getByLabelText('Pull request URL');
         await waitFor(() =>
             expect(input).toHaveAttribute('placeholder', 'https://ghe.example.com/owner/repo/pull/123')
         );
         fireEvent.change(input, { target: { value: 'https://github.com/o/r/pull/1' } });
         fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
         expect(
-            screen.getByText('Enter a GitHub PR URL — https://ghe.example.com/<owner>/<repo>/pull/<number>')
+            screen.getByText('Enter a pull request URL — https://ghe.example.com/<owner>/<repo>/pull/<number> or https://gitlab.com/<group>/<project>/-/merge_requests/<number>')
         ).toBeInTheDocument();
         fireEvent.change(input, { target: { value: 'https://ghe.example.com/o/r/pull/1' } });
         fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
         await waitFor(() => expect(onClose).toHaveBeenCalled());
         expect(posted).toEqual(['https://ghe.example.com/o/r/pull/1']);
+    });
+
+    it('accepts a GitLab MR URL on the configured host and refuses one on another host', async () => {
+        const posted: string[] = [];
+        const onClose = vi.fn();
+        server.use(
+            http.get('http://localhost:3000/api/settings', () =>
+                HttpResponse.json(makeOrgSettings({ gitlab_host: 'gitlab.example.com' }))
+            ),
+            ...defaultHandlers,
+            http.post('http://localhost:3000/api/issues/task/S1/external-links', async ({ request }) => {
+                posted.push(((await request.json()) as { url: string }).url);
+                return HttpResponse.json({ id: 1 });
+            })
+        );
+        renderWithProviders(
+            <AddPrLinkDialog open onClose={onClose} issueType="task" issueId="S1" />
+        );
+        expect(
+            screen.getByText('Attach a GitHub pull request or a GitLab merge request to this item.')
+        ).toBeInTheDocument();
+        const input = screen.getByLabelText('Pull request URL');
+        const add = () => fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
+        fireEvent.change(input, { target: { value: 'https://gitlab.com/grp/proj/-/merge_requests/3' } });
+        await waitFor(() => {
+            add();
+            expect(screen.getByText(/https:\/\/gitlab\.example\.com\/<group>/)).toBeInTheDocument();
+        });
+        expect(posted).toEqual([]);
+        fireEvent.change(input, { target: { value: 'https://gitlab.example.com/grp/sub/proj/-/merge_requests/3' } });
+        add();
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(posted).toEqual(['https://gitlab.example.com/grp/sub/proj/-/merge_requests/3']);
     });
 
     it('X button calls onClose', () => {
@@ -219,7 +252,7 @@ describe('AddPrLinkDialog', () => {
         renderWithProviders(
             <AddPrLinkDialog open onClose={vi.fn()} issueType="task" issueId="S1" />
         );
-        fireEvent.change(screen.getByLabelText('GitHub PR URL'), {
+        fireEvent.change(screen.getByLabelText('Pull request URL'), {
             target: { value: 'https://github.com/owner/repo/pull/1' },
         });
         // Click Add — mutation starts

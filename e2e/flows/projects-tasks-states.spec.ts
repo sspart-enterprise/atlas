@@ -530,7 +530,7 @@ test.describe('task and sub-task detail', () => {
         await goto(page, `/tasks/${t.id}`);
         await page.getByRole('button', { name: 'Add PR link' }).click();
         const pr = page.getByRole('dialog');
-        await pr.getByLabel('GitHub PR URL').fill('https://github.com/atlas-e2e/stoat/pull/9');
+        await pr.getByLabel('Pull request URL').fill('https://github.com/atlas-e2e/stoat/pull/9');
         await pr.getByRole('button', { name: 'Add link' }).click();
         await expect(toast(page, 'PR link added')).toBeVisible({ timeout: 15_000 });
         const status = page.getByRole('button', { name: /^Status/ });

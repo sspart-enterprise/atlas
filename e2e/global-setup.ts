@@ -44,6 +44,8 @@ const E2E_DATA_DIR = join(REPO_ROOT, 'e2e-logs', 'data');
 const FAKE_TELEGRAM_PORT = 6091;
 // github-issues-bridge.spec.ts runs a fake GitHub REST API here.
 const FAKE_GITHUB_API_PORT = 6092;
+// gitlab-delivery.spec.ts runs a fake GitLab REST API (v4) here.
+const FAKE_GITLAB_API_PORT = 6093;
 const LOG_DIR = join(REPO_ROOT, 'e2e-logs');
 const PID_FILE = join(LOG_DIR, 'pids.json');
 // flows/push-delivery.spec.ts runs a local HTTPS push service: web-push only
@@ -307,6 +309,8 @@ export function startApi(
                 // API honours this only with ATLAS_E2E=1 and a loopback URL (github-host.ts).
                 ATLAS_E2E: '1',
                 ATLAS_GITHUB_API_BASE: `http://127.0.0.1:${FAKE_GITHUB_API_PORT}`,
+                // GitLab MR and pipeline reads: same guard (git-providers/host-env.ts).
+                ATLAS_GITLAB_API_BASE: `http://127.0.0.1:${FAKE_GITLAB_API_PORT}`,
                 ...(existsSync(join(PUSH_TLS_DIR, 'cert.pem')) ? { NODE_EXTRA_CA_CERTS: join(PUSH_TLS_DIR, 'cert.pem') } : {}),
                 // Add repo specs clone / connect github.com/atlas-e2e/* from
                 // local bare repos (helpers/fake-github.ts).

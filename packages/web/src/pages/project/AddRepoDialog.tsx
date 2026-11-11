@@ -12,6 +12,7 @@ import LinearProgress from '@mui/material/LinearProgress';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import CloseRounded from '@mui/icons-material/CloseRounded';
+import { GIT_PROVIDER_LABELS } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
 import { useCloneJob } from '../../hooks/useCloneJob.js';
@@ -19,7 +20,7 @@ import { newJobId } from '../../hooks/sse-hub.js';
 import { useCloneProjectRepo, useConnectProjectRepo } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useSettings } from '../../hooks/useSettings.js';
-import { githubRepoUrlRe } from '../../utils/githubUrls.js';
+import { gitProviderOf, githubRepoUrlRe, repoUrlRe } from '../../utils/githubUrls.js';
 import { api } from '../../api/api.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { FolderPicker } from '../../components/FolderPicker.js';
@@ -42,8 +43,9 @@ interface Props {
     onClose: () => void;
 }
 
-function slugFromUrl(url: string, repoRe: RegExp): string {
-    const repo = url.trim().match(repoRe)?.[2] ?? '';
+// The URL's last path segment, without `.git`.
+function slugFromUrl(url: string): string {
+    const repo = url.trim().replace(/\/+$/, '').replace(/\.git$/i, '').split('/').pop() ?? '';
     return repo
         .toLowerCase()
         .replace(/[^a-z0-9-]+/g, '-')
@@ -57,8 +59,10 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const qc = useQueryClient();
     const toast = useToast();
     const { data: credentials = [] } = useCredentials();
-    const host = useSettings().data?.github_host ?? 'github.com';
-    const repoRe = githubRepoUrlRe(host);
+    const settings = useSettings().data;
+    const host = settings?.github_host ?? 'github.com';
+    // Empty until settings load: a GitLab URL reads as generic for that moment.
+    const gitlabHost = settings?.gitlab_host ?? '';
     const cloneRepo = useCloneProjectRepo(projectId);
     const connectRepo = useConnectProjectRepo(projectId);
 
@@ -73,14 +77,21 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const [connectError, setConnectError] = useState<ConnectError | null>(null);
     const job = useCloneJob(cloneId);
 
-    const name = nameChoice ?? slugFromUrl(repoUrl, repoRe);
-    const credentialId = credentialChoice ?? credentials[0]?.id ?? '';
+    const trimmedUrl = repoUrl.trim();
+    const provider = gitProviderOf(trimmedUrl, { github_host: host, gitlab_host: gitlabHost });
+    // GitHub keeps its exact <owner>/<repo> shape; the other providers' path rules live on the server.
+    const urlValid = (provider === 'github' ? githubRepoUrlRe(host) : repoUrlRe).test(trimmedUrl);
+    // The server refuses a credential of another provider, so offer only this URL's.
+    const offered = urlValid ? credentials.filter((c) => c.host === provider) : credentials;
+    const name = nameChoice ?? (urlValid ? slugFromUrl(trimmedUrl) : '');
+    const credentialId =
+        offered.find((c) => c.id === credentialChoice)?.id ?? offered[0]?.id ?? '';
     const cloning = cloneId !== null && job.status === 'cloning';
     const busy = cloning || cloneRepo.isPending || connectRepo.isPending;
     const nameInvalid = name !== '' && !NAME_RE.test(name);
     const canSubmit =
         NAME_RE.test(name) &&
-        repoRe.test(repoUrl.trim()) &&
+        urlValid &&
         credentialId !== '' &&
         (mode === 'clone' ? defaultBranch.trim() !== '' : folder.trim() !== '') &&
         !busy;
@@ -246,11 +257,18 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             placeholder={`https://${host}/acme/orion-web.git`}
                             helperText={
                                 mode === 'clone'
-                                    ? `HTTPS · ${host} only.`
+                                    ? `HTTPS. ${host} and ${gitlabHost} get pull requests; any other host is push only.`
                                     : "We verify this matches the folder's remote."
                             }
-                            sx={{ mb: 3 }}
+                            sx={{ mb: urlValid ? 1 : 3 }}
                         />
+                        {urlValid && (
+                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mb: 3 }}>
+                                {provider === 'generic'
+                                    ? 'Generic git: push only (no pull requests)'
+                                    : GIT_PROVIDER_LABELS[provider]}
+                            </Typography>
+                        )}
 
                         <Box
                             sx={{
@@ -290,11 +308,14 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                         </Box>
 
                         <CredentialSelect
-                            credentials={credentials}
+                            credentials={offered}
                             value={credentialId}
                             onChange={setCredentialChoice}
                             onManage={manageCredentials}
                             githubHost={host}
+                            {...(urlValid && {
+                                emptyMessage: `Add a ${GIT_PROVIDER_LABELS[provider]} credential in Admin → Service credentials first.`,
+                            })}
                         />
                     </>
                 )}

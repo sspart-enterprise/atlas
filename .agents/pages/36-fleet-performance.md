@@ -21,7 +21,7 @@ Every agent that took a workflow step in the window, side by side, plus what the
 - **Window** toggle (mode tier): `30 days` / `90 days` (default 90). Stored in the URL as `?days=30` (90 clears the param); pressing the selected button keeps it.
 
 **Delivery tiles** (`KpiTile` ×4)
-- **PRs merged** — `prs_merged`, caption `of {prs_opened} opened`. Merged = the PR link's last polled GitHub state.
+- **PRs merged** — `prs_merged`, caption `of {prs_opened} opened`. Merged = the PR link's last polled state on its git host (GitHub PR or GitLab MR); the KPI caption reads "Merged as last checked on the git host."
 - **Cost per merged Task** — `cost_per_merged_task_usd` or `—`; caption "<tasks_merged> delivered · every step, failed ones too" (tooltip: every step of the delivered Tasks' runs, Task run and sub-task runs, failed ones included, ÷ Tasks whose every PR merged). Per Task, not per PR: a multi-repo Task opens one PR per repo, and dividing by PRs halved the price of every two-repo delivery.
 - **Median time to PR** — `median_s_to_pr` as `45s` / `12m` / `1.5h` / `3.0d`, or `—`; caption "from run start".
 - **Owner interventions per Task** — `per_task` to one decimal, or `—`; caption `{parked} over {tasks} Tasks since {date}` where the date is when park history began (migration 024), or "not recorded yet". Runs that started before that date are left out rather than counted as zero.
@@ -55,7 +55,7 @@ Every agent that took a workflow step in the window, side by side, plus what the
 
 ## Edge cases / quirks
 - Agent-test items (`items.is_test`) are excluded from the delivery tiles but not from the agent rows — the same scope as the Performance tab, which counts any workflow step. (Analytics → Workflows leaves them out of its agent rows via `exclude_test_items`; this page does not.)
-- `pr_state` is whatever the PR poller last saw; a merge GitHub has not been asked about yet counts as opened, not merged.
+- `pr_state` is whatever the PR poller last saw; a merge the git host has not been asked about yet counts as opened, not merged.
 - No sidenav entry: the page sits under **Agents**, which stays highlighted (`/agents/…` prefix match).
 
 ## Connectivity

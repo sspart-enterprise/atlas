@@ -339,7 +339,8 @@ function EditRepoDialog({
                 />
                 <Box sx={{ mt: 2 }}>
                     <CredentialSelect
-                        credentials={credentials}
+                        // The server refuses a credential of another provider.
+                        credentials={credentials.filter((c) => c.host === repo.provider)}
                         value={credentialId}
                         onChange={setCredentialId}
                         onManage={() => {

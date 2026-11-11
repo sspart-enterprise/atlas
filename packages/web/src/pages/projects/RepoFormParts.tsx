@@ -45,6 +45,8 @@ interface CredentialSelectProps {
     onManage: () => void;
     /** `github_host` from settings. */
     githubHost?: string;
+    /** Shown instead of the picker when `credentials` is empty. */
+    emptyMessage?: string;
 }
 
 export function CredentialSelect({
@@ -53,6 +55,7 @@ export function CredentialSelect({
     onChange,
     onManage,
     githubHost = 'github.com',
+    emptyMessage = 'No credentials saved yet. Add a Personal Access Token first.',
 }: CredentialSelectProps) {
     return (
         <>
@@ -87,7 +90,7 @@ export function CredentialSelect({
                         '& .MuiAlert-message': { fontSize: 13 },
                     }}
                 >
-                    No credentials saved yet. Add a Personal Access Token first.
+                    {emptyMessage}
                 </Alert>
             ) : (
                 <Select

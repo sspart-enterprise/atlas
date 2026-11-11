@@ -12,6 +12,7 @@ const BASE = 'http://localhost:3000/api';
 const CREDENTIAL = {
     id: 'cred-1',
     label: 'My PAT',
+    host: 'github',
     kind: 'pat',
     scope: 'repo',
     username: null,
@@ -83,13 +84,60 @@ describe('AddRepoDialog', () => {
         );
         renderDialog();
         await screen.findByText(/My PAT/);
-        expect(await screen.findByText('HTTPS · ghe.example.com only.')).toBeInTheDocument();
+        expect(
+            await screen.findByText(
+                'HTTPS. ghe.example.com and gitlab.com get pull requests; any other host is push only.'
+            )
+        ).toBeInTheDocument();
         expect(url()).toHaveAttribute('placeholder', 'https://ghe.example.com/acme/orion-web.git');
         fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
         fireEvent.change(name(), { target: { value: 'web' } });
         expect(cloneButton()).toBeDisabled();
         fireEvent.change(url(), { target: { value: 'https://ghe.example.com/acme/web.git' } });
         await waitFor(() => expect(cloneButton()).toBeEnabled());
+    });
+
+    it('a GitLab URL lists only GitLab credentials and names the provider', async () => {
+        server.use(
+            http.get(`${BASE}/settings`, () =>
+                HttpResponse.json(makeOrgSettings({ gitlab_host: 'gitlab.example.com' }))
+            ),
+            http.get(`${BASE}/credentials`, () =>
+                HttpResponse.json([CREDENTIAL, { ...CREDENTIAL, id: 'cred-gl', label: 'GL bot', host: 'gitlab' }])
+            )
+        );
+        let body: unknown;
+        server.use(
+            http.post(`${BASE}/projects/p1/repos`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json({ clone_id: 'x', destination: '/ws/proj' }, { status: 202 });
+            })
+        );
+        renderDialog();
+        await screen.findByText(/gitlab\.example\.com get pull requests/);
+        fireEvent.change(url(), { target: { value: 'https://gitlab.example.com/grp/sub/proj.git' } });
+        expect(name()).toHaveValue('proj');
+        expect(screen.getByText('GitLab')).toBeInTheDocument();
+        expect(screen.getByText('GitLab · GL bot')).toBeInTheDocument();
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Git credential' }));
+        expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([expect.stringContaining('GL bot')]);
+        fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+        await waitFor(() => expect(cloneButton()).toBeEnabled());
+        fireEvent.click(cloneButton());
+        await waitFor(() => expect(body).toMatchObject({ credential_id: 'cred-gl' }));
+    });
+
+    it('a generic URL says push only, and with no generic credential submit stays disabled', async () => {
+        renderDialog();
+        await screen.findByText(/My PAT/);
+        fireEvent.change(url(), { target: { value: 'https://git.example.com/acme/web.git' } });
+        expect(name()).toHaveValue('web');
+        expect(screen.getByText('Generic git: push only (no pull requests)')).toBeInTheDocument();
+        expect(
+            screen.getByText('Add a Generic git credential in Admin → Service credentials first.')
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('combobox', { name: 'Git credential' })).toBeNull();
+        expect(cloneButton()).toBeDisabled();
     });
 
     it('flags an invalid name and keeps submit disabled', async () => {

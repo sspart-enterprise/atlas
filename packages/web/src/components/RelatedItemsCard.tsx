@@ -105,7 +105,7 @@ export function RelatedItemsCard({
     const links: IIssueLinkRow[] = propLinks ?? fetchedLinks;
     const allExtLinks: IItemExternalLink[] = propExtLinks ?? fetchedExtLinks;
     // Client-side scheme allowlist defence-in-depth: AddPrLinkDialog rejects
-    // non-GitHub-PR URLs at ADD time, but if the server-side validator is ever
+    // anything but a GitHub PR or GitLab MR URL at ADD time, but if the server-side validator is ever
     // loosened OR a marketplace import writes a row directly, we don't want an
     // XSS-capable `javascript:` / `data:` URL to render as an anchor.
     const extLinks = allExtLinks.filter(
@@ -658,7 +658,7 @@ export function RelatedItemsCard({
                 title="Remove this PR link?"
                 body={`Atlas stops tracking ${
                     unlinkingPr?.external_ref ? `#${unlinkingPr.external_ref}` : 'this pull request'
-                } on this item, and stops updating its status here.\n\nThe pull request itself is left exactly as it is — nothing is closed, merged or deleted on GitHub. You can link it again with "Add PR link".`}
+                } on this item, and stops updating its status here.\n\nThe pull request itself is left exactly as it is — nothing is closed, merged or deleted on the git host. You can link it again with "Add PR link".`}
                 confirmLabel="Remove"
                 tone="destructive"
                 busy={deleteExtLink.isPending}

@@ -64,7 +64,7 @@ function DeliveryTiles({ d }: { d: FleetDelivery }) {
                 dotColor={ATLAS_PALETTE.success}
                 value={<Box component="span" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>{d.prs_merged}</Box>}
                 caption={`of ${d.prs_opened} opened`}
-                captionTitle="Merged as last checked on GitHub. Agent-test Tasks are not counted."
+                captionTitle="Merged as last checked on the git host. Agent-test Tasks are not counted."
             />
             <KpiTile
                 label="Cost per merged Task"
