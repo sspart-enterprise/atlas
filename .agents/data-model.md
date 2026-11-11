@@ -535,6 +535,13 @@ Table `transcript_search`: `id bigserial, run_id text UNIQUE NULL (FK → agent_
 - Written at completion by `services/transcript-search.ts`: `completeRun` and `errorRun` (`agent-runner.ts`) and `ingestTranscript` (`cli-transcript-ingest.ts`, when a transcript was stored); re-indexing replaces `body`. Index writes never throw. Rows for older transcripts are backfilled in the background at boot (`main.ts`, 25 runs + 25 sessions per batch, `ON CONFLICT DO NOTHING`, safe on two replicas). Runs reaped or watchdogged are indexed by 5a's reaper task (ruling D13), not here.
 - Deleting the run or session deletes its row (FK CASCADE), so `TRUNCATE` CASCADE from `agent_runs` / `cli_sessions` clears it in tests.
 
+### Multi-replica state (Wave 5a, migration 023)
+One migration holds every table and column of the multi-replica plan (ADR 0041). No foreign key points at `api_replicas`: a dead replica's row is deleted while its id is still needed on the rows it owned. None of these tables has an FK, so `tests/_pg-db.ts` lists all three in `TRUNCATE_TABLES`.
+- `api_replicas`: `id text PK (replicaId(), a dashless UUID per process), hostname text, execution text ('runner' | 'local'), started_at, heartbeat_at timestamptz`. Written by `services/replica.ts`: heartbeat every 10 s on the DB clock; a row older than 30 s is a dead replica, claimed and deleted by a survivor; `stopReplica` sets `heartbeat_at = 'epoch'`.
+- `cluster_ticks`: `name text PK, last_run_at timestamptz` — once-per-cluster ticks (Task 4).
+- `runner_device_codes`: `device_code_hash text PK, user_code text UNIQUE, pending_enc text, expires_at timestamptz` — `atlas-runner configure` codes shared by every replica (Task 9).
+- `runners.connected_replica`, `runners.connected_instance` (Task 6), `runner_jobs.replica_id` (Task 7), `agent_runs.replica_id` (Task 5): text, null until those tasks write them.
+
 ### `items_live` (migration 016, filter dropped by 002)
 
 **2026-09-28 — reversed (migration 002, ADR 0023 amendment).** The view no longer filters: test items appear in every list, count, search and aggregate, tagged "Test" in the web (`TestItemTag`). The Owner's reason: "the test created EXI-2 and I can't see it" is a bug, and test noise belongs in its own project rather than hidden inside a real one — so tests now default to the **Tests sandbox project** (`projects.is_test_sandbox`). The view keeps its name so its readers did not change; `is_test` still scopes the delete cleanup and keeps test PRs out of fleet delivery stats. The history below is why it was hidden.

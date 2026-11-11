@@ -61,7 +61,7 @@ Point your ingress at that port and open `ATLAS_PUBLIC_URL`.
 
 ## 3. First boot: the setup token
 
-A fresh install has no users. The server prints a one-time **setup token** to its log:
+A fresh install has no users. The server prints a **setup token** to its log:
 
 ```sh
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs atlas | grep "setup token"
@@ -70,8 +70,8 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs atlas | 
 
 Open `https://atlas.acme.com/setup` and enter the token. The wizard creates the first **org admin**
 (a break-glass email + password account), the organisation name and timezone, and optionally the
-licence and SSO. The token works once; after setup, `/setup` is closed. If the container restarts
-before setup is finished, it prints a new token.
+licence and SSO. After setup, `/setup` is closed and the token no longer works. The token is derived from
+`ATLAS_MASTER_KEY` and the install, so a restart before setup is finished prints the same token.
 
 Keep the break-glass account even after SSO works: it is how an admin signs in if the identity
 provider is unreachable.

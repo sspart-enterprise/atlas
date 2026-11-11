@@ -64,6 +64,19 @@ describe('first-boot setup', () => {
         expect(await ensureSetupToken(silent)).toBeNull();
     });
 
+    it('g) the setup token is the same on every call (every replica, every restart) and completes setup', async () => {
+        const t1 = (await ensureSetupToken(silent)) as string;
+        const t2 = (await ensureSetupToken(silent)) as string;
+        expect(t1).toBe(t2);
+        expect((await post(body(t1))).statusCode).toBe(201);
+    });
+
+    it('a token from a different install is refused', async () => {
+        const token = (await ensureSetupToken(silent)) as string;
+        await testDb.updateTable('org_settings').set({ install_id: 'another-install' }).where('id', '=', 1).execute();
+        expect((await post(body(token))).statusCode).toBe(401);
+    });
+
     it('rejects a wrong token with 401 and creates nothing', async () => {
         await ensureSetupToken(silent);
         const res = await post(body('wrong-token'));

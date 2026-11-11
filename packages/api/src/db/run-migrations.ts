@@ -1,12 +1,13 @@
 import Knex from 'knex';
 import config from './knex-config.js';
+import { withBootLock } from './boot-lock.js';
 
 async function main(): Promise<void> {
     const action = process.argv[2] ?? 'latest';
     const knex = Knex(config);
     try {
         if (action === 'latest') {
-            const [batch, migrations] = await knex.migrate.latest();
+            const [batch, migrations] = await withBootLock(knex, () => knex.migrate.latest());
             if ((migrations as string[]).length === 0) {
                 console.log('[db] schema is already up to date');
             } else {

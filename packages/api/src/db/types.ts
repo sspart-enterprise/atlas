@@ -764,6 +764,8 @@ export interface AgentRunsTable {
     triggered_by_user_id: StrN;
     /** Migration 003 (P3) — the runner that executed the step. */
     runner_id: StrN;
+    /** Migration 023 — the API replica driving the step. */
+    replica_id: StrN;
 }
 
 export interface CommentsTable {
@@ -1143,6 +1145,32 @@ export interface DB {
     budgets: BudgetsTable;
     eval_scorecards: EvalScorecardsTable;
     transcript_search: TranscriptSearchTable;
+    api_replicas: ApiReplicasTable;
+    cluster_ticks: ClusterTicksTable;
+    runner_device_codes: RunnerDeviceCodesTable;
+}
+
+// Migration 023 — one row per live API process (`services/replica.ts`).
+export interface ApiReplicasTable {
+    id: string;
+    hostname: string;
+    execution: string;
+    started_at: ColumnType<Date, string | undefined, never>;
+    heartbeat_at: ColumnType<Date, string | undefined, string>;
+}
+
+// Migration 023 — last run of each once-per-cluster tick, on the database clock.
+export interface ClusterTicksTable {
+    name: string;
+    last_run_at: ColumnType<Date, string, string>;
+}
+
+// Migration 023 — `atlas-runner configure` device codes, shared by every replica.
+export interface RunnerDeviceCodesTable {
+    device_code_hash: string;
+    user_code: string;
+    pending_enc: string;
+    expires_at: ColumnType<Date, string, string>;
 }
 
 // Migration 022 — the searchable extract of a finished run or terminal
@@ -1203,6 +1231,9 @@ export interface RunnersTable {
     last_seen_at: TSn;
     revoked_at: TSn;
     created_at: CreatedAt;
+    /** Migration 023 — the API replica holding the runner's socket, and the runner process on it. */
+    connected_replica: StrN;
+    connected_instance: StrN;
 }
 
 export interface RunnerCheckoutsTable {
@@ -1226,6 +1257,8 @@ export interface RunnerJobsTable {
     created_at: CreatedAt;
     started_at: TSn;
     finished_at: TSn;
+    /** Migration 023 — the API replica that sent the job and waits for its result. */
+    replica_id: StrN;
 }
 
 // 2026-06-22 — Terminal v1. PTY-backed Claude Code sessions hosted in

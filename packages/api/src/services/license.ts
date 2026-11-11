@@ -89,7 +89,7 @@ function currentState(now: Date): LicenseState {
     return cache.error ? 'invalid' : licenseState(cache.payload, now);
 }
 
-async function installId(ex: Executor = db): Promise<string> {
+export async function installId(ex: Executor = db): Promise<string> {
     await ex
         .updateTable('org_settings')
         .set({ install_id: randomUUID() })

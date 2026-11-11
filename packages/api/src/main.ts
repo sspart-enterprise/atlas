@@ -17,6 +17,8 @@ import { assertMasterKey } from './services/crypto.js';
 import { githubHost } from './services/github-host.js';
 import { ensureSetupToken } from './services/setup.js';
 import { initLicense } from './services/license.js';
+import { withBootLock } from './db/boot-lock.js';
+import { liveReplicaIds, setReplicaState, startReplica, stopReplica } from './services/replica.js';
 import { registerStaticWeb } from './plugins/static-web.js';
 
 const isDev = process.env['NODE_ENV'] !== 'production';
@@ -176,8 +178,38 @@ async function main(): Promise<void> {
     await bootStep('ATLAS_GITHUB_HOST check', async () => {
         githubHost();
     });
-    await bootStep('migration', migrateLatest);
-    await bootStep('seed', runSeed);
+    // Migrations, seed and catalog syncs run on one replica at a time: a
+    // second replica booting beside the first waits here, then finds the
+    // work done.
+    const bootKnex = Knex(knexConfig);
+    try {
+        await withBootLock(bootKnex, async () => {
+            await bootStep('migration', migrateLatest);
+            await bootStep('seed', runSeed);
+            // Replace the migration's one-shot tool_catalog seed with a per-boot
+            // re-sync from the canonical MCP tool list in services/tool-catalog-sync.ts.
+            // Keeps the Settings → Allowed Tools matrix in sync with what MCP actually
+            // exposes; updating that list is the only thing needed when MCP gains or
+            // loses a tool.
+            await bootStep('tool catalog sync', syncToolCatalog);
+            // Reapply seeded prompts (only when prompt_version === 1, i.e. owner
+            // hasn't edited). No generated mcp-config.json is needed: a FREEDOM run
+            // inherits the Owner's user-level MCP config (Atlas + Atlassian +
+            // Playwright + …), and an item-attached run is confined instead — Claude
+            // by a strict, Atlas-only MCP config, Copilot by `--deny-tool` per server.
+            // See `CLI_DIALECTS` in packages/shared/src/cli/dialects.ts.
+            await bootStep('agent defaults sync', syncAgentDefaults);
+            // Verify the stored licence (and seed ATLAS_LICENSE) before
+            // the first request or tick reads the cached result.
+            await bootStep('license', () => initLicense({ warn: (msg) => console.warn(msg) }));
+        });
+    } finally {
+        await bootKnex.destroy();
+    }
+    await bootStep('replica', () => startReplica());
+    if (liveReplicaIds().length > 1) {
+        console.warn('[replica] another API replica is alive. Running more than one replica is not supported yet.');
+    }
     // Boot-time reap: every in_progress row is by definition a leftover
     // from a prior process (this process just started; the registry is
     // empty), so a 60 s cutoff is the right floor — only protects rows
@@ -204,23 +236,6 @@ async function main(): Promise<void> {
     // leaving a tmpfile that has decrypted secrets inlined into its
     // body. See `services/project-setup-runner.ts`.
     await bootStep('orphan setup tmpfile sweep', () => sweepOrphanSetupTmpfiles().then(() => undefined));
-    // Replace the migration's one-shot tool_catalog seed with a per-boot
-    // re-sync from the canonical MCP tool list in services/tool-catalog-sync.ts.
-    // Keeps the Settings → Allowed Tools matrix in sync with what MCP actually
-    // exposes; updating that list is the only thing needed when MCP gains or
-    // loses a tool.
-    await bootStep('tool catalog sync', syncToolCatalog);
-    // Reapply seeded prompts (only when prompt_version === 1, i.e. owner
-    // hasn't edited). No generated mcp-config.json is needed: a FREEDOM run
-    // inherits the Owner's user-level MCP config (Atlas + Atlassian +
-    // Playwright + …), and an item-attached run is confined instead — Claude
-    // by a strict, Atlas-only MCP config, Copilot by `--deny-tool` per server.
-    // See `CLI_DIALECTS` in packages/shared/src/cli/dialects.ts.
-    await bootStep('agent defaults sync', syncAgentDefaults);
-    // Verify the stored licence (and seed ATLAS_LICENSE) before
-    // the first request or tick reads the cached result.
-    await bootStep('license', () => initLicense({ warn: (msg) => console.warn(msg) }));
-
     // Migrations may succeed against one DB and the runtime then point at a
     // different one if env vars drift between steps; ping confirms the
     // runtime can actually talk to the DB before the port is bound.
@@ -301,6 +316,10 @@ async function main(): Promise<void> {
         if (shuttingDown) return;
         shuttingDown = true;
         server.log.info(`[api] ${signal} received — shutting down`);
+        // The balancer stops routing here first. Later steps keep this order:
+        // anything that still broadcasts runs before stopReplica, and the
+        // MCP host and HTTP server close last.
+        setReplicaState('draining');
         try {
             const { stopAgentSchedulerPoller } = await import(
                 './services/agent-schedule-registry.js'
@@ -310,6 +329,10 @@ async function main(): Promise<void> {
                 clearInterval(orphanReaperTimer);
                 orphanReaperTimer = null;
             }
+            // A database already gone must not keep the HTTP server open; the row then goes stale in 30 s.
+            await stopReplica().catch((err: unknown) => {
+                server.log.warn({ err }, '[replica] could not mark this replica stopped');
+            });
             await stopMcpHost(mcpHost);
             await server.close();
         } catch (err) {
@@ -327,6 +350,7 @@ async function main(): Promise<void> {
 
     try {
         await server.listen({ port: PORT, host: HOST });
+        setReplicaState('ready');
         console.log(
             `\nAtlas API running at http://${HOST}:${PORT} (env: ${isDev ? 'dev' : 'prod'})\n`,
         );

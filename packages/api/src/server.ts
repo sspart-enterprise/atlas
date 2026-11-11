@@ -62,6 +62,9 @@ import { budgetsRoutes } from './routes/budgets.js';
 import { runnersRoutes } from './routes/runners.js';
 import type { ApiErrorBody } from '@atlas/shared';
 import { registerCompression } from './plugins/compression.js';
+import { sql } from 'kysely';
+import { db } from './db/kysely-client.js';
+import { replicaId, replicaState } from './services/replica.js';
 
 // ATLAS_LOG_LEVEL is the source of truth for the Fastify logger level.
 // Set in the deployment env; a change takes effect
@@ -378,6 +381,19 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
         service: 'atlas-api',
         version: ATLAS_VERSION,
     }));
+
+    // The load balancer's health check: 200 only while this replica takes traffic.
+    server.get('/api/ready', async (_req, reply) => {
+        const replica = replicaId();
+        const status = replicaState();
+        if (status !== 'ready') return reply.code(503).send({ status, replica });
+        try {
+            await sql`select 1`.execute(db);
+        } catch {
+            return reply.code(503).send({ status: 'unavailable', replica });
+        }
+        return { status, replica };
+    });
 
     registerWorkflowItemLock(server);
     await server.register(authRoutes);

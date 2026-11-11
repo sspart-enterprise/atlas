@@ -29,6 +29,7 @@ declare module 'fastify' {
 /** `METHOD /route-pattern` the login flow needs before anyone is signed in. */
 export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
     'GET /api/health',
+    'GET /api/ready',
     'GET /api/setup/status',
     'POST /api/setup',
     'GET /api/auth/config',

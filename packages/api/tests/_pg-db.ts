@@ -131,6 +131,10 @@ const TRUNCATE_TABLES = [
     'marketplace_agents',
     // Migration 021 — golden-set scorecards; no FK, so CASCADE never reaches it.
     'eval_scorecards',
+    // Migration 023 — multi-replica state; no FKs.
+    'api_replicas',
+    'cluster_ticks',
+    'runner_device_codes',
     // Last: every personal/attribution column references it.
     'users',
 ] as const;
