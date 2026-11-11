@@ -905,6 +905,26 @@ export const UpdateJiraSourceSchema = z
     .partial()
     .strict();
 
+const GITHUB_ISSUE_LABELS = z.array(z.string().trim().min(1).max(50)).min(1).max(10);
+
+/** POST GitHub Issues source — one repo + the labels an issue must all carry. */
+export const CreateGithubIssueSourceSchema = z
+    .object({
+        repo_id: z.string().min(1),
+        labels: GITHUB_ISSUE_LABELS,
+        workflow_id: z.string().min(1).nullable().default(null),
+    })
+    .strict();
+
+/** PATCH GitHub Issues source. The repo is fixed; written out for the same reason as UpdateJiraSourceSchema. */
+export const UpdateGithubIssueSourceSchema = z
+    .object({
+        labels: GITHUB_ISSUE_LABELS,
+        workflow_id: z.string().min(1).nullable(),
+    })
+    .partial()
+    .strict();
+
 /** POST /api/me/jira/test — omitted fields fall back to the saved config. */
 export const TestJiraConnectionSchema = z
     .object({

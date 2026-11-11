@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
     AnalyticsQuerySchema,
     CreateJiraSourceSchema,
+    CreateGithubIssueSourceSchema,
+    UpdateGithubIssueSourceSchema,
     JiraStatusMapSchema,
     UpdateExternalNotificationSchema,
     UpdateJiraConfigSchema,
@@ -1121,5 +1123,16 @@ describe('runner labels', () => {
     it('workflow and project schemas take the new fields', () => {
         expect(UpdateWorkflowSchema.parse({ runner_labels: ['gpu'] })).toEqual({ runner_labels: ['gpu'] });
         expect(UpdateProjectSchema.parse({ shared_runners: true })).toEqual({ shared_runners: true });
+    });
+});
+
+describe('GitHub Issues source schemas', () => {
+    it('a GitHub Issues source needs 1–10 non-empty labels', () => {
+        expect(CreateGithubIssueSourceSchema.safeParse({ repo_id: 'r1', labels: ['atlas'] }).success).toBe(true);
+        for (const labels of [[], [''], Array(11).fill('x')])
+            expect(CreateGithubIssueSourceSchema.safeParse({ repo_id: 'r1', labels }).success).toBe(false);
+    });
+    it('UpdateGithubIssueSourceSchema refuses repo_id', () => {
+        expect(UpdateGithubIssueSourceSchema.safeParse({ repo_id: 'r2' }).success).toBe(false);
     });
 });

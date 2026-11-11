@@ -246,7 +246,7 @@ Since 2026-09-12 `create()` resolves a missing `agent_id` from the item's live r
 **Owner reply resumes a parked workflow run (ADR 0014).** When the Owner comments on an item whose workflow run is `waiting_for_owner`, `create()` claims the run inside the comment's transaction (run → `running`, item → `in_progress`, `status_changed` event with `detail='resumed_by_owner_reply'`), broadcasts `counts_changed` after commit, and calls `workflow-engine.continueResumedRun` in the background: a run parked on an Owner node follows its pass connection; a run parked on an agent node re-runs that step with `loop_count` reset. With Sub-tasks steps (ADR 0015) a parked sub-task parks both runs: a reply on the sub-task resumes its child run and flips the Task run back to `running`; a reply on the Task resumes the Task run, which resumes the waiting child. Agent comments never trigger it; an item without a parked run is left alone.
 
 ### IItemExternalLink
-Off-platform URL attached to an item: `link_kind='pull_request'`, or `'jira_issue'` (migration 042; written only by the Jira bridge, with `external_ref` = the Jira key and `title` = its summary). Table `item_external_links` (migration 020), UNIQUE `(item_id, url)`, cascades on item delete. `EXTERNAL_LINK_KINDS` (what the UI and MCP may add by hand) stays `['pull_request']`.
+Off-platform URL attached to an item: `link_kind='pull_request'`, `'jira_issue'` (migration 042; written only by the Jira bridge, with `external_ref` = the Jira key and `title` = its summary), or `'github_issue'` (`019_github_issues`; written only by the GitHub Issues bridge, ADR 0039, with `external_ref` = `<repo name>#<n>` and `title` = the issue title). Table `item_external_links` (migration 020), UNIQUE `(item_id, url)`, cascades on item delete. `EXTERNAL_LINK_KINDS` (what the UI and MCP may add by hand) stays `['pull_request']`.
 
 Fields: `id, item_id, link_kind, url, title, external_ref, created_at, created_by_run_id, pr_state, ci_state, ci_failing_checks`.
 
@@ -295,6 +295,24 @@ source already owns.
 - `id` (Jira attachment id) PK, `jira_key`, `item_id`, `filename`, `mime_type`, `size`.
 - `path`: the local copy under `<dataDir>/jira-attachments/`. It is NULL when not copied, and `skipped_reason` says why (`over 25 MB`).
 - A failed download writes no row, so the next sync retries it. A file removed in Jira drops its row. Settings → Reset deletes the rows and the folder.
+
+### IGithubIssueSource / github_issue_sources / github_issues (ADR 0039, `019_github_issues`)
+The GitHub Issues bridge syncs with the repo's own credential (`project_repos.credential_id`); there is no per-user connection.
+
+`github_issue_sources` — one row per **repo + labels** combo in a project:
+- `id serial PRIMARY KEY`; `project_id` → `projects` and `repo_id` → `project_repos`, both `ON DELETE CASCADE`.
+- `labels jsonb` — 1–10 non-empty names (≤ 50 chars, `CreateGithubIssueSourceSchema`); an open issue carrying **every** label is imported. `UpdateGithubIssueSourceSchema` cannot change `repo_id`.
+- `workflow_id` → `workflows` `ON DELETE SET NULL` (null leaves imported Tasks as drafts with a `needs_you` notification).
+- `owner_user_id` → `users` `ON DELETE SET NULL`: the creator, who owns the imported Tasks. `IGithubIssueSource` adds `owner_name` (joined).
+- `last_sync_at`, `last_sync_ok`, `last_sync_message`: the source's last pass.
+
+`github_issues` is DB-only, one row per imported issue:
+- `id serial`; `github_repo` (`owner/name`, lowercased) + `number` is UNIQUE **globally**: a repo linked to two projects imports an issue into the first source that sees it only.
+- `item_id` UNIQUE → the Task, SET NULL when the Task is deleted; such an issue is never imported again.
+- `repo_id` → `project_repos` `ON DELETE SET NULL`: whose credential posts back.
+- `url`, `state` ∈ `open | closed`, `author_trusted` (author association `OWNER`/`MEMBER`/`COLLABORATOR`; an untrusted author's issue is never refreshed after import).
+- `synced_title` / `synced_description`: what the bridge last wrote, so an Atlas edit is kept.
+- `posted_comment_ids jsonb` (default `[]`): comments the bridge posted; `pushed_status`: the last status announced; `done_synced_at`: set once the issue is closed for a `done` Task.
 
 ### IIssueEvent (audit log)
 **Why this entity exists**: Status and assignment changes need an audit trail the UI can render alongside comments â€” otherwise the Owner sees "this is in_dev" but can't tell who moved it there or when. Structured fields (event_type, field, from_value, to_value) make events queryable and machine-renderable in a way that free-text comments can't be. Kept distinct from IComment so the activity feed can render status pills differently from quoted text.

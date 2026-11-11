@@ -611,10 +611,47 @@ export interface JiraAttachmentsTable {
     created_at: CreatedAt;
 }
 
+// Migration 019 — GitHub Issues bridge. A source is one repo + labels; jsonb
+// columns are written as JSON strings, like the Jira tables.
+export interface GithubIssueSourcesTable {
+    id: Generated<number>;
+    project_id: string;
+    repo_id: string;
+    labels: ColumnType<string[], string, string>;
+    workflow_id: StrN;
+    owner_user_id: StrN;
+    last_sync_at: TSD;
+    last_sync_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+    last_sync_message: StrN;
+    created_at: CreatedAt;
+}
+
+// One row per imported issue, keyed globally by (github_repo, number).
+// `item_id` goes null when the Task is deleted; the row stays so the issue is
+// never imported again.
+export interface GithubIssuesTable {
+    id: Generated<number>;
+    /** "owner/name", lowercased. */
+    github_repo: string;
+    number: number;
+    item_id: StrN;
+    /** Whose credential posts back. */
+    repo_id: StrN;
+    url: string;
+    state: 'open' | 'closed';
+    author_trusted: boolean;
+    synced_title: string;
+    synced_description: string;
+    posted_comment_ids: ColumnType<string[], string | undefined, string>;
+    pushed_status: StrN;
+    done_synced_at: TSD;
+    created_at: CreatedAt;
+}
+
 export interface ItemExternalLinksTable {
     id: Generated<number>;
     item_id: string;
-    link_kind: 'pull_request' | 'jira_issue';
+    link_kind: 'pull_request' | 'jira_issue' | 'github_issue';
     url: string;
     title: StrN;
     external_ref: StrN;
@@ -1082,6 +1119,8 @@ export interface DB {
     item_external_links: ItemExternalLinksTable;
     jira_sources: JiraSourcesTable;
     jira_issues: JiraIssuesTable;
+    github_issue_sources: GithubIssueSourcesTable;
+    github_issues: GithubIssuesTable;
     jira_attachments: JiraAttachmentsTable;
     agent_runs: AgentRunsTable;
     comments: CommentsTable;

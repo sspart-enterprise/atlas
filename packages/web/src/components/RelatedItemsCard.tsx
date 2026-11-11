@@ -111,10 +111,20 @@ export function RelatedItemsCard({
     const extLinks = allExtLinks.filter(
         (l) => l.link_kind === 'pull_request' && /^https:\/\//i.test(l.url)
     );
-    // The Jira site URL is validated server-side (https, or http on loopback only).
-    const jiraLinks = allExtLinks.filter(
-        (l) => l.link_kind === 'jira_issue' && /^https?:\/\//i.test(l.url)
-    );
+    // Tracker links, written only by the Jira / GitHub Issues bridges. The Jira
+    // site URL is validated server-side (https, or http on loopback only), and
+    // a GitHub Enterprise host may be plain http, so both keep the http(s) guard.
+    const trackerSections = (
+        [
+            ['Jira', 'jira_issue'],
+            ['GitHub issue', 'github_issue'],
+        ] as const
+    )
+        .map(([label, kind]) => ({
+            label,
+            links: allExtLinks.filter((l) => l.link_kind === kind && /^https?:\/\//i.test(l.url)),
+        }))
+        .filter((s) => s.links.length > 0);
     const agents: AgentSummary[] = propAgents ?? fetchedAgents;
 
     const deleteLink = useDeleteIssueLink(issueType, issueId);
@@ -520,8 +530,8 @@ export function RelatedItemsCard({
 
     return (
         <>
-            {jiraLinks.length > 0 && (
-                <Box sx={{ mb: 3 }}>
+            {trackerSections.map(({ label, links: trackerLinks }) => (
+                <Box key={label} sx={{ mb: 3 }}>
                     <Typography
                         sx={{
                             fontSize: 12,
@@ -532,9 +542,9 @@ export function RelatedItemsCard({
                             pb: 0.5,
                         }}
                     >
-                        Jira
+                        {label}
                     </Typography>
-                    {jiraLinks.map((l) => (
+                    {trackerLinks.map((l) => (
                         <Box
                             key={l.id}
                             component="a"
@@ -584,7 +594,7 @@ export function RelatedItemsCard({
                         </Box>
                     ))}
                 </Box>
-            )}
+            ))}
             <Box sx={{ mb: 3 }}>{prSection}</Box>
 
             <WorkItemTable

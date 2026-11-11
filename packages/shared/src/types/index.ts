@@ -1013,6 +1013,7 @@ export type ExternalNotificationEventKey =
     | 'agent.run_finished_no_item'
     | 'terminal.waiting_for_input'
     | 'jira.sync_failed'
+    | 'github.sync_failed'
     | 'workflow.failed'
     | 'workflow.finished'
     | 'agent.failed_no_item'
@@ -1026,6 +1027,7 @@ export const EXTERNAL_NOTIFICATION_EVENT_KEYS: ExternalNotificationEventKey[] = 
     'agent.run_finished_no_item',
     'terminal.waiting_for_input',
     'jira.sync_failed',
+    'github.sync_failed',
     'workflow.failed',
     'workflow.finished',
     'agent.failed_no_item',
@@ -1057,6 +1059,10 @@ export const EXTERNAL_NOTIFICATION_EVENT_LABELS: Record<ExternalNotificationEven
     'jira.sync_failed': {
         title: 'Jira Sync Failed',
         sub: 'jira.sync_failed · a Jira sync pass errored (sent once per new failure)',
+    },
+    'github.sync_failed': {
+        title: 'GitHub Issues sync failed',
+        sub: 'github.sync_failed · a GitHub Issues sync pass errored (sent once per new failure)',
     },
     'workflow.failed': {
         title: 'Workflow Failed',
@@ -1108,11 +1114,11 @@ export interface IIssueLink {
     created_at: string;
 }
 
-// External (off-platform) link attached to an item: PR URLs, and the Jira
-// issue a Task was imported from (written only by the Jira bridge).
-export type ExternalLinkKind = 'pull_request' | 'jira_issue';
+// External (off-platform) link attached to an item: PR URLs, and the Jira or
+// GitHub issue a Task was imported from (written only by that tracker's bridge).
+export type ExternalLinkKind = 'pull_request' | 'jira_issue' | 'github_issue';
 
-// Kinds a caller may add by hand (UI, MCP). Jira links come only from the bridge.
+// Kinds a caller may add by hand (UI, MCP). Tracker links come only from the bridges.
 export const EXTERNAL_LINK_KINDS: ExternalLinkKind[] = ['pull_request'];
 
 /** GitHub PR lifecycle as last observed by the API (null = not yet checked or lookup failed). */
@@ -1209,6 +1215,35 @@ export interface IJiraSyncResult {
     needs_workflow: number;
     updated: number;
     comments_imported: number;
+    comments_posted: number;
+}
+
+/**
+ * GitHub Issues bridge source: one repo + 1–10 labels (+ optional workflow) in
+ * a project. An open issue carrying every label becomes a Task owned by the
+ * source's creator. Syncs with the repo's own credential. `github_issues` is
+ * keyed globally by (repo, number), so a repo linked to two projects imports
+ * an issue into the first source that sees it only.
+ */
+export interface IGithubIssueSource {
+    id: number;
+    project_id: string;
+    repo_id: string;
+    labels: string[];
+    /** Null leaves the Task a draft with a `needs_you` notification. */
+    workflow_id: string | null;
+    owner_user_id: string | null;
+    owner_name: string | null;
+    last_sync_at: string | null;
+    last_sync_ok: boolean | null;
+    last_sync_message: string | null;
+}
+
+export interface IGithubIssuesSyncResult {
+    imported: number;
+    queued: number;
+    needs_workflow: number;
+    updated: number;
     comments_posted: number;
 }
 

@@ -293,6 +293,35 @@ describe('RelatedItemsCard', () => {
         expect(screen.getByText('Tests')).toBeInTheDocument();
     });
 
+    it('lists a github_issue link under "GitHub issue" with its external_ref', () => {
+        server.use(...defaultHandlers);
+        const link: IItemExternalLink = {
+            id: 300,
+            item_id: 'S1',
+            link_kind: 'github_issue',
+            url: 'https://github.com/acme/core/issues/12',
+            title: 'Add a --version flag',
+            external_ref: 'core#12',
+            created_at: '2026-11-10T00:00:00.000Z',
+            created_by_run_id: null,
+        };
+        renderWithProviders(
+            <RelatedItemsCard
+                issueType="task"
+                issueId="S1"
+                relatedLinks={[]}
+                externalLinks={[link]}
+                agents={[]}
+                onOpenPicker={vi.fn()}
+            />
+        );
+        expect(screen.getByText('GitHub issue')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /^core#12/ })).toHaveAttribute(
+            'href',
+            'https://github.com/acme/core/issues/12'
+        );
+    });
+
     describe('Pull Requests section', () => {
         function makeExtLink(over: Partial<IItemExternalLink> = {}): IItemExternalLink {
             return {

@@ -538,3 +538,51 @@ describe('017_codex_cli', () => {
         }
     }, 120_000);
 });
+
+describe('019_github_issues', () => {
+    it('allows github_issue links and the two tables; down deletes github_issue links and restores the CHECK', async () => {
+        const base = new URL(process.env['DATABASE_URL'] as string);
+        const name = `${base.pathname.slice(1)}_m019_${randomBytes(4).toString('hex')}`;
+        const adminUrl = new URL(base);
+        adminUrl.pathname = '/postgres';
+        const admin = new pg.Client({ connectionString: adminUrl.toString() });
+        await admin.connect();
+        await admin.query(`CREATE DATABASE "${name}"`);
+        const url = new URL(base);
+        url.pathname = `/${name}`;
+        const knex = Knex({
+            client: 'pg',
+            connection: url.toString(),
+            migrations: {
+                directory: path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations'),
+                extension: 'ts',
+                loadExtensions: ['.ts'],
+                tableName: '_knex_migrations',
+            },
+            pool: { min: 0, max: 1 },
+        });
+        const linkKindCheck = async (): Promise<string> =>
+            (
+                await knex.raw(
+                    `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'item_external_links_link_kind_check'`,
+                )
+            ).rows[0].def;
+        const tables = async (): Promise<string[]> =>
+            (await knex.raw(`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename LIKE 'github_issue%'`)).rows
+                .map((r: { tablename: string }) => r.tablename)
+                .sort();
+        try {
+            await knex.migrate.latest();
+            expect(await linkKindCheck()).toContain('github_issue');
+            expect(await tables()).toEqual(['github_issue_sources', 'github_issues']);
+
+            await knex.migrate.down({ name: '019_github_issues.ts' });
+            expect(await linkKindCheck()).not.toContain('github_issue');
+            expect(await tables()).toEqual([]);
+        } finally {
+            await knex.destroy();
+            await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+            await admin.end();
+        }
+    }, 120_000);
+});
