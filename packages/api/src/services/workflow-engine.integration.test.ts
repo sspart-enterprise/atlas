@@ -4,6 +4,7 @@ import type * as ExternalLinksModule from './external-links.js';
 import type * as WorktreeOrchestratorModule from './worktree-orchestrator.js';
 import type { SyncBaseResult } from './sync-base.js';
 import { randomUUID } from 'node:crypto';
+import pg from 'pg';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -601,6 +602,27 @@ describe('workflow engine — stop, reconcile, dispatch', () => {
         expect(new Date(wf.next_run_at ?? 0).getTime()).toBeGreaterThan(Date.now());
         expect(spawned.at(-1)?.nodeId).toBe('scout');
         expect(git.ensureWorktree).not.toHaveBeenCalled();
+    });
+});
+
+describe('workflow engine — dispatch across replicas', () => {
+    it('h) a dispatch pass waits for another replica’s pass', async () => {
+        const other = new pg.Client({ connectionString: process.env['DATABASE_URL'] });
+        await other.connect();
+        try {
+            await other.query(`select pg_advisory_lock(hashtext('atlas:dispatch'))`);
+            let done = false;
+            const p = tickWorkflowDispatch().then(() => {
+                done = true;
+            });
+            await new Promise((r) => setTimeout(r, 200));
+            expect(done).toBe(false);
+            await other.query(`select pg_advisory_unlock(hashtext('atlas:dispatch'))`);
+            await p;
+            expect(done).toBe(true);
+        } finally {
+            await other.end();
+        }
     });
 });
 

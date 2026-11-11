@@ -12,6 +12,7 @@ import { projectReposService } from './project-repos.js';
 import { assertOwnerEligible, tasksService } from './tasks.js';
 import { type TrackerBridge, assertTaskWorkflow, milestoneLine, quoteUntrusted, taskPullRequests } from './tracker-common.js';
 import { workflowsService } from './workflows.js';
+import { withAdvisoryLock } from './cluster-lock.js';
 
 // GitHub Issues bridge (Wave 4b). A source = one project repo + the labels an
 // issue must all carry; it syncs with the repo's own credential and its
@@ -478,12 +479,12 @@ const emptyResult = (): IGithubIssuesSyncResult => ({ imported: 0, queued: 0, ne
 
 let running: Promise<unknown> | null = null;
 
-// ponytail: in-process lock; the API is a single process. The import has no
-// transaction, so two overlapping passes (tick + "Sync now") could each import
-// the same issue.
+// The import has no transaction, so two overlapping passes (tick + "Sync now",
+// on this replica or another) could each import the same issue: one pass at a
+// time per replica, and the advisory lock across replicas.
 async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
     while (running) await running.catch(() => undefined);
-    const p = fn();
+    const p = withAdvisoryLock('atlas:trackers:github-issues', fn);
     running = p;
     try {
         return await p;

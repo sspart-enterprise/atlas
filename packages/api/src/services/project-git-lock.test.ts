@@ -1,8 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import pg from 'pg';
 import { withProjectGitLock } from './project-git-lock.js';
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const clients: pg.Client[] = [];
+
+// A session on another "replica": its own connection, outside every pool.
+async function rawClient(): Promise<pg.Client> {
+    const c = new pg.Client({ connectionString: process.env['DATABASE_URL'] });
+    await c.connect();
+    clients.push(c);
+    return c;
+}
+
+afterAll(async () => {
+    await Promise.all(clients.map((c) => c.end()));
+});
+
 // Workstream #3 — per-project mutex for git operations. Same project
-// serializes; different projects run in parallel. In-process only.
+// serializes; different projects run in parallel. In runner mode the lock
+// also holds across replicas.
 
 describe('withProjectGitLock', () => {
     it('serializes concurrent calls on the same projectId', async () => {
@@ -84,5 +101,27 @@ describe('withProjectGitLock', () => {
         }));
 
         expect(result).toEqual({ opened: true, url: 'https://example.com/pr/1' });
+    });
+
+    it('i) in runner mode a git lock waits for another replica; in local mode it does not', async () => {
+        const prev = process.env['ATLAS_EXECUTION'];
+        const other = await rawClient();
+        await other.query(`select pg_advisory_lock(hashtext('atlas:git:p1'))`);
+        try {
+            process.env['ATLAS_EXECUTION'] = 'local';
+            await expect(withProjectGitLock('p1', async () => 'ran')).resolves.toBe('ran');
+            process.env['ATLAS_EXECUTION'] = 'runner';
+            let ran = false;
+            const p = withProjectGitLock('p1', async () => {
+                ran = true;
+            });
+            await sleep(200);
+            expect(ran).toBe(false);
+            await other.query(`select pg_advisory_unlock(hashtext('atlas:git:p1'))`);
+            await p;
+            expect(ran).toBe(true);
+        } finally {
+            process.env['ATLAS_EXECUTION'] = prev;
+        }
     });
 });

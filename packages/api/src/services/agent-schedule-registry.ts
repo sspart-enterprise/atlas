@@ -1,4 +1,5 @@
 import { db } from '../db/kysely-client.js';
+import { claimTick } from './cluster-lock.js';
 import { remindersService } from './reminders.js';
 import { flushDeferredExternal } from './external-notifications.js';
 import { refreshExpiring as refreshExpiringAppTokens } from './github-app-tokens.js';
@@ -10,7 +11,8 @@ import { checkInIfDue } from './license.js';
 import { onStepFinished, reconcileWorkflowRuns, tickWorkflowDispatch } from './workflow-engine.js';
 import type { TrackerBridge } from './tracker-common.js';
 
-// Single clock-driven poller. One setInterval ticks every minute and runs,
+// Single clock-driven poller. One setInterval ticks every minute on every
+// replica; the first replica to claim the minute (`runScheduledTick`) runs,
 // in order: the stuck-run watchdog, due reminders, the quiet-hours flush of
 // held outward sends, GitHub App token
 // pre-warm, the workflow-run reconcile sweep, PR-state sync, the tracker
@@ -163,6 +165,16 @@ export async function sweepStuckRuns(): Promise<number> {
 }
 
 /**
+ * The poller's tick: runs the jobs only when no replica has run them in the
+ * last 50 s, so N replicas run each minute once.
+ */
+export async function runScheduledTick(): Promise<boolean> {
+    if (!(await claimTick('minute', 50_000))) return false;
+    await tickAgentScheduler();
+    return true;
+}
+
+/**
  * Start the single clock-driven poller. First tick snaps to the next
  * wall-clock minute boundary so subsequent ticks land near :00 of each
  * minute (within scheduler/event-loop drift).
@@ -175,7 +187,7 @@ export function startAgentSchedulerPoller(): void {
     const initialDelay = Math.max(0, nextMinuteMs - nowMs);
 
     const runTick = () => {
-        tickAgentScheduler().catch((err) => {
+        runScheduledTick().catch((err) => {
             console.warn(`[agent-schedule] poll tick failed: ${(err as Error).message}`);
         });
     };

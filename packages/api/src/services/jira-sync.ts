@@ -27,6 +27,7 @@ import { tasksService } from './tasks.js';
 import { type TrackerBridge, assertTaskWorkflow, milestoneLine, quoteUntrusted, taskPullRequests } from './tracker-common.js';
 import { open, seal } from './user-preferences.js';
 import { workflowsService } from './workflows.js';
+import { withAdvisoryLock } from './cluster-lock.js';
 
 // Jira bridge (ADR 0016, sources per repo from ADR 0017). No AI anywhere: the
 // one-minute scheduler tick runs each source's JQL, with its owner's own Jira
@@ -1484,11 +1485,12 @@ async function push(
 
 let running: Promise<unknown> | null = null;
 
-// ponytail: in-process lock; the API is a single process. Stops the tick and
-// "Sync now" from importing the same issue twice.
+// Stops the tick and "Sync now" (on this replica or another) from importing
+// the same issue twice: one pass at a time per replica, and the advisory lock
+// across replicas.
 async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
     while (running) await running.catch(() => undefined);
-    const p = fn();
+    const p = withAdvisoryLock('atlas:trackers:jira', fn);
     running = p;
     try {
         return await p;

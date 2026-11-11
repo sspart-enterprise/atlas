@@ -28,7 +28,8 @@ vi.mock('./license.js', async (importOriginal) => ({
     checkInIfDue: vi.fn().mockResolvedValue('skipped'),
 }));
 
-import { tickAgentScheduler } from './agent-schedule-registry.js';
+import { runScheduledTick, tickAgentScheduler } from './agent-schedule-registry.js';
+import { remindersService } from './reminders.js';
 import { checkInIfDue } from './license.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent } from '../../tests/_items.js';
@@ -180,5 +181,19 @@ describe('tickAgentScheduler — licence check-in', () => {
             if (prev === undefined) delete process.env['ATLAS_LOG_LEVEL'];
             else process.env['ATLAS_LOG_LEVEL'] = prev;
         }
+    });
+});
+
+describe('runScheduledTick — once per cluster', () => {
+    it('f) a minute another replica already ticked is skipped', async () => {
+        await testDb.insertInto('cluster_ticks').values({ name: 'minute', last_run_at: new Date().toISOString() }).execute();
+        expect(await runScheduledTick()).toBe(false);
+        expect(remindersService.fireDueReminders).not.toHaveBeenCalled();
+    });
+
+    it('g) two replicas ticking the same minute run the jobs once', async () => {
+        const ran = await Promise.all([runScheduledTick(), runScheduledTick()]);
+        expect(ran.filter(Boolean)).toHaveLength(1);
+        expect(remindersService.fireDueReminders).toHaveBeenCalledTimes(1);
     });
 });

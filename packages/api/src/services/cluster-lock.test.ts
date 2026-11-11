@@ -1,0 +1,87 @@
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { sql } from 'kysely';
+import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { db } from '../db/kysely-client.js';
+import { claimTick, withAdvisoryLock } from './cluster-lock.js';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const clients: pg.Client[] = [];
+
+// A session on another "replica": its own connection, outside every pool.
+async function rawClient(): Promise<pg.Client> {
+    const c = new pg.Client({ connectionString: process.env['DATABASE_URL'] });
+    await c.connect();
+    clients.push(c);
+    return c;
+}
+
+beforeEach(async () => {
+    await truncateAll();
+});
+
+afterAll(async () => {
+    await Promise.all(clients.map((c) => c.end()));
+    await closeTestDb();
+});
+
+describe('claimTick', () => {
+    it('a) the first claim wins and a second inside the gap loses', async () => {
+        expect(await claimTick('t', 50_000)).toBe(true);
+        expect(await claimTick('t', 50_000)).toBe(false);
+    });
+
+    it('b) of five claims at once exactly one wins', async () => {
+        const won = await Promise.all([1, 2, 3, 4, 5].map(() => claimTick('t', 50_000)));
+        expect(won.filter(Boolean)).toHaveLength(1);
+    });
+
+    it('c) a claim wins again after the gap', async () => {
+        await claimTick('t', 50_000);
+        await testDb
+            .updateTable('cluster_ticks')
+            .set({ last_run_at: new Date(Date.now() - 51_000).toISOString() })
+            .where('name', '=', 't')
+            .execute();
+        expect(await claimTick('t', 50_000)).toBe(true);
+    });
+});
+
+describe('withAdvisoryLock', () => {
+    it('d) waits for a holder in another session', async () => {
+        const other = await rawClient();
+        await other.query(`select pg_advisory_lock(hashtext('k'))`);
+        let ran = false;
+        const p = withAdvisoryLock('k', async () => {
+            ran = true;
+        });
+        await sleep(200);
+        expect(ran).toBe(false);
+        await other.query(`select pg_advisory_unlock(hashtext('k'))`);
+        await p;
+        expect(ran).toBe(true);
+    });
+
+    it('e) the lock is released when fn throws', async () => {
+        await expect(
+            withAdvisoryLock('k', async () => {
+                throw new Error('x');
+            }),
+        ).rejects.toThrow('x');
+        await expect(withAdvisoryLock('k', async () => 1)).resolves.toBe(1);
+    });
+
+    it('many held locks whose work uses the main pool do not starve it', async () => {
+        const keys = Array.from({ length: 12 }, (_, i) => `starve-${i}`);
+        const done = await Promise.all(
+            keys.map((k) =>
+                withAdvisoryLock(k, async () => {
+                    await sleep(50);
+                    await sql`select 1`.execute(db);
+                    return k;
+                }),
+            ),
+        );
+        expect(done).toEqual(keys);
+    }, 10_000);
+});

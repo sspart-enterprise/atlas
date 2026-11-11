@@ -8,9 +8,15 @@
 // callers on the same `projectId` serialize while different `projectId`s
 // run in parallel.
 //
-// This is **in-process only**. If the runner ever fans out across worker
-// processes the lock falls back to "no lock" — escalate to a DB advisory
-// lock (`pg_advisory_lock`) in that future.
+// In runner mode the queued `fn` also takes the `atlas:git:<projectId>`
+// advisory lock, so replicas sharing the server workspace serialize too.
+// Local mode is one replica (it refuses to start beside another), so the
+// in-process queue is the whole lock there and parallel local git work holds
+// no database connection.
+// ponytail: one lock-pool connection per project being locked (lock pool max 8); move to a dedicated client if server-side git ever runs wide.
+
+import { withAdvisoryLock } from './cluster-lock.js';
+import { executionMode } from './runner-exec.js';
 
 const projectQueues = new Map<string, Promise<unknown>>();
 
@@ -32,10 +38,8 @@ export async function withProjectGitLock<T>(
     // Chain `fn` after the current tail. We capture-and-rethrow so the
     // caller still sees the rejection, but the queue's tail is a
     // settled promise — predecessors' failures don't block successors.
-    const next = tail.then(
-        () => fn(),
-        () => fn(),
-    );
+    const run = () => (executionMode() === 'runner' ? withAdvisoryLock(`atlas:git:${projectId}`, fn) : fn());
+    const next = tail.then(run, run);
 
     // Replace the tail with a promise that resolves regardless of `next`'s
     // outcome, so the next call after a failure doesn't reject when it

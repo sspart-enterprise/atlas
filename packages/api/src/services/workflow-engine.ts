@@ -71,6 +71,7 @@ import { assertLicenseWritable, isLicenseWritable } from './license.js';
 import { assertWithinBudget, budgetBlock, budgetSubjectFor, OverBudgetError } from './budgets.js';
 import { executionMode, isRunnerGone, pickRunner, RUNNER_WAIT, runnerCommand, runnerFit, runnerGitOp, runnerPrepare, secretValues } from './runner-exec.js';
 import { isRunnerOnline, workflowHooks } from './runner-rpc.js';
+import { withAdvisoryLock } from './cluster-lock.js';
 import { RUNNER_LOST_MARKER } from './agent-runner-remote.js';
 
 const exec = promisify(execFile);
@@ -2008,16 +2009,18 @@ async function reportDispatchFailure(
 }
 
 // Every dispatch pass — the minute tick and each kick — runs one after
-// another. Two overlapping passes could both pick the same ready Task; the
-// loser's insert then hits the one-live-run index and is reported to the Owner
-// as a failed dispatch.
+// another, on this replica by the chain and across replicas by the
+// `atlas:dispatch` advisory lock. Two overlapping passes could both pick the
+// same ready Task; the loser's insert then hits the one-live-run index and is
+// reported to the Owner as a failed dispatch. Through the chain, one pass per
+// replica at a time holds or waits for the lock.
 let dispatchChain: Promise<unknown> = Promise.resolve();
 // The kick waiting behind the current pass, if any. It has not started, so it
 // will see everything queued until it does: later kicks just join it.
 let queuedKick: Promise<void> | null = null;
 
 function enqueueDispatch<T>(pass: () => Promise<T>): Promise<T> {
-    const next = dispatchChain.then(pass);
+    const next = dispatchChain.then(() => withAdvisoryLock('atlas:dispatch', pass));
     dispatchChain = next.catch(() => undefined);
     return next;
 }
