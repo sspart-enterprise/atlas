@@ -892,7 +892,8 @@ export type AuditAction =
     | 'guardrail.update'
     | 'guardrail.delete'
     | 'budget.update'
-    | 'email.update';
+    | 'email.update'
+    | 'transcript.export';
 
 export type BudgetScope = 'org' | 'project' | 'user';
 

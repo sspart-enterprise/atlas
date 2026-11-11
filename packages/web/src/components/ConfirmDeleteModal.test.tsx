@@ -158,4 +158,13 @@ describe('IssueDeleteAction', () => {
         await userEvent.click(await screen.findByRole('button', { name: /Delete sub-task/i }));
         await waitFor(() => expect(onDelete).toHaveBeenCalled());
     });
+
+    it('a viewer gets Export transcripts and no Delete', async () => {
+        const onExport = vi.fn();
+        renderWithProviders(<IssueDeleteAction entityKind="task" entityTitle="E1" onExport={onExport} />);
+        await userEvent.click(screen.getByRole('button', { name: /Task actions/i }));
+        await userEvent.click(await screen.findByText('Export transcripts'));
+        expect(onExport).toHaveBeenCalled();
+        expect(screen.queryByText(/Delete this task/i)).not.toBeInTheDocument();
+    });
 });

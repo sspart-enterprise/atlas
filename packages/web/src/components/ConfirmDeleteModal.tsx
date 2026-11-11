@@ -11,6 +11,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
+import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { FormHeading } from './FormHeading.js';
 
@@ -177,13 +178,15 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
 interface IssueDeleteActionProps {
     entityKind: DeletableEntityKind;
     entityTitle: string;
-    /** Awaited on confirm. Should call the matching `api.<entity>.delete(id)`. */
-    onDelete: () => Promise<void>;
+    /** Awaited on confirm. Should call the matching `api.<entity>.delete(id)`. Omitted: no Delete item. */
+    onDelete?: () => Promise<void>;
     /** Where to navigate after a successful delete. Falls back to history -1. */
     redirectTo?: string;
     /** Optional Clone menu item. When supplied, the kebab menu renders
      *  **Clone item** above a divider, then Delete. */
     onClone?: () => void;
+    /** Optional **Export transcripts** item, first in the menu. */
+    onExport?: () => void;
 }
 
 export function IssueDeleteAction({
@@ -192,13 +195,14 @@ export function IssueDeleteAction({
     onDelete,
     redirectTo,
     onClone,
+    onExport,
 }: IssueDeleteActionProps) {
     const [open, setOpen] = useState(false);
     const navigate = useNavigate();
     const labels = ENTITY_LABELS[entityKind];
 
     const handleConfirm = useCallback(async () => {
-        await onDelete();
+        await onDelete?.();
         if (redirectTo) navigate(redirectTo);
         else navigate(-1);
     }, [onDelete, redirectTo, navigate]);
@@ -208,6 +212,13 @@ export function IssueDeleteAction({
             <RowActionMenu
                 ariaLabel={`${labels.singular} actions`}
                 items={[
+                    onExport
+                        ? {
+                              label: 'Export transcripts',
+                              icon: <DownloadRounded fontSize="small" />,
+                              onClick: onExport,
+                          }
+                        : false,
                     onClone
                         ? {
                               label: 'Clone item…',
@@ -215,16 +226,15 @@ export function IssueDeleteAction({
                               onClick: onClone,
                           }
                         : false,
-                    {
-                        label: `Delete this ${labels.lower}…`,
-                        icon: <DeleteOutlineRounded fontSize="small" />,
-                        onClick: () => setOpen(true),
-                        danger: true,
-                        // Visual separator below the Clone group when both
-                        // are present (RowActionMenu's `dividerAbove` flag
-                        // renders a Divider before the item).
-                        dividerAbove: Boolean(onClone),
-                    },
+                    onDelete
+                        ? {
+                              label: `Delete this ${labels.lower}…`,
+                              icon: <DeleteOutlineRounded fontSize="small" />,
+                              onClick: () => setOpen(true),
+                              danger: true,
+                              dividerAbove: Boolean(onClone || onExport),
+                          }
+                        : false,
                 ]}
             />
             {open && (

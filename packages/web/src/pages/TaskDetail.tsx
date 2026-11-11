@@ -34,6 +34,8 @@ import {
 } from '../hooks/useTasks.js';
 import { useCreateSubTask } from '../hooks/useSubTasks.js';
 import { IssueDeleteAction } from '../components/ConfirmDeleteModal.js';
+import { api, downloadFile } from '../api/api.js';
+import { useToast } from '../hooks/useToast.js';
 import { useProjectLabels } from '../hooks/useProjectLabels.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useItemAgentRuns } from '../hooks/useAgents.js';
@@ -164,6 +166,7 @@ function AddSubTaskForm({
 export function TaskDetail() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const toast = useToast();
     useSetPageTitle(id ?? '', 'Task');
 
     const { data: full, isLoading } = useTaskFull(id ?? '');
@@ -268,16 +271,26 @@ export function TaskDetail() {
                     </Box>
                 }
                 actions={
-                    canWrite ? (
-                        <IssueDeleteAction
-                            entityKind="task"
-                            entityTitle={task.title}
-                            onDelete={async () => {
+                    <IssueDeleteAction
+                        entityKind="task"
+                        entityTitle={task.title}
+                        onExport={() => {
+                            downloadFile(
+                                api.tasks.transcriptsUrl(task.id),
+                                `${task.id}-transcripts.zip`
+                            ).catch((err: unknown) =>
+                                toast.show({
+                                    message: err instanceof Error ? err.message : 'Export failed',
+                                })
+                            );
+                        }}
+                        {...(canWrite && {
+                            onDelete: async () => {
                                 await deleteTask.mutateAsync(task.id);
-                            }}
-                            redirectTo="/tasks"
-                        />
-                    ) : null
+                            },
+                        })}
+                        redirectTo="/tasks"
+                    />
                 }
                 rightRail={
                     <>

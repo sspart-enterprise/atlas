@@ -59,6 +59,7 @@ const ACTIONS: AuditAction[] = [
     'workflow.stop',
     'run.delete',
     'cli_session.delete',
+    'transcript.export',
     'guardrail.create',
     'guardrail.update',
     'guardrail.delete',

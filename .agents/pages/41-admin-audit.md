@@ -3,7 +3,7 @@
 **Route:** `/admin/audit` • **Component:** `packages/web/src/pages/AdminAudit.tsx` • **Slug:** `41-admin-audit`
 
 ## Purpose
-Org admins read the append-only audit trail: sign-ins, people and membership changes, SSO and licence changes, secret and credential writes and reveals, project create/delete, repo add/remove, agent create/delete/prompt edit, workflow create/update/delete and start/stop, run and terminal-session deletes, guard-rail create/update/delete (global and project), budget changes (`budget.update`), mail-server changes (`email.update`), and status overrides.
+Org admins read the append-only audit trail: sign-ins, people and membership changes, SSO and licence changes, secret and credential writes and reveals, project create/delete, repo add/remove, agent create/delete/prompt edit, workflow create/update/delete and start/stop, run and terminal-session deletes, transcript downloads (`transcript.export`: a run's Download log or a Task's Export transcripts), guard-rail create/update/delete (global and project), budget changes (`budget.update`), mail-server changes (`email.update`), and status overrides.
 
 ## States
 - **Member** — Not found page

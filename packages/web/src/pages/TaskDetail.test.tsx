@@ -271,6 +271,33 @@ describe('TaskDetail page', () => {
         fireEvent.click(within(dialog).getByRole('button', { name: /^Cancel$/i }));
     });
 
+    it('Export transcripts downloads the Task zip, and toasts the API message on 404', async () => {
+        Object.assign(URL, { createObjectURL: vi.fn().mockReturnValue('blob:fake'), revokeObjectURL: vi.fn() });
+        const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+        let status = 200;
+        stubTaskFull('E3');
+        server.use(
+            http.get(`${BASE}/tasks/E3/transcripts`, () =>
+                status === 200
+                    ? new HttpResponse(new Uint8Array([80, 75]), {
+                          headers: { 'content-disposition': 'attachment; filename="E3-transcripts.zip"' },
+                      })
+                    : HttpResponse.json({ error: 'No transcripts stored for this Task yet' }, { status })
+            )
+        );
+        renderTask('E3');
+        await screen.findByText('Task One');
+        fireEvent.click(screen.getByRole('button', { name: /Task actions/i }));
+        fireEvent.click(await screen.findByText('Export transcripts'));
+        await waitFor(() => expect(click).toHaveBeenCalled());
+        expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('E3-transcripts.zip');
+        status = 404;
+        fireEvent.click(screen.getByRole('button', { name: /Task actions/i }));
+        fireEvent.click(await screen.findByText('Export transcripts'));
+        await waitFor(() => expect(toasted()).toContainEqual(expect.objectContaining({ message: 'No transcripts stored for this Task yet' })));
+        click.mockRestore();
+    });
+
     it('opens the Description editor, edits, cancels, and saves', async () => {
         stubTaskFull('E4', {
             task: makeTask({ id: 'E4', description: 'old description body' }),

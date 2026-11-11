@@ -12,6 +12,13 @@ import { AgentRunDetail } from './AgentRunDetail.js';
 const BASE = 'http://localhost:3000/api';
 const RUN_ID = '08507bc0-1234-5678-9abc-def012345678';
 
+const show = vi.hoisted(() => vi.fn());
+vi.mock('../hooks/useToast.js', async (orig) => ({
+    ...(await orig<Record<string, unknown>>()),
+    useToast: () => ({ show, toasts: [], dismiss: vi.fn() }),
+}));
+const toasted = () => show.mock.calls.map((c) => (c[0] as { message: string }).message);
+
 function makeRun(
     over: Partial<{
         id: string;
@@ -221,20 +228,46 @@ describe('AgentRunDetail page', () => {
         await waitFor(() => expect(writeText).toHaveBeenCalled());
     });
 
-    it('clicks "Download log" — triggers Blob/URL.createObjectURL', async () => {
+    it('clicks "Download log" — downloads the audited stored transcript', async () => {
         const createObjectURL = vi.fn().mockReturnValue('blob:fake');
         const revokeObjectURL = vi.fn();
         Object.assign(URL, { createObjectURL, revokeObjectURL });
+        const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+        let requested = 0;
         server.use(
             ...defaultHandlers,
             http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent())),
-            http.get(`${BASE}/run/${RUN_ID}`, () => HttpResponse.json(makeRun()))
+            http.get(`${BASE}/run/${RUN_ID}`, () => HttpResponse.json(makeRun())),
+            http.get(`${BASE}/run/${RUN_ID}/transcript`, () => {
+                requested += 1;
+                return new HttpResponse('{"type":"result"}', {
+                    headers: { 'content-disposition': `attachment; filename="run-${RUN_ID}.ndjson"` },
+                });
+            })
         );
         renderPage();
         const dl = await screen.findByRole('button', { name: /Download log/i });
         fireEvent.click(dl);
         await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
+        expect(requested).toBe(1);
+        const a = click.mock.contexts[0] as HTMLAnchorElement;
+        expect(a.download).toBe(`run-${RUN_ID}.ndjson`);
         expect(revokeObjectURL).toHaveBeenCalled();
+        click.mockRestore();
+    });
+
+    it('"Download log" toasts the API message when nothing is stored yet', async () => {
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent())),
+            http.get(`${BASE}/run/${RUN_ID}`, () => HttpResponse.json(makeRun())),
+            http.get(`${BASE}/run/${RUN_ID}/transcript`, () =>
+                HttpResponse.json({ error: 'No transcript stored for this run yet' }, { status: 404 })
+            )
+        );
+        renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: /Download log/i }));
+        await waitFor(() => expect(toasted()).toContain('No transcript stored for this run yet'));
     });
 
     it('switches between the Timeline and Raw-text tabs', async () => {
@@ -561,21 +594,24 @@ describe('AgentRunDetail page', () => {
         expect(document.body).toBeTruthy();
     });
 
-    it('clicks "Download log" button with output_text=null — exercises handleDownloadLog early-return', async () => {
+    it('"Download log" with no output toasts and requests nothing', async () => {
+        let requested = false;
         server.use(
             ...defaultHandlers,
             http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent())),
             http.get(`${BASE}/run/${RUN_ID}`, () =>
                 HttpResponse.json(makeRun({ status: 'completed', output_text: null }))
-            )
+            ),
+            http.get(`${BASE}/run/${RUN_ID}/transcript`, () => {
+                requested = true;
+                return HttpResponse.text('x');
+            })
         );
         renderPage();
         await screen.findByText('Completed');
-        const downloadBtn = screen.queryByRole('button', { name: /Download log/i });
-        if (downloadBtn) {
-            fireEvent.click(downloadBtn);
-        }
-        expect(document.body).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: /Download log/i }));
+        await waitFor(() => expect(toasted()).toContain('Nothing to download yet'));
+        expect(requested).toBe(false);
     });
 
     it('dispatches beforeunload while run is in_progress — exercises handler fn#9', async () => {

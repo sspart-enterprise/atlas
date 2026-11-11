@@ -1,5 +1,6 @@
 import type { AgentCli } from '@atlas/shared';
 import { sql, type RawBuilder } from 'kysely';
+import JSZip from 'jszip';
 import { db } from '../db/kysely-client.js';
 import { extractSearchText } from './cli-dialects.js';
 import { visibleWhere } from './authz.js';
@@ -100,6 +101,61 @@ type HitRow = Omit<TranscriptHit, 'kind' | 'updated_at'> & { updated_at: Date | 
 // A run is visible by its Task's project, else its own (the rule of GET /api/run);
 // a run with neither is org-level. Export authorises through the same expression (D12).
 const RUN_PROJECT = 'coalesce(i.project_id, r.project_id)';
+
+/** The project a run is read under (`RUN_PROJECT`): null = org-level, undefined = no such run. */
+export async function runProject(runId: string): Promise<string | null | undefined> {
+    const row = await db
+        .selectFrom('agent_runs as r')
+        .leftJoin('items as i', 'i.id', 'r.item_id')
+        .select(sql<string | null>`${sql.raw(RUN_PROJECT)}`.as('project_id'))
+        .where('r.id', '=', runId)
+        .executeTakeFirst();
+    return row ? row.project_id : undefined;
+}
+
+// Header-safe: ids are user-chosen prefixes and agent slugs, never trusted inside a quoted filename.
+export const safeFileName = (name: string): string => name.replace(/[^A-Za-z0-9._-]/g, '_');
+
+/** The stored (masked) transcript, never the live registry; undefined = no such run, null = nothing stored. */
+export async function runTranscript(runId: string): Promise<string | null | undefined> {
+    const row = await db.selectFrom('agent_runs').select('output_text').where('id', '=', runId).executeTakeFirst();
+    return row ? row.output_text || null : undefined;
+}
+
+const MAX_TASK_EXPORT_BYTES = 250 * 1024 * 1024;
+
+/** Every stored transcript of a Task and its Sub-tasks, oldest first, zipped with a cost-free manifest. */
+export async function taskTranscriptZip(
+    taskId: string,
+    maxBytes = MAX_TASK_EXPORT_BYTES,
+): Promise<{ zip: Buffer; runs: number; bytes: number } | 'empty' | 'too_large'> {
+    const ofTask = db
+        .selectFrom('agent_runs as r')
+        .innerJoin('items as i', 'i.id', 'r.item_id')
+        .where((eb) => eb.or([eb('i.id', '=', taskId), eb('i.parent_id', '=', taskId)]))
+        .where('r.output_text', '<>', '');
+    const size = await ofTask
+        .select(sql<string>`coalesce(sum(octet_length(r.output_text)), 0)`.as('bytes'))
+        .executeTakeFirstOrThrow();
+    if (Number(size.bytes) > maxBytes) return 'too_large';
+    const rows = await ofTask
+        .select(['r.id', 'r.agent_id', 'r.item_id', 'r.status', 'r.started_at', 'r.completed_at', 'r.output_text'])
+        .orderBy('r.created_at')
+        .orderBy('r.id')
+        .execute();
+    if (rows.length === 0) return 'empty';
+    const zip = new JSZip();
+    let bytes = 0;
+    const runs = rows.map((r, i) => {
+        const file = safeFileName(`${String(i + 1).padStart(3, '0')}-${r.agent_id ?? 'deleted-agent'}-${r.id.slice(0, 8)}.ndjson`);
+        const text = r.output_text ?? '';
+        bytes += Buffer.byteLength(text);
+        zip.file(file, text);
+        return { file, run_id: r.id, agent_id: r.agent_id, item_id: r.item_id, status: r.status, started_at: r.started_at, completed_at: r.completed_at };
+    });
+    zip.file('manifest.json', JSON.stringify({ task_id: taskId, exported_at: new Date().toISOString(), runs }, null, 2));
+    return { zip: await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }), runs: runs.length, bytes };
+}
 
 function narrow(o: TranscriptSearchOpts, projectExpr: string, updatedExpr: string): RawBuilder<boolean> {
     const col = sql.raw(projectExpr);

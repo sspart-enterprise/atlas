@@ -8,7 +8,9 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildTestApp, runAs } from '../../tests/_auth.js';
+import JSZip from 'jszip';
+import { TEST_ORIGIN, addMember, buildTestApp, createTestUser, ensureTestSession, runAs } from '../../tests/_auth.js';
+import { taskTranscriptZip } from '../services/transcript-search.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 
@@ -405,5 +407,79 @@ describe('override status changes are audited', () => {
     it('a normal transition is not an override and writes nothing', async () => {
         await app.inject({ method: 'PATCH', url: '/api/tasks/ATL-1/status', payload: { status: 'ready' } });
         expect(await testDb.selectFrom('audit_log').select('id').execute()).toEqual([]);
+    });
+});
+
+describe('GET /api/tasks/:id/transcripts — audited export', () => {
+    type Who = 'admin' | { cookie: string };
+    const get = (who: Who, url: string) =>
+        app.inject({ method: 'GET', url, ...(who === 'admin' ? {} : { headers: { cookie: who.cookie, origin: TEST_ORIGIN } }) });
+    const exports = () => testDb.selectFrom('audit_log').selectAll().where('action', '=', 'transcript.export').execute();
+    const stored = ['{"type":"result","result":"one"}', '{"type":"result","result":"two"}\n[stderr] token=***', 'sub-task says hi'];
+    let view: { cookie: string; user: { id: string } };
+    let none: { cookie: string };
+
+    const seedRun = (id: string, item_id: string, output_text: string | null, created_at: string) =>
+        testDb.insertInto('agent_runs').values({ id, agent_id: 'agent-coder', item_id, project_id: 'p1', status: 'completed', output_text, created_at, total_cost_usd: 1.5, input_tokens: 10 }).execute();
+
+    beforeEach(async () => {
+        await ensureTestSession('admin');
+        view = await createTestUser();
+        none = await createTestUser();
+        await addMember('p1', view.user.id, 'viewer');
+        await insertItem({ id: 'ATL-2', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-1', parent_type: 'task', title: 'Sub' });
+        await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1', title: 'Other' });
+        await insertItem({ id: 'ATL-4', type: 'task', project_id: 'p1', title: 'Never ran' });
+        await seedRun('run-1-aaaaaaaa', 'ATL-1', stored[0] ?? '', '2026-01-01T00:00:00Z');
+        await seedRun('run-2-bbbbbbbb', 'ATL-1', stored[1] ?? '', '2026-01-02T00:00:00Z');
+        // Its agent was deleted since (agent_id is ON DELETE SET NULL).
+        await testDb.updateTable('agent_runs').set({ agent_id: null }).where('id', '=', 'run-2-bbbbbbbb').execute();
+        await seedRun('run-s-cccccccc', 'ATL-2', stored[2] ?? '', '2026-01-03T00:00:00Z');
+        await seedRun('run-q', 'ATL-1', null, '2026-01-04T00:00:00Z');
+        await seedRun('run-u', 'ATL-3', 'other task', '2026-01-01T00:00:00Z');
+    });
+
+    it('e) zips every run of the Task and its Sub-tasks with a manifest', async () => {
+        const res = await get(view, '/api/tasks/ATL-1/transcripts');
+        expect(res.statusCode).toBe(200);
+        expect(res.headers['content-type']).toBe('application/zip');
+        expect(res.headers['content-disposition']).toBe('attachment; filename="ATL-1-transcripts.zip"');
+        const zip = await JSZip.loadAsync(res.rawPayload);
+        const names = Object.keys(zip.files).sort();
+        expect(names).toEqual(['001-agent-coder-run-1-aa.ndjson', '002-deleted-agent-run-2-bb.ndjson', '003-agent-coder-run-s-cc.ndjson', 'manifest.json']);
+        // file() is non-null: manifest.json is in the list asserted above.
+        const manifest = JSON.parse(await zip.file('manifest.json')!.async('string'));
+        expect(manifest.task_id).toBe('ATL-1');
+        expect(typeof manifest.exported_at).toBe('string');
+        expect(manifest.runs.map((r: { run_id: string }) => r.run_id)).toEqual(['run-1-aaaaaaaa', 'run-2-bbbbbbbb', 'run-s-cccccccc']);
+        expect(manifest.runs[2]).toMatchObject({ file: '003-agent-coder-run-s-cc.ndjson', agent_id: 'agent-coder', item_id: 'ATL-2', status: 'completed' });
+        expect(JSON.stringify(manifest)).not.toMatch(/cost|usd|tokens/);
+        for (const [i, r] of (manifest.runs as Array<{ file: string }>).entries()) {
+            // file() is non-null: the manifest names files written into this zip.
+            expect(await zip.file(r.file)!.async('string')).toBe(stored[i]);
+        }
+    });
+    it('f) 404 outside the project, 404 with the message when the Task has no transcripts', async () => {
+        expect((await get(none, '/api/tasks/ATL-1/transcripts')).statusCode).toBe(404);
+        const empty = await get(view, '/api/tasks/ATL-4/transcripts');
+        expect(empty.statusCode).toBe(404);
+        expect(empty.json().error).toBe('No transcripts stored for this Task yet');
+        expect((await get('admin', '/api/tasks/ATL-404/transcripts')).statusCode).toBe(404);
+        expect(await exports()).toEqual([]);
+    });
+    it('g) one audit row per Task export, with counts only', async () => {
+        expect((await get(view, '/api/tasks/ATL-1/transcripts')).statusCode).toBe(200);
+        const rows = await exports();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+            user_id: view.user.id,
+            target_type: 'item',
+            target_id: 'ATL-1',
+            detail: { runs: 3, bytes: stored.reduce((n, s) => n + Buffer.byteLength(s), 0) },
+        });
+    });
+    it('h) a Task over the size limit is refused before any transcript is read', async () => {
+        expect(await taskTranscriptZip('ATL-1', 10)).toBe('too_large');
+        expect(await taskTranscriptZip('ATL-4')).toBe('empty');
     });
 });

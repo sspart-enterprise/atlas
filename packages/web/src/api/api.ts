@@ -214,6 +214,25 @@ async function requestRaw<T>(
     return { ok: res.ok, status: res.status, body };
 }
 
+/** GET a file and save it under the name the API's Content-Disposition gives. */
+export async function downloadFile(url: string, fallbackName: string): Promise<void> {
+    const res = await fetch(url);
+    if (res.status === 401) redirectToLogin(url.slice(BASE.length));
+    if (!res.ok) {
+        const body = ((await res.json().catch(() => null)) ?? {}) as Partial<ApiErrorBody>;
+        throw new AtlasApiError(body.error ?? `HTTP ${res.status}`, body.kind ?? 'internal_error', res.status);
+    }
+    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? fallbackName;
+    const href = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(href);
+}
+
 /** PUT /me/jira body: any config field; `api_token` is write-only (omit or '' keeps the stored one). */
 export type JiraConfigUpdate = Partial<
     Pick<IJiraConfig, 'enabled' | 'site_url' | 'email' | 'poll_interval_minutes' | 'extra_fields'>
@@ -923,6 +942,7 @@ export const api = {
         // Composite — task + project + sub_tasks + related_links + activity +
         // agents. Backs TaskDetail.
         full: (id: string) => get<ITaskFullResponse>(`/tasks/${id}/full`),
+        transcriptsUrl: (id: string) => `${BASE}/tasks/${encodeURIComponent(id)}/transcripts`,
         create: (data: Partial<ITask>) => post<ITask>('/tasks', data),
         update: (id: string, data: Partial<ITask>) => patch<ITask>(`/tasks/${id}`, data),
         transition: (id: string, status: string, override = false, closeSubTasks = false) =>
@@ -1253,6 +1273,7 @@ export const api = {
                     : '';
             return get<IAgentRun>(`/run/${id}${qs}`);
         },
+        transcriptUrl: (id: string) => `${BASE}/run/${encodeURIComponent(id)}/transcript`,
         list: (opts?: {
             issue_type?: IssueType;
             issue_id?: string;

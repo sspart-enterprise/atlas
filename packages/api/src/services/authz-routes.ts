@@ -3,6 +3,7 @@ import type { ProjectRole } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import type { ISubject } from './authz.js';
+import { runProject } from './transcript-search.js';
 
 // Every registered /api route has exactly one rule here.
 // `routes/auth-matrix.test.ts` fails when a route is missing or a rule is
@@ -117,11 +118,10 @@ const workflowRunParam: Resolver = async (req) => {
     return row ? (row.run_project ?? row.wf_project) : undefined;
 };
 
+// The Task's project first, as the run list and transcript search read it (D12).
 const agentRunParam: Resolver = async (req) => {
     const id = params(req)['id'];
-    if (!id) return undefined;
-    const row = await db.selectFrom('agent_runs').select('project_id').where('id', '=', id).executeTakeFirst();
-    return row ? row.project_id : undefined;
+    return id ? runProject(id) : undefined;
 };
 
 const jiraAttachmentParam: Resolver = async (req) => {
@@ -548,6 +548,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     // Runs by visibleProjectIds; terminal hits are the caller's own sessions, none for a run token.
     'GET /api/search/transcripts': 'list',
     'GET /api/tasks/:id': viewer(ITEM),
+    'GET /api/tasks/:id/transcripts': viewer(ITEM),
     'GET /api/tasks/:id/full': viewer(ITEM),
     'POST /api/tasks': member(bodyProject('project_id')),
     'PATCH /api/tasks/:id': member(ITEM, { check: ownerChangeIsAdmin }),
@@ -612,6 +613,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     }),
     'GET /api/run': 'list',
     'GET /api/run/:id': viewer(agentRunParam),
+    'GET /api/run/:id/transcript': viewer(agentRunParam),
     'DELETE /api/run/:id': agentRunWrite('admin'),
     'POST /api/run/:id/stop': agentRunWrite('member', ownTask(agentRunItem)),
 

@@ -1,5 +1,6 @@
 import { visibleProjectIds, visibleWhere } from '../services/authz.js';
 import { auditFrom } from '../services/audit.js';
+import { runTranscript, safeFileName } from '../services/transcript-search.js';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'crypto';
 import { sql } from 'kysely';
@@ -195,6 +196,18 @@ export async function runRoutes(app: FastifyInstance) {
 
         const enriched = { ...row, output_text: sliced };
         return reply.send(asAgentRun(enriched as never, (row.item_type as IssueType) ?? 'task'));
+    });
+
+    app.get('/api/run/:id/transcript', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const text = await runTranscript(id);
+        if (text === undefined) throw new ApiError('not_found', 'Run not found', 404);
+        if (text === null) throw new ApiError('not_found', 'No transcript stored for this run yet', 404);
+        await auditFrom(req, 'transcript.export', { type: 'agent_run', id }, { bytes: Buffer.byteLength(text) });
+        return reply
+            .header('content-type', 'application/x-ndjson; charset=utf-8')
+            .header('content-disposition', `attachment; filename="run-${safeFileName(id)}.ndjson"`)
+            .send(text);
     });
 
     // P9 — Delete-a-run + item unstick. When a run is left hung (CLI

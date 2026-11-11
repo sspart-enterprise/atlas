@@ -25,7 +25,7 @@ import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { RunEventViewer, RUN_EVENT_SOURCE } from '../components/RunEventViewer.js';
 import { RunTracePanel } from '../components/RunTracePanel.js';
 import { AiUsagePanel } from '../components/AiUsagePanel.js';
-import { api } from '../api/api.js';
+import { api, downloadFile } from '../api/api.js';
 import { ATLAS_PALETTE, TYPOGRAPHY, MOBILE_SHELL } from '../theme/tokens.js';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
@@ -327,21 +327,15 @@ export function AgentRunDetail() {
             .catch((e) => toast.show({ message: 'Copy failed', detail: (e as Error).message }));
     }
 
+    // The audited export of the stored (masked) transcript, never the live text on screen.
     function handleDownloadLog() {
-        const text = run?.output_text ?? '';
-        if (!text) {
+        if (!run?.output_text) {
             toast.show({ message: 'Nothing to download yet' });
             return;
         }
-        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${runId.slice(0, 8)}.log`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        downloadFile(api.run.transcriptUrl(runId), `run-${runId}.ndjson`).catch((err: unknown) =>
+            toast.show({ message: err instanceof Error ? err.message : 'Download failed' })
+        );
     }
 
     if (agentLoading || runLoading) {

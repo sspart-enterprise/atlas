@@ -1,6 +1,7 @@
 import { visibleProjectIds } from '../services/authz.js';
 import type { FastifyInstance } from 'fastify';
 import { auditFrom } from '../services/audit.js';
+import { safeFileName, taskTranscriptZip } from '../services/transcript-search.js';
 import { tasksService } from '../services/tasks.js';
 import { issueFullService } from '../services/issue-full.js';
 import {
@@ -36,6 +37,20 @@ export async function tasksRoutes(app: FastifyInstance) {
         const task = await tasksService.get(id);
         if (!task) return reply.status(404).send({ error: 'Task not found' });
         return reply.send(task);
+    });
+
+    app.get('/api/tasks/:id/transcripts', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const out = await taskTranscriptZip(id);
+        if (out === 'empty') return reply.status(404).send({ error: 'No transcripts stored for this Task yet' });
+        if (out === 'too_large') {
+            return reply.status(413).send({ error: 'Too large to export in one file: download runs one at a time from their run pages' });
+        }
+        await auditFrom(req, 'transcript.export', { type: 'item', id }, { runs: out.runs, bytes: out.bytes });
+        return reply
+            .header('content-type', 'application/zip')
+            .header('content-disposition', `attachment; filename="${safeFileName(id)}-transcripts.zip"`)
+            .send(out.zip);
     });
 
     app.get('/api/tasks/:id/full', async (req, reply) => {

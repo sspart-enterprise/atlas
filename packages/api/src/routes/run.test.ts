@@ -30,7 +30,8 @@ vi.mock('../services/agent-runner.js', () => ({
     cancelRun: vi.fn().mockResolvedValue({ cancelled: false, pidKilled: null }),
 }));
 
-import { TEST_USER_ID, buildTestApp, ensureTestSession } from '../../tests/_auth.js';
+import { TEST_ORIGIN, TEST_USER_ID, addMember, buildTestApp, createTestUser, ensureTestSession } from '../../tests/_auth.js';
+import { runOutputRegistry } from '../services/agent-runner.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 
@@ -547,7 +548,7 @@ describe('GET /api/run/:id — ?since slicing', () => {
         const { runOutputRegistry } = await import('../services/agent-runner.js');
         await seedRun({ id: 'run-live-reg', item_id: 'ATL-2', status: 'in_progress' });
         // Set a live output entry in the registry (as the runner would during execution)
-        (runOutputRegistry as Map<string, string>).set('run-live-reg', 'live-output-text');
+        runOutputRegistry.set('run-live-reg', 'live-output-text');
         try {
             const res = await app.inject({
                 method: 'GET',
@@ -773,7 +774,7 @@ describe('DELETE /api/run/:id — registry cleanup after delete', () => {
     it('succeeds (204) even when the run had a live registry entry', async () => {
         const { runOutputRegistry } = await import('../services/agent-runner.js');
         await seedRun({ id: 'run-reg-del', item_id: null, status: 'in_progress' });
-        (runOutputRegistry as Map<string, string>).set('run-reg-del', 'some output');
+        runOutputRegistry.set('run-reg-del', 'some output');
 
         const res = await app.inject({ method: 'DELETE', url: '/api/run/run-reg-del' });
         expect(res.statusCode).toBe(204);
@@ -884,5 +885,80 @@ describe('POST /api/run — budget gate', () => {
         expect(res.statusCode).toBe(403);
         expect(res.json().error).toMatch(/^Over budget: /);
         expect(await testDb.selectFrom('agent_runs').select('id').execute()).toEqual([{ id: 'spent' }]);
+    });
+});
+
+describe('GET /api/run/:id/transcript — audited export', () => {
+    const stored = '{"type":"result","result":"ok"}\n[stderr] token=***';
+    type Who = 'admin' | { cookie: string };
+    const get = (who: Who, url: string) =>
+        app.inject({ method: 'GET', url, ...(who === 'admin' ? {} : { headers: { cookie: who.cookie, origin: TEST_ORIGIN } }) });
+    const exports = () => testDb.selectFrom('audit_log').selectAll().where('action', '=', 'transcript.export').execute();
+    let view: { cookie: string; user: { id: string } };
+    let none: { cookie: string };
+
+    beforeEach(async () => {
+        await ensureTestSession('admin');
+        view = await createTestUser();
+        none = await createTestUser();
+        await addMember('p1', view.user.id, 'viewer');
+        await testDb.insertInto('agent_runs').values({ id: 'r-t', agent_id: 'agent-coder', project_id: 'p1', item_id: 'ATL-100', status: 'completed', output_text: stored }).execute();
+        await testDb.insertInto('agent_runs').values({ id: 'r-q', agent_id: 'agent-coder', project_id: 'p1', status: 'queued' }).execute();
+    });
+
+    it('a) serves the stored transcript byte for byte and audits it', async () => {
+        const res = await get(view, '/api/run/r-t/transcript');
+        expect(res.statusCode).toBe(200);
+        expect(res.headers['content-type']).toBe('application/x-ndjson; charset=utf-8');
+        expect(res.headers['content-disposition']).toBe('attachment; filename="run-r-t.ndjson"');
+        expect(res.body).toBe(stored);
+        const [audit, ...rest] = await exports();
+        expect(rest).toEqual([]);
+        expect(audit).toMatchObject({ target_type: 'agent_run', target_id: 'r-t', user_id: view.user.id, detail: { bytes: Buffer.byteLength(stored) } });
+        expect(JSON.stringify(audit?.detail)).not.toContain('token=');
+    });
+    it('b) someone outside the project gets 404 and no audit row', async () => {
+        expect((await get(none, '/api/run/r-t/transcript')).statusCode).toBe(404);
+        expect(await exports()).toEqual([]);
+    });
+    it('c) a run with nothing stored is 404, not an empty file; no such run is 404', async () => {
+        const res = await get('admin', '/api/run/r-q/transcript');
+        expect(res.statusCode).toBe(404);
+        expect(res.json().error).toBe('No transcript stored for this run yet');
+        await testDb.updateTable('agent_runs').set({ output_text: '' }).where('id', '=', 'r-q').execute();
+        expect((await get('admin', '/api/run/r-q/transcript')).json().error).toBe('No transcript stored for this run yet');
+        const gone = await get('admin', '/api/run/nope/transcript');
+        expect(gone.statusCode).toBe(404);
+        expect(gone.json().error).toBe('Run not found');
+        expect(await exports()).toEqual([]);
+    });
+    it('d) never serves the live in-memory output', async () => {
+        runOutputRegistry.set('r-t', 'LIVE-ONLY');
+        try {
+            expect((await get('admin', '/api/run/r-t/transcript')).body).toBe(stored);
+        } finally {
+            runOutputRegistry.delete('r-t');
+        }
+    });
+    it('e) a run is visible by its Task\'s project first (D12), for the detail page and the export alike', async () => {
+        await insertProject('p2', 'BTL');
+        await insertItem({ id: 'BTL-1', type: 'task', project_id: 'p2', title: 'Elsewhere' });
+        // Own project p1 (the viewer's), Task in p2: hidden. Own project null, Task in p2: hidden too.
+        await testDb.insertInto('agent_runs').values({ id: 'r-mixed', agent_id: 'agent-coder', project_id: 'p1', item_id: 'BTL-1', status: 'completed', output_text: stored }).execute();
+        await testDb.insertInto('agent_runs').values({ id: 'r-null', agent_id: 'agent-coder', project_id: null, item_id: 'BTL-1', status: 'completed', output_text: stored }).execute();
+        for (const id of ['r-mixed', 'r-null']) {
+            expect((await get(view, `/api/run/${id}`)).statusCode).toBe(404);
+            expect((await get(view, `/api/run/${id}/transcript`)).statusCode).toBe(404);
+            expect((await get('admin', `/api/run/${id}/transcript`)).statusCode).toBe(200);
+        }
+        // Own project p2, Task in p1: the Task's project wins, so the p1 viewer reads it.
+        await testDb.insertInto('agent_runs').values({ id: 'r-back', agent_id: 'agent-coder', project_id: 'p2', item_id: 'ATL-100', status: 'completed', output_text: stored }).execute();
+        expect((await get(view, '/api/run/r-back')).statusCode).toBe(200);
+        expect((await get(view, '/api/run/r-back/transcript')).statusCode).toBe(200);
+    });
+    it('f) a run with no project and no Task stays org-readable', async () => {
+        await testDb.insertInto('agent_runs').values({ id: 'r-org', agent_id: 'agent-coder', project_id: null, status: 'completed', output_text: stored }).execute();
+        expect((await get(none, '/api/run/r-org')).statusCode).toBe(200);
+        expect((await get(none, '/api/run/r-org/transcript')).body).toBe(stored);
     });
 });

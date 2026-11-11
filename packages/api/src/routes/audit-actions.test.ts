@@ -84,6 +84,21 @@ describe('audit rows for agent, workflow, run, terminal, project, repo and guard
         ]);
     });
 
+    it('a run transcript export and a Task transcripts export', async () => {
+        await insertProject('p1', 'ATL');
+        await insertAgent({ id: 'agent-coder', status: 'active' });
+        const item = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+        await testDb.insertInto('agent_runs').values({ id: 'r-exp', agent_id: 'agent-coder', item_id: item, status: 'completed', output_text: 'said things' }).execute();
+        expect((await app.inject({ method: 'GET', url: '/api/run/r-exp/transcript' })).statusCode).toBe(200);
+        expect((await app.inject({ method: 'GET', url: `/api/tasks/${item}/transcripts` })).statusCode).toBe(200);
+        const rows = await audits();
+        expect(rows.map((r) => [r.action, r.target_type, r.target_id, r.user_id])).toEqual([
+            ['transcript.export', 'agent_run', 'r-exp', TEST_USER_ID.admin],
+            ['transcript.export', 'item', item, TEST_USER_ID.admin],
+        ]);
+        expect(JSON.stringify(rows)).not.toContain('said things');
+    });
+
     it('a project create and a repo removal', async () => {
         const res = await app.inject({ method: 'POST', url: '/api/projects', payload: { name: 'Audited', issue_key_prefix: 'AUD' } });
         expect(res.statusCode).toBe(201);

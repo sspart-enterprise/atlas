@@ -24,7 +24,7 @@ Full read of a single `agent_runs` row: status header, issue link card, **per-ev
 - Action buttons (desktop, in the hero):
   - **Re-run with same inputs** → mutation: `POST /api/run` with the loaded run's `{agent_id, issue_type, issue_id}`. On success: navigate to the new run's detail.
   - **Copy log** → `navigator.clipboard.writeText(output_text)`.
-  - **Download log** → Blob → anchor → click → `.log` file.
+  - **Download log** → the audited export `GET /api/run/:id/transcript` (the stored, masked transcript, not the live text on screen), saved as `run-<id>.ndjson` (name from `Content-Disposition`) via `downloadFile` in `api.ts`. Empty `output_text` → toast `Nothing to download yet`, no request; a non-200 toasts the API's `error` (e.g. `No transcript stored for this run yet` while a run is still going).
 
 **Issue link card**
 - Link back to the item (`/tasks/:id` or `/sub-tasks/:id` via `utils/itemPath.ts`). Helps the Owner pivot from "what ran" to "what it ran on".
