@@ -321,6 +321,17 @@ describe('GET /api/search/transcripts', () => {
     });
     it('i) q shorter than 2 characters returns []', async () => {
         expect((await get(admin, '/api/search/transcripts?q=f')).json()).toEqual([]);
+        expect((await get(admin, '/api/search/transcripts')).json()).toEqual([]);
+    });
+    it('i2) limit caps the hits', async () => {
+        expect((await get(admin, '/api/search/transcripts?q=flamingo&kind=run&limit=2')).json()).toHaveLength(2);
+    });
+    it('k) item search: a member filtering on a project they cannot see gets nothing; a filter-only search stays in their projects', async () => {
+        expect((await get(mem, '/api/search?q=Task&project_id=P2')).json()).toEqual([]);
+        const own = (await get(mem, '/api/search?type=task')).json() as Array<{ issue_id: string }>;
+        expect(own.map((h) => h.issue_id)).toEqual(['PRA-1']);
+        const asked = (await get(mem, '/api/search?q=Task&project_id=P1,P2')).json() as Array<{ issue_id: string }>;
+        expect(asked.map((h) => h.issue_id)).toEqual(['PRA-1']);
     });
     it('j) 20 transcripts at the cap answer in under 2 seconds', async () => {
         const big = 'flamingo ' + 'lorem ipsum '.repeat(16_000);

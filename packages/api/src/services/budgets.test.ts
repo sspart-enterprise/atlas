@@ -114,6 +114,16 @@ describe('budgets', () => {
         expect(await budgetBlock({ userId: u2, projectId: null })).toBeNull();
     });
 
+    it('b2) with org, project and user budgets all reached, the org one is named first; under it, the project one', async () => {
+        await budget(5, { user: u1 });
+        await budget(5, { project: p1 });
+        await budget(5);
+        await run(6, { item: t1, user: u1 });
+        expect(await budgetBlock({ userId: u1, projectId: p1 })).toBe("Over budget: the organisation's monthly budget is used up");
+        await testDb.updateTable('budgets').set({ monthly_usd: 100 }).where('scope', '=', 'org').execute();
+        expect(await budgetBlock({ userId: u1, projectId: p1 })).toBe("Over budget: project Apollo's monthly budget is used up");
+    });
+
     it('e) exactly at the cap is over; one cent under is not', async () => {
         await budget(10);
         await run(9.99);

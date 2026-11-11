@@ -157,6 +157,25 @@ describe('Admin → Users', () => {
         expect(res.body.split('\r\n')[0]).toBe('created_at,user_id,user_email,action,target_type,target_id,detail,ip');
     });
 
+    it('filters the log and its CSV by action and by user', async () => {
+        await ensureTestSession('admin');
+        const other = await createTestUser({ display_name: 'Other' });
+        await testDb
+            .insertInto('audit_log')
+            .values([
+                { user_id: TEST_USER_ID.admin, action: 'auth.login', detail: '{}', created_at: '2026-01-01T00:00:00Z' },
+                { user_id: other.user.id, action: 'auth.login', detail: '{}', created_at: '2026-01-02T00:00:00Z' },
+                { user_id: other.user.id, action: 'member.add', detail: '{}', created_at: '2026-01-03T00:00:00Z' },
+            ] as never)
+            .execute();
+        const json = (await app.inject({ method: 'GET', url: `/api/admin/audit?user_id=${other.user.id}` })).json();
+        expect(json.entries.map((e: { action: string }) => e.action)).toEqual(['member.add', 'auth.login']);
+        const csv = await app.inject({ method: 'GET', url: `/api/admin/audit?format=csv&action=auth.login&user_id=${other.user.id}` });
+        const rows = csv.body.split('\r\n').filter(Boolean).slice(1);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toContain(`,${other.user.id},${other.user.email},auth.login,`);
+    });
+
     it('a member gets 403 for format=csv', async () => {
         const res = await app.inject({ method: 'GET', url: '/api/admin/audit?format=csv', headers: { cookie: await ensureTestSession('member') } });
         expect(res.statusCode).toBe(403);

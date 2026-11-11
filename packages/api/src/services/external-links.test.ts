@@ -485,6 +485,21 @@ describe('PR state refresh', () => {
         }, expect.anything());
     });
 
+    it('a credential whose token cannot be read leaves the link unchecked and calls nobody', async () => {
+        vi.mocked(credentialsService.getToken).mockRejectedValue(new Error('cannot decrypt'));
+        const links = await externalLinks.refreshPrStates('ATL-1');
+        expect(links[0]?.pr_state).toBeNull();
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect((await storedState()).pr_state_checked_at).toBeNull();
+    });
+
+    it('a GitHub error whose body cannot be read still stamps the check and keeps the state', async () => {
+        fetchMock.mockResolvedValue({ ok: false, status: 502, text: () => Promise.reject(new Error('socket reset')) } as never);
+        const links = await externalLinks.refreshPrStates('ATL-1');
+        expect(links[0]?.pr_state).toBeNull();
+        expect((await storedState()).pr_state_checked_at).not.toBeNull();
+    });
+
     describe('a merged Task PR', () => {
         const taskPr = 'https://github.com/foo/bar/pull/12';
         const statusOf = async (id: string) =>
