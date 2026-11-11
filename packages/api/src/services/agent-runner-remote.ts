@@ -18,7 +18,7 @@ import { mintRunToken, RUN_TOKEN_TTL_MS } from './run-token.js';
 import { redactSecretValues, setupScriptFor } from './project-setup-runner.js';
 import { callRunner, runnerInfo } from './runner-rpc.js';
 import { checkoutRef, isRunnerGone, jobSecretValues, secretValues } from './runner-exec.js';
-import { completeRun, errorRun, runOutputRegistry } from './agent-runner.js';
+import { completeRun, errorRun, runOutputRegistry, WRITABLE_RUN_STATUSES } from './agent-runner.js';
 import { API_DIALECTS } from './cli-dialects.js';
 
 /** Tags a step that failed because its runner vanished; the engine parks such a run `runner_offline`. */
@@ -213,7 +213,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
         const scope = runScope(runId);
         // Stored text is masked whole too, so a multi-line secret split across lines is still caught.
         const flush = setInterval(() => {
-            void db.updateTable('agent_runs').set({ output_text: redactSecretValues(output, mask) }).where('id', '=', runId).execute().catch(() => undefined);
+            void db.updateTable('agent_runs').set({ output_text: redactSecretValues(output, mask) }).where('id', '=', runId).where('status', 'in', WRITABLE_RUN_STATUSES).execute().catch(() => undefined);
         }, 10_000);
         try {
             const result = await callRunner<IAgentRunResult>(runnerId, 'agent.run', payload, {
@@ -234,7 +234,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
             else await errorRun(runId, agent.id, issueType, issueId, `CLI exited with code ${result.exit ?? 'unknown'}\n\n${out}`);
         } catch (err) {
             // The runner went away mid-run: store what it streamed so `errorRun` keeps it, and prices it.
-            await db.updateTable('agent_runs').set({ output_text: redactSecretValues(output, mask) }).where('id', '=', runId).execute().catch(() => undefined);
+            await db.updateTable('agent_runs').set({ output_text: redactSecretValues(output, mask) }).where('id', '=', runId).where('status', 'in', WRITABLE_RUN_STATUSES).execute().catch(() => undefined);
             throw err;
         } finally {
             clearInterval(flush);

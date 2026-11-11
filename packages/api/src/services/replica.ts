@@ -35,7 +35,12 @@ let fenced: () => void = defaultOnFenced;
 
 function defaultOnFenced(): void {
     console.error(`[replica] ${id} was declared dead by another replica; exiting so its work is not driven twice`);
-    process.exit(1);
+    // Its runs were already reaped and retried elsewhere: a CLI left running would edit the same worktree.
+    // Dynamic import: agent-runner imports this module.
+    void import('./agent-runner.js')
+        .then((m) => m.killLiveChildren())
+        .catch(() => undefined)
+        .finally(() => process.exit(1));
 }
 
 export function replicaId(): string {
@@ -120,6 +125,9 @@ export async function startReplica(opts: { onFenced?: () => void } = {}): Promis
         .values({ id, hostname: hostname(), execution: executionMode() })
         .onConflict((oc) => oc.column('id').doUpdateSet({ heartbeat_at: sql<string>`now()` }))
         .execute();
+    // This first beat may already claim a dead replica (this install's previous
+    // process included) and run its dead hooks, before the bus is up or the
+    // boot orphan pass runs.
     await beatOnce();
     stopTimer();
     // The heartbeat never waits behind a sweep: reaping a dead replica's runs

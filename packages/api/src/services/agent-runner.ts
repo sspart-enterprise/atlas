@@ -24,8 +24,9 @@ import {
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sql } from 'kysely';
+import { sql, type Updateable } from 'kysely';
 import { db } from '../db/kysely-client.js';
+import type { AgentRunsTable } from '../db/types.js';
 import { replicaId } from './replica.js';
 import { broadcastSSE } from '../routes/events.js';
 import { projectScope, runScope } from './sse-streams.js';
@@ -200,6 +201,17 @@ export async function cancelRun(
     return { cancelled: true, pidKilled: pid };
 }
 
+/** SIGTERM every live CLI child; for a process about to exit (a fenced replica), so no CLI outlives it. */
+export function killLiveChildren(): void {
+    for (const child of runChildren.values()) {
+        try {
+            child.kill('SIGTERM');
+        } catch {
+            /* already gone */
+        }
+    }
+}
+
 //
 // Returns `{ subtype: 'success' | 'error' }` if the line is a result
 // envelope, else null. Cheap pre-check (`includes('"type":"result"')`)
@@ -299,6 +311,35 @@ function startedAtOf(row: { started_at?: unknown } | undefined): string | null {
     return typeof v === 'string' ? v : null;
 }
 
+/** Statuses whose row may still take the CLI's output; a reaped (`error`) run is someone else's now. */
+export const WRITABLE_RUN_STATUSES = ['queued', 'in_progress', 'cancelled'] as const;
+
+/**
+ * Writes a finished run's result. A `cancelled` row keeps its status (the
+ * output and cost were earned regardless). A row already settled elsewhere —
+ * reaped by a survivor while this replica was frozen, its step retried — is
+ * left alone: returns null and the caller reports nothing.
+ */
+async function settleRun(
+    runId: string,
+    status: 'completed' | 'error',
+    now: string,
+    cols: Updateable<AgentRunsTable>,
+): Promise<'cancelled' | 'completed' | 'error' | null> {
+    const row = await db
+        .updateTable('agent_runs')
+        .set({
+            ...cols,
+            status: sql<'cancelled' | 'completed' | 'error'>`case when status = 'cancelled' then status else ${status} end`,
+            completed_at: sql<string>`case when status = 'cancelled' then completed_at else ${now}::timestamptz end`,
+        })
+        .where('id', '=', runId)
+        .where('status', 'in', WRITABLE_RUN_STATUSES)
+        .returning('status')
+        .executeTakeFirst();
+    return row ? (row.status as 'cancelled' | 'completed' | 'error') : null;
+}
+
 export async function completeRun(
     runId: string,
     agentId: string,
@@ -323,7 +364,6 @@ export async function completeRun(
     const agent = await getAgent(agentId);
     const cli: AgentCli = currentRow?.cli ?? agent?.cli ?? 'claude';
     const cost = parseCostFromOutput(output, cli);
-    const wasCancelled = (currentRow?.status as string | undefined) === 'cancelled';
     // Migration 017 — read the transcript once, here, rather than on every
     // poll of a multi-megabyte column. A run stopped mid-flight still did
     // whatever it did, so its trace is worth as much as its cost.
@@ -334,22 +374,9 @@ export async function completeRun(
     // same update as the status so no reader sees `completed` without them.
     const outcome = parseRunOutcome(output, API_DIALECTS[CLI_DIALECT[cli]].finalText(output));
     const outcomeCols = runOutcomeColumns(outcome);
-    await db
-        .updateTable('agent_runs')
-        .set({
-            ...(wasCancelled
-                ? { output_text: output, ...(cost ?? {}), ...traceCol, ...outcomeCols }
-                : {
-                      status: 'completed',
-                      output_text: output,
-                      completed_at: now,
-                      ...(cost ?? {}),
-                      ...traceCol,
-                      ...outcomeCols,
-                  }),
-        })
-        .where('id', '=', runId)
-        .execute();
+    const settled = await settleRun(runId, 'completed', now, { output_text: output, ...(cost ?? {}), ...traceCol, ...outcomeCols });
+    if (!settled) return;
+    const wasCancelled = settled === 'cancelled';
     await indexRunTranscript(runId, output, cli);
 
     if (wasCancelled) {
@@ -499,21 +526,9 @@ export async function errorRun(
     const errAgent = await getAgent(agentId);
     const errCli: AgentCli = errCurrentRow?.cli ?? errAgent?.cli ?? 'claude';
     const errCost = parseCostFromOutput(errOutput, errCli);
-    const errWasCancelled = (errCurrentRow?.status as string | undefined) === 'cancelled';
-    await db
-        .updateTable('agent_runs')
-        .set({
-            ...(errWasCancelled
-                ? { output_text: errOutput, ...(errCost ?? {}) }
-                : {
-                      status: 'error',
-                      output_text: errOutput,
-                      completed_at: now,
-                      ...(errCost ?? {}),
-                  }),
-        })
-        .where('id', '=', runId)
-        .execute();
+    const settled = await settleRun(runId, 'error', now, { output_text: errOutput, ...(errCost ?? {}) });
+    if (!settled) return;
+    const errWasCancelled = settled === 'cancelled';
     await indexRunTranscript(runId, errOutput, errCli);
 
     if (errWasCancelled) {
@@ -925,6 +940,7 @@ function spawnCli(opts: SpawnCliOptions): void {
                     .updateTable('agent_runs')
                     .set({ output_text: output })
                     .where('id', '=', runId)
+                    .where('status', 'in', WRITABLE_RUN_STATUSES)
                     .execute();
             } catch (err) {
                 console.warn(

@@ -43,6 +43,9 @@ export async function reapOwnZombies(cutoffMs: number): Promise<number> {
  * Rows written before `agent_runs.replica_id` existed. Only a replica that is
  * alone can know nobody drives them; beside a peer they wait for the next boot alone.
  */
+// ponytail: pre-023 NULL rows are reaped only when a replica boots alone; a rolling
+// upgrade with ≥2 replicas leaves them live until then. Upgrade path: boot one
+// replica alone once after upgrading, or reap NULL rows when no peer existed before 023.
 export async function reapUnownedRuns(cutoffMs: number): Promise<number> {
     if (liveReplicaIds().length !== 1) return 0;
     const rows = await db

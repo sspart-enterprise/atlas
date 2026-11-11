@@ -7,7 +7,7 @@ vi.mock('./workflow-engine.js', () => engine);
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent } from '../../tests/_items.js';
 import { createPeer, type Peer } from '../../tests/_peer.js';
-import { runOutputRegistry } from './agent-runner.js';
+import { completeRun, errorRun, runOutputRegistry } from './agent-runner.js';
 import { refreshLive, replicaId, replicaTimings, startReplica, stopReplica } from './replica.js';
 import { reapOwnZombies, reapRunsOf, reapUnownedRuns } from './orphan-runs.js';
 
@@ -50,6 +50,18 @@ describe('orphan run reaper across replicas', () => {
         expect(engine.onStepFinished).toHaveBeenCalledTimes(1);
         // D13: the reaped transcript is searchable now, not after the next boot's backfill.
         expect((await indexed(r1))?.body).toContain('partial transcript');
+    });
+
+    it('a2) a reaped run stays reaped when its frozen replica wakes and finishes it', async () => {
+        const r = await insertRun({ status: 'in_progress', replica_id: 'dead1', started_at: secondsAgo(5), output_text: 'partial' });
+        await reapRunsOf('dead1');
+        engine.onStepFinished.mockClear();
+        await completeRun(r, 'agent-coder', null, null, 'late output');
+        await errorRun(r, 'agent-coder', null, null, 'late crash');
+        const row = await runRow(r);
+        expect(row.status).toBe('error');
+        expect(row.output_text).toBe('partial\n[ERROR] API restarted before run completed');
+        expect(engine.onStepFinished).not.toHaveBeenCalled();
     });
 
     it('b) never touches a run a live neighbour is driving', async () => {
