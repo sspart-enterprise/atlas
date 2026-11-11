@@ -519,6 +519,14 @@ Table `run_gate_results`: `id, workflow_run_id (FK → workflow_runs, ON DELETE 
 - `output_tail` is the 4000-char tail `verification-gate.ts` clips and secret-redacts. `log_path` points at the **whole** redacted output, written under `.atlas/checks/` (ADR 0028), which is what a fixer reads.
 - Writes are **best-effort** (`services/run-gate-results.ts`): a gate verdict is evidence about the run, not part of it, so a failed audit write must never turn a green gate into a parked run.
 
+### Eval scorecard / eval_scorecards (Wave 5b, migration 021)
+One golden-set scorecard (`evals/`, ADR 0023): what `pnpm eval:score` computed, or an imported `evals/results/*.json`. A **snapshot**: it keeps reading the same after the runs are deleted, the agents upgraded or the fixtures changed, which is why it is stored rather than recomputed.
+
+Table `eval_scorecards`: `id uuid, label text DEFAULT '', generated_at timestamptz, atlas_version text NULL, source ('score' | 'import'), scope jsonb, totals jsonb, agents jsonb, runs jsonb, versions jsonb, created_at`. UNIQUE `eval_scorecards_once (generated_at, label)`: saving the same scorecard twice is one row. No FK, so `tests/_pg-db.ts` lists it in `TRUNCATE_TABLES`.
+- `totals` (`EvalTotals`): runs, dispatches, cost, wall clock, gate results/failures, `gate_skipped`, `fixtures_checked`, `fixtures_failed` (**null** where the file predates the field, never 0), and `runs_with_pr` (runs with a non-empty `pr_urls`).
+- `agents` is `AgentScore[]` from `services/agent-scorecard.ts`. `runs` keeps only `id, item_id, status, fixture, dispatches, cost_usd, wall_clock_s, loop_count, pr_urls, gates[{script_id, verdict}]`; park reasons, timestamps and ids of projects/workflows are dropped.
+- `versions[agent_id]`: `catalog_version` / `catalog_hash` from `catalog.lock.json` at scoring time (null for an agent not in the catalog, and on every import), plus the `prompt_versions`, `models` and `efforts` the scored runs recorded. `atlas_version` is `ATLAS_VERSION` on `score`, null on `import`.
+
 ### `items_live` (migration 016, filter dropped by 002)
 
 **2026-09-28 — reversed (migration 002, ADR 0023 amendment).** The view no longer filters: test items appear in every list, count, search and aggregate, tagged "Test" in the web (`TestItemTag`). The Owner's reason: "the test created EXI-2 and I can't see it" is a bug, and test noise belongs in its own project rather than hidden inside a real one — so tests now default to the **Tests sandbox project** (`projects.is_test_sandbox`). The view keeps its name so its readers did not change; `is_test` still scopes the delete cleanup and keeps test PRs out of fleet delivery stats. The history below is why it was hidden.

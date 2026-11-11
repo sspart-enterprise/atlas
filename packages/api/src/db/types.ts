@@ -1141,6 +1141,23 @@ export interface DB {
     runner_checkouts: RunnerCheckoutsTable;
     runner_jobs: RunnerJobsTable;
     budgets: BudgetsTable;
+    eval_scorecards: EvalScorecardsTable;
+}
+
+// Migration 021 — golden-set scorecards. The jsonb blobs are typed in
+// `services/eval-scorecards.ts`, which owns their shape.
+export interface EvalScorecardsTable {
+    id: Generated<string>;
+    label: Str;
+    generated_at: ColumnType<Date, string, never>;
+    atlas_version: string | null;
+    source: 'score' | 'import';
+    scope: ColumnType<unknown, string, never>;
+    totals: ColumnType<unknown, string, never>;
+    agents: ColumnType<unknown, string, never>;
+    runs: ColumnType<unknown, string, never>;
+    versions: ColumnType<unknown, string, never>;
+    created_at: CreatedAt;
 }
 
 // Migration 011 — monthly spend caps. `scope` decides which of

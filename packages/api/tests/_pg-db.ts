@@ -129,6 +129,8 @@ const TRUNCATE_TABLES = [
     // Marketplace catalog + cascades.
     'marketplace_agent_checklists',
     'marketplace_agents',
+    // Migration 021 — golden-set scorecards; no FK, so CASCADE never reaches it.
+    'eval_scorecards',
     // Last: every personal/attribution column references it.
     'users',
 ] as const;
