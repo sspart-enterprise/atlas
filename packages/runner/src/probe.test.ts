@@ -23,7 +23,7 @@ vi.mock('node:child_process', async (importOriginal) => {
     return { ...real, execFile };
 });
 
-const { probeCapabilities } = await import('./probe.js');
+const { probeCapabilities, shellSpawn } = await import('./probe.js');
 const realPlatform = process.platform;
 const saved = { ...process.env };
 afterEach(() => {
@@ -74,5 +74,16 @@ describe('probeCapabilities', () => {
         expect(caps.versions['codex']).toBe('/opt/codex/bin/codex version 1.2.3');
         expect(caps.claude).toBe(false);
         expect(h.calls.some((c) => c.bin === 'codex')).toBe(false);
+    });
+});
+
+describe('shellSpawn', () => {
+    it('on Windows quotes arguments that cmd.exe would split or interpret', () => {
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        expect(shellSpawn('C:/Program Files/claude.cmd', ['--version', 'a"b'])).toEqual({
+            file: '"C:/Program Files/claude.cmd" --version "a\\"b"',
+            args: [],
+            shell: true,
+        });
     });
 });
