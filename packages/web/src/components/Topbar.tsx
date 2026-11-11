@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { usePreferences, isExternalChannelConnected } from '../hooks/usePreferences.js';
 import { useAiEnabled } from '../hooks/useAiEnabled.js';
+import { useSettings } from '../hooks/useSettings.js';
 import { useSSEStatus } from '../hooks/useSSE.js';
 import { NotificationStatusPopover } from './NotificationStatusPopover.js';
 import { SimulatedBadge } from './SimulatedBadge.js';
@@ -19,6 +20,7 @@ interface Props {
 export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
     const { data: prefs } = usePreferences();
     const { aiEnabled } = useAiEnabled();
+    const { data: settings } = useSettings();
     const sseState = useSSEStatus();
     const notificationsConnected = isExternalChannelConnected(prefs);
     const [notificationsAnchor, setNotificationsAnchor] = useState<HTMLElement | null>(null);
@@ -96,7 +98,7 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                 is actually enabled. */}
             {aiEnabled === false && (
                 <Box sx={{ display: { xs: 'none', sm: 'flex' } }}>
-                    <SimulatedBadge size="sm" />
+                    <SimulatedBadge size="sm" trial={settings?.trial === true} />
                 </Box>
             )}
 

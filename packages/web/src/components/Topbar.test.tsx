@@ -122,6 +122,16 @@ describe('Topbar', () => {
         await screen.findByText('Notifications'); // baseline element
     });
 
+    it('the pill reads Trial when settings report trial mode', async () => {
+        server.use(
+            http.get(`${BASE}/settings`, () => HttpResponse.json({ ai_enabled: false, trial: true })),
+            ...topbarHandlers()
+        );
+        renderWithProviders(<Topbar />);
+        expect(await screen.findByRole('img', { name: 'Trial mode' })).toHaveTextContent('Trial');
+        expect(screen.queryByRole('img', { name: 'Simulated mode' })).toBeNull();
+    });
+
     it('shows green notifications indicator when a secret is stored (via _set booleans)', async () => {
         server.use(
             ...topbarHandlers(),

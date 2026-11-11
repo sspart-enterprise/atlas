@@ -25,6 +25,7 @@ const org: IOrgSettings = {
     guardrails_published_at: null,
     ai_enabled: false,
     github_host: 'github.com',
+    trial: false,
 };
 
 function renderSso(role: 'admin' | 'member' = 'admin', settings: IOrgSettings = org) {

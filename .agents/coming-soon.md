@@ -16,7 +16,7 @@ None today. Add a row here (Feature, Location, Page doc, Trigger UI, What it sho
 
 `packages/api/src/services/agent-runner.ts:1934` â€” when `ATLAS_AI_ENABLED !== 'true'`, agent-runner emits canned output instead of spawning the real CLI. The simulated `output_text` is prefixed with the literal marker `[SIMULATED â€” set ATLAS_AI_ENABLED=true to use real CLI]`. The UI surfaces this state in three places so it can never be mistaken for real output:
 
-- A "Simulated" pill in the topbar when `ai_enabled === false` (visible across the whole app).
+- A "Simulated" pill in the topbar when `ai_enabled === false` (visible across the whole app). In trial mode (`ATLAS_TRIAL=true`, `GET /api/settings` `trial: true`) the same pill reads **Trial** (`aria-label="Trial mode"`, tooltip: a trial stack, simulated output, nothing pushed, listens on this machine only; points to docs/guide/install.md). The two run-level chips below stay "Simulated".
 - A "Simulated" chip on the run-detail hero next to the status pill.
 - A small "Simulated" chip next to each simulated row in the agent's Runs tab.
 

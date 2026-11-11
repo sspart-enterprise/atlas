@@ -94,3 +94,78 @@ describe('loadConfig', () => {
         expect(second.databaseUrl).toBe('postgres://user:pass@localhost:5432/db');
     });
 });
+
+describe('assertTrialConfig', () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    const env = (o: Record<string, string>) => {
+        const all: Record<string, string> = {
+            ATLAS_TRIAL: 'true',
+            ATLAS_AI_ENABLED: 'false',
+            ATLAS_EXECUTION: 'local',
+            ATLAS_PUBLIC_URL: 'http://localhost:8080',
+            ...o,
+        };
+        for (const [k, v] of Object.entries(all)) vi.stubEnv(k, v);
+    };
+
+    it('a) passes for simulated + local + localhost', async () => {
+        const { assertTrialConfig } = await import('./config.js');
+        env({});
+        expect(() => assertTrialConfig()).not.toThrow();
+    });
+
+    it('b) refuses real AI', async () => {
+        const { assertTrialConfig, TRIAL_CONFIG_ERROR } = await import('./config.js');
+        env({ ATLAS_AI_ENABLED: 'true' });
+        expect(() => assertTrialConfig()).toThrow(TRIAL_CONFIG_ERROR);
+    });
+
+    it('c) refuses runner execution', async () => {
+        const { assertTrialConfig, TRIAL_CONFIG_ERROR } = await import('./config.js');
+        env({ ATLAS_EXECUTION: 'runner' });
+        expect(() => assertTrialConfig()).toThrow(TRIAL_CONFIG_ERROR);
+        env({ ATLAS_EXECUTION: '' });
+        expect(() => assertTrialConfig()).toThrow(TRIAL_CONFIG_ERROR);
+    });
+
+    it('accepts ATLAS_EXECUTION with stray case and whitespace', async () => {
+        const { assertTrialConfig } = await import('./config.js');
+        env({ ATLAS_EXECUTION: ' Local ' });
+        expect(() => assertTrialConfig()).not.toThrow();
+    });
+
+    it('d) refuses a public hostname, and a missing URL', async () => {
+        const { assertTrialConfig, TRIAL_CONFIG_ERROR } = await import('./config.js');
+        env({ ATLAS_PUBLIC_URL: 'https://atlas.example.com' });
+        expect(() => assertTrialConfig()).toThrow(TRIAL_CONFIG_ERROR);
+        env({ ATLAS_PUBLIC_URL: '' });
+        expect(() => assertTrialConfig()).toThrow(TRIAL_CONFIG_ERROR);
+        env({ ATLAS_PUBLIC_URL: 'not a url' });
+        expect(() => assertTrialConfig()).toThrow(TRIAL_CONFIG_ERROR);
+        env({ ATLAS_PUBLIC_URL: 'http://localhost.example.com' });
+        expect(() => assertTrialConfig()).toThrow(TRIAL_CONFIG_ERROR);
+    });
+
+    it('e) does nothing when ATLAS_TRIAL is not "true"', async () => {
+        const { assertTrialConfig } = await import('./config.js');
+        env({ ATLAS_TRIAL: 'false', ATLAS_AI_ENABLED: 'true', ATLAS_EXECUTION: 'runner' });
+        expect(() => assertTrialConfig()).not.toThrow();
+    });
+
+    it('f) 127.0.0.1 is accepted', async () => {
+        const { assertTrialConfig } = await import('./config.js');
+        env({ ATLAS_PUBLIC_URL: 'http://127.0.0.1:9090' });
+        expect(() => assertTrialConfig()).not.toThrow();
+    });
+
+    it('isTrial reads ATLAS_TRIAL', async () => {
+        const { isTrial } = await import('./config.js');
+        vi.stubEnv('ATLAS_TRIAL', 'true');
+        expect(isTrial()).toBe(true);
+        vi.stubEnv('ATLAS_TRIAL', '1');
+        expect(isTrial()).toBe(false);
+    });
+});

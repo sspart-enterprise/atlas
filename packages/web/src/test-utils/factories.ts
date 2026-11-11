@@ -205,6 +205,7 @@ export function makeOrgSettings(overrides: Partial<IOrgSettings> = {}): IOrgSett
         guardrails_published_at: null,
         ai_enabled: true,
         github_host: 'github.com',
+        trial: false,
         ...overrides,
     };
 }

@@ -5,17 +5,19 @@ import { ATLAS_PALETTE } from '../theme/tokens.js';
 
 interface Props {
     size?: 'sm' | 'md';
+    trial?: boolean;
 }
 
-export function SimulatedBadge({ size = 'md' }: Props) {
+export function SimulatedBadge({ size = 'md', trial = false }: Props) {
     const isSmall = size === 'sm';
-    const tip =
-        "This output came from simulated mode. Set ATLAS_AI_ENABLED=true in the repo's root .env (or .env.prod for `pnpm run prod`) and restart the API to use the real CLI.";
+    const tip = trial
+        ? 'This is a trial stack. Agent output is simulated, nothing is pushed anywhere, and it only listens on this machine. For a real install see docs/guide/install.md.'
+        : "This output came from simulated mode. Set ATLAS_AI_ENABLED=true in the repo's root .env (or .env.prod for `pnpm run prod`) and restart the API to use the real CLI.";
     return (
         <Tooltip title={tip} arrow placement="top">
             <Box
                 role="img"
-                aria-label="Simulated mode"
+                aria-label={trial ? 'Trial mode' : 'Simulated mode'}
                 sx={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -46,7 +48,7 @@ export function SimulatedBadge({ size = 'md' }: Props) {
                     science
                 </Box>
                 <Typography component="span" sx={{ fontSize: isSmall ? 10 : 11, fontWeight: 600 }}>
-                    Simulated
+                    {trial ? 'Trial' : 'Simulated'}
                 </Typography>
             </Box>
         </Tooltip>

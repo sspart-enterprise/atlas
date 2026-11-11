@@ -50,5 +50,35 @@ export function serverWorkspacePath(): string {
     return process.env['ATLAS_WORKSPACE_PATH']?.trim() || join(homedir(), '.atlas', 'workspace');
 }
 
+export function isTrial(): boolean {
+    return process.env['ATLAS_TRIAL'] === 'true';
+}
+
+export const TRIAL_CONFIG_ERROR =
+    'ATLAS_TRIAL=true is a throwaway demo mode. It needs simulated agents (ATLAS_AI_ENABLED unset or false), ATLAS_EXECUTION=local and an ATLAS_PUBLIC_URL on localhost or 127.0.0.1. For a real install use deploy/docker-compose.yml.';
+
+function isLoopbackUrl(raw: string | undefined): boolean {
+    try {
+        const host = new URL(raw ?? '').hostname;
+        return host === 'localhost' || host === '127.0.0.1';
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Trial mode must never run on a real install: it refuses real agents, runner
+ * execution and any public URL that is not this machine. Reads the env vars
+ * directly because importing runner-exec here would be an import cycle.
+ */
+export function assertTrialConfig(): void {
+    if (!isTrial()) return;
+    const simulated = process.env['ATLAS_AI_ENABLED'] !== 'true';
+    const local = (process.env['ATLAS_EXECUTION'] ?? '').trim().toLowerCase() === 'local';
+    if (!simulated || !local || !isLoopbackUrl(process.env['ATLAS_PUBLIC_URL'])) {
+        throw new Error(TRIAL_CONFIG_ERROR);
+    }
+}
+
 /** The server version reported by /api/health, the OpenAPI doc and licence check-in. */
 export const ATLAS_VERSION = '0.2.0';

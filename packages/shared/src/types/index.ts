@@ -808,6 +808,8 @@ export interface IOrgSettings {
     ai_enabled: boolean;
     // Reflects ATLAS_GITHUB_HOST at read time (default github.com); never persisted.
     github_host: string;
+    // Reflects the ATLAS_TRIAL env var at read time; never persisted.
+    trial: boolean;
 }
 
 export type SmtpSecurity = 'starttls' | 'tls' | 'none';

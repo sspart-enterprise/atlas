@@ -62,6 +62,7 @@ describe('org settings: GET / PATCH /api/settings', () => {
                 'org_name',
                 'public_url',
                 'scheduling_timezone',
+                'trial',
             ].sort(),
         );
         expect(body.oidc_client_secret_set).toBe(true);
@@ -145,6 +146,19 @@ describe('org settings: GET / PATCH /api/settings', () => {
         } finally {
             if (prev === undefined) delete process.env['ATLAS_AI_ENABLED'];
             else process.env['ATLAS_AI_ENABLED'] = prev;
+        }
+    });
+
+    it('GET /api/settings reports trial from the environment', async () => {
+        const prev = process.env['ATLAS_TRIAL'];
+        try {
+            process.env['ATLAS_TRIAL'] = 'true';
+            expect((await app.inject({ method: 'GET', url: '/api/settings' })).json().trial).toBe(true);
+            delete process.env['ATLAS_TRIAL'];
+            expect((await app.inject({ method: 'GET', url: '/api/settings' })).json().trial).toBe(false);
+        } finally {
+            if (prev === undefined) delete process.env['ATLAS_TRIAL'];
+            else process.env['ATLAS_TRIAL'] = prev;
         }
     });
 });

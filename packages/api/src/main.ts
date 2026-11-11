@@ -12,7 +12,7 @@ import { onStepFinished } from './services/workflow-engine.js';
 import knexConfig from './db/knex-config.js';
 import { bootStep } from './utils/boot-errors.js';
 import { startMcpHost, stopMcpHost, type IMcpHostHandle } from './plugins/mcp-host.js';
-import { apiPort } from './config.js';
+import { apiPort, assertTrialConfig } from './config.js';
 import { assertMasterKey } from './services/crypto.js';
 import { githubHost } from './services/github-host.js';
 import { ensureSetupToken } from './services/setup.js';
@@ -172,6 +172,7 @@ async function main(): Promise<void> {
     // Before anything touches a stored secret: a missing or malformed key
     // fails the deploy here instead of on the first decrypt.
     await bootStep('ATLAS_MASTER_KEY check', async () => assertMasterKey());
+    await bootStep('trial mode check', async () => assertTrialConfig());
     await bootStep('ATLAS_GITHUB_HOST check', async () => {
         githubHost();
     });

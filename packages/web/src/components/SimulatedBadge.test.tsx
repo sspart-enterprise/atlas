@@ -19,4 +19,11 @@ describe('SimulatedBadge', () => {
         renderWithProviders(<SimulatedBadge size="md" />);
         expect(screen.getByRole('img', { name: /simulated/i })).toBeInTheDocument();
     });
+
+    it('reads Trial in trial mode and Simulated otherwise', () => {
+        const { rerender } = renderWithProviders(<SimulatedBadge trial />);
+        expect(screen.getByRole('img', { name: 'Trial mode' })).toHaveTextContent('Trial');
+        rerender(<SimulatedBadge />);
+        expect(screen.getByRole('img', { name: 'Simulated mode' })).toHaveTextContent('Simulated');
+    });
 });
