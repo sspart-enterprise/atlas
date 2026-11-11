@@ -7,7 +7,7 @@ import { callRunner } from '../runner-rpc.js';
 import type { OpenPullRequestResult } from '../worktree-orchestrator.js';
 import { testApiBase } from './host-env.js';
 import type { GitProvider, PrRead, PrRef } from './index.js';
-import { gitlabHost, ownerOf } from './provider-id.js';
+import { gitlabHost, ownerOf, urlHost } from './provider-id.js';
 
 // GitLab (gitlab.com or one self-managed host per install, ATLAS_GITLAB_HOST)
 // over REST v4. A token is only ever sent to gitlabApiBase(): every path below
@@ -26,11 +26,15 @@ export function assertGitHostsConfig(): void {
     if (host === githubHost()) throw new Error(`ATLAS_GITLAB_HOST and ATLAS_GITHUB_HOST name the same host (${host})`);
 }
 
-/** One REST v4 call at gitlabApiBase(). Throws on a network error or the 10 s timeout; any status is returned.
+/** One REST v4 call at gitlabApiBase(). Throws on a network error, the 10 s timeout or any redirect; other statuses are returned.
  *  Kept generic (any method, raw Response) so the GitLab Issues client maps statuses on top of it (F14). */
 async function glSend(method: string, path: string, token: string, body?: unknown): Promise<Response> {
-    return fetch(`${gitlabApiBase()}${path}`, {
+    const r = await fetch(`${gitlabApiBase()}${path}`, {
         method,
+        // Never followed: fetch strips only Authorization on a cross-origin
+        // redirect, so following one would hand PRIVATE-TOKEN (and a POST body)
+        // to whatever host Location names.
+        redirect: 'manual',
         headers: {
             'PRIVATE-TOKEN': token,
             Accept: 'application/json',
@@ -40,6 +44,11 @@ async function glSend(method: string, path: string, token: string, body?: unknow
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(10_000),
     });
+    if (r.status >= 300 && r.status < 400) {
+        await r.text().catch(() => '');
+        throw new Error(`the GitLab API at ${new URL(gitlabApiBase()).host} answered ${r.status}: redirect refused`);
+    }
+    return r;
 }
 
 /** GET as JSON; null on any failure (non-2xx, network, timeout, bad JSON). */
@@ -60,17 +69,22 @@ async function glGet<T>(path: string, token: string): Promise<T | null> {
 /** `group[/subgroup…]/project` as written: ≥2 segments, none `-`, `.` or `..` (the `/-/` marks a page, not a project). */
 function projectPath(raw: string): string | null {
     const segments = raw.split('/');
-    return segments.length >= 2 && segments.every((s) => s && s !== '-' && s !== '.' && s !== '..') ? raw : null;
+    return segments.length >= 2 && segments.every((s) => s && !/[\s?#]/.test(s) && s !== '-' && s !== '.' && s !== '..') ? raw : null;
 }
 
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const SCP_PATH_RE = /^[^@\s/]+@[^:/\s]+:(.*)$/;
 
-/** Case-preserving project path of an https or `git@host:` URL on gitlabHost(); null otherwise. */
+/**
+ * Case-preserving project path of a repo URL on gitlabHost(); null otherwise.
+ * The host comes from `urlHost`, the same parse `providerFor` uses, so every URL
+ * it calls GitLab (`:443`, `ssh://`, `git@host:`) yields the same path.
+ */
 function repoPath(gitUrl: string | null): string | null {
-    const host = escapeRe(gitlabHost());
-    const m = new RegExp(`^(?:https://${host}/|git@${host}:)([^?#\\s]+?)(?:\\.git)?/?$`, 'i').exec(gitUrl ?? '');
-    // The group is not optional, so a match fills it.
-    return m ? projectPath(m[1]!) : null;
+    const s = (gitUrl ?? '').trim();
+    if (urlHost(s) !== gitlabHost()) return null;
+    // urlHost found a host, so this is either scp-style or a URL that parses.
+    const raw = SCP_PATH_RE.exec(s)?.[1] ?? new URL(s).pathname;
+    return projectPath(raw.replace(/^\/+/, '').replace(/\/+$/, '').replace(/\.git$/i, ''));
 }
 
 // The host group excludes `@`, so userinfo can't smuggle one in; the path is
@@ -101,9 +115,15 @@ export interface GlJob {
 const PENDING = new Set(['created', 'waiting_for_resource', 'preparing', 'pending', 'running', 'scheduled', 'waiting_for_callback']);
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 200) : null);
 
-/** Decision 7. Pure: the REST and the runner path both end here. `failedJobs` null = that read failed. */
-export function gitlabPrRead(mr: GlMr, failedJobs: GlJob[] | null): PrRead {
-    const state: ExternalPrState = mr.state === 'merged' ? 'merged' : mr.state === 'closed' ? 'closed' : 'open';
+const MR_STATES: Record<string, ExternalPrState> = { opened: 'open', locked: 'open', merged: 'merged', closed: 'closed' };
+
+/**
+ * Decision 7. Pure: the REST and the runner path both end here. `failedJobs` null = that read failed.
+ * Null for an MR state GitLab does not document: a malformed payload is a failed lookup, never CI to act on.
+ */
+export function gitlabPrRead(mr: GlMr, failedJobs: GlJob[] | null): PrRead | null {
+    const state = typeof mr.state === 'string' && Object.hasOwn(MR_STATES, mr.state) ? MR_STATES[mr.state] : undefined;
+    if (!state) return null;
     const headSha = typeof mr.sha === 'string' ? mr.sha : null;
     // CI only matters while the MR is open, as for a GitHub PR.
     if (state !== 'open') return { state, headSha, ci: null };
@@ -157,7 +177,7 @@ async function openMr(input: { gitUrl: string; branch: string; base: string; tit
         const message = typeof json.message === 'string' ? json.message : JSON.stringify(json.message ?? json);
         return failed(`GitLab refused the merge request (${r.status}): ${scrub(message).slice(0, 500)}`);
     } catch (err) {
-        return failed(`GitLab is unreachable: ${scrub((err as Error).message)}`);
+        return failed(`GitLab request failed: ${scrub((err as Error).message)}`);
     }
 }
 
@@ -172,9 +192,8 @@ export const gitlab: GitProvider = {
         } catch {
             u = null;
         }
-        // Checked on the parsed URL (F1), which has already dropped `:443`.
-        const path = u?.pathname.replace(/^\//, '').replace(/\/$/, '').replace(/\.git$/, '') ?? '';
-        if (u?.protocol !== 'https:' || u.host !== gitlabHost() || u.username || u.password || !projectPath(path)) {
+        // The path is repoPath's, so a URL accepted here has the slug repoSlug gives it.
+        if (u?.protocol !== 'https:' || u.username || u.password || !repoPath(url)) {
             throw new ApiError('validation_error', `Use an https:// repository URL: https://${gitlabHost()}/<group>/<project>`, 400);
         }
     },
@@ -194,7 +213,7 @@ export const gitlab: GitProvider = {
             const pid = mr.head_pipeline?.id;
             // Which jobs failed is only asked of an open MR's failed pipeline.
             const jobs =
-                mr.head_pipeline?.status === 'failed' && typeof pid === 'number' && gitlabPrRead(mr, null).state === 'open'
+                mr.head_pipeline?.status === 'failed' && typeof pid === 'number' && gitlabPrRead(mr, null)?.state === 'open'
                     ? await glGet<GlJob[]>(`/projects/${id}/pipelines/${pid}/jobs?scope[]=failed&per_page=100`, token)
                     : null;
             return gitlabPrRead(mr, Array.isArray(jobs) ? jobs : null);

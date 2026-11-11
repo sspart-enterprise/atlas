@@ -1,3 +1,5 @@
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../runner-rpc.js', async (importOriginal) => ({ ...(await importOriginal<typeof RunnerRpc>()), callRunner: vi.fn() }));
@@ -106,6 +108,13 @@ describe('git-providers/gitlab', () => {
         expect(providerFor('https://gitlab.com/Acme/Platform/API.git').id).toBe('gitlab');
         expect(gitlab.repoSlug('https://gitlab.com/Acme/Platform/API.git')).toBe('acme/platform/api');
         expect(gitlab.repoSlug('git@gitlab.com:acme/api.git')).toBe('acme/api');
+        // Every URL providerFor calls GitLab gets the same slug.
+        for (const same of ['https://gitlab.com:443/Acme/API', 'ssh://git@gitlab.com/acme/api.git', 'ssh://git@gitlab.com:22/acme/api/']) {
+            expect(providerFor(same).id).toBe('gitlab');
+            expect(gitlab.repoSlug(same)).toBe('acme/api');
+        }
+        expect(() => gitlab.assertRepoUrl('https://gitlab.com:443/acme/api')).not.toThrow();
+        expect(gitlab.repoSlug('ssh://git@gitlab.com:2222/acme/api.git')).toBeNull();
         for (const bad of ['https://gitlab.com/acme', 'https://gitlab.com/acme/api/-/tree/main', 'https://github.com/acme/api', null])
             expect(gitlab.repoSlug(bad)).toBeNull();
         expect(() => gitlab.assertRepoUrl('https://gitlab.com/acme/platform/api.git')).not.toThrow();
@@ -127,6 +136,11 @@ describe('git-providers/gitlab', () => {
             'https://evil.example@gitlab.com/acme/api/-/merge_requests/5',
             'https://gitlab.com/acme/api/merge_requests/5',
             'https://gitlab.com/acme/a pi/-/merge_requests/5',
+            'https://gitlab.com.evil.com/acme/api/-/merge_requests/5',
+            'https://gitlab.com:1234/acme/api/-/merge_requests/5',
+            'https://user@gitlab.com/acme/api/-/merge_requests/5',
+            'https://user:pw@gitlab.com/acme/api/-/merge_requests/5',
+            'https://evil.com/gitlab.com/acme/-/merge_requests/5',
         ])
             expect(prProviderFor(bad)).toBeNull();
         expect(gitlab.pr?.urlShape()).toBe('https://gitlab.com/<group>/<project>/-/merge_requests/<number>');
@@ -176,6 +190,36 @@ describe('git-providers/gitlab', () => {
             expect(JSON.parse(calls[2]?.body ?? '')).toEqual({ title: '[T-1] x', description: 'body' });
         });
 
+        it('e3) a redirect is never followed: the token stays with the configured API', async () => {
+            vi.unstubAllGlobals();
+            const seen: http.IncomingHttpHeaders[] = [];
+            const other = http.createServer((req, res) => {
+                seen.push(req.headers);
+                res.end('{}');
+            });
+            await new Promise<void>((r) => other.listen(0, '127.0.0.1', r));
+            const otherPort = (other.address() as AddressInfo).port;
+            const api = http.createServer((req, res) => {
+                res.writeHead(307, { Location: `http://127.0.0.1:${otherPort}${req.url}` }).end();
+            });
+            await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+            const apiPort = (api.address() as AddressInfo).port;
+            try {
+                vi.stubEnv('ATLAS_GITLAB_API_BASE', `http://127.0.0.1:${apiPort}`);
+                expect(await gitlab.pr?.open(openInput(credentialId))).toEqual({
+                    opened: false,
+                    url: null,
+                    alreadyExists: false,
+                    error: `GitLab request failed: the GitLab API at 127.0.0.1:${apiPort} answered 307: redirect refused`,
+                });
+                expect(await gitlab.pr?.read('https://gitlab.com/acme/api/-/merge_requests/5', 'glpat-test')).toBeNull();
+                expect(seen).toEqual([]);
+            } finally {
+                await new Promise((r) => api.close(r));
+                await new Promise((r) => other.close(r));
+            }
+        });
+
         it('e2) another status, no credential or an unreadable one: an error that never carries the token', async () => {
             stubFetch([403, { message: 'glpat-test is forbidden' }]);
             const refused = await gitlab.pr?.open(openInput(credentialId));
@@ -206,10 +250,13 @@ describe('git-providers/gitlab', () => {
             ['manual', null],
             ['skipped', null],
         ] as const)
-            expect(gitlabPrRead({ state: 'opened', sha: 's', head_pipeline: { status: s } }, []).ci?.state ?? null).toBe(ci);
+            expect(gitlabPrRead({ state: 'opened', sha: 's', head_pipeline: { status: s } }, [])?.ci?.state ?? null).toBe(ci);
         expect(gitlabPrRead({ state: 'merged', sha: 's', head_pipeline: { status: 'failed' } }, null)).toEqual({ state: 'merged', headSha: 's', ci: null });
         expect(gitlabPrRead({ state: 'closed', head_pipeline: null }, null)).toEqual({ state: 'closed', headSha: null, ci: null });
-        expect(gitlabPrRead({ state: 'opened', sha: 's', head_pipeline: { status: 'failed' } }, null).ci).toBeNull();
+        expect(gitlabPrRead({ state: 'opened', sha: 's', head_pipeline: { status: 'failed' } }, null)?.ci).toBeNull();
+        // An undocumented or missing state is a failed lookup, so it can never drive CI follow-through.
+        for (const state of [undefined, null, 'reopened', 'OPENED', 'toString', 1])
+            expect(gitlabPrRead({ state, sha: 's', head_pipeline: { status: 'failed' } }, [{ name: 'test' }])).toBeNull();
     });
 
     it('f2) read fetches the MR, and the failed jobs only for a failed pipeline, at the API base', async () => {
