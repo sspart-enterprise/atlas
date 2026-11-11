@@ -43,7 +43,7 @@ A test that passes only on a clean machine is a failing test: U5 must pass with 
 |---|---|---|---|
 | E1 | Full suite, every project (chromium, mobile, iPad) | `pnpm e2e` | 0 failed, 0 flaky; the only skips are environment-gated (`E2E_LIVE`, `PERF`, `FORENSIC`, `GUIDE`, `FUNCTIONAL`, `STATE_TRANSITIONS`, visual off Linux, Windows-only) |
 | E2 | No data-dependent skips | `grep -rn "test.skip(\|test.fixme(" e2e` | every hit is an environment gate, none says "no seeded …" |
-| E3 | Real runner process | `pnpm -F @atlas/api test:runner-e2e` | the real `atlas-runner` CLI runs a Delivery Task, terminal and merge end to end |
+| E3 | Real runner process | `pnpm -F @atlas/api test:runner-e2e` | the real `atlas-runner` CLI runs a Delivery Task, terminal and merge end to end; and (`two-replicas.e2e.ts`, same command) two API replicas behind one front share SSE, the minute tick and a runner, and a Task survives killing the replica that drove it |
 | E4 | On-prem lifecycle | `scripts/docker-drill.sh` | clean install, upgrade over the same volumes (applies every new migration), backup → destroy → restore, restart, container hygiene, and the trial stack |
 
 ## 5. Product promise — golden path G1–G14

@@ -10,19 +10,16 @@
 // shared one that a single case registers and revokes) and run in order: the
 // later chaos cases (restarts, revocation) build on the runners the first
 // cases registered. Run: `pnpm -F @atlas/api test:runner-e2e`.
-import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, Socket, type AddressInfo, type Server } from 'node:net';
-import { delimiter, join } from 'node:path';
-import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RUNNER_CLOSE, RUNNER_PROTOCOL_VERSION, type ICommandRunResult, type ICheckoutPrepareResult, type IGitOpResult, type ILocalRpcResult, type IPromptOneshotResult } from '@atlas/shared';
 import { buildApp } from '../../src/server.js';
 import { TEST_ORIGIN } from '../_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../_pg-db.js';
-import { insertAgent, insertItem } from '../_items.js';
 import { testLicense } from '../_license.js';
 import { ensureTestProject } from '../../src/services/test-project.js';
 import { workflowsService } from '../../src/services/workflows.js';
@@ -30,21 +27,28 @@ import { kickWorkflowDispatch } from '../../src/services/workflow-engine.js';
 import { ensureSetupToken } from '../../src/services/setup.js';
 import { externalLinks } from '../../src/services/external-links.js';
 import { callRunner, isRunnerOnline, resetRunnerGateway, runnerTimings } from '../../src/services/runner-rpc.js';
+import {
+    cleanupRunners,
+    cookieOf,
+    deliveryWorkflow,
+    installFakeClis,
+    machine,
+    queueTask,
+    register as registerOn,
+    runOf,
+    runRunner,
+    scratch,
+    sleep,
+    tuneFakeClaude,
+    until,
+    type IMachine,
+    type IRegistered,
+} from './_harness.js';
 
 vi.mock('../../src/services/license-key.js', async () => ({
     LICENSE_PUBLIC_KEY_PEM: (await import('../_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
 }));
 
-const RUNNER_BIN = fileURLToPath(new URL('../../../runner/bin/atlas-runner.mjs', import.meta.url));
-const FAKE_CLAUDE = fileURLToPath(new URL('./fake-claude.mjs', import.meta.url));
-const FAKE_CODEX = fileURLToPath(new URL('./fake-codex.mjs', import.meta.url));
-const FAKE_GH = fileURLToPath(new URL('./fake-gh.cjs', import.meta.url));
-const IS_WIN = process.platform === 'win32';
-
-const scratch = mkdtempSync(join(tmpdir(), 'atlas-runner-e2e-'));
-const fakeBin = join(scratch, 'bin');
-const fakeClaude = join(fakeBin, IS_WIN ? 'claude.cmd' : 'claude');
-const fakeCodex = join(fakeBin, IS_WIN ? 'codex.cmd' : 'codex');
 const savedTimings = { ...runnerTimings };
 const savedEnv = { ...process.env };
 
@@ -54,28 +58,6 @@ let url = '';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-async function until<T>(what: string, fn: () => Promise<T | null | undefined | false> | T | null | undefined | false, timeoutMs = 60_000): Promise<T> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-        const v = await fn();
-        if (v) return v;
-        if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-        await new Promise((r) => setTimeout(r, 100));
-    }
-}
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-function freePort(): Promise<number> {
-    return new Promise((resolve) => {
-        const s = createServer();
-        s.listen(0, '127.0.0.1', () => {
-            const p = (s.address() as AddressInfo).port;
-            s.close(() => resolve(p));
-        });
-    });
-}
-
 async function listen(): Promise<void> {
     app = await buildApp({ logger: false });
     await app.listen({ port, host: '127.0.0.1' });
@@ -83,127 +65,7 @@ async function listen(): Promise<void> {
     url = `http://127.0.0.1:${port}`;
 }
 
-/** A machine: its own HOME (CLI configs, transcripts), runner config root, workspace and proxy port. */
-interface IMachine {
-    home: string;
-    workspace: string;
-    proxyPort: number;
-    env: NodeJS.ProcessEnv;
-}
-
-async function machine(label: string): Promise<IMachine> {
-    const home = join(scratch, `home-${label}`);
-    mkdirSync(home, { recursive: true });
-    const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
-    const env: NodeJS.ProcessEnv = { ...process.env };
-    for (const k of ['DATABASE_URL', 'TEST_DATABASE_URL', 'ATLAS_EXECUTION', 'CLAUDE_CONFIG_DIR', 'ATLAS_RUNNER_SIM_STEP_MS']) delete env[k];
-    Object.assign(env, {
-        [pathKey]: `${fakeBin}${delimiter}${process.env[pathKey] ?? ''}`,
-        HOME: home,
-        USERPROFILE: home,
-        COPILOT_HOME: join(home, '.copilot'),
-        CODEX_HOME: join(home, '.codex'),
-        ATLAS_RUNNER_HOME: join(home, '.atlas-runner'),
-        ATLAS_AI_ENABLED: 'true',
-        ATLAS_CLAUDE_BINARY: fakeClaude,
-        ATLAS_CODEX_BINARY: fakeCodex,
-        GIT_AUTHOR_NAME: `Runner ${label}`,
-        GIT_AUTHOR_EMAIL: `${label}@runner.test`,
-        GIT_COMMITTER_NAME: `Runner ${label}`,
-        GIT_COMMITTER_EMAIL: `${label}@runner.test`,
-    });
-    // gh.exe is node.exe (see fake-gh.cjs): the preload makes it gh, and is a no-op in every other node.
-    if (IS_WIN) env['NODE_OPTIONS'] = `${env['NODE_OPTIONS'] ?? ''} --require "${FAKE_GH.split('\\').join('/')}"`.trim();
-    return { home, workspace: join(home, 'work'), proxyPort: await freePort(), env };
-}
-
-class RunnerProcess {
-    out = '';
-    readonly exited: Promise<number | null>;
-    private readonly child: ChildProcess;
-
-    constructor(args: string[], m: IMachine) {
-        this.child = spawn(process.execPath, [RUNNER_BIN, ...args], { env: m.env, cwd: m.home, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-        this.child.stdout?.on('data', (c: Buffer) => (this.out += c.toString()));
-        this.child.stderr?.on('data', (c: Buffer) => (this.out += c.toString()));
-        this.exited = new Promise((resolve) => this.child.on('exit', (code) => resolve(code)));
-    }
-
-    /** Hard kill (TerminateProcess / SIGKILL): no graceful shutdown, like a crash or a closed laptop lid. */
-    async kill(): Promise<void> {
-        if (this.child.exitCode !== null || this.child.signalCode !== null) return;
-        this.child.kill('SIGKILL');
-        await this.exited;
-    }
-
-    count(re: RegExp): number {
-        return this.out.match(new RegExp(re.source, 'g'))?.length ?? 0;
-    }
-}
-
-const live: RunnerProcess[] = [];
-
-function runRunner(name: string, m: IMachine): RunnerProcess {
-    const p = new RunnerProcess(['run', '--name', name], m);
-    live.push(p);
-    return p;
-}
-
-interface IRegistered {
-    name: string;
-    runnerId: string;
-    token: string;
-    m: IMachine;
-    proc: RunnerProcess;
-}
-
-/** `atlas-runner configure` → code on stdout → the user approves → token saved; then `atlas-runner run`. */
-async function register(cookie: string, name: string, m: IMachine, serverUrl = url, shared?: { labels: string[] }): Promise<IRegistered> {
-    const configure = new RunnerProcess(['configure', '--url', serverUrl, '--name', name, '--workspace', m.workspace, '--proxy-port', String(m.proxyPort)], m);
-    const code = await until('the device code on stdout', () => /enter code\s+(\S+)/.exec(configure.out)?.[1]);
-    const payload = { user_code: code, approve: true, ...(shared ? { shared: true, labels: shared.labels } : {}) };
-    const approve = await app.inject({ method: 'POST', url: '/api/runners/approve', headers: { cookie, origin: TEST_ORIGIN }, payload });
-    expect(approve.statusCode).toBe(200);
-    expect(await configure.exited).toBe(0);
-    expect(configure.out).toContain(`Runner "${name}" is connected.`);
-    const config = JSON.parse(readFileSync(join(m.home, '.atlas-runner', name, 'config.json'), 'utf8')) as { runner_id: string; token: string };
-    const proc = runRunner(name, m);
-    await until(`runner ${name} online`, () => proc.out.includes(`${name} is online`) && isRunnerOnline(config.runner_id));
-    return { name, runnerId: config.runner_id, token: config.token, m, proc };
-}
-
-function cookieOf(res: { headers: Record<string, unknown> }): string {
-    const raw = res.headers['set-cookie'];
-    const first = (Array.isArray(raw) ? raw[0] : raw) as string;
-    return first.split(';')[0] as string;
-}
-
-async function deliveryWorkflow(projectId: string): Promise<string> {
-    // raises_pr off: only the PR case below turns it on.
-    for (const id of workflowsService.templateAgentIds('delivery')) await insertAgent({ id, status: 'active' });
-    const wf = await workflowsService.createFromTemplate('delivery', projectId);
-    const graph = {
-        ...wf.graph,
-        nodes: wf.graph.nodes.map((n) => (n.type === 'script' ? { ...n, command: n.id === 'check-tests' ? 'node --test' : 'node -e "console.log(1)"' } : n)),
-    };
-    await testDb
-        .updateTable('workflows')
-        .set({ graph: JSON.stringify(graph), raises_pr: false, push_code: true, status: 'active', trigger: 'item_ready' })
-        .where('id', '=', wf.id)
-        .execute();
-    return wf.id;
-}
-
-async function queueTask(projectId: string, workflowId: string, ownerId: string, title: string): Promise<string> {
-    const repo = await testDb.selectFrom('project_repos').select('id').where('project_id', '=', projectId).executeTakeFirstOrThrow();
-    const id = await insertItem({ type: 'task', project_id: projectId, title, status: 'ready', repo_ids: [repo.id] });
-    await testDb.updateTable('items').set({ owner_user_id: ownerId, workflow_id: workflowId }).where('id', '=', id).execute();
-    return id;
-}
-
-async function runOf(itemId: string) {
-    return testDb.selectFrom('workflow_runs').selectAll().where('item_id', '=', itemId).where('parent_workflow_run_id', 'is', null).executeTakeFirst();
-}
+const register = (cookie: string, name: string, m: IMachine, serverUrl = url, shared?: { labels: string[] }): Promise<IRegistered> => registerOn(app, cookie, name, m, serverUrl, shared);
 
 async function finished(itemId: string, timeoutMs = 150_000) {
     return until(
@@ -216,10 +78,6 @@ async function finished(itemId: string, timeoutMs = 150_000) {
     );
 }
 
-/** The fake CLI's knobs for the next agent step on that machine. */
-function tuneFakeClaude(m: IMachine, control: { lines?: number; sleepMs?: number }): void {
-    writeFileSync(join(m.home, 'fake-claude.json'), JSON.stringify(control));
-}
 
 /** A TCP hop between a runner and the API that the test can cut (Wi-Fi blip, half-open socket). */
 interface IHop {
@@ -304,27 +162,7 @@ let b: IRegistered;
 let hop: IHop;
 
 beforeAll(async () => {
-    mkdirSync(fakeBin, { recursive: true });
-    for (const [shim, script] of [
-        [fakeClaude, FAKE_CLAUDE],
-        [fakeCodex, FAKE_CODEX],
-    ] as const) {
-        if (IS_WIN) writeFileSync(shim, `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`);
-        else {
-            writeFileSync(shim, `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
-            chmodSync(shim, 0o755);
-        }
-    }
-    if (IS_WIN) {
-        try {
-            linkSync(process.execPath, join(fakeBin, 'gh.exe'));
-        } catch {
-            copyFileSync(process.execPath, join(fakeBin, 'gh.exe'));
-        }
-    } else {
-        writeFileSync(join(fakeBin, 'gh'), `#!/bin/sh\nexec "${process.execPath}" "${FAKE_GH}" "$@"\n`);
-        chmodSync(join(fakeBin, 'gh'), 0o755);
-    }
+    installFakeClis();
     process.env['ATLAS_AI_ENABLED'] = 'false';
     process.env['ATLAS_WORKSPACE_PATH'] = join(scratch, 'server-workspace');
     for (const k of ['GIT_AUTHOR_NAME', 'GIT_COMMITTER_NAME']) process.env[k] = 'Runner E2E';
@@ -361,7 +199,6 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-    for (const p of live) await p.kill();
     await hop?.close();
     resetRunnerGateway();
     Object.assign(runnerTimings, savedTimings);
@@ -371,7 +208,7 @@ afterAll(async () => {
         else process.env[k] = savedEnv[k];
     }
     await closeTestDb();
-    rmSync(scratch, { recursive: true, force: true, maxRetries: 5 });
+    await cleanupRunners();
 });
 
 // ── the cases ────────────────────────────────────────────────────────────────
