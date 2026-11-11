@@ -31,7 +31,7 @@ export function indexSessionTranscript(sessionId: string, stored: string | null,
 
 // Indexes up to `batch` finished runs and `batch` sessions that have no row yet.
 // Every row it picks ends up indexed (an extract that throws indexes as '') or
-// gone (its source was deleted), so `more` is false once a page comes back short.
+// gone (its source was deleted), so `more` is false once a page comes back short or writes nothing.
 // Replicas racing on the same rows collide on the UNIQUE columns and skip.
 export async function backfillTranscriptSearch(batch = 25): Promise<{ written: number; more: boolean }> {
     const runs = await db
@@ -70,7 +70,8 @@ export async function backfillTranscriptSearch(batch = 25): Promise<{ written: n
             }
         }
     }
-    return { written, more: runs.length === batch || sessions.length === batch };
+    // A page that wrote nothing (every insert failing) must end the loop, not repeat forever.
+    return { written, more: written > 0 && (runs.length === batch || sessions.length === batch) };
 }
 
 export interface TranscriptHit {

@@ -9,6 +9,7 @@ vi.mock('./external-notifications.js', () => ({
 vi.mock('./web-push.js', () => ({ sendWebPushForNotification: vi.fn().mockResolvedValue(undefined) }));
 
 import { errorRun, spawnAgentRun } from './agent-runner.js';
+import { environmentSecretsService } from './environment-secrets.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 
@@ -68,6 +69,19 @@ describe('errorRun keeps what the run streamed', () => {
         expect(row.output_text).toBe(`${turn}\n[ERROR] [runner-lost] runner went away`);
         expect(row.input_tokens).toBe(1000);
         expect(row.total_cost_usd).toBeCloseTo(0.0045, 9);
+    });
+
+    it('withholds the message and still errors the run when secrets cannot be loaded', async () => {
+        const spy = vi.spyOn(environmentSecretsService, 'decryptAll').mockRejectedValue(new Error('key missing'));
+        await testDb.insertInto('agent_runs').values({ id: 'r-nosec', agent_id: 'agent-coder', status: 'in_progress' }).execute();
+        try {
+            await errorRun('r-nosec', 'agent-coder', null, null, 'connect failed: ghp_secret');
+        } finally {
+            spy.mockRestore();
+        }
+        const row = await testDb.selectFrom('agent_runs').select(['status', 'output_text']).where('id', '=', 'r-nosec').executeTakeFirstOrThrow();
+        expect(row.status).toBe('error');
+        expect(row.output_text).toBe('[ERROR] The run failed (details withheld: secrets could not be loaded)');
     });
 
     it('does not repeat output the message already carries (the exit-code path)', async () => {

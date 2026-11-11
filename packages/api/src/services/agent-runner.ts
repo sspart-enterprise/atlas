@@ -482,7 +482,13 @@ export async function errorRun(
         .executeTakeFirst();
     // Error messages can quote the environment (a failed connect, a crashed
     // setup): mask them here, once, with the secrets the run was given (X10).
-    const errorMsg = redactSecretValues(rawErrorMsg, await secretValues(errCurrentRow?.project_id ?? null));
+    // If the secrets cannot be loaded the message cannot be masked, so it is withheld.
+    let errorMsg: string;
+    try {
+        errorMsg = redactSecretValues(rawErrorMsg, await secretValues(errCurrentRow?.project_id ?? null));
+    } catch {
+        errorMsg = 'The run failed (details withheld: secrets could not be loaded)';
+    }
     // Keep what the run streamed (the periodic flush) ahead of the error,
     // unless the message already carries it (the exit-code path does): the
     // transcript is the evidence, and its turns are what the run cost.

@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sql } from 'kysely';
 import type * as CliDialects from './cli-dialects.js';
 
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
@@ -145,6 +146,20 @@ describe('transcript search index', () => {
         expect(await backfillTranscriptSearch(2)).toEqual({ written: 2, more: true });
         expect(await backfillTranscriptSearch(2)).toEqual({ written: 1, more: false });
         expect(await backfillTranscriptSearch(2)).toEqual({ written: 0, more: false });
+    });
+
+    it('e2b) a backfill whose every insert fails reports no more, so the boot loop ends', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        for (const id of ['r-1', 'r-2']) await seedRun(id, { status: 'completed', output_text: `[stderr] ${id}` });
+        await sql`create function ts_fail() returns trigger language plpgsql as $$ begin raise exception 'insert refused'; end $$`.execute(testDb);
+        await sql`create trigger ts_fail before insert on transcript_search for each row execute function ts_fail()`.execute(testDb);
+        try {
+            expect(await backfillTranscriptSearch(2)).toEqual({ written: 0, more: false });
+        } finally {
+            await sql`drop trigger ts_fail on transcript_search`.execute(testDb);
+            await sql`drop function ts_fail()`.execute(testDb);
+            warn.mockRestore();
+        }
     });
 
     it('e3) a transcript that cannot be extracted is indexed empty and the backlog still drains', async () => {
