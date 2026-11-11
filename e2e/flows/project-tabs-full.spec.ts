@@ -255,16 +255,19 @@ test.describe('Repos tab', () => {
     });
 
     test('Edit saves "Tasks at once"; the row shows it after a reload', async ({ page, request }) => {
-        await openTab(page, 'repos');
-        const row = page.getByTestId(`repo-row-${REPO}`);
-        await menu(page, REPO, /^Edit$/);
-        const dialog = page.getByRole('dialog', { name: `Edit ${REPO}` });
-        await dialog.getByLabel('Tasks at once').fill('2');
-        await dialog.getByRole('button', { name: 'Save' }).click();
-        await expect(toast(page, `Saved ${REPO}`)).toBeVisible();
-        await page.reload();
-        await expect(row).toContainText('up to 2 Tasks at once');
-        await request.patch(`${API}${repoUrl()}`, { data: { max_concurrent_tasks: 1 } });
+        try {
+            await openTab(page, 'repos');
+            const row = page.getByTestId(`repo-row-${REPO}`);
+            await menu(page, REPO, /^Edit$/);
+            const dialog = page.getByRole('dialog', { name: `Edit ${REPO}` });
+            await dialog.getByLabel('Tasks at once').fill('2');
+            await dialog.getByRole('button', { name: 'Save' }).click();
+            await expect(toast(page, `Saved ${REPO}`)).toBeVisible();
+            await page.reload();
+            await expect(row).toContainText('up to 2 Tasks at once');
+        } finally {
+            await request.patch(`${API}${repoUrl()}`, { data: { max_concurrent_tasks: 1 } });
+        }
     });
 
     test('Pull from remote: behind by one and clean → "Pull" fast-forwards the real clone', async ({ page }) => {
