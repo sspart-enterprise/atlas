@@ -20,7 +20,7 @@ import { startDelete } from '../services/delete-runner.js';
 import { startReclone } from '../services/reclone-runner.js';
 import { getProjectGitStatus } from '../services/git-status.js';
 import { credentialsService } from '../services/credentials.js';
-import { assertGithubUrl } from '../services/github-host.js';
+import { providerFor } from '../services/git-providers/index.js';
 import { projectEnvFileService, UnknownEnvKeyError, type EnvSaveRow } from '../services/project-env-file.js';
 import {
     folderExists,
@@ -334,7 +334,7 @@ export async function projectsRoutes(app: FastifyInstance) {
     app.post('/api/projects/:id/repos', async (req, reply) => {
         const { id } = req.params as { id: string };
         const body = CreateProjectRepoSchema.parse(req.body);
-        assertGithubUrl(body.repo_url);
+        providerFor(body.repo_url).assertRepoUrl(body.repo_url);
         await projectReposService.assertNameFree(id, body.name);
         if (body.mode === 'connect') {
             const verified = await checkLocalClone(body);

@@ -1,0 +1,79 @@
+import type { GitProviderId, ExternalPrState } from '@atlas/shared';
+import type { CiResult } from '../ci-routing.js';
+import type { openPullRequest, OpenPullRequestResult } from '../worktree-orchestrator.js';
+import { github } from './github.js';
+import { providerIdFor, urlHost } from './provider-id.js';
+
+// Every "how do I talk to this git host" decision goes through one record,
+// chosen from the URL's host. Nothing about the provider is stored on a repo.
+
+export interface PrRead {
+    state: ExternalPrState;
+    headSha: string | null;
+    ci: CiResult | null;
+}
+/** `slug` is lower-cased (a map key); `path` keeps the host's case (an API path). */
+export interface PrRef {
+    slug: string;
+    path: string;
+    number: string;
+}
+type OpenPrInput = Parameters<typeof openPullRequest>[0] & { gitUrl: string };
+
+export interface PullRequests {
+    /** 'pull request' | 'merge request' */
+    noun: string;
+    /** For a 400: `https://<host>/<owner>/<repo>/pull/<number>`. */
+    urlShape(): string;
+    parseUrl(url: string): PrRef | null;
+    /** Best-effort title at link time; null on any failure. */
+    title(url: string): Promise<string | null>;
+    /** With a server credential's token. Null on any failure. */
+    read(url: string, token: string): Promise<PrRead | null>;
+    /** Through a runner's own CLI login. Null on any failure. */
+    readViaRunner(runnerId: string, url: string): Promise<PrRead | null>;
+    /** On the server: local mode, or runner mode when `serverOpensWithCredential` and the repo has a credential. */
+    open(input: OpenPrInput): Promise<OpenPullRequestResult>;
+    /** Spread into `git.op openPr` / `local.rpc gh.prView`: `{}` for GitHub, `{ provider: 'gitlab' }`. */
+    runnerWire: { provider?: 'gitlab' };
+    /** The CLI a runner must be logged into to open this host's PRs itself. */
+    cli: 'gh' | 'glab';
+    serverOpensWithCredential: boolean;
+}
+
+export interface GitProvider {
+    id: GitProviderId;
+    label: string;
+    /** True for a host this provider owns. Generic owns none. */
+    claims(host: string): boolean;
+    /** 400 validation_error unless this provider accepts `url` as a repo URL. */
+    assertRepoUrl(url: string): void;
+    /** Lower-cased repo path for an https or `git@host:` URL on this provider's host; null otherwise. */
+    repoSlug(gitUrl: string | null): string | null;
+    /** Null: the host has no pull-request support in Atlas. */
+    pr: PullRequests | null;
+}
+
+const PROVIDERS: Partial<Record<GitProviderId, GitProvider>> = { github };
+
+export { urlHost };
+
+export function providerFor(gitUrl: string | null): GitProvider {
+    // ponytail: every id resolves to GitHub until the GitLab (Task 3) and generic (Task 7) records exist.
+    return PROVIDERS[providerIdFor(gitUrl)] ?? github;
+}
+
+/** The provider whose `pr.parseUrl` accepts `url`, with the parsed ref. */
+export function prProviderFor(url: string): { provider: GitProvider & { pr: PullRequests }; ref: PrRef } | null {
+    for (const provider of Object.values(PROVIDERS)) {
+        const ref = provider?.pr?.parseUrl(url);
+        // A parsed ref means `provider.pr` is set; TS cannot carry that through `?.`.
+        if (ref) return { provider: provider as GitProvider & { pr: PullRequests }, ref };
+    }
+    return null;
+}
+
+/** Every provider's URL shape, for the comments route's 400. */
+export function prUrlShapes(): string {
+    return Object.values(PROVIDERS).flatMap((p) => (p?.pr ? [p.pr.urlShape()] : [])).join(' or ');
+}

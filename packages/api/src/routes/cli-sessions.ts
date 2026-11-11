@@ -38,7 +38,6 @@ import { projectReposService } from '../services/project-repos.js';
 import {
     ensureWorktree,
     pushWorktree,
-    openPullRequest,
     cleanupWorktreeAfterPush,
     WorktreeProvisioningError,
 } from '../services/worktree-orchestrator.js';
@@ -86,11 +85,8 @@ import {
     getWorktreeFilePatch,
     WorktreeDiffError,
 } from '../services/worktree-diff.js';
-import {
-    externalLinks,
-    parseGithubPrUrl,
-    fetchGithubPrTitle,
-} from '../services/external-links.js';
+import { externalLinks } from '../services/external-links.js';
+import { prProviderFor, providerFor } from '../services/git-providers/index.js';
 import { broadcastSSE } from './events.js';
 import { cliSessionScope } from '../services/sse-streams.js';
 import { executionMode } from '../services/runner-exec.js';
@@ -1215,8 +1211,10 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             //    (worktree-orchestrator.ts). So a session whose commits were
             //    pushed from the PTY silently got no PR. The gate now matches
             //    what the comment always said it did.
-            if (body.open_pull_request && (pushResult.pushed || pushResult.alreadyUpToDate)) {
-                const prResult = await openPullRequest({
+            // A host with no pull-request support in Atlas stops at the push.
+            const prs = providerFor(stopRepo.git_url).pr;
+            if (prs && body.open_pull_request && (pushResult.pushed || pushResult.alreadyUpToDate)) {
+                const prResult = await prs.open({
                     worktreePath,
                     branch,
                     /* v8 ignore next */
@@ -1229,6 +1227,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                         `Branch: \`${branch}\``,
                     credentialId: stopRepo.credential_id,
                     projectId: stopRepo.id,
+                    gitUrl: stopRepo.git_url,
                 });
                 finalizePrUrl = prResult.url;
 
@@ -1240,15 +1239,15 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 // and collapse to a single row.
                 if (session.item_id && finalizePrUrl) {
                     try {
-                        const parsed = parseGithubPrUrl(finalizePrUrl);
-                        const title = await fetchGithubPrTitle(finalizePrUrl).catch(() => null);
+                        const hit = prProviderFor(finalizePrUrl);
+                        const title = hit ? await hit.provider.pr.title(finalizePrUrl).catch(() => null) : null;
                         await externalLinks.create({
                             itemId: session.item_id,
                             url: finalizePrUrl,
                             linkKind: 'pull_request',
                             title,
                             /* v8 ignore next */
-                            externalRef: parsed?.number ?? null,
+                            externalRef: hit?.ref.number ?? null,
                             createdByRunId: null,
                         });
                         /* v8 ignore next */

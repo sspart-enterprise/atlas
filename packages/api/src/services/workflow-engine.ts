@@ -40,7 +40,8 @@ import { eventsLog } from './events-log.js';
 import { notificationsService, plainNotice } from './notifications.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { appLog } from './app-log.js';
-import { externalLinks, parseGithubPrUrl, fetchGithubPrTitle } from './external-links.js';
+import { externalLinks } from './external-links.js';
+import { prProviderFor, providerFor, type PullRequests } from './git-providers/index.js';
 import { commentsService } from './comments.js';
 import { assertDepsAllDoneForDispatch } from './dependency-guard.js';
 import { decideRunRouting } from './agent-runner-outcome-routing.js';
@@ -54,7 +55,6 @@ import {
     WORKTREE_BRANCH_RE,
     ensureWorktree,
     pushWorktree,
-    openPullRequest,
     cleanupWorktreeAfterPush,
     syncWorktreeWithBase,
     unfinishedMergeIn,
@@ -1265,6 +1265,13 @@ interface DeliveryOps {
     removeWorkspace(workspace: string): void;
 }
 
+// `deliver` reaches openPr only for a repo whose host has pull requests.
+function prsOf(repo: RunRepo): PullRequests {
+    const prs = providerFor(repo.git_url).pr;
+    if (!prs) throw new Error('no pull-request support');
+    return prs;
+}
+
 function deliveryOps(run: RunRow): DeliveryOps {
     const leftovers = `chore(atlas): uncommitted changes from workflow run ${run.id.slice(0, 8)}`;
     if (run.runner_id) {
@@ -1291,8 +1298,12 @@ function deliveryOps(run: RunRow): DeliveryOps {
                 const r = await runnerGitOp(run, repo.id, { op: 'push', target });
                 return { pushed: r.pushed ?? false, alreadyUpToDate: r.already_up_to_date ?? false, error: r.message };
             },
-            openPr: async (repo, _path, pr) => {
-                const r = await runnerGitOp(run, repo.id, { op: 'openPr', base: pr.base, title: pr.title, body: pr.body });
+            openPr: async (repo, path, pr) => {
+                const prs = prsOf(repo);
+                if (prs.serverOpensWithCredential && repo.credential_id) {
+                    return prs.open({ worktreePath: path, branch: pr.branch, base: pr.base, title: pr.title, body: pr.body, credentialId: repo.credential_id, projectId: repo.id, gitUrl: repo.git_url });
+                }
+                const r = await runnerGitOp(run, repo.id, { op: 'openPr', base: pr.base, title: pr.title, body: pr.body, ...prs.runnerWire });
                 return { url: r.url ?? null, error: r.message };
             },
             cleanup: async (repo) => {
@@ -1311,7 +1322,7 @@ function deliveryOps(run: RunRow): DeliveryOps {
         where: async (path) => `on the server, ${path}`,
         push: (repo, path, target) => pushWorktree(path, target, repo.credential_id, repo.id),
         openPr: (repo, path, pr) =>
-            openPullRequest({ worktreePath: path, branch: pr.branch, base: pr.base, title: pr.title, body: pr.body, credentialId: repo.credential_id, projectId: repo.id }),
+            prsOf(repo).open({ worktreePath: path, branch: pr.branch, base: pr.base, title: pr.title, body: pr.body, credentialId: repo.credential_id, projectId: repo.id, gitUrl: repo.git_url }),
         cleanup: async (repo, path, branch) => {
             if (!repo.git_path) return [];
             const cleanup = await cleanupWorktreeAfterPush({
@@ -1411,14 +1422,14 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
                     // Agents read the PR from `pr_url` (Automation checks the dev PR is merged).
                     if (opened.length === 1) await db.updateTable('items').set({ pr_url: pr.url }).where('id', '=', item.id).execute();
                     try {
-                        const parsed = parseGithubPrUrl(pr.url);
+                        const hit = prProviderFor(pr.url);
                         await externalLinks.create({
                             itemId: item.id,
                             url: pr.url,
                             linkKind: 'pull_request',
                             // The server's gh may not see the repo (runner mode, no credential): the title we opened it with stands in.
-                            title: (await fetchGithubPrTitle(pr.url).catch(() => null)) ?? title,
-                            externalRef: parsed?.number ?? null,
+                            title: (hit ? await hit.provider.pr.title(pr.url).catch(() => null) : null) ?? title,
+                            externalRef: hit?.ref.number ?? null,
                             createdByRunId: null,
                             actorAgentId: null,
                         });

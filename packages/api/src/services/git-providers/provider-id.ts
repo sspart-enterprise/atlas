@@ -1,0 +1,38 @@
+import type { GitProviderId } from '@atlas/shared';
+import { githubHost } from '../github-host.js';
+
+// Decision 1: the URL's host picks the provider. Kept apart from the records
+// (index.ts) so project-repos can stamp `provider` on every row without loading
+// them: project-repos sits in runner-rpc's own import graph (replica →
+// runner-exec → run-repos), and a record loaded there resolves its lazy
+// imports against whatever that graph holds, unmocked runner-rpc included.
+
+const SCP_RE = /^[^@\s/]+@([^:/\s]+):/;
+const DEFAULT_PORT: Record<string, string> = { 'http:': '80', 'https:': '443', 'ssh:': '22' };
+
+/** Lower-cased `host[:port]` of an https/http/ssh/`git@host:` URL; null when there is none. Default ports dropped. */
+export function urlHost(url: string | null): string | null {
+    const s = (url ?? '').trim();
+    const scp = SCP_RE.exec(s);
+    // The group is not optional, so a match fills it.
+    if (scp) return scp[1]!.toLowerCase();
+    let u: URL;
+    try {
+        u = new URL(s);
+    } catch {
+        return null;
+    }
+    if (!(u.protocol in DEFAULT_PORT) || !u.hostname) return null;
+    // `ssh:` is not a special scheme, so URL neither lower-cases its host nor drops :22.
+    const host = u.hostname.toLowerCase();
+    return u.port && u.port !== DEFAULT_PORT[u.protocol] ? `${host}:${u.port}` : host;
+}
+
+const OWNED_HOSTS: [GitProviderId, () => string][] = [['github', githubHost]];
+
+export function providerIdFor(gitUrl: string | null): GitProviderId {
+    const host = urlHost(gitUrl);
+    // No parseable host ('', a local path, file://) is GitHub: what those repos did before providers.
+    // ponytail: an unclaimed host is GitHub too until the generic record exists (Task 7).
+    return OWNED_HOSTS.find(([, owned]) => owned() === host)?.[0] ?? 'github';
+}

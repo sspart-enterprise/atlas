@@ -2,12 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import { commentsService } from '../services/comments.js';
 import { eventsLog } from '../services/events-log.js';
 import { itemLinks } from '../services/item-links.js';
-import {
-    externalLinks,
-    parseGithubPrUrl,
-    fetchGithubPrTitle,
-} from '../services/external-links.js';
+import { externalLinks } from '../services/external-links.js';
 import { githubHost } from '../services/github-host.js';
+import { prProviderFor } from '../services/git-providers/index.js';
 import { getItem } from '../services/items.js';
 import { assembleReplyContext } from '../services/reply-context.js';
 import {
@@ -263,17 +260,18 @@ export async function commentsRoutes(app: FastifyInstance) {
         }
         const parsed = CreateItemExternalLinkSchema.parse(req.body);
         let externalRef: string | null = null;
+        const hit = prProviderFor(parsed.url);
         /* v8 ignore next */
         if (parsed.link_kind === 'pull_request') {
-            const pr = parseGithubPrUrl(parsed.url);
-            if (!pr) {
+            if (!hit) {
+                // Task 3 switches this to prUrlShapes() once GitLab is a provider.
                 return reply.status(400).send({
                     error: `pull_request URL must be a GitHub PR (https://${githubHost()}/<owner>/<repo>/pull/<number>)`,
                 });
             }
-            externalRef = pr.number;
+            externalRef = hit.ref.number;
         }
-        const title = parsed.title ?? (await fetchGithubPrTitle(parsed.url));
+        const title = parsed.title ?? (hit ? await hit.provider.pr.title(parsed.url) : null);
         const link = await externalLinks.create({
             itemId: id,
             url: parsed.url,

@@ -20,7 +20,8 @@ import { redactSecretValues, setupScriptFor } from './project-setup-runner.js';
 import { mintSessionToken } from './run-token.js';
 import { ingestTranscript } from './cli-transcript-ingest.js';
 import { projectReposService } from './project-repos.js';
-import { externalLinks, parseGithubPrUrl } from './external-links.js';
+import { externalLinks } from './external-links.js';
+import { prProviderFor, providerFor } from './git-providers/index.js';
 import { withRemoteGit, type RemoteGit } from './worktree-diff.js';
 
 // The runner branch of every `/api/cli/sessions` route (`terminal`).
@@ -355,7 +356,9 @@ export async function stopOnRunner(
     if (hasWork) {
         const push = await callRunner<IGitOpResult>(session.runner_id, 'git.op', { ...ref, repo_id: repo.id, op: 'push', target: branch }, { cliSessionId: session.id, timeoutMs: 30 * 60_000 });
         pushed = !!push.pushed;
-        if (body.open_pull_request && (push.pushed || push.already_up_to_date)) {
+        // A host with no pull-request support in Atlas stops at the push.
+        const prs = providerFor(repo.git_url).pr;
+        if (prs && body.open_pull_request && (push.pushed || push.already_up_to_date)) {
             const pr = await callRunner<IGitOpResult>(
                 session.runner_id,
                 'git.op',
@@ -370,13 +373,14 @@ export async function stopOnRunner(
                         (session.item_id ? `Linked item: \`${session.item_id}\`\n\n` : '') +
                         (body.commit_message ? `Commit message:\n\n> ${body.commit_message}\n\n` : '') +
                         `Branch: \`${branch}\``,
+                    ...prs.runnerWire,
                 },
                 { cliSessionId: session.id, timeoutMs: 5 * 60_000 },
             );
             url = pr.url ?? null;
             if (session.item_id && url) {
                 await externalLinks
-                    .create({ itemId: session.item_id, url, linkKind: 'pull_request', title: null, externalRef: parseGithubPrUrl(url)?.number ?? null, createdByRunId: null })
+                    .create({ itemId: session.item_id, url, linkKind: 'pull_request', title: null, externalRef: prProviderFor(url)?.ref.number ?? null, createdByRunId: null })
                     .catch(() => undefined);
             }
         }

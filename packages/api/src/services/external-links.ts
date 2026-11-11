@@ -9,25 +9,14 @@ import { combineCi, type CiResult, type GithubCheckRun, type GithubCommitStatus 
 import type { RedPr } from './ci-follow-through.js';
 import { callRunner, isRunnerOnline } from './runner-rpc.js';
 import { executionMode, userRunner } from './runner-exec.js';
-import { githubApiBase, githubHost, githubRepoSlug } from './github-host.js';
+import { githubApiBase, parseGithubPrUrl } from './github-host.js';
+import { prProviderFor, providerFor, type PrRead } from './git-providers/index.js';
 import type { ExternalLinkKind, ExternalPrState, IExternalCiCheck, IItemExternalLink, ILocalRpcResult } from '@atlas/shared';
 
 const execFileP = promisify(execFile);
 
-// Parses a GitHub PR URL into its constituents. Returns null for any URL that
-// doesn't match the GitHub pull-request shape on the configured host
-// (ATLAS_GITHUB_HOST) — the REST route uses this to 400 a 'pull_request' link
-// with a non-PR URL. The host group excludes `@`, so userinfo can't smuggle one.
-const GITHUB_PR_RE = /^https?:\/\/([^/@?#\s]+)\/([^/]+)\/([^/]+)\/pull\/(\d+)(?:[/?#].*)?$/;
-
-export function parseGithubPrUrl(
-    url: string,
-): { owner: string; repo: string; number: string } | null {
-    const m = GITHUB_PR_RE.exec(url.trim());
-    // The four groups are not optional, so a match fills every one.
-    if (!m || m[1]!.toLowerCase() !== githubHost()) return null;
-    return { owner: m[2]!, repo: m[3]!, number: m[4]! };
-}
+// Moved to github-host.ts (git-providers/github.ts reads it); re-exported for existing importers.
+export { parseGithubPrUrl };
 
 // Best-effort `gh pr view <url> --json title` to capture the PR title at link
 // time. Returns null on any failure (gh not installed, no auth, network
@@ -128,12 +117,6 @@ export async function fetchGithubCi(url: string, sha: string, token: string): Pr
     );
 }
 
-interface PrRead {
-    state: ExternalPrState;
-    headSha: string | null;
-    ci: CiResult | null;
-}
-
 interface GhRollupEntry {
     __typename?: unknown;
     name?: unknown;
@@ -202,10 +185,11 @@ function isStalePr(row: ExternalLinkRow): boolean {
 // with its own credential. Keyed by `owner/repo`, lowercased.
 // ADR 0018 — `fallback` is the first repo's credential, used for a PR whose
 // remote is not one of the project's repos (the same rule the agents' GH_TOKEN
-// follows).
+// follows). Both are per provider (`<provider id>:<slug>`, and the first repo
+// of that provider), so a token only ever goes to its own provider's API.
 async function repoCredentials(
     projectId: string
-): Promise<{ byRepo: Map<string, string>; fallback: string | null }> {
+): Promise<{ byRepo: Map<string, string>; fallback: Map<string, string | null> }> {
     const repos = await db
         .selectFrom('project_repos')
         .select(['git_url', 'credential_id'])
@@ -214,11 +198,14 @@ async function repoCredentials(
         .orderBy('created_at', 'asc')
         .execute();
     const byRepo = new Map<string, string>();
+    const fallback = new Map<string, string | null>();
     for (const r of repos) {
-        const slug = githubRepoSlug(r.git_url);
-        if (slug && r.credential_id) byRepo.set(slug, r.credential_id);
+        const provider = providerFor(r.git_url);
+        const slug = provider.repoSlug(r.git_url);
+        if (slug && r.credential_id) byRepo.set(`${provider.id}:${slug}`, r.credential_id);
+        if (!fallback.has(provider.id)) fallback.set(provider.id, r.credential_id);
     }
-    return { byRepo, fallback: repos[0]?.credential_id ?? null };
+    return { byRepo, fallback };
 }
 
 async function syncPrStates(itemId: string, onlyStale: boolean): Promise<void> {
@@ -238,9 +225,8 @@ async function syncPrStates(itemId: string, onlyStale: boolean): Promise<void> {
     if (due.length === 0) return;
     const { byRepo, fallback } = await repoCredentials(item.project_id);
     const tokens = new Map<string, string | null>();
-    const tokenFor = async (url: string): Promise<string | null> => {
-        const pr = parseGithubPrUrl(url);
-        const credentialId = (pr && byRepo.get(`${pr.owner}/${pr.repo}`.toLowerCase())) ?? fallback;
+    const tokenFor = async (hit: NonNullable<ReturnType<typeof prProviderFor>>): Promise<string | null> => {
+        const credentialId = byRepo.get(`${hit.provider.id}:${hit.ref.slug}`) ?? fallback.get(hit.provider.id) ?? null;
         if (!credentialId) return null;
         if (!tokens.has(credentialId)) {
             tokens.set(credentialId, await credentialsService.getToken(credentialId).catch(() => null));
@@ -273,17 +259,16 @@ async function syncPrStates(itemId: string, onlyStale: boolean): Promise<void> {
     let newlyMerged = false;
     const red: RedPr[] = [];
     for (const row of due) {
-        const token = await tokenFor(row.url);
-        let pr: PrRead | null;
-        if (token) {
-            const rest = await fetchGithubPr(row.url, token);
-            // CI only matters while the PR is open: a merged or closed PR's last
-            // CI reading stays as it was.
-            pr = rest && { ...rest, ci: rest.state === 'open' && rest.headSha ? await fetchGithubCi(row.url, rest.headSha, token) : null };
-        } else {
+        // A URL no provider parses is a failed lookup: stamped, never read.
+        const hit = prProviderFor(row.url);
+        let pr: PrRead | null = null;
+        const token = hit && (await tokenFor(hit));
+        if (hit && token) {
+            pr = await hit.provider.pr.read(row.url, token);
+        } else if (hit) {
             const runnerId = await prRunner();
             if (!runnerId) continue;
-            pr = await fetchGithubPrViaRunner(runnerId, row.url);
+            pr = await hit.provider.pr.readViaRunner(runnerId, row.url);
         }
         const state = pr?.state ?? null;
         const ci = pr?.ci ?? null;

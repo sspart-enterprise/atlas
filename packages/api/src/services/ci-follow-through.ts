@@ -6,6 +6,7 @@ import { sendExternalForEach } from './external-notifications.js';
 import { subTasksService } from './sub-tasks.js';
 import { startWorkflowRun, repoAtLimitFor } from './workflow-engine.js';
 import { decideCiAction, MAX_CI_FIX_ATTEMPTS } from './ci-routing.js';
+import { prProviderFor } from './git-providers/index.js';
 
 // Follow through after the PR (migration 023): a Task in review whose PR went
 // red. `external-links.ts` notices; this acts. It is imported dynamically from
@@ -19,10 +20,10 @@ export interface RedPr {
     failing: IExternalCiCheck[];
 }
 
-function checkLines(failing: IExternalCiCheck[]): string {
+function checkLines(url: string, failing: IExternalCiCheck[]): string {
     // A failure with nothing named is possible (a check with no name and no
     // output); say so rather than render an empty list.
-    if (failing.length === 0) return '- (GitHub did not name the failing check)';
+    if (failing.length === 0) return `- (${prProviderFor(url)?.provider.label ?? 'The git host'} did not name the failing check)`;
     return failing.map((c) => `- **${c.name}**${c.detail ? `: ${c.detail}` : ''}`).join('\n');
 }
 
@@ -94,7 +95,7 @@ export async function followThroughRedCi(taskId: string, pr: RedPr): Promise<voi
                     title: `Fix failing CI: ${names}`.slice(0, 200),
                     description:
                         `CI failed on ${pr.url} at commit \`${pr.headSha.slice(0, 7)}\`.\n\n` +
-                        `Failing checks:\n${checkLines(pr.failing)}\n\n` +
+                        `Failing checks:\n${checkLines(pr.url, pr.failing)}\n\n` +
                         'Make these checks pass on the Task branch.',
                 });
                 // The "continue after review" path: skip planning, run the open
@@ -122,7 +123,7 @@ export async function followThroughRedCi(taskId: string, pr: RedPr): Promise<voi
         }
     }
 
-    const body = `**CI failed** on ${pr.url} (commit \`${pr.headSha.slice(0, 7)}\`):\n\n${checkLines(pr.failing)}\n\n${outcome}`;
+    const body = `**CI failed** on ${pr.url} (commit \`${pr.headSha.slice(0, 7)}\`):\n\n${checkLines(pr.url, pr.failing)}\n\n${outcome}`;
     try {
         // No agent_id: the workflow speaks here, like a park comment. `system`
         // keeps it "Workflow" even though the fix run just started an agent

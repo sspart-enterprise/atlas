@@ -1,0 +1,51 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const m = vi.hoisted(() => ({ openPullRequest: vi.fn(async () => ({ opened: true, url: 'https://github.com/o/r/pull/1', alreadyExists: false })) }));
+vi.mock('../worktree-orchestrator.js', () => ({ openPullRequest: m.openPullRequest }));
+
+import { prProviderFor, providerFor, prUrlShapes, urlHost } from './index.js';
+import { github } from './github.js';
+import { testApiBase } from './host-env.js';
+
+describe('git-providers', () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it('a) a URL GitHub claims, and a URL with no host, are GitHub', () => {
+        for (const u of ['https://github.com/acme/web.git', 'git@github.com:acme/web.git', '', '/srv/clones/web', 'file:///srv/web.git'])
+            expect(providerFor(u).id).toBe('github');
+    });
+
+    it('b) urlHost lower-cases, drops default ports and reads scp-style remotes', () => {
+        expect(urlHost('https://GHE.Example.com:443/a/b')).toBe('ghe.example.com');
+        expect(urlHost('git@gitlab.example.com:a/b.git')).toBe('gitlab.example.com');
+        expect(urlHost('ssh://git@h.example:2222/a/b')).toBe('h.example:2222');
+        expect(urlHost('')).toBeNull();
+    });
+
+    it('c) prProviderFor parses a GitHub PR on the configured host only', () => {
+        expect(prProviderFor('https://github.com/Acme/Web/pull/7')).toMatchObject({
+            provider: { id: 'github' },
+            ref: { slug: 'acme/web', path: 'Acme/Web', number: '7' },
+        });
+        vi.stubEnv('ATLAS_GITHUB_HOST', 'ghe.example.com');
+        expect(prProviderFor('https://github.com/acme/web/pull/7')).toBeNull();
+        expect(prUrlShapes()).toBe('https://ghe.example.com/<owner>/<repo>/pull/<number>');
+    });
+
+    it('d) github.pr.open passes openPullRequest exactly its own fields', async () => {
+        const opts = { worktreePath: '/w', branch: 'b', base: 'main', title: 't', body: 'x', credentialId: null, projectId: 'p' };
+        // GitHub always has pull requests; the type allows null for push-only hosts.
+        await github.pr!.open({ ...opts, gitUrl: 'https://github.com/o/r' });
+        expect(m.openPullRequest).toHaveBeenCalledWith(opts);
+        expect(Object.keys((m.openPullRequest.mock.calls[0] as unknown as [object])[0])).not.toContain('gitUrl');
+    });
+
+    it('e) testApiBase keeps the GitHub message for ATLAS_GITHUB_API_BASE', () => {
+        vi.stubEnv('ATLAS_GITHUB_API_BASE', 'http://evil.example');
+        expect(() => testApiBase('ATLAS_GITHUB_API_BASE', 'http://127.0.0.1:6092')).toThrow(
+            'ATLAS_GITHUB_API_BASE is a test-only override: it needs ATLAS_E2E=1 (not NODE_ENV=production) and a loopback URL such as http://127.0.0.1:6092',
+        );
+    });
+});

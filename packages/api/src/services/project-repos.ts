@@ -5,6 +5,7 @@ import type { IProjectRepo } from '@atlas/shared';
 import type { DB } from '../db/types.js';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
+import { providerIdFor } from './git-providers/provider-id.js';
 
 // ADR 0018 — a Project's repos. Every repo is a `project_repos` row and they
 // are all equal; the rows carrying a project's own id are the ones migration
@@ -70,8 +71,8 @@ function fromRow(r: RepoRow): IProjectRepo {
         setup_ps1_body: r.setup_ps1_body,
         max_concurrent_tasks: r.max_concurrent_tasks,
         branch_url_template: r.branch_url_template,
-        // Task 2 derives this from git_url (providerFor).
-        provider: 'github',
+        // Derived per read, never stored: the URL's host picks the provider.
+        provider: providerIdFor(r.git_url),
     };
 }
 
