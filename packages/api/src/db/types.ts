@@ -14,6 +14,7 @@ import type {
     RunnerJobStatus,
     RunnerJobType,
     RunnerStatus,
+    SmtpSecurity,
 } from '@atlas/shared';
 
 // Helper aliases
@@ -134,6 +135,12 @@ export interface OrgSettingsTable {
     vapid_public_key: StrN;
     vapid_private_key_enc: StrN;
     guardrails_published_at: TSn;
+    smtp_host: StrN;
+    smtp_port: Int;
+    smtp_security: ColumnType<SmtpSecurity, SmtpSecurity | undefined, SmtpSecurity>;
+    smtp_username: StrN;
+    smtp_password_enc: StrN;
+    smtp_from: StrN;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }

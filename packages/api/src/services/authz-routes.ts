@@ -313,6 +313,8 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/auth/logout': 'user',
     'GET /api/auth/me': 'user',
     'PUT /api/admin/sso': orgAdminUser(noRunWrite),
+    'GET /api/admin/email': 'org_admin',
+    'PUT /api/admin/email': orgAdminUser(noRunWrite),
     'GET /api/license': 'user',
     'GET /api/about': 'user',
     'PUT /api/admin/license': 'org_admin',

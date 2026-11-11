@@ -809,6 +809,20 @@ export interface IOrgSettings {
     github_host: string;
 }
 
+export type SmtpSecurity = 'starttls' | 'tls' | 'none';
+
+/** GET/PUT /api/admin/email — the org mail server. The password surfaces only as `password_set`. */
+export interface IEmailSettings {
+    host: string | null;
+    port: number;
+    security: SmtpSecurity;
+    username: string | null;
+    password_set: boolean;
+    from_address: string | null;
+    /** Host and from address are set. */
+    configured: boolean;
+}
+
 /** One user's personal preferences. Tokens surface only as `_set` flags. */
 export interface IUserPreferences {
     notify_provider: ExternalNotificationProvider;
@@ -876,7 +890,8 @@ export type AuditAction =
     | 'guardrail.create'
     | 'guardrail.update'
     | 'guardrail.delete'
-    | 'budget.update';
+    | 'budget.update'
+    | 'email.update';
 
 export type BudgetScope = 'org' | 'project' | 'user';
 

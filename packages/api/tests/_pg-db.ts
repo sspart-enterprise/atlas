@@ -243,6 +243,7 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             oidc_allowed_domains='{}', oidc_admin_group=NULL, local_login_enabled=true,
             oidc_groups_scope=DEFAULT, oidc_groups_claim=DEFAULT,
             vapid_public_key=NULL, vapid_private_key_enc=NULL,
+            smtp_host=NULL, smtp_port=DEFAULT, smtp_security=DEFAULT, smtp_username=NULL, smtp_password_enc=NULL, smtp_from=NULL,
             guardrails_published_at=NULL
         WHERE id=1
     `.execute(db);

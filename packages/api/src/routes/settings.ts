@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { testExternalNotification } from '../services/external-notifications.js';
-import { UpdateOrgSettingsSchema, UpdatePreferencesSchema } from '@atlas/shared';
+import { UpdateEmailSettingsSchema, UpdateOrgSettingsSchema, UpdatePreferencesSchema } from '@atlas/shared';
 import { isValidLogLevel } from '../server.js';
 import { getOrgSettings, updateOrgSettings } from '../services/org-settings.js';
+import { getEmailSettings, updateEmailSettings } from '../services/email-settings.js';
 import {
     getPreferences,
     revealNotifyToken,
@@ -33,6 +34,19 @@ export async function settingsRoutes(app: FastifyInstance) {
         // rather than letting each schedule fire once at the stale hour.
         if (changed['scheduling_timezone']) await rescheduleWorkflows(after.scheduling_timezone);
         return reply.send(after);
+    });
+
+    // Admin → Email: the org mail server. The password is write-only
+    // (`password_set`); omitting it on PUT keeps the stored one.
+    app.get('/api/admin/email', async (req, reply) => {
+        requireOrgAdmin(req);
+        return reply.send(await getEmailSettings());
+    });
+
+    app.put('/api/admin/email', async (req, reply) => {
+        const admin = requireOrgAdmin(req);
+        const body = UpdateEmailSettingsSchema.parse(req.body);
+        return reply.send(await updateEmailSettings(body, { user_id: admin.id, ip: req.ip ?? null }));
     });
 
     // Personal preferences: always the caller's own row.

@@ -47,6 +47,7 @@ import {
     TransitionStatusSchema,
     UpdateCliModelSchema,
     UpdateCredentialSchema,
+    UpdateEmailSettingsSchema,
     UpdateGuardrailRuleSchema,
     UpdateGuardrailScriptSchema,
     UpdateNotificationsSchema,
@@ -584,6 +585,16 @@ describe('project lifecycle schemas (delete / reclone)', () => {
     it('RecloneProjectSchema accepts empty input (optional .default)', () => {
         expect(RecloneProjectSchema.parse(undefined)).toEqual({});
         expect(RecloneProjectSchema.parse({})).toEqual({});
+    });
+});
+
+describe('UpdateEmailSettingsSchema', () => {
+    it('UpdateEmailSettingsSchema refuses a username without encryption', () => {
+        const base = { host: 'smtp.acme.test', port: 25, from_address: 'atlas@acme.test' };
+        expect(UpdateEmailSettingsSchema.safeParse({ ...base, security: 'none', username: null }).success).toBe(true);
+        expect(UpdateEmailSettingsSchema.safeParse({ ...base, security: 'none', username: 'bot' }).success).toBe(false);
+        expect(UpdateEmailSettingsSchema.safeParse({ ...base, security: 'starttls', username: 'bot', password: 'p' }).success).toBe(true);
+        expect(UpdateEmailSettingsSchema.safeParse({ ...base, security: 'tls', username: null, from_address: 'not-an-address' }).success).toBe(false);
     });
 });
 

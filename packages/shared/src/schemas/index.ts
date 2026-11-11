@@ -492,6 +492,22 @@ export const UpdateSsoSchema = SsoConfigSchema.extend({
     local_login_enabled: z.boolean().optional(),
 });
 
+/** PUT /api/admin/email — `password` omitted keeps the stored one, null clears it. */
+export const UpdateEmailSettingsSchema = z
+    .object({
+        host: z.string().trim().min(1).max(255),
+        port: z.number().int().min(1).max(65535),
+        security: z.enum(['starttls', 'tls', 'none']),
+        username: z.string().trim().min(1).max(255).nullable(),
+        password: z.string().min(1).nullable().optional(),
+        from_address: z.email(),
+    })
+    .strict()
+    .refine((v) => !(v.security === 'none' && v.username), {
+        path: ['security'],
+        message: 'A username and password need STARTTLS or TLS',
+    });
+
 export const UpdateOrgSettingsSchema = z
     .object({
         org_name: z.string().trim().min(1).max(200),

@@ -474,6 +474,7 @@ describe('secret and sign-in writes refuse run tokens', () => {
         ['PUT', `/api/projects/${projectId}/env`, { vars: [{ key: 'API_KEY', value: 'x' }] }],
         ['PUT', '/api/environment-secrets', { secrets: [{ key: 'API_KEY', value: 'x' }] }],
         ['PUT', '/api/admin/sso', {}],
+        ['PUT', '/api/admin/email', { host: 'smtp.acme.test', port: 587, security: 'starttls', username: null, from_address: 'a@acme.test' }],
         ['POST', '/api/admin/teams', { name: 'T' }],
         ['PATCH', '/api/admin/teams/any-team', { name: 'T' }],
         ['DELETE', '/api/admin/teams/any-team', {}],

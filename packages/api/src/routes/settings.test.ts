@@ -32,7 +32,7 @@ afterAll(async () => {
     await closeTestDb();
 });
 
-async function asMember(method: 'GET' | 'PATCH' | 'POST', url: string, payload?: unknown) {
+async function asMember(method: 'GET' | 'PATCH' | 'POST' | 'PUT', url: string, payload?: unknown) {
     const { cookie } = await createTestUser({ org_role: 'member' });
     return app.inject({ method, url, headers: { cookie, origin: TEST_ORIGIN }, ...(payload ? { payload: payload as object } : {}) });
 }
@@ -251,6 +251,43 @@ describe('POST /api/settings/log-level', () => {
 
     it('is org-admin only', async () => {
         expect((await asMember('POST', '/api/settings/log-level', { level: 'info' })).statusCode).toBe(403);
+    });
+});
+
+describe('org mail server: GET / PUT /api/admin/email', () => {
+    const smtp = { host: 'smtp.acme.test', port: 587, security: 'starttls', username: 'bot', password: 's3cret', from_address: 'atlas@acme.test' };
+
+    it('e) GET and PUT /api/admin/email are 403 for a member, and no response contains the password', async () => {
+        expect((await asMember('GET', '/api/admin/email')).statusCode).toBe(403);
+        expect((await asMember('PUT', '/api/admin/email', smtp)).statusCode).toBe(403);
+        expect((await testDb.selectFrom('org_settings').select('smtp_host').executeTakeFirstOrThrow()).smtp_host).toBeNull();
+
+        const { cookie } = await createTestUser({ org_role: 'admin' });
+        const headers = { cookie, origin: TEST_ORIGIN };
+        const put = await app.inject({ method: 'PUT', url: '/api/admin/email', headers, payload: smtp });
+        expect(put.statusCode).toBe(200);
+        expect(put.json()).toEqual({ ...smtp, password: undefined, password_set: true, configured: true });
+        expect(put.body).not.toContain('s3cret');
+        const get = await app.inject({ method: 'GET', url: '/api/admin/email', headers });
+        expect(get.statusCode).toBe(200);
+        expect(get.json()).toEqual(put.json());
+        expect(get.body).not.toContain('s3cret');
+        const settings = await app.inject({ method: 'GET', url: '/api/settings', headers });
+        expect(settings.body).not.toContain('s3cret');
+        expect(settings.body).not.toContain('smtp');
+    });
+
+    it('400s an invalid body or a username with no password', async () => {
+        const { cookie } = await createTestUser({ org_role: 'admin' });
+        const put = (payload: object) => app.inject({ method: 'PUT', url: '/api/admin/email', headers: { cookie, origin: TEST_ORIGIN }, payload });
+        const insecure = await put({ ...smtp, security: 'none' });
+        expect(insecure.statusCode).toBe(400);
+        expect(insecure.body).not.toContain('s3cret');
+        expect((await put({ ...smtp, extra: 1 })).statusCode).toBe(400);
+        const { password: _p, ...noPassword } = smtp;
+        const res = await put(noPassword);
+        expect(res.statusCode).toBe(400);
+        expect(res.body).not.toContain('s3cret');
     });
 });
 
