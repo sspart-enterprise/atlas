@@ -181,6 +181,17 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                 size="small"
                                 sx={{ fontFamily: MONO, fontSize: 11 }}
                             />
+                            {repo.max_concurrent_tasks > 1 && (
+                                <Typography
+                                    sx={{
+                                        fontFamily: MONO,
+                                        fontSize: 11,
+                                        color: ATLAS_PALETTE.slate60,
+                                    }}
+                                >
+                                    up to {repo.max_concurrent_tasks} Tasks at once
+                                </Typography>
+                            )}
                             <CloneStatusChip status={repo.clone_status} />
                         </Box>
                         {repo.git_url && (
@@ -288,6 +299,10 @@ function EditRepoDialog({
     const githubHost = useSettings().data?.github_host ?? 'github.com';
     const [branch, setBranch] = useState(repo.default_branch);
     const [credentialId, setCredentialId] = useState(repo.credential_id ?? '');
+    const [limit, setLimit] = useState(String(repo.max_concurrent_tasks));
+    const limitN = Number(limit);
+    const limitValid =
+        limit.trim() !== '' && Number.isInteger(limitN) && limitN >= 1 && limitN <= 10;
 
     async function save() {
         // Send the credential only when it changed, so a branch edit never
@@ -298,6 +313,7 @@ function EditRepoDialog({
             data: {
                 default_branch: branch.trim(),
                 ...(credentialChanged ? { credential_id: credentialId } : {}),
+                ...(limitN !== repo.max_concurrent_tasks ? { max_concurrent_tasks: limitN } : {}),
             },
         });
         toast.show({ message: `Saved ${repo.name}` });
@@ -333,6 +349,22 @@ function EditRepoDialog({
                         githubHost={githubHost}
                     />
                 </Box>
+                <TextField
+                    fullWidth
+                    size="small"
+                    type="number"
+                    label="Tasks at once"
+                    value={limit}
+                    onChange={(e) => setLimit(e.target.value)}
+                    error={!limitValid}
+                    helperText={
+                        limitValid
+                            ? 'How many Tasks may run in this repo at the same time. Each Task merges the default branch into its branch before its pull request; one that conflicts stops for its owner to resolve.'
+                            : 'Enter a whole number from 1 to 10.'
+                    }
+                    inputProps={{ min: 1, max: 10, step: 1 }}
+                    sx={{ mt: 2 }}
+                />
                 <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60, mt: 2 }}>
                     This repo&apos;s setup scripts live on the Setup tab.
                 </Typography>
@@ -353,7 +385,7 @@ function EditRepoDialog({
                 <Button
                     variant="contained"
                     onClick={() => void save().catch(() => {})}
-                    disabled={!branch.trim() || update.isPending}
+                    disabled={!branch.trim() || !limitValid || update.isPending}
                     sx={{ textTransform: 'none', fontWeight: 600 }}
                 >
                     {update.isPending ? 'Saving…' : 'Save'}

@@ -246,9 +246,7 @@ describe('ProjectReposCard', () => {
 
         rows.push(WEB);
         const pushSse = (window as Window & { __pushSse?: (e: object) => void }).__pushSse;
-        act(() =>
-            pushSse?.({ type: 'clone_completed', cloneId, status: 'ready', repo: WEB })
-        );
+        act(() => pushSse?.({ type: 'clone_completed', cloneId, status: 'ready', repo: WEB }));
 
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(await screen.findByTestId('repo-row-web')).toBeInTheDocument();
@@ -343,6 +341,60 @@ describe('ProjectReposCard', () => {
 
         await waitFor(() => expect(body).toEqual({ default_branch: 'main' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    describe('Tasks at once', () => {
+        const BUSY = makeProjectRepo({ id: 'r-busy', name: 'busy', max_concurrent_tasks: 3 });
+        async function openWeb(onPatch?: (b: unknown) => void) {
+            mockRepos([API, WEB, BUSY]);
+            server.use(
+                http.patch(`${BASE}/projects/p1/repos/:id`, async ({ request }) => {
+                    onPatch?.(await request.json());
+                    return HttpResponse.json(WEB);
+                })
+            );
+            renderCard();
+            await clickRowAction('web', 'Edit');
+            return within(await screen.findByRole('dialog'));
+        }
+
+        it('a) shows the saved limit and saves a new one', async () => {
+            let body: unknown;
+            const dialog = await openWeb((b) => (body = b));
+            const field = dialog.getByLabelText('Tasks at once');
+            expect(field).toHaveValue(1);
+            fireEvent.change(field, { target: { value: '3' } });
+            fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+            await waitFor(() =>
+                expect(body).toEqual(expect.objectContaining({ max_concurrent_tasks: 3 }))
+            );
+        });
+
+        it.each(['0', '11', '1.5'])('b) %s disables Save with a hint', async (value) => {
+            const dialog = await openWeb();
+            fireEvent.change(dialog.getByLabelText('Tasks at once'), { target: { value } });
+            expect(dialog.getByText('Enter a whole number from 1 to 10.')).toBeTruthy();
+            expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+        });
+
+        it('c) the row says "up to 3 Tasks at once" only above 1', async () => {
+            mockRepos([API, BUSY]);
+            renderCard();
+            expect(await screen.findByTestId('repo-row-busy')).toHaveTextContent(
+                'up to 3 Tasks at once'
+            );
+            expect(screen.getByTestId('repo-row-api')).not.toHaveTextContent('Tasks at once');
+        });
+
+        it('d) an untouched limit is not sent', async () => {
+            let body: unknown;
+            const dialog = await openWeb((b) => (body = b));
+            fireEvent.change(dialog.getByLabelText(/default branch/i), {
+                target: { value: 'main' },
+            });
+            fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(body).toEqual({ default_branch: 'main' }));
+        });
     });
 
     it('opens the repo folder through the repo-scoped reveal endpoint', async () => {
@@ -537,13 +589,17 @@ describe('ProjectReposCard', () => {
         renderCard();
 
         await clickRowAction('web', 'Remove');
-        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
+        fireEvent.click(
+            within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' })
+        );
         expect(await screen.findByText('A running Task uses web')).toBeInTheDocument();
         expect(screen.getByTestId('repo-row-web')).toBeInTheDocument();
 
         vi.spyOn(apiModule.api.projects, 'removeRepo').mockRejectedValueOnce('nope');
         await clickRowAction('web', 'Remove');
-        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
+        fireEvent.click(
+            within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' })
+        );
         expect(await screen.findByText('Could not remove the repo')).toBeInTheDocument();
     });
 
@@ -571,7 +627,9 @@ describe('ProjectReposCard', () => {
 
         await clickRowAction('web', 'Edit');
         const dialog = await screen.findByRole('dialog');
-        fireEvent.change(within(dialog).getByLabelText(/default branch/i), { target: { value: 'main' } });
+        fireEvent.change(within(dialog).getByLabelText(/default branch/i), {
+            target: { value: 'main' },
+        });
         fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
         expect(await within(dialog).findByRole('button', { name: 'Saving…' })).toBeDisabled();
         expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
@@ -605,7 +663,9 @@ describe('ProjectReposCard', () => {
         mockRepos([API, WEB]);
         let role: 'member' | 'viewer' = 'member';
         server.use(
-            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ id: 'u1', org_role: 'member' }))),
+            http.get(`${BASE}/auth/me`, () =>
+                HttpResponse.json(makeUser({ id: 'u1', org_role: 'member' }))
+            ),
             http.get(`${BASE}/projects/p1/members`, () =>
                 HttpResponse.json([
                     {
@@ -625,12 +685,18 @@ describe('ProjectReposCard', () => {
         await screen.findByTestId('repo-row-web');
         await waitFor(() => expect(screen.queryByRole('button', { name: /add repo/i })).toBeNull());
         const menu = await openRowMenu('web');
-        expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Open folder']);
+        expect(
+            within(menu)
+                .getAllByRole('menuitem')
+                .map((m) => m.textContent)
+        ).toEqual(['Open folder']);
         unmount();
 
         role = 'viewer';
         renderCard();
         expect(await screen.findByTestId('repo-row-web')).toBeInTheDocument();
-        await waitFor(() => expect(screen.queryByRole('button', { name: 'Actions for web' })).toBeNull());
+        await waitFor(() =>
+            expect(screen.queryByRole('button', { name: 'Actions for web' })).toBeNull()
+        );
     });
 });
