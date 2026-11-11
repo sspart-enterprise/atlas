@@ -24,6 +24,7 @@ import { sendExternalForEach } from './external-notifications.js';
 import { projectReposService } from './project-repos.js';
 import { projectsService } from './projects.js';
 import { tasksService } from './tasks.js';
+import { assertTaskWorkflow, milestoneLine, quoteUntrusted, taskPullRequests } from './tracker-common.js';
 import { open, seal } from './user-preferences.js';
 import { workflowsService } from './workflows.js';
 
@@ -135,7 +136,7 @@ export function composeCommentsSection(
         const head = replyTo
             ? `↳ **${who}** replied to **${replyTo.author?.displayName ?? 'Someone'}** · ${day(c.created)}${edited}`
             : `**${who}** · ${day(c.created)}${edited}`;
-        const out = [head, '', quoteJira(linkFiles((c.body ?? '').trim(), files))];
+        const out = [head, '', quoteUntrusted(linkFiles((c.body ?? '').trim(), files))];
         for (const r of replies.get(c.id) ?? []) out.push('', ...render(r, c));
         return out;
     };
@@ -363,13 +364,7 @@ async function validateSource(
             if (!repos.has(id)) throw bad(`Repo ${id} is not in this project`);
         }
     }
-    if (input.workflow_id) {
-        const wf = await workflowsService.get(input.workflow_id);
-        if (!wf) throw bad('Workflow not found');
-        if (wf.input_kind !== 'item') throw bad(`${wf.name} does not take Tasks`);
-        if (wf.project_id && wf.project_id !== projectId)
-            throw bad(`${wf.name} belongs to a different project`);
-    }
+    if (input.workflow_id) await assertTaskWorkflow(projectId, input.workflow_id);
     if (input.jql !== undefined) {
         const errors = await jqlErrors(userId, input.jql);
         if (errors.length > 0) throw bad(`Jira rejects this JQL: ${errors.join(' ')}`);
@@ -602,16 +597,6 @@ function text(v: unknown): string {
     return JSON.stringify(v);
 }
 
-// Jira text is written by anyone with access to the issue and becomes agent
-// prompt text. Quoting every line keeps it visibly data: a line in it can't
-// pass for an Owner comment header or a section of the prompt.
-function quoteJira(t: string): string {
-    return t
-        .split('\n')
-        .map((l) => `> ${l}`)
-        .join('\n');
-}
-
 function summaryOf(issue: { key: string; fields?: Record<string, unknown> }): string {
     const f = issue.fields ?? {};
     const status = text(f['status']);
@@ -652,7 +637,7 @@ export function composeTaskDescription(
         ...(parent ? [`- **Parent:** ${summaryOf(parent)}`] : []),
     ];
     const section = (title: string, body: string) => {
-        if (body.trim()) out.push('', `## ${title}`, '', quoteJira(body.trim()));
+        if (body.trim()) out.push('', `## ${title}`, '', quoteUntrusted(body.trim()));
     };
     section('Description', linkFiles(text(f['description']), files));
     for (const x of extraFields) section(x.name, linkFiles(text(f[x.id]), files));
@@ -1099,7 +1084,7 @@ async function refreshIssue(
                     system: true,
                     issue_type: 'task',
                     issue_id: task.id,
-                    body: `**Jira · ${c.author?.displayName ?? 'Someone'}** (${(c.created ?? '').slice(0, 10)})\n\n${quoteJira(c.body ?? '')}`,
+                    body: `**Jira · ${c.author?.displayName ?? 'Someone'}** (${(c.created ?? '').slice(0, 10)})\n\n${quoteUntrusted(c.body ?? '')}`,
                 });
                 imported.push(Number(created.id));
                 result.comments_imported++;
@@ -1288,15 +1273,7 @@ async function digestSince(taskId: string, pushedCommentId: number, imported: Re
 
 // A multi-repo Task opens one PR per repo (ADR 0017): list them all.
 async function pullRequests(taskId: string, fallbackUrl: string | null): Promise<AdfText[]> {
-    const links = await db
-        .selectFrom('item_external_links')
-        .select(['url', 'pr_state'])
-        .where('item_id', '=', taskId)
-        .where('link_kind', '=', 'pull_request')
-        .orderBy('id', 'asc')
-        .execute();
-    const prs =
-        links.length > 0 ? links : fallbackUrl ? [{ url: fallbackUrl, pr_state: null }] : [];
+    const prs = await taskPullRequests(taskId, fallbackUrl);
     if (prs.length === 0) return [];
     return [
         plain(prs.length > 1 ? ' Pull requests: ' : ' Pull request: '),
@@ -1314,26 +1291,13 @@ async function headline(
     workflowId: string | null,
     prUrl: string | null
 ): Promise<AdfText[]> {
-    const who = strong(`Atlas ${taskId}`);
-    switch (status) {
-        // Unreachable: the G-013 gate below drops `draft` before this is called.
-        // Loud rather than silent, so a regression can't quietly resume posting
-        // "Atlas is not doing anything" onto a customer's board.
-        case 'draft':
-            throw new Error(`headline: draft is not a milestone (${taskId})`);
-        case 'ready': {
-            const wf = workflowId ? await workflowsService.get(workflowId) : null;
-            return [who, plain(`: queued${wf ? ` on the ${wf.name} workflow` : ''}.`)];
-        }
-        case 'in_progress':
-            return [who, plain(': work in progress.')];
-        case 'waiting_for_info':
-            return [who, plain(': waiting on the owner.')];
-        case 'in_review':
-            return [who, plain(': ready for review.'), ...(await pullRequests(taskId, prUrl))];
-        case 'done':
-            return [who, plain(': done.'), ...(await pullRequests(taskId, prUrl))];
-    }
+    // Unreachable: the G-013 gate below drops `draft` before this is called.
+    // Loud rather than silent, so a regression can't quietly resume posting
+    // "Atlas is not doing anything" onto a customer's board.
+    if (status === 'draft') throw new Error(`headline: draft is not a milestone (${taskId})`);
+    const wf = status === 'ready' && workflowId ? await workflowsService.get(workflowId) : null;
+    const line = [strong(`Atlas ${taskId}`), plain(': ' + milestoneLine(status, wf?.name ?? null))];
+    return status === 'in_review' || status === 'done' ? [...line, ...(await pullRequests(taskId, prUrl))] : line;
 }
 
 /**
