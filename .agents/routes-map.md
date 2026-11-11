@@ -8,7 +8,7 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 
 | Route | Page component | Key hooks | Main API endpoints | Modals / drawers | Coming-soon items |
 |---|---|---|---|---|---|
-| `/setup` | `Setup` (outside the shell; 5-step Stepper) | `useCompleteSetup`, `useNavigate` | `POST /setup` (`license?` from step 3) | — | — Doc: [`pages/37-setup.md`](pages/37-setup.md) |
+| `/setup` | `Setup` (outside the shell; 5-step Stepper) | `useCompleteSetup`, `useNavigate`, `useLocation` (`#token=` prefill) | `POST /setup` (`license?` from step 3) | — | — Doc: [`pages/37-setup.md`](pages/37-setup.md) |
 | `/login` | `Login` (outside the shell) | `useSetupStatus`, `useAuthConfig`, `useLogin`, `useSearchParams` | `GET /setup/status`, `GET /auth/config`, `POST /auth/login`, link to `GET /auth/oidc/start` | — | — Doc: [`pages/38-login.md`](pages/38-login.md) |
 | `/` | `Dashboard` | `useSettings`, `useProjects`, `useDashboard`, `useAgentSummaries`, `useActiveRuns` | `GET /projects`, `GET /dashboard`, `GET /agents?view=summary`, `GET /run?status=queued,in_progress` | `NewProjectModal` (from empty state) | â€” |
 | `/projects` | `Projects` | `useProjects`, `useProjectsPaged`, `useAllRepos`, `useTasks`, `useAgents`, `useSettings` | `GET /projects`, `GET /projects/paged`, `GET /repos`, `GET /tasks`, `GET /agents?view=summary` | `NewProjectModal`, `DeleteProjectModal` | Reclone / reveal moved to Project Detail's Repos tab (ADR 0018) |

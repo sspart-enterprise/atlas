@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { sql } from 'kysely';
 import type { z } from 'zod';
 import type { ISetupStatus, SetupSchema } from '@atlas/shared';
+import { isTrial } from '../config.js';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { writeAudit } from './audit.js';
@@ -28,6 +29,11 @@ export async function ensureSetupToken(log: { warn: (msg: string) => void }): Pr
     const token = randomBytes(24).toString('base64url');
     tokenHash = digest(token);
     log.warn(`[setup] No users yet. Open /setup and enter this one-time setup token: ${token}`);
+    if (isTrial()) {
+        // Fragment, not query: it never reaches a server, a proxy log or a Referer header.
+        const base = (process.env['ATLAS_PUBLIC_URL'] ?? 'http://localhost:4000').replace(/\/+$/, '');
+        log.warn(`[trial] Open ${base}/setup#token=${token} to create your account. Agent output in this stack is simulated.`);
+    }
     return token;
 }
 

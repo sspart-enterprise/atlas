@@ -11,14 +11,14 @@ import { Setup } from './Setup.js';
 const BASE = 'http://localhost:3000/api';
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-function renderSetup() {
+function renderSetup(entry = '/setup') {
     return renderWithProviders(
         <Routes>
             <Route path="/setup" element={<Setup />} />
             <Route path="/" element={<div>home</div>} />
             <Route path="/login" element={<div>login page</div>} />
         </Routes>,
-        { initialEntries: ['/setup'] }
+        { initialEntries: [entry] }
     );
 }
 
@@ -210,5 +210,23 @@ describe('Setup', () => {
                 '/login'
             );
         }
+    });
+
+    it('#token= fills the token field, enables Next and leaves no fragment in the address bar', async () => {
+        window.history.replaceState(null, '', '/setup#token=abc_123-XYZ');
+        renderSetup('/setup#token=abc_123-XYZ');
+        expect(screen.getByLabelText(/setup token/i)).toHaveValue('abc_123-XYZ');
+        expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+        expect(window.location.hash).toBe('');
+    });
+
+    it('a ?token= query is ignored', () => {
+        renderSetup('/setup?token=abc');
+        expect(screen.getByLabelText(/setup token/i)).toHaveValue('');
+    });
+
+    it('no fragment leaves the field empty', () => {
+        renderSetup();
+        expect(screen.getByLabelText(/setup token/i)).toHaveValue('');
     });
 });

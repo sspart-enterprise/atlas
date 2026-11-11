@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { TEST_ORIGIN } from '../../tests/_auth.js';
@@ -167,5 +167,33 @@ describe('setup licence step (step 3)', () => {
         const token = await ensureSetupToken(silent);
         expect((await post(body(token as string))).statusCode).toBe(201);
         expect((await getLicenseStatus(true)).detail).toMatchObject({ state: 'unlicensed', seats: 1, seats_used: 1 });
+    });
+});
+
+describe('trial setup link', () => {
+    const saved = { trial: process.env['ATLAS_TRIAL'], url: process.env['ATLAS_PUBLIC_URL'] };
+    afterEach(() => {
+        for (const [k, v] of [['ATLAS_TRIAL', saved.trial], ['ATLAS_PUBLIC_URL', saved.url]] as const) {
+            if (v === undefined) delete process.env[k];
+            else process.env[k] = v;
+        }
+    });
+
+    it('trial mode logs a ready setup link, token in the fragment, after the normal line', async () => {
+        process.env['ATLAS_TRIAL'] = 'true';
+        process.env['ATLAS_PUBLIC_URL'] = 'http://localhost:9090/';
+        const lines: string[] = [];
+        const token = await ensureSetupToken({ warn: (m: string) => lines.push(m) });
+        expect(lines[0]).toBe(`[setup] No users yet. Open /setup and enter this one-time setup token: ${token}`);
+        expect(lines[1]).toBe(
+            `[trial] Open http://localhost:9090/setup#token=${token} to create your account. Agent output in this stack is simulated.`,
+        );
+    });
+
+    it('outside trial mode there is exactly one line', async () => {
+        delete process.env['ATLAS_TRIAL'];
+        const lines: string[] = [];
+        await ensureSetupToken({ warn: (m: string) => lines.push(m) });
+        expect(lines).toHaveLength(1);
     });
 });

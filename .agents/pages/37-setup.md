@@ -13,7 +13,7 @@ First-run wizard for a fresh install. Proves the operator holds the setup token 
 
 ## UI elements
 **1 · Setup token**
-- **Setup token** TextField — helper "Printed in the server log the first time Atlas starts."
+- **Setup token** TextField — prefilled from the URL fragment `#token=` (the trial link the server logs when `ATLAS_TRIAL=true`); the fragment is then removed from the address bar with `history.replaceState`. A `?token=` query is ignored. Helper "Printed in the server log the first time Atlas starts."
 - **Next** — disabled until a token is typed
 
 **2 · Admin account**

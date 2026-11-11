@@ -1,5 +1,5 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Button from '@mui/material/Button';
@@ -36,7 +36,13 @@ export function Setup() {
     const complete = useCompleteSetup();
     const zones = useMemo(() => Intl.supportedValuesOf('timeZone'), []);
     const [step, setStep] = useState(0);
-    const [token, setToken] = useState('');
+    const { hash } = useLocation();
+    // The trial link carries the token in the fragment (never sent to a server or logged).
+    const [token, setToken] = useState(() => new URLSearchParams(hash.slice(1)).get('token') ?? '');
+    useEffect(() => {
+        // Drop the fragment from the address bar so the token is not left in history.
+        if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }, []);
     const [admin, setAdmin] = useState({ email: '', display_name: '', password: '' });
     const [sso, setSso] = useState(EMPTY_SSO);
     const [useSso, setUseSso] = useState(false);
