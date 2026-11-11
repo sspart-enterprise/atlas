@@ -17,7 +17,7 @@ Re-open a *closed* or *errored* terminal session's transcript by reading the JSO
 - **Loading transcript**: terminal-state session loaded, `useCliSessionTranscript().isLoading` → centered spinner.
 - **Transcript fetch error**: red Alert with the error message.
 - **Transcript unavailable** (file missing on disk + DB null): info Alert "Transcript unavailable — the CLI may have removed its on-disk copy".
-- **Populated**: the shared `<RunEventViewer>` renders the transcript with `source='claude-pty' | 'copilot' | 'codex'` (`TerminalHistory.tsx:16,177-185`), plus an `AiUsagePanel` cost card (`:195-201`). **There is no `JsonlTranscriptViewer` component** — it does not exist in the codebase.
+- **Populated**: the shared `<RunEventViewer>` renders the transcript with `source='claude-pty' | 'copilot' | 'codex'` (`TerminalHistory.tsx:16,177-185`), plus an `AiUsagePanel` card (`:195-201`), hidden only when cost and tokens are all null; tokens with a null cost (Copilot, unpriced Claude model, Codex) show Cost `—`. **There is no `JsonlTranscriptViewer` component** — it does not exist in the codebase.
 
 ## UI elements
 

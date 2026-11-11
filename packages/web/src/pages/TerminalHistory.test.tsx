@@ -192,6 +192,24 @@ describe('TerminalHistory — non-https PR url and copilot transcripts', () => {
     });
 });
 
+describe('TerminalHistory — usage panel', () => {
+    it('shows tokens with Cost "—" for a copilot session with null cost', async () => {
+        server.use(
+            http.get(`${BASE}/cli/sessions/sess-hist`, () =>
+                HttpResponse.json(
+                    makeSession({ cli: 'copilot', total_cost_usd: null, input_tokens: 100, output_tokens: 20 })
+                )
+            ),
+            http.get(`${BASE}/cli/sessions/sess-hist/transcript`, () =>
+                HttpResponse.json({ jsonl_content: null, ingested_at: null, source: 'copilot' })
+            )
+        );
+        renderHistory('sess-hist');
+        expect(await screen.findByText('AI Usage')).toBeInTheDocument();
+        expect(screen.getByText('Cost').nextSibling).toHaveTextContent('—');
+    });
+});
+
 describe('TerminalHistory — transcript loading/error', () => {
     it('shows spinner while transcript loads', async () => {
         server.use(

@@ -207,8 +207,10 @@ function extractCodexPreview(obj: Record<string, unknown>): string {
     const item = obj['item'] as Record<string, unknown> | undefined;
     const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
     if (item) {
-        if (item['type'] === 'mcp_tool_call' && str(item['server']) && str(item['tool'])) {
-            return shortenPreview(`mcp__${item['server'] as string}__${item['tool'] as string}`);
+        const server = str(item['server']);
+        const tool = str(item['tool']);
+        if (item['type'] === 'mcp_tool_call' && server && tool) {
+            return shortenPreview(`mcp__${server}__${tool}`);
         }
         return shortenPreview(str(item['text']) ?? str(item['command']) ?? str(item['type']) ?? '');
     }

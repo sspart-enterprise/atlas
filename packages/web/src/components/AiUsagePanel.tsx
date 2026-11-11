@@ -36,7 +36,7 @@ export function AiUsagePanel({
 }: AiUsagePanelProps) {
     if (total_cost_usd == null && input_tokens == null && output_tokens == null) return null;
     const rows: Array<{ label: string; value: string; sub?: string }> = [
-        { label: 'Cost', value: total_cost_usd == null ? '—' : formatCostUsd(total_cost_usd) },
+        { label: 'Cost', value: formatCostUsd(total_cost_usd) },
         {
             label: 'Context',
             value: formatTokenCount((input_tokens ?? 0) + (cache_read_tokens ?? 0)),

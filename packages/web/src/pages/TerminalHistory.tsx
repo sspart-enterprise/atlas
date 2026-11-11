@@ -179,9 +179,10 @@ export function TerminalHistory() {
             {/* Token + USD cost card. Mirrors the AgentRunDetail panel —
                 both pages render the same component. Populated at session
                 close by parsing per-event usage from the ingested PTY
-                JSONL (see api `pty-transcript-usage.ts`). Hidden when
-                `total_cost_usd` is null — copilot sessions and any
-                pre-fix claude sessions where ingest didn't populate cost. */}
+                JSONL (see api `pty-transcript-usage.ts`). Hidden only when
+                cost AND tokens are all null; a session with tokens but no
+                priced cost (copilot, unpriced claude model, codex) shows
+                the panel with Cost "—". */}
             <AiUsagePanel
                 total_cost_usd={session.total_cost_usd}
                 input_tokens={session.input_tokens}
