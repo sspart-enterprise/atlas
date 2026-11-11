@@ -226,6 +226,15 @@ describe('red CI on a Task in review', () => {
         expect((await link()).ci_fix_attempts).toBe(0);
     });
 
+    it('removes its fix sub-task when the run cannot start (over budget, repo taken meanwhile)', async () => {
+        await seedWorkflow(SUBTASKS_GRAPH);
+        vi.mocked(startWorkflowRun).mockRejectedValueOnce(new Error("Over budget: Bob's monthly budget is used up"));
+        await tick();
+        expect(await subtasks()).toHaveLength(0);
+        expect((await comments())[0]?.body).toContain('Could not start an automatic fix: Over budget');
+        expect((await link()).ci_fix_attempts).toBe(0);
+    });
+
     it('lists an unnamed failure honestly', async () => {
         await seedWorkflow(PLAIN_GRAPH);
         await testDb.updateTable('item_external_links').set({ ci_fix_attempts: 2 }).execute();

@@ -99,7 +99,12 @@ export async function followThroughRedCi(taskId: string, pr: RedPr): Promise<voi
                 });
                 // The "continue after review" path: skip planning, run the open
                 // sub-tasks on the branch the last run left, End updates the PR.
-                await startWorkflowRun(action.workflowId, taskId, undefined, { fromSubtasks: true });
+                // A refused start (over budget, repo taken since the check)
+                // takes its sub-task with it: the comment says no fix started.
+                await startWorkflowRun(action.workflowId, taskId, undefined, { fromSubtasks: true }).catch(async (err: unknown) => {
+                    await subTasksService.delete(sub.id);
+                    throw err;
+                });
                 outcome = `Atlas added sub-task ${sub.id} and continued **${wfName}** to fix it (automatic fix ${attempt} of ${MAX_CI_FIX_ATTEMPTS}).`;
             } else {
                 // items.worktree_branch is reused, so the restart works on the
