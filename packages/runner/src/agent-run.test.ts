@@ -281,6 +281,18 @@ describe('agent.run with the real CLI', () => {
         expect(await badRun).toMatchObject({ exit: 1 });
     });
 
+    it('starts the grace period only for a top-level result line, not one echoed inside another event', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const { ctx: context } = ctx();
+        h.script = (c) => {
+            c.stdout.write('{"type":"item.completed","item":{"type":"mcp_tool_call","arguments":{"type":"result"}}}\nnot json "type":"result"\n');
+            setTimeout(() => c.emit('exit', 0), 20_000);
+        };
+        const run = runAgent(context, payload());
+        await vi.advanceTimersByTimeAsync(21_000);
+        expect(await run).toMatchObject({ exit: 0 });
+    });
+
     it('kills the process tree on cancel (taskkill on Windows, signals elsewhere)', async () => {
         h.pid = 2_147_483_000;
         h.script = (c) => c.stdout.write('{"type":"system"}\n');

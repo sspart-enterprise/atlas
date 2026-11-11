@@ -24,6 +24,17 @@ export interface IAgentRunContext {
 // runner waits for the exit before killing the tree.
 const RESULT_EXIT_GRACE_MS = 15_000;
 
+// Codex echoes tool arguments verbatim, so the text `"type":"result"` alone is not a result line.
+function resultLine(line: string): { subtype?: unknown; exitCode?: unknown } | null {
+    if (!line.includes('"type":"result"')) return null;
+    try {
+        const obj: unknown = JSON.parse(line);
+        return obj && typeof obj === 'object' && (obj as { type?: unknown }).type === 'result' ? obj : null;
+    } catch {
+        return null;
+    }
+}
+
 export function writeFiles(root: string, files: Record<string, string>): string[] {
     const written: string[] = [];
     for (const [rel, content] of Object.entries(files)) {
@@ -180,8 +191,9 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
                 buf = buf.slice(i + 1);
                 if (!line.trim()) continue;
                 emit('stdout', line);
-                if (!grace && line.includes('"type":"result"')) {
-                    const ok = /"subtype":"success"|"exitCode":0\b/.test(line);
+                const result = grace ? null : resultLine(line);
+                if (result) {
+                    const ok = result.subtype === 'success' || result.exitCode === 0;
                     grace = setTimeout(() => void killTree(child.pid).then(() => finish(ok ? 0 : 1)), RESULT_EXIT_GRACE_MS);
                 }
             }
