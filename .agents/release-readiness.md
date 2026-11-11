@@ -82,6 +82,21 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 
 ## Last run
 
+2026-11-12, end of the Enterprise-Ready campaign (Waves 0–5a), branch `feat/wave-5a-multi-replica` at `291478d0` (macOS 15, arm64, Node 24). Every gate green after `dc31956c` (two e2e specs now stop the runs they park).
+
+| # | Result |
+|---|---|
+| S1–S3 | typecheck (5 packages + e2e), lint (0 errors), knip — all OK |
+| U1 shared | 319 / 319 pass, 100% |
+| U2 mcp | 171 / 171 pass, 100% |
+| U3 web | 5160 / 5160 pass — 98.31 stmts · 96.47 branches · 97.55 funcs · 98.88 lines |
+| U4 runner | 106 / 106 pass — 99.10 · 95.17 · 97.41 · 99.68 |
+| U5 api | 5098 pass, 16 skipped (environment-gated), 0 failed — 98.28 · 95.79 · 97.35 · 98.94 |
+| B1–B2 | build OK; every route within its bundle budget |
+| E1 | 906 passed, 2 failed, 378 skipped at `291478d0`; the 2 (`push-delivery`, `workflow-setup-ai`) left a parked run that held the repo for the next test (ADR 0029 one-Task-per-repo) — fixed in `dc31956c`, both files 6 / 6 and `team-roles` 4 / 4 |
+| E3 | runner e2e 24 / 24 (two-replica file, run receipt, secret scoping included) |
+| E4 | `docker-drill.sh` PASSED, 129 checks, 0 failed — install, upgrade, backup, restart, `replicas` (port 18092), hygiene, trial, and the new `runner` image step (claude 2.1.322, codex 0.167.1, gh 2.103.3); licence upload skipped (no dev signing key on this machine) |
+
 2026-11-10, branch `feat/branch-prefix-and-test-gaps` at `818d41e` (macOS 15, arm64, Node 24). Every gate green.
 
 | # | Result |
