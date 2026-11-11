@@ -5,6 +5,8 @@ import { expect, type APIRequestContext } from '@playwright/test';
 export const API = 'http://127.0.0.1:6001';
 // Mirrors global-setup.ts: the port the e2e API's Telegram calls go to.
 export const FAKE_TELEGRAM_PORT = 6091;
+/** The e2e API's ATLAS_GITHUB_API_BASE (global-setup.ts) points here. */
+export const FAKE_GITHUB_API_PORT = 6092;
 // The e2e seed's only project (fixtures/run-seed.ts).
 const PROJECT_ID = 'e2e-terminal-project';
 export const PROJECT_NAME = 'E2E Terminal';

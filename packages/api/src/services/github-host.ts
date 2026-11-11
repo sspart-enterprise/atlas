@@ -15,7 +15,32 @@ export function githubHost(): string {
     return new URL(`https://${host}`).host;
 }
 
+// Test-only: the e2e stack points the GitHub API at a fake on loopback
+// (e2e/flows/github-issues-bridge.spec.ts). Honoured only on a test run
+// (ATLAS_E2E=1 or NODE_ENV=test), never under NODE_ENV=production, and only
+// for a loopback URL, so no setting of it can send a token to another host.
+// Set anywhere else it stops every GitHub call rather than being ignored.
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+function testApiBase(): string | null {
+    const raw = (process.env['ATLAS_GITHUB_API_BASE'] ?? '').trim();
+    if (!raw) return null;
+    const testRun = (process.env['ATLAS_E2E'] === '1' || process.env['NODE_ENV'] === 'test') && process.env['NODE_ENV'] !== 'production';
+    let u: URL | null = null;
+    try {
+        u = new URL(raw);
+    } catch {
+        u = null;
+    }
+    if (!testRun || !u || (u.protocol !== 'http:' && u.protocol !== 'https:') || !LOOPBACK.has(u.hostname) || u.username || u.password) {
+        throw new Error('ATLAS_GITHUB_API_BASE is a test-only override: it needs ATLAS_E2E=1 (not NODE_ENV=production) and a loopback URL such as http://127.0.0.1:6092');
+    }
+    return raw.replace(/\/+$/, '');
+}
+
 export function githubApiBase(): string {
+    const override = testApiBase();
+    if (override) return override;
     const host = githubHost();
     return host === 'github.com' ? 'https://api.github.com' : `https://${host}/api/v3`;
 }
