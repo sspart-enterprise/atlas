@@ -58,6 +58,7 @@ import { mintRunToken, RUN_TOKEN_TTL_MS } from './run-token.js';
 import { ATLAS_MCP_URL } from '../plugins/mcp-host.js';
 import { apiPort, serverWorkspacePath } from '../config.js';
 import { buildGitAuth, buildMultiRepoGitAuth, cleanupGitConfig } from './git-credentials.js';
+import { CredentialMismatchError } from './git-providers/provider-id.js';
 import { agentIdToSlug } from './commands-assembler.js';
 import { assemblePreamble } from './preamble-assembler.js';
 import {
@@ -1270,6 +1271,7 @@ export async function spawnAgentRun(
     let effectiveProjectId: string | null = projectId;
     let projectCredentialId: string | null = null;
     let projectGitUrl: string | undefined;
+    let projectRepoName: string | undefined;
     let repoIdsForRun: string[] = [];
     if (projectId) {
         const proj = await db
@@ -1294,6 +1296,7 @@ export async function spawnAgentRun(
         });
         projectCredentialId = firstRepo?.credential_id ?? null;
         projectGitUrl = firstRepo?.git_url;
+        projectRepoName = firstRepo?.name;
     }
 
     // Only a workflow run provisions a worktree (once, shared by every step).
@@ -1381,7 +1384,10 @@ export async function spawnAgentRun(
         } catch (err) {
             broadcastSSE({
                 type: 'agent_output',
-                output: `[agent-runner] warning: could not prepare per-repo git auth: ${(err as Error).message}`,
+                output:
+                    err instanceof CredentialMismatchError
+                        ? `[agent-runner] warning: ${err.message} Re-pick that repo's credential on the project's Repos tab; this run has no git auth.`
+                        : `[agent-runner] warning: could not prepare per-repo git auth: ${(err as Error).message}`,
             }, projectScope(effectiveProjectId));
         }
     } else if (effectiveProjectId && projectCredentialId) {
@@ -1399,7 +1405,10 @@ export async function spawnAgentRun(
             // the local identity and the End push reports the failure.
             broadcastSSE({
                 type: 'agent_output',
-                output: `[agent-runner] warning: could not prepare git auth: ${(err as Error).message}`,
+                output:
+                    err instanceof CredentialMismatchError
+                        ? `[agent-runner] warning: repo ${projectRepoName ?? '(first repo)'}: ${err.message} Re-pick its credential on the project's Repos tab; this run has no git auth.`
+                        : `[agent-runner] warning: could not prepare git auth: ${(err as Error).message}`,
             }, projectScope(effectiveProjectId));
         }
     }

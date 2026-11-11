@@ -34,12 +34,11 @@ describe('git-providers', () => {
         expect(prUrlShapes()).toBe('https://ghe.example.com/<owner>/<repo>/pull/<number> or https://gitlab.com/<group>/<project>/-/merge_requests/<number>');
     });
 
-    it('d) github.pr.open passes openPullRequest exactly its own fields', async () => {
-        const opts = { worktreePath: '/w', branch: 'b', base: 'main', title: 't', body: 'x', credentialId: null, projectId: 'p' };
+    it('d) github.pr.open passes openPullRequest its fields and the repo URL (for the credential check)', async () => {
+        const opts = { worktreePath: '/w', branch: 'b', base: 'main', title: 't', body: 'x', credentialId: null, projectId: 'p', gitUrl: 'https://github.com/o/r' };
         // GitHub always has pull requests; the type allows null for push-only hosts.
-        await github.pr!.open({ ...opts, gitUrl: 'https://github.com/o/r' });
+        await github.pr!.open(opts);
         expect(m.openPullRequest).toHaveBeenCalledWith(opts);
-        expect(Object.keys((m.openPullRequest.mock.calls[0] as unknown as [object])[0])).not.toContain('gitUrl');
     });
 
     it('e) testApiBase keeps the GitHub message for ATLAS_GITHUB_API_BASE', () => {

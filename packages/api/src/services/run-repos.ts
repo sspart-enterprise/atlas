@@ -162,6 +162,7 @@ export async function removeTaskCheckouts({ checkouts, workspaces }: TaskCheckou
             worktreePath: path,
             branch,
             credentialId: null,
+            gitUrl: null,
         });
         if (warnings.length) appLog().warn({ path, warnings }, '[task-delete] worktree cleanup');
     }

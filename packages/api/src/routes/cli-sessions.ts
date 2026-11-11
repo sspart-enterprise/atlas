@@ -502,6 +502,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 worktreePath,
                 branch: branchName,
                 credentialId: repo.credential_id,
+                gitUrl: repo.git_url,
             }).catch(() => { /* best-effort */ });
             return reply.status(500).send({
                 error: `worktree staging failed: ${(err as Error).message}`,
@@ -537,6 +538,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 worktreePath,
                 branch: branchName,
                 credentialId: repo.credential_id,
+                gitUrl: repo.git_url,
             }).catch(() => { /* best-effort */ });
             return reply.status(400).send({
                 /* v8 ignore next */
@@ -643,6 +645,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 worktreePath,
                 branch: branchName,
                 credentialId: repo.credential_id,
+                gitUrl: repo.git_url,
             }).catch(() => { /* best-effort */ });
             return reply.status(500).send({
                 error: `PTY spawn failed: ${(err as Error).message}`,
@@ -1194,7 +1197,9 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 const pushResult = await pushWorktree(worktreePath, branch, stopRepo.credential_id, stopRepo.id);
             pushed = pushResult.pushed;
             // pushResult.error is non-fatal here -- worktree teardown still runs
-            // so we don't leak dirs.
+            // so we don't leak dirs. Logged, so a refused credential (another
+            // provider's) or a rejected push is not silent.
+            if (pushResult.error) req.log.warn({ sessionId: id, error: pushResult.error }, 'push failed on session stop');
 
             // 2026-06-22 — Auto-raise the PR when there's something to ship.
             // Idempotent: openPullRequest handles the "PR already exists"
@@ -1323,9 +1328,14 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             worktreePath,
             branch,
             credentialId: stopRepo?.credential_id ?? null,
-        }).catch((err: unknown) => {
-            req.log.warn({ err, sessionId: id }, 'worktree cleanup failed after session close');
-        });
+            gitUrl: stopRepo?.git_url ?? null,
+        })
+            .then(({ warnings }) => {
+                if (warnings.length) req.log.warn({ sessionId: id, warnings }, 'worktree cleanup warnings after session close');
+            })
+            .catch((err: unknown) => {
+                req.log.warn({ err, sessionId: id }, 'worktree cleanup failed after session close');
+            });
         // Copy the CLI's on-disk JSONL into our DB so the history page has
         // a durable copy even if the user later wipes ~/.claude or
         // ~/.copilot. AWAITED — without this, opening the history page

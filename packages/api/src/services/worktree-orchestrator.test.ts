@@ -75,9 +75,10 @@ vi.mock('node:fs', async () => {
 // no-credential hard-fail branch.
 const buildGitConfigMock = vi.fn();
 const cleanupGitConfigMock = vi.fn();
+const buildGitAuthMock = vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ configPath: '/tmp/cfg', token: 'tok', ghToken: 'tok', humanGhLogin: null }));
 vi.mock('./git-credentials.js', () => ({
-    buildGitConfig: (id: string | null) => buildGitConfigMock(id),
-    buildGitAuth: async () => ({ configPath: '/tmp/cfg', token: 'tok', humanGhLogin: null }),
+    buildGitConfig: (...args: unknown[]) => buildGitConfigMock(...args),
+    buildGitAuth: (...args: unknown[]) => buildGitAuthMock(...args),
     cleanupGitConfig: (p: string | null) => cleanupGitConfigMock(p),
 }));
 
@@ -1612,14 +1613,15 @@ describe('cleanupWorktreeAfterPush', () => {
             itemId,
             projectId: 'p1',
             credentialId: 'cred-abc',
+            gitUrl: 'https://github.com/o/r',
             repoGitPath: '/repos/atlas',
             worktreePath: '/repos/worktrees/p1/atlas__dev__ATL-310',
             branch: 'atlas/dev/ATL-310',
         });
 
         // The credential helper was consulted for the cleanup's own
-        // gitConfigPath (not the push that ran upstream).
-        expect(buildGitConfigMock).toHaveBeenCalledWith('cred-abc');
+        // gitConfigPath (not the push that ran upstream), with the repo's URL.
+        expect(buildGitConfigMock).toHaveBeenCalledWith('cred-abc', 'https://github.com/o/r');
         expect(cleanupGitConfigMock).toHaveBeenCalledWith('/tmp/fake-git-config');
 
         // Locate the Step 4 fetch call by argv and inspect the env it ran
@@ -1680,5 +1682,62 @@ describe('cleanupWorktreeAfterPush', () => {
         );
         expect(fetchCall).toBeUndefined();
         expect(result.warnings.some((w) => w.includes('fetch --prune skipped'))).toBe(true);
+    });
+
+    it('Step 4 sends no token when the credential belongs to another provider, and says why', async () => {
+        const { cleanupWorktreeAfterPush } = await import('./worktree-orchestrator.js');
+        const { CredentialMismatchError } = await import('./git-providers/provider-id.js');
+        const msg = 'gl-pat is a GitLab credential; github.com is a GitHub repo. Pick a GitHub credential.';
+        buildGitConfigMock.mockRejectedValueOnce(new CredentialMismatchError(msg));
+        execFileMock.mockImplementation(() => ({ stdout: '', stderr: '' }));
+
+        const result = await cleanupWorktreeAfterPush({
+            itemId: null,
+            projectId: 'p1',
+            credentialId: 'cred-gl',
+            gitUrl: 'https://github.com/o/r',
+            repoGitPath: '/repos/atlas',
+            worktreePath: '/repos/worktrees/p1/atlas__dev__ATL-312',
+            branch: 'atlas/dev/ATL-312',
+        });
+
+        expect(buildGitConfigMock).toHaveBeenCalledWith('cred-gl', 'https://github.com/o/r');
+        // No fetch, and no call ran with a credentialed config in its env.
+        expect(execFileMock.mock.calls.some(([, args]) => Array.isArray(args) && args.includes('fetch'))).toBe(false);
+        expect(execFileMock.mock.calls.some(([, , o]) => (o as { env?: NodeJS.ProcessEnv } | undefined)?.env?.GIT_CONFIG_GLOBAL)).toBe(false);
+        expect(result.warnings).toContain(`fetch --prune skipped: ${msg}`);
+    });
+});
+
+describe('a credential of another provider is refused before any network call', () => {
+    const msg = 'gl-pat is a GitLab credential; github.com is a GitHub repo. Pick a GitHub credential.';
+
+    it('syncWorktreeWithBase fails with the message and fetches nothing', async () => {
+        const { syncWorktreeWithBase } = await import('./worktree-orchestrator.js');
+        const { CredentialMismatchError } = await import('./git-providers/provider-id.js');
+        buildGitConfigMock.mockRejectedValueOnce(new CredentialMismatchError(msg));
+        execFileMock.mockClear();
+
+        const result = await syncWorktreeWithBase('/tmp/wt', 'main', 'cred-gl', 'p1', 'https://github.com/o/r');
+
+        expect(result).toEqual({ ok: false, conflicts: [], detail: msg });
+        expect(buildGitConfigMock).toHaveBeenCalledWith('cred-gl', 'https://github.com/o/r');
+        expect(execFileMock).not.toHaveBeenCalled();
+    });
+
+    it('openPullRequest fails with the message and runs no gh', async () => {
+        const { openPullRequest } = await import('./worktree-orchestrator.js');
+        const { CredentialMismatchError } = await import('./git-providers/provider-id.js');
+        buildGitAuthMock.mockRejectedValueOnce(new CredentialMismatchError(msg));
+        execFileMock.mockClear();
+
+        const result = await openPullRequest({
+            worktreePath: '/tmp/wt', branch: 'atlas/wf/ATL-9', base: 'main', title: 't', body: 'b',
+            credentialId: 'cred-gl', projectId: 'p1', gitUrl: 'https://github.com/o/r',
+        });
+
+        expect(result).toEqual({ opened: false, url: null, alreadyExists: false, error: msg });
+        expect(buildGitAuthMock).toHaveBeenCalledWith('cred-gl', 'https://github.com/o/r');
+        expect(execFileMock).not.toHaveBeenCalled();
     });
 });

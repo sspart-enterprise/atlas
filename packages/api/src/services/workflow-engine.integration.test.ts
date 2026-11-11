@@ -851,8 +851,8 @@ describe('workflow engine — multi-repo Tasks (ADR 0017/0018)', () => {
         await finishStep('completed', 'done');
         await finishStep('completed', 'done');
 
-        expect(git.syncWorktreeWithBase).toHaveBeenCalledWith(join(ws, 'core'), 'main', null, 'p1');
-        expect(git.syncWorktreeWithBase).toHaveBeenCalledWith(join(ws, 'web'), 'main', null, 'repo-web');
+        expect(git.syncWorktreeWithBase).toHaveBeenCalledWith(join(ws, 'core'), 'main', null, 'p1', 'https://github.com/o/core');
+        expect(git.syncWorktreeWithBase).toHaveBeenCalledWith(join(ws, 'web'), 'main', null, 'repo-web', 'https://github.com/o/web');
         expect(git.pushWorktree).toHaveBeenCalledTimes(1);
         expect(git.pushWorktree).toHaveBeenCalledWith(join(ws, 'core'), 'atlas/wf/ATL-2', null, 'p1');
         expect(sendExternal.mock.calls.at(-1)?.[1]).toContain('web: no changes');
@@ -2355,7 +2355,7 @@ describe('workflow engine — End merges the default branch', () => {
 
     it('a) a PR delivery merges before it pushes', async () => {
         const runId = await toEnd();
-        expect(git.syncWorktreeWithBase).toHaveBeenCalledWith('/tmp/atlas-wf-test', 'main', null, 'p1');
+        expect(git.syncWorktreeWithBase).toHaveBeenCalledWith('/tmp/atlas-wf-test', 'main', null, 'p1', expect.any(String));
         expect(git.syncWorktreeWithBase.mock.invocationCallOrder[0]).toBeLessThan(git.pushWorktree.mock.invocationCallOrder[0]!);
         expect(git.pushWorktree.mock.invocationCallOrder[0]).toBeLessThan(git.openPullRequest.mock.invocationCallOrder[0]!);
         expect(await runOf(runId)).toMatchObject({ status: 'completed' });
@@ -2432,6 +2432,44 @@ describe('workflow engine — End merges the default branch', () => {
         git.syncWorktreeWithBase.mockResolvedValueOnce({ ok: false, conflicts: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], detail: 'CONFLICT' });
         const runId = await toEnd();
         expect((await runOf(runId)).park_reason).toContain('conflicts with main (a, b, c, d, e and 2 more).');
+    });
+
+    it('a credential of another provider: End commits nothing and the merge refuses before any fetch', async () => {
+        const real = await vi.importActual<typeof WorktreeOrchestratorModule>('./worktree-orchestrator.js');
+        const root = mkdtempSync(join(tmpdir(), 'atlas-end-mismatch-'));
+        try {
+            const wt = join(root, 'wt');
+            const g = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
+            g(root, 'init', '-q', '-b', 'atlas/wf/ATL-2', wt);
+            g(wt, 'config', 'user.email', 'test@atlas.local');
+            g(wt, 'config', 'user.name', 'Atlas Test');
+            // No `origin`: a fetch that ran would fail with a git error, not the credential message.
+            writeFileSync(join(wt, 'a.txt'), 'base\n');
+            g(wt, 'add', '-A');
+            g(wt, 'commit', '-qm', 'init');
+            writeFileSync(join(wt, 'left.txt'), 'uncommitted\n');
+            await testDb.insertInto('credentials').values({
+                id: 'cred-gl', label: 'gl-pat', host: 'gitlab', kind: 'pat', username: 'oauth2',
+                token_encrypted: 'not-a-real-ciphertext', token_fingerprint: 'glpat_x', scope: '',
+            } as never).execute();
+            await testDb.updateTable('project_repos').set({ credential_id: 'cred-gl', git_url: 'https://github.com/o/core' }).where('id', '=', 'p1').execute();
+
+            git.ensureWorktree.mockResolvedValueOnce({ path: wt, branch: 'atlas/wf/ATL-2', freshlyCreated: false });
+            git.syncWorktreeWithBase.mockImplementation(real.syncWorktreeWithBase);
+            const msg = 'gl-pat is a GitLab credential; github.com is a GitHub repo. Pick a GitHub credential.';
+
+            const runId = await toEnd();
+            expect(await runOf(runId)).toMatchObject({
+                status: 'waiting_for_owner',
+                park_reason: `Could not merge main into atlas/wf/ATL-2: ${msg}. Resume the run to retry delivery.`,
+            });
+            // commitPending refused too: the leftover file was not committed under that credential.
+            expect(g(wt, 'status', '--porcelain')).toBe('?? left.txt');
+            expect(git.pushWorktree).not.toHaveBeenCalled();
+        } finally {
+            git.syncWorktreeWithBase.mockImplementation(async () => ({ ok: true, merged: false }));
+            rmSync(root, { recursive: true, force: true });
+        }
     });
 
     it('R-2 with real git: the owner resolves the conflict by hand, resume keeps that merge and pushes it', async () => {

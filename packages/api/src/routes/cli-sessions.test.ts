@@ -1043,6 +1043,28 @@ describe('lifecycle: pause / resume / preflight-stop / stop', () => {
         // A failed push must still close the session and tear the worktree down.
         expect(body.session.status).toBe('closed');
     });
+
+    it('stop hands the repo URL to every credentialed step, so a mismatched pair is refused at each', async () => {
+        await insertCredential('cred-gl');
+        await testDb.updateTable('credentials').set({ host: 'gitlab', label: 'gl-pat' }).where('id', '=', 'cred-gl').execute();
+        await testDb.updateTable('project_repos').set({ credential_id: 'cred-gl', git_url: 'https://github.com/o/r' }).where('id', '=', 'p1').execute();
+        const msg = 'gl-pat is a GitLab credential; github.com is a GitHub repo. Pick a GitHub credential.';
+        vi.mocked(mockPushWorktree).mockResolvedValue({ pushed: false, alreadyUpToDate: false, error: msg });
+        const session = await createSession();
+        vi.mocked(mockCleanupWorktreeAfterPush).mockClear();
+        buildGitAuthMock.mockClear();
+        const res = await app.inject({
+            method: 'POST',
+            url: `/api/cli/sessions/${session.id}/stop`,
+            payload: { files_to_stage: [] },
+        });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ pushed: false, finalize_pr_url: null, session: { status: 'closed' } });
+        expect(buildGitAuthMock).toHaveBeenCalledWith('cred-gl', 'https://github.com/o/r');
+        expect(vi.mocked(mockCleanupWorktreeAfterPush)).toHaveBeenCalledWith(
+            expect.objectContaining({ credentialId: 'cred-gl', gitUrl: 'https://github.com/o/r' })
+        );
+    });
 });
 
 // ── attach replay is a serialized snapshot ─────────────────────────────────

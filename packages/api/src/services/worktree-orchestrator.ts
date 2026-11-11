@@ -987,9 +987,17 @@ export async function syncWorktreeWithBase(
     base: string,
     credentialId: string | null,
     projectId: string,
+    gitUrl: string,
 ): Promise<SyncBaseResult> {
     return withProjectGitLock(projectId, async () => {
-        const { configPath } = await buildGitConfig(credentialId);
+        let configPath: string | null;
+        try {
+            ({ configPath } = await buildGitConfig(credentialId, gitUrl));
+        } catch (err) {
+            // Refused before the fetch: the token never leaves for the wrong host.
+            if (err instanceof CredentialMismatchError) return { ok: false, conflicts: [], detail: err.message };
+            throw err;
+        }
         const env = gitInvokeEnv(configPath);
         try {
             return await syncWithBase(gitIn(worktreePath, env), base);
@@ -1040,6 +1048,7 @@ export async function openPullRequest(opts: {
     body: string;
     credentialId: string | null;
     projectId: string;
+    gitUrl: string;
 }): Promise<OpenPullRequestResult> {
     return withProjectGitLock(opts.projectId, () => openPullRequestInner(opts));
 }
@@ -1051,6 +1060,7 @@ async function openPullRequestInner(opts: {
     title: string;
     body: string;
     credentialId: string | null;
+    gitUrl: string;
 }): Promise<OpenPullRequestResult> {
     const { worktreePath, branch, base, title, body, credentialId } = opts;
     // Hard-fail on missing/unreadable credential — same reasoning as
@@ -1069,8 +1079,9 @@ async function openPullRequestInner(opts: {
     // instead of "post-run hook crashed".
     let gitAuth;
     try {
-        gitAuth = await buildGitAuth(credentialId);
+        gitAuth = await buildGitAuth(credentialId, opts.gitUrl);
     } catch (err) {
+        if (err instanceof CredentialMismatchError) return { opened: false, url: null, alreadyExists: false, error: err.message };
         if (err instanceof GitAuthUnavailableError) {
             return {
                 opened: false,
@@ -1205,6 +1216,8 @@ export async function cleanupWorktreeAfterPush(opts: {
     worktreePath: string;
     branch: string;
     credentialId: string | null;
+    /** The repo's URL, so Step 4 refuses a credential of another provider. Null with no credential. */
+    gitUrl: string | null;
 }): Promise<CleanupWorktreeResult> {
     return withProjectGitLock(opts.projectId, () => cleanupWorktreeAfterPushInner(opts));
 }
@@ -1215,6 +1228,7 @@ async function cleanupWorktreeAfterPushInner(opts: {
     worktreePath: string;
     branch: string;
     credentialId: string | null;
+    gitUrl: string | null;
 }): Promise<CleanupWorktreeResult> {
     const warnings: string[] = [];
     let worktreeRemoved = false;
@@ -1226,9 +1240,16 @@ async function cleanupWorktreeAfterPushInner(opts: {
     // pass `gitInvokeEnv(null)` (silencers only, no credential). When the
     // project has no credential row, Step 4 is skipped entirely — the next
     // run's fetch refreshes the remote refs.
-    const gitConfigPath = opts.credentialId
-        ? (await buildGitConfig(opts.credentialId)).configPath
-        : null;
+    let gitConfigPath: string | null = null;
+    let mismatch: string | null = null;
+    if (opts.credentialId) {
+        try {
+            gitConfigPath = (await buildGitConfig(opts.credentialId, opts.gitUrl ?? undefined)).configPath;
+        } catch (err) {
+            if (!(err instanceof CredentialMismatchError)) throw err;
+            mismatch = err.message;
+        }
+    }
 
     // Step 1: git worktree remove --force. Runs from the main repo
     // because the worktree itself is being deleted (its own cwd would
@@ -1412,6 +1433,8 @@ async function cleanupWorktreeAfterPushInner(opts: {
             const msg = ((err as NodeJS.ErrnoException & { stderr?: string }).stderr ?? (err as Error).message ?? '').slice(0, 500);
             warnings.push(`fetch --prune failed: ${msg}`);
         }
+    } else if (mismatch) {
+        warnings.push(`fetch --prune skipped: ${mismatch}`);
     } else {
         warnings.push('fetch --prune skipped: project has no credential (the next run fetches again)');
     }

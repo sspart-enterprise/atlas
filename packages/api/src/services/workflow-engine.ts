@@ -60,6 +60,7 @@ import {
     unfinishedMergeIn,
 } from './worktree-orchestrator.js';
 import { buildGitAuth, cleanupGitConfig } from './git-credentials.js';
+import { CredentialMismatchError } from './git-providers/provider-id.js';
 import { gitInvokeEnv } from './git-env.js';
 import { runRepos } from './run-repos.js';
 import { fileList, syncWithBase, unfinishedMerge, type GitRun, type SyncBaseResult } from './sync-base.js';
@@ -454,7 +455,7 @@ async function prepareWorktree(run: RunRow, pushUpstream: boolean): Promise<Erro
             if (!repo.git_path) {
                 throw new Error(workspace ? `Repo ${repo.name} has no cloned repository on disk` : 'Project has no cloned repository on disk');
             }
-            if (run.worktree_path) await commitPending(path, repo.credential_id, run.id);
+            if (run.worktree_path) await commitPending(path, repo.credential_id, run.id, repo.git_url);
             // item: null — the path lives on workflow_runs only. Writing it to
             // items.worktree_path would let the boot orphan reaper push and
             // delete the shared worktree between steps.
@@ -1205,8 +1206,16 @@ export async function continueResumedRun(runId: string): Promise<void> {
 
 // ─── End / cancel ───────────────────────────────────────────────────────────
 
-async function commitPending(worktreePath: string, credentialId: string | null, runId: string): Promise<string | null> {
-    const auth = credentialId ? await buildGitAuth(credentialId).catch(() => null) : null;
+async function commitPending(worktreePath: string, credentialId: string | null, runId: string, gitUrl: string): Promise<string | null> {
+    let auth: Awaited<ReturnType<typeof buildGitAuth>> = null;
+    try {
+        auth = credentialId ? await buildGitAuth(credentialId, gitUrl) : null;
+    } catch (err) {
+        // A credential of another provider: commit nothing, so its token never
+        // sits in the env the checkout's hooks run with. Delivery then fails
+        // on this message (sync and push refuse it too).
+        if (err instanceof CredentialMismatchError) return `could not commit leftover changes: ${err.message}`;
+    }
     const env = gitInvokeEnv(auth?.configPath ?? null);
     try {
         const status = await exec('git', ['-C', worktreePath, 'status', '--porcelain'], { env, timeout: 60_000 });
@@ -1316,9 +1325,9 @@ function deliveryOps(run: RunRow): DeliveryOps {
         };
     }
     return {
-        commitPending: (repo, path) => commitPending(path, repo.credential_id, run.id),
+        commitPending: (repo, path) => commitPending(path, repo.credential_id, run.id, repo.git_url),
         hasChanges: (_repo, path, base) => hasChanges(path, base),
-        syncBase: (repo, path, base) => syncWorktreeWithBase(path, base, repo.credential_id, repo.id),
+        syncBase: (repo, path, base) => syncWorktreeWithBase(path, base, repo.credential_id, repo.id, repo.git_url),
         unfinishedMerge: (_repo, path, base) => unfinishedMergeIn(path, base),
         where: async (path) => `on the server, ${path}`,
         push: (repo, path, target) => pushWorktree(path, target, repo.credential_id, repo.id),
@@ -1333,6 +1342,7 @@ function deliveryOps(run: RunRow): DeliveryOps {
                 worktreePath: path,
                 branch,
                 credentialId: repo.credential_id,
+                gitUrl: repo.git_url,
             });
             return cleanup.warnings;
         },
