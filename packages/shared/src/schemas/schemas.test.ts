@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     AnalyticsQuerySchema,
+    SetBudgetSchema,
     CreateJiraSourceSchema,
     UpdateProjectRepoSchema,
     CreateGithubIssueSourceSchema,
@@ -1144,5 +1145,14 @@ describe('UpdateProjectRepoSchema', () => {
         for (const bad of [0, 11, 1.5, '2']) {
             expect(UpdateProjectRepoSchema.safeParse({ max_concurrent_tasks: bad }).success).toBe(false);
         }
+    });
+});
+
+describe('SetBudgetSchema', () => {
+    it('scope_id is null exactly for the org scope', () => {
+        expect(SetBudgetSchema.safeParse({ scope: 'org', scope_id: null, monthly_usd: 50 }).success).toBe(true);
+        expect(SetBudgetSchema.safeParse({ scope: 'project', scope_id: 'p1', monthly_usd: null }).success).toBe(true);
+        expect(SetBudgetSchema.safeParse({ scope: 'org', scope_id: 'p1', monthly_usd: 50 }).success).toBe(false);
+        expect(SetBudgetSchema.safeParse({ scope: 'user', scope_id: null, monthly_usd: 50 }).success).toBe(false);
     });
 });
