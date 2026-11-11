@@ -50,8 +50,12 @@ export interface EvalScorecardSummary {
     source: 'score' | 'import';
     totals: EvalTotals;
 }
+/** What is stored and served per agent: AgentScore without pass_at_1 (ADR 0023) or the model/effort maps (in `versions`). */
+type StoredAgentScore = Pick<AgentScore, 'agent_id' | (typeof AGENT_NUMBERS)[number]>;
+const AGENT_NUMBERS = ['steps', 'dispatches', 'loops', 'escalations', 'gate_catch', 'cost_usd', 'input_tokens', 'output_tokens',
+    'cache_read_tokens', 'cache_creation_tokens', 'wall_clock_s'] as const;
 export interface EvalScorecard extends EvalScorecardSummary {
-    agents: AgentScore[];
+    agents: StoredAgentScore[];
     runs: EvalRunRow[];
     versions: Record<string, EvalAgentVersions>;
 }
@@ -70,23 +74,40 @@ export interface SaveScorecardInput {
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+// An import is untrusted: anything the page renders is coerced here, once, so a bad file cannot break the page.
+function toFixture(v: unknown): EvalRunRow['fixture'] {
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+    const f = v as Record<string, unknown>;
+    return {
+        fixture_id: String(f['fixture_id']),
+        passed: f['passed'] === true,
+        failures: Array.isArray(f['failures']) ? f['failures'].map(String) : [],
+    };
+}
+
+function toAgent(a: AgentScore): StoredAgentScore {
+    const out: StoredAgentScore = { agent_id: a.agent_id } as StoredAgentScore; // WHY: the numeric fields are filled just below
+    for (const k of AGENT_NUMBERS) out[k] = num(a[k]);
+    return out;
+}
+
 function toRunRow(r: Record<string, unknown>): EvalRunRow {
     const rawGates = Array.isArray(r['gates']) ? r['gates'] : [];
     if (!rawGates.every((g) => typeof g === 'object' && g !== null)) throw new Error('runs[].gates must be objects');
-    const gates = rawGates as Array<{ script_id: string; verdict: string }>;
+    const gates = rawGates as Array<Record<string, unknown>>;
     const prs = Array.isArray(r['pr_urls']) ? r['pr_urls'] : [];
     if (!prs.every((u) => typeof u === 'string')) throw new Error('runs[].pr_urls must be strings');
     return {
         id: String(r['id']),
         item_id: typeof r['item_id'] === 'string' ? r['item_id'] : null,
         status: String(r['status']),
-        fixture: (r['fixture'] as EvalRunRow['fixture'] | undefined) ?? null,
+        fixture: toFixture(r['fixture']),
         dispatches: num(r['dispatches']),
         cost_usd: num(r['cost_usd']),
         wall_clock_s: num(r['wall_clock_s']),
         loop_count: num(r['loop_count']),
         pr_urls: prs as string[],
-        gates: gates.map((g) => ({ script_id: g.script_id, verdict: g.verdict })),
+        gates: gates.map((g) => ({ script_id: String(g['script_id']), verdict: String(g['verdict']) })),
     };
 }
 
@@ -150,7 +171,7 @@ export async function saveScorecard(raw: SaveScorecardInput): Promise<string> {
             source: input.source,
             scope: JSON.stringify(input.scope ?? {}),
             totals: JSON.stringify(totals),
-            agents: JSON.stringify(input.agents),
+            agents: JSON.stringify(input.agents.map(toAgent)),
             runs: JSON.stringify(runs),
             versions: JSON.stringify(versions),
         })
@@ -190,7 +211,7 @@ export async function getScorecard(id: string): Promise<EvalScorecard | null> {
         ...r,
         generated_at: r.generated_at.toISOString(),
         totals: r.totals as EvalTotals,
-        agents: r.agents as AgentScore[],
+        agents: r.agents as StoredAgentScore[],
         runs: r.runs as EvalRunRow[],
         versions: r.versions as Record<string, EvalAgentVersions>,
     };

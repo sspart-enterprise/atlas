@@ -72,4 +72,21 @@ describe('eval scorecards', () => {
         expect(got?.versions['agent-coder']?.models).toEqual([]);
         expect(got?.runs[0]?.cost_usd).toBe(0);
     });
+    it('g) a malformed fixture and agent save and read back with types the page can render', async () => {
+        const badAgent = { agent_id: 'agent-coder', steps: { x: 1 }, loops: '3', cost_usd: null, pass_at_1: 9, extra: 'x' } as unknown as AgentScore;
+        const id = await saveScorecard({ ...base, label: 'bad', agents: [badAgent], runs: [
+            { id: 'r1', fixture: { fixture_id: { a: 1 }, passed: 'yes', failures: 'not-an-array' }, gates: [{ script_id: { a: 1 }, verdict: 2 }] },
+            { id: 'r2', fixture: 'nope' },
+            { id: 'r3', fixture: { fixture_id: 'fx', passed: true, failures: [1, 'two'] } },
+        ] });
+        const got = await getScorecard(id);
+        expect(got?.runs.map((r) => r.fixture)).toEqual([
+            { fixture_id: '[object Object]', passed: false, failures: [] },
+            null,
+            { fixture_id: 'fx', passed: true, failures: ['1', 'two'] },
+        ]);
+        expect(got?.runs[0]?.gates).toEqual([{ script_id: '[object Object]', verdict: '2' }]);
+        expect(got?.agents[0]).toEqual({ agent_id: 'agent-coder', steps: 0, dispatches: 0, loops: 0, escalations: 0, gate_catch: 0,
+            cost_usd: 0, input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0, wall_clock_s: 0 });
+    });
 });
