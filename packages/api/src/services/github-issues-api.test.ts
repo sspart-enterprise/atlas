@@ -119,4 +119,18 @@ describe('github-issues-api', () => {
         stub(() => json([]));
         await expect(postComment('t', 'o/r', 1, 'hi')).rejects.toMatchObject({ kind: 'upstream_unavailable' });
     });
+    it('a refusal without a JSON message says "request refused"; a non-Error network failure still reads', async () => {
+        stub(() => new Response('not json', { status: 422 }));
+        await expect(ghRequest('t', 'GET', '/x?y=1')).rejects.toMatchObject({
+            kind: 'validation_error',
+            message: 'GitHub 422 on /x: request refused',
+        });
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValue('socket hang up'));
+        await expect(ghRequest('ghp_tok', 'GET', '/x')).rejects.toMatchObject({ message: 'GitHub is unreachable: socket hang up' });
+    });
+
+    it('a 204 answer resolves with no data', async () => {
+        stub(() => new Response(null, { status: 204 }));
+        await expect(ghRequest('t', 'PATCH', '/x', { a: 1 })).resolves.toEqual({ data: undefined, next: null });
+    });
 });

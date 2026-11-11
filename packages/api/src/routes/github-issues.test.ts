@@ -150,6 +150,43 @@ describe('/api/projects/:projectId/github-issue-sources', () => {
         expect(gone.json().error).toBe('Source not found');
     });
 
+    it("creates a source with a workflow, refusing another project's workflow", async () => {
+        await insertProject('p2', 'TWO');
+        await testDb.insertInto('workflows').values({ id: 'wf', project_id: 'p1', name: 'Build', input_kind: 'item' } as never).execute();
+        await testDb.insertInto('workflows').values({ id: 'other', project_id: 'p2', name: 'Theirs', input_kind: 'item' } as never).execute();
+        const bad = await create({ repo_id: 'p1', labels: ['atlas'], workflow_id: 'other' });
+        expect(bad.statusCode).toBe(400);
+        expect(bad.json().error).toBe('Theirs belongs to a different project');
+        const made = await create({ repo_id: 'p1', labels: ['atlas'], workflow_id: 'wf' });
+        expect(made.statusCode).toBe(201);
+        expect(made.json()).toMatchObject({ workflow_id: 'wf' });
+    });
+
+    it('an empty PATCH returns the source unchanged; a non-numeric id is 404', async () => {
+        const made = (await create({ repo_id: 'p1', labels: ['atlas'] })).json() as { id: number };
+        const same = await app.inject({ method: 'PATCH', url: `${URL_}/${made.id}`, payload: {} });
+        expect(same.statusCode).toBe(200);
+        expect(same.json()).toMatchObject({ id: made.id, labels: ['atlas'] });
+        expect((await app.inject({ method: 'PATCH', url: `${URL_}/99999`, payload: {} })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'PATCH', url: `${URL_}/abc`, payload: { labels: ['x'] } })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'DELETE', url: `${URL_}/abc` })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'GET', url: URL_ })).json()).toHaveLength(1);
+    });
+
+    it('404s every verb on an unknown project', async () => {
+        const base = '/api/projects/nope/github-issue-sources';
+        const res = await Promise.all([
+            app.inject({ method: 'GET', url: base }),
+            app.inject({ method: 'POST', url: base, payload: { repo_id: 'p1', labels: ['atlas'] } }),
+            app.inject({ method: 'PATCH', url: `${base}/1`, payload: { labels: ['x'] } }),
+            app.inject({ method: 'DELETE', url: `${base}/1` }),
+        ]);
+        for (const r of res) {
+            expect(r.statusCode).toBe(404);
+            expect(r.json()).toMatchObject({ error: 'Project not found' });
+        }
+    });
+
     it('g) no response body contains the credential token', async () => {
         const bodies: string[] = [];
         const made = await create({ repo_id: 'p1', labels: ['atlas'] });

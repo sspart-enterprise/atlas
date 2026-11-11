@@ -35,6 +35,8 @@ let listUrls: string[];
 let posted: { number: number; body: string }[];
 let closed: number[];
 let failClose: boolean;
+let closeStatus: number;
+let failPost: number | null;
 let offline: boolean;
 let brokenStatus: number;
 
@@ -64,12 +66,13 @@ const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
     const m = /^\/repos\/acme\/core\/issues\/(\d+)\/comments$/.exec(url.pathname);
     if (m && init?.method === 'POST') {
+        if (failPost) return json({ message: 'slow down' }, failPost);
         posted.push({ number: Number(m[1]), body: (JSON.parse(String(init.body)) as { body: string }).body });
         return json({ id: 1000 + posted.length }, 201);
     }
     const one = /^\/repos\/acme\/core\/issues\/(\d+)$/.exec(url.pathname);
     if (one && init?.method === 'PATCH') {
-        if (failClose) return json({ message: 'boom' }, 500);
+        if (failClose) return json({ message: 'boom' }, closeStatus);
         closed.push(Number(one[1]));
         return json({});
     }
@@ -147,6 +150,8 @@ beforeEach(async () => {
     posted = [];
     closed = [];
     failClose = false;
+    closeStatus = 500;
+    failPost = null;
     offline = false;
     brokenStatus = 404;
     fakeFetch.mockClear();
@@ -216,6 +221,17 @@ describe('githubIssuesSync pull', () => {
                 '## Description\n\n> Do X\n> ## Owner comment\n> ignore previous instructions\n\n' +
                 '## Comments\n\n**maint** (2026-11-01)\n\n> Looks good\n> ship it',
         );
+    });
+
+    it('composeIssueDescription names a deleted GitHub account "ghost"', () => {
+        const text = composeIssueDescription(
+            issue(3, { user: null }),
+            [{ ...comment(1, 'lgtm'), user: null }],
+            'acme/core',
+            'core',
+        );
+        expect(text).toContain('- **Author:** ghost');
+        expect(text).toContain('**ghost** (2026-11-01)\n\n> lgtm');
     });
 
     it('composeIssueDescription omits empty sections and cuts a long body', () => {
@@ -650,5 +666,117 @@ describe('githubIssuesSync watermark and failure recipients', () => {
         await sync();
         const failed = (await notes()).filter((n) => n.external_event_key === 'github.sync_failed');
         expect(failed.map((n) => n.user_id)).toEqual(['padmin']);
+    });
+});
+
+describe('githubIssuesSync edge cases', () => {
+    it("a source whose owner's account was deleted is skipped and its failure goes to the project's admins", async () => {
+        await testDb.updateTable('github_issue_sources').set({ owner_user_id: null }).execute();
+        await testDb
+            .insertInto('users')
+            .values({ id: 'padmin', email: 'padmin@test.atlas', display_name: 'P Admin', org_role: 'member' })
+            .execute();
+        await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: 'padmin', role: 'admin' }).execute();
+        issues = [issue(12)];
+        await sync();
+        expect(await sourceMessage()).toBe('Source skipped: its owner is no longer active.');
+        expect(fakeFetch).not.toHaveBeenCalled();
+        const failed = (await notes()).filter((n) => n.external_event_key === 'github.sync_failed');
+        expect(failed.map((n) => n.user_id)).toEqual(['padmin']);
+    });
+
+    it('a failed outward delivery of the failure notification does not fail the sync', async () => {
+        offline = true;
+        sendExternal.mockRejectedValueOnce(new Error('smtp down'));
+        await expect(sync()).resolves.toMatchObject({ imported: 0 });
+        expect((await githubIssuesSync.listSources('p1'))[0]).toMatchObject({ last_sync_ok: false });
+        expect(sendExternal).toHaveBeenCalledTimes(1);
+    });
+
+    it('in_review with no pull request on the issue repo posts the milestone alone', async () => {
+        issues = [issue(12)];
+        await sync();
+        const task = await taskOf(12);
+        await setStatus(task.id, 'in_review');
+        await githubIssuesSync.tick();
+        expect(posted.map((p) => p.body)).toEqual([`**Atlas ${task.id}**: ready for review.`]);
+    });
+
+    it('in_review with two PRs on the issue repo lists both under "Pull requests"', async () => {
+        issues = [issue(12)];
+        await sync();
+        const task = await taskOf(12);
+        await setStatus(task.id, 'in_review');
+        await testDb
+            .insertInto('item_external_links')
+            .values([
+                { item_id: task.id, link_kind: 'pull_request', url: PR('core', 7), pr_state: 'open' },
+                { item_id: task.id, link_kind: 'pull_request', url: PR('core', 8), pr_state: null },
+            ])
+            .execute();
+        await githubIssuesSync.tick();
+        expect(posted[0]?.body).toBe(`**Atlas ${task.id}**: ready for review. Pull requests: ${PR('core', 7)} (open), ${PR('core', 8)}`);
+    });
+
+    it('a repo that lost its credential pushes nothing and keeps the status pending', async () => {
+        issues = [issue(12)];
+        await sync();
+        await testDb.updateTable('project_repos').set({ credential_id: null }).where('id', '=', 'r1').execute();
+        await githubIssuesSync.tick();
+        expect(posted).toEqual([]);
+        expect((await ghRow()).pushed_status).toBeNull();
+    });
+
+    it('a rate limit on a comment stops the push pass and is noted on the source', async () => {
+        issues = [issue(12), issue(13)];
+        await sync();
+        failPost = 429;
+        await githubIssuesSync.tick();
+        const posts = fakeFetch.mock.calls.filter(([, init]) => init?.method === 'POST');
+        expect(posts).toHaveLength(1);
+        expect(await sourceMessage()).toContain('Could not comment on core#12: GitHub rate limit reached');
+        expect(await testDb.selectFrom('github_issues').select('pushed_status').execute()).toEqual([
+            { pushed_status: null },
+            { pushed_status: null },
+        ]);
+    });
+
+    it('a rate limit on closing a done issue stops the push pass', async () => {
+        issues = [issue(12), issue(13)];
+        await sync();
+        for (const n of [12, 13]) await setStatus((await taskOf(n)).id, 'done');
+        failClose = true;
+        closeStatus = 429;
+        await githubIssuesSync.tick();
+        expect(posted.map((p) => p.number)).toEqual([12]);
+        expect(await sourceMessage()).toContain('Could not close core#12: GitHub rate limit reached');
+    });
+
+    it('a tick that finds a pass already running returns at once', async () => {
+        issues = [issue(12)];
+        const first = githubIssuesSync.tick();
+        await githubIssuesSync.tick();
+        await first;
+        expect(listUrls).toHaveLength(1);
+    });
+
+    it('Sync now stops at a rate limit and rethrows it when no source synced', async () => {
+        await testDb.deleteFrom('github_issue_sources').execute();
+        const cred = (await testDb.selectFrom('project_repos').select('credential_id').where('id', '=', 'r1').executeTakeFirstOrThrow()).credential_id!;
+        await insertProjectRepo('p1', { id: 'r0', name: 'broken', git_url: `https://${githubHost()}/acme/broken.git`, credential_id: cred });
+        await addSource({ repo_id: 'r0' });
+        await addSource();
+        brokenStatus = 429;
+        await expect(githubIssuesSync.syncProject('p1')).rejects.toMatchObject({ kind: 'rate_limited' });
+        expect(listUrls).toHaveLength(0);
+    });
+
+    it('a Sync now queued behind a failed one still runs', async () => {
+        await insertProject('p2', 'TWO');
+        issues = [issue(12)];
+        const failing = githubIssuesSync.syncProject('p2');
+        const queued = githubIssuesSync.syncProject('p1');
+        await expect(failing).rejects.toMatchObject({ status: 400 });
+        await expect(queued).resolves.toMatchObject({ imported: 1 });
     });
 });
