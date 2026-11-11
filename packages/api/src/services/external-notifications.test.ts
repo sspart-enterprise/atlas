@@ -850,7 +850,7 @@ describe('email recipients', () => {
         mocks.sendMail.mockRejectedValue(new Error('Connection timeout'));
         const rows = await notificationsService.create({ event_type: 'e', message: 'm' });
         expect(rows).toHaveLength(2);
-        await expect(sendExternalForEach(rows, undefined)).rejects.toThrow('Connection timeout');
+        await expect(sendExternalForEach(rows, undefined)).rejects.toThrow('Email could not be sent. Ask an admin to check Admin → Email.');
         expect(mocks.sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: 'pat@acme.test' }));
         expect(mocks.telegramSend).toHaveBeenCalledTimes(1);
         const status = new Map<string, string>();
@@ -860,6 +860,42 @@ describe('email recipients', () => {
         }
         expect(status.get(pat)).toBe('failed');
         expect(status.get(ownerId)).toBe('sent');
+    });
+
+    describe('a hung mail server does not hold up the other recipients', () => {
+        const sentTo = () => mocks.telegramSend.mock.calls.map((c) => (c[1] as unknown as { chat_id: string }).chat_id);
+        let release: (v: object) => void = () => {};
+        beforeEach(async () => {
+            await setMailServer();
+            // Created after the email user, so a sequential send would reach them last.
+            const third = (await createUser({ email: 'third@acme.test', display_name: 'Third', org_role: 'admin' })).id;
+            await updatePreferences(third, { notify_token: '777:x', notify_chat_id: '-300' });
+            mocks.sendMail.mockImplementation(() => new Promise((r) => (release = r)));
+        });
+
+        it('immediate sends', async () => {
+            const rows = await notificationsService.create({ event_type: 'e', message: 'm' });
+            const done = sendExternalForEach(rows, undefined);
+            await vi.waitFor(() => expect(sentTo().sort()).toEqual(['-100', '-300']));
+            expect(mocks.sendMail).toHaveBeenCalledTimes(1);
+            release({});
+            await done;
+        });
+
+        it('the quiet-hours flush', async () => {
+            await testDb
+                .updateTable('users')
+                .set({ quiet_hours_enabled: 1, quiet_hours_from: '22:00', quiet_hours_to: '08:00', timezone: 'UTC' })
+                .execute();
+            const rows = await notificationsService.create({ event_type: 'e', message: 'm' });
+            for (const r of rows) await sendExternalForNotification(r.id, 'm', undefined, at('2026-10-16T23:30:00Z'));
+            expect(mocks.sendMail).not.toHaveBeenCalled();
+            const done = flushDeferredExternal(at('2026-10-17T08:00:00Z'));
+            await vi.waitFor(() => expect(sentTo().sort()).toEqual(['-100', '-300']));
+            release({});
+            await expect(done).resolves.toBe(3);
+            for (const r of rows) expect((await notificationsService.get(r.id))!.external_status).toBe('sent');
+        });
     });
 
     it("Send Test without a mail server tells the user to ask an admin and records the failure", async () => {

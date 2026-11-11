@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISmtpConfig } from '../email-settings.js';
 import type { INotifyChannel } from '../user-preferences.js';
-import { TRANSPORT_TIMEOUT_MS } from './types.js';
+import { HELD_PREFIX, TRANSPORT_TIMEOUT_MS } from './types.js';
 
 const mocks = vi.hoisted(() => ({
     sendMail: vi.fn(async (_mail: unknown) => ({})),
@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('nodemailer', () => ({ createTransport: mocks.createTransport }));
 
-import { emailTransport, sendMail, subjectOf } from './email.js';
+import { emailTransport, sendMail, sendTestMail, subjectOf } from './email.js';
 
 const smtp: ISmtpConfig = {
     host: 'smtp.acme.test',
@@ -71,10 +71,26 @@ describe('emailTransport', () => {
         });
     });
 
-    it('e) a rejected sendMail rejects send(), and resolves test() with ok: false and the error text', async () => {
-        mocks.sendMail.mockRejectedValue(new Error('Connection timeout'));
-        await expect(emailTransport.send('m', channel)).rejects.toThrow('Connection timeout');
-        await expect(emailTransport.test(channel)).resolves.toEqual({ ok: false, error: 'Connection timeout' });
+    it('e) a rejected sendMail rejects send() and fails test() with a generic sentence, never the server host/port', async () => {
+        mocks.sendMail.mockRejectedValue(new Error('connect ECONNREFUSED 10.0.0.5:587'));
+        const generic = 'Email could not be sent. Ask an admin to check Admin → Email.';
+        await expect(emailTransport.send('m', channel)).rejects.toThrow(new Error(generic));
+        await expect(emailTransport.test(channel)).resolves.toEqual({ ok: false, error: generic });
+    });
+
+    it('the admin test send keeps the detailed error', async () => {
+        mocks.sendMail.mockRejectedValue(new Error('connect ECONNREFUSED 10.0.0.5:587'));
+        await expect(sendTestMail(smtp, 'admin@acme.test')).resolves.toEqual({ ok: false, error: 'connect ECONNREFUSED 10.0.0.5:587' });
+    });
+
+    it('a message held through quiet hours takes its subject from the real first line; the body keeps the held line', async () => {
+        await emailTransport.send(`${HELD_PREFIX}08:00\nBudget Acme at 90%\nmore`, channel);
+        expect(mocks.sendMail).toHaveBeenCalledWith(
+            expect.objectContaining({
+                subject: 'Atlas: Budget Acme at 90%',
+                text: expect.stringMatching(/^Held during quiet hours · 08:00\nBudget Acme at 90%\nmore\n\n--/) as unknown,
+            }),
+        );
     });
 
     it('test() sends the test text and labels the endpoint with the address', async () => {

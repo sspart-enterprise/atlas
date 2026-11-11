@@ -157,7 +157,10 @@ export async function recordNotifyTest(userId: string, ok: boolean, endpointLabe
 }
 
 export async function getNotifyChannel(userId: string): Promise<INotifyChannel> {
-    return channelOf(await row(userId), await loadSmtp());
+    const r = await row(userId);
+    // Only Email needs (and decrypts) the org mail server: a bad SMTP secret
+    // must not break every other provider.
+    return channelOf(r, r.notify_provider === 'email' ? await loadSmtp() : null);
 }
 
 export async function revealNotifyToken(userId: string): Promise<string | null> {
@@ -174,7 +177,7 @@ export async function revealNotifyWebhook(userId: string): Promise<string | null
  */
 export async function listNotifyRecipients(): Promise<INotifyRecipient[]> {
     const rows = await db.selectFrom('users').selectAll().where('status', '=', 'active').orderBy('created_at').execute();
-    const smtp = await loadSmtp();
+    const smtp = rows.some((r) => r.notify_provider === 'email') ? await loadSmtp() : null;
     return rows
         .map((r) => ({ user_id: r.id, channel: channelOf(r, smtp), gating: gatingOf(r) }))
         .filter((r) => channelConfigured(r.channel));

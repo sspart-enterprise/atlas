@@ -5,8 +5,9 @@ import type { ISmtpConfig } from '../email-settings.js';
 // Real nodemailer against an in-process fake SMTP server (preflight F-E4):
 // the mocked tests in email.test.ts only check the options we pass, these
 // check what nodemailer actually does with them on the wire.
-vi.mock('./types.js', () => ({ TRANSPORT_TIMEOUT_MS: 300 }));
+vi.mock('./types.js', async (orig) => ({ ...(await orig<typeof Types>()), TRANSPORT_TIMEOUT_MS: 300 }));
 
+import type * as Types from './types.js';
 import { emailTransport, sendMail } from './email.js';
 
 interface IFake {

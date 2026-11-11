@@ -129,6 +129,20 @@ describe('user preferences', () => {
         expect(r[0]?.channel.provider).toBe('slack');
     });
 
+    it('an undecryptable mail-server password only affects Email users, never Telegram/Teams/Slack', async () => {
+        await testDb
+            .updateTable('org_settings')
+            .set({ smtp_host: 'smtp.acme.test', smtp_from: 'atlas@acme.test', smtp_username: 'bot', smtp_password_enc: 'not-ciphertext' })
+            .where('id', '=', 1)
+            .execute();
+        await updatePreferences(userId, { notify_token: 'tok', notify_chat_id: '42' });
+        expect((await listNotifyRecipients()).map((x) => x.user_id)).toEqual([userId]);
+        expect(await getNotifyChannel(userId)).toMatchObject({ provider: 'telegram', smtp: null });
+        const mail = await createUser({ email: 'm@example.com', display_name: 'M', org_role: 'member' });
+        await updatePreferences(mail.id, { notify_provider: 'email' });
+        await expect(getNotifyChannel(mail.id)).rejects.toThrow();
+    });
+
     it('saving notify_provider "slack" is accepted by the schema and the database', async () => {
         expect(UpdatePreferencesSchema.safeParse({ notify_provider: 'slack' }).success).toBe(true);
         await updatePreferences(userId, { notify_provider: 'slack' });

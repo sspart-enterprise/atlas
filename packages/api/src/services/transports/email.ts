@@ -1,6 +1,7 @@
 import { createTransport } from 'nodemailer';
 import type { ISmtpConfig } from '../email-settings.js';
-import { TRANSPORT_TIMEOUT_MS, type ExternalNotificationTransport } from './types.js';
+import { appLog } from '../app-log.js';
+import { HELD_PREFIX, TRANSPORT_TIMEOUT_MS, type ExternalNotificationTransport } from './types.js';
 
 // Plain-text email through the org mail server (Admin → Email) to the user's
 // sign-in address. Certificates are always verified; a private CA is trusted
@@ -10,6 +11,18 @@ import { TRANSPORT_TIMEOUT_MS, type ExternalNotificationTransport } from './type
 const FOOTER = '\n\n--\nSent by Atlas. Change what you receive under Preferences → Notifications.';
 const TEST_SUBJECT = 'Atlas: test notification';
 const TEST_TEXT = 'Atlas test notification — external channel is connected.';
+// Members see this, not nodemailer's text (which names the org mail server's
+// host and port); the detail goes to the server log and Admin → Email's test.
+const USER_FAILURE = 'Email could not be sent. Ask an admin to check Admin → Email.';
+
+async function sendForUser(smtp: ISmtpConfig, to: string, subject: string, text: string): Promise<void> {
+    try {
+        await sendMail(smtp, to, subject, text);
+    } catch (err) {
+        appLog().warn(`[email] send to ${to} failed: ${err instanceof Error ? err.message : String(err)}`);
+        throw new Error(USER_FAILURE);
+    }
+}
 
 /** 'Atlas: ' + the first line, whitespace collapsed, cut to 120 chars: one line, so it can never add a header. */
 export function subjectOf(message: string): string {
@@ -51,7 +64,8 @@ export const emailTransport: ExternalNotificationTransport = {
 
     async send(message, c): Promise<void> {
         if (!c.email || !c.smtp) return;
-        await sendMail(c.smtp, c.email, subjectOf(message), message + FOOTER);
+        const real = message.startsWith(HELD_PREFIX) ? message.slice(message.indexOf('\n') + 1) : message;
+        await sendForUser(c.smtp, c.email, subjectOf(real), message + FOOTER);
     },
 
     async test(c) {
@@ -59,7 +73,11 @@ export const emailTransport: ExternalNotificationTransport = {
             return { ok: false, error: 'Email is not set up yet. Ask an admin to add the mail server under Admin → Email.' };
         }
         if (!c.email) return { ok: false, error: 'Your account has no email address' };
-        const r = await sendTestMail(c.smtp, c.email);
-        return r.ok ? { ok: true, endpoint_label: `Email (${c.email})` } : r;
+        try {
+            await sendForUser(c.smtp, c.email, TEST_SUBJECT, TEST_TEXT);
+            return { ok: true, endpoint_label: `Email (${c.email})` };
+        } catch (err) {
+            return { ok: false, error: (err as Error).message };
+        }
     },
 };

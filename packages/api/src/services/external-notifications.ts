@@ -1,6 +1,7 @@
 import { db } from '../db/kysely-client.js';
 import { notificationsService, SKIPPED_NO_CHANNEL, SKIPPED_WHILE_HELD } from './notifications.js';
 import { transports } from './transports/index.js';
+import { HELD_PREFIX } from './transports/types.js';
 import { flushDeferredPush } from './web-push.js';
 import {
     getNotifyChannel,
@@ -109,20 +110,18 @@ function heldFor(recipients: INotifyRecipient[], eventKey: string | null, heldAt
     return held.length > 0 ? held : recipients.filter((r) => outwardGate(eventKey, r.gating, now) === 'send');
 }
 
-/** Send to each recipient; true if at least one copy went out. Every recipient is tried before a failure is raised. */
+const errText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+/**
+ * Send to every recipient at once, so one slow channel (a dead mail server
+ * shared by every Email user) can't delay the rest by its timeout. True if a
+ * copy went out; every recipient is tried before a failure is raised.
+ */
 async function sendTo(recipients: INotifyRecipient[], message: string): Promise<boolean> {
-    const errors: string[] = [];
-    let delivered = false;
-    for (const r of recipients) {
-        try {
-            await transports[r.channel.provider].send(message, r.channel);
-            delivered = true;
-        } catch (err) {
-            errors.push(err instanceof Error ? err.message : String(err));
-        }
-    }
+    const results = await Promise.allSettled(recipients.map((r) => transports[r.channel.provider].send(message, r.channel)));
+    const errors = results.flatMap((x) => (x.status === 'rejected' ? [errText(x.reason)] : []));
     if (errors.length > 0) throw new Error(errors.join('; '));
-    return delivered;
+    return recipients.length > 0;
 }
 
 /** Recipients for one row: its addressee only, or (system events) everyone with a channel. */
@@ -215,15 +214,10 @@ export async function sendExternalForEach(
     rows: ReadonlyArray<{ id: number; message: string }>,
     eventKey?: ExternalNotificationEventKey | string,
 ): Promise<void> {
-    let first: unknown = null;
-    for (const n of rows) {
-        try {
-            await sendExternalForNotification(n.id, n.message, eventKey);
-        } catch (err) {
-            first ??= err;
-        }
-    }
-    if (first) throw first;
+    // Concurrently: one recipient's slow channel must not hold up the others.
+    const results = await Promise.allSettled(rows.map((n) => sendExternalForNotification(n.id, n.message, eventKey)));
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed) throw failed.reason;
 }
 
 /** A claim older than this is a send whose process died mid-flight. */
@@ -257,9 +251,8 @@ export async function flushDeferredExternal(now: Date = new Date()): Promise<num
     // A stuck send was an immediate one; retry it once someone can receive it.
     const allQuiet = recipients.length > 0 && recipients.every((r) => isInQuietHours(r.gating, now));
     const stuck = allQuiet ? [] : await notificationsService.reclaimStuck(new Date(now.getTime() - STUCK_SEND_MS), now);
-    let claimed = 0;
-    for (const row of held) {
-        claimed += 1;
+    let claimed = held.length;
+    const flushRow = async (row: (typeof held)[number]): Promise<void> => {
         const targets = heldFor(
             addressed(recipients, owner.get(row.id) ?? row.user_id),
             row.external_event_key,
@@ -272,25 +265,35 @@ export async function flushDeferredExternal(now: Date = new Date()): Promise<num
                 'none',
                 row.external_event_key ? SKIPPED_WHILE_HELD : SKIPPED_NO_CHANNEL,
             );
-            continue;
+            return;
         }
         try {
             await notificationsService.updateExternalStatus(row.id, 'pending');
-            const errors: string[] = [];
-            for (const r of targets) {
-                const text = `Held during quiet hours · ${localHHMM(heldAt.get(row.id) ?? new Date(row.created_at), r.gating.timezone)}\n${row.message}`;
-                try {
-                    await transports[r.channel.provider].send(text, r.channel);
-                } catch (err) {
-                    errors.push(err instanceof Error ? err.message : String(err));
-                }
-            }
+            const results = await Promise.allSettled(
+                targets.map((r) => {
+                    const text = `${HELD_PREFIX}${localHHMM(heldAt.get(row.id) ?? new Date(row.created_at), r.gating.timezone)}\n${row.message}`;
+                    return transports[r.channel.provider].send(text, r.channel);
+                }),
+            );
+            const errors = results.flatMap((x) => (x.status === 'rejected' ? [errText(x.reason)] : []));
             if (errors.length > 0) throw new Error(errors.join('; '));
             await notificationsService.updateExternalStatus(row.id, 'sent', null);
         } catch (err) {
-            await notificationsService.updateExternalStatus(row.id, 'failed', err instanceof Error ? err.message : String(err));
+            await notificationsService.updateExternalStatus(row.id, 'failed', errText(err));
         }
+    };
+    // Each user's held rows go out in order; users go concurrently, so a dead
+    // mail server delays only its Email users, not the tick for everyone.
+    const byUser = new Map<string | null, typeof held>();
+    for (const row of held) {
+        const key = owner.get(row.id) ?? row.user_id;
+        byUser.set(key, [...(byUser.get(key) ?? []), row]);
     }
+    await Promise.all(
+        [...byUser.values()].map(async (rows) => {
+            for (const row of rows) await flushRow(row);
+        }),
+    );
     for (const row of stuck) {
         claimed += 1;
         try {
