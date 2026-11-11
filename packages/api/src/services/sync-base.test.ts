@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { syncWithBase, type GitRun } from './sync-base.js';
+import { syncWithBase, unfinishedMerge, type GitRun } from './sync-base.js';
 
 const env = {
     ...process.env,
@@ -189,5 +189,46 @@ describe('syncWithBase', () => {
         await advanceMain('c.txt', 'main\n');
         await syncWithBase(git, 'main');
         expect(await out(['log', '-1', '--format=%an <%ae>'])).toBe('Atlas Test <test@atlas.local>');
+    });
+});
+
+describe('unfinishedMerge', () => {
+    async function conflicted() {
+        await commitFile(git, clone, 'a.txt', 'task side\n', 'task');
+        await advanceMain('a.txt', 'main side\n');
+        await must(git, ['fetch', 'origin', 'main']);
+        expect((await git(['merge', 'origin/main'])).code).not.toBe(0);
+    }
+
+    it('a) a clean checkout, or a finished clean merge, is fine', async () => {
+        await commitFile(git, clone, 'b.txt', 'task\n', 'task');
+        expect(await unfinishedMerge(git, 'main')).toBeNull();
+        await advanceMain('c.txt', 'main\n');
+        await syncWithBase(git, 'main');
+        expect(await unfinishedMerge(git, 'main')).toBeNull();
+    });
+
+    it('b) a conflicted merge left as is names the unresolved files', async () => {
+        await conflicted();
+        expect(await unfinishedMerge(git, 'main')).toBe('unresolved conflicts in a.txt');
+    });
+
+    it('c) resolved and staged but not committed: the merge is still in progress', async () => {
+        await conflicted();
+        writeFileSync(join(clone, 'a.txt'), 'both\n');
+        await must(git, ['add', 'a.txt']);
+        expect(await unfinishedMerge(git, 'main')).toBe('a merge is in progress');
+    });
+
+    it('d) markers staged, or committed, are caught', async () => {
+        await conflicted();
+        await must(git, ['add', 'a.txt']);
+        expect(await unfinishedMerge(git, 'main')).toBe('a merge is in progress');
+        await must(git, ['commit', '--no-edit']);
+        expect(await unfinishedMerge(git, 'main')).toBe('conflict markers left in a.txt');
+    });
+
+    it('e) a missing origin/<base> is not mistaken for markers', async () => {
+        expect(await unfinishedMerge(git, 'no-such-branch')).toBeNull();
     });
 });

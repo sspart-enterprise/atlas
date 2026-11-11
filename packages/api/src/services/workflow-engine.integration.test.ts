@@ -43,6 +43,7 @@ const git = vi.hoisted(() => ({
     openPullRequest: vi.fn(async () => ({ opened: true, url: 'https://github.com/o/r/pull/7', alreadyExists: false })),
     cleanupWorktreeAfterPush: vi.fn(async () => ({ worktreeRemoved: true, branchDeleted: true, dbCleared: false, warnings: [] })),
     syncWorktreeWithBase: vi.fn(async (): Promise<SyncBaseResult> => ({ ok: true, merged: false })),
+    unfinishedMergeIn: vi.fn(async (): Promise<string | null> => null),
 }));
 vi.mock('./worktree-orchestrator.js', async (importOriginal) => ({
     ...(await importOriginal<typeof WorktreeOrchestratorModule>()),
@@ -804,7 +805,7 @@ describe('workflow engine — multi-repo Tasks (ADR 0017/0018)', () => {
         await finishStep('completed', 'done');
 
         expect((await runOf(runId)).park_reason).toBe(
-            "web: atlas/wf/ATL-2 conflicts with main (client.txt). In the run's checkout run `git merge origin/main`, fix the conflicts and commit. Resume the run to retry delivery.",
+            `web: atlas/wf/ATL-2 conflicts with main (client.txt). In the run's checkout (on the server, ${join(ws, 'web')}) run \`git merge origin/main\`, fix the conflicts and commit. Resume the run to retry delivery.`,
         );
         expect(git.pushWorktree).toHaveBeenCalledTimes(1);
         expect(git.cleanupWorktreeAfterPush).not.toHaveBeenCalled();
@@ -2300,7 +2301,7 @@ describe('workflow engine — End merges the default branch', () => {
             status: 'waiting_for_owner',
             parked_node_id: 'end',
             park_reason:
-                "atlas/wf/ATL-2 conflicts with main (src/a.ts, src/b.ts). In the run's checkout run `git merge origin/main`, fix the conflicts and commit. Resume the run to retry delivery.",
+                "atlas/wf/ATL-2 conflicts with main (src/a.ts, src/b.ts). In the run's checkout (on the server, /tmp/atlas-wf-test) run `git merge origin/main`, fix the conflicts and commit. Resume the run to retry delivery.",
         });
         expect(await parkKind(runId)).toBe('delivery_failed');
         expect(git.pushWorktree).not.toHaveBeenCalled();
@@ -2312,6 +2313,20 @@ describe('workflow engine — End merges the default branch', () => {
         expect(git.ensureWorktree).toHaveBeenCalledTimes(1);
         expect(git.syncWorktreeWithBase).toHaveBeenCalledTimes(2);
         expect((await runOf(runId)).status).toBe('completed');
+    });
+
+    it('h) a half-finished manual merge parks before anything is committed or pushed', async () => {
+        git.unfinishedMergeIn.mockResolvedValueOnce('unresolved conflicts in src/a.ts');
+        const runId = await toEnd();
+        expect(git.unfinishedMergeIn).toHaveBeenCalledWith('/tmp/atlas-wf-test', 'main');
+        expect(await runOf(runId)).toMatchObject({
+            status: 'waiting_for_owner',
+            parked_node_id: 'end',
+            park_reason:
+                "The merge in the run's checkout (on the server, /tmp/atlas-wf-test) is not finished: unresolved conflicts in src/a.ts. Resolve and commit it, or run `git merge --abort`. Resume the run to retry delivery.",
+        });
+        expect(git.syncWorktreeWithBase).not.toHaveBeenCalled();
+        expect(git.pushWorktree).not.toHaveBeenCalled();
     });
 
     it('e) a failed fetch parks with the reason', async () => {
@@ -2380,6 +2395,7 @@ describe('workflow engine — End merges the default branch', () => {
 
             git.ensureWorktree.mockResolvedValueOnce({ path: wt, branch: 'atlas/wf/ATL-2', freshlyCreated: false });
             git.syncWorktreeWithBase.mockImplementation(real.syncWorktreeWithBase);
+            git.unfinishedMergeIn.mockImplementation(real.unfinishedMergeIn);
             const pushedHeads: string[] = [];
             git.pushWorktree.mockImplementation((async (path: string) => {
                 pushedHeads.push(g(path, 'rev-parse', 'HEAD'));
@@ -2393,6 +2409,11 @@ describe('workflow engine — End merges the default branch', () => {
 
             // The owner merges by hand in the run's checkout, as the park reason says.
             expect(() => g(wt, 'merge', '--no-edit', 'origin/main')).toThrow();
+            // Resuming before the conflict is resolved commits and pushes nothing.
+            await resumeWorkflowRun(runId);
+            expect((await runOf(runId)).park_reason).toContain(`(on the server, ${wt}) is not finished: unresolved conflicts in a.txt.`);
+            expect(pushedHeads).toEqual([]);
+            expect(existsSync(join(wt, '.git', 'MERGE_HEAD'))).toBe(true);
             writeFileSync(join(wt, 'a.txt'), 'both sides\n');
             g(wt, 'commit', '-qam', 'merge main by hand');
             const ownerMerge = g(wt, 'rev-parse', 'HEAD');
@@ -2403,6 +2424,7 @@ describe('workflow engine — End merges the default branch', () => {
             expect(g(wt, 'rev-list', '--parents', '-n', '1', 'HEAD').split(' ')).toHaveLength(3);
         } finally {
             git.syncWorktreeWithBase.mockImplementation(async () => ({ ok: true, merged: false }));
+            git.unfinishedMergeIn.mockImplementation(async () => null);
             git.pushWorktree.mockImplementation(async () => ({ pushed: true, alreadyUpToDate: false }));
             rmSync(root, { recursive: true, force: true });
         }

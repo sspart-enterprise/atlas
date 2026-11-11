@@ -73,7 +73,7 @@ import {
 } from './git-credentials.js';
 import { gitInvokeEnv } from './git-env.js';
 import { withProjectGitLock } from './project-git-lock.js';
-import { syncWithBase, type SyncBaseResult } from './sync-base.js';
+import { syncWithBase, unfinishedMerge, type GitRun, type SyncBaseResult } from './sync-base.js';
 
 const exec = promisify(execFile);
 
@@ -977,19 +977,25 @@ export async function syncWorktreeWithBase(
         const { configPath } = await buildGitConfig(credentialId);
         const env = gitInvokeEnv(configPath);
         try {
-            return await syncWithBase(
-                (args) =>
-                    new Promise((done) => {
-                        execFile('git', ['-C', worktreePath, ...args], { env, timeout: 120_000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
-                            done({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout), stderr: String(stderr) });
-                        });
-                    }),
-                base,
-            );
+            return await syncWithBase(gitIn(worktreePath, env), base);
         } finally {
             cleanupGitConfig(configPath);
         }
     });
+}
+
+function gitIn(worktreePath: string, env: NodeJS.ProcessEnv): GitRun {
+    return (args) =>
+        new Promise((done) => {
+            execFile('git', ['-C', worktreePath, ...args], { env, timeout: 120_000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+                done({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout), stderr: String(stderr) });
+            });
+        });
+}
+
+/** `unfinishedMerge` in a server-side checkout (read-only, no credential needed). */
+export function unfinishedMergeIn(worktreePath: string, base: string): Promise<string | null> {
+    return unfinishedMerge(gitIn(worktreePath, gitInvokeEnv(null)), base);
 }
 
 // Plan E — open a pull request against the project's default branch

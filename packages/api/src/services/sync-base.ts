@@ -42,3 +42,23 @@ export async function syncWithBase(git: GitRun, base: string): Promise<SyncBaseR
     if (after.code !== 0) return { ok: false, conflicts: [], detail: detailOf(after) };
     return { ok: true, merged: after.stdout.trim() !== before };
 }
+
+export function fileList(files: string[]): string {
+    const shown = files.slice(0, 5).join(', ');
+    return files.length > 5 ? `${shown} and ${files.length - 5} more` : shown;
+}
+
+/**
+ * Why the checkout holds a merge the owner has not finished (a merge still in
+ * progress, unresolved paths, or conflict markers since `origin/<base>`), or
+ * null. Delivery must not commit and push that.
+ */
+export async function unfinishedMerge(git: GitRun, base: string): Promise<string | null> {
+    const unmerged = (await git(['diff', '--name-only', '--diff-filter=U'])).stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (unmerged.length) return `unresolved conflicts in ${fileList(unmerged)}`;
+    if ((await git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'])).code === 0) return 'a merge is in progress';
+    if (!base || base.startsWith('-')) return null;
+    const check = await git(['diff', '--check', `origin/${base}`]);
+    const marked = [...new Set([...check.stdout.matchAll(/^(.+):\d+: leftover conflict marker$/gm)].map((m) => m[1] ?? ''))];
+    return marked.length ? `conflict markers left in ${fileList(marked)}` : null;
+}

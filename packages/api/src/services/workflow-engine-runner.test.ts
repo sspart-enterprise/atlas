@@ -8,6 +8,7 @@ import { insertItem, insertProject, insertProjectRepo } from '../../tests/_items
 import { connectFake, FakeSocket, makeRunner, makeSharedRunner, until, type JobReply } from '../../tests/_fake-runner.js';
 import { resetRunnerGateway } from './runner-rpc.js';
 import { workflowsService } from './workflows.js';
+import { projectEnvFileService } from './project-env-file.js';
 import { RUNNER_REMOVED_REASON, cancelWorkflowRun, continueResumedRun, resumeWorkflowRun, startWorkflowRun, tickWorkflowDispatch } from './workflow-engine.js';
 
 let userId: string;
@@ -92,6 +93,8 @@ describe('a runner-pinned workflow run', { timeout: 60_000 }, () => {
             const p = start.payload as Record<string, unknown>;
             if (op(start) !== 'git.op:exec') return answers()(start);
             const args = p['args'] as string[];
+            if (args.includes('MERGE_HEAD')) return { code: 1, stdout_b64: '', stderr: '' };
+            if (args[0] === 'diff') return { code: 0, stdout_b64: '', stderr: '' };
             if (args.includes('merge')) head = 'bbb';
             return { code: 0, stdout_b64: Buffer.from(`${head}\n`).toString('base64'), stderr: '' };
         };
@@ -101,12 +104,16 @@ describe('a runner-pinned workflow run', { timeout: 60_000 }, () => {
         const git = sock.of('job.start').filter((s) => s.job_type === 'git.op');
         const exec = git.filter((s) => op(s) === 'git.op:exec').map((s) => (s.payload as Record<string, unknown>)['args']);
         expect(exec).toEqual([
+            ['diff', '--name-only', '--diff-filter=U'],
+            ['rev-parse', '-q', '--verify', 'MERGE_HEAD'],
+            ['diff', '--check', 'origin/main'],
             ['rev-parse', 'HEAD'],
             ['fetch', 'origin', 'main'],
             ['var', 'GIT_COMMITTER_IDENT'],
             ['merge', '--no-edit', 'origin/main'],
             ['rev-parse', 'HEAD'],
         ]);
+        expect(git.map(op).indexOf('git.op:commitPending')).toBeGreaterThan(git.map(op).indexOf('git.op:exec'));
         expect(git.map(op).indexOf('git.op:push')).toBeGreaterThan(git.map(op).lastIndexOf('git.op:exec'));
         await until(async () => JSON.stringify(await testDb.selectFrom('notifications').select('message').execute()).includes('merged main'), 'the finish note to name the merge', 10_000);
     });
@@ -117,12 +124,47 @@ describe('a runner-pinned workflow run', { timeout: 60_000 }, () => {
             if (op(start) !== 'git.op:exec') return answers()(start);
             const args = (start.payload as Record<string, unknown>)['args'] as string[];
             if (args[0] === 'var') return { code: 128, stdout_b64: '', stderr: 'Author identity unknown' };
+            if (args.includes('MERGE_HEAD')) return { code: 1, stdout_b64: '', stderr: '' };
+            if (args[0] === 'diff') return { code: 0, stdout_b64: '', stderr: '' };
             return { code: 0, stdout_b64: Buffer.from('aaa\n').toString('base64'), stderr: '' };
         };
         const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
         await until(async () => (await run(id)).status !== 'running', 'run to finish', 50_000);
         const merge = sock.of('job.start').map((s) => (s.payload as Record<string, unknown>)['args'] as string[] | undefined).find((a) => a?.includes('merge'));
         expect(merge).toEqual(['-c', 'user.name=Atlas', '-c', 'user.email=atlas@localhost', 'merge', '--no-edit', 'origin/main']);
+    });
+
+    it('a runner merge failure parks naming the runner and checkout, with project secrets masked', async () => {
+        await testDb.updateTable('project_repos').set({ max_concurrent_tasks: 2 }).where('id', '=', 'p1').execute();
+        // Built in parts so the secret scanner does not flag a fake credential.
+        const secret = 'hook-' + 'printed-s3cr3t-value';
+        await projectEnvFileService.dbUpsert('p1', [{ key: 'DEPLOY_TOKEN', value: secret }]);
+        sock.reply = (start) => {
+            if (op(start) !== 'git.op:exec') return answers()(start);
+            const args = (start.payload as Record<string, unknown>)['args'] as string[];
+            if (args.includes('MERGE_HEAD')) return { code: 1, stdout_b64: '', stderr: '' };
+            if (args[0] === 'diff') return { code: 0, stdout_b64: '', stderr: '' };
+            if (args[0] === 'fetch') return { code: 1, stdout_b64: '', stderr: `hook said ${secret}` };
+            return { code: 0, stdout_b64: Buffer.from('aaa\n').toString('base64'), stderr: '' };
+        };
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to park', 50_000);
+        expect((await run(id)).park_reason).toBe('Could not merge main into ' + (await run(id)).branch + ': hook said ***. Resume the run to retry delivery.');
+    });
+
+    it('a half-finished merge on a runner parks before commitPending, naming the runner', async () => {
+        await testDb.updateTable('project_repos').set({ max_concurrent_tasks: 2 }).where('id', '=', 'p1').execute();
+        sock.reply = (start) => {
+            if (op(start) !== 'git.op:exec') return answers()(start);
+            return { code: 0, stdout_b64: '', stderr: '' };
+        };
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to park', 50_000);
+        expect((await run(id)).park_reason).toBe(
+            "The merge in the run's checkout (on runner laptop, /w/run) is not finished: a merge is in progress. Resolve and commit it, or run `git merge --abort`. Resume the run to retry delivery.",
+        );
+        expect(sock.of('job.start').map(op)).not.toContain('git.op:commitPending');
+        expect(sock.of('job.start').map(op)).not.toContain('git.op:push');
     });
 
     it('at a repo limit of 1 a runner-pinned run does not merge', async () => {

@@ -57,17 +57,19 @@ import {
     openPullRequest,
     cleanupWorktreeAfterPush,
     syncWorktreeWithBase,
+    unfinishedMergeIn,
 } from './worktree-orchestrator.js';
 import { buildGitAuth, cleanupGitConfig } from './git-credentials.js';
 import { gitInvokeEnv } from './git-env.js';
 import { runRepos } from './run-repos.js';
-import { syncWithBase, type SyncBaseResult } from './sync-base.js';
+import { fileList, syncWithBase, unfinishedMerge, type GitRun, type SyncBaseResult } from './sync-base.js';
+import { redactSecretValues } from './project-setup-runner.js';
 import { stageArgs } from './atlas-artifacts.js';
 import { spawnAgentRun, cancelRun } from './agent-runner.js';
 import { isRetryableStepError } from './step-error-retry.js';
 import { assertLicenseWritable, isLicenseWritable } from './license.js';
 import { assertWithinBudget, budgetBlock, budgetSubjectFor, OverBudgetError } from './budgets.js';
-import { executionMode, isRunnerGone, pickRunner, RUNNER_WAIT, runnerCommand, runnerFit, runnerGitOp, runnerPrepare } from './runner-exec.js';
+import { executionMode, isRunnerGone, pickRunner, RUNNER_WAIT, runnerCommand, runnerFit, runnerGitOp, runnerPrepare, secretValues } from './runner-exec.js';
 import { isRunnerOnline, workflowHooks } from './runner-rpc.js';
 import { RUNNER_LOST_MARKER } from './agent-runner-remote.js';
 
@@ -1241,6 +1243,9 @@ interface DeliveryOps {
     commitPending(repo: RunRepo, path: string): Promise<string | null>;
     hasChanges(repo: RunRepo, path: string, base: string): Promise<boolean>;
     syncBase(repo: RunRepo, path: string, base: string): Promise<SyncBaseResult>;
+    unfinishedMerge(repo: RunRepo, path: string, base: string): Promise<string | null>;
+    /** Where the owner finds this repo's checkout, for a park message. */
+    where(path: string): Promise<string>;
     push(repo: RunRepo, path: string, target: string): Promise<{ pushed: boolean; alreadyUpToDate: boolean; error?: string | null | undefined }>;
     openPr(repo: RunRepo, path: string, pr: { branch: string; base: string; title: string; body: string }): Promise<{ url: string | null; error?: string | null | undefined }>;
     cleanup(repo: RunRepo, path: string, branch: string): Promise<string[]>;
@@ -1250,14 +1255,25 @@ interface DeliveryOps {
 function deliveryOps(run: RunRow): DeliveryOps {
     const leftovers = `chore(atlas): uncommitted changes from workflow run ${run.id.slice(0, 8)}`;
     if (run.runner_id) {
+        const runnerId = run.runner_id;
+        // The runner masks only the secrets it was sent; a fetch or merge hook can print any of them.
+        const gitOn = async (repo: RunRepo): Promise<GitRun> => {
+            const mask = await secretValues(run.project_id);
+            return async (args) => {
+                const r = await runnerGitOp(run, repo.id, { op: 'exec', args });
+                const stdout = Buffer.from(r.stdout_b64 ?? '', 'base64').toString('utf8');
+                return { code: r.code ?? 1, stdout: redactSecretValues(stdout, mask), stderr: redactSecretValues(r.stderr ?? '', mask) };
+            };
+        };
         return {
             commitPending: async (repo) => (await runnerGitOp(run, repo.id, { op: 'commitPending', message: leftovers })).message ?? null,
             hasChanges: async (repo, _path, base) => (await runnerGitOp(run, repo.id, { op: 'hasChanges', base })).changed ?? true,
-            syncBase: (repo, _path, base) =>
-                syncWithBase(async (args) => {
-                    const r = await runnerGitOp(run, repo.id, { op: 'exec', args });
-                    return { code: r.code ?? 1, stdout: Buffer.from(r.stdout_b64 ?? '', 'base64').toString('utf8'), stderr: r.stderr ?? '' };
-                }, base),
+            syncBase: async (repo, _path, base) => syncWithBase(await gitOn(repo), base),
+            unfinishedMerge: async (repo, _path, base) => unfinishedMerge(await gitOn(repo), base),
+            where: async () => {
+                const row = await db.selectFrom('runners').select('name').where('id', '=', runnerId).executeTakeFirst();
+                return `on runner ${row?.name ?? runnerId}, ${run.worktree_path ?? 'its workspace'}`;
+            },
             push: async (repo, _path, target) => {
                 const r = await runnerGitOp(run, repo.id, { op: 'push', target });
                 return { pushed: r.pushed ?? false, alreadyUpToDate: r.already_up_to_date ?? false, error: r.message };
@@ -1278,6 +1294,8 @@ function deliveryOps(run: RunRow): DeliveryOps {
         commitPending: (repo, path) => commitPending(path, repo.credential_id, run.id),
         hasChanges: (_repo, path, base) => hasChanges(path, base),
         syncBase: (repo, path, base) => syncWorktreeWithBase(path, base, repo.credential_id, repo.id),
+        unfinishedMerge: (_repo, path, base) => unfinishedMergeIn(path, base),
+        where: async (path) => `on the server, ${path}`,
         push: (repo, path, target) => pushWorktree(path, target, repo.credential_id, repo.id),
         openPr: (repo, path, pr) =>
             openPullRequest({ worktreePath: path, branch: pr.branch, base: pr.base, title: pr.title, body: pr.body, credentialId: repo.credential_id, projectId: repo.id }),
@@ -1295,11 +1313,6 @@ function deliveryOps(run: RunRow): DeliveryOps {
         },
         removeWorkspace: (workspace) => rmSync(workspace, { recursive: true, force: true }),
     };
-}
-
-function fileList(files: string[]): string {
-    const shown = files.slice(0, 5).join(', ');
-    return files.length > 5 ? `${shown} and ${files.length - 5} more` : shown;
 }
 
 async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<DeliveryResult> {
@@ -1331,16 +1344,26 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
         const base = repo.default_branch?.trim() ? repo.default_branch : 'main';
         let pushOk = !workflow.push_code;
         if (workflow.push_code) {
+            const syncs = opts.openPr && workflow.raises_pr && !workflow.push_to_default && repo.max_concurrent_tasks > 1;
+            // A conflict park asks the owner to merge by hand; committing what
+            // they left half done would push conflict markers to the PR.
+            const unfinished = syncs ? await ops.unfinishedMerge(repo, path, base) : null;
+            if (unfinished) {
+                const why = `The merge in the run's checkout (${await ops.where(path)}) is not finished: ${unfinished}. Resolve and commit it, or run \`git merge --abort\``;
+                log.push(tag + why);
+                result.failure ??= tag + why;
+                continue;
+            }
             const committed = await ops.commitPending(repo, path);
             if (committed) log.push(tag + committed);
             // ADR 0040 — Tasks sharing a repo merge its moved default branch in
             // first, so the PR is not conflicting and `hasChanges` compares
             // against the base this branch now contains.
-            if (opts.openPr && workflow.raises_pr && !workflow.push_to_default && repo.max_concurrent_tasks > 1) {
+            if (syncs) {
                 const sync = await ops.syncBase(repo, path, base);
                 if (!sync.ok) {
                     const why = sync.conflicts.length
-                        ? `${branch} conflicts with ${base} (${fileList(sync.conflicts)}). In the run's checkout run \`git merge origin/${base}\`, fix the conflicts and commit`
+                        ? `${branch} conflicts with ${base} (${fileList(sync.conflicts)}). In the run's checkout (${await ops.where(path)}) run \`git merge origin/${base}\`, fix the conflicts and commit`
                         : `Could not merge ${base} into ${branch}: ${sync.detail || 'unknown error'}`;
                     log.push(tag + why);
                     result.failure ??= tag + why;
