@@ -1,0 +1,69 @@
+# Try Atlas on your own machine: one command, no runner, no AI key, no GitHub.
+#
+#   docker compose -f deploy/docker-compose.trial.yml up --build
+#
+# Then open the "[trial] Open http://localhost:8080/setup#token=…" link from the log.
+# Agent output is SIMULATED. Not for real work: see docs/guide/trial.md.
+# Throw it away with: docker compose -f deploy/docker-compose.trial.yml down -v
+name: atlas-trial
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: atlas
+      POSTGRES_USER: atlas
+      # Not a secret: this database has no published port and holds demo data only.
+      POSTGRES_PASSWORD: ${ATLAS_TRIAL_PG_PASSWORD:-atlas-trial}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    volumes:
+      - trial-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas -d atlas"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  atlas:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    # Its own tag: `up --build` must not overwrite the on-prem kit's atlas:latest.
+    image: ${ATLAS_IMAGE:-atlas-trial:latest}
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://atlas:${ATLAS_TRIAL_PG_PASSWORD:-atlas-trial}@postgres:5432/atlas
+      ATLAS_PUBLIC_URL: http://localhost:${ATLAS_TRIAL_PORT:-8080}
+      ATLAS_TRIAL: "true"
+      ATLAS_AI_ENABLED: "false"
+      ATLAS_EXECUTION: local
+      ATLAS_LOG_FILE: "off"
+    # The master key is made on first start and kept in this stack's own volume,
+    # so it is in no file in the repository and survives `down` + `up`.
+    command:
+      - sh
+      - -c
+      - |
+        k=/home/node/.atlas/trial-master-key
+        [ -s "$$k" ] || (umask 077 && node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("base64"))' > "$$k")
+        export ATLAS_MASTER_KEY="$$(cat "$$k")"
+        node --import tsx src/db/run-migrations.ts latest && exec node --import tsx src/main.ts
+    ports:
+      # This machine only.
+      - "127.0.0.1:${ATLAS_TRIAL_PORT:-8080}:8080"
+    volumes:
+      - trial-data:/home/node/.atlas
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  trial-pg:
+  trial-data:

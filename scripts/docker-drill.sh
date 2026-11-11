@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # On-prem lifecycle drill (spec §10, docs/guide/install.md): clean install,
 # upgrade over the same volumes, backup → destroy → restore, restart
-# resilience, container hygiene. Everything it creates is named atlas-drill*
-# and is removed on exit (DRILL_KEEP=1 keeps the last stack for poking).
+# resilience, container hygiene, and the trial stack (deploy/docker-compose.trial.yml).
+# Everything it creates is named atlas-drill* and is removed on exit
+# (DRILL_KEEP=1 keeps the last stack for poking).
 #
 #   scripts/docker-drill.sh                 # build both images, run every step
 #   DRILL_SKIP_BUILD=1 scripts/docker-drill.sh install   # one step, prebuilt images
 #
-# Env: DRILL_PORT (18090), DRILL_NEW_REF (HEAD), DRILL_OLD_REF (a75d720, the
+# Env: DRILL_PORT (18090), DRILL_TRIAL_PORT (18091), DRILL_NEW_REF (HEAD), DRILL_OLD_REF (a75d720, the
 # P3 commit: migrations 001-003, so the upgrade applies 004/005),
 # DRILL_LICENSE_PEM (~/.atlas-license-dev/license-dev-private.pem; the licence
 # check is skipped without it). Images build from `git archive <ref>`, so the
@@ -17,6 +18,7 @@ set -u
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 PORT=${DRILL_PORT:-18090}
+TPORT=${DRILL_TRIAL_PORT:-18091}
 NEW_REF=${DRILL_NEW_REF:-HEAD}
 OLD_REF=${DRILL_OLD_REF:-a75d720}
 PEM=${DRILL_LICENSE_PEM:-$HOME/.atlas-license-dev/license-dev-private.pem}
@@ -38,11 +40,15 @@ fail() { printf '  FAIL  %s\n' "$1"; FAILS=$((FAILS + 1)); }
 check() { if [ "$2" = "$3" ]; then pass "$1 ($3)"; else fail "$1: expected $2, got $3 $(head -c 300 "$WORK/body" 2>/dev/null)"; fi; }
 step() { printf '\n== %s\n' "$1"; }
 
+# The trial stack: its own project and port, the already-built image, no env file.
+tc() { ATLAS_IMAGE=$NEW_IMAGE ATLAS_TRIAL_PORT=$TPORT docker compose -p atlas-drill-trial -f "$(native "$REPO/deploy/docker-compose.trial.yml")" "$@"; }
+
 dc() { ATLAS_IMAGE=$IMAGE docker compose -p "$PROJECT" -f "$(native "$REPO/deploy/docker-compose.yml")" --env-file "$ENVF" "$@"; }
 
 teardown() {
     if [ "${DRILL_KEEP:-0}" = 1 ]; then echo "DRILL_KEEP=1: stack left up ($PROJECT, env $ENVF)"; return; fi
     IMAGE=$NEW_IMAGE dc down -v --remove-orphans >/dev/null 2>&1
+    tc down -v --remove-orphans >/dev/null 2>&1
     rm -rf "$WORK"
 }
 trap teardown EXIT
@@ -281,10 +287,70 @@ drill_hygiene() {
     docker logs "$cid" 2>&1 | grep -q 'SIGTERM received' && pass "server logged its SIGTERM shutdown" || fail "no SIGTERM shutdown log line"
 }
 
+# jget <js expression over `b`, the last JSON body>: node in the trial
+# container parses it, so the host needs no jq.
+jget() { tc exec -T atlas node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{const b=JSON.parse(s);console.log($1)})" < "$WORK/body"; }
+
+drill_trial() {
+    step "6. trial stack (deploy/docker-compose.trial.yml, port $TPORT)"
+    # Dynamic scope: api, login and wait_health see these.
+    local BASE=http://localhost:$TPORT ADMIN_EMAIL=trial@drill.example
+    local t0 tok code pid hash1 hash2 i status
+    rm -f "$WORK/cookie"
+    tc down -v >/dev/null 2>&1
+    t0=$(date +%s)
+    tc up -d >/dev/null 2>&1 || { fail "trial compose up"; tc logs atlas | tail -n 30; return; }
+    if wait_health 180; then pass "trial health 200"; else fail "trial health never 200"; tc logs atlas | tail -n 40; return; fi
+    tok=$(tc logs atlas 2>/dev/null | sed -n "s|.*\[trial\] Open http://localhost:$TPORT/setup#token=\([A-Za-z0-9_-]*\).*|\1|p" | tail -n1)
+    if [ -n "$tok" ]; then pass "[trial] Open link in the log (ready after $(($(date +%s) - t0))s)"; else fail "no [trial] Open link in the log"; return; fi
+    check "atlas published on loopback only" "127.0.0.1:$TPORT" "$(docker port "$(tc ps -q atlas)" 8080)"
+    check "postgres publishes nothing" "" "$(docker port "$(tc ps -q postgres)")"
+    json="{\"setup_token\":\"$tok\",\"admin\":{\"email\":\"$ADMIN_EMAIL\",\"display_name\":\"Trial\",\"password\":\"$ADMIN_PASS\"},\"org_name\":\"Trial\",\"scheduling_timezone\":\"UTC\"}"
+    code=$(curl -s -D "$WORK/headers" -o "$WORK/body" -w '%{http_code}' -X POST "$BASE/api/setup" \
+        -H "Origin: $BASE" -H 'Content-Type: application/json' --data "$json")
+    check "POST /api/setup with the logged token" 201 "$code"
+    save_cookie
+    check "GET /api/settings" 200 "$(api GET /api/settings)"
+    grep -q '"trial":true' "$WORK/body" && grep -q '"ai_enabled":false' "$WORK/body" \
+        && pass "settings: trial true, ai_enabled false" || fail "settings: $(body | head -c 300)"
+    check "GET /api/projects" 200 "$(api GET /api/projects)"
+    grep -q 'Trial project' "$WORK/body" && pass "Trial project seeded" || fail "no Trial project: $(body | head -c 300)"
+    pid=$(jget 'b.find(p=>p.name==="Trial project")?.id')
+    # The seed's Quick change has no pull request step, so the Task ends Done (not In review).
+    i=0; status=
+    while [ "$i" -lt 120 ]; do
+        api GET "/api/tasks?project_id=$pid" >/dev/null
+        status=$(jget 'b.find(t=>t.title==="Add a subtract function")?.status')
+        [ "$status" = done ] && break
+        sleep 3; i=$((i + 3))
+    done
+    check "TRY-1 reaches done" done "$status"
+    echo "  INFO  up -d to TRY-1 done: $(($(date +%s) - t0))s"
+    check "GET /api/run?status=completed" 200 "$(api GET '/api/run?status=completed')"
+    [ "$(jget 'b.length')" -ge 2 ] && pass "$(jget 'b.length') completed runs" || fail "completed runs: $(jget 'b.length')"
+    check "no agent CLI or gh in the image" "" "$(tc exec -T atlas sh -c 'command -v claude; command -v copilot; command -v gh; true')"
+    check "master key file mode" 600 "$(tc exec -T atlas stat -c %a /home/node/.atlas/trial-master-key)"
+    hash1=$(tc exec -T atlas cat /home/node/.atlas/trial-master-key | openssl dgst -sha256)
+    tc down >/dev/null 2>&1
+    tc up -d >/dev/null 2>&1
+    wait_health 120 && pass "health 200 after down + up" || { fail "unhealthy after down + up"; tc logs atlas | tail -n 40; return; }
+    hash2=$(tc exec -T atlas cat /home/node/.atlas/trial-master-key | openssl dgst -sha256)
+    check "master key survives down + up" "$hash1" "$hash2"
+    login
+    check "GET /api/projects after down + up" 200 "$(api GET /api/projects)"
+    check "still one project" 1 "$(jget 'b.length')"
+    code=$(docker run --rm -e ATLAS_TRIAL=true -e ATLAS_AI_ENABLED=true -e ATLAS_EXECUTION=local \
+        -e ATLAS_PUBLIC_URL=http://localhost:1 -e ATLAS_MASTER_KEY="$(openssl rand -base64 32)" \
+        -e DATABASE_URL=postgres://x@127.0.0.1:1/x "$NEW_IMAGE" node --import tsx src/main.ts > "$WORK/body" 2>&1; echo $?)
+    [ "$code" != 0 ] && pass "ATLAS_TRIAL with real AI exits $code" || fail "ATLAS_TRIAL with real AI booted"
+    grep -q 'ATLAS_TRIAL=true is a throwaway demo mode' "$WORK/body" && pass "boot refusal names the trial" || fail "refusal text: $(body | head -c 300)"
+    rm -f "$WORK/cookie"
+}
+
 # Steps run in order; backup, restart and hygiene work on the stack the
-# upgrade step populated. `scripts/docker-drill.sh install` runs one step.
+# upgrade step populated. trial runs its own stack. `scripts/docker-drill.sh install` runs one step.
 build
-for s in ${*:-install upgrade backup restart hygiene}; do "drill_$s"; done
+for s in ${*:-install upgrade backup restart hygiene trial}; do "drill_$s"; done
 
 printf '\n%s\n' "$([ "$FAILS" = 0 ] && echo 'DRILL PASSED' || echo "DRILL FAILED: $FAILS check(s)")"
 [ "$FAILS" = 0 ]

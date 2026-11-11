@@ -204,6 +204,15 @@ What is different:
 
 ## Quickstart
 
+To try Atlas without a runner, an AI key or a GitHub account (simulated agents, one demo
+project, this machine only; see [`docs/guide/trial.md`](docs/guide/trial.md)):
+
+```bash
+docker compose -f deploy/docker-compose.trial.yml up --build
+```
+
+To develop Atlas:
+
 ```bash
 git clone <your-fork-or-this-repo>
 cd atlas

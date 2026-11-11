@@ -12,6 +12,8 @@ backups. The everyday app is described in the [user guide](README.md).
 
 ## 1. What you need
 
+Only want to look around first? [`trial.md`](trial.md) starts a throwaway demo with one command.
+
 - A Linux host with Docker Engine 24+ and Docker Compose v2.
 - A DNS name and a TLS-terminating ingress or load balancer (nginx, Traefik, an ALB, …) in front of
   the container. Atlas speaks plain HTTP on one port and expects TLS to end in front of it.
