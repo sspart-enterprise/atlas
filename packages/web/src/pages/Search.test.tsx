@@ -818,6 +818,17 @@ describe('Search page', () => {
             expect(calls).toHaveLength(1);
         });
 
+        it('g2) a failed search says so instead of looking like no matches', async () => {
+            server.use(
+                ...defaultHandlers,
+                http.get(`${BASE}/search`, () => HttpResponse.json([])),
+                http.get(`${BASE}/search/transcripts`, () => HttpResponse.json({ error: 'boom' }, { status: 500 })),
+                http.get(`${BASE}/labels`, () => HttpResponse.json({ labels: [] }))
+            );
+            renderWithProviders(<Search />, { initialEntries: ['/search?q=flamingo'] });
+            expect(await screen.findByText(/Search failed/)).toBeInTheDocument();
+        });
+
         it('h) with Type = Task only, the transcripts endpoint is not called', async () => {
             const calls: string[] = [];
             setup(calls);

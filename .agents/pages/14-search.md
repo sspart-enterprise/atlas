@@ -6,7 +6,8 @@
 Cross-entity search across Tasks and Sub-tasks (and agents for prompt search). Two modes: structured pill-filter builder, or a KQL-like query string.
 
 ## States
-- **Empty results**: `SearchEmptyState` (lines 209-216)
+- **Failed search**: an error Alert "Search failed, so some matches may be missing. Try again." when `GET /api/search` or `GET /api/search/transcripts` fails (`isError` from `useSearch` / `useTranscriptSearch`), so a failure never reads as "no results"
+- **Empty results**: `SearchEmptyState`
 - **Populated**: `SearchResults` grid (lines 217-226)
 
 ## UI elements

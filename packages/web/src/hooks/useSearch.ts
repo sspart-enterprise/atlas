@@ -56,7 +56,7 @@ export function useTranscriptSearch(args: TranscriptSearchArgs | null) {
         placeholderData: keepPreviousData,
         staleTime: 10_000,
     });
-    return { data: args ? (query.data ?? []) : [], isFetching: query.isFetching };
+    return { data: args ? (query.data ?? []) : [], isFetching: query.isFetching, isError: args !== null && query.isError };
 }
 
 export interface UseSearchArgs {
@@ -125,6 +125,7 @@ export function useSearch(args: UseSearchArgs) {
         isLoading: enabled && query.isLoading,
         isFetching: query.isFetching,
         isEnabled: enabled,
+        isError: enabled && query.isError,
     };
 }
 

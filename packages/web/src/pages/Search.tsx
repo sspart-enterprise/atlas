@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import type { IAgent } from '@atlas/shared';
 import { SearchTextInput } from '../components/index.js';
@@ -100,10 +101,10 @@ export function Search() {
     const debouncedFilters = useDebouncedValue(activeFilters, 250);
 
     const serverArgs = useMemo(() => filtersToServerArgs(debouncedFilters), [debouncedFilters]);
-    const { data: serverRows, isFetching } = useSearch(serverArgs);
+    const { data: serverRows, isFetching, isError } = useSearch(serverArgs);
 
     const transcriptArgs = useMemo(() => filtersToTranscriptArgs(debouncedFilters), [debouncedFilters]);
-    const { data: transcriptRows, isFetching: isFetchingTranscripts } = useTranscriptSearch(transcriptArgs);
+    const { data: transcriptRows, isFetching: isFetchingTranscripts, isError: transcriptsFailed } = useTranscriptSearch(transcriptArgs);
 
     const results: SearchHit[] = useMemo(() => {
         const itemHits = serverRows.map(serverRowToHit);
@@ -220,6 +221,12 @@ export function Search() {
                     resultTypeCount={typesPresent}
                 />
             )}
+
+            {isError || transcriptsFailed ? (
+                <Alert severity="error" sx={{ mb: 2 }}>
+                    Search failed, so some matches may be missing. Try again.
+                </Alert>
+            ) : null}
 
             {results.length === 0 ? (
                 <SearchEmptyState
