@@ -476,4 +476,10 @@ describe('parseRunOutcome', () => {
         const result = parseRunOutcome(output);
         expect(result?.checklist).toEqual([{ id: 1, passed: true }]);
     });
+    it('prefers the lifted text when the caller supplies one, and behaves as before without it', () => {
+        const block = '```atlas-outcome\noutcome: done\nsummary: x\n```';
+        expect(parseRunOutcome('garbage', block)).toMatchObject({ kind: 'done' });
+        expect(parseRunOutcome(block)).toMatchObject({ kind: 'done' });
+        expect(parseRunOutcome(block, null)).toMatchObject({ kind: 'done' });
+    });
 });

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -268,6 +268,34 @@ describe('readTranscript', () => {
         writeFileSync(join(dir, 'c-1.jsonl'), 'claude');
         expect(readTranscript('claude', 'c-1', goneCwd)).toBe('claude');
         expect(readTranscript('ollama', 'c-2', isWin ? 'Q:\\nowhere\\at\\all' : '/nowhere/at/all')).toBeNull();
+    });
+
+    it('finds a Codex transcript by the session folder, newest first, and ignores other folders and compressed rollouts', () => {
+        const codexHome = join(root, 'codex-home');
+        const day = join(codexHome, 'sessions', '2026', '11', '10');
+        mkdirSync(day, { recursive: true });
+        const dir = join(root, 'codex-cwd');
+        mkdirSync(dir, { recursive: true });
+        const meta = (cwd: string) => JSON.stringify({ type: 'session_meta', payload: { cwd } });
+        const write = (name: string, body: string, ageS: number) => {
+            writeFileSync(join(day, name), body);
+            const t = Date.now() / 1000 - ageS;
+            utimesSync(join(day, name), t, t);
+        };
+        write('rollout-a.jsonl', `${meta('/other')}\n"A"`, 1);
+        write('rollout-b.jsonl', `${meta(dir)}\n"B"`, 30);
+        write('rollout-c.jsonl', `${meta(dir)}\n"C"`, 20);
+        write('rollout-d.jsonl.zst', 'zstd bytes', 0);
+        process.env['CODEX_HOME'] = codexHome;
+        try {
+            expect(readTranscript('codex', 'ignored-uuid', dir)).toContain('"C"');
+            expect(readTranscript('codex', 'ignored-uuid', join(dir, 'nowhere'))).toBeNull();
+            expect(readTranscript('codex', 'ignored-uuid', null)).toBeNull();
+            process.env['CODEX_HOME'] = join(root, 'no-codex-home');
+            expect(readTranscript('codex', 'u', dir)).toBeNull();
+        } finally {
+            delete process.env['CODEX_HOME'];
+        }
     });
 });
 

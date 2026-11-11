@@ -137,9 +137,14 @@ async function failOrphanedRuns(opts: { cutoffMs: number }): Promise<void> {
             }
             // A dead run was still billed for every turn its last flush captured.
             const unpriced = await knex('agent_runs').select('id', 'cli', 'output_text').whereIn('id', orphanRunIds).whereNull('total_cost_usd');
+            // One row that cannot be priced must not cost the batch its step reports below.
             for (const r of unpriced as Array<{ id: string; cli: string | null; output_text: string | null }>) {
-                const cost = parseCostFromOutput(r.output_text ?? '', asAgentCli(r.cli));
-                if (cost) await knex('agent_runs').where('id', r.id).update(cost);
+                try {
+                    const cost = parseCostFromOutput(r.output_text ?? '', asAgentCli(r.cli));
+                    if (cost) await knex('agent_runs').where('id', r.id).update(cost);
+                } catch (err) {
+                    console.warn(`[api] orphan reaper: cost not recorded for ${r.id}: ${(err as Error).message}`);
+                }
             }
 
             // ADR 0014 — the workflow engine owns the item, the worktree and

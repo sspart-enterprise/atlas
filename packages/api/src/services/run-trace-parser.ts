@@ -15,13 +15,15 @@
 // ceiling. The two share a ~12-line NDJSON walk, which is cheaper than the
 // shared helper that would couple them.
 
+import type { CliDialect } from '@atlas/shared';
+
 /** Ordered tool names get long and nobody reads past the first page of one. */
-const SEQUENCE_CAP = 200;
+export const SEQUENCE_CAP = 200;
 /** A run can touch a lot of files; the list is for assertions, not an audit. */
-const FILES_CAP = 100;
+export const FILES_CAP = 100;
 
 export interface RunTraceSummary {
-    source: 'claude' | 'copilot' | 'unknown';
+    source: CliDialect | 'unknown';
     /** Assistant messages — how many turns it took. */
     turns: number;
     tool_calls: number;
@@ -78,7 +80,7 @@ function relative(path: string, cwd: string | null): string {
     return path.slice(cwd.length).replace(/^[/\\]/, '');
 }
 
-function eachLine(output: string, visit: (event: Record<string, unknown>) => void): void {
+export function eachLine(output: string, visit: (event: Record<string, unknown>) => void): void {
     for (const line of output.split('\n')) {
         const trimmed = line.trim();
         // A transcript routinely carries `[stderr] …` lines and, if the process
@@ -205,9 +207,9 @@ export function parseCopilotTrace(output: string, startedAt: string | null): Run
 }
 
 /** A reply longer than this is cut: it feeds regex checks, a script and a judge prompt. */
-const REPLY_CAP = 20_000;
+export const REPLY_CAP = 20_000;
 /** Enough commands and tool calls for a check to find the one that matters. */
-const CALLS_CAP = 500;
+export const CALLS_CAP = 500;
 
 /** What the agent said at the end, and what it ran on the way (ADR 0023 amendment). */
 export interface RunTranscript {

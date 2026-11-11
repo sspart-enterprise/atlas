@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, release, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { spawn as ptySpawn, type IPty } from 'node-pty';
@@ -65,11 +65,60 @@ const TRANSCRIPT_FILES: Record<CliDialect, (cliSessionId: string, cwd: string | 
     claude: (cliSessionId, cwd) =>
         cwd ? [recordedCwd(cwd), cwd].map((c) => join(homedir(), '.claude', 'projects', encodeClaudeProjectDir(c), `${cliSessionId}.jsonl`)) : [],
     copilot: (cliSessionId) => [join(homedir(), '.copilot', 'session-state', cliSessionId, 'events.jsonl')],
-    // TEMP wave-4b task 4.
-    codex: () => {
-        throw new Error('codex: not implemented');
+    // Codex cannot be given a session id, so its rollout is found by the folder
+    // it ran in (Decision 9: `resume --last` is scoped the same way).
+    codex: (_cliSessionId, cwd) => {
+        if (!cwd) return [];
+        const sessions = join(process.env['CODEX_HOME']?.trim() || join(homedir(), '.codex'), 'sessions');
+        let names: string[];
+        try {
+            names = readdirSync(sessions, { recursive: true, encoding: 'utf8' });
+        } catch {
+            return [];
+        }
+        const cwds = new Set([cwd, recordedCwd(cwd)]);
+        // Only plain `.jsonl`: a `.jsonl.zst` (codex's opt-in compression) is
+        // skipped, because the server parses the transcript as JSONL text.
+        const files = names
+            .filter((n) => /(^|[\\/])rollout-[^\\/]*\.jsonl$/.test(n))
+            .map((n) => join(sessions, n))
+            .map((file) => ({ file, mtime: mtimeOf(file) }))
+            .sort((a, b) => b.mtime - a.mtime)
+            // ponytail: scans the newest 50 rollouts; index by thread id if terminals ever need an exact match
+            .slice(0, 50);
+        const match = files.find(({ file }) => {
+            const meta = firstLineJson(file);
+            const payload = meta?.['payload'] as { cwd?: unknown } | undefined;
+            return meta?.['type'] === 'session_meta' && typeof payload?.cwd === 'string' && cwds.has(payload.cwd);
+        });
+        return match ? [match.file] : [];
     },
 };
+
+function mtimeOf(file: string): number {
+    try {
+        return statSync(file).mtimeMs;
+    } catch {
+        return 0;
+    }
+}
+
+/** A rollout's first line is its `session_meta`; it carries the base instructions, so allow it 1 MiB. */
+function firstLineJson(file: string): Record<string, unknown> | null {
+    let fd: number | null = null;
+    try {
+        fd = openSync(file, 'r');
+        const buf = Buffer.alloc(1024 * 1024);
+        const n = readSync(fd, buf, 0, buf.length, 0);
+        const text = buf.subarray(0, n).toString('utf8');
+        const end = text.indexOf('\n');
+        return JSON.parse(end === -1 ? text : text.slice(0, end)) as Record<string, unknown>;
+    } catch {
+        return null;
+    } finally {
+        if (fd !== null) closeSync(fd);
+    }
+}
 
 /** The CLI's own on-disk transcript of the session (the server parses cost and history from it). */
 export function readTranscript(cli: AgentCli, cliSessionId: string | null, cwd: string | null): string | null {

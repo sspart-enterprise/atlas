@@ -329,7 +329,7 @@ export async function completeRun(
     // Persisted for every run shape: the workflow engine routes on these
     // columns, including project-level runs that have no item. Written in the
     // same update as the status so no reader sees `completed` without them.
-    const outcome = parseRunOutcome(output);
+    const outcome = parseRunOutcome(output, API_DIALECTS[CLI_DIALECT[cli]].finalText(output));
     const outcomeCols = runOutcomeColumns(outcome);
     await db
         .updateTable('agent_runs')

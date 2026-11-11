@@ -5,6 +5,13 @@ import { CLI_DIALECT, type AgentCli, type CliDialect } from '@atlas/shared';
 import { parseClaudeCostFromOutput, type CostFields } from './claude-cost-parser.js';
 import { parseCopilotCostFromOutput } from './copilot-cost-parser.js';
 import {
+    extractCodexFinalText,
+    extractCodexTranscript,
+    parseCodexCost,
+    parseCodexRolloutUsage,
+    parseCodexTrace,
+} from './codex-output-parser.js';
+import {
     emptyTrace,
     extractClaudeTranscript,
     extractCopilotTranscript,
@@ -104,33 +111,36 @@ export const API_DIALECTS: Record<CliDialect, IApiDialect> = {
         }),
         parseSessionUsage: (content) => parseCopilotEventsUsage(content),
     },
-    // TEMP wave-4b task 4: the Codex parsers replace these throws.
     codex: {
-        parseCost: codexNotImplemented,
-        parseTrace: codexNotImplemented,
-        extractTranscript: codexNotImplemented,
-        finalText: codexNotImplemented,
+        parseCost: parseCodexCost,
+        parseTrace: parseCodexTrace,
+        extractTranscript: extractCodexTranscript,
+        finalText: extractCodexFinalText,
         stagesHomeAgentFile: false,
-        sessionTranscriptPath: codexNotImplemented,
-        parseSessionUsage: codexNotImplemented,
+        // Codex cannot be told a session id, so its rollout is found by folder,
+        // and only a runner does that (Decision 10).
+        sessionTranscriptPath: () => ({ path: null, skipReason: 'codex transcripts are read on a runner' }),
+        parseSessionUsage: (content) => parseCodexRolloutUsage(content),
     },
 };
-
-function codexNotImplemented(): never {
-    throw new Error('codex: not implemented');
-}
 
 // Ollama runs are free. They emit Claude stream-json, so the token counts are
 // real and worth keeping, but `total_cost_usd` in that payload is whatever the
 // CLI computed from Anthropic's price table against a model it never billed —
 // meaningless here. Zero it out so Analytics shows Ollama at $0 rather than a
 // phantom charge.
+//
+// Never throws: completeRun, errorRun and the orphan reaper all persist a run
+// after this, and a transcript the parser chokes on must cost the run its
+// numbers, not its status (a reaper batch that throws strands every step).
 export function parseCostFromOutput(output: string, cli: AgentCli): CostFields | null {
-    if (cli === 'ollama') {
-        const parsed = parseClaudeCostFromOutput(output);
-        return parsed ? { ...parsed, total_cost_usd: 0 } : parsed;
+    try {
+        const parsed = API_DIALECTS[CLI_DIALECT[cli]].parseCost(output);
+        return parsed && cli === 'ollama' ? { ...parsed, total_cost_usd: 0 } : parsed;
+    } catch (err) {
+        console.warn(`[cli-dialects] cost parse failed (${cli}): ${(err as Error).message}`);
+        return null;
     }
-    return API_DIALECTS[CLI_DIALECT[cli]].parseCost(output);
 }
 
 /**

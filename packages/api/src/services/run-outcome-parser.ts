@@ -208,13 +208,14 @@ function applyKv(target: Partial<IRunOutcomeChecklistItem>, key: string, raw: st
  *
  * The runner consumes the null path as `'asked_question'`.
  */
-export function parseRunOutcome(outputText: string | null | undefined): IRunOutcome | null {
-    if (!outputText) return null;
-    // Claude stream-json: try lifting the final `type:result` event first
-    // (JSON-decoded text has real newlines). Falls back to raw output for
-    // Copilot CLI / plaintext fixtures where there's no `result` event.
-    const claudeResult = extractClaudeResultText(outputText);
-    const scanText = claudeResult ?? outputText;
+export function parseRunOutcome(outputText: string | null | undefined, liftedText?: string | null): IRunOutcome | null {
+    // `liftedText` is the dialect's final text (`API_DIALECTS[…].finalText`),
+    // passed by the caller so this file needs no dialect import. Without it:
+    // Claude stream-json is lifted from its final `type:result` event
+    // (JSON-decoded text has real newlines), else the raw output is scanned
+    // (Copilot CLI / plaintext fixtures).
+    const scanText = liftedText ?? (outputText ? (extractClaudeResultText(outputText) ?? outputText) : null);
+    if (!scanText) return null;
     const body = extractBlockBody(scanText);
     if (body === null) return null;
     const fields = splitFields(body);

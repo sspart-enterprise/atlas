@@ -277,10 +277,8 @@ const SUBAGENT_INGEST: Record<CliKind, (args: SubagentIngestArgs) => Promise<voi
         if (invocations.length === 0) return;
         await writeCopilotSubagentRows(args.sessionId, invocations);
     },
-    // TEMP wave-4b task 4.
-    codex: () => {
-        throw new Error('codex: not implemented');
-    },
+    // Codex records no per-sub-agent usage.
+    codex: async () => {},
 };
 
 async function writeClaudeSubagentRows(
