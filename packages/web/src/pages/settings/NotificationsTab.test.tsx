@@ -7,7 +7,7 @@ import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { Toast } from '../../components/Toast.js';
 import { NotificationsTab } from './NotificationsTab.js';
 import { api } from '../../api/api.js';
-import { makePreferences } from '../../test-utils/factories.js';
+import { makePreferences, makeUser } from '../../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -1717,6 +1717,61 @@ describe('NotificationsTab — outcomes the user sees', () => {
         await waitFor(() => {
             expect(patches.some((p) => p.notify_provider === 'slack')).toBe(true);
             expect(patches.some((p) => p.notify_webhook === 'https://hooks.slack.com/services/T/B/x')).toBe(true);
+        });
+    });
+    describe('Email provider', () => {
+        const pat = () => http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ email: 'pat@acme.test' })));
+
+        it('a) offers Email, and picking it saves { notify_provider: "email" }', async () => {
+            const patches: Array<{ notify_provider?: string }> = [];
+            server.use(
+                http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings({ notify_provider: 'telegram' }))),
+                http.patch(`${BASE}/me/preferences`, async ({ request }) => {
+                    patches.push((await request.json()) as { notify_provider?: string });
+                    return HttpResponse.json(settings({ notify_provider: 'email' }));
+                }),
+                ...defaultHandlers
+            );
+            renderWithProviders(<NotificationsTab />);
+            await screen.findByText(/Untested/i);
+            fireEvent.mouseDown(screen.getByRole('combobox'));
+            fireEvent.click(await screen.findByRole('option', { name: 'Email' }));
+            await waitFor(() => expect(patches).toContainEqual({ notify_provider: 'email' }));
+        });
+
+        it('b) with Email picked shows "Sent to pat@acme.test" and no token, chat id or webhook field', async () => {
+            server.use(
+                http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings({ notify_provider: 'email' }))),
+                pat(),
+                ...defaultHandlers
+            );
+            renderWithProviders(<NotificationsTab />);
+            expect(await screen.findByText('Sent to')).toBeInTheDocument();
+            expect(await screen.findByText('pat@acme.test')).toBeInTheDocument();
+            expect(screen.getByText(/Uses the mail server your admin set under Admin → Email/)).toBeInTheDocument();
+            expect(screen.queryByLabelText(/token|chat id|webhook/i)).toBeNull();
+            expect(screen.queryByRole('button', { name: /reveal|show/i })).toBeNull();
+        });
+
+        it('c) a failed Send Test shows the server sentence', async () => {
+            const msg = 'Email is not set up yet. Ask an admin to add the mail server under Admin → Email.';
+            server.use(
+                http.get(`${BASE}/me/preferences`, () => HttpResponse.json(settings({ notify_provider: 'email' }))),
+                http.post(`${BASE}/me/preferences/notify-test`, () =>
+                    HttpResponse.json({ ok: false, error: msg }, { status: 400 })
+                ),
+                pat(),
+                ...defaultHandlers
+            );
+            renderWithProviders(
+                <>
+                    <NotificationsTab />
+                    <Toast />
+                </>
+            );
+            await screen.findByText('pat@acme.test');
+            fireEvent.click(screen.getByRole('button', { name: /Send Test Message/i }));
+            expect(await screen.findByText(msg)).toBeInTheDocument();
         });
     });
 });

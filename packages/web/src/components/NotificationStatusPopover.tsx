@@ -57,7 +57,7 @@ export function NotificationStatusPopover({ anchorEl, open, onClose }: INotifica
                     ? endpoint
                         ? `Connected to ${endpoint}.`
                         : 'Set up, not tested yet.'
-                    : 'In-app notifications still arrive. Connect Telegram or Microsoft Teams to get them outside Atlas too.'}
+                    : 'In-app notifications still arrive. Connect Telegram, Teams, Slack or Email to get them outside Atlas too.'}
             </Typography>
             <Typography
                 data-testid="popover-unread"

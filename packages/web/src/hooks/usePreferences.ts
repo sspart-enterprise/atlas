@@ -14,11 +14,13 @@ export const PROVIDER_LABEL: Record<ExternalNotificationProvider, string> = {
 
 /**
  * Is the ACTIVE provider's channel configured (Telegram: token + chat id;
- * Teams and Slack: webhook)? Secrets are masked, so only the `_set` flags can answer.
+ * Teams and Slack: webhook; Email: a passed test)? Secrets are masked, so only the `_set` flags can answer.
  * A Telegram token left behind after a switch to Teams does not count.
  */
 export function isExternalChannelConnected(prefs: IUserPreferences | undefined): boolean {
     if (!prefs) return false;
+    // Email has no stored secret: the org's mail server is invisible here, so only a passed test counts.
+    if (prefs.notify_provider === 'email') return prefs.notify_last_test_ok === 1;
     return prefs.notify_provider !== 'telegram'
         ? prefs.notify_webhook_set
         : prefs.notify_token_set && !!prefs.notify_chat_id;

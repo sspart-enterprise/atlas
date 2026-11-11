@@ -1,7 +1,8 @@
 import { createServer, type Server } from 'node:http';
+import { createServer as createTcp, type AddressInfo, type Server as TcpServer } from 'node:net';
 import { test, expect } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
-import { FAKE_TELEGRAM_PORT, getPrefs, setPrefs } from '../helpers/api.js';
+import { FAKE_TELEGRAM_PORT, apiGet, getPrefs, setPrefs } from '../helpers/api.js';
 import { EXTERNAL_NOTIFICATION_EVENT_KEYS, EXTERNAL_NOTIFICATION_EVENT_LABELS } from '../../packages/shared/src/types/index.js';
 
 // Preferences → Notifications without sending anything: event toggles persist,
@@ -237,4 +238,70 @@ test('every event toggle persists both ways; quiet hours To, the same-time copy 
     await expect(page.getByText('Off — external notifications deliver at any hour.')).toBeVisible();
     await expect(page.getByLabel('Quiet hours from')).toBeDisabled();
     await expect.poll(async () => (await settings(request)).quiet_hours_enabled).toBe(false);
+});
+
+// A fake SMTP server (node:net): 220 greeting, 250 to EHLO/MAIL/RCPT, 354 to
+// DATA, 250 after the lone ".", 221 to QUIT. Records each DATA body.
+function startFakeSmtp(): Promise<{ server: TcpServer; port: number; messages: string[] }> {
+    const messages: string[] = [];
+    const server = createTcp((sock) => {
+        let buf = '';
+        let data: string | null = null;
+        sock.write('220 fake ESMTP\r\n');
+        sock.on('data', (chunk) => {
+            buf += chunk.toString();
+            let i: number;
+            while ((i = buf.indexOf('\r\n')) >= 0) {
+                const line = buf.slice(0, i);
+                buf = buf.slice(i + 2);
+                if (data !== null) {
+                    if (line === '.') {
+                        messages.push(data);
+                        data = null;
+                        sock.write('250 queued\r\n');
+                    } else data += line + '\n';
+                } else if (/^EHLO/i.test(line)) sock.write('250 fake\r\n');
+                else if (/^DATA/i.test(line)) {
+                    data = '';
+                    sock.write('354 go\r\n');
+                } else if (/^QUIT/i.test(line)) sock.end('221 bye\r\n');
+                else sock.write('250 ok\r\n');
+            }
+        });
+        sock.on('error', () => undefined);
+    });
+    return new Promise((r) =>
+        server.listen(0, '127.0.0.1', () => r({ server, port: (server.address() as AddressInfo).port, messages }))
+    );
+}
+
+test('Email: the admin sets the mail server, a test email and the user Send Test both reach it', async ({ page, request }) => {
+    const smtp = await startFakeSmtp();
+    const me = await apiGet<{ email: string }>(request, '/api/auth/me');
+    const before = (await getPrefs(request)).notify_provider;
+    try {
+        await goto(page, '/admin/email');
+        await page.getByLabel('SMTP host').fill('127.0.0.1');
+        await page.getByLabel('Security').click();
+        await page.getByRole('option', { name: /^None/ }).click();
+        await page.getByRole('spinbutton', { name: 'Port' }).fill(String(smtp.port));
+        await page.getByLabel('From address').fill('atlas@e2e.test');
+        await page.getByRole('button', { name: 'Save' }).click();
+        await expect(page.getByText('Mail server saved')).toBeVisible();
+        await page.getByRole('button', { name: 'Send test email' }).click();
+        await expect.poll(() => smtp.messages.length).toBe(1);
+        expect(smtp.messages[0]).toContain('Atlas test notification');
+
+        await goto(page, '/settings?tab=notifications');
+        await page.getByRole('combobox', { name: 'Notification provider' }).click();
+        await page.getByRole('option', { name: 'Email' }).click();
+        await expect(page.getByText(me.email)).toBeVisible();
+        await page.getByRole('button', { name: 'Send Test Message' }).click();
+        await expect.poll(() => smtp.messages.length).toBe(2);
+        expect(smtp.messages[1]).toMatch(new RegExp(`^To:.*${me.email.replace('.', '\\.')}`, 'mi'));
+        await expect(page.getByText(/^Connected/)).toBeVisible();
+    } finally {
+        await setPrefs(request, { notify_provider: before });
+        await new Promise<void>((r) => smtp.server.close(() => r()));
+    }
 });

@@ -18,6 +18,7 @@ import {
     type ExternalNotificationProvider,
 } from '@atlas/shared';
 import { PROVIDER_LABEL, usePreferences, useUpdatePreferences } from '../../hooks/usePreferences.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
@@ -29,6 +30,7 @@ const MONO = '"JetBrains Mono", monospace';
 
 export function NotificationsTab() {
     const { data: prefs } = usePreferences();
+    const me = useCurrentUser();
     const update = useUpdatePreferences();
     const toast = useToast();
 
@@ -149,7 +151,9 @@ export function NotificationsTab() {
     // the audit landed even when a value was actually saved.
     // `chatId` is not a secret, so it round-trips normally on GET.
     const canTest =
-        provider === 'telegram'
+        provider === 'email'
+            ? true
+            : provider === 'telegram'
             ? (!!token.trim() || tokenIsStored) && !!chatId.trim()
             : !!webhookUrl.trim() || webhookIsStored;
 
@@ -342,6 +346,7 @@ export function NotificationsTab() {
                             <MenuItem value="telegram">Telegram</MenuItem>
                             <MenuItem value="teams">Microsoft Teams</MenuItem>
                             <MenuItem value="slack">Slack</MenuItem>
+                            <MenuItem value="email">Email</MenuItem>
                         </Select>
                     </Row>
                     <Divider />
@@ -450,7 +455,18 @@ export function NotificationsTab() {
                             <Divider />
                         </>
                     )}
-                    {provider !== 'telegram' && (
+                    {provider === 'email' && (
+                        <>
+                            <Row label="Sent to">
+                                <Typography sx={{ fontFamily: MONO, fontSize: 13 }}>{me?.email}</Typography>
+                            </Row>
+                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, px: 2, py: 1 }}>
+                                Uses the mail server your admin set under Admin → Email. Send a test to confirm it works.
+                            </Typography>
+                            <Divider />
+                        </>
+                    )}
+                    {(provider === 'teams' || provider === 'slack') && (
                         <>
                             <Row label="Webhook URL *">
                                 <TextField
@@ -608,14 +624,14 @@ export function NotificationsTab() {
 
             <SettingsSection
                 title="Browser Push"
-                subtitle="Get a native browser notification for Atlas events on this device. It follows the same per-event switches and quiet hours as Telegram, Teams and Slack."
+                subtitle="Get a native browser notification for Atlas events on this device. It follows the same per-event switches and quiet hours as Telegram, Teams, Slack and Email."
             >
                 <WebPushRow />
             </SettingsSection>
 
             <SettingsSection
                 title="Per-Event Notifications"
-                subtitle="Each switch controls Telegram, Teams or Slack and browser push for that event. In-app notifications are always created; a send skipped here shows as Skipped in the Notification Log."
+                subtitle="Each switch controls Telegram, Teams, Slack or Email and browser push for that event. In-app notifications are always created; a send skipped here shows as Skipped in the Notification Log."
             >
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                     {EXTERNAL_NOTIFICATION_EVENT_KEYS.map((key, i) => {
@@ -668,7 +684,7 @@ export function NotificationsTab() {
 
             <SettingsSection
                 title="Quiet Hours"
-                subtitle="During quiet hours, Telegram, Teams and Slack messages and browser push are held and sent when the window ends, marked with the time they were raised. In-app notifications still arrive right away. Set From and To to the same time to turn the window off."
+                subtitle="During quiet hours, Telegram, Teams, Slack and Email messages and browser push are held and sent when the window ends, marked with the time they were raised. In-app notifications still arrive right away. Set From and To to the same time to turn the window off."
             >
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                     <Row label="Enable">
