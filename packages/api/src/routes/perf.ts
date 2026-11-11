@@ -6,9 +6,8 @@ import { readStats } from '../services/perf-stats.js';
 // GET /api/_perf/routes → JSON array of {method, route, count, p50_ms,
 // p95_ms, p99_ms, max_ms, last_status, last_seen_at}, slowest first.
 //
-// No auth beyond the standard Origin check that gates writes — reads
-// are allowed on localhost, and MCP token gates external clients. The
-// data is per-process in-memory only, resets on server restart.
+// Org admins only (`org_admin` in authz-routes.ts). The data is
+// per-process in-memory only, resets on server restart.
 //
 // Not intended for production observability — this is a lightweight
 // dev-time waterfall the UI can render on a debug tab. Prod should

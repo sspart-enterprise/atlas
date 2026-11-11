@@ -17,9 +17,8 @@ const UnsubscribeSchema = z.object({
 });
 
 export async function pushSubscriptionsRoutes(app: FastifyInstance) {
-    // Public — the browser fetches this BEFORE it can call subscribe(), so
-    // gating it behind the MCP token gate would create a chicken/egg loop.
-    // The VAPID public key is public by design (that's the V — "Voluntary").
+    // Any signed-in reader (`org_read`): the browser fetches this BEFORE it
+    // can call subscribe(). The VAPID public key is public by design.
     app.get('/api/push-subscriptions/vapid-public-key', async (_req, reply) => {
         return reply.send({ publicKey: await getVapidPublicKey() });
     });
