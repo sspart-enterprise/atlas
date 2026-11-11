@@ -7,6 +7,10 @@ import { ensureSetupToken } from '../services/setup.js';
 import { decrypt } from '../services/crypto.js';
 import { testLicense } from '../../tests/_license.js';
 import { getLicenseStatus, loadLicense } from '../services/license.js';
+import { runSeed } from '../db/seed.js';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 vi.mock('../services/license-key.js', async () => ({
     LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
@@ -195,5 +199,49 @@ describe('trial setup link', () => {
         const lines: string[] = [];
         await ensureSetupToken({ warn: (m: string) => lines.push(m) });
         expect(lines).toHaveLength(1);
+    });
+});
+
+describe('trial demo seed', () => {
+    const saved = { trial: process.env['ATLAS_TRIAL'], ws: process.env['ATLAS_WORKSPACE_PATH'] };
+    let scratch: string;
+    beforeEach(async () => {
+        scratch = mkdtempSync(join(tmpdir(), 'atlas-setup-trial-'));
+        process.env['ATLAS_WORKSPACE_PATH'] = join(scratch, 'ws');
+        await runSeed();
+    });
+    afterEach(async () => {
+        // The seed queues a real simulated run; let it finish before the next TRUNCATE.
+        await vi.waitFor(async () => {
+            const live = await testDb.selectFrom('workflow_runs').select('id').where('status', 'in', ['running', 'waiting_for_owner']).execute();
+            expect(live).toEqual([]);
+        }, { timeout: 60_000, interval: 500 });
+        for (const [k, v] of [['ATLAS_TRIAL', saved.trial], ['ATLAS_WORKSPACE_PATH', saved.ws]] as const) {
+            if (v === undefined) delete process.env[k];
+            else process.env[k] = v;
+        }
+        rmSync(scratch, { recursive: true, force: true });
+    }, 90_000);
+
+    it('trial mode: setup seeds the demo; outside trial mode it does not', async () => {
+        delete process.env['ATLAS_TRIAL'];
+        expect((await post(body((await ensureSetupToken(silent)) as string))).statusCode).toBe(201);
+        expect(await testDb.selectFrom('projects').select('id').execute()).toEqual([]);
+
+        await truncateAll();
+        await runSeed();
+        process.env['ATLAS_TRIAL'] = 'true';
+        expect((await post(body((await ensureSetupToken(silent)) as string))).statusCode).toBe(201);
+        expect(await testDb.selectFrom('projects').select('name').execute()).toEqual([{ name: 'Trial project' }]);
+    });
+
+    it('trial mode: a failing seed still completes setup', async () => {
+        process.env['ATLAS_TRIAL'] = 'true';
+        writeFileSync(join(scratch, 'file'), '');
+        process.env['ATLAS_WORKSPACE_PATH'] = join(scratch, 'file', 'ws');
+        const res = await post(body((await ensureSetupToken(silent)) as string));
+        expect(res.statusCode).toBe(201);
+        expect(await testDb.selectFrom('users').select('email').execute()).toEqual([{ email: 'admin@example.com' }]);
+        expect(await testDb.selectFrom('projects').select('id').execute()).toEqual([]);
     });
 });

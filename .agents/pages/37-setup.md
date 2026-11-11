@@ -59,6 +59,7 @@ None.
 - `400` for a bad licence → the API message ("License is not valid: …"); Back returns to step 3 to fix it
 - Any other error shows the API message.
 - A 401 here never triggers the global redirect-to-login (`api/api.ts` skips `/setup*`).
+- **Trial mode** (`ATLAS_TRIAL=true`): after the admin is created, the server seeds demo data (`seedTrial`, `services/trial-seed.ts`): project "Trial project" (`TRY`) on a local sample repo, the Quick change workflow (Tests runs `node --test`, no push or PR) and three Ready Tasks owned by the new admin. `TRY-1` is queued at once, so a simulated run is already going when the page lands on `/`; the other two are for the prospect to queue. A seed failure is logged and setup still succeeds, with an empty install.
 
 ## Connectivity
 - **Pages**: [Login](38-login.md) — where a completed install sends visitors; [Dashboard](01-dashboard.md) — post-setup target; [Settings](19-settings.md) — org name/timezone/workspace path later.

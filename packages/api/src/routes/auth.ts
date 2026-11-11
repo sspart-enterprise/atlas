@@ -4,6 +4,8 @@ import { getAuthConfig, loginLocal, updateSso } from '../services/auth.js';
 import { writeAudit } from '../services/audit.js';
 import { requireOrgAdmin, requireUser } from '../services/principal.js';
 import { completeSetup, getSetupStatus } from '../services/setup.js';
+import { seedTrial } from '../services/trial-seed.js';
+import { isTrial } from '../config.js';
 import {
     OIDC_FLOW_COOKIE,
     OidcLoginError,
@@ -31,6 +33,13 @@ export async function authRoutes(app: FastifyInstance) {
     app.post('/api/setup', async (req, reply) => {
         const body = SetupSchema.parse(req.body);
         const { user, session } = await completeSetup(body, requestMeta(req));
+        if (isTrial()) {
+            try {
+                await seedTrial(user.id);
+            } catch (err) {
+                req.log.error({ err }, '[trial] demo seed failed; the install works but starts empty');
+            }
+        }
         return reply
             .status(201)
             .header('set-cookie', sessionCookie(session.token, session.expires_at))
