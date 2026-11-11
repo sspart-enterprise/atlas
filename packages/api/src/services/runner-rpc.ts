@@ -239,9 +239,14 @@ async function readRemote(): Promise<void> {
     remote = next;
     for (const [id, info] of next) {
         const conn = connections.get(id);
-        // The runner process moved to another replica. A socket whose claim committed after this
-        // read started is newer than the row we read, so it stays.
-        if (conn && conn.claimSeq !== null && conn.claimSeq <= seqAtRead) {
+        if (conn) {
+            // A socket whose claim committed after this read started is newer than the row we read:
+            // it stays, and the runner is not mirrored.
+            if (conn.claimSeq === null || conn.claimSeq > seqAtRead) {
+                next.delete(id);
+                continue;
+            }
+            // The runner process moved to another replica.
             connections.delete(id);
             conn.socket.close(RUNNER_CLOSE.replaced, 'replaced');
         }
@@ -461,11 +466,14 @@ export function attachRunnerSocket(socket: ISocket, runner: RunnerRow): void {
         conn.lastSeen = Date.now();
         if (msg.type === 'heartbeat') {
             conn.liveJobs = new Set(msg.live_jobs);
+            if (connections.get(runner.id) !== conn) return;
+            // Also re-claims a released row: another replica's late claim can find its socket gone and
+            // mark the runner offline while this replica holds the live one.
             void db
                 .updateTable('runners')
-                .set({ last_seen_at: new Date().toISOString(), status: 'online' })
+                .set({ last_seen_at: new Date().toISOString(), status: 'online', connected_replica: replicaId() })
                 .where('id', '=', runner.id)
-                .where('connected_replica', '=', replicaId())
+                .where((eb) => eb.or([eb('connected_replica', '=', replicaId()), eb('connected_replica', 'is', null)]))
                 .execute()
                 .catch(() => undefined);
         } else if (msg.type === 'job.event') {

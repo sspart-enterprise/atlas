@@ -54,7 +54,7 @@ export interface IStartRunnerOptions {
 export interface IRunnerHandle {
     /** Resolves on the server's welcome; rejects when the server refuses this runner before that. */
     ready: Promise<string>;
-    /** Resolves with the reason whenever the server refuses this runner for good (revoked, version, a second process), also after it was online. */
+    /** Resolves with the reason whenever the server refuses this runner for good (revoked, version), also after it was online. A name held by another process is retried. */
     refused: Promise<Error>;
     /** Number of jobs running right now. */
     liveJobs: () => string[];
@@ -220,6 +220,10 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         else if (msg.type === 'pty.input') terminals.input(msg.session_id, msg.data);
         else if (msg.type === 'ack') rmSync(resultFile(msg.job_id), { force: true });
         else if (msg.type === 'refused') {
+            if (msg.reason === 'already_connected') {
+                log(`[runner] ${msg.message} retrying in ${backoff / 1000} s`);
+                return;
+            }
             log(`[runner] refused: ${msg.message}`);
             refuse(msg.message);
         }
@@ -252,14 +256,17 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         socket.onclose = (ev) => {
             if (ws === socket) ws = null;
             terminals.dropViewers();
-            if (ev.code === RUNNER_CLOSE.refused || ev.code === 1008) refuse(ev.reason || 'The server refused this runner');
+            // A name held elsewhere is not final: the holder may be an API replica that crashed
+            // and whose claim goes stale within a minute. Every other refusal is.
+            const heldElsewhere = ev.code === RUNNER_CLOSE.refused && ev.reason === 'already connected';
+            if ((ev.code === RUNNER_CLOSE.refused && !heldElsewhere) || ev.code === 1008) refuse(ev.reason || 'The server refused this runner');
             if (stopped || refused) return;
             const retry = () => {
                 if (stopped || refused) return;
                 reconnectTimer = setTimeout(connect, backoff);
                 backoff = Math.min(backoff * 2, 30_000);
             };
-            if (opened) return retry();
+            if (opened || heldElsewhere) return retry();
             // The upgrade itself was refused, and WebSocket does not say why. A
             // revoked token (or a deactivated user) is an HTTP 401 there: ask
             // once over plain HTTP, so a dead token ends the runner instead of

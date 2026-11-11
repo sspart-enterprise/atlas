@@ -6,6 +6,7 @@ import { sql } from 'kysely';
 import { connectFake, makeSharedRunner, until } from '../../tests/_fake-runner.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { DEVICE_CODE_TTL_MS, hashRunnerToken, runnerByToken } from '../services/runners.js';
+import { replicaState, setReplicaState } from '../services/replica.js';
 
 let app: FastifyInstance;
 
@@ -104,6 +105,19 @@ describe('runner token', () => {
         }
         // A forged runner token is no principal at all.
         expect((await app.inject({ method: 'GET', url: '/api/projects', headers: { authorization: 'Bearer atrn_forged' } })).statusCode).toBe(401);
+    });
+
+    it('a draining replica refuses the gateway with 503, so the runner retries elsewhere', async () => {
+        const { cookie } = await createTestUser();
+        const { token } = await register(cookie);
+        const before = replicaState();
+        setReplicaState('draining');
+        try {
+            const res = await app.inject({ method: 'GET', url: '/api/runners/connect', headers: { authorization: `Bearer ${token}` } });
+            expect(res.statusCode).toBe(503);
+        } finally {
+            setReplicaState(before);
+        }
     });
 
     it('a session cannot open the gateway', async () => {

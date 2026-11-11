@@ -379,6 +379,24 @@ describe('runner client', () => {
         srv.server.close();
     });
 
+    it('keeps retrying while another process holds its name (the old claim may be from a crashed API replica)', async () => {
+        const srv = await wsServer();
+        const { opts, lines } = base(srv.url);
+        const runner = await startRunner(opts);
+        try {
+            const peer = await srv.next();
+            peer.send({ type: 'refused', reason: 'already_connected', message: 'Runner "laptop" is already connected from another process.' });
+            peer.close(RUNNER_CLOSE.refused, 'already connected');
+            const again = await srv.next();
+            again.send({ type: 'welcome', runner_id: 'r-1', name: 'laptop' });
+            await expect(runner.ready).resolves.toBe('r-1');
+            expect(lines.some((l) => l.includes('already connected from another process') && l.includes('retrying'))).toBe(true);
+        } finally {
+            await runner.stop();
+            srv.server.close();
+        }
+    });
+
     it('reports a refusal that comes after it was online (revoked while connected)', async () => {
         const srv = await wsServer();
         const { opts } = base(srv.url);

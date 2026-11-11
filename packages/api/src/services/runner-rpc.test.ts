@@ -484,6 +484,26 @@ describe('across replicas: presence', () => {
         await until(() => !isRunnerOnline(runner.id), 'gone');
         expect(drops).toEqual([runner.id]);
     });
+    it('g3) a heartbeat re-claims a row another replica’s late claim left offline', async () => {
+        await helloAs(sock, runner, { instance: 'i1' });
+        await setRunner(runner.id, { status: 'offline', connected_replica: null });
+        sock.receive({ type: 'heartbeat', live_jobs: [], live_sessions: [] });
+        await until(async () => (await runnerRow(runner.id)).status === 'online', 'healed');
+        expect((await runnerRow(runner.id)).connected_replica).toBe(replicaId());
+    });
+    it('g4) a heartbeat leaves alone a row another replica holds', async () => {
+        await helloAs(sock, runner, { instance: 'i1' });
+        await setRunner(runner.id, { status: 'offline', connected_replica: peer.id });
+        sock.receive({ type: 'heartbeat', live_jobs: [], live_sessions: [] });
+        await settle();
+        expect(await runnerRow(runner.id)).toMatchObject({ status: 'offline', connected_replica: peer.id });
+    });
+    it('g5) a runner held here is not mirrored, and a read older than its claim leaves it alone', async () => {
+        await helloAs(sock, runner, { instance: 'i1' });
+        await refreshRemoteRunners();
+        expect(onlineRunnerIds()).toEqual([runner.id]);
+        expect(sock.closed).toBeNull();
+    });
     it('h) a dead replica’s runners go offline', async () => {
         await setRunner(runner.id, { status: 'online', connected_replica: 'dead1' });
         await releaseRunnersOf('dead1');

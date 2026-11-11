@@ -1,8 +1,9 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from '@fastify/websocket';
 import { RunnerApproveSchema, RunnerDeviceCodeSchema, RunnerDeviceTokenSchema, UpdateRunnerSchema } from '@atlas/shared';
 import { requireOrgAdmin, requireUser } from '../services/principal.js';
 import { attachRunnerSocket } from '../services/runner-rpc.js';
+import { replicaState } from '../services/replica.js';
 import {
     approveDeviceCode,
     connectRequest,
@@ -85,7 +86,11 @@ export async function runnersRoutes(app: FastifyInstance) {
         return reply.status(204).send();
     });
 
-    app.get('/api/runners/connect', { websocket: true }, (sock: WebSocket, req: FastifyRequest) => {
+    // Draining: refused before the upgrade, so the runner retries (through the balancer, on a live replica).
+    const notDraining = async (_req: FastifyRequest, reply: FastifyReply) => {
+        if (replicaState() === 'draining') return reply.code(503).send({ error: 'draining' });
+    };
+    app.get('/api/runners/connect', { websocket: true, preHandler: notDraining }, (sock: WebSocket, req: FastifyRequest) => {
         // The principal hook resolved the runner token; authz admitted only a runner.
         /* v8 ignore next -- unreachable: the authz preHandler refuses any other principal (rule 'runner') before the upgrade */
         if (req.principal?.kind !== 'runner') {
