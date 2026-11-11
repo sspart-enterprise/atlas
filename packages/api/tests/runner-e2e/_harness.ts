@@ -20,6 +20,7 @@ const RUNNER_BIN = fileURLToPath(new URL('../../../runner/bin/atlas-runner.mjs',
 const FAKE_CLAUDE = fileURLToPath(new URL('./fake-claude.mjs', import.meta.url));
 const FAKE_CODEX = fileURLToPath(new URL('./fake-codex.mjs', import.meta.url));
 const FAKE_GH = fileURLToPath(new URL('./fake-gh.cjs', import.meta.url));
+const FAKE_GLAB = fileURLToPath(new URL('./fake-glab.cjs', import.meta.url));
 const IS_WIN = process.platform === 'win32';
 
 export const scratch = mkdtempSync(join(tmpdir(), 'atlas-runner-e2e-'));
@@ -49,7 +50,7 @@ export function freePort(): Promise<number> {
     });
 }
 
-/** `claude`, `codex` and `gh` on the runners' PATH are the fakes in this folder. */
+/** `claude`, `codex`, `gh` and `glab` on the runners' PATH are the fakes in this folder. */
 export function installFakeClis(): void {
     mkdirSync(fakeBin, { recursive: true });
     for (const [shim, script] of [
@@ -62,15 +63,20 @@ export function installFakeClis(): void {
             chmodSync(shim, 0o755);
         }
     }
-    if (IS_WIN) {
-        try {
-            linkSync(process.execPath, join(fakeBin, 'gh.exe'));
-        } catch {
-            copyFileSync(process.execPath, join(fakeBin, 'gh.exe'));
+    for (const [bin, script] of [
+        ['gh', FAKE_GH],
+        ['glab', FAKE_GLAB],
+    ] as const) {
+        if (IS_WIN) {
+            try {
+                linkSync(process.execPath, join(fakeBin, `${bin}.exe`));
+            } catch {
+                copyFileSync(process.execPath, join(fakeBin, `${bin}.exe`));
+            }
+        } else {
+            writeFileSync(join(fakeBin, bin), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
+            chmodSync(join(fakeBin, bin), 0o755);
         }
-    } else {
-        writeFileSync(join(fakeBin, 'gh'), `#!/bin/sh\nexec "${process.execPath}" "${FAKE_GH}" "$@"\n`);
-        chmodSync(join(fakeBin, 'gh'), 0o755);
     }
 }
 
@@ -103,8 +109,8 @@ export async function machine(label: string): Promise<IMachine> {
         GIT_COMMITTER_NAME: `Runner ${label}`,
         GIT_COMMITTER_EMAIL: `${label}@runner.test`,
     });
-    // gh.exe is node.exe (see fake-gh.cjs): the preload makes it gh, and is a no-op in every other node.
-    if (IS_WIN) env['NODE_OPTIONS'] = `${env['NODE_OPTIONS'] ?? ''} --require "${FAKE_GH.split('\\').join('/')}"`.trim();
+    // gh.exe and glab.exe are node.exe (see fake-gh.cjs): each preload makes one of them its CLI, and is a no-op in every other node.
+    if (IS_WIN) env['NODE_OPTIONS'] = [env['NODE_OPTIONS'] ?? '', ...[FAKE_GH, FAKE_GLAB].map((f) => `--require "${f.split('\\').join('/')}"`)].join(' ').trim();
     return { home, workspace: join(home, 'work'), proxyPort: await freePort(), env };
 }
 

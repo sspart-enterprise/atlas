@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { IFsEntry, ILocalRpcPayload, ILocalRpcResult } from '@atlas/shared';
+import { assertGlabHost } from './git.js';
 import { clonePath } from './layout.js';
 
 const exec = promisify(execFile);
@@ -46,6 +47,30 @@ async function drives(): Promise<IFsEntry[]> {
     return found.filter((d): d is string => d !== null).map((d) => ({ name: d, is_directory: true }));
 }
 
+const MR_URL = /^https?:\/\/([^/@?#\s]+)\/(.+?)\/-\/merge_requests\/(\d+)/;
+
+/** The MR as GitLab's REST API returns it, plus its failed jobs when its pipeline failed: what the server's REST read folds. */
+async function glabMrView(url: string): Promise<ILocalRpcResult> {
+    const m = MR_URL.exec(url);
+    if (!m) throw new Error('Not a merge request URL');
+    // The regex has no optional group: a match fills all three.
+    const [host, path, iid] = [m[1]!.toLowerCase(), m[2]!, m[3]!];
+    await assertGlabHost(host);
+    // One argv token: a host can never be read as another flag. No shell.
+    const api = async (endpoint: string) => (await exec('glab', ['api', `--hostname=${host}`, endpoint], { timeout: 30_000, windowsHide: true })).stdout.toString();
+    const project = `projects/${encodeURIComponent(path)}`;
+    const mr = JSON.parse(await api(`${project}/merge_requests/${iid}`)) as { head_pipeline?: { id?: unknown; status?: string } | null };
+    const pipeline = mr.head_pipeline;
+    let failed_jobs: unknown = null;
+    if (pipeline?.status === 'failed' && Number.isInteger(pipeline.id)) {
+        failed_jobs = await api(`${project}/pipelines/${String(pipeline.id)}/jobs?scope[]=failed&per_page=100`).then(
+            (out) => JSON.parse(out) as unknown,
+            () => null,
+        );
+    }
+    return { json: JSON.stringify({ mr, failed_jobs }) };
+}
+
 /** `local.rpc`: the standalone terminal's folder picker and Reveal, on this machine. */
 export async function localRpc(workspace: string, p: ILocalRpcPayload, opener: Opener): Promise<ILocalRpcResult> {
     switch (p.op) {
@@ -76,6 +101,7 @@ export async function localRpc(workspace: string, p: ILocalRpcPayload, opener: O
             return { path, opened_in: await opener(path) };
         }
         case 'gh.prView': {
+            if (p.provider === 'gitlab') return glabMrView(p.url);
             // A URL, never an option: argv goes to gh as is, with no shell.
             if (!/^https?:\/\//.test(p.url)) throw new Error('Not a pull request URL');
             const { stdout } = await exec('gh', ['pr', 'view', p.url, '--json', p.fields.join(',')], { timeout: 30_000, windowsHide: true });

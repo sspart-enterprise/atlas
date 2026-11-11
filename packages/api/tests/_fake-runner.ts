@@ -13,9 +13,10 @@ export const SIMULATED_CAPS: IRunnerCapabilities = {
     ollama: false,
     codex: false,
     gh: false,
+    glab: false,
     git: true,
     versions: {},
-    logged_in: { gh: null },
+    logged_in: { gh: null, glab: null },
     simulated: true,
 };
 

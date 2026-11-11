@@ -1082,6 +1082,7 @@ describe('cleanupWorktreeAfterPush', () => {
             // `/tmp/fake-git-config`, so the fetch goes through the
             // mock harmlessly.
             credentialId: 'cred-test',
+            gitUrl: 'https://github.com/o/r',
             repoGitPath: '/repos/atlas',
             worktreePath: '/repos/worktrees/p1/atlas__dev__ATL-300',
             branch: 'atlas/dev/ATL-300',
@@ -1490,6 +1491,7 @@ describe('cleanupWorktreeAfterPush', () => {
             // "skipped when null" test below for the no-credential
             // path. This existing test asserts Step 4 *does* run.
             credentialId: 'cred-test',
+            gitUrl: 'https://github.com/o/r',
             repoGitPath: '/repos/atlas',
             worktreePath: '/repos/worktrees/p1/atlas__dev__ATL-305',
             branch: 'atlas/dev/ATL-305',
@@ -1542,6 +1544,7 @@ describe('cleanupWorktreeAfterPush', () => {
             // fire (otherwise it'd be skipped). The mock above throws
             // for the fetch+--prune args.
             credentialId: 'cred-test',
+            gitUrl: 'https://github.com/o/r',
             repoGitPath: '/repos/atlas',
             worktreePath: '/repos/worktrees/p1/atlas__dev__ATL-306',
             branch: 'atlas/dev/ATL-306',
@@ -1706,6 +1709,29 @@ describe('cleanupWorktreeAfterPush', () => {
         expect(execFileMock.mock.calls.some(([, args]) => Array.isArray(args) && args.includes('fetch'))).toBe(false);
         expect(execFileMock.mock.calls.some(([, , o]) => (o as { env?: NodeJS.ProcessEnv } | undefined)?.env?.GIT_CONFIG_GLOBAL)).toBe(false);
         expect(result.warnings).toContain(`fetch --prune skipped: ${msg}`);
+    });
+});
+
+describe('cleanup with a credential but no repo URL', () => {
+    it('builds no credentialed config, so the provider check cannot be skipped', async () => {
+        const { cleanupWorktreeAfterPush } = await import('./worktree-orchestrator.js');
+        buildGitConfigMock.mockClear();
+        execFileMock.mockImplementation(() => ({ stdout: '', stderr: '' }));
+
+        // The type requires gitUrl with a credential; a caller that slips past it still sends no token.
+        const result = await cleanupWorktreeAfterPush({
+            itemId: null,
+            projectId: 'p1',
+            credentialId: 'cred-abc',
+            gitUrl: null,
+            repoGitPath: '/repos/atlas',
+            worktreePath: '/repos/worktrees/p1/atlas__dev__ATL-313',
+            branch: 'atlas/dev/ATL-313',
+        } as never);
+
+        expect(buildGitConfigMock).not.toHaveBeenCalled();
+        expect(execFileMock.mock.calls.some(([, args]) => Array.isArray(args) && args.includes('fetch'))).toBe(false);
+        expect(result.warnings).toContain('fetch --prune skipped: no repo URL to check credential cred-abc against');
     });
 });
 

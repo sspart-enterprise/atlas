@@ -94,6 +94,12 @@ describe('hello', () => {
         expect(isRunnerOnline(runner.id)).toBe(false);
     });
 
+    it('refuses a protocol 3 runner (before GitLab) with the update message', async () => {
+        const sock = await connect(runner, { protocol: 3 });
+        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('Update your runner: this server speaks runner protocol 4, yours speaks 3.') });
+        expect(isRunnerOnline(runner.id)).toBe(false);
+    });
+
     it('refuses a second process using the same runner', async () => {
         const first = await connect();
         const second = await connect(runner, { instance: 'inst-2' });

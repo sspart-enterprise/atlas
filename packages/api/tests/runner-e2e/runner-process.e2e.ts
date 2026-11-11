@@ -3,7 +3,7 @@
 // registered through its own device-code flow, against this API listening on
 // loopback in runner mode. AI is ON in the runner; `claude` on its PATH is
 // tests/runner-e2e/fake-claude.mjs, `codex` is tests/runner-e2e/fake-codex.mjs
-// and `gh` is tests/runner-e2e/fake-gh.cjs. Nothing in the gateway, the engine or the
+// `gh` is tests/runner-e2e/fake-gh.cjs and `glab` fake-glab.cjs. Nothing in the gateway, the engine or the
 // runner is mocked; the in-process twin is src/services/runner-integration.test.ts.
 //
 // The cases share one org, one project and two personal runners (plus a
@@ -316,6 +316,41 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
             expect(await statusOf()).toBe('done');
             expect(a.proc.count(/\[job\] local\.rpc /)).toBeGreaterThanOrEqual(2);
         } finally {
+            await testDb.updateTable('workflows').set({ raises_pr: false }).where('id', '=', workflowId).execute();
+        }
+    });
+
+    it('closes a Task whose MR merged on a GitLab repo with no server credential: the owner’s runner opens and reads it with glab', async () => {
+        const glUrl = 'https://gitlab.com/atlas-e2e-fake/repo.git';
+        const repo = await testDb.selectFrom('project_repos').select('git_path').where('project_id', '=', projectId).executeTakeFirstOrThrow();
+        // The runner's git reads the "GitLab" repo from the local one, whether or not it has cloned it yet.
+        const gitconfig = join(a.m.home, '.gitconfig');
+        execFileSync('git', ['config', '--file', gitconfig, `url.${repo.git_path}.insteadOf`, glUrl]);
+        await testDb.updateTable('workflows').set({ raises_pr: true }).where('id', '=', workflowId).execute();
+        await testDb.updateTable('project_repos').set({ git_url: glUrl }).where('project_id', '=', projectId).execute();
+        try {
+            const itemId = await queueTask(projectId, workflowId, admin.id, 'E2E MR via runner glab');
+            await kickWorkflowDispatch('test');
+            expect(await finished(itemId)).toMatchObject({ status: 'completed', park_reason: null, runner_id: a.runnerId });
+            const statusOf = async () => (await testDb.selectFrom('items').select('status').where('id', '=', itemId).executeTakeFirstOrThrow()).status;
+            const link = () => testDb.selectFrom('item_external_links').select(['url', 'pr_state']).where('item_id', '=', itemId).executeTakeFirstOrThrow();
+            expect(await link()).toEqual({ url: 'https://gitlab.com/atlas-e2e-fake/repo/-/merge_requests/7', pr_state: null });
+            // The run is marked completed a moment before its Task moves to review.
+            await until('the Task in review', async () => (await statusOf()) === 'in_review');
+            expect(readFileSync(join(a.m.home, 'fake-glab-mr-body.md'), 'utf8')).toContain('## Run receipt');
+
+            await testDb.updateTable('item_external_links').set({ pr_state_checked_at: null }).where('item_id', '=', itemId).execute();
+            await externalLinks.syncReviewedTaskPrs();
+            expect((await link()).pr_state).toBe('open');
+
+            writeFileSync(join(a.m.home, 'fake-glab.json'), JSON.stringify({ state: 'merged' }));
+            await testDb.updateTable('item_external_links').set({ pr_state_checked_at: null }).where('item_id', '=', itemId).execute();
+            await externalLinks.syncReviewedTaskPrs();
+            expect((await link()).pr_state).toBe('merged');
+            expect(await statusOf()).toBe('done');
+        } finally {
+            execFileSync('git', ['config', '--file', gitconfig, '--remove-section', `url.${repo.git_path}`]);
+            await testDb.updateTable('project_repos').set({ git_url: '' }).where('project_id', '=', projectId).execute();
             await testDb.updateTable('workflows').set({ raises_pr: false }).where('id', '=', workflowId).execute();
         }
     });

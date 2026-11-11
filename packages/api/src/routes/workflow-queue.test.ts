@@ -9,7 +9,7 @@ vi.mock('../routes/events.js', () => ({
 
 import { buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
+import { insertAgent, insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
 import { SIMULATED_CAPS, connectFake, makeRunner, makeSharedRunner } from '../../tests/_fake-runner.js';
 import { resetRunnerGateway } from '../services/runner-rpc.js';
 
@@ -389,6 +389,32 @@ describe('GET /api/dashboard pipelines', () => {
             await testDb.updateTable('runners').set({ max_parallel_jobs: 1 }).where('id', '=', runner.id).execute();
             await run('r-busy', 'wf-dev', null, 'running', { runner_id: runner.id });
             expect(await getQueue()).toMatchObject({ owners_without_runner: [user.id], runner_wait_reasons: { [user.id]: 'all runners busy (max_parallel_jobs)' } });
+        } finally {
+            resetRunnerGateway();
+            process.env['ATLAS_EXECUTION'] = prev;
+        }
+    });
+
+    it('in runner mode, a CLI login a Task needs for its repo is that Task\'s wait, not its owner\'s', async () => {
+        const prev = process.env['ATLAS_EXECUTION'];
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        try {
+            await workflow('wf-dev', 'p1');
+            await testDb.updateTable('workflows').set({ raises_pr: true, push_code: true }).where('id', '=', 'wf-dev').execute();
+            await insertProjectRepo('p1', { id: 'repo-gl', git_url: 'https://gitlab.com/acme/api.git' });
+            const { user } = await createTestUser({ org_role: 'member' });
+            await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'On GitLab', status: 'ready', repo_ids: ['repo-gl'] });
+            await insertItem({ id: 'ATL-2', type: 'task', project_id: 'p1', title: 'On GitHub', status: 'ready' });
+            await testDb.updateTable('items').set({ owner_user_id: user.id }).where('id', 'in', ['ATL-1', 'ATL-2']).execute();
+            await queueFor('wf-dev', 'ATL-1', 'ATL-2');
+            const runner = await makeRunner('laptop', user.id);
+            await connectFake(runner, { capabilities: { ...SIMULATED_CAPS, simulated: false, gh: true, logged_in: { gh: true, glab: null } } });
+
+            const q = await getQueue();
+            expect(q.task_wait_reasons).toEqual({ 'ATL-1': 'GitLab CLI not logged in' });
+            // The owner's GitHub Task can start: the owner is not marked as waiting.
+            expect(q.owners_without_runner).toEqual([]);
+            expect(q.runner_wait_reasons).toEqual({});
         } finally {
             resetRunnerGateway();
             process.env['ATLAS_EXECUTION'] = prev;

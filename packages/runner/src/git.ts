@@ -13,7 +13,7 @@ import { checkoutLayout, clonePath } from './layout.js';
 
 const exec = promisify(execFile);
 
-// The runner uses the user's own git credential helper, `gh` login
+// The runner uses the user's own git credential helper, `gh`/`glab` login
 // and commit identity. Only GIT_TERMINAL_PROMPT=0 is kept, so a missing login
 // fails fast instead of hanging a job on a prompt nobody sees.
 function gitEnv(): NodeJS.ProcessEnv {
@@ -182,6 +182,51 @@ async function openPr(path: string, branch: string, base: string, title: string,
     }
 }
 
+/**
+ * GITLAB_TOKEN reaches whatever host glab is pointed at, so glab only ever
+ * talks to the host it is configured for (`glab config get host`: GITLAB_HOST,
+ * else its config, else its default), whatever host the server named.
+ */
+export async function assertGlabHost(host: string): Promise<void> {
+    const { stdout } = await exec('glab', ['config', 'get', 'host'], { timeout: 15_000, windowsHide: true });
+    const own = stdout.toString().trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '').toLowerCase();
+    if (host.toLowerCase() !== own) throw new Error(`${host} is not the GitLab host this runner's glab uses (${own}). Set GITLAB_HOST on the runner to change it.`);
+}
+
+/** `host[:port]` of an http(s) URL; anything else (a path, `git@host:`) as written, which no host equals. */
+function urlHost(url: string): string {
+    try {
+        return new URL(url).host;
+    } catch {
+        return url;
+    }
+}
+
+const MR_URL = /https?:\/\/\S+\/-\/merge_requests\/\d+/g;
+
+/** `--repo` names the project the server asked for, so glab talks to the host just checked, not whatever the checkout's remote says. */
+async function openMr(path: string, repoUrl: string, branch: string, base: string, title: string, body: string): Promise<IGitOpResult> {
+    // GLAB_NO_PROMPT (NO_PROMPT is deprecated): glab asks nothing a job could never answer.
+    const glab = (args: string[]) => exec('glab', args, { cwd: path, env: { ...gitEnv(), GLAB_NO_PROMPT: 'true' }, timeout: 120_000, windowsHide: true });
+    try {
+        await assertGlabHost(urlHost(repoUrl));
+        const { stdout } = await glab(['mr', 'create', '--repo', repoUrl, '--source-branch', branch, '--target-branch', base, '--title', title, '--description', body, '--yes']);
+        const out = stdout.toString();
+        const url = out.match(MR_URL)?.pop();
+        return url ? { url } : { url: null, message: `glab printed no merge request URL: ${out.trim()}` };
+    } catch (err) {
+        const text = errText(err);
+        if (!/already exists/i.test(text)) return { url: null, message: text };
+        try {
+            await glab(['mr', 'update', branch, '--repo', repoUrl, '--title', title, '--description', body]);
+            const { stdout } = await glab(['mr', 'view', branch, '--repo', repoUrl, '--output', 'json']);
+            return { url: (JSON.parse(stdout.toString()) as { web_url: string }).web_url };
+        } catch (editErr) {
+            return { url: null, message: errText(editErr) };
+        }
+    }
+}
+
 /** Never rejects: a non-zero exit (`diff --no-index` differing, a missing ref) is an answer, not a failure. */
 async function gitExec(path: string, args: string[]): Promise<IGitOpResult> {
     if (!existsSync(path)) throw new Error(`The checkout is not on this runner (${path})`);
@@ -216,7 +261,9 @@ export async function gitOp(workspace: string, payload: IGitOpPayload): Promise<
             case 'push':
                 return push(path, payload.target, repo.default_branch);
             case 'openPr':
-                return openPr(path, payload.branch, payload.base, payload.title, payload.body);
+                return payload.provider === 'gitlab'
+                    ? openMr(path, repo.url, payload.branch, payload.base, payload.title, payload.body)
+                    : openPr(path, payload.branch, payload.base, payload.title, payload.body);
             case 'exec':
                 return gitExec(path, payload.args);
             case 'cleanup': {

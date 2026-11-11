@@ -24,7 +24,7 @@ function runner(over: Partial<IRunner> = {}): IRunner {
         hostname: 'mia-mbp',
         os: 'darwin',
         version: '0.2.0',
-        capabilities: { claude: true, copilot: false, ollama: true, codex: false, gh: true, git: true, versions: {}, logged_in: { gh: false }, simulated: false },
+        capabilities: { claude: true, copilot: false, ollama: true, codex: false, gh: true, glab: true, git: true, versions: {}, logged_in: { gh: false, glab: false }, simulated: false },
         workspace_path: '/w',
         max_parallel_jobs: 2,
         status: 'online',
@@ -55,6 +55,8 @@ describe('My runners', () => {
         expect(within(row).getByText('claude')).toBeInTheDocument();
         expect(within(row).getByText('agent.run')).toBeInTheDocument();
         expect(within(row).getByText(/isn’t logged into GitHub/)).toBeInTheDocument();
+        expect(within(row).getByText('glab')).toBeInTheDocument();
+        expect(within(row).getByText(/isn’t logged into GitLab/)).toBeInTheDocument();
         expect(screen.getByText(/atlas-runner configure --url/)).toBeInTheDocument();
         // Installed from this server, at its own version.
         expect(screen.getByText(new RegExp(`npm i -g --allow-scripts=node-pty,esbuild ${window.location.origin}/runner/atlas-runner.tgz`))).toBeInTheDocument();
@@ -93,7 +95,7 @@ describe('My runners', () => {
                     runner({
                         id: 'r-3',
                         name: 'sim',
-                        capabilities: { claude: false, copilot: true, ollama: false, codex: true, gh: false, git: true, versions: {}, logged_in: { gh: false }, simulated: true },
+                        capabilities: { claude: false, copilot: true, ollama: false, codex: true, gh: false, glab: false, git: true, versions: {}, logged_in: { gh: false, glab: false }, simulated: true },
                         live_jobs: [],
                     }),
                 ]),
@@ -115,6 +117,7 @@ describe('My runners', () => {
         expect(within(sim).getByText('codex')).toBeInTheDocument();
         // gh not installed, so no "not logged into GitHub" nag.
         expect(within(sim).queryByText(/isn’t logged into GitHub/)).not.toBeInTheDocument();
+        expect(within(sim).queryByText(/isn’t logged into GitLab/)).not.toBeInTheDocument();
         // The admin view has no Add runner card and no "none online" nag.
         expect(screen.queryByText('Add runner')).not.toBeInTheDocument();
         expect(screen.queryByText(/No runner online/)).not.toBeInTheDocument();

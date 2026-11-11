@@ -20,7 +20,7 @@ function runner(over: Partial<IRunner>): IRunner {
         hostname: 'mia-mbp',
         os: 'darwin',
         version: '0.2.0',
-        capabilities: { claude: true, copilot: false, ollama: false, codex: false, gh: true, git: true, versions: {}, logged_in: { gh: true }, simulated: false },
+        capabilities: { claude: true, copilot: false, ollama: false, codex: false, gh: true, glab: false, git: true, versions: {}, logged_in: { gh: true, glab: null }, simulated: false },
         workspace_path: '/w',
         max_parallel_jobs: 1,
         status: 'online',

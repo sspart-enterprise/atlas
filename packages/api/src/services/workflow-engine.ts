@@ -138,7 +138,7 @@ async function loopBudget(run: Pick<RunRow, 'workflow_id'>): Promise<number> {
 async function loadItem(itemId: string) {
     return db
         .selectFrom('items')
-        .select(['id', 'type', 'title', 'status', 'project_id', 'worktree_branch', 'owner_user_id'])
+        .select(['id', 'type', 'title', 'status', 'project_id', 'worktree_branch', 'owner_user_id', 'repo_ids'])
         .where('id', '=', itemId)
         .executeTakeFirst();
 }
@@ -324,7 +324,7 @@ export async function startWorkflowRun(
     let runnerId: string | null = parent ? parent.run.runner_id : (opts.runnerId ?? null);
     if (!parent && !runnerId && executionMode() === 'runner') {
         const userId = item?.owner_user_id ?? opts.startedByUserId ?? workflow.run_as_user_id ?? null;
-        const fit = await runnerFit(userId, workflow, item ? item.project_id : null);
+        const fit = await runnerFit(userId, workflow, item ? item.project_id : null, item?.repo_ids ?? null);
         if ('runner_id' in fit) runnerId = fit.runner_id;
         else if (fit.reason !== RUNNER_WAIT.none) throw new WorkflowStartError('conflict', `No runner can take this now: ${fit.reason}.`);
         else {
@@ -1976,10 +1976,10 @@ async function startReadyItems(
     while (started < free) {
         const itemId = await oldestReadyItem(wf.id, readyByLastFire, skip);
         if (!itemId) break;
-        const item = await db.selectFrom('items').select(['owner_user_id', 'project_id']).where('id', '=', itemId).executeTakeFirst();
+        const item = await db.selectFrom('items').select(['owner_user_id', 'project_id', 'repo_ids']).where('id', '=', itemId).executeTakeFirst();
         let runnerId: string | null = null;
         if (executionMode() === 'runner') {
-            runnerId = await pickRunner(item?.owner_user_id ?? null, wf, item?.project_id ?? null);
+            runnerId = await pickRunner(item?.owner_user_id ?? null, wf, item?.project_id ?? null, item?.repo_ids ?? null);
             if (!runnerId) {
                 skip.push(itemId);
                 continue;

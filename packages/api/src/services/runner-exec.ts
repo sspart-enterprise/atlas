@@ -16,6 +16,7 @@ import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { callRunner, onlineRunnerIds, runnerInfo, RunnerGoneError } from './runner-rpc.js';
 import { runRepos } from './run-repos.js';
+import { projectReposService } from './project-repos.js';
 import { mergeSecrets } from './secret-substitution.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService } from './project-env-file.js';
@@ -151,9 +152,33 @@ export const RUNNER_WAIT = {
     none: 'no runner online',
     busy: 'all runners busy (max_parallel_jobs)',
     gh: 'GitHub CLI not logged in',
+    glab: 'GitLab CLI not logged in',
     cli: (name: string) => `missing CLI ${name}`,
     labels: (missing: string[]) => `no runner labelled ${missing.join(', ')}`,
 } as const;
+
+type PrCli = 'gh' | 'glab';
+/** The order a missing login is reported in. */
+const PR_CLIS: PrCli[] = ['gh', 'glab'];
+
+/**
+ * The CLI logins the runner needs to open the Task's PRs itself: each repo's
+ * provider CLI, except a host with no PRs and one the server opens with the
+ * repo's credential. No project, or a project with no repos: `gh`, as before
+ * providers.
+ */
+async function prLogins(projectId: string | null, repoIds: string[] | null): Promise<Set<PrCli>> {
+    const repos = projectId ? await projectReposService.forTask({ project_id: projectId, repo_ids: repoIds ?? [] }) : [];
+    if (repos.length === 0) return new Set(['gh']);
+    // Loaded on use: this module sits in runner-rpc's import graph, which must not hold the provider records (Task 2).
+    const { providerFor } = await import('./git-providers/index.js');
+    return new Set(
+        repos.flatMap((r) => {
+            const pr = providerFor(r.git_url).pr;
+            return pr && !(pr.serverOpensWithCredential && r.credential_id) ? [pr.cli] : [];
+        }),
+    );
+}
 
 /** What `max_parallel_jobs` limits: top-level workflow runs running on the runner. */
 const LIVE_RUNS = sql<string>`(select count(*) from workflow_runs w where w.runner_id = r.id and w.status = 'running' and w.parent_workflow_run_id is null)`;
@@ -163,8 +188,8 @@ export type FitWorkflow = { graph: IWorkflowGraph; raises_pr: boolean; push_code
 /**
  * Dispatch: an online, non-revoked runner of `userId`, or a shared runner
  * when `projectId` allows them, that carries the workflow's labels, has the
- * CLIs its agents need (plus a logged-in `gh` when it raises a PR) and a free
- * slot. The owner's runner wins over a shared one, then fewest live runs.
+ * CLIs its agents need (plus a logged-in `gh`/`glab` for the Task's repos when
+ * it raises a PR) and a free slot. The owner's runner wins over a shared one, then fewest live runs.
  * Otherwise the reason the Task waits: a capable but busy runner wins over
  * anything missing, since the Task starts as soon as it frees up.
  */
@@ -172,6 +197,7 @@ export async function runnerFit(
     userId: string | null,
     workflow: FitWorkflow,
     projectId: string | null,
+    repoIds: string[] | null = null,
 ): Promise<{ runner_id: string } | { reason: string }> {
     const online = onlineRunnerIds();
     const shared = projectId
@@ -192,6 +218,7 @@ export async function runnerFit(
         ? (await db.selectFrom('agents').select('cli').where('id', 'in', agentIds).execute()).map((a) => a.cli as AgentCli)
         : [];
     const dialects: Array<CliDialect | 'ollama'> = [...new Set(clis.map((c) => (c === 'ollama' ? 'ollama' : CLI_DIALECT[c])))];
+    const logins = workflow.raises_pr && workflow.push_code ? await prLogins(projectId, repoIds) : new Set<PrCli>();
     // "no runner labelled X" names the labels no candidate carries, when there are any.
     const nowhere = workflow.runner_labels.filter((l) => !rows.some((r) => r.labels.includes(l)));
     const missing = (r: (typeof rows)[number]): string | null => {
@@ -202,7 +229,8 @@ export async function runnerFit(
         if (caps.simulated) return null;
         const cli = dialects.find((d) => !caps[d]);
         if (cli) return RUNNER_WAIT.cli(cli);
-        return workflow.raises_pr && workflow.push_code && !caps.logged_in.gh ? RUNNER_WAIT.gh : null;
+        const login = PR_CLIS.find((c) => logins.has(c) && !caps.logged_in[c]);
+        return login ? RUNNER_WAIT[login] : null;
     };
     const reasons = rows.map(missing);
     const capable = rows.filter((_, i) => reasons[i] === null);
@@ -217,8 +245,8 @@ export async function runnerFit(
 }
 
 /** `runnerFit` without the reason. Null = the Task waits. */
-export async function pickRunner(userId: string | null, workflow: FitWorkflow, projectId: string | null): Promise<string | null> {
-    const fit = await runnerFit(userId, workflow, projectId);
+export async function pickRunner(userId: string | null, workflow: FitWorkflow, projectId: string | null, repoIds: string[] | null = null): Promise<string | null> {
+    const fit = await runnerFit(userId, workflow, projectId, repoIds);
     return 'runner_id' in fit ? fit.runner_id : null;
 }
 

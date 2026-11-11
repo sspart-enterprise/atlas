@@ -2,13 +2,19 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ChildProcess from 'node:child_process';
 import type { IRunnerCheckoutRef, IRunnerRepo } from '@atlas/shared';
 
-// Real git against a bare "remote" in the temp folder; only `gh` is faked.
+// Real git against a bare "remote" in the temp folder; only `gh` and `glab` are faked.
 
-const h = vi.hoisted(() => ({ gh: [] as Array<(args: string[]) => Promise<{ stdout: string; stderr: string }>>, ghCalls: [] as string[][] }));
+type Fake = (args: string[]) => Promise<{ stdout: string; stderr: string }>;
+const h = vi.hoisted(() => ({
+    gh: [] as Fake[],
+    ghCalls: [] as string[][],
+    glab: [] as Fake[],
+    glabCalls: [] as Array<{ args: string[]; env: NodeJS.ProcessEnv | undefined }>,
+}));
 
 vi.mock('node:child_process', async (importOriginal) => {
     const real = await importOriginal<typeof ChildProcess>();
@@ -16,6 +22,11 @@ vi.mock('node:child_process', async (importOriginal) => {
     const realAsync = promisify(real.execFile) as (file: string, args: string[], opts: unknown) => Promise<unknown>;
     const execFile = Object.assign((...a: Parameters<typeof real.execFile>) => real.execFile(...a), {
         [promisify.custom]: (file: string, args: string[], opts: unknown) => {
+            if (file === 'glab') {
+                h.glabCalls.push({ args, env: (opts as { env?: NodeJS.ProcessEnv }).env });
+                const next = h.glab.shift();
+                return next ? next(args) : Promise.reject(new Error('unexpected glab call'));
+            }
             if (file !== 'gh') return realAsync(file, args, opts);
             h.ghCalls.push(args);
             const next = h.gh.shift();
@@ -220,6 +231,77 @@ describe('git.op', () => {
 
         h.gh.push(async () => ({ stdout: '', stderr: '' }));
         expect(await gitOp(workspace, pr)).toEqual({ url: '' });
+    });
+});
+
+describe('git.op openPr on GitLab', () => {
+    const glRepo: IRunnerRepo = { id: 'repo-gl', name: 'gl', url: remote, default_branch: 'main' };
+    const ref: IRunnerCheckoutRef = { run_id: 'r', repos: [glRepo], branch: 'atlas/wf/T-1' };
+    const glUrl = 'https://GitLab.com/acme/api.git';
+    // The checkout exists already (prepared from the local remote); the server names the repo by its GitLab URL.
+    const mr = { ...ref, repos: [{ ...glRepo, url: glUrl }], repo_id: glRepo.id, op: 'openPr' as const, base: 'main', title: 'T', body: 'B', provider: 'gitlab' as const };
+    const ok = (stdout: string) => async () => ({ stdout, stderr: '' });
+    const host = (name: string) => ok(`${name}\n`);
+    const args = () => h.glabCalls.map((c) => c.args);
+
+    beforeAll(async () => {
+        await prep(ref);
+    });
+    beforeEach(() => {
+        h.glabCalls.length = 0;
+        h.glab.length = 0;
+    });
+
+    it('a) runs glab mr create with source and target branch on the named project, and answers the MR URL', async () => {
+        const ghBefore = h.ghCalls.length;
+        h.glab.push(host('gitlab.com'), ok('Creating merge request for atlas/wf/T-1 into main in acme/api\n\nhttps://gitlab.com/acme/api/-/merge_requests/3\n'));
+        expect(await gitOp(workspace, mr)).toEqual({ url: 'https://gitlab.com/acme/api/-/merge_requests/3' });
+        expect(args()).toEqual([
+            ['config', 'get', 'host'],
+            ['mr', 'create', '--repo', glUrl, '--source-branch', 'atlas/wf/T-1', '--target-branch', 'main', '--title', 'T', '--description', 'B', '--yes'],
+        ]);
+        expect(h.glabCalls[1]?.env).toMatchObject({ GIT_TERMINAL_PROMPT: '0', GLAB_NO_PROMPT: 'true' });
+        expect(h.ghCalls.length).toBe(ghBefore);
+    });
+
+    it('c) an existing MR is updated, then its URL read', async () => {
+        h.glab.push(
+            host('https://gitlab.com/'),
+            async () => Promise.reject(Object.assign(new Error('x'), { stderr: 'Another open merge request already exists for this source branch: !3' })),
+            ok(''),
+            ok(JSON.stringify({ iid: 3, web_url: 'https://gitlab.com/acme/api/-/merge_requests/3' })),
+        );
+        expect(await gitOp(workspace, mr)).toEqual({ url: 'https://gitlab.com/acme/api/-/merge_requests/3' });
+        expect(args().slice(2)).toEqual([
+            ['mr', 'update', 'atlas/wf/T-1', '--repo', glUrl, '--title', 'T', '--description', 'B'],
+            ['mr', 'view', 'atlas/wf/T-1', '--repo', glUrl, '--output', 'json'],
+        ]);
+
+        h.glab.push(host('gitlab.com'), async () => Promise.reject(Object.assign(new Error('x'), { stderr: 'already exists' })), async () => Promise.reject(new Error('update failed')));
+        expect(await gitOp(workspace, mr)).toEqual({ url: null, message: 'update failed' });
+    });
+
+    it('reports a glab failure, and no URL when glab printed none', async () => {
+        h.glab.push(host('gitlab.com'), async () => Promise.reject(new Error('glab: 401 Unauthorized')));
+        expect(await gitOp(workspace, mr)).toEqual({ url: null, message: 'glab: 401 Unauthorized' });
+        h.glab.push(host('gitlab.com'), ok('nothing useful\n'));
+        expect(await gitOp(workspace, mr)).toEqual({ url: null, message: 'glab printed no merge request URL: nothing useful' });
+    });
+
+    it('opens nothing on a host other than the one this runner’s glab uses', async () => {
+        h.glab.push(host('gitlab.example.com'));
+        expect(await gitOp(workspace, mr)).toEqual({
+            url: null,
+            message: "gitlab.com is not the GitLab host this runner's glab uses (gitlab.example.com). Set GITLAB_HOST on the runner to change it.",
+        });
+        expect(args()).toEqual([['config', 'get', 'host']]);
+
+        h.glab.push(async () => Promise.reject(new Error('glab: command not found')));
+        expect(await gitOp(workspace, mr)).toEqual({ url: null, message: 'glab: command not found' });
+
+        // A repo with no URL (a local path) is no GitLab host.
+        h.glab.push(host('gitlab.com'));
+        expect(await gitOp(workspace, { ...mr, repos: [glRepo] })).toEqual({ url: null, message: expect.stringContaining(`${remote} is not the GitLab host`) });
     });
 });
 

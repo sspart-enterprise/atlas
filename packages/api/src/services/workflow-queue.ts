@@ -7,17 +7,20 @@ import { db } from '../db/kysely-client.js';
 import { budgetBlock, budgetSubjectFor } from './budgets.js';
 import { dispatchOrder } from './dispatch-order.js';
 import { rowToTask } from './items.js';
-import { executionMode, runnerFit } from './runner-exec.js';
+import { executionMode, RUNNER_WAIT, runnerFit } from './runner-exec.js';
 import { dispatchBlockers } from './workflow-engine.js';
 import { asRunSummary, workflowsService } from './workflows.js';
 
 const LIVE = ['running', 'waiting_for_owner'] as const;
+const LOGIN_WAITS = new Set<string>([RUNNER_WAIT.gh, RUNNER_WAIT.glab]);
 
 /**
  * Why queued Tasks cannot start on any runner open to them (`runnerFit`, the
- * check dispatch itself makes), judged per owner and project since a project
- * may allow shared runners. Owned Tasks report by owner (the Queue names
- * them); a Task with no owner, which only a shared runner can take, by Task id.
+ * check dispatch itself makes), judged per owner, project and repos since a
+ * project may allow shared runners and each repo's host needs its own CLI login.
+ * Owned Tasks report by owner (the Queue names them); a Task with no owner,
+ * which only a shared runner can take, and a missing CLI login, which depends
+ * on the Task's repos, by Task id.
  */
 async function runnerWaitReasons(
     entries: Array<{ workflow: IWorkflow; queued: ITask[] }>,
@@ -30,11 +33,11 @@ async function runnerWaitReasons(
         for (const task of queued) {
             const owner = task.owner_user_id ?? null;
             if (owner && byOwner[owner]) continue;
-            const key = `${owner}:${task.project_id}:${workflow.id}`;
-            if (!fits.has(key)) fits.set(key, runnerFit(owner, workflow, task.project_id));
+            const key = `${owner}:${task.project_id}:${workflow.id}:${task.repo_ids.join(',')}`;
+            if (!fits.has(key)) fits.set(key, runnerFit(owner, workflow, task.project_id, task.repo_ids));
             const fit = await fits.get(key);
             if (fit && 'reason' in fit) {
-                if (owner) byOwner[owner] = fit.reason;
+                if (owner && !LOGIN_WAITS.has(fit.reason)) byOwner[owner] = fit.reason;
                 else byTask[task.id] = fit.reason;
             }
         }

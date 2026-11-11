@@ -28,9 +28,10 @@ const SIMULATED: IRunnerCapabilities = {
     copilot: false,
     ollama: false,
     gh: false,
+    glab: false,
     git: true,
     versions: {},
-    logged_in: { gh: null },
+    logged_in: { gh: null, glab: null },
     simulated: true,
 };
 const saved = { ...runnerTimings };

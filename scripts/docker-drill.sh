@@ -422,7 +422,7 @@ drill_trial() {
 }
 
 # The shared-runner image (deploy/runner/Dockerfile) from `git archive <ref>:deploy/runner`:
-# every CLI its AI_CLI_PACKAGES pins, and gh, answers --version at the pinned version.
+# every CLI its AI_CLI_PACKAGES pins, and glab at its GLAB_VERSION, answers --version at the pinned version; gh answers too.
 drill_runner() {
     step "runner image (deploy/runner, $NEW_REF)"
     local img=atlas-drill-runner:new pkgs pkg bin ver out
@@ -443,6 +443,10 @@ drill_runner() {
     done
     out=$(docker run --rm --entrypoint gh "$img" --version 2>&1 | head -n1)
     case "$out" in "gh version "*) pass "gh --version ($out)" ;; *) fail "gh --version: $out" ;; esac
+    ver=$(cd "$REPO" && git show "$NEW_REF:deploy/runner/Dockerfile" | sed -n 's/^ARG GLAB_VERSION=\(.*\)$/\1/p')
+    [ -n "$ver" ] || { fail "no GLAB_VERSION in deploy/runner/Dockerfile"; return; }
+    out=$(docker run --rm --entrypoint glab "$img" --version 2>&1 | head -n1)
+    case "$out" in *"$ver"*) pass "glab --version ($out)" ;; *) fail "glab --version: expected $ver, got $(printf '%s' "$out" | head -c 200)" ;; esac
 }
 
 # Steps run in order; backup, restart and hygiene work on the stack the

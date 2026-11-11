@@ -1327,8 +1327,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             repoGitPath: stopRepo?.git_path ?? '',
             worktreePath,
             branch,
-            credentialId: stopRepo?.credential_id ?? null,
-            gitUrl: stopRepo?.git_url ?? null,
+            ...(stopRepo ? { credentialId: stopRepo.credential_id, gitUrl: stopRepo.git_url } : { credentialId: null, gitUrl: null }),
         })
             .then(({ warnings }) => {
                 if (warnings.length) req.log.warn({ sessionId: id, warnings }, 'worktree cleanup warnings after session close');

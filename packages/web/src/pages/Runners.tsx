@@ -26,7 +26,7 @@ import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 import { NotFound } from './NotFound.js';
 
-const CLIS = ['claude', 'copilot', 'codex', 'gh', 'git'] as const;
+const CLIS = ['claude', 'copilot', 'codex', 'gh', 'glab', 'git'] as const;
 
 function statusOf(r: IRunner): { label: string; color: 'success' | 'default' | 'error' } {
     if (r.revoked_at) return { label: 'Revoked', color: 'error' };
@@ -120,6 +120,9 @@ function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
                 )}
                 {caps?.gh && caps.logged_in.gh === false && (
                     <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.amber, mt: 0.5 }}>Your runner isn’t logged into GitHub</Typography>
+                )}
+                {caps?.glab && caps.logged_in.glab === false && (
+                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.amber, mt: 0.5 }}>Your runner isn’t logged into GitLab</Typography>
                 )}
             </TableCell>
             <TableCell sx={{ fontSize: 13 }}>

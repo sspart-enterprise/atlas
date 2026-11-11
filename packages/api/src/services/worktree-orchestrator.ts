@@ -1215,21 +1215,22 @@ export async function cleanupWorktreeAfterPush(opts: {
     repoGitPath: string;
     worktreePath: string;
     branch: string;
-    credentialId: string | null;
-    /** The repo's URL, so Step 4 refuses a credential of another provider. Null with no credential. */
-    gitUrl: string | null;
-}): Promise<CleanupWorktreeResult> {
+} & CleanupAuth): Promise<CleanupWorktreeResult> {
     return withProjectGitLock(opts.projectId, () => cleanupWorktreeAfterPushInner(opts));
 }
+
+/**
+ * A credential always comes with its repo's URL, so Step 4 can refuse a
+ * credential of another provider: no caller can skip that check by passing null.
+ */
+type CleanupAuth = { credentialId: null; gitUrl: string | null } | { credentialId: string; gitUrl: string };
 
 async function cleanupWorktreeAfterPushInner(opts: {
     itemId: string | null;
     repoGitPath: string;
     worktreePath: string;
     branch: string;
-    credentialId: string | null;
-    gitUrl: string | null;
-}): Promise<CleanupWorktreeResult> {
+} & CleanupAuth): Promise<CleanupWorktreeResult> {
     const warnings: string[] = [];
     let worktreeRemoved = false;
     let branchDeleted = false;
@@ -1242,9 +1243,12 @@ async function cleanupWorktreeAfterPushInner(opts: {
     // run's fetch refreshes the remote refs.
     let gitConfigPath: string | null = null;
     let mismatch: string | null = null;
-    if (opts.credentialId) {
+    if (opts.credentialId && !opts.gitUrl) {
+        // Only an untyped caller gets here; without the URL the token would go unchecked.
+        mismatch = `no repo URL to check credential ${opts.credentialId} against`;
+    } else if (opts.credentialId) {
         try {
-            gitConfigPath = (await buildGitConfig(opts.credentialId, opts.gitUrl ?? undefined)).configPath;
+            gitConfigPath = (await buildGitConfig(opts.credentialId, opts.gitUrl)).configPath;
         } catch (err) {
             if (!(err instanceof CredentialMismatchError)) throw err;
             mismatch = err.message;

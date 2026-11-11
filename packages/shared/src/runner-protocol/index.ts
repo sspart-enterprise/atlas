@@ -6,7 +6,7 @@
 import type { AgentCli } from '../types/index.js';
 
 /** Bumped on an incompatible change; the server refuses a runner whose major differs. */
-export const RUNNER_PROTOCOL_VERSION = 3;
+export const RUNNER_PROTOCOL_VERSION = 4;
 
 /** What a runner found on its machine (`hello`). */
 export interface IRunnerCapabilities {
@@ -15,9 +15,10 @@ export interface IRunnerCapabilities {
     ollama: boolean;
     codex: boolean;
     gh: boolean;
+    glab: boolean;
     git: boolean;
     versions: Record<string, string>;
-    logged_in: { gh: boolean | null };
+    logged_in: { gh: boolean | null; glab: boolean | null };
     /** ATLAS_AI_ENABLED is off on the runner: agent steps are simulated, so any CLI will do. */
     simulated: boolean;
 }
@@ -169,7 +170,8 @@ export type IGitOpPayload = IRunnerCheckoutRef & { repo_id: string } & (
         | { op: 'commitPending'; message: string }
         | { op: 'hasChanges'; base: string }
         | { op: 'push'; target: string }
-        | { op: 'openPr'; base: string; title: string; body: string }
+        /** Absent `provider`: GitHub through `gh`; 'gitlab': `glab`. */
+        | { op: 'openPr'; base: string; title: string; body: string; provider?: 'gitlab' }
         | { op: 'cleanup' }
         /** Any git argv in the repo's checkout (terminal Stop review, diff, commit of picked files). */
         | { op: 'exec'; args: string[] }
@@ -256,15 +258,18 @@ export type ILocalRpcPayload =
     | { op: 'fs.home' }
     /** Open the runner's clone of a repo in the machine's file browser. */
     | { op: 'reveal'; repo_id: string }
-    /** `gh pr view <url> --json <fields>` with the user's own `gh` login (a repo with no server credential). */
-    | { op: 'gh.prView'; url: string; fields: string[] };
+    /**
+     * `gh pr view <url> --json <fields>` with the user's own `gh` login (a repo with no server credential).
+     * `provider: 'gitlab'`: the MR and its failed jobs through `glab api`, as `{ mr, failed_jobs }`.
+     */
+    | { op: 'gh.prView'; url: string; fields: string[]; provider?: 'gitlab' };
 
 export type ILocalRpcResult =
     | { path: string; parent: string | null; entries: IFsEntry[] }
     | { path: string; exists: boolean; is_directory: boolean }
     | { path: string }
     | { path: string; opened_in: string }
-    /** gh.prView: gh's stdout, the JSON it printed. */
+    /** gh.prView: gh's stdout, the JSON it printed (GitLab: `{ mr, failed_jobs }`). */
     | { json: string };
 
 /** `repo.op` (agent-test workspace): a detached checkout of the runner's clone. */

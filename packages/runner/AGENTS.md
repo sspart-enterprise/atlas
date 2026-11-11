@@ -4,7 +4,7 @@
 
 `atlas-runner`, the program that runs on a machine in the org: a person's laptop or an always-on shared server (Atlas Enterprise, ADR 0032, ADR 0035).
 It connects outbound to the Org server over one WebSocket (`/api/runners/connect`) and executes the
-jobs the server sends with **the machine's own** git, `gh` and AI-CLI logins (a person's on a personal runner, a bot account's on a shared one): checkouts, git steps,
+jobs the server sends with **the machine's own** git, `gh`/`glab` and AI-CLI logins (a person's on a personal runner, a bot account's on a shared one): checkouts, git steps,
 Script-step commands and agent CLI runs, plus (P4) terminal PTYs relayed through the server, one-shot
 prompts, agent-test workspaces and local questions (folders, reveal). It also hosts the local MCP + API proxy agents talk to.
 
@@ -24,14 +24,14 @@ src/
 ├── config.ts      → config file load/save (ATLAS_RUNNER_HOME moves the root)
 ├── client.ts      → startRunner(): socket, hello/heartbeat/reconnect, job dispatch, result buffer
 ├── layout.ts      → where a run's clones and checkouts live (deterministic from repos + branch)
-├── git.ts         → checkout.prepare and git.op (per-repo lock)
+├── git.ts         → checkout.prepare and git.op (per-repo lock); openPr through gh, or glab for `provider: 'gitlab'`
 ├── command.ts     → command.run (Script steps), output redaction
 ├── agent-run.ts   → agent.run: staging bundle, setup scripts, claude/copilot/ollama/codex spawn or simulation
 ├── mcp-proxy.ts   → 127.0.0.1 MCP + /api proxy that accepts only live jobs' run tokens (and live terminal session tokens)
 ├── terminal.ts    → `terminal` job: PTY host (node-pty), viewers, attach snapshot, idle, transcript read on kill
 ├── screen-state.ts→ headless xterm mirror for the attach snapshot
 ├── oneshot.ts     → `prompt.oneshot` (memory regeneration, test judge); simulated when AI is off
-├── local-rpc.ts   → `local.rpc`: fs.list/stat/join/home (folder picker), reveal
+├── local-rpc.ts   → `local.rpc`: fs.list/stat/join/home (folder picker), reveal, gh.prView (gh, or `glab api` for GitLab)
 ├── repo-op.ts     → `repo.op`: agent-test workspace open/collect, test check script
 └── probe.ts       → capabilities reported in hello
 ```
@@ -47,6 +47,7 @@ CLI argv comes from `CLI_DIALECTS` in `@atlas/shared`; per-dialect disk paths ar
   files, which are deleted when the job ends.
 - Every job handler must be idempotent on a resent `job.start` (`client.ts` already dedupes by id).
 - Agent steps run the real CLIs by default; only `ATLAS_AI_ENABLED=false` makes them simulated.
+- `glab` only ever talks to the GitLab host it is configured for (`glab config get host`: `GITLAB_HOST`, else its config, else its default). `assertGlabHost` refuses an MR or repo URL on any other host before glab runs, because a `GITLAB_TOKEN` in the env would go to whatever host glab is pointed at. `openPr` passes the server's repo URL as `--repo` (the host just checked), and `glab api` gets `--hostname=<host>` as one argv token. Never pass a token in argv. A self-managed GitLab needs `GITLAB_HOST` set on the runner.
 
 ## Distribution
 

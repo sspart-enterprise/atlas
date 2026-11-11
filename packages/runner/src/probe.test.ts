@@ -2,7 +2,7 @@ import type * as ChildProcess from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The CLIs on this machine are faked: which ones exist is the input under test.
-const h = vi.hoisted(() => ({ present: new Set<string>(), ghLoggedIn: true, calls: [] as Array<{ bin: string; shell: boolean }> }));
+const h = vi.hoisted(() => ({ present: new Set<string>(), ghLoggedIn: true, glabLoggedIn: true, calls: [] as Array<{ bin: string; shell: boolean }> }));
 vi.mock('node:child_process', async (importOriginal) => {
     const real = await importOriginal<typeof ChildProcess>();
     const { promisify } = await import('node:util');
@@ -14,7 +14,7 @@ vi.mock('node:child_process', async (importOriginal) => {
             h.calls.push({ bin, shell: opts.shell });
             if (!h.present.has(bin)) throw new Error(`${bin}: not found`);
             if (args[0] === 'auth') {
-                if (!h.ghLoggedIn) throw new Error('not logged in');
+                if (!(bin === 'glab' ? h.glabLoggedIn : h.ghLoggedIn)) throw new Error('not logged in');
                 return { stdout: '', stderr: '' };
             }
             return { stdout: `${bin} version 1.2.3\r\nsecond line\n`, stderr: '' };
@@ -39,12 +39,13 @@ describe('probeCapabilities', () => {
         expect(await probeCapabilities(true)).toEqual({
             git: true,
             gh: true,
+            glab: false,
             claude: true,
             copilot: true,
             ollama: true,
             codex: false,
             versions: { git: 'git version 1.2.3', gh: 'gh version 1.2.3', claude: 'claude version 1.2.3', copilot: 'copilot version 1.2.3' },
-            logged_in: { gh: true },
+            logged_in: { gh: true, glab: null },
             simulated: false,
         });
         expect(h.calls.every((c) => c.shell === (realPlatform === 'win32'))).toBe(true);
@@ -54,9 +55,18 @@ describe('probeCapabilities', () => {
         Object.defineProperty(process, 'platform', { value: realPlatform === 'win32' ? 'linux' : 'win32' });
         h.present = new Set(['git', 'gh']);
         h.ghLoggedIn = false;
-        expect(await probeCapabilities(false)).toMatchObject({ gh: true, claude: false, ollama: false, logged_in: { gh: false }, simulated: true, versions: { git: 'git version 1.2.3', gh: 'gh version 1.2.3' } });
+        expect(await probeCapabilities(false)).toMatchObject({ gh: true, claude: false, ollama: false, logged_in: { gh: false, glab: null }, simulated: true, versions: { git: 'git version 1.2.3', gh: 'gh version 1.2.3' } });
         h.present = new Set();
-        expect(await probeCapabilities(false)).toMatchObject({ git: false, gh: false, logged_in: { gh: null }, versions: {} });
+        expect(await probeCapabilities(false)).toMatchObject({ git: false, gh: false, glab: false, logged_in: { gh: null, glab: null }, versions: {} });
+    });
+
+    it('f) reports glab and its login separately from gh', async () => {
+        h.present = new Set(['git', 'gh', 'glab']);
+        h.ghLoggedIn = true;
+        h.glabLoggedIn = false;
+        expect(await probeCapabilities(true)).toMatchObject({ gh: true, glab: true, logged_in: { gh: true, glab: false }, versions: { glab: 'glab version 1.2.3' } });
+        h.glabLoggedIn = true;
+        expect((await probeCapabilities(true)).logged_in).toEqual({ gh: true, glab: true });
     });
 
     it('probes the CLI binaries the runner is configured to spawn', async () => {

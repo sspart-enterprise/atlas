@@ -9,6 +9,7 @@ import { SIMULATED_CAPS, connectFake, makeRunner, makeSharedRunner, type FakeSoc
 import { RunnerGoneError, resetRunnerGateway } from './runner-rpc.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService } from './project-env-file.js';
+import { credentialsService } from './credentials.js';
 import {
     executionMode,
     isRunnerGone,
@@ -169,6 +170,51 @@ describe('pickRunner', () => {
         await wfRun('wr-1', a.id);
         await wfRun('wr-done', b.id, 'completed');
         expect(await pickRunner(userId, wf(), 'p1')).toBe(b.id);
+    });
+});
+
+describe('runnerFit asks for the CLI of the Task\'s git host', () => {
+    const raisesPr = wf(EMPTY, true, true);
+    const caps = (gh: boolean | null, glab: boolean | null) => ({ capabilities: { ...REAL, gh: gh !== null, glab: glab !== null, logged_in: { gh, glab } } });
+
+    it('g) a GitLab repo with no credential needs a logged-in glab; with a credential it needs none', async () => {
+        await insertProject('p-gl', 'GLB', { no_repo: true });
+        await insertProjectRepo('p-gl', { id: 'repo-gl', git_url: 'https://gitlab.com/acme/api.git' });
+        const runner = await makeRunner('gh-only', userId);
+        await connectFake(runner, caps(true, false));
+        expect(await runnerFit(userId, raisesPr, 'p-gl', ['repo-gl'])).toEqual({ reason: 'GitLab CLI not logged in' });
+        expect(RUNNER_WAIT.glab).toBe('GitLab CLI not logged in');
+        expect(await pickRunner(userId, raisesPr, 'p-gl', ['repo-gl'])).toBeNull();
+
+        const cred = await credentialsService.create({ label: 'GL', host: 'gitlab', kind: 'pat', username: 'oauth2', token: 'glpat-test', scope: 'api', expires_at: null });
+        await testDb.updateTable('project_repos').set({ credential_id: cred.id }).where('id', '=', 'repo-gl').execute();
+        // The server opens the MR with the credential: the runner needs neither CLI logged in.
+        expect(await runnerFit(userId, raisesPr, 'p-gl', ['repo-gl'])).toEqual({ runner_id: runner.id });
+    });
+
+    it('h) a GitHub repo still needs gh, and so does a project with no repos; a Task over both hosts needs both', async () => {
+        await insertProject('p-mix', 'MIX', { no_repo: true });
+        expect(await runnerFit(userId, raisesPr, 'p-mix', null)).toEqual({ reason: RUNNER_WAIT.none });
+        const runner = await makeRunner('glab-only', userId);
+        await connectFake(runner, caps(false, true));
+        // No repos, and no project: gh, as before.
+        expect(await runnerFit(userId, raisesPr, 'p-mix')).toEqual({ reason: RUNNER_WAIT.gh });
+        expect(await runnerFit(userId, raisesPr, null)).toEqual({ reason: RUNNER_WAIT.gh });
+
+        await insertProjectRepo('p-mix', { id: 'repo-gh', git_url: 'https://github.com/acme/web.git' });
+        await insertProjectRepo('p-mix', { id: 'repo-gl2', git_url: 'https://gitlab.com/acme/api.git' });
+        // No repo ids: the first repo, GitHub.
+        expect(await runnerFit(userId, raisesPr, 'p-mix', null)).toEqual({ reason: RUNNER_WAIT.gh });
+        expect(await runnerFit(userId, raisesPr, 'p-mix', ['repo-gl2'])).toEqual({ runner_id: runner.id });
+        expect(await runnerFit(userId, raisesPr, 'p-mix', ['repo-gl2', 'repo-gh'])).toEqual({ reason: RUNNER_WAIT.gh });
+
+        // gh is checked first (above); with gh logged in, glab missing entirely counts as not logged in.
+        resetRunnerGateway();
+        const both = await makeRunner('both', userId);
+        await connectFake(both, caps(true, null));
+        expect(await runnerFit(userId, raisesPr, 'p-mix', ['repo-gl2', 'repo-gh'])).toEqual({ reason: RUNNER_WAIT.glab });
+        // A workflow that opens no PR needs no login at all.
+        expect(await runnerFit(userId, wf(), 'p-mix', ['repo-gl2', 'repo-gh'])).toEqual({ runner_id: both.id });
     });
 });
 
