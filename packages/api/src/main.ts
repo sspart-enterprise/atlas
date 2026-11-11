@@ -2,6 +2,7 @@ import Knex from 'knex';
 import { buildApp } from './server.js';
 import { runSeed } from './db/seed.js';
 import { startAgentSchedulerPoller } from './services/agent-schedule-registry.js';
+import { backfillTranscriptSearch } from './services/transcript-search.js';
 import { syncToolCatalog } from './services/tool-catalog-sync.js';
 import { syncAgentDefaults } from './services/agent-defaults-sync.js';
 import { sweepOrphanSetupTmpfiles } from './services/project-setup-runner.js';
@@ -240,6 +241,17 @@ async function main(): Promise<void> {
     // workflow reconcile sweep and workflow dispatch. A scheduled workflow
     // whose fire passed while the server was off starts on the first tick.
     startAgentSchedulerPoller();
+    // Transcripts finished before migration 022 get their search rows in the
+    // background: parsing megabytes per row would hold up boot.
+    void (async () => {
+        try {
+            let total = 0;
+            for (let n = await backfillTranscriptSearch(); n > 0; n = await backfillTranscriptSearch()) total += n;
+            server.log.info(`[transcript-search] backfilled ${total} transcripts`);
+        } catch (err) {
+            server.log.error({ err }, '[transcript-search] backfill failed');
+        }
+    })();
 
     // Periodic orphan-run reaper. Boot already ran `failOrphanedRuns`
     // once via bootStep above; this timer keeps it ticking so runs that

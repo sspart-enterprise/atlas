@@ -47,6 +47,7 @@ import {
 } from './agent-runner-completion-comment.js';
 import { commentsService } from './comments.js';
 import { normalizeModelForCli, resolveSpawn } from './cli-model-naming.js';
+import { indexRunTranscript } from './transcript-search.js';
 import { ollamaEnv } from './ollama-env.js';
 import { gitInvokeEnv } from './git-env.js';
 import { mintRunToken, RUN_TOKEN_TTL_MS } from './run-token.js';
@@ -347,6 +348,7 @@ export async function completeRun(
         })
         .where('id', '=', runId)
         .execute();
+    await indexRunTranscript(runId, output, cli);
 
     if (wasCancelled) {
         broadcastSSE({ type: 'run_completed', agentId, runId, status: 'cancelled' }, runScope(runId));
@@ -500,6 +502,7 @@ export async function errorRun(
         })
         .where('id', '=', runId)
         .execute();
+    await indexRunTranscript(runId, errOutput, errCli);
 
     if (errWasCancelled) {
         broadcastSSE({ type: 'run_completed', agentId, runId, status: 'cancelled' }, runScope(runId));

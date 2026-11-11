@@ -369,6 +369,16 @@ describe('ingestTranscript — secret masking', () => {
         const row = await testDb.selectFrom('cli_sessions').select('transcript_jsonl').where('id', '=', sessionId).executeTakeFirstOrThrow();
         expect(row.transcript_jsonl).toBe(masked);
     });
+
+    it('indexes the masked transcript for search, never the secret value (X10)', async () => {
+        const sessionId = `${SESSION_PREFIX}-mask-index`;
+        await insertSession({ id: sessionId, cli: 'claude' });
+        await projectEnvFileService.dbUpsert('p-cti', [{ key: 'DB_PASS', value: 'hunter2-secret' }]);
+        await ingestTranscript(sessionId, { content: '{"type":"user","message":{"content":"pw hunter2-secret please"}}\n' });
+        const row = await testDb.selectFrom('transcript_search').select('body').where('cli_session_id', '=', sessionId).executeTakeFirstOrThrow();
+        expect(row.body).toContain('pw *** please');
+        expect(row.body).not.toContain('hunter2-secret');
+    });
 });
 
 describe('ingestTranscript — claude', () => {

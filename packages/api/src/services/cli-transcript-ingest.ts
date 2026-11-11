@@ -6,6 +6,7 @@ import { secretValues } from './runner-exec.js';
 import { parseClaudeSubagentUsage, type ClaudeSubagentUsage } from './pty-transcript-usage.js';
 import { extractCopilotSubagentInvocations, type CopilotSubagentInvocation } from './copilot-events-usage.js';
 import { API_DIALECTS } from './cli-dialects.js';
+import { indexSessionTranscript } from './transcript-search.js';
 import { CLI_DIALECT, type AgentCli, type CliDialect } from '@atlas/shared';
 
 // Terminal v2 — copy a closed CLI session's on-disk JSONL transcript into
@@ -231,6 +232,7 @@ export async function ingestTranscript(
         })
         .where('id', '=', sessionId)
         .execute();
+    if (stored !== null) await indexSessionTranscript(row.id, stored, rawCli);
 
     // Subagent breakdown (Terminal v4). Forward-only — the caller runs
     // this at session-close time, so historic rows keep their empty

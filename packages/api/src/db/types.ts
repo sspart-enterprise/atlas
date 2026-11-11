@@ -1142,6 +1142,19 @@ export interface DB {
     runner_jobs: RunnerJobsTable;
     budgets: BudgetsTable;
     eval_scorecards: EvalScorecardsTable;
+    transcript_search: TranscriptSearchTable;
+}
+
+// Migration 022 — the searchable extract of a finished run or terminal
+// session (`extractSearchText`). Exactly one of run_id / cli_session_id is set.
+// `tsv` is generated from `body` and only ever read inside SQL.
+export interface TranscriptSearchTable {
+    id: Generated<string>;
+    run_id: string | null;
+    cli_session_id: string | null;
+    body: string;
+    tsv: ColumnType<string, never, never>;
+    indexed_at: ColumnType<Date, string | undefined, string>;
 }
 
 // Migration 021 — golden-set scorecards. The jsonb blobs are typed in

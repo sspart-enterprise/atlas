@@ -1,0 +1,122 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
+vi.mock('./external-notifications.js', () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    return {
+        sendExternalForNotification: send,
+        sendExternalForEach: async (rows: Array<{ id: number; message: string }>, key?: string) => { for (const r of rows) await send(r.id, r.message, key); },
+        sendExternalNotification: vi.fn().mockResolvedValue(undefined),
+    };
+});
+vi.mock('./web-push.js', () => ({ sendWebPushForNotification: vi.fn().mockResolvedValue(undefined) }));
+// Cold-transforming the engine on `notifyStep`'s dynamic import costs seconds; these runs have no step.
+vi.mock('./workflow-engine.js', () => ({ onStepFinished: vi.fn().mockResolvedValue(undefined) }));
+
+import { completeRun, errorRun } from './agent-runner.js';
+import { backfillTranscriptSearch, indexRunTranscript } from './transcript-search.js';
+import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
+
+const agentId = 'agent-coder';
+const runId = 'r-ts';
+const sessionId = 'cs-ts';
+let itemId = '';
+
+const body = (col: 'run_id' | 'cli_session_id', id: string) =>
+    testDb.selectFrom('transcript_search').select('body').where(col, '=', id).executeTakeFirst();
+
+async function seedRun(id: string, values: { status?: 'in_progress' | 'completed' | 'error'; output_text?: string | null } = {}): Promise<void> {
+    await testDb
+        .insertInto('agent_runs')
+        .values({ id, agent_id: agentId, project_id: 'p1', status: values.status ?? 'in_progress', output_text: values.output_text ?? null })
+        .execute();
+}
+
+async function seedSession(id: string, transcript: string | null): Promise<void> {
+    await testDb
+        .insertInto('cli_sessions')
+        .values({ id, project_id: 'p1', title: 't', status: 'closed', model: 'm', cli: 'claude', transcript_jsonl: transcript })
+        .execute();
+}
+
+beforeEach(async () => {
+    await truncateAll();
+    await testDb.insertInto('users').values({ id: 'notify-admin', email: 'notify-admin@test.atlas', display_name: 'Admin', org_role: 'admin' }).onConflict((oc) => oc.column('id').doNothing()).execute();
+    await insertProject('p1', 'ATL');
+    await insertAgent({ id: agentId, status: 'active' });
+    itemId = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+});
+
+afterAll(closeTestDb);
+
+const SLOW = { timeout: 30_000 };
+
+describe('transcript search index', () => {
+    it('a) indexRunTranscript writes the extract and re-indexing replaces it', async () => {
+        await seedRun(runId);
+        await indexRunTranscript(runId, '[stderr] first', 'claude');
+        await indexRunTranscript(runId, '[stderr] second', 'claude');
+        expect((await body('run_id', runId))?.body).toBe('[stderr] second');
+    });
+
+    it('a2) never throws: a run that does not exist is logged and skipped', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        await expect(indexRunTranscript('r-missing', 'text', 'claude')).resolves.toBeUndefined();
+        expect(warn.mock.calls.flat().join(' ')).toContain('r-missing');
+        warn.mockRestore();
+    });
+
+    it('b) completeRun and the error path both index what they stored', SLOW, async () => {
+        await seedRun(runId);
+        await completeRun(runId, agentId, 'task', itemId, '[stderr] token=***');
+        expect((await body('run_id', runId))?.body).toContain('token=***');
+
+        await seedRun('r-err');
+        await errorRun('r-err', agentId, null, null, 'spawn claude ENOENT');
+        expect((await body('run_id', 'r-err'))?.body).toContain('ENOENT');
+    });
+
+    it('c) a 5 MB single-token transcript does not fail the run', SLOW, async () => {
+        await seedRun(runId);
+        await completeRun(runId, agentId, 'task', itemId, 'x'.repeat(5_000_000));
+        const run = await testDb.selectFrom('agent_runs').select('status').where('id', '=', runId).executeTakeFirstOrThrow();
+        expect(run.status).toBe('completed');
+        expect(await body('run_id', runId)).toBeDefined();
+    });
+
+    it('d) deleting the run or the session deletes its row', async () => {
+        await seedRun(runId);
+        await seedSession(sessionId, '[stderr] hello');
+        await indexRunTranscript(runId, '[stderr] hello', 'claude');
+        await backfillTranscriptSearch();
+        expect(await testDb.selectFrom('transcript_search').selectAll().execute()).toHaveLength(2);
+        await testDb.deleteFrom('agent_runs').where('id', '=', runId).execute();
+        await testDb.deleteFrom('cli_sessions').where('id', '=', sessionId).execute();
+        expect(await testDb.selectFrom('transcript_search').selectAll().execute()).toEqual([]);
+    });
+
+    it('e) backfill is idempotent and safe to run twice at once', async () => {
+        await seedRun('r-1', { status: 'completed', output_text: '[stderr] one' });
+        await seedRun('r-2', { status: 'error', output_text: '[ERROR] two' });
+        // An empty extract still gets a row, so it is not picked again.
+        await seedRun('r-3', { status: 'completed', output_text: '   ' });
+        await seedRun('r-live', { status: 'in_progress', output_text: '[stderr] streaming' });
+        await seedSession(sessionId, '{"type":"user","message":{"content":"hello"}}');
+        const [a, b] = await Promise.all([backfillTranscriptSearch(), backfillTranscriptSearch()]);
+        expect(await backfillTranscriptSearch()).toBe(0);
+        const rows = await testDb.selectFrom('transcript_search').select(['run_id', 'cli_session_id', 'body']).execute();
+        expect(rows).toHaveLength(4);
+        expect(rows.some((r) => r.run_id === 'r-live')).toBe(false);
+        expect(rows.find((r) => r.run_id === 'r-3')?.body).toBe('');
+        expect(rows.find((r) => r.cli_session_id === sessionId)?.body).toContain('hello');
+        expect(a + b).toBeGreaterThanOrEqual(4);
+    });
+
+    it('e2) backfill works through the backlog in batches', async () => {
+        for (const id of ['r-1', 'r-2', 'r-3']) await seedRun(id, { status: 'completed', output_text: `[stderr] ${id}` });
+        expect(await backfillTranscriptSearch(2)).toBe(2);
+        expect(await backfillTranscriptSearch(2)).toBe(1);
+        expect(await backfillTranscriptSearch(2)).toBe(0);
+    });
+});
