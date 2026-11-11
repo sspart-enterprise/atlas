@@ -27,4 +27,6 @@ ADR 0029 limited every repo to one Task at a time after Apple Shop ran five Task
 - A multi-repo Task whose second repo conflicts has already pushed and opened the PR of its first. Resuming re-pushes (already up to date) and finds the existing PR, so nothing is duplicated.
 - Several Tasks in one clone fetch the default branch under each other. Because the merge runs before "has changes" compares against `origin/<base>`, an untouched repo of a multi-repo Task still counts as unchanged.
 - A manual start racing a dispatch pass can exceed a repo's limit by one (it could at limit 1 before). A transactional lock is left for a later wave.
+- When the remote Task branch moved during the run (for example GitHub's "Update branch" on the open PR), the push's non-fast-forward fallback (a plain `git rebase origin/<branch>`) drops Atlas's merge commit and replays the default branch's commits as the Task's own, so the PR shows them or the rebase parks. Follow-up: make that fallback a merge, or `--rebase-merges`.
+- Several Tasks in one repo share the runner's (or server's) ports and databases their setup scripts use; a repo above limit 1 needs setup scripts that do not collide.
 - The other three decisions of ADR 0029 (idempotent resume, no git-history tests, Atlas artifacts out of commits) stand.
