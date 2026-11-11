@@ -39,7 +39,7 @@ Tab switching is plain `useTabParam(tabSlug)`. (The legacy `LinearProgress` mid-
 
 ### Overview (`OverviewTab`)
 - **Edit description** → inline edit; Save calls `PATCH /agents/:id` with `{ description }`; the local toast confirms server persistence.
-- **CLI** dropdown — `claude` / `copilot` / `ollama` (full-width, matches Model). Switching CLI auto-selects the new CLI's registry default (first `cli_models` row by `sort_order`, then name — `modelsForCli()` in `ModelSelect.tsx`); switching back restores the saved model. Walkthrough: copilot→claude used to leave "claude-sonnet-4.6 (not in registry)".
+- **CLI** dropdown — `claude` / `copilot` / `ollama` / `codex` (full-width, matches Model). Switching CLI auto-selects the new CLI's registry default (first `cli_models` row by `sort_order`, then name — `modelsForCli()` in `ModelSelect.tsx`); switching back restores the saved model. Walkthrough: copilot→claude used to leave "claude-sonnet-4.6 (not in registry)".
 - A `CliUnavailableAlert` sits at the top of **Configuration** for the *draft* CLI, so picking an uninstalled CLI warns before Save.
 - **Model** dropdown — backed by `cli_models`
 - **Effort** dropdown — `none` … `max`.

@@ -28,7 +28,7 @@ List every PTY-backed Claude Code, GitHub Copilot, Codex, or Ollama CLI session 
 - Filter state persists to `localStorage` under `atlas.terminal-filters.v1` so a reload preserves the chip configuration.
 
 **Card grid (`SessionCard`)** — `gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(3, 1fr)' }`, fixed `height: 200`, hover-lift transform.
-- Row 1: CLI icon from `utils/cliIcons.ts` (TerminalRounded for Claude, SmartToyRounded for Copilot, MemoryRounded for Ollama) + truncated title.
+- Row 1: CLI icon from `utils/cliIcons.ts` (TerminalRounded for Claude, SmartToyRounded for Copilot, MemoryRounded for Ollama, CodeRounded for Codex) + truncated title.
 - Row 2: status chip (colored), CLI chip (outlined), optional item-id chip (monospace, outlined).
 - Row 3 (bottom-anchored): project name (mono), branch · model line, "last active …" timestamp.
 - Click anywhere on the `CardActionArea` → `navigate('/terminal/:id')`.
@@ -83,3 +83,5 @@ List every PTY-backed Claude Code, GitHub Copilot, Codex, or Ollama CLI session 
 - Codex cannot be given a session id up front: a new session starts plain, and **Resume** runs `codex resume --last`, which reopens the folder's last Codex session (two standalone Codex sessions in one folder resume whichever was used last).
 - The staged `/atlas-*` slash commands are Claude and Copilot only; they are not available in a Codex session.
 - The analytics card lists sub-agents for Codex without per-subagent cost, as for Copilot.
+- Codex terminals pass no sandbox or approval flags, so Codex keeps its own interactive defaults and **prompts for approvals** before acting (Claude and Copilot terminals do not). Web search is off (`-c web_search=disabled`), as Claude terminals deny WebFetch/WebSearch.
+- The transcript is read on a runner only (`ATLAS_EXECUTION=local` stores none, and the history page shows "Transcript unavailable"). The runner picks the newest `rollout-*.jsonl` under `$CODEX_HOME|~/.codex/sessions` whose `session_meta.cwd` is the session's folder and that was written after the terminal started; two Codex sessions open in the same folder at the same time can still be matched to each other's rollout (ADR 0038).

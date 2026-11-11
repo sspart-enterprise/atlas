@@ -118,9 +118,9 @@ describe('CLI_DIALECTS.codex', () => {
     it('f) terminal: start, resume, and in-process (no MCP)', () => {
         const mcp = { url: 'http://x/mcp', configFile: '/s/c.json' };
         expect(CLI_DIALECTS.codex.terminal({ model: 'm', cliSessionId: 'u', resume: false, mcp })).toEqual(
-            ['--model', 'm', '-c', 'mcp_servers.atlas.url=http://x/mcp', '-c', 'mcp_servers.atlas.bearer_token_env_var=ATLAS_RUN_TOKEN']);
-        expect(CLI_DIALECTS.codex.terminal({ model: 'm', cliSessionId: 'u', resume: true, mcp }).slice(0, 4)).toEqual(['resume', '--last', '--model', 'm']);
-        expect(CLI_DIALECTS.codex.terminal({ model: 'm', cliSessionId: 'u', resume: false, mcp: null })).toEqual(['--model', 'm']);
+            ['--model', 'm', '-c', 'web_search=disabled', '-c', 'mcp_servers.atlas.url=http://x/mcp', '-c', 'mcp_servers.atlas.bearer_token_env_var=ATLAS_RUN_TOKEN']);
+        expect(CLI_DIALECTS.codex.terminal({ model: 'm', cliSessionId: 'u', resume: true, mcp }).slice(0, 6)).toEqual(['resume', '--last', '--model', 'm', '-c', 'web_search=disabled']);
+        expect(CLI_DIALECTS.codex.terminal({ model: 'm', cliSessionId: 'u', resume: false, mcp: null })).toEqual(['--model', 'm', '-c', 'web_search=disabled']);
     });
 
     it('g) no argument contains a space or a quote (Windows cmd.exe passes them unchanged)', () => {

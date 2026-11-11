@@ -61,13 +61,13 @@ function recordedCwd(absPath: string): string {
     }
 }
 
-const TRANSCRIPT_FILES: Record<CliDialect, (cliSessionId: string, cwd: string | null) => string[]> = {
+const TRANSCRIPT_FILES: Record<CliDialect, (cliSessionId: string, cwd: string | null, since: number | null) => string[]> = {
     claude: (cliSessionId, cwd) =>
         cwd ? [recordedCwd(cwd), cwd].map((c) => join(homedir(), '.claude', 'projects', encodeClaudeProjectDir(c), `${cliSessionId}.jsonl`)) : [],
     copilot: (cliSessionId) => [join(homedir(), '.copilot', 'session-state', cliSessionId, 'events.jsonl')],
     // Codex cannot be given a session id, so its rollout is found by the folder
     // it ran in (Decision 9: `resume --last` is scoped the same way).
-    codex: (_cliSessionId, cwd) => {
+    codex: (_cliSessionId, cwd, since) => {
         if (!cwd) return [];
         const sessions = join(process.env['CODEX_HOME']?.trim() || join(homedir(), '.codex'), 'sessions');
         let names: string[];
@@ -83,11 +83,15 @@ const TRANSCRIPT_FILES: Record<CliDialect, (cliSessionId: string, cwd: string | 
             .filter((n) => /(^|[\\/])rollout-[^\\/]*\.jsonl$/.test(n))
             .map((n) => join(sessions, n))
             .map((file) => ({ file, mtime: mtimeOf(file) }))
+            // A rollout last written before this terminal started is an earlier session's
+            // (2 s of slack for coarse filesystem mtimes). Unknown after a runner restart.
+            .filter(({ mtime }) => since === null || mtime >= since - 2_000)
             .sort((a, b) => b.mtime - a.mtime)
             // ponytail: scans the newest 50 rollouts; index by thread id if terminals ever need an exact match
             .slice(0, 50);
+        const buf = Buffer.alloc(1024 * 1024);
         const match = files.find(({ file }) => {
-            const meta = firstLineJson(file);
+            const meta = firstLineJson(file, buf);
             const payload = meta?.['payload'] as { cwd?: unknown } | undefined;
             return meta?.['type'] === 'session_meta' && typeof payload?.cwd === 'string' && cwds.has(payload.cwd);
         });
@@ -104,11 +108,10 @@ function mtimeOf(file: string): number {
 }
 
 /** A rollout's first line is its `session_meta`; it carries the base instructions, so allow it 1 MiB. */
-function firstLineJson(file: string): Record<string, unknown> | null {
+function firstLineJson(file: string, buf: Buffer): Record<string, unknown> | null {
     let fd: number | null = null;
     try {
         fd = openSync(file, 'r');
-        const buf = Buffer.alloc(1024 * 1024);
         const n = readSync(fd, buf, 0, buf.length, 0);
         const text = buf.subarray(0, n).toString('utf8');
         const end = text.indexOf('\n');
@@ -121,9 +124,9 @@ function firstLineJson(file: string): Record<string, unknown> | null {
 }
 
 /** The CLI's own on-disk transcript of the session (the server parses cost and history from it). */
-export function readTranscript(cli: AgentCli, cliSessionId: string | null, cwd: string | null): string | null {
+export function readTranscript(cli: AgentCli, cliSessionId: string | null, cwd: string | null, since: number | null = null): string | null {
     if (!cliSessionId) return null;
-    const candidates = TRANSCRIPT_FILES[CLI_DIALECT[cli]](cliSessionId, cwd);
+    const candidates = TRANSCRIPT_FILES[CLI_DIALECT[cli]](cliSessionId, cwd, since);
     for (const file of candidates) {
         try {
             if (statSync(file).size > MAX_TRANSCRIPT_BYTES) return null;
@@ -151,6 +154,7 @@ interface ISession {
     token: string;
     scratch: string;
     exited: Promise<void>;
+    startedAt: number;
 }
 
 export interface ITerminalContext {
@@ -288,6 +292,7 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
             exited: new Promise((r) => {
                 markExited = r;
             }),
+            startedAt: Date.now(),
         };
         sessions.set(s.id, s);
         pty.onData((data) => {
@@ -348,8 +353,9 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
     return {
         async run(p) {
             if (p.action === 'start' || p.action === 'resume') return spawn(p);
+            const startedAt = sessions.get(p.session_id)?.startedAt ?? null;
             await kill(p.session_id);
-            return p.action === 'kill' ? { transcript: readTranscript(p.cli, p.cli_session_id, p.cwd) } : {};
+            return p.action === 'kill' ? { transcript: readTranscript(p.cli, p.cli_session_id, p.cwd, startedAt) } : {};
         },
         attach(sessionId, viewer) {
             const s = sessions.get(sessionId);

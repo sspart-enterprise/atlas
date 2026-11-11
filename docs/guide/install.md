@@ -166,7 +166,12 @@ atlas-runner run --name laptop
   `CLAUDE_CONFIG_DIR` moves it) and `~/.copilot/mcp-config.json` for Copilot (`COPILOT_HOME`).
   Other entries in those files are kept, an identical `atlas` entry is left alone, and a file that
   is not valid JSON is never rewritten (configure prints the URL to add by hand). With
-  `--proxy-port 0` the port changes every run, so nothing is registered.
+  `--proxy-port 0` the port changes every run, so nothing is registered. Nothing is written to
+  `~/.codex/config.toml`: Codex runs and terminals get the Atlas MCP server by flag. If that file
+  already has an `[mcp_servers.atlas]` entry of your own (for example a stdio one), Codex terminals
+  and runs that are not on a Task merge it with Atlas's flags and may fail to reach Atlas; remove or
+  rename it.
+- Codex (`@openai/codex`) needs `codex login` once per machine, as the user the runner runs as.
 - A queued Task runs on its owner's online runner with a free slot, else on a shared runner if its
   project allows them (below). If neither exists it waits, and the Queue says so. Org admins see
   every runner under **Admin → Runners** and can revoke any.
@@ -212,12 +217,15 @@ ATLAS_AI_ENABLED=true
 `docker logs atlas-runner-build-01` prints the link and code. Open it as an org admin and tick
 **Shared runner**. An unapproved container prints a new code every 10 minutes; if the server is
 unreachable it exits with a clear message and Docker retries. Upgrade after a server upgrade with
-`docker restart` (the runner package is reinstalled from the server at start). The AI CLI is pinned in
-the image; to update it rebuild with
-`docker build --build-arg AI_CLI_PACKAGES="@anthropic-ai/claude-code@<version>" -t atlas-runner deploy/runner`.
+`docker restart` (the runner package is reinstalled from the server at start). The AI CLIs (Claude Code
+and Codex) are pinned in the image; to update them rebuild with
+`docker build --build-arg AI_CLI_PACKAGES="@anthropic-ai/claude-code@<version> @openai/codex@<version>" -t atlas-runner deploy/runner`.
+To run Codex agents on the container, log it in once with
+`docker exec -it atlas-runner-build-01 codex login --device-auth`; the login is kept in the volume
+(`/home/node/.codex`).
 `gh` is installed unpinned from GitHub's apt repository, so a rebuild picks up its latest release.
 
-**systemd.** Create a user `atlas`; install Node 22, git, `gh` and the AI CLI for it, and log in as
+**systemd.** Create a user `atlas`; install Node 22, git, `gh` and the AI CLIs for it (Claude Code; Codex if your agents use it), and log in as
 that user (a bot account). Run the three commands above once over SSH as `atlas` and approve the code as
 shared. Then copy `deploy/runner/atlas-runner@.service` to `/etc/systemd/system/` and run
 `systemctl enable --now atlas-runner@build-01`. The unit's `PATH` includes `/home/atlas/.npm-global/bin`;
@@ -254,7 +262,10 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 Migrations run when the container starts. They only go forward: **take a backup first** (below);
 restoring it is the rollback. `scripts/docker-drill.sh` in the repository rehearses install,
 upgrade, backup/restore and restarts on a throwaway stack if you want to try a release first. After the upgrade, everyone re-runs the `npm i -g …` line from My
-runners so their runner matches the server.
+runners so their runner matches the server. When a release raises the runner protocol, an old runner
+is refused until it is reinstalled ("Update your runner: this server speaks runner protocol …"), so
+every runner, personal and shared, must be upgraded before it takes work again. The release that adds
+Codex raises it to 3 (ADR 0038).
 
 ## 8. Backups and restore
 

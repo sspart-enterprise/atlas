@@ -204,7 +204,7 @@ describe('terminal host', () => {
 
         await h.run(start({ action: 'resume', session_id: 'cdx-2', cli: 'codex', model: 'gpt-5.3-codex', cli_session_id: 'cli-3' }));
         h.attach('cdx-2', 'w');
-        await until(() => seen('w').includes('READY resume --last --model gpt-5.3-codex -c mcp_servers.atlas.url='));
+        await until(() => seen('w').includes('READY resume --last --model gpt-5.3-codex -c web_search=disabled -c mcp_servers.atlas.url='));
         h.killAll();
         await until(() => status('cdx-2', 'exited'));
     });
@@ -291,6 +291,9 @@ describe('readTranscript', () => {
             expect(readTranscript('codex', 'ignored-uuid', dir)).toContain('"C"');
             expect(readTranscript('codex', 'ignored-uuid', join(dir, 'nowhere'))).toBeNull();
             expect(readTranscript('codex', 'ignored-uuid', null)).toBeNull();
+            // A rollout last written before this terminal started belongs to an earlier session.
+            expect(readTranscript('codex', 'u', dir, Date.now() - 25_000)).toContain('"C"');
+            expect(readTranscript('codex', 'u', dir, Date.now() - 10_000)).toBeNull();
             process.env['CODEX_HOME'] = join(root, 'no-codex-home');
             expect(readTranscript('codex', 'u', dir)).toBeNull();
         } finally {

@@ -111,6 +111,7 @@ Optional (only matters once you start spawning real agent runs):
 - **Claude Code CLI** (`claude`) — for live agent runs with `ATLAS_AI_ENABLED=true`
 - **GitHub CLI** (`gh`) — only needed if you use GitHub PAT credentials and want the CLI's helpers
 - **Ollama** (`ollama`) — for the free, local `ollama` CLI option (see below)
+- **Codex** (`codex`) — OpenAI's Codex CLI, optional (see below)
 
 ---
 
@@ -125,7 +126,7 @@ pnpm doctor
 
 `pnpm doctor` verifies that node ≥ 20, pnpm ≥ 9, docker, and git are on
 your `PATH`, and reports the versions it found. Optional checks for
-`claude`, `copilot`, `ollama`, and `gh` will show `[skip]` if they aren't
+`claude`, `copilot`, `ollama`, `codex`, and `gh` will show `[skip]` if they aren't
 installed. Use this if you're not sure your machine has everything before
 running `pnpm dev`.
 
@@ -133,8 +134,8 @@ running `pnpm dev`.
 
 ## Ollama (free, local models)
 
-Atlas exposes three CLI choices per agent and per terminal session: `claude`,
-`copilot`, and `ollama`. The third one runs your agents on local (or Ollama
+Atlas exposes four CLI choices per agent and per terminal session: `claude`,
+`copilot`, `ollama` and `codex` (below). `ollama` runs your agents on local (or Ollama
 Cloud) models at **no cost**.
 
 `ollama` is not a separate tool. Ollama serves an
@@ -163,6 +164,41 @@ Setup:
 
 Ollama runs record `$0` and are labelled Free in Analytics, so the per-CLI
 breakdown shows exactly what you saved.
+
+---
+
+## OpenAI Codex
+
+`codex` runs your agents on OpenAI's [Codex CLI](https://github.com/openai/codex).
+Atlas was built and tested against `@openai/codex@0.167.1`; the shared-runner
+Docker image installs that version.
+
+Setup:
+
+1. On the runner's machine, install the CLI and log in as the user the runner
+   runs as:
+   ```bash
+   npm i -g @openai/codex@0.167.1
+   codex login
+   ```
+2. Restart the runner (`atlas-runner run`) so it reports `codex` on **My runners**.
+3. In Atlas, go to **Admin → Model registry → OpenAI Codex CLI** and check the
+   models your account can use. `gpt-5.3-codex` (the default) and `gpt-5.4`
+   are seeded.
+4. Pick **OpenAI Codex** as the CLI when creating an agent, or in the
+   Terminal's Start Session dialog.
+
+What is different:
+
+- Tokens are recorded but cost is not: Codex reports no dollar amount, so
+  cost shows `—` and budgets count a Codex run as `$0`.
+- Runs on a Task ignore `~/.codex/config.toml` (they see only the Atlas MCP
+  server), so a model provider set only in that file does not apply to them.
+- Agents run without Codex's sandbox and never ask for approval, as Claude
+  and Copilot agents run with their tools unrestricted. Web search is off.
+- In a Codex terminal the `/atlas-*` commands are not available, Codex asks
+  before acting, and **Resume** reopens the folder's last Codex session.
+- Memory regeneration and agent-test judging still need Claude Code.
 
 ---
 

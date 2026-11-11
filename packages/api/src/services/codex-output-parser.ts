@@ -57,7 +57,7 @@ function toolName(item: Obj): string | null {
         case 'collab_tool_call':
             return item['type'];
         case 'mcp_tool_call':
-            return `mcp__${String(item['server'])}__${String(item['tool'])}`;
+            return typeof item['server'] === 'string' && typeof item['tool'] === 'string' ? `mcp__${item['server']}__${item['tool']}` : 'mcp__unknown';
         default:
             return null;
     }
@@ -104,8 +104,9 @@ export function parseCodexTrace(output: string, _startedAt: string | null): RunT
         const item = obj(event['item']);
         if (item['type'] === 'agent_message') out.turns += 1;
         if (item['type'] === 'reasoning') (out.thinking_blocks as number) += 1;
-        if (item['type'] === 'command_execution' && num(item['exit_code']) !== 0) (out.errors as number) += 1;
-        if (item['type'] === 'mcp_tool_call' && item['status'] === 'failed') (out.errors as number) += 1;
+        // A declined or killed command has no exit code; its status still says it failed.
+        const failed = item['status'] === 'failed' || item['status'] === 'declined';
+        if (failed || (item['type'] === 'command_execution' && num(item['exit_code']) !== 0)) (out.errors as number) += 1;
         if (item['type'] === 'file_change' && Array.isArray(item['changes'])) {
             for (const change of item['changes']) {
                 const path = obj(change)['path'];

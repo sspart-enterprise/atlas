@@ -180,7 +180,7 @@ export function TerminalHistory() {
                 both pages render the same component. Populated at session
                 close by parsing per-event usage from the ingested PTY
                 JSONL (see api `pty-transcript-usage.ts`). Hidden only when
-                cost AND tokens are all null; a session with tokens but no
+                cost, input and output tokens are all null; a session with tokens but no
                 priced cost (copilot, unpriced claude model, codex) shows
                 the panel with Cost "—". */}
             <AiUsagePanel

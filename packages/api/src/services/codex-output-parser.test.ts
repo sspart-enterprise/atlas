@@ -60,6 +60,19 @@ describe('codex-output-parser', () => {
         expect(t.tool_sequence).toEqual(['mcp__atlas__getItem', 'command_execution']);
         expect(t.errors).toBe(3);
     });
+    it('e2) a failed or declined item with no exit code counts as an error; an MCP call with no names is mcp__unknown', () => {
+        const out = S(
+            { type: 'item.completed', item: { id: 'i1', type: 'command_execution', command: 'rm -rf /', exit_code: null, status: 'declined' } },
+            { type: 'item.completed', item: { id: 'i2', type: 'command_execution', command: 'x', exit_code: null, status: 'failed' } },
+            { type: 'item.completed', item: { id: 'i3', type: 'collab_tool_call', status: 'failed' } },
+            { type: 'item.completed', item: { id: 'i4', type: 'command_execution', command: 'ls', exit_code: 0, status: 'completed' } },
+            { type: 'item.completed', item: { id: 'i5', type: 'mcp_tool_call', status: 'completed' } },
+        );
+        const t = parseCodexTrace(out, null);
+        expect(t.errors).toBe(3);
+        expect(t.tool_sequence).toEqual(['command_execution', 'command_execution', 'collab_tool_call', 'command_execution', 'mcp__unknown']);
+        expect(extractCodexTranscript(out).tool_calls.at(-1)?.name).toBe('mcp__unknown');
+    });
     it('f) the outcome block survives JSON escaping', () => {
         const text = 'Done. Path "C:\\\\x".\n\n```atlas-outcome\noutcome: done\nsummary: Said "hi" \\ ok.\n```';
         const out = S({ type: 'item.completed', item: { id: 'i9', type: 'agent_message', text } }, { type: 'turn.completed', usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1, reasoning_output_tokens: 0 } });

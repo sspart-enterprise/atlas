@@ -274,7 +274,15 @@ const codex: ICliDialectSpec = {
     terminal(input) {
         // No flag assigns a session id to a new Codex session, so cliSessionId
         // is unused: resume takes the folder's last interactive session.
-        return [...(input.resume ? ['resume', '--last'] : []), '--model', input.model, ...(input.mcp ? codexMcp(input.mcp.url) : [])];
+        return [
+            ...(input.resume ? ['resume', '--last'] : []),
+            '--model',
+            input.model,
+            // Claude terminals' --disallowedTools WebFetch,WebSearch.
+            '-c',
+            'web_search=disabled',
+            ...(input.mcp ? codexMcp(input.mcp.url) : []),
+        ];
     },
 };
 

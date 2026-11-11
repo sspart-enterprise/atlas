@@ -45,3 +45,4 @@ Rejected:
 - The alert is claimed before it is created; if creating the notification fails, that threshold's alert is lost for the month (logged).
 - The Queue sums spend once per distinct user and project pair with a budget; cheap now, worth grouping if an org sets hundreds of budgets.
 - Migrations 011 (`budgets`) and 012 (Slack) landed; `admin/budgets` is one new lazy admin route.
+- **Known limit: runs with no reported cost count as $0.** A run whose CLI reports no dollar figure stores `total_cost_usd` NULL (shown `—` or `n/a`) and `monthSpend` sums it as 0. This covers Copilot and, since ADR 0038, every OpenAI Codex run: Codex reports tokens only, so budgets do not cap Codex spend. Pricing Codex tokens would invent a figure for users who pay through a ChatGPT plan.

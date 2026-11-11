@@ -59,6 +59,7 @@ Each feature in the release has its own row, proven both by tests and once by ha
 | Feature | Automated | By hand |
 |---|---|---|
 | Per-project branch prefix | `BranchPrefixCard.test.tsx`, `projects.test.ts` (save / refuse), `cli-sessions.test.ts` + `workflow-engine.integration.test.ts` (`acme/terminal/…`, `acme/wf/ATL-2`), regex tests in shared / api / mcp, `e2e/flows/branch-prefix.spec.ts` (browser: save on Setup → a real `acme/terminal/<id>` branch in the repo) | set a project's prefix on Setup, start a terminal and a workflow run, see `<prefix>/…` branches |
+| OpenAI Codex CLI (ADR 0038) | `packages/shared/src/cli/dialects.test.ts` (Codex argv), `codex-output-parser.test.ts` (hand-written fixtures, unverified against a live run), `runner-exec.test.ts` (missing CLI codex), `packages/runner/src/terminal.test.ts` (Codex PTY + rollout lookup), `tests/runner-e2e/runner-process.e2e.ts` Codex cases (fake `codex`) | on a runner with a real `codex login` (`@openai/codex@0.167.1`): a `quick` Task whose Coder agent is Codex ends in a PR; its run page shows tokens, cost `—` and a readable timeline; record the Codex version in ADR 0038. Check against that run: login still works with `--ignore-user-config`; one `turn.completed` per run and `input_tokens` includes the cached part; `command_execution` / `file_change` / `mcp_tool_call` item nesting and statuses, and whether `changes[].path` is absolute; the pointer prompt makes Codex read the staged command file; `gpt-5.3-codex` and `gpt-5.4` are served; `codex` not logged in errors and parks (does not hang) and its exit code; a Codex terminal's rollout is under `sessions/YYYY/MM/DD/rollout-*.jsonl` with `session_meta.payload.cwd` first and `event_msg` `token_count` lines, and its transcript and tokens appear on the history page; on Windows, `codex.cmd` takes the `-c key=value` arguments |
 | Guard-rails Discard rolls back | `Guardrails.test.tsx` "Discard rolls edits, adds and deletes back…", `e2e/flows/guardrails-global.spec.ts` | edit, delete, add, Discard: the rules are as before |
 
 ## 7. Hygiene
@@ -75,7 +76,7 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 
 - A real corporate IdP (group claims, conditional access) — mocked by `_mock-oidc.ts`.
 - Corporate proxies between runner and server; GitHub Enterprise Server.
-- Real Claude / Copilot CLIs and their billing (every test uses fakes on purpose).
+- Real Claude / Copilot / Codex CLIs and their billing (every test uses fakes on purpose; Codex's event and rollout formats are also unverified against a live run, see section 6).
 - Windows PowerShell 5.1 setup scripts, and `scripts/bootstrap.ps1`.
 - Load: many runners and concurrent Tasks against one server.
 

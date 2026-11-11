@@ -6,7 +6,7 @@ share projects with roles), while the agents and git run on each person's own ma
 `atlas-runner`. You point Atlas at
 one or more git repos, describe work as **Tasks**, and a **workflow** — a graph of specialised agents
 (PO writer, architect, coder, reviewers, QA) plus checks Atlas runs itself — picks each Task up, runs a
-real CLI agent (**Claude Code** / **GitHub Copilot** / **Ollama**) inside a dedicated git worktree, and
+real CLI agent (**Claude Code** / **GitHub Copilot** / **Ollama** / **OpenAI Codex**) inside a dedicated git worktree, and
 opens a pull request. You stay the Owner: agents never route work, and anything ambiguous comes back to
 you.
 
@@ -635,7 +635,7 @@ It lists its sections beside the page (a tab row above it on a phone), among the
 
 ![Admin — Model registry](images/doc-52-settings-models.png)
 
-- **Model registry** (`/admin/models`) — which models each CLI exposes (Claude, GitHub Copilot, Ollama).
+- **Model registry** (`/admin/models`) — which models each CLI exposes (Claude, GitHub Copilot, Ollama, OpenAI Codex).
   An agent can only be saved with a `(cli, model)` pair listed here; **Add model** extends a list.
 
 There is no Environment tab and no Reset Workspace: deployment settings live in the container's

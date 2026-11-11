@@ -22,7 +22,7 @@ None today. Add a row here (Feature, Location, Page doc, Trigger UI, What it sho
 
 Detection lives at `packages/web/src/utils/isSimulatedRun.ts`: sniffs `output_text.startsWith('[SIMULATED')` for completed runs, falls back to the global `ai_enabled === false` flag for queued / in-progress runs without output yet. The flag is exposed at `GET /api/settings` (`ai_enabled: boolean`, sourced from `process.env.ATLAS_AI_ENABLED` at every read â€” never persisted).
 
-This is intentional, not a stub; it's used so devs can play with the app without burning CLI credits. `.env.example` ships `ATLAS_AI_ENABLED=true` (real CLI); set it to `false` in the repo-root `.env` and restart the API for simulated mode. Back on `true`, new runs will spawn the real `claude` / `gh copilot` binary; old simulated runs keep their `[SIMULATED â€¦]` chip because the marker persists in their `output_text`.
+This is intentional, not a stub; it's used so devs can play with the app without burning CLI credits. `.env.example` ships `ATLAS_AI_ENABLED=true` (real CLI); set it to `false` in the repo-root `.env` and restart the API for simulated mode. Back on `true`, new runs will spawn the real `claude` / `copilot` / `codex` binary; old simulated runs keep their `[SIMULATED â€¦]` chip because the marker persists in their `output_text`.
 
 ---
 

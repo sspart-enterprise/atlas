@@ -139,7 +139,7 @@ describe('pickRunner', () => {
     });
 
     it('a Codex agent needs a runner that reported codex; otherwise the Queue says "missing CLI codex"', async () => {
-        await insertAgent({ id: 'ag-codex', cli: 'codex' as never, model: 'gpt-5.3-codex' });
+        await insertAgent({ id: 'ag-codex', cli: 'codex', model: 'gpt-5.3-codex' });
         const graph = { nodes: [{ id: 'n1', type: 'agent', agent_id: 'ag-codex', position: { x: 0, y: 0 } }], edges: [] } as IWorkflowGraph;
         const noCodex = await makeRunner('no-codex', userId);
         await connectFake(noCodex, { capabilities: { ...REAL, claude: true, codex: false } });
