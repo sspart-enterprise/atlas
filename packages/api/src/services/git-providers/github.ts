@@ -1,6 +1,7 @@
 import { GIT_PROVIDER_LABELS } from '@atlas/shared';
 import { assertGithubUrl, githubHost, githubRepoSlug, parseGithubPrUrl } from '../github-host.js';
 import { openPullRequest } from '../worktree-orchestrator.js';
+import { ownerOf } from './provider-id.js';
 import type { GitProvider } from './index.js';
 
 // GitHub's functions stay where they were; this record only routes to them.
@@ -11,7 +12,7 @@ const links = () => import('../external-links.js');
 export const github: GitProvider = {
     id: 'github',
     label: GIT_PROVIDER_LABELS.github,
-    claims: (host) => host === githubHost(),
+    claims: (host) => ownerOf(host) === 'github',
     assertRepoUrl: assertGithubUrl,
     repoSlug: githubRepoSlug,
     pr: {

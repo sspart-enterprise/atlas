@@ -3,8 +3,7 @@ import { commentsService } from '../services/comments.js';
 import { eventsLog } from '../services/events-log.js';
 import { itemLinks } from '../services/item-links.js';
 import { externalLinks } from '../services/external-links.js';
-import { githubHost } from '../services/github-host.js';
-import { prProviderFor } from '../services/git-providers/index.js';
+import { prProviderFor, prUrlShapes } from '../services/git-providers/index.js';
 import { getItem } from '../services/items.js';
 import { assembleReplyContext } from '../services/reply-context.js';
 import {
@@ -246,9 +245,9 @@ export async function commentsRoutes(app: FastifyInstance) {
     });
 
     // POST /api/issues/:type/:id/external-links — create. Idempotent on
-    // (item_id, url). Server-side validates GitHub PR URL shape when
-    // link_kind=pull_request and best-effort fetches the title via gh
-    // when the client didn't pass one.
+    // (item_id, url). A pull_request URL must parse for some provider (a
+    // GitHub PR or a GitLab MR on its configured host); the provider
+    // best-effort fetches the title when the client didn't pass one.
     app.post('/api/issues/:type/:id/external-links', async (req, reply) => {
         const { type, id } = req.params as { type: string; id: string };
         if (!VALID_TYPES.has(type as IssueType)) {
@@ -264,9 +263,8 @@ export async function commentsRoutes(app: FastifyInstance) {
         /* v8 ignore next */
         if (parsed.link_kind === 'pull_request') {
             if (!hit) {
-                // Task 3 switches this to prUrlShapes() once GitLab is a provider.
                 return reply.status(400).send({
-                    error: `pull_request URL must be a GitHub PR (https://${githubHost()}/<owner>/<repo>/pull/<number>)`,
+                    error: `pull_request URL must be a pull or merge request URL: ${prUrlShapes()}`,
                 });
             }
             externalRef = hit.ref.number;

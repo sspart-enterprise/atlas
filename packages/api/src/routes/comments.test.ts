@@ -754,6 +754,25 @@ describe('POST /api/issues/:type/:id/external-links', () => {
         expect(res.statusCode).toBe(400);
     });
 
+    it('i) accepts a GitLab MR URL with external_ref = iid; another URL gets both shapes in the 400', async () => {
+        const ok = await app.inject({
+            method: 'POST',
+            url: '/api/issues/task/ATL-1/external-links',
+            payload: { link_kind: 'pull_request', url: 'https://gitlab.com/acme/platform/api/-/merge_requests/5' },
+        });
+        expect(ok.statusCode).toBe(201);
+        expect(JSON.parse(ok.body)).toMatchObject({ external_ref: '5', title: null });
+        const bad = await app.inject({
+            method: 'POST',
+            url: '/api/issues/task/ATL-1/external-links',
+            payload: { link_kind: 'pull_request', url: 'https://example.com/acme/api/pull/5' },
+        });
+        expect(bad.statusCode).toBe(400);
+        const error = JSON.parse(bad.body).error as string;
+        expect(error).toContain('https://github.com/<owner>/<repo>/pull/<number>');
+        expect(error).toContain('https://gitlab.com/<group>/<project>/-/merge_requests/<number>');
+    });
+
     it('honors a client-supplied title (skips gh fetch)', async () => {
         const res = await app.inject({
             method: 'POST',

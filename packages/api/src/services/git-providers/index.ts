@@ -2,6 +2,7 @@ import type { GitProviderId, ExternalPrState } from '@atlas/shared';
 import type { CiResult } from '../ci-routing.js';
 import type { openPullRequest, OpenPullRequestResult } from '../worktree-orchestrator.js';
 import { github } from './github.js';
+import { gitlab } from './gitlab.js';
 import { providerIdFor, urlHost } from './provider-id.js';
 
 // Every "how do I talk to this git host" decision goes through one record,
@@ -54,12 +55,12 @@ export interface GitProvider {
     pr: PullRequests | null;
 }
 
-const PROVIDERS: Partial<Record<GitProviderId, GitProvider>> = { github };
+const PROVIDERS: Partial<Record<GitProviderId, GitProvider>> = { github, gitlab };
 
 export { urlHost };
 
 export function providerFor(gitUrl: string | null): GitProvider {
-    // ponytail: every id resolves to GitHub until the GitLab (Task 3) and generic (Task 7) records exist.
+    // ponytail: the generic id resolves to GitHub until its record exists (Task 7).
     return PROVIDERS[providerIdFor(gitUrl)] ?? github;
 }
 

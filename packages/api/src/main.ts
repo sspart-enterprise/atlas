@@ -13,6 +13,7 @@ import { startMcpHost, stopMcpHost, type IMcpHostHandle } from './plugins/mcp-ho
 import { apiPort, assertTrialConfig } from './config.js';
 import { assertMasterKey } from './services/crypto.js';
 import { githubHost } from './services/github-host.js';
+import { assertGitHostsConfig } from './services/git-providers/gitlab.js';
 import { ensureSetupToken } from './services/setup.js';
 import { initLicense, registerLicenseBus } from './services/license.js';
 import { withBootLock } from './db/boot-lock.js';
@@ -81,6 +82,7 @@ async function main(): Promise<void> {
     await bootStep('ATLAS_GITHUB_HOST check', async () => {
         githubHost();
     });
+    await bootStep('ATLAS_GITLAB_HOST check', async () => assertGitHostsConfig());
     // Migrations, seed and catalog syncs run on one replica at a time: a
     // second replica booting beside the first waits here, then finds the
     // work done.

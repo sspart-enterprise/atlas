@@ -25,6 +25,7 @@ const org: IOrgSettings = {
     guardrails_published_at: null,
     ai_enabled: false,
     github_host: 'github.com',
+    gitlab_host: 'gitlab.com',
     trial: false,
 };
 

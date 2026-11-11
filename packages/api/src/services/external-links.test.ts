@@ -908,3 +908,78 @@ describe('CI on a PR (migration 023)', () => {
         });
     });
 });
+
+describe('GitLab merge requests beside GitHub pull requests', () => {
+    const ghPr = 'https://github.com/foo/bar/pull/12';
+    const glMr = 'https://gitlab.com/acme/other/-/merge_requests/4';
+    type Init = { headers: Record<string, string> };
+    let fetchMock: ReturnType<typeof vi.fn>;
+    let mrState: string;
+
+    beforeEach(async () => {
+        const cred = (id: string, host: 'github' | 'gitlab') => ({
+            id,
+            label: id,
+            host,
+            kind: 'pat' as const,
+            username: 'u',
+            token_encrypted: 'enc',
+            token_fingerprint: id,
+            scope: 'repo',
+            expires_at: null,
+        });
+        await testDb.insertInto('credentials').values([cred('cred-gh', 'github'), cred('cred-gl', 'gitlab')]).execute();
+        await testDb.updateTable('project_repos').set({ credential_id: 'cred-gh', git_url: 'https://github.com/foo/bar.git' }).where('id', '=', 'p1').execute();
+        await testDb
+            .insertInto('project_repos')
+            .values({ id: 'repo-gl', project_id: 'p1', name: 'gl', git_url: 'https://gitlab.com/acme/api.git', git_path: '/tmp/gl', credential_id: 'cred-gl', position: 1 })
+            .execute();
+        vi.spyOn(credentialsService, 'getToken').mockImplementation(async (id: string) => (id === 'cred-gl' ? 'glpat-gl' : 'ghp_gh'));
+        mrState = 'opened';
+        fetchMock = vi.fn(async (u: string) => {
+            const body = u.includes('/api/v4/')
+                ? { state: mrState, sha: 'g1', head_pipeline: { id: 1, status: 'success' } }
+                : u.includes('/pulls/')
+                  ? { state: 'open', merged_at: null, head: { sha: 'h1' } }
+                  : { check_runs: [], statuses: [] };
+            return new Response(JSON.stringify(body), { status: 200 });
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        await testDb.updateTable('items').set({ status: 'in_review' }).where('id', 'in', ['ATL-EPIC', 'ATL-1', 'ATL-2']).execute();
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    const callsTo = (needle: string) => fetchMock.mock.calls.filter(([u]) => String(u).includes(needle)).map(([u, init]) => ({ url: String(u), ...(init as Init) }));
+
+    it("g) a project with a GitHub and a GitLab repo reads each PR with its own provider's credential", async () => {
+        await externalLinks.create({ itemId: 'ATL-EPIC', url: ghPr, linkKind: 'pull_request' });
+        await externalLinks.create({ itemId: 'ATL-EPIC', url: glMr, linkKind: 'pull_request' });
+        const links = await externalLinks.refreshPrStates('ATL-EPIC');
+        expect(links.map((l) => [l.url, l.pr_state, l.ci_state])).toEqual(
+            expect.arrayContaining([
+                [ghPr, 'open', null],
+                [glMr, 'open', 'success'],
+            ]),
+        );
+        const githubCalls = callsTo('api.github.com');
+        const gitlabCalls = callsTo('https://gitlab.com/api/v4/');
+        expect(githubCalls.length).toBeGreaterThan(0);
+        expect(githubCalls.every((c) => c.headers['Authorization'] === 'Bearer ghp_gh')).toBe(true);
+        expect(gitlabCalls.map((c) => c.url)).toEqual(['https://gitlab.com/api/v4/projects/acme%2Fother/merge_requests/4']);
+        expect(gitlabCalls.every((c) => c.headers['PRIVATE-TOKEN'] === 'glpat-gl')).toBe(true);
+        expect(gitlabCalls.some((c) => c.headers['Authorization'])).toBe(false);
+        expect(fetchMock).toHaveBeenCalledTimes(githubCalls.length + gitlabCalls.length);
+    });
+
+    it('h) a merged MR closes the Task in review, as a merged PR does', async () => {
+        mrState = 'merged';
+        await externalLinks.create({ itemId: 'ATL-EPIC', url: glMr, linkKind: 'pull_request' });
+        await externalLinks.syncReviewedTaskPrs();
+        const status = await testDb.selectFrom('items').select('status').where('id', '=', 'ATL-EPIC').executeTakeFirstOrThrow();
+        expect(status.status).toBe('done');
+    });
+});

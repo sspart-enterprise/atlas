@@ -1,6 +1,7 @@
 import type { IOrgSettings } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { githubHost } from './github-host.js';
+import { gitlabHost } from './git-providers/provider-id.js';
 import { isTrial } from '../config.js';
 
 // The org singleton (`org_settings`). Secrets never leave as
@@ -23,6 +24,7 @@ export async function getOrgSettings(): Promise<IOrgSettings> {
         guardrails_published_at: row.guardrails_published_at ? new Date(row.guardrails_published_at).toISOString() : null,
         ai_enabled: process.env['ATLAS_AI_ENABLED'] === 'true',
         github_host: githubHost(),
+        gitlab_host: gitlabHost(),
         trial: isTrial(),
     };
 }

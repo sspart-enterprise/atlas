@@ -31,7 +31,7 @@ describe('git-providers', () => {
         });
         vi.stubEnv('ATLAS_GITHUB_HOST', 'ghe.example.com');
         expect(prProviderFor('https://github.com/acme/web/pull/7')).toBeNull();
-        expect(prUrlShapes()).toBe('https://ghe.example.com/<owner>/<repo>/pull/<number>');
+        expect(prUrlShapes()).toBe('https://ghe.example.com/<owner>/<repo>/pull/<number> or https://gitlab.com/<group>/<project>/-/merge_requests/<number>');
     });
 
     it('d) github.pr.open passes openPullRequest exactly its own fields', async () => {

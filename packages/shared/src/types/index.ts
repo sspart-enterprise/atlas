@@ -815,6 +815,8 @@ export interface IOrgSettings {
     ai_enabled: boolean;
     // Reflects ATLAS_GITHUB_HOST at read time (default github.com); never persisted.
     github_host: string;
+    // Reflects ATLAS_GITLAB_HOST at read time (default gitlab.com); never persisted.
+    gitlab_host: string;
     // Reflects the ATLAS_TRIAL env var at read time; never persisted.
     trial: boolean;
 }

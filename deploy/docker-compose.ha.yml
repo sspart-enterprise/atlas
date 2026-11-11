@@ -34,6 +34,7 @@ x-atlas: &atlas
     # Caddy sits in front, so the client address comes from X-Forwarded-For.
     ATLAS_TRUST_PROXY: ${ATLAS_TRUST_PROXY:-true}
     ATLAS_GITHUB_HOST: ${ATLAS_GITHUB_HOST:-github.com}
+    ATLAS_GITLAB_HOST: ${ATLAS_GITLAB_HOST:-gitlab.com}
     ATLAS_LOG_LEVEL: ${ATLAS_LOG_LEVEL:-info}
     ATLAS_LOG_FILE: "off"
     ATLAS_AI_ENABLED: "true"

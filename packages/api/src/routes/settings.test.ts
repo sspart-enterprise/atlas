@@ -50,6 +50,7 @@ describe('org settings: GET / PATCH /api/settings', () => {
             [
                 'ai_enabled',
                 'github_host',
+                'gitlab_host',
                 'guardrails_published_at',
                 'local_login_enabled',
                 'oidc_admin_group',
@@ -67,6 +68,7 @@ describe('org settings: GET / PATCH /api/settings', () => {
         );
         expect(body.oidc_client_secret_set).toBe(true);
         expect(body.github_host).toBe('github.com');
+        expect(body.gitlab_host).toBe('gitlab.com');
         expect(res.body).not.toContain('sealed');
     });
 

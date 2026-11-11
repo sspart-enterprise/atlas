@@ -1,5 +1,6 @@
 import type { GitProviderId } from '@atlas/shared';
 import { githubHost } from '../github-host.js';
+import { envHost } from './host-env.js';
 
 // Decision 1: the URL's host picks the provider. Kept apart from the records
 // (index.ts) so project-repos can stamp `provider` on every row without loading
@@ -28,11 +29,24 @@ export function urlHost(url: string | null): string | null {
     return u.port && u.port !== DEFAULT_PORT[u.protocol] ? `${host}:${u.port}` : host;
 }
 
-const OWNED_HOSTS: [GitProviderId, () => string][] = [['github', githubHost]];
+export function gitlabHost(): string {
+    return envHost('ATLAS_GITLAB_HOST', 'gitlab.com', 'gitlab.example.com');
+}
+
+// The one host rule: each record's `claims` asks this table, so `providerFor`
+// and `claims` cannot disagree. A provider absent here (generic) owns no host.
+const OWNED_HOSTS: [GitProviderId, () => string][] = [
+    ['github', githubHost],
+    ['gitlab', gitlabHost],
+];
+
+/** The provider that owns `host` (lower-cased `host[:port]`); null for any other host. */
+export function ownerOf(host: string | null): GitProviderId | null {
+    return OWNED_HOSTS.find(([, owned]) => owned() === host)?.[0] ?? null;
+}
 
 export function providerIdFor(gitUrl: string | null): GitProviderId {
-    const host = urlHost(gitUrl);
     // No parseable host ('', a local path, file://) is GitHub: what those repos did before providers.
     // ponytail: an unclaimed host is GitHub too until the generic record exists (Task 7).
-    return OWNED_HOSTS.find(([, owned]) => owned() === host)?.[0] ?? 'github';
+    return ownerOf(urlHost(gitUrl)) ?? 'github';
 }

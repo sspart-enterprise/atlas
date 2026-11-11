@@ -236,7 +236,8 @@ async function syncPrStates(itemId: string, onlyStale: boolean): Promise<void> {
     // No credential: in runner mode the owner's runner reads it with their
     // `gh`; failing that, the runner that ran the Task's latest run reads it
     // with its own, when that runner is a shared one. Neither → the link is
-    // left unchecked and the next tick retries.
+    // left unchecked and the next tick retries. (A URL no provider parses is
+    // different: stamped as a failed lookup, re-checked after PR_STATE_TTL_MS.)
     let runner: Promise<string | null> | null = null;
     const prRunner = () =>
         (runner ??=
