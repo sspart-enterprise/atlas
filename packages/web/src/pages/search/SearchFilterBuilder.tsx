@@ -32,7 +32,7 @@ const STATUS_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
     { value: 'done', label: 'done' },
 ];
 
-const TYPE_VALUES: SearchType[] = ['task', 'sub_task', 'prompt'];
+const TYPE_VALUES: SearchType[] = ['task', 'sub_task', 'prompt', 'run', 'terminal'];
 
 interface AddOption {
     key: 'type' | 'project' | 'updated' | 'status' | 'labels';

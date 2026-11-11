@@ -6,6 +6,8 @@ import {
     applyFilters,
     autocompleteSuggestions,
     filtersToServerArgs,
+    filtersToTranscriptArgs,
+    transcriptRowToHit,
     filtersIncludePrompts,
     groupByType,
     highlightQuery,
@@ -1154,5 +1156,47 @@ describe('promptHits — inactive agent maps to inactive status (line 651)', () 
         const hits = promptHits([agent], EMPTY_FILTERS);
         expect(hits).toHaveLength(1);
         expect(hits[0]?.status).toBe('inactive');
+    });
+});
+
+describe('transcript search bridge', () => {
+    const row = {
+        kind: 'run' as const,
+        id: 'r1',
+        title: 'T',
+        snippet: 'saw a flamingo',
+        status: 'completed',
+        project_id: null,
+        agent_id: 'agent-coder' as string | null,
+        item_id: null,
+        updated_at: '2026-05-16T00:00:00.000Z',
+        rank: 1,
+    };
+    it('a) transcript args need free text', () => {
+        expect(filtersToTranscriptArgs({ ...EMPTY_FILTERS, text: 'a' })).toBeNull();
+        expect(filtersToTranscriptArgs({ ...EMPTY_FILTERS, text: 'flamingo' })).toEqual({
+            q: 'flamingo',
+            kind: ['run', 'terminal'],
+        });
+    });
+    it('b) a Status or Labels filter turns transcript search off', () => {
+        expect(filtersToTranscriptArgs({ ...EMPTY_FILTERS, text: 'flamingo', status: 'done' })).toBeNull();
+        expect(filtersToTranscriptArgs({ ...EMPTY_FILTERS, text: 'flamingo', labels: ['x'] })).toBeNull();
+    });
+    it('c) the Type filter picks the kinds', () => {
+        expect(filtersToTranscriptArgs({ ...EMPTY_FILTERS, text: 'flamingo', types: ['task'] })).toBeNull();
+        expect(
+            filtersToTranscriptArgs({ ...EMPTY_FILTERS, text: 'flamingo', types: ['terminal', 'task'] })?.kind
+        ).toEqual(['terminal']);
+    });
+    it('d) item search never receives run or terminal as a type', () => {
+        expect(
+            filtersToServerArgs({ ...EMPTY_FILTERS, text: 'flamingo', types: ['run', 'task'] }).type
+        ).toEqual(['task']);
+    });
+    it('e) a run hit links to its run page, a terminal hit to its history', () => {
+        expect(transcriptRowToHit(row).href).toBe('/agents/agent-coder/runs/r1');
+        expect(transcriptRowToHit({ ...row, agent_id: null }).href).toBe('/agents/-/runs/r1');
+        expect(transcriptRowToHit({ ...row, kind: 'terminal', id: 's1' }).href).toBe('/terminal/s1/history');
     });
 });

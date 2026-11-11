@@ -27,6 +27,38 @@ export interface SearchHitRow {
     rank: number;
 }
 
+export interface TranscriptHitRow {
+    kind: 'run' | 'terminal';
+    id: string;
+    title: string;
+    snippet: string;
+    status: string;
+    project_id: string | null;
+    agent_id: string | null;
+    item_id: string | null;
+    updated_at: string;
+    rank: number;
+}
+
+export interface TranscriptSearchArgs {
+    q: string;
+    kind: Array<'run' | 'terminal'>;
+    project_id?: string[];
+    agent_id?: string[];
+    updated?: SearchUpdatedRange;
+}
+
+export function useTranscriptSearch(args: TranscriptSearchArgs | null) {
+    const query = useQuery<TranscriptHitRow[]>({
+        queryKey: ['search', 'transcripts', args],
+        queryFn: () => api.search.transcripts(args as TranscriptSearchArgs), // WHY: enabled is false while args is null
+        enabled: args !== null,
+        placeholderData: keepPreviousData,
+        staleTime: 10_000,
+    });
+    return { data: args ? (query.data ?? []) : [], isFetching: query.isFetching };
+}
+
 export interface UseSearchArgs {
     q?: string;
     type?: IssueType[];

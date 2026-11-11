@@ -7,7 +7,7 @@ import { useAgentsWithPrompts } from '../hooks/useAgents.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useProjectLabels } from '../hooks/useProjectLabels.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { useSearch, useDebouncedValue } from '../hooks/useSearch.js';
+import { useSearch, useTranscriptSearch, useDebouncedValue } from '../hooks/useSearch.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { SearchModeToggle, type SearchMode } from './search/SearchModeToggle.js';
 import { SearchFilterBuilder } from './search/SearchFilterBuilder.js';
@@ -19,6 +19,8 @@ import {
     groupByType,
     EMPTY_FILTERS,
     filtersToServerArgs,
+    filtersToTranscriptArgs,
+    transcriptRowToHit,
     serverRowToHit,
     promptHits,
     type FilterState,
@@ -100,13 +102,19 @@ export function Search() {
     const serverArgs = useMemo(() => filtersToServerArgs(debouncedFilters), [debouncedFilters]);
     const { data: serverRows, isFetching } = useSearch(serverArgs);
 
+    const transcriptArgs = useMemo(() => filtersToTranscriptArgs(debouncedFilters), [debouncedFilters]);
+    const { data: transcriptRows, isFetching: isFetchingTranscripts } = useTranscriptSearch(transcriptArgs);
+
     const results: SearchHit[] = useMemo(() => {
         const itemHits = serverRows.map(serverRowToHit);
         // Prompts aren't in the items FTS — combine the local prompt hits
         // (filtered the same way) so the UI keeps showing them.
         const prompts = promptHits(agents, debouncedFilters);
-        return [...itemHits, ...prompts];
-    }, [serverRows, agents, debouncedFilters]);
+        const types = debouncedFilters.types;
+        return [...itemHits, ...prompts, ...transcriptRows.map(transcriptRowToHit)].filter(
+            (h) => types.length === 0 || types.includes(h.type)
+        );
+    }, [serverRows, transcriptRows, agents, debouncedFilters]);
 
     const grouped = useMemo(() => groupByType(results), [results]);
     const typesPresent = useMemo(() => Array.from(grouped.keys()).length, [grouped]);
@@ -167,7 +175,7 @@ export function Search() {
                             conversation history
                         </Box>
                         .
-                        {isFetching ? (
+                        {isFetching || isFetchingTranscripts ? (
                             <Box
                                 component="span"
                                 sx={{ ml: 1, fontSize: 12, color: ATLAS_PALETTE.slate60 }}
@@ -184,7 +192,7 @@ export function Search() {
                 <SearchTextInput
                     value={filters.text}
                     onChange={(next) => setFilters((prev) => ({ ...prev, text: next }))}
-                    label="Search by title, description, or ID…"
+                    label="Search titles, descriptions, IDs and transcripts…"
                 />
             </Box>
 

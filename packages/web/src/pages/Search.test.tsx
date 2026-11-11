@@ -767,4 +767,74 @@ describe('Search page', () => {
         fireEvent.change(input, { target: { value: 'type =' } });
         await waitFor(() => expect(screen.queryByText('Task Result')).not.toBeInTheDocument());
     });
+
+    describe('transcript results', () => {
+        const runRow = {
+            kind: 'run',
+            id: 'r1',
+            title: 'Ad-hoc run',
+            snippet: 'saw a flamingo',
+            status: 'completed',
+            project_id: null,
+            agent_id: 'agent-coder',
+            item_id: null,
+            updated_at: '2026-05-16T00:00:00.000Z',
+            rank: 1,
+        };
+        const itemRow = {
+            issue_type: 'task',
+            issue_id: 'T9',
+            title: 'Flamingo task',
+            description: '',
+            status: 'ready',
+            project_id: 'p1',
+            assignee_agent_id: null,
+            updated_at: '2026-05-16T00:00:00.000Z',
+            rank: 1,
+        };
+        function setup(calls: string[]) {
+            server.use(
+                ...defaultHandlers,
+                http.get(`${BASE}/search`, () => HttpResponse.json([itemRow])),
+                http.get(`${BASE}/search/transcripts`, ({ request }) => {
+                    calls.push(request.url);
+                    return HttpResponse.json([runRow]);
+                }),
+                http.get(`${BASE}/labels`, () => HttpResponse.json({ labels: [] }))
+            );
+        }
+        const shown = (re: RegExp) => waitFor(() => expect(document.body.textContent).toMatch(re));
+        function setQuery(value: string) {
+            fireEvent.click(screen.getByText('Query'));
+            const input = document.querySelector('input[placeholder*="type ="]') as HTMLInputElement;
+            fireEvent.change(input, { target: { value } });
+        }
+
+        it('g) typing two characters calls the transcripts endpoint once and shows the snippet', async () => {
+            const calls: string[] = [];
+            setup(calls);
+            renderWithProviders(<Search />, { initialEntries: ['/search?q=flamingo'] });
+            await shown(/saw a flamingo/);
+            expect(calls).toHaveLength(1);
+        });
+
+        it('h) with Type = Task only, the transcripts endpoint is not called', async () => {
+            const calls: string[] = [];
+            setup(calls);
+            renderWithProviders(<Search />, { initialEntries: ['/search'] });
+            setQuery('type = "task" flamingo');
+            await shown(/Flamingo task/);
+            await new Promise((r) => setTimeout(r, 400));
+            expect(calls).toHaveLength(0);
+        });
+
+        it('i) with Type = Agent run only, no Task row is shown even when the items endpoint returns some', async () => {
+            const calls: string[] = [];
+            setup(calls);
+            renderWithProviders(<Search />, { initialEntries: ['/search'] });
+            setQuery('type = "run" flamingo');
+            await shown(/saw a flamingo/);
+            expect(document.body.textContent).not.toMatch(/Flamingo task/);
+        });
+    });
 });

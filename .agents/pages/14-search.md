@@ -17,7 +17,7 @@ Cross-entity search across Tasks and Sub-tasks (and agents for prompt search). T
 **Filters mode (`SearchFilterBuilder`)**
 - Active filter pills: Type, Project, Updated, Status — click to edit, X to remove
 - **Add Filter** dashed pill — menu with options Type / Project / Updated / Status
-- Multi-select for Type (task / sub-task / prompt); single-select for the others
+- Multi-select for Type (task / sub-task / prompt / Agent run / Terminal session); single-select for the others
 - ~~**Save This Search** button + ⌘S shortcut~~ — **does not exist.** No such control in `Search.tsx` or `search/*.tsx`, and no "Search saved" toast anywhere. Removed 2026-09-20.
 
 **Query mode (`SearchQueryInput`)**
@@ -31,7 +31,7 @@ Cross-entity search across Tasks and Sub-tasks (and agents for prompt search). T
 - Sort dropdown: updated_desc / updated_asc / type
 - Grouped by type
 - Each row: line 1 = short id + status + assignee · line 2 = title (single-line ellipsis) + project pill · line 3 = description **clamped to 2 lines** with ellipsis (no wrap past line 2) — long descriptions never push card height
-- Result row click → `/tasks/:id`, `/sub-tasks/:id` (`utils/itemPath.ts`) or `/agents/:id` for a prompt hit
+- Result row click → `/tasks/:id`, `/sub-tasks/:id` (`utils/itemPath.ts`) `/agents/:id` for a prompt hit, `/agents/:agentId/runs/:runId` for an Agent run hit, `/terminal/:id/history` for a Terminal session hit (no event deep link; the row shows the matching snippet, and the status is plain caption text)
 
 ## Why these affordances exist
 - **Mode toggle (Filters / Query)** — Filters for Owners who know which dimensions to narrow on; Query for power-user KQL not expressible as pills.
@@ -44,6 +44,7 @@ Cross-entity search across Tasks and Sub-tasks (and agents for prompt search). T
 None.
 
 ## Hooks used
+- `useTranscriptSearch(args | null)` (`hooks/useSearch.ts`) — `GET /api/search/transcripts`; disabled when `filtersToTranscriptArgs` returns null, `keepPreviousData`, `staleTime` 10 s. `TranscriptHitRow` / `TranscriptSearchArgs` live beside it; `transcriptRowToHit` in `searchViewModel.ts` maps a row to a `SearchHit` with `href`.
 - `useSearch({ q, type, project_id, agent_id, status, updated, labels, limit })` — `Search.tsx:11`. The page-level hook that POSTs the active query+filters to the server-side FTS endpoint. Debounced upstream via `useDebouncedValue`.
 - `useDebouncedValue<string>` — companion in the same module; holds keystrokes off for 250ms.
 - `useAgents`, `useProjects`, `useSettings` — for filter-chip suggestions only (NOT search corpus).
@@ -51,11 +52,14 @@ None.
 - `useToast` — for the "Save this search" stub.
 
 ## API endpoints touched
+- `GET /api/search/transcripts?q=…&kind=run,terminal&project_id=…&agent_id=…&updated=…` — Agent run and Terminal session hits from the transcript index (up to 20 per kind). Needs free text of 2+ characters; a Status or Labels filter, or a Type filter naming neither kind, turns it off (those filters do not apply to transcripts). The page merges items, prompts and transcript hits, then applies the Type filter.
 - `GET /api/search?q=…&type=…&project_id=…&status=…&updated=…&labels=…&limit=…` — server-side Postgres FTS (`items.search_tsv` GIN index). Replaces the legacy "7 parallel GETs on mount" client-side corpus build. Cold visit cost is now one round-trip; subsequent keystrokes hit the same endpoint behind the debounce + `keepPreviousData` so the UI doesn't flash empty.
 - `GET /api/agents`, `GET /api/projects` are fetched for filter-chip suggestions (cached, not search input).
 - `GET /api/labels?workspace=true` — workspace-scope labels for the Labels chip.
 
 ## Permissions / guards
+
+- Transcript hits: a run shows when its Task's project (else the run's own) is one the caller can see, or it has no project; a terminal session shows to its owner only (not org admins, not run tokens).
 - Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks

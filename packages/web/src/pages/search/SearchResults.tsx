@@ -19,7 +19,7 @@ import { itemPath } from '../../utils/itemPath.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
-const TYPE_ORDER: SearchType[] = ['task', 'sub_task', 'prompt'];
+const TYPE_ORDER: SearchType[] = ['task', 'sub_task', 'prompt', 'run', 'terminal'];
 
 export type SortKey = 'updated_desc' | 'updated_asc' | 'type';
 
@@ -78,7 +78,10 @@ export function SearchResults({
     const grouped = groupByType(sortedHits);
 
     function open(h: SearchHit) {
-        navigate(h.type === 'prompt' ? `/agents/${h.id}` : itemPath(h.type, h.id));
+        if (h.href) return navigate(h.href);
+        if (h.type === 'prompt') return navigate(`/agents/${h.id}`);
+        if (h.type === 'run' || h.type === 'terminal') return; // WHY: these always carry href
+        navigate(itemPath(h.type, h.id));
     }
 
     return (
@@ -226,9 +229,14 @@ export function SearchResults({
                                             >
                                                 {hit.displayId}
                                             </Typography>
-                                            {hit.status && (
-                                                <StatusChip status={hit.status} size="sm" />
-                                            )}
+                                            {hit.status &&
+                                                (hit.href ? (
+                                                    <Typography variant="caption" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                                                        {hit.status}
+                                                    </Typography>
+                                                ) : (
+                                                    <StatusChip status={hit.status} size="sm" />
+                                                ))}
                                             {agent && (
                                                 <Box
                                                     sx={{

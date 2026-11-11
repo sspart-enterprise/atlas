@@ -333,4 +333,32 @@ describe('SearchResults', () => {
         // The agent chip renders with 'developer_board' fallback glyph
         expect(document.body.textContent).toContain('UnknownCat');
     });
+
+    it('f) groups Agent run and Terminal session after prompts and navigates by href', () => {
+        renderWithProviders(
+            <>
+                <SearchResults
+                    hits={[
+                        makeHit({ type: 'terminal', id: 's1', displayId: 's1', title: 'Term', href: '/terminal/s1/history', status: 'closed' }),
+                        makeHit({ type: 'run', id: 'r1', displayId: 'r1', title: 'Run one', href: '/agents/agent-coder/runs/r1', status: 'completed' }),
+                        makeHit({ type: 'prompt', id: 'agent-x', displayId: 'PRM-X-v1', title: 'Prompt', status: '' }),
+                        makeHit({ type: 'task', id: 'T1', displayId: 'T1', title: 'A task' }),
+                    ]}
+                    agentsById={new Map()}
+                    projectNameById={new Map()}
+                    highlightText=""
+                    sort="updated_desc"
+                    onSortChange={vi.fn()}
+                />
+                <LocationDisplay />
+            </>
+        );
+        const text = document.body.textContent ?? '';
+        const at = (l: string) => text.indexOf(l);
+        expect(at('Task')).toBeLessThan(at('Prompt'));
+        expect(at('Prompt')).toBeLessThan(at('Agent run'));
+        expect(at('Agent run')).toBeLessThan(at('Terminal session'));
+        fireEvent.click(screen.getByText('Run one'));
+        expect(screen.getByTestId('location').textContent).toBe('/agents/agent-coder/runs/r1');
+    });
 });

@@ -1,3 +1,4 @@
+import type { TranscriptHitRow } from '../hooks/useSearch.js';
 import type {
     AnalyticsWindow,
     IAnalyticsDelivery,
@@ -1223,6 +1224,22 @@ export const api = {
                     rank: number;
                 }>
             >(`/search?${qs.toString()}`);
+        },
+        transcripts: (params: {
+            q: string;
+            kind?: Array<'run' | 'terminal'>;
+            project_id?: string[];
+            agent_id?: string[];
+            updated?: string;
+            limit?: number;
+        }) => {
+            const qs = new URLSearchParams({ q: params.q.trim() });
+            if (params.kind?.length) qs.set('kind', params.kind.join(','));
+            if (params.project_id?.length) qs.set('project_id', params.project_id.join(','));
+            if (params.agent_id?.length) qs.set('agent_id', params.agent_id.join(','));
+            if (params.updated) qs.set('updated', params.updated);
+            if (params.limit) qs.set('limit', String(params.limit));
+            return get<TranscriptHitRow[]>(`/search/transcripts?${qs.toString()}`);
         },
     },
 

@@ -1,25 +1,32 @@
 import type { IAgent, IProject, IssueStatus, IssueType } from '@atlas/shared';
-import type { SearchHitRow } from '../../hooks/useSearch.js';
+import type { SearchHitRow, TranscriptHitRow, TranscriptSearchArgs } from '../../hooks/useSearch.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { agentRunPath } from '../../utils/itemPath.js';
 
-export type SearchType = IssueType | 'prompt';
+export type SearchType = IssueType | 'prompt' | 'run' | 'terminal';
 
 export const TYPE_LABEL: Record<SearchType, string> = {
     task: 'Task',
     sub_task: 'Sub-task',
     prompt: 'Prompt',
+    run: 'Agent run',
+    terminal: 'Terminal session',
 };
 
 export const TYPE_ICON: Record<SearchType, string> = {
     task: 'flag',
     sub_task: 'check_box',
     prompt: 'menu_book',
+    run: 'history',
+    terminal: 'terminal',
 };
 
 export const TYPE_COLOR: Record<SearchType, string> = {
     task: ATLAS_PALETTE.purple,
     sub_task: ATLAS_PALETTE.emerald,
     prompt: ATLAS_PALETTE.slate,
+    run: ATLAS_PALETTE.brandBlue,
+    terminal: ATLAS_PALETTE.slate60,
 };
 
 export interface SearchHit {
@@ -34,6 +41,8 @@ export interface SearchHit {
     updated_at: string;
     // agent prompt-specific field
     prompt_version?: number;
+    /** Run and terminal hits open this page. */
+    href?: string;
 }
 
 export type UpdatedRange = 'today' | 'last_7_days' | 'last_30_days' | 'older' | 'any';
@@ -458,6 +467,34 @@ export function filtersToServerArgs(f: FilterState): ServerSearchArgs {
     if (f.updated !== 'any') args.updated = f.updated;
     if (f.labels.length > 0) args.labels = f.labels;
     return args;
+}
+
+/** Null when transcripts cannot match: no free text, or a filter that does not apply to them. */
+export function filtersToTranscriptArgs(f: FilterState): TranscriptSearchArgs | null {
+    const q = f.text.trim();
+    if (q.length < 2 || f.status !== 'any' || f.labels.length > 0) return null;
+    const kind = (['run', 'terminal'] as const).filter((k) => f.types.length === 0 || f.types.includes(k));
+    if (kind.length === 0) return null;
+    const args: TranscriptSearchArgs = { q, kind };
+    if (f.projectIds.length > 0) args.project_id = f.projectIds;
+    if (f.agentIds.length > 0) args.agent_id = f.agentIds;
+    if (f.updated !== 'any') args.updated = f.updated;
+    return args;
+}
+
+export function transcriptRowToHit(row: TranscriptHitRow): SearchHit {
+    return {
+        type: row.kind,
+        id: row.id,
+        displayId: row.id.slice(0, 8),
+        title: row.title,
+        description: row.snippet,
+        status: row.status,
+        assignee_agent_id: row.agent_id,
+        project_id: row.project_id,
+        updated_at: row.updated_at,
+        href: row.kind === 'run' ? agentRunPath(row.agent_id ?? '', row.id) : `/terminal/${row.id}/history`,
+    };
 }
 
 /**

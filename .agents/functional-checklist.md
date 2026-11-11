@@ -165,7 +165,7 @@ Wave letters match the sweep order (entity graph first, readers after).
 
 | Route | Route-specific checks |
 |---|---|
-| `/search` | Results equal what the entity pages show for the same query. Task and sub-task results land on `/tasks/:id` / `/sub-tasks/:id`. |
+| `/search` | Results equal what the entity pages show for the same query. Task and sub-task results land on `/tasks/:id` / `/sub-tasks/:id`; an Agent run hit lands on `/agents/:id/runs/:runId` and a Terminal session hit on `/terminal/:id/history` (free text only; Status or Labels filters turn transcript hits off). |
 | `/scratch-pad` | 5s autosave survives a reload; delete is not soft-only. |
 | `/analytics`, `/analytics/project/:projectId`, `/analytics/task/:taskId` | Totals equal the dashboard's and the entity pages'. Pagination does not drop or duplicate rows. Agent names come from the denormalized `agent_name`. |
 | `/terminal`, `/terminal/standalone`, `/terminal/layout`, `/terminal/:id`, `/terminal/:id/history` | Session create → appears in the list and survives a reload. Pause/resume/stop reach terminal states. WS stream reconnects without losing the transcript. Standalone sessions carry their credential and commit under its identity. Diff panel matches `GET /api/cli-sessions/:id/diff`. |
