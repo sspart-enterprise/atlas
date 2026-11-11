@@ -104,6 +104,16 @@ describe('ProjectGithubIssuesCard', () => {
         expect(await screen.findByText('Source added')).toBeInTheDocument();
     });
 
+    it('c2) a label over 50 characters disables Add and says which', async () => {
+        mock([]);
+        renderCard();
+        await userEvent.click(await screen.findByRole('button', { name: 'Add source' }));
+        const long = 'x'.repeat(51);
+        await userEvent.type(await screen.findByLabelText(/Labels/), `atlas{Enter}${long}{Enter}`);
+        expect(await screen.findByText(`A label can be at most 50 characters: ${long}`)).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: 'Add source' }).at(-1)).toBeDisabled();
+    });
+
     it('d) with no credentialed repo the dialog shows the Repos-tab sentence and no form', async () => {
         mock([], false);
         renderCard();

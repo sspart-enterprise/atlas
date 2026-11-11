@@ -112,8 +112,8 @@ export function RelatedItemsCard({
         (l) => l.link_kind === 'pull_request' && /^https:\/\//i.test(l.url)
     );
     // Tracker links, written only by the Jira / GitHub Issues bridges. The Jira
-    // site URL is validated server-side (https, or http on loopback only), and
-    // a GitHub Enterprise host may be plain http, so both keep the http(s) guard.
+    // site URL is validated server-side (https, or http on loopback only), so
+    // both keep the http(s) guard (the GitHub host itself is https-only).
     const trackerSections = (
         [
             ['Jira', 'jira_issue'],

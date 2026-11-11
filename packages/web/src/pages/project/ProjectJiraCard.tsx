@@ -90,6 +90,7 @@ export function ProjectJiraCard({ project }: Props) {
 
     return (
         <Box
+            data-testid="project-jira-card"
             sx={{
                 background: ATLAS_PALETTE.white,
                 border: `1px solid ${ATLAS_PALETTE.slate10}`,

@@ -226,7 +226,8 @@ function SourceDialog({
     );
     const busy = create.isPending || update.isPending;
     const effectiveRepo = repoId || repos[0]?.id || '';
-    const canSave = labels.length > 0 && labels.length <= 10 && Boolean(effectiveRepo) && !busy;
+    const tooLong = labels.filter((l) => l.length > 50);
+    const canSave = labels.length > 0 && labels.length <= 10 && tooLong.length === 0 && Boolean(effectiveRepo) && !busy;
     const noRepo = !source && allRepos.length > 0 && repos.length === 0;
 
     async function save() {
@@ -285,7 +286,12 @@ function SourceDialog({
                                 <TextField
                                     {...params}
                                     label="Labels"
-                                    helperText="An issue must carry all of these. Only people who can label issues can send work to Atlas."
+                                    error={tooLong.length > 0}
+                                    helperText={
+                                        tooLong.length > 0
+                                            ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
+                                            : 'An issue must carry all of these. Only people who can label issues can send work to Atlas.'
+                                    }
                                 />
                             )}
                         />
