@@ -286,6 +286,24 @@ describe('across replicas', () => {
         expect(ws.text().join('')).toContain('the runner disconnected');
     });
 
+    it('d3) a runner that reconnects here forgot its viewers: they are closed, and every replica is told', async () => {
+        const ws = new FakeViewer();
+        attachViewer('s-d3', runner.id, ws);
+        await connectFake(runner);
+        expect(ws.closed).toBe(true);
+        expect(ws.text().join('')).toContain('the runner disconnected');
+        await until(() => peer.received.some((m) => m.t === 'runners.changed' && m['reconnected'] === runner.id), 'announced');
+    });
+
+    it('d4) a runner that reconnects to its holder elsewhere closes the viewers here', async () => {
+        await remoteRunner();
+        const ws = new FakeViewer();
+        attachViewer('s-d4', runner.id, ws);
+        await peer.broadcast({ t: 'runners.changed', reconnected: runner.id });
+        await until(() => ws.closed, 'closed');
+        expect(isRunnerOnline(runner.id)).toBe(true);
+    });
+
     it('e) shutdown closes the browser terminals here with a notice and detaches them', async () => {
         const ws = new FakeViewer();
         attachViewer('s-e', runner.id, ws);

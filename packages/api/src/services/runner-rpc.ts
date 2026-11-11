@@ -323,7 +323,10 @@ export async function loseJobsOf(deadId: string): Promise<void> {
 
 /** Called from main.ts (not at module load: replica-bus → replica → … → runner-rpc is an import cycle). */
 export function registerRunnerBus(): void {
-    onBus('runners.changed', refreshRemoteRunners);
+    onBus('runners.changed', (m) => {
+        if (typeof m['reconnected'] === 'string') terminalHooks.drop?.(m['reconnected']);
+        return refreshRemoteRunners();
+    });
     // The sender is unauthenticated: a frame is only ever passed to the socket held here, or matched to a job by its row.
     onBus('runner.to', (m) => {
         const conn = connections.get(m['runnerId'] as string);
@@ -472,8 +475,11 @@ async function onHello(
         if (!connections.has(runner.id)) void markOffline(runner.id);
         return;
     }
+    // The runner forgot every viewer when its previous connection dropped (`dropViewers`): they reattach,
+    // here and on every replica (`reconnected`). Before the welcome, so a viewer attaching after it stays.
+    terminalHooks.drop?.(runner.id);
     send(socket, { type: 'welcome', runner_id: runner.id, name: runner.name });
-    busBroadcast({ t: 'runners.changed' });
+    busBroadcast({ t: 'runners.changed', reconnected: runner.id });
     await (terminalHooks.hello?.(runner.id, msg.live_sessions) ?? Promise.resolve()).catch((err: unknown) => appLog().warn({ err }, '[runner] session reconcile failed'));
     if (connections.get(runner.id) !== conn) return;
     // Reattach: every job this runner owes us is either still running there

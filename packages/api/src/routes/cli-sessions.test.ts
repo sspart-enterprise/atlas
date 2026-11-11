@@ -2709,6 +2709,18 @@ describe('CS9 — WebSocket stream not-attached path', () => {
         ).rejects.toThrow(/404/);
     });
 
+    it('a draining replica refuses the upgrade with 503, so the browser reconnects elsewhere', async () => {
+        const cookie = await ensureTestSession('admin');
+        const { replicaState, setReplicaState } = await import('../services/replica.js');
+        const before = replicaState();
+        setReplicaState('draining');
+        try {
+            await expect(app.injectWS('/api/cli/sessions/no-such-session/stream', { headers: { cookie, origin: TEST_ORIGIN } })).rejects.toThrow(/503/);
+        } finally {
+            setReplicaState(before);
+        }
+    });
+
     it('CS9-1 attachWebSocket returns false for an unknown session id', async () => {
         // The route handler checks !attached and then sends + closes the socket.
         // We exercise that same logic here via the host helper, covering the

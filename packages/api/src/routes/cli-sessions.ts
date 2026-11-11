@@ -96,6 +96,7 @@ import { cliSessionScope } from '../services/sse-streams.js';
 import { executionMode } from '../services/runner-exec.js';
 import { runWorktreeGit } from '../services/worktree-diff.js';
 import { attachViewer } from '../services/terminal-relay.js';
+import { replicaState } from '../services/replica.js';
 import {
     createSessionOnRunner,
     createStandaloneOnRunner,
@@ -1421,6 +1422,8 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         {
             websocket: true,
             preValidation: async (req, reply) => {
+                // Draining: refused before the upgrade, so the browser reconnects through the balancer to a live replica.
+                if (replicaState() === 'draining') return reply.code(503).send({ error: 'draining' });
                 const { id } = req.params as { id: string };
                 const row = await db.selectFrom('cli_sessions').select(['user_id', 'runner_id']).where('id', '=', id).executeTakeFirst();
                 if (!row) return reply.status(404).send({ error: 'Session not found', kind: 'not_found' });

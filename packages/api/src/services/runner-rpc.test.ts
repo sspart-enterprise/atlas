@@ -330,9 +330,9 @@ describe('cancelAgentRunJob', () => {
 
 describe('drops, grace and revoke', () => {
     it('a dropped runner goes offline; its job reattaches and is resent when the runner comes back without it', async () => {
+        const sock = await connect();
         const drops: string[] = [];
         terminalHooks.drop = (id) => drops.push(id);
-        const sock = await connect();
         const call = callRunner(runner.id, 'command.run', { n: 1 });
         await until(() => sock.of('job.start').length > 0, 'start');
         const id = sock.of('job.start')[0]!.job_id;
