@@ -2,7 +2,7 @@
 # On-prem lifecycle drill (spec §10, docs/guide/install.md): clean install,
 # upgrade over the same volumes, backup → destroy → restore, restart
 # resilience, container hygiene, two replicas behind Caddy (deploy/docker-compose.ha.yml),
-# and the trial stack (deploy/docker-compose.trial.yml).
+# the trial stack (deploy/docker-compose.trial.yml) and the shared-runner image (deploy/runner).
 # Everything it creates is named atlas-drill* and is removed on exit
 # (DRILL_KEEP=1 keeps the last stack for poking).
 #
@@ -421,10 +421,34 @@ drill_trial() {
     rm -f "$WORK/cookie"
 }
 
+# The shared-runner image (deploy/runner/Dockerfile) from `git archive <ref>:deploy/runner`:
+# every CLI its AI_CLI_PACKAGES pins, and gh, answers --version at the pinned version.
+drill_runner() {
+    step "runner image (deploy/runner, $NEW_REF)"
+    local img=atlas-drill-runner:new pkgs pkg bin ver out
+    (cd "$REPO" && git archive "$NEW_REF:deploy/runner" | docker build -q -t "$img" -) >/dev/null || { fail "build deploy/runner"; return; }
+    pass "runner image built"
+    pkgs=$(cd "$REPO" && git show "$NEW_REF:deploy/runner/Dockerfile" | sed -n 's/^ARG AI_CLI_PACKAGES="\(.*\)"$/\1/p')
+    [ -n "$pkgs" ] || { fail "no AI_CLI_PACKAGES in deploy/runner/Dockerfile"; return; }
+    for pkg in $pkgs; do
+        ver=${pkg##*@}
+        case "$pkg" in
+            @anthropic-ai/claude-code@*) bin=claude ;;
+            @openai/codex@*) bin=codex ;;
+            @github/copilot@*) bin=copilot ;;
+            *) fail "unknown CLI package $pkg"; continue ;;
+        esac
+        out=$(docker run --rm --entrypoint "$bin" "$img" --version 2>&1)
+        case "$out" in *"$ver"*) pass "$bin --version ($out)" ;; *) fail "$bin --version: expected $ver, got $(printf '%s' "$out" | head -c 200)" ;; esac
+    done
+    out=$(docker run --rm --entrypoint gh "$img" --version 2>&1 | head -n1)
+    case "$out" in "gh version "*) pass "gh --version ($out)" ;; *) fail "gh --version: $out" ;; esac
+}
+
 # Steps run in order; backup, restart and hygiene work on the stack the
-# upgrade step populated. replicas and trial run their own stacks. `scripts/docker-drill.sh install` runs one step.
+# upgrade step populated. replicas, trial and runner run their own stacks or image. `scripts/docker-drill.sh install` runs one step.
 build
-for s in ${*:-install upgrade backup restart replicas hygiene trial}; do "drill_$s"; done
+for s in ${*:-install upgrade backup restart replicas hygiene trial runner}; do "drill_$s"; done
 
 printf '\n%s\n' "$([ "$FAILS" = 0 ] && echo 'DRILL PASSED' || echo "DRILL FAILED: $FAILS check(s)")"
 [ "$FAILS" = 0 ]
