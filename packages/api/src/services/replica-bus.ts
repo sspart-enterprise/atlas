@@ -19,7 +19,8 @@ export const BUS_ALL = 'atlas_bus';
 export const busChannel = (replica: string): string => `atlas_bus_${replica}`;
 
 const CHUNK = 7000;
-const MAX_BACKOFF_MS = 30_000;
+// Short: /api/ready reports the bus, so a long backoff after a DB blip keeps every replica out of the balancer.
+const MAX_BACKOFF_MS = 5_000;
 
 export const busHooks: { reconnected: Array<() => void> } = { reconnected: [] };
 

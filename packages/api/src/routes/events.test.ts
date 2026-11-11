@@ -10,7 +10,7 @@ import { broadcastSSE } from './events.js';
 import { closeAllStreams, itemScope, refreshStreamScopes, registerSseBus, runScope } from '../services/sse-streams.js';
 import { createPeer, type Peer } from '../../tests/_peer.js';
 import { replicaTimings, setReplicaState, startReplica, stopReplica } from '../services/replica.js';
-import { startBus, stopBus } from '../services/replica-bus.js';
+import { busHooks, startBus, stopBus } from '../services/replica-bus.js';
 
 // A member receives the project's events, a non-member none;
 // a user-scoped event reaches only that user; an unscoped one only admins.
@@ -217,6 +217,13 @@ describe('SSE across replicas', () => {
         } finally {
             setReplicaState('ready');
         }
+    });
+
+    it('f) after the bus reconnects, local streams close so browsers reconnect and refetch what they missed', async () => {
+        const one = await createTestUser();
+        const s = await listen(one.cookie);
+        for (const hook of busHooks.reconnected) hook();
+        await until(() => s.ended);
     });
 
     it('e) closeAllStreams ends every local stream', async () => {

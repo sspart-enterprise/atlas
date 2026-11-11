@@ -21,6 +21,11 @@ Only want to look around first? [`trial.md`](trial.md) starts a throwaway demo w
   License Portal.
 - On each developer machine: Node.js 22 or newer, git, and the AI CLIs they use (`claude`, `copilot`,
   or Ollama), already logged in. `gh` logged in if workflows open pull requests.
+- If you point `DATABASE_URL` at your own Postgres instead of the bundled one: connect directly or
+  through a **session**-mode pooler. Transaction pooling (PgBouncer `pool_mode=transaction`) breaks
+  `LISTEN/NOTIFY` and the advisory locks Atlas holds while it dispatches work and runs migrations,
+  even with one replica. Do not set `idle_in_transaction_session_timeout` or
+  `idle_session_timeout` for the Atlas user: they can abort a boot or drop a held lock.
 
 ## 2. Install the server
 
@@ -310,16 +315,24 @@ your TLS ingress in front of it as before.
 
 - the same image version;
 - the same `ATLAS_MASTER_KEY` and `ATLAS_PUBLIC_URL`;
-- the same `DATABASE_URL`, pointing at Postgres directly or through a **session**-mode pooler.
-  Transaction pooling (PgBouncer `pool_mode=transaction`) breaks `LISTEN/NOTIFY` and the advisory
-  locks replicas coordinate with;
+- the same `DATABASE_URL`, pointing at Postgres directly or through a **session**-mode pooler, with
+  no idle-session timeouts (see [§1](#1-what-you-need));
+- enough Postgres connections: each replica holds up to 19 (main pool 10, lock pool 8, bus 1) and
+  about 11 more while it boots. Three replicas need up to about 90, close to Postgres's default
+  `max_connections` of 100; raise it, or count your pooler's server connections the same way;
+- runners upgraded to this release first. An older runner that reconnects within about 40 s of a
+  replica crash is refused `already_connected` and stops for good; a current one retries;
 - one volume both replicas mount read-write at `/home/node/.atlas` (`atlas-data` in the example): a
   repo cloned through one replica is read by requests that land on another;
 - runner mode. `ATLAS_EXECUTION=local` refuses to start beside another replica.
 
-**Upgrades:** stop every replica, then start the new version
-(`docker compose -f deploy/docker-compose.ha.yml --env-file deploy/.env up -d --build`). Replicas of
-different versions must not run together. Back up first, as in §7.
+**Upgrades:** back up first, as in §7. Stop every replica, then start the new version. Replicas of
+different versions must not run together, and `up` alone recreates them in parallel:
+
+```sh
+docker compose -f deploy/docker-compose.ha.yml --env-file deploy/.env stop atlas-1 atlas-2
+docker compose -f deploy/docker-compose.ha.yml --env-file deploy/.env up -d --build
+```
 
 **When a replica dies:**
 
@@ -327,7 +340,8 @@ different versions must not run together. Back up first, as in §7.
 - A running agent step is retried once, as after a restart. The survivor notices the dead replica
   within about 40 s.
 - A Script step that was in flight parks within 10 minutes with "A step stopped reporting back".
-- A terminal open through the dead replica closes and reconnects once.
+- A terminal open through the dead replica closes and reconnects once. If that one reconnect lands
+  on a replica that is shutting down, the terminal stays closed: reopen it.
 
 A replica stopped with `docker compose stop` (SIGTERM) hands its runners and streams over first; the
 balancer sees `/api/ready` turn 503 and routes around it. Design and limits: ADR 0041.

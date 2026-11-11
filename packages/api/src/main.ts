@@ -226,9 +226,10 @@ async function main(): Promise<void> {
         if (shuttingDown) return;
         shuttingDown = true;
         server.log.info(`[api] ${signal} received — shutting down`);
-        // The balancer stops routing here first. Later steps keep this order:
-        // anything that still broadcasts runs before stopReplica, and the
-        // MCP host and HTTP server close last.
+        // The balancer stops routing here first. Then: terminal viewers, runner
+        // sockets, SSE streams, the HTTP server (in-flight requests finish),
+        // the replica row, the bus, the MCP host. Anything that still
+        // broadcasts runs before stopReplica and stopBus.
         setReplicaState('draining');
         // A step that hangs (a dead database, a stuck socket) must not keep the process up.
         setTimeout(() => {
@@ -250,7 +251,12 @@ async function main(): Promise<void> {
             await closeRunnerSockets().catch((err: unknown) => {
                 server.log.warn({ err }, '[runner] could not hand runners back');
             });
-            // A database already gone must not keep the HTTP server open; the row then goes stale in 30 s.
+            // Open SSE streams would hold server.close(); ended, browsers reconnect to another replica.
+            closeAllStreams();
+            // Requests still in flight finish here, while the row and the bus are up:
+            // their broadcasts still reach peers, and runs they start are still claimable.
+            await server.close();
+            // A database already gone must not hold up the exit; the row then goes stale in 30 s.
             await stopReplica().catch((err: unknown) => {
                 server.log.warn({ err }, '[replica] could not mark this replica stopped');
             });
@@ -258,9 +264,6 @@ async function main(): Promise<void> {
                 server.log.warn({ err }, '[bus] could not close the bus connection');
             });
             await stopMcpHost(mcpHost);
-            // Open SSE streams would hold server.close(); ended, browsers reconnect to another replica.
-            closeAllStreams();
-            await server.close();
         } catch (err) {
             server.log.error({ err }, '[api] error during shutdown');
         } finally {

@@ -48,7 +48,8 @@ x-atlas: &atlas
     retries: 12
     start_period: 30s
   # Shutdown hands runners, terminals and streams to the other replica, then exits.
-  stop_grace_period: 20s
+  # Longer than the API's own 25 s force-exit timer, so Docker never kills first.
+  stop_grace_period: 30s
 
 services:
   postgres:

@@ -76,10 +76,9 @@ export function registerSseBus(): void {
     // Bus messages come from our own replicas through our own database.
     onBus('sse', (msg) => sendScoped(msg['event'] as SSEEvent, msg['scope'] as SseScope));
     onBus('sse.scope', (msg) => refreshLocal(String(msg['userId'])));
-    // A scope refresh sent while the bus was down is lost: re-read every open stream.
-    busHooks.reconnected.push(() => {
-        for (const s of [...streams]) loadScope(s).catch(() => {});
-    });
+    // Events and scope refreshes sent while the bus was down are lost: close every
+    // stream, so browsers reconnect (scopes re-read) and refetch what they missed.
+    busHooks.reconnected.push(closeAllStreams);
 }
 
 /** Re-read the scopes of everyone on these teams (a team's people or projects changed). */
