@@ -65,9 +65,13 @@ describe('evals routes', () => {
     it('d) a malformed id is 404, not a 500', async () => {
         expect((await asAdmin('/api/evals/scorecards/nope')).statusCode).toBe(404);
     });
-    it('e) the limit is clamped, a junk limit falls back', async () => {
+    it('e) the limit caps the list; 0 or a junk limit falls back to the default', async () => {
         expect((await asAdmin('/api/evals/scorecards?limit=0')).statusCode).toBe(200);
         expect((await asAdmin('/api/evals/scorecards?limit=99999')).statusCode).toBe(200);
         expect((await asAdmin('/api/evals/scorecards?limit=abc')).json()).toHaveLength(1);
+        await saveScorecard({ ...base, label: 'later', generated_at: '2026-11-02T10:00:00.000Z' });
+        expect((await asAdmin('/api/evals/scorecards?limit=1')).json()).toHaveLength(1);
+        expect((await asAdmin('/api/evals/scorecards?limit=0')).json()).toHaveLength(2);
+        expect((await asAdmin('/api/evals/scorecards')).json()).toHaveLength(2);
     });
 });
