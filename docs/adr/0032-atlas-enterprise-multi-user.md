@@ -1,7 +1,7 @@
 # 0032. Atlas Enterprise: Multi-User Server, Licenses, SSO and Local Runners
 
 **Date:** 2026-10-27
-**Status:** Accepted (implemented in phases P0–P5). Supersedes [ADR 0026](0026-team-config-sync.md). Amended by [ADR 0035](0035-shared-runners.md) (shared runners).
+**Status:** Accepted (implemented in phases P0–P5). Supersedes [ADR 0026](0026-team-config-sync.md). Amended by [ADR 0035](0035-shared-runners.md) (shared runners) and [ADR 0041](0041-more-than-one-api-replica.md) (more than one API replica).
 
 ## Context
 
@@ -26,5 +26,5 @@ The design is described in this ADR and in `.agents/` (architecture, data model,
 
 - Team config sync, auto-fetch schedules, the secrets bundle, and the server-side folder picker and reveal are removed.
 - Project secrets reach project members' runners inside job payloads. This is accepted and documented. Narrowed by [ADR 0036](0036-secret-scoping-and-idp-groups.md): only the values a checkout's setup scripts reference.
-- A single API replica only; HA needs cross-replica SSE fan-out and a runner gateway.
+- A single API replica only; HA needs cross-replica SSE fan-out and a runner gateway. *(superseded by [ADR 0041](0041-more-than-one-api-replica.md))*
 - `@atlas/shared` changes and the new `packages/runner` are approved by this ADR.

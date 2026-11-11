@@ -1,7 +1,7 @@
 # 0005. SSE-First Freshness
 
 **Date:** 2026-05-11
-**Status:** Accepted
+**Status:** Accepted. One consequence superseded by [ADR 0041](0041-more-than-one-api-replica.md).
 
 ## Context
 
@@ -22,6 +22,6 @@ Drop periodic polling from the UI entirely. Every mutation flows back to the web
 - Mutations reflect in the UI within the round-trip time of the SSE event, typically under 50ms on localhost.
 - Server load scales with mutation rate, not with the number of open UI surfaces. A quiet day generates one event per Owner action plus the 30s heartbeats.
 - A server restart drops every connected client. The web reconnects automatically; any mutations that happened during the gap are picked up by `refetchOnWindowFocus`.
-- The in-memory client registry means SSE state is not horizontally scalable. If Atlas ever runs more than one API process, the registry needs to be replaced with a pub/sub bus.
+- The in-memory client registry means SSE state is not horizontally scalable. If Atlas ever runs more than one API process, the registry needs to be replaced with a pub/sub bus. *(superseded by [ADR 0041](0041-more-than-one-api-replica.md): the registry stays per replica and every broadcast also crosses a Postgres `LISTEN/NOTIFY` bus)*
 - Every new entity needs a corresponding SSE event in `routes/events.ts` and a corresponding invalidation entry in `useSSE.ts`. The map is the contract; forgetting an entry leaves the UI stale.
 - WebSocket-flavoured features (bidirectional chat, server-receives-from-client) are unavailable on this surface. Atlas does not need them today.

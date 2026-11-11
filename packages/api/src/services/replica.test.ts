@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sql } from 'kysely';
+import { hostname } from 'node:os';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import {
     beatOnce,
@@ -13,16 +14,28 @@ import {
 
 const onFenced = vi.fn();
 
-async function insertReplica(id: string, opts: { heartbeatAgoMs: number }): Promise<void> {
+const beaters: NodeJS.Timeout[] = [];
+
+async function insertReplica(
+    id: string,
+    opts: { heartbeatAgoMs: number; keepBeating?: boolean; execution?: string; hostname?: string },
+): Promise<void> {
     await testDb
         .insertInto('api_replicas')
         .values({
             id,
-            hostname: 'peer-host',
-            execution: 'runner',
+            hostname: opts.hostname ?? 'peer-host',
+            execution: opts.execution ?? 'runner',
             heartbeat_at: sql<string>`now() - make_interval(secs => ${opts.heartbeatAgoMs / 1000})`,
         })
         .execute();
+    if (opts.keepBeating) {
+        beaters.push(
+            setInterval(() => {
+                void testDb.updateTable('api_replicas').set({ heartbeat_at: sql<string>`now()` }).where('id', '=', id).execute();
+            }, 100),
+        );
+    }
 }
 
 const replicaRow = (id: string) => testDb.selectFrom('api_replicas').selectAll().where('id', '=', id).executeTakeFirst();
@@ -36,7 +49,10 @@ beforeEach(async () => {
     replicaHooks.beat.length = 0;
     await startReplica({ onFenced });
 });
+const savedExecution = process.env['ATLAS_EXECUTION'];
 afterEach(async () => {
+    for (const t of beaters.splice(0)) clearInterval(t);
+    process.env['ATLAS_EXECUTION'] = savedExecution;
     await stopReplica();
 });
 afterAll(async () => {
@@ -145,5 +161,36 @@ describe('replica registry', () => {
         await stopReplica();
         const row = await replicaRow(replicaId());
         expect(row?.heartbeat_at.getTime()).toBe(0);
+    });
+
+    it('i) local mode refuses to start beside a live replica', async () => {
+        process.env['ATLAS_EXECUTION'] = 'local';
+        await insertReplica('peer1', { heartbeatAgoMs: 0, keepBeating: true });
+        await expect(startReplica({ localWaitMs: 300 })).rejects.toThrow('ATLAS_EXECUTION=local runs as a single API replica');
+        expect(await replicaRow(replicaId())).toBeUndefined();
+    });
+
+    it('j) local mode starts once a crashed predecessor’s row goes stale', async () => {
+        process.env['ATLAS_EXECUTION'] = 'local';
+        await insertReplica('old', { heartbeatAgoMs: replicaTimings.deadMs - 200 });
+        await expect(startReplica({ localWaitMs: 2_000 })).resolves.toBeUndefined();
+    });
+
+    it('k) a runner-mode replica refuses to start beside a live local-mode one', async () => {
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        await insertReplica('peer1', { heartbeatAgoMs: 0, keepBeating: true, execution: 'local' });
+        await expect(startReplica({ localWaitMs: 300 })).rejects.toThrow('ATLAS_EXECUTION=local runs as a single API replica');
+    });
+
+    it('l) local mode starts at once when the only live peer is on this host (a restart after a hard kill)', async () => {
+        process.env['ATLAS_EXECUTION'] = 'local';
+        await insertReplica('prev', { heartbeatAgoMs: 0, keepBeating: true, hostname: hostname() });
+        await expect(startReplica({ localWaitMs: 60_000 })).resolves.toBeUndefined();
+    });
+
+    it('m) runner-mode replicas start beside each other', async () => {
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        await insertReplica('peer1', { heartbeatAgoMs: 0, keepBeating: true });
+        await expect(startReplica({ localWaitMs: 60_000 })).resolves.toBeUndefined();
     });
 });

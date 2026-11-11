@@ -44,9 +44,9 @@ A test that passes only on a clean machine is a failing test: U5 must pass with 
 | E1 | Full suite, every project (chromium, mobile, iPad) | `pnpm e2e` | 0 failed, 0 flaky; the only skips are environment-gated (`E2E_LIVE`, `PERF`, `FORENSIC`, `GUIDE`, `FUNCTIONAL`, `STATE_TRANSITIONS`, visual off Linux, Windows-only) |
 | E2 | No data-dependent skips | `grep -rn "test.skip(\|test.fixme(" e2e` | every hit is an environment gate, none says "no seeded …" |
 | E3 | Real runner process | `pnpm -F @atlas/api test:runner-e2e` | the real `atlas-runner` CLI runs a Delivery Task, terminal and merge end to end; and (`two-replicas.e2e.ts`, same command) two API replicas behind one front share SSE, the minute tick and a runner, and a Task survives killing the replica that drove it |
-| E4 | On-prem lifecycle | `scripts/docker-drill.sh` | clean install, upgrade over the same volumes (applies every new migration), backup → destroy → restore, restart, container hygiene, and the trial stack |
+| E4 | On-prem lifecycle | `scripts/docker-drill.sh` | clean install, upgrade over the same volumes (applies every new migration), backup → destroy → restore, restart, two replicas behind Caddy (`deploy/docker-compose.ha.yml`: both serve, one setup token, killing one keeps the session and writes working, its row is claimed, a graceful stop returns no non-200), container hygiene, and the trial stack |
 
-## 5. Product promise — golden path G1–G14
+## 5. Product promise — golden path G1–G15
 
 Every step of the golden path in `functional-checklist.md` names a test above; the
 golden path passes when all of those tests pass in sections 2 and 4. G1 (Docker install)
@@ -96,6 +96,12 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 | E1 | 882 passed, 0 failed, 0 flaky, 378 skipped — every skip environment-gated (E2: the last data-dependent skip, `settings-models`, became a hard expect in `d1d15ee` and passes) |
 | E3 | runner e2e 14 / 14 |
 | E4 | `docker-drill.sh` PASSED, 80 checks (licence upload skipped: no dev signing key on this machine) |
+
+2026-11-11, branch `feat/wave-5a-multi-replica`: **only E4 re-ran** (the other gates above are still the 2026-11-10 run). Image built from `5777f25a`; compose files and drill script from the Wave 5a Task 11 working tree (its `replica.ts` local-mode rule is not in that image and does not affect runner mode).
+
+| # | Result |
+|---|---|
+| E4 | `docker-drill.sh` PASSED, 124 checks, including the new `replicas` step (23 checks, port 18092); licence upload skipped (no dev signing key on this machine) |
 
 Found and fixed while getting here (each was red before):
 

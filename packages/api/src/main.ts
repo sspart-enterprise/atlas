@@ -16,7 +16,7 @@ import { githubHost } from './services/github-host.js';
 import { ensureSetupToken } from './services/setup.js';
 import { initLicense, registerLicenseBus } from './services/license.js';
 import { withBootLock } from './db/boot-lock.js';
-import { liveReplicaIds, refreshLive, replicaHooks, setReplicaState, startReplica, stopReplica } from './services/replica.js';
+import { refreshLive, replicaHooks, setReplicaState, startReplica, stopReplica } from './services/replica.js';
 import { busBroadcast, onBus, startBus, stopBus } from './services/replica-bus.js';
 import { closeAllStreams, registerSseBus } from './services/sse-streams.js';
 import { closeRunnerSockets, registerRunnerBus } from './services/runner-rpc.js';
@@ -128,9 +128,6 @@ async function main(): Promise<void> {
     await bootStep('replica bus', startBus);
     busBroadcast({ t: 'replica.joined' });
     busBroadcast({ t: 'license' });
-    if (liveReplicaIds().length > 1) {
-        console.warn('[replica] another API replica is alive. Running more than one replica is not supported yet.');
-    }
     // Boot-time reap of rows that carry no replica id (written before
     // migration 023): nobody can be driving them only if this replica is
     // alone. Runs a previous process owned are its dead hook's, not this step's.

@@ -1,0 +1,88 @@
+# Atlas Enterprise with two API replicas behind Caddy, on one Postgres.
+# A complete file, not an override of docker-compose.yml (ADR 0041).
+#
+#   cp deploy/.env.example deploy/.env      # then fill in the blanks
+#   docker compose -f deploy/docker-compose.ha.yml --env-file deploy/.env up -d --build
+#   docker compose -f deploy/docker-compose.ha.yml logs atlas-1 atlas-2 | grep "setup token"
+#
+# Both replicas print the same setup token. Caddy balances on GET /api/ready and
+# stops sending to a replica within one health interval of it dying or draining.
+# Install guide: docs/guide/install.md, "Running two replicas".
+name: atlas-ha
+
+x-atlas: &atlas
+  build:
+    context: ..
+    dockerfile: Dockerfile
+    args:
+      ATLAS_BUILD_SHA: ${ATLAS_BUILD_SHA:-}
+      ATLAS_BUILD_DATE: ${ATLAS_BUILD_DATE:-}
+  image: ${ATLAS_IMAGE:-atlas:latest}
+  restart: unless-stopped
+  # tini as PID 1: forwards SIGTERM to node and reaps orphaned git / CLI children.
+  init: true
+  depends_on:
+    postgres:
+      condition: service_healthy
+  environment:
+    # Postgres directly (or a session-mode pooler): LISTEN and advisory locks need a real session.
+    DATABASE_URL: postgres://atlas:${POSTGRES_PASSWORD}@postgres:5432/atlas
+    ATLAS_PUBLIC_URL: ${ATLAS_PUBLIC_URL:?set ATLAS_PUBLIC_URL in deploy/.env}
+    ATLAS_MASTER_KEY: ${ATLAS_MASTER_KEY:?set ATLAS_MASTER_KEY in deploy/.env}
+    ATLAS_LICENSE: ${ATLAS_LICENSE:-}
+    ATLAS_LICENSE_PORTAL_URL: ${ATLAS_LICENSE_PORTAL_URL:-}
+    # Caddy sits in front, so the client address comes from X-Forwarded-For.
+    ATLAS_TRUST_PROXY: ${ATLAS_TRUST_PROXY:-true}
+    ATLAS_GITHUB_HOST: ${ATLAS_GITHUB_HOST:-github.com}
+    ATLAS_LOG_LEVEL: ${ATLAS_LOG_LEVEL:-info}
+    ATLAS_LOG_FILE: "off"
+    ATLAS_AI_ENABLED: "true"
+  volumes:
+    # One volume both replicas mount read-write: a repo cloned through one
+    # replica is read by requests that land on the other.
+    - atlas-data:/home/node/.atlas
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 30s
+  # Shutdown hands runners, terminals and streams to the other replica, then exits.
+  stop_grace_period: 20s
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: atlas
+      POSTGRES_USER: atlas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    # The baseline schema creates pg_stat_statements; its views need the preload.
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    volumes:
+      - atlas-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas -d atlas"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  atlas-1: *atlas
+  atlas-2: *atlas
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - atlas-1
+      - atlas-2
+    ports:
+      - "${ATLAS_HTTP_PORT:-8080}:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+
+volumes:
+  atlas-pg:
+  atlas-data:

@@ -118,13 +118,57 @@ function stopTimer(): void {
     timer = null;
 }
 
-export async function startReplica(opts: { onFenced?: () => void } = {}): Promise<void> {
-    fenced = opts.onFenced ?? defaultOnFenced;
+const LOCAL_POLL_MS = 2_000;
+const LOCAL_SINGLE_REPLICA =
+    'ATLAS_EXECUTION=local runs as a single API replica. Stop the other replica, or run every replica in runner mode.';
+
+async function register(): Promise<void> {
     await db
         .insertInto('api_replicas')
         .values({ id, hostname: hostname(), execution: executionMode() })
         .onConflict((oc) => oc.column('id').doUpdateSet({ heartbeat_at: sql<string>`now()` }))
         .execute();
+}
+
+/**
+ * True while a live peer makes this start a local-mode cluster. A lone live
+ * peer on this host is this install's previous process after a hard kill
+ * (a dev restart, a container restart): it is not waited for.
+ */
+async function localConflict(): Promise<boolean> {
+    const peers = await db
+        .selectFrom('api_replicas')
+        .select(['hostname', 'execution'])
+        .where('id', '!=', id)
+        .where('heartbeat_at', '>=', deadInterval())
+        .execute();
+    if (peers.length === 0) return false;
+    if (peers.length === 1 && peers[0]!.hostname === hostname()) return false; // reason: length checked
+    return executionMode() === 'local' || peers.some((p) => p.execution === 'local');
+}
+
+/**
+ * Local mode keeps child processes, PTYs and run state in this process only,
+ * so it never runs beside another replica. A crashed predecessor's row goes
+ * stale within deadMs, hence the default wait just above it.
+ */
+async function refuseLocalCluster(waitMs: number): Promise<void> {
+    const deadline = Date.now() + waitMs;
+    while (await localConflict()) {
+        if (Date.now() >= deadline) {
+            await db.deleteFrom('api_replicas').where('id', '=', id).execute();
+            throw new Error(LOCAL_SINGLE_REPLICA);
+        }
+        await new Promise((r) => setTimeout(r, Math.min(LOCAL_POLL_MS, Math.max(0, deadline - Date.now()))));
+        // Our own row must not go stale while we wait, or the first beat fences us.
+        await register();
+    }
+}
+
+export async function startReplica(opts: { onFenced?: () => void; localWaitMs?: number } = {}): Promise<void> {
+    fenced = opts.onFenced ?? defaultOnFenced;
+    await register();
+    await refuseLocalCluster(opts.localWaitMs ?? 35_000);
     // This first beat may already claim a dead replica (this install's previous
     // process included) and run its dead hooks, before the bus is up or the
     // boot orphan pass runs.

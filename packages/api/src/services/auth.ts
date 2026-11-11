@@ -15,8 +15,8 @@ const INVALID_LOGIN = 'Invalid email or password';
 // Break-glass login is a password on the open internet: after 10 failures
 // for one email from one address in 15 minutes, refuse further attempts
 // (even correct ones) until the window passes.
-// ponytail: in-memory, per process — fine for the single replica v1 runs
-// (default 6); HA needs a shared store.
+// Per replica by decision (ADR 0041): with N replicas an attacker gets at
+// most N×10 tries per window. ponytail: move to a table if that ceiling matters.
 const MAX_FAILURES = 10;
 const FAILURE_WINDOW_MS = 15 * 60_000;
 const failures = new Map<string, number[]>();

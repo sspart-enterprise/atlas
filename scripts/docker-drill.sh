@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # On-prem lifecycle drill (spec §10, docs/guide/install.md): clean install,
 # upgrade over the same volumes, backup → destroy → restore, restart
-# resilience, container hygiene, and the trial stack (deploy/docker-compose.trial.yml).
+# resilience, container hygiene, two replicas behind Caddy (deploy/docker-compose.ha.yml),
+# and the trial stack (deploy/docker-compose.trial.yml).
 # Everything it creates is named atlas-drill* and is removed on exit
 # (DRILL_KEEP=1 keeps the last stack for poking).
 #
 #   scripts/docker-drill.sh                 # build both images, run every step
 #   DRILL_SKIP_BUILD=1 scripts/docker-drill.sh install   # one step, prebuilt images
 #
-# Env: DRILL_PORT (18090), DRILL_TRIAL_PORT (18091), DRILL_NEW_REF (HEAD), DRILL_OLD_REF (a75d720, the
+# Env: DRILL_PORT (18090), DRILL_HA_PORT (18092), DRILL_TRIAL_PORT (18091), DRILL_NEW_REF (HEAD), DRILL_OLD_REF (a75d720, the
 # P3 commit: migrations 001-003, so the upgrade applies 004/005),
 # DRILL_LICENSE_PEM (~/.atlas-license-dev/license-dev-private.pem; the licence
 # check is skipped without it). Images build from `git archive <ref>`, so the
@@ -19,6 +20,7 @@ set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 PORT=${DRILL_PORT:-18090}
 TPORT=${DRILL_TRIAL_PORT:-18091}
+HAPORT=${DRILL_HA_PORT:-18092}
 NEW_REF=${DRILL_NEW_REF:-HEAD}
 OLD_REF=${DRILL_OLD_REF:-a75d720}
 PEM=${DRILL_LICENSE_PEM:-$HOME/.atlas-license-dev/license-dev-private.pem}
@@ -45,10 +47,14 @@ tc() { ATLAS_TRIAL_IMAGE=$NEW_IMAGE ATLAS_TRIAL_PORT=$TPORT docker compose -p at
 
 dc() { ATLAS_IMAGE=$IMAGE docker compose -p "$PROJECT" -f "$(native "$REPO/deploy/docker-compose.yml")" --env-file "$ENVF" "$@"; }
 
+# The two-replica stack: its own project, port and env file, the already-built image.
+dc_ha() { ATLAS_IMAGE=$NEW_IMAGE docker compose -p atlas-drill-ha -f "$(native "$REPO/deploy/docker-compose.ha.yml")" --env-file "$WORK/ha.env" "$@"; }
+
 teardown() {
     if [ "${DRILL_KEEP:-0}" = 1 ]; then echo "DRILL_KEEP=1: stack left up ($PROJECT, env $ENVF)"; return; fi
     IMAGE=$NEW_IMAGE dc down -v --remove-orphans >/dev/null 2>&1
     tc down -v --remove-orphans >/dev/null 2>&1
+    [ -f "$WORK/ha.env" ] && dc_ha down -v --remove-orphans >/dev/null 2>&1
     rm -rf "$WORK"
 }
 trap teardown EXIT
@@ -95,7 +101,7 @@ ADMIN_PASS=drill-password-1234
 setup_admin() {
     rm -f "$WORK/cookie"
     local tok
-    tok=$(dc logs atlas 2>/dev/null | sed -n 's/.*setup token: \([A-Za-z0-9_-]*\).*/\1/p' | tail -n1)
+    tok=$(${DC_LOGS:-dc logs atlas} 2>/dev/null | sed -n 's/.*setup token: \([A-Za-z0-9_-]*\).*/\1/p' | tail -n1)
     if [ -n "$tok" ]; then pass "setup token printed to the log (${#tok} chars)"; else fail "no setup token in the log"; return; fi
     check "setup status needs_setup" 200 "$(api GET /api/setup/status)"
     grep -q '"needs_setup":true' "$WORK/body" && pass "needs_setup true" || fail "needs_setup not true: $(body)"
@@ -126,7 +132,7 @@ populate() { # populate <prefix>
     PROJECT_ID=$(json_field id)
     # A Task needs a repo, and adding one through the API validates a real
     # GitHub credential; the drill seeds the row instead.
-    dc exec -T postgres psql -q -U atlas -d atlas -c "insert into project_repos (id, project_id, name, git_url, git_path) values ('repo-$1', '$PROJECT_ID', 'drill', 'https://github.com/example/drill.git', '/home/node/.atlas/drill')" >/dev/null
+    ${DC:-dc} exec -T postgres psql -q -U atlas -d atlas -c "insert into project_repos (id, project_id, name, git_url, git_path) values ('repo-$1', '$PROJECT_ID', 'drill', 'https://github.com/example/drill.git', '/home/node/.atlas/drill')" >/dev/null
     json="{\"project_id\":\"$PROJECT_ID\",\"title\":\"Drill task $1\"}"
     check "create task" 201 "$(api POST /api/tasks "$json")"
     TASK_ID=$(json_field id)
@@ -262,7 +268,7 @@ drill_restart() {
 }
 
 drill_hygiene() {
-    step "5. container hygiene"
+    step "6. container hygiene"
     IMAGE=$NEW_IMAGE
     local cid; cid=$(dc ps -q atlas)
     check "runs as uid 1000 (node)" 1000 "$(dc exec -T atlas id -u)"
@@ -287,12 +293,80 @@ drill_hygiene() {
     docker logs "$cid" 2>&1 | grep -q 'SIGTERM received' && pass "server logged its SIGTERM shutdown" || fail "no SIGTERM shutdown log line"
 }
 
+# ready_replica → the replica id GET /api/ready answered with, or "" when it was not 200.
+ready_replica() { [ "$(api GET /api/ready)" = 200 ] && json_field replica; }
+# distinct_replicas <n> → how many replicas answered n requests through the balancer.
+distinct_replicas() { local i; for i in $(seq 1 "$1"); do ready_replica; echo; done | grep -v '^$' | sort -u | wc -l | tr -d ' '; }
+wait_ha_healthy() { # wait_ha_healthy <service>... : every container's healthcheck says healthy (180 s)
+    local i=0 s ok
+    while [ "$i" -lt 180 ]; do
+        ok=1; for s in "$@"; do docker inspect -f '{{.State.Health.Status}}' "$(dc_ha ps -q "$s")" 2>/dev/null | grep -q '^healthy$' || ok=0; done
+        [ "$ok" = 1 ] && return 0
+        sleep 2; i=$((i + 2))
+    done
+    return 1
+}
+
+drill_replicas() {
+    step "5. two replicas behind Caddy (deploy/docker-compose.ha.yml, port $HAPORT)"
+    # Dynamic scope: new_env, api, setup_admin and populate see these.
+    local BASE=http://localhost:$HAPORT PORT=$HAPORT ENVF=$WORK/ha.env DC=dc_ha DC_LOGS="dc_ha logs atlas-1 atlas-2"
+    local i code t0 t1 poller
+    rm -f "$WORK/cookie"
+    new_env
+    dc_ha down -v --remove-orphans >/dev/null 2>&1
+    dc_ha up -d >/dev/null 2>&1 || { fail "ha compose up"; dc_ha logs | tail -n 40; return; }
+    i=0; code=000
+    while [ "$i" -lt 180 ]; do
+        code=$(api GET /api/ready); [ "$code" = 200 ] && break
+        sleep 2; i=$((i + 2))
+    done
+    check "GET /api/ready through Caddy" 200 "$code"
+    [ "$code" = 200 ] || { dc_ha logs | tail -n 60; return; }
+    wait_ha_healthy atlas-1 atlas-2 && pass "both replicas healthy" || fail "replicas not both healthy"
+    sleep 3 # one Caddy health interval past the second replica turning ready
+    check "distinct replicas over 20 requests" 2 "$(distinct_replicas 20)"
+    check "distinct setup tokens across both logs" 1 "$(dc_ha logs atlas-1 atlas-2 2>/dev/null | sed -n 's/.*setup token: \([A-Za-z0-9_-]*\).*/\1/p' | sort -u | wc -l | tr -d ' ')"
+    setup_admin
+    login
+    populate HAR
+    docker kill "$(dc_ha ps -q atlas-1)" >/dev/null
+    t0=$(date +%s); code=000
+    while [ $(($(date +%s) - t0)) -lt 15 ]; do
+        code=$(api GET /api/ready); [ "$code" = 200 ] && break
+        sleep 0.5
+    done
+    check "GET /api/ready within 15 s of killing atlas-1" 200 "$code"
+    check "same session after the kill (/api/auth/me)" 200 "$(api GET /api/auth/me)"
+    json="{\"project_id\":\"$PROJECT_ID\",\"title\":\"after a replica died\"}"
+    check "POST /api/tasks after the kill" 201 "$(api POST /api/tasks "$json")"
+    sleep 45
+    check "dead replica's row claimed (api_replicas rows)" 1 "$(dc_ha exec -T postgres psql -U atlas -d atlas -tAc 'select count(*) from api_replicas' | tr -d ' \r')"
+    dc_ha start atlas-1 >/dev/null 2>&1
+    wait_ha_healthy atlas-1 && pass "atlas-1 healthy again" || fail "atlas-1 not healthy after start"
+    sleep 3
+    check "distinct replicas over 20 requests after the restart" 2 "$(distinct_replicas 20)"
+    : > "$WORK/codes"
+    # A background poller (this script's own child) records every status while atlas-2 stops.
+    ( while :; do api GET "/api/projects/$PROJECT_ID" >> "$WORK/codes"; echo >> "$WORK/codes"; sleep 0.2; done ) &
+    poller=$!
+    sleep 2
+    t0=$(date +%s); dc_ha stop atlas-2 >/dev/null 2>&1; t1=$(date +%s)
+    sleep 3
+    kill "$poller" 2>/dev/null; wait "$poller" 2>/dev/null
+    echo "  INFO  $(grep -c . "$WORK/codes") requests polled across the stop"
+    check "non-200 responses while atlas-2 stopped" 0 "$(grep -v '^200$' "$WORK/codes" | grep -c .)"
+    [ $((t1 - t0)) -lt 20 ] && pass "atlas-2 stopped in $((t1 - t0))s" || fail "stopping atlas-2 took $((t1 - t0))s"
+    dc_ha down -v --remove-orphans >/dev/null 2>&1
+    rm -f "$WORK/cookie"
+}
+
 # jget <js expression over `b`, the last JSON body>: node in the trial
 # container parses it, so the host needs no jq.
 jget() { tc exec -T atlas node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{const b=JSON.parse(s);console.log($1)})" < "$WORK/body"; }
 
 drill_trial() {
-    step "6. trial stack (deploy/docker-compose.trial.yml, port $TPORT)"
+    step "7. trial stack (deploy/docker-compose.trial.yml, port $TPORT)"
     # Dynamic scope: api, login and wait_health see these.
     local BASE=http://localhost:$TPORT ADMIN_EMAIL=trial@drill.example
     local t0 tok code pid hash1 hash2 i status
@@ -348,9 +422,9 @@ drill_trial() {
 }
 
 # Steps run in order; backup, restart and hygiene work on the stack the
-# upgrade step populated. trial runs its own stack. `scripts/docker-drill.sh install` runs one step.
+# upgrade step populated. replicas and trial run their own stacks. `scripts/docker-drill.sh install` runs one step.
 build
-for s in ${*:-install upgrade backup restart hygiene trial}; do "drill_$s"; done
+for s in ${*:-install upgrade backup restart replicas hygiene trial}; do "drill_$s"; done
 
 printf '\n%s\n' "$([ "$FAILS" = 0 ] && echo 'DRILL PASSED' || echo "DRILL FAILED: $FAILS check(s)")"
 [ "$FAILS" = 0 ]

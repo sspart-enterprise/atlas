@@ -86,6 +86,16 @@ The workflow engine (`services/workflow-engine.ts`) writes item status directly 
 - Use Fastify's raw response to write SSE — no buffering
 - Event types match `SSEEvent` interface in `@atlas/shared`
 
+## Replicas (ADR 0041)
+
+The API may run as several replicas on one Postgres. Module-level state (a `Map`, a `Set`, a timer, a cache) must be one of:
+
+- a per-request or per-replica cache whose loss or duplication is harmless (decision 10 lists the accepted ones: login throttle, dispatch-failure dedupe, perf stats, model-name cache);
+- state owned by one replica and stamped with `replicaId()` (`services/replica.ts`) in its row, with a dead hook pushed onto `replicaHooks.dead` (registered in `main.ts` before `startReplica`) so a survivor cleans it up; hooks claim rows with a conditional `UPDATE … RETURNING`, since two survivors can run them at once;
+- published on the replica bus: `busBroadcast` / `busSendTo` / `onBus` in `services/replica-bus.ts`, handlers registered explicitly from `main.ts` (a module-load `onBus` hits an import cycle). Never authorize on the bus `from` field.
+
+A timer that must fire once per cluster uses `claimTick(name, minGapMs)`; work that must not overlap across replicas uses `withAdvisoryLock` / `tryWithAdvisoryLock` (`services/cluster-lock.ts`). A new `broadcastSSE` call needs nothing extra. `ATLAS_EXECUTION=local` code (child registries, PTY host) is single-replica by rule: `startReplica` refuses a local-mode cluster.
+
 ## Worktree Lifecycle (workflow-owned)
 
 Worktrees belong to a **workflow run** (ADR 0014), not an item or an agent run. `startWorkflowRun` calls `ensureWorktree({ item: null, branch })` once; every step runs in that directory; End (or stop) makes a safety commit, merges `origin/<default>` in when a PR is due and the repo's `max_concurrent_tasks` > 1 (`syncWorktreeWithBase`, ADR 0040; a conflict parks at End and pushes nothing), pushes when `push_code`, opens one PR when `raises_pr`, then `cleanupWorktreeAfterPush` deletes the folder and local branch. The path lives only on `workflow_runs.worktree_path` — never `items.worktree_path` — so nothing else can push or delete it between steps. Remote is the source of truth; the local workspace is disposable.

@@ -283,6 +283,55 @@ is refused until it is reinstalled ("Update your runner: this server speaks runn
 every runner, personal and shared, must be upgraded before it takes work again. The release that adds
 Codex raises it to 3 (ADR 0038).
 
+## 7a. Running two replicas
+
+One replica is the default and is enough for most installs: a restart takes seconds and nothing is
+lost. Run two or more when the server must stay up through a host or container failure.
+`deploy/docker-compose.ha.yml` runs two replicas behind Caddy on one Postgres:
+
+```sh
+docker compose -f deploy/docker-compose.ha.yml --env-file deploy/.env up -d --build
+docker compose -f deploy/docker-compose.ha.yml --env-file deploy/.env logs atlas-1 atlas-2 | grep "setup token"
+```
+
+Both replicas print the **same** setup token; use it once. `ATLAS_HTTP_PORT` is Caddy's port; put
+your TLS ingress in front of it as before.
+
+**Your own balancer** (instead of Caddy) must:
+
+- health-check `GET /api/ready` (200 when the replica takes traffic, 503 while it starts, drains or
+  has lost its database connection) and stop sending to a replica that fails it;
+- pass WebSocket upgrades (`/api/runners/connect`, terminals);
+- not buffer responses on `/api/events` (server-sent events);
+- keep idle connections open for more than 60 s;
+- no sticky sessions: any replica serves any request.
+
+**Requirements for every replica:**
+
+- the same image version;
+- the same `ATLAS_MASTER_KEY` and `ATLAS_PUBLIC_URL`;
+- the same `DATABASE_URL`, pointing at Postgres directly or through a **session**-mode pooler.
+  Transaction pooling (PgBouncer `pool_mode=transaction`) breaks `LISTEN/NOTIFY` and the advisory
+  locks replicas coordinate with;
+- one volume both replicas mount read-write at `/home/node/.atlas` (`atlas-data` in the example): a
+  repo cloned through one replica is read by requests that land on another;
+- runner mode. `ATLAS_EXECUTION=local` refuses to start beside another replica.
+
+**Upgrades:** stop every replica, then start the new version
+(`docker compose -f deploy/docker-compose.ha.yml --env-file deploy/.env up -d --build`). Replicas of
+different versions must not run together. Back up first, as in §7.
+
+**When a replica dies:**
+
+- Pages reconnect to the other replica within seconds. Runners reconnect on their own.
+- A running agent step is retried once, as after a restart. The survivor notices the dead replica
+  within about 40 s.
+- A Script step that was in flight parks within 10 minutes with "A step stopped reporting back".
+- A terminal open through the dead replica closes and reconnects once.
+
+A replica stopped with `docker compose stop` (SIGTERM) hands its runners and streams over first; the
+balancer sees `/api/ready` turn 503 and routes around it. Design and limits: ADR 0041.
+
 ## 8. Backups and restore
 
 Everything Atlas keeps is in Postgres, plus `ATLAS_MASTER_KEY`. Back up both: store a copy of
@@ -321,3 +370,5 @@ their clones and worktrees on their own machines.
 | Tasks stay queued and `/queue` says why (no runner online / runner busy / missing CLI / GitHub CLI not logged in) | Fix what it names on the Task owner's laptop, then restart `atlas-runner` so it re-probes its CLIs. |
 | A Task waits with "no runner labelled <x>" | Add the label to a runner on Admin → Runners, or remove it from the workflow's Start step. |
 | The runner says "update your runner" | Re-run the `npm i -g …` line from My runners. |
+| The balancer marks a replica down, or `GET /api/ready` answers 503 | `{"status":"starting"}`: still booting (a second replica waits for the first one's migrations). `"draining"`: shutting down. `"unavailable"`: it lost its database or bus connection; check Postgres and the pooler mode. |
+| A replica exits at start with "ATLAS_EXECUTION=local runs as a single API replica" | Another replica is alive. Stop it, or run every replica in runner mode. |
