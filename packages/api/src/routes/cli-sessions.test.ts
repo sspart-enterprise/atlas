@@ -2513,6 +2513,30 @@ describe('CS7 — GET /api/cli/sessions/:id/transcript', () => {
         expect(ingestTranscriptMock).not.toHaveBeenCalled();
     });
 
+    it('CS7-4b names the dialect, not the cli, as source for an Ollama terminal history', async () => {
+        await testDb
+            .insertInto('cli_sessions')
+            .values({
+                user_id: TEST_USER_ID.admin,
+                id: 'cs7-closed-ollama',
+                project_id: 'p1',
+                title: 'Ollama transcript',
+                status: 'closed',
+                worktree_path: null,
+                worktree_branch: 'atlas/terminal/cs7-ollama',
+                claude_session_id: '44444444-2222-3333-4444-555555555556',
+                model: 'qwen3.5',
+                cli: 'ollama',
+                initial_prompt: null,
+                transcript_jsonl: '{"type":"system"}\n',
+                transcript_ingested_at: '2026-01-01T00:00:00.000Z',
+            })
+            .execute();
+        const res = await app.inject({ method: 'GET', url: '/api/cli/sessions/cs7-closed-ollama/transcript' });
+        expect(res.statusCode).toBe(200);
+        expect(res.json().source).toBe('claude');
+    });
+
     it('CS7-5 returns 404 when transcript_jsonl is null and ingest returns null', async () => {
         await testDb
             .insertInto('cli_sessions')

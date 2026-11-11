@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CliDialect } from '@atlas/shared';
 import Box from '@mui/material/Box';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
@@ -30,6 +31,12 @@ const PREVIEW_MAX = 140;
 const ATLAS_API_ERROR_RE = /\[atlas-api-\d{3}\]/;
 
 type RunEventSource = 'agent-stream-json' | 'claude-pty' | 'copilot';
+
+export const RUN_EVENT_SOURCE: Record<CliDialect, { run: RunEventSource; pty: RunEventSource }> = {
+    claude: { run: 'agent-stream-json', pty: 'claude-pty' },
+    copilot: { run: 'copilot', pty: 'copilot' },
+};
+
 
 type RunEvent =
     | {
@@ -194,10 +201,20 @@ function extractCopilotPreview(obj: Record<string, unknown>): string {
     return '';
 }
 
+const PREVIEW: Record<RunEventSource, (obj: Record<string, unknown>) => string> = {
+    'agent-stream-json': extractStreamJsonPreview,
+    'claude-pty': extractClaudePtyPreview,
+    copilot: extractCopilotPreview,
+};
+
+const DEFAULT_VIEW: Record<RunEventSource, 'text' | 'timeline'> = {
+    'agent-stream-json': 'timeline',
+    'claude-pty': 'timeline',
+    copilot: 'text',
+};
+
 function extractPreview(obj: Record<string, unknown>, source: RunEventSource): string {
-    if (source === 'claude-pty') return extractClaudePtyPreview(obj);
-    if (source === 'copilot') return extractCopilotPreview(obj);
-    return extractStreamJsonPreview(obj);
+    return PREVIEW[source](obj);
 }
 
 // Color-code event headers so the Owner can scan the stream and spot
@@ -302,11 +319,9 @@ export function RunEventViewer({
     // viewMode: copilot defaults to Raw text (its output is largely plain
     // text with a stderr trailer); claude (stream-json and PTY) defaults to
     // Timeline since its NDJSON cards are the primary signal.
-    const [viewMode, setViewMode] = useState<'timeline' | 'text'>(() =>
-        source === 'copilot' ? 'text' : 'timeline'
-    );
+    const [viewMode, setViewMode] = useState<'timeline' | 'text'>(() => DEFAULT_VIEW[source]);
     useEffect(() => {
-        setViewMode(source === 'copilot' ? 'text' : 'timeline');
+        setViewMode(DEFAULT_VIEW[source]);
     }, [source, resetKey]);
 
     // `eventsTruncated` and `eventsTotalLines` reflect the RUN_EVENT_LINE_CAP

@@ -803,8 +803,7 @@ function spawnCli(opts: SpawnCliOptions): void {
             cleanupGitConfig(gitConfigPath);
         }
     };
-    // Ollama runs the Claude Code binary — it differs only in the env overlay
-    // applied to `childEnv` below. Branch on the dialect, never on `agent.cli`.
+    // The dialect picks the spec; the raw cli only gates Ollama quirks (env overlay, no --effort).
     // The CLI reads the staged `.atlas/` files and the slash-command body; the
     // assembled `prompt` is kept only for `agent_runs.prompt_snapshot`.
     void prompt;

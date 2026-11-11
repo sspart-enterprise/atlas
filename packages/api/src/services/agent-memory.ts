@@ -224,6 +224,7 @@ function buildMemoryPrompt(agent: IAgent, recent: IAgentRun[]): string {
  * Ollama agent's CLI IS that binary, so it keeps its own model.
  */
 function memoryModel(agent: IAgent): string {
+    // A one-shot (`prompt.oneshot`) always runs Claude Code, so an agent on any other dialect regenerates its memory with Claude's `sonnet`.
     return isClaudeDialect(agent.cli) ? agent.model || (agent.cli === 'ollama' ? 'qwen3.5' : 'sonnet') : 'sonnet';
 }
 

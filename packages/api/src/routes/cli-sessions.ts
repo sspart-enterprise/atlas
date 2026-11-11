@@ -26,6 +26,7 @@ import {
     CliSessionStandaloneCreateSchema,
     DEFAULT_MODEL_BY_CLI,
     asAgentCli,
+    CLI_DIALECT,
 } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { requireUser } from '../services/principal.js';
@@ -1376,7 +1377,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 jsonl_content: row.transcript_jsonl,
                 /* v8 ignore next */
                 ingested_at: (row.transcript_ingested_at as string | null) ?? null,
-                source: session.cli,
+                source: CLI_DIALECT[asAgentCli(session.cli)],
             };
         }
         const result = await ingestTranscript(id);

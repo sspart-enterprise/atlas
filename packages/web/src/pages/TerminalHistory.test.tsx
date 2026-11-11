@@ -14,6 +14,10 @@ const BASE = 'http://localhost:3000/api';
 // metadata bar, loading/error states). The viewer has its own coverage in
 // the agent-run detail tests + the shared component's tests.
 vi.mock('../components/RunEventViewer.js', () => ({
+    RUN_EVENT_SOURCE: {
+        claude: { run: 'agent-stream-json', pty: 'claude-pty' },
+        copilot: { run: 'copilot', pty: 'copilot' },
+    },
     RunEventViewer: ({ content, source }: { content: string | null; source: string }) => (
         <div data-testid="transcript-viewer" data-source={source}>
             {content ?? ''}

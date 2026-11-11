@@ -10,7 +10,7 @@ import HistoryRounded from '@mui/icons-material/HistoryRounded';
 import type { CliSessionStatus } from '@atlas/shared';
 import { useCliSession, useCliSessionTranscript } from '../hooks/useCliSessions.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { RunEventViewer } from '../components/RunEventViewer.js';
+import { RunEventViewer, RUN_EVENT_SOURCE } from '../components/RunEventViewer.js';
 import { AiUsagePanel } from '../components/AiUsagePanel.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { Breadcrumb } from '../components/Breadcrumb.js';
@@ -171,7 +171,7 @@ export function TerminalHistory() {
                 // id changes.
                 <RunEventViewer
                     content={transcriptQuery.data.jsonl_content}
-                    source={transcriptQuery.data.source === 'copilot' ? 'copilot' : 'claude-pty'}
+                    source={RUN_EVENT_SOURCE[transcriptQuery.data.source].pty}
                     resetKey={id}
                 />
             )}

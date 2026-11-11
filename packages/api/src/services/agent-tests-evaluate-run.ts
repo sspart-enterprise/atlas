@@ -1,4 +1,4 @@
-import type { IRunOutcome, IRunTraceSummary } from '@atlas/shared';
+import { asAgentCli, type IRunOutcome, type IRunTraceSummary } from '@atlas/shared';
 
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
@@ -287,7 +287,7 @@ async function judgePendingRun(run: AgentTestRunRow, test: AgentTestRow): Promis
         .executeTakeFirstOrThrow();
 
     const evidence = await collectEvidence(run.id);
-    const transcript = extractRunTranscript(ar.output_text, ar.cli as never);
+    const transcript = extractRunTranscript(ar.output_text, asAgentCli(ar.cli));
 
     const outcome: IRunOutcome | null = ar.outcome_kind
         ? ({

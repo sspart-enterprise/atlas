@@ -1,6 +1,7 @@
 import {
     CLI_DIALECT,
     type AgentCli,
+    type CliDialect,
     type ICheckoutPrepareResult,
     type ICommandRunResult,
     type IGitOpPayload,
@@ -190,7 +191,7 @@ export async function runnerFit(
     const clis = agentIds.length
         ? (await db.selectFrom('agents').select('cli').where('id', 'in', agentIds).execute()).map((a) => a.cli as AgentCli)
         : [];
-    const dialects = [...new Set(clis.map((c) => (c === 'ollama' ? 'ollama' : CLI_DIALECT[c])))] as Array<'claude' | 'copilot' | 'ollama'>;
+    const dialects: Array<CliDialect | 'ollama'> = [...new Set(clis.map((c) => (c === 'ollama' ? 'ollama' : CLI_DIALECT[c])))];
     // "no runner labelled X" names the labels no candidate carries, when there are any.
     const nowhere = workflow.runner_labels.filter((l) => !rows.some((r) => r.labels.includes(l)));
     const missing = (r: (typeof rows)[number]): string | null => {

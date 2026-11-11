@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
-import { RunEventViewer, type RunEventViewerProps } from './RunEventViewer.js';
+import { RunEventViewer, RUN_EVENT_SOURCE, type RunEventViewerProps } from './RunEventViewer.js';
 
 // ------------------------------------------------------------------
 // Helpers
@@ -711,5 +711,12 @@ describe('RunEventViewer — keeps the selected row in view', () => {
             height.mockRestore();
             client.mockRestore();
         }
+    });
+});
+
+describe('RUN_EVENT_SOURCE', () => {
+    it('maps every dialect to a run source and a terminal source', () => {
+        expect(RUN_EVENT_SOURCE.claude).toEqual({ run: 'agent-stream-json', pty: 'claude-pty' });
+        expect(RUN_EVENT_SOURCE.copilot).toEqual({ run: 'copilot', pty: 'copilot' });
     });
 });

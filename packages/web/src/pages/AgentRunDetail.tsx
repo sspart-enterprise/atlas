@@ -7,7 +7,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ApiErrorKind, IAgentRun, RunStatus } from '@atlas/shared';
+import { CLI_DIALECT, type ApiErrorKind, type IAgentRun, type RunStatus } from '@atlas/shared';
 import { useAgent, useAgentRun } from '../hooks/useAgents.js';
 import { useWorkflowRun } from '../hooks/useWorkflows.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
@@ -22,7 +22,7 @@ import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useProjectRole } from '../hooks/useTeam.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
-import { RunEventViewer } from '../components/RunEventViewer.js';
+import { RunEventViewer, RUN_EVENT_SOURCE } from '../components/RunEventViewer.js';
 import { RunTracePanel } from '../components/RunTracePanel.js';
 import { AiUsagePanel } from '../components/AiUsagePanel.js';
 import { api } from '../api/api.js';
@@ -718,7 +718,7 @@ export function AgentRunDetail() {
             {(isStreaming || run.status === 'completed' || run.status === 'error') && (
                 <RunEventViewer
                     content={isStreaming ? liveContent : (run.output_text ?? null)}
-                    source={agent?.cli === 'copilot' ? 'copilot' : 'agent-stream-json'}
+                    source={RUN_EVENT_SOURCE[CLI_DIALECT[agent?.cli ?? 'claude']].run}
                     resetKey={runId}
                     {...(isStreaming && {
                         emptyPlaceholder: isLive ? 'Waiting for output…' : 'No output recorded.',

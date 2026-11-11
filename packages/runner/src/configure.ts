@@ -50,16 +50,16 @@ function writeAtlasMcp(file: string, url: string): McpWrite {
     return 'registered';
 }
 
-/**
- * The `atlas` MCP entry the repo bootstrap scripts used to add now
- * points at this runner's local proxy, for each AI CLI found on the machine.
- * Ollama runs the claude binary, so it shares claude's entry.
- */
 const MCP_CONFIG_FILE: Record<CliDialect, (home: string) => string | null> = {
     claude: (home) => join(process.env['CLAUDE_CONFIG_DIR']?.trim() || home, '.claude.json'),
     copilot: (home) => join(process.env['COPILOT_HOME']?.trim() || join(home, '.copilot'), 'mcp-config.json'),
 };
 
+/**
+ * The `atlas` MCP entry the repo bootstrap scripts used to add now
+ * points at this runner's local proxy, for each AI CLI found on the machine.
+ * Ollama runs the claude binary, so it shares claude's entry.
+ */
 async function registerMcp(config: IRunnerConfig, opts: IConfigureOptions, log: (line: string) => void): Promise<void> {
     if (config.proxy_port === 0) {
         log('MCP not registered: port 0 picks a free port each run. Configure with --proxy-port <port> to register the atlas MCP server.');
