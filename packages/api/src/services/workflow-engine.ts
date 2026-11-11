@@ -298,9 +298,11 @@ export async function startWorkflowRun(
         if (!parent) {
             const firstAgent = nodeById(graph, firstNodeId)?.agent_id ?? workflowId;
             await assertDepsAllDoneForDispatch(item.id, firstAgent);
-            const holder = await taskHoldingRepoOf(item.id);
-            if (holder) {
-                throw new WorkflowStartError('conflict', `${holder.title} is running in the same repo. Wait for it to finish, or stop it.`);
+            const full = await repoAtLimitFor(item.id);
+            if (full) {
+                throw new WorkflowStartError('conflict', full.limit === 1
+                    ? `${full.holder_title} is running in the same repo. Wait for it to finish, or stop it.`
+                    : `${full.repo_name} already has ${full.limit} Tasks running. Wait for one to finish, or stop one.`);
             }
         }
     } else if (itemId) {
@@ -1684,25 +1686,29 @@ function effectiveRepos(alias: string): RawBuilder<string[]> {
             order by pr.position, pr.created_at limit 1), '[]'::jsonb) end)`;
 }
 
-/** True when the Tasks under `items` aliases `a` and `b` work in a common repo (ADR 0029). */
-export function sameRepo(a: string, b: string): RawBuilder<boolean> {
-    return sql<boolean>`${effectiveRepos(a)} ?| array(select jsonb_array_elements_text(${effectiveRepos(b)}))`;
-}
-
-// Tasks whose top-level run is running or parked in a repo of the Task under
-// `alias`: one at a time per repo (ADR 0029), since two runs in the same
-// checkout edit the same files and their pull requests conflict. Eval Tasks
+// The repos of the Task under `alias` that are full: as many other Tasks have
+// a top-level run running or parked there as the repo's max_concurrent_tasks
+// (default 1, ADR 0029/0040), since runs in one checkout edit the same files
+// and their pull requests conflict. One row per full repo, with its oldest
+// holder. A repo id with no project_repos row counts as limit 1. Eval Tasks
 // (`is_test`) are throwaway and nobody merges their PRs, so they neither hold
-// a repo nor wait for one.
-function repoHolders(alias: string): RawBuilder<{ id: string; title: string; started_at: string }> {
-    return sql`select bi.id, bi.title, busy.started_at from workflow_runs busy
-        join items bi on bi.id = busy.item_id
-        where busy.status in ('running', 'waiting_for_owner')
-          and busy.parent_workflow_run_id is null
-          and bi.is_test = false
-          and not ${sql.ref(`${alias}.is_test`)}
-          and bi.id <> ${sql.ref(`${alias}.id`)}
-          and ${sameRepo('bi', alias)}`;
+// a slot nor wait for one.
+function fullRepos(alias: string): RawBuilder<{ repo_name: string; repo_limit: number; holder_id: string; holder_title: string; started_at: string }> {
+    return sql`select coalesce(r.name, rid) as repo_name, coalesce(r.max_concurrent_tasks, 1) as repo_limit,
+            h.id as holder_id, h.title as holder_title, h.started_at
+        from jsonb_array_elements_text(${effectiveRepos(alias)}) rid
+        left join project_repos r on r.id = rid
+        cross join lateral (select bi.id, bi.title, busy.started_at, count(*) over () as held
+            from workflow_runs busy
+            join items bi on bi.id = busy.item_id
+            where busy.status in ('running', 'waiting_for_owner')
+              and busy.parent_workflow_run_id is null
+              and bi.is_test = false
+              and bi.id <> ${sql.ref(`${alias}.id`)}
+              and ${effectiveRepos('bi')} ? rid
+            order by busy.started_at, bi.id limit 1) h
+        where not ${sql.ref(`${alias}.is_test`)}
+          and h.held >= coalesce(r.max_concurrent_tasks, 1)`;
 }
 
 // The `depends_on` targets of the Task under `alias` that are not done yet.
@@ -1715,29 +1721,36 @@ function unmetDeps(alias: string): RawBuilder<{ id: string }> {
 }
 
 /**
- * Another Task whose top-level run is running or parked in one of this Task's
- * repos. An eval Task neither holds a repo nor waits for one.
+ * The repo of this Task that has no free slot, with its limit and its oldest
+ * holder, or null. At limit 1 everywhere it names the same holder as before
+ * per-repo limits: the full repo whose oldest holder started first.
  */
-export async function taskHoldingRepoOf(itemId: string): Promise<{ id: string; title: string } | null> {
-    const { rows } = await sql<{ id: string; title: string }>`select h.id, h.title from items i
-        cross join lateral (${repoHolders('i')}) h
+export async function repoAtLimitFor(
+    itemId: string,
+): Promise<{ repo_name: string; limit: number; holder_id: string; holder_title: string } | null> {
+    const { rows } = await sql<{ repo_name: string; limit: number; holder_id: string; holder_title: string }>`select
+            f.repo_name, f.repo_limit as "limit", f.holder_id, f.holder_title
+        from items i
+        cross join lateral (${fullRepos('i')}) f
         where i.id = ${itemId}
-        order by h.started_at, h.id limit 1`.execute(db);
+        order by f.started_at, f.holder_id limit 1`.execute(db);
     return rows[0] ?? null;
 }
 
 /**
  * Why dispatch skips each of these Tasks, budget aside, in one query: its
- * unmet `depends_on` targets (lowest id first) and the Task holding its repo.
- * The same predicates `oldestReadyItem` filters on.
+ * unmet `depends_on` targets (lowest id first) and its full repo (name, limit,
+ * oldest holder), picked as `repoAtLimitFor` picks it. The same predicates
+ * `oldestReadyItem` filters on.
  */
 export async function dispatchBlockers(
     itemIds: string[],
-): Promise<Array<{ id: string; deps: string[]; holder: string | null }>> {
+): Promise<Array<{ id: string; deps: string[]; full: { repo_name: string; limit: number; holder_id: string } | null }>> {
     if (itemIds.length === 0) return [];
-    const { rows } = await sql<{ id: string; deps: string[]; holder: string | null }>`select i.id,
+    const { rows } = await sql<{ id: string; deps: string[]; full: { repo_name: string; limit: number; holder_id: string } | null }>`select i.id,
             array(select d.id from (${unmetDeps('i')}) d order by length(d.id), d.id) as deps,
-            (select h.id from (${repoHolders('i')}) h order by h.started_at, h.id limit 1) as holder
+            (select jsonb_build_object('repo_name', f.repo_name, 'limit', f.repo_limit, 'holder_id', f.holder_id)
+                from (${fullRepos('i')}) f order by f.started_at, f.holder_id limit 1) as "full"
         from items i
         where i.id in (${sql.join(itemIds)})`.execute(db);
     return rows;
@@ -1764,7 +1777,7 @@ async function oldestReadyItem(workflowId: string, readyByLastFire: boolean, ski
                 ),
             ),
         )
-        .where(sql<boolean>`not exists (${repoHolders('i')})`)
+        .where(sql<boolean>`not exists (${fullRepos('i')})`)
         // Skip items still waiting on a depends_on target, so one blocked
         // item doesn't hold the whole queue (startWorkflowRun would refuse it).
         .where(sql<boolean>`not exists (${unmetDeps('i')})`)

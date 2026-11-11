@@ -1501,6 +1501,84 @@ describe('manual start and one Task per repo', () => {
     });
 });
 
+describe('per-repo Task limit', () => {
+    // p1's own repo (id 'p1', renamed "core") is the project's first; repo-2 its second.
+    const setLimit = (id: string, max_concurrent_tasks: number) =>
+        testDb.updateTable('project_repos').set({ max_concurrent_tasks }).where('id', '=', id).execute();
+    const queue = (ids: string[]) =>
+        testDb.updateTable('items').set({ status: 'ready', workflow_id: 'wf-dev', owner_user_id: 'owner-1' }).where('id', 'in', ids).execute();
+    beforeEach(async () => {
+        await testDb.updateTable('project_repos').set({ name: 'core' }).where('id', '=', 'p1').execute();
+        await testDb.insertInto('project_repos').values({ id: 'repo-2', project_id: 'p1', name: 'second', git_url: '', git_path: '/tmp/repo-2', position: 1 }).execute();
+        await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1', title: 'Second', status: 'ready' });
+        await insertItem({ id: 'ATL-4', type: 'task', project_id: 'p1', title: 'Third', status: 'ready' });
+        await testDb.updateTable('workflows').set({ trigger: 'item_ready', max_parallel_runs: 5 }).where('id', '=', 'wf-dev').execute();
+    });
+
+    it('a) limit 1 is unchanged: the second Task in the repo waits', async () => {
+        await queue(['ATL-2', 'ATL-3']);
+        expect(await tickWorkflowDispatch()).toBe(1);
+    });
+
+    it('b) limit 2 starts two Tasks and holds the third', async () => {
+        await setLimit('p1', 2);
+        await queue(['ATL-2', 'ATL-3', 'ATL-4']);
+        expect(await tickWorkflowDispatch()).toBe(2);
+        expect(await tickWorkflowDispatch()).toBe(0);
+    });
+
+    it('c) a multi-repo Task waits when any of its repos is full', async () => {
+        await setLimit('p1', 2);
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['repo-2']) }).where('id', '=', 'ATL-2').execute();
+        await startWorkflowRun('wf-dev', 'ATL-2');
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['p1', 'repo-2']) }).where('id', '=', 'ATL-3').execute();
+        await queue(['ATL-3']);
+        expect(await tickWorkflowDispatch()).toBe(0);
+    });
+
+    it('d) a parked run still holds its slot', async () => {
+        await setLimit('p1', 2);
+        const runA = await startWorkflowRun('wf-dev', 'ATL-2');
+        await startWorkflowRun('wf-dev', 'ATL-3');
+        await testDb.updateTable('workflow_runs').set({ status: 'waiting_for_owner' }).where('id', '=', runA).execute();
+        await queue(['ATL-4']);
+        expect(await tickWorkflowDispatch()).toBe(0);
+    });
+
+    it('e) a manual start over the limit is refused, naming the repo', async () => {
+        await setLimit('p1', 2);
+        await startWorkflowRun('wf-dev', 'ATL-2');
+        await startWorkflowRun('wf-dev', 'ATL-3');
+        await expect(startWorkflowRun('wf-dev', 'ATL-4')).rejects.toMatchObject({
+            code: 'conflict',
+            message: 'core already has 2 Tasks running. Wait for one to finish, or stop one.',
+        });
+    });
+
+    it("f) a Task with no repos counts against the project's first repo, and eval Tasks stay exempt", async () => {
+        await setLimit('p1', 2);
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify([]) }).where('id', '=', 'ATL-4').execute();
+        await insertItem({ id: 'ATL-5', type: 'task', project_id: 'p1', title: 'Eval', status: 'ready' });
+        await testDb.updateTable('items').set({ is_test: true }).where('id', '=', 'ATL-5').execute();
+        await startWorkflowRun('wf-dev', 'ATL-5');
+        await startWorkflowRun('wf-dev', 'ATL-2');
+        await expect(startWorkflowRun('wf-dev', 'ATL-4')).resolves.toEqual(expect.any(String));
+        await expect(startWorkflowRun('wf-dev', 'ATL-3')).rejects.toMatchObject({
+            message: 'core already has 2 Tasks running. Wait for one to finish, or stop one.',
+        });
+        await insertItem({ id: 'ATL-6', type: 'task', project_id: 'p1', title: 'Eval 2', status: 'ready' });
+        await testDb.updateTable('items').set({ is_test: true }).where('id', '=', 'ATL-6').execute();
+        await expect(startWorkflowRun('wf-dev', 'ATL-6')).resolves.toEqual(expect.any(String));
+    });
+
+    it('g) raising the limit lets the waiting Task start on the next pass', async () => {
+        await queue(['ATL-2', 'ATL-3']);
+        expect(await tickWorkflowDispatch()).toBe(1);
+        await setLimit('p1', 2);
+        expect(await tickWorkflowDispatch()).toBe(1);
+    });
+});
+
 describe('workflow engine — Owner notifications', () => {
     const notes = () =>
         testDb.selectFrom('notifications').select(['id', 'link_url', 'kind']).where('event_type', '=', 'workflow_run').orderBy('id').execute();

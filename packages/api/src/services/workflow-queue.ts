@@ -71,13 +71,15 @@ async function taskWaitReasons(
         }
     }
     const ids = withTasks.flatMap((e) => e.queued.map((t) => t.id)).filter((id) => !reasons[id]);
-    for (const { id, deps, holder } of await dispatchBlockers(ids)) {
+    for (const { id, deps, full } of await dispatchBlockers(ids)) {
         if (deps.length > 0) {
             reasons[id] = deps.length === 1
                 ? `Waiting for ${deps[0]} to be done`
                 : `Waiting for ${deps[0]} and ${deps.length - 1} more to be done`;
-        } else if (holder) {
-            reasons[id] = `Waiting for ${holder} to finish in the same repo`;
+        } else if (full) {
+            reasons[id] = full.limit === 1
+                ? `Waiting for ${full.holder_id} to finish in the same repo`
+                : `Waiting for ${full.repo_name}: ${full.limit} Tasks are already running there.`;
         }
     }
     return reasons;

@@ -477,6 +477,24 @@ describe('GET /api/workflow-queue task_wait_reasons', () => {
         expect(await reasons()).toEqual({});
     });
 
+    it('i) names the repo and its limit when a queued Task waits for a slot', async () => {
+        await testDb.updateTable('project_repos').set({ name: 'core', max_concurrent_tasks: 2 }).where('id', '=', 'p1').execute();
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'A', status: 'in_progress' });
+        await insertItem({ id: 'ATL-3', type: 'task', project_id: 'p1', title: 'B', status: 'in_progress' });
+        await queued('ATL-2');
+        await run('r1', 'wf-dev', 'ATL-1', 'running');
+        await run('r3', 'wf-dev', 'ATL-3', 'waiting_for_owner');
+        expect(await reasons()).toEqual({ 'ATL-2': 'Waiting for core: 2 Tasks are already running there.' });
+    });
+
+    it('j) one free slot of two: no reason', async () => {
+        await testDb.updateTable('project_repos').set({ max_concurrent_tasks: 2 }).where('id', '=', 'p1').execute();
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'A', status: 'in_progress' });
+        await queued('ATL-2');
+        await run('r1', 'wf-dev', 'ATL-1', 'running');
+        expect(await reasons()).toEqual({});
+    });
+
     it('h) an eval Task queued behind a real Task in its repo has no reason', async () => {
         await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'A', status: 'in_progress' });
         await queued('ATL-2');

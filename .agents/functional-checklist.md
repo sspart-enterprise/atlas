@@ -86,8 +86,8 @@ between runner and server, GitHub Enterprise Server. Each is mocked (`_mock-oidc
 runner, stubbed `gh`); a customer pilot must confirm them
 ([`docs/guide/pilot-checklist.md`](../docs/guide/pilot-checklist.md)).
 
-**Known limits that are by design, not bugs:** one running Task per repo (ADR 0029), so a parked run
-keeps its repo until answered; transcripts are viewed one run at a time (no team-wide search/export);
+**Known limits that are by design, not bugs:** at most `max_concurrent_tasks` running Tasks per repo, default 1 (ADR 0029, ADR 0040), so a
+parked run keeps its slot until answered; transcripts are viewed one run at a time (no team-wide search/export);
 a budget is checked when work starts, so a month can end above its cap.
 
 ---
