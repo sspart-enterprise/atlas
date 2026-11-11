@@ -166,3 +166,24 @@ export function parseCodexRolloutUsage(content: string): CostFields | null {
     tokens(last, t);
     return costFields(t);
 }
+
+/** The replies, tool names, commands and changed paths; reasoning and command output are left out. */
+export function codexSearchText(output: string): string {
+    const out: string[] = [];
+    const push = (v: unknown) => {
+        if (typeof v === 'string' && v.length > 0) out.push(v);
+    };
+    eachLine(
+        output,
+        (event) => {
+            if (event['type'] !== 'item.completed') return;
+            const item = obj(event['item']);
+            if (item['type'] === 'agent_message') push(item['text']);
+            push(toolName(item));
+            push(item['command']);
+            if (Array.isArray(item['changes'])) for (const change of item['changes']) push(obj(change)['path']);
+        },
+        push,
+    );
+    return out.join('\n');
+}

@@ -57,6 +57,7 @@ interface Block {
     name?: unknown;
     input?: Record<string, unknown>;
     is_error?: unknown;
+    text?: unknown;
 }
 
 function blocksOf(event: Record<string, unknown>): Block[] {
@@ -80,12 +81,16 @@ function relative(path: string, cwd: string | null): string {
     return path.slice(cwd.length).replace(/^[/\\]/, '');
 }
 
-export function eachLine(output: string, visit: (event: Record<string, unknown>) => void): void {
+/** `plain` sees each non-blank line that is not JSON (`[stderr] …`, simulated output). */
+export function eachLine(output: string, visit: (event: Record<string, unknown>) => void, plain?: (line: string) => void): void {
     for (const line of output.split('\n')) {
         const trimmed = line.trim();
         // A transcript routinely carries `[stderr] …` lines and, if the process
         // died mid-write, a final truncated one. Neither is a parse failure.
-        if (!trimmed.startsWith('{')) continue;
+        if (!trimmed.startsWith('{')) {
+            if (plain && trimmed.length > 0) plain(line);
+            continue;
+        }
         try {
             const parsed: unknown = JSON.parse(trimmed);
             if (typeof parsed === 'object' && parsed !== null) visit(parsed as Record<string, unknown>);
@@ -267,4 +272,54 @@ export function extractCopilotTranscript(outputText: string): RunTranscript {
         if (event['type'] === 'assistant.message' && typeof data['content'] === 'string') reply = data['content'];
     });
     return { reply: reply === null ? null : (reply as string).slice(0, REPLY_CAP), commands: null, tool_calls: null };
+}
+
+// What a person would search a transcript for: what was said, the tools used,
+// the commands run and the files named. Tool results and thinking are left
+// out: they are mostly file bodies and would drown every query.
+
+export function claudeSearchText(raw: string): string {
+    const out: string[] = [];
+    const push = (v: unknown) => {
+        if (typeof v === 'string' && v.length > 0) out.push(v);
+    };
+    eachLine(
+        raw,
+        (event) => {
+            const type = event['type'];
+            if (type === 'result') return push(event['result']);
+            if (type === 'user') {
+                // A terminal session records what the person typed as a plain string.
+                const message = event['message'];
+                if (typeof message === 'object' && message !== null) push((message as { content?: unknown }).content);
+                for (const block of blocksOf(event)) if (block.type === 'text') push(block.text);
+                return;
+            }
+            if (type !== 'assistant') return;
+            for (const block of blocksOf(event)) {
+                if (block.type === 'text') push(block.text);
+                if (block.type !== 'tool_use') continue;
+                push(block.name);
+                push(block.input?.['command']);
+                push(pathOf(block.input));
+            }
+        },
+        push,
+    );
+    return out.join('\n');
+}
+
+export function copilotSearchText(raw: string): string {
+    const out: string[] = [];
+    eachLine(
+        raw,
+        (event) => {
+            const data = (event['data'] ?? {}) as Record<string, unknown>;
+            const said = event['type'] === 'user.message' || event['type'] === 'assistant.message';
+            if (said && typeof data['content'] === 'string') out.push(data['content']);
+            if (typeof data['toolName'] === 'string') out.push(data['toolName']);
+        },
+        (line) => out.push(line),
+    );
+    return out.join('\n');
 }

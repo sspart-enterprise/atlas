@@ -5,6 +5,7 @@ import { CLI_DIALECT, type AgentCli, type CliDialect } from '@atlas/shared';
 import { parseClaudeCostFromOutput, type CostFields } from './claude-cost-parser.js';
 import { parseCopilotCostFromOutput } from './copilot-cost-parser.js';
 import {
+    codexSearchText,
     extractCodexFinalText,
     extractCodexTranscript,
     parseCodexCost,
@@ -12,6 +13,8 @@ import {
     parseCodexTrace,
 } from './codex-output-parser.js';
 import {
+    claudeSearchText,
+    copilotSearchText,
     emptyTrace,
     extractClaudeTranscript,
     extractCopilotTranscript,
@@ -39,6 +42,8 @@ export interface IApiDialect {
     /** In-process terminals only (`ATLAS_EXECUTION=local`); on a runner the runner reads the file. */
     sessionTranscriptPath(row: { cliSessionId: string; worktreePath: string | null }): { path: string | null; skipReason?: string };
     parseSessionUsage(content: string, fallbackModel: string): ReturnType<typeof parseClaudePtyUsage>;
+    /** What was said and done, uncapped: the source of the transcript search index. */
+    searchText(raw: string): string;
 }
 
 /**
@@ -94,6 +99,7 @@ export const API_DIALECTS: Record<CliDialect, IApiDialect> = {
             return { path: existsSync(resolved) ? resolved : file(worktreePath) };
         },
         parseSessionUsage: parseClaudePtyUsage,
+        searchText: claudeSearchText,
     },
     copilot: {
         parseCost: parseCopilotCostFromOutput,
@@ -110,6 +116,7 @@ export const API_DIALECTS: Record<CliDialect, IApiDialect> = {
             path: path.join(homedir(), '.copilot', 'session-state', cliSessionId, 'events.jsonl'),
         }),
         parseSessionUsage: (content) => parseCopilotEventsUsage(content),
+        searchText: copilotSearchText,
     },
     codex: {
         parseCost: parseCodexCost,
@@ -121,6 +128,7 @@ export const API_DIALECTS: Record<CliDialect, IApiDialect> = {
         // and only a runner does that (Decision 10).
         sessionTranscriptPath: () => ({ path: null, skipReason: 'codex transcripts are read on a runner' }),
         parseSessionUsage: (content) => parseCodexRolloutUsage(content),
+        searchText: codexSearchText,
     },
 };
 
@@ -172,4 +180,13 @@ export function extractRunTranscript(
 ): RunTranscript {
     if (!outputText || outputText.trim().length === 0) return { reply: null, commands: null, tool_calls: null };
     return API_DIALECTS[CLI_DIALECT[cli ?? 'claude']].extractTranscript(outputText);
+}
+
+/** Far below Postgres's 1 MB `tsvector` limit, and well past what any query needs. */
+export const SEARCH_TEXT_CAP = 200_000;
+
+/** The searchable extract of a stored (already masked) transcript; `''` when there is none. */
+export function extractSearchText(raw: string | null | undefined, cli: AgentCli | null | undefined): string {
+    if (!raw || raw.trim().length === 0) return '';
+    return API_DIALECTS[CLI_DIALECT[cli ?? 'claude']].searchText(raw).slice(0, SEARCH_TEXT_CAP);
 }

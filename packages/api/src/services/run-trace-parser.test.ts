@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { extractRunTranscript, parseRunTrace } from './cli-dialects.js';
+import { extractRunTranscript, extractSearchText, parseRunTrace, SEARCH_TEXT_CAP } from './cli-dialects.js';
 
 // Fixtures follow the real shapes on disk: `system/subtype:init` carries `cwd`
 // and no timestamp, assistant events carry `timestamp` and `parent_tool_use_id`,
@@ -268,5 +269,61 @@ describe('extractRunTranscript', () => {
     it('has nothing to say about an empty transcript', () => {
         expect(extractRunTranscript('', 'claude')).toEqual({ reply: null, commands: null, tool_calls: null });
         expect(extractRunTranscript(lines(assistant([{ type: 'tool_use', name: 'Edit', input: {} }])), 'claude').reply).toBeNull();
+    });
+});
+
+describe('extractSearchText', () => {
+    it('a) keeps what was said and done, drops tool results and thinking', () => {
+        const raw = [
+            line({ type: 'assistant', message: { content: [
+                { type: 'thinking', thinking: 'SECRETTHOUGHT' },
+                { type: 'text', text: 'Renaming the login handler' },
+                { type: 'tool_use', name: 'Bash', input: { command: 'pnpm test auth' } },
+                { type: 'tool_use', name: 'Edit', input: { file_path: '/w/src/login.ts' } },
+            ] } }),
+            line({ type: 'user', message: { content: [{ type: 'tool_result', content: 'FILEBODY' }] } }),
+            line({ type: 'result', result: 'Done: handler renamed' }),
+        ].join('\n');
+        const text = extractSearchText(raw, 'claude');
+        for (const s of ['Renaming the login handler', 'Bash', 'pnpm test auth', 'Edit', '/w/src/login.ts', 'Done: handler renamed']) expect(text).toContain(s);
+        expect(text).not.toContain('SECRETTHOUGHT');
+        expect(text).not.toContain('FILEBODY');
+    });
+    it('b) terminal JSONL: what the person typed is kept', () => {
+        expect(extractSearchText(line({ type: 'user', message: { content: 'why is the build red' } }), 'claude')).toContain('why is the build red');
+    });
+    it('c) copilot: user and assistant content and tool names', () => {
+        const raw = [
+            line({ type: 'user.message', data: { content: 'add a health route' } }),
+            line({ type: 'assistant.message', data: { content: 'Added GET /health' } }),
+            line({ type: 'tool.execution_start', data: { toolName: 'str_replace_editor' } }),
+        ].join('\n');
+        const text = extractSearchText(raw, 'copilot');
+        for (const s of ['add a health route', 'Added GET /health', 'str_replace_editor']) expect(text).toContain(s);
+    });
+    it('d) keeps non-JSON lines', () => {
+        expect(extractSearchText('[SIMULATED — set ATLAS_AI_ENABLED=true to use real CLI]\n[stderr] ENOENT', 'claude')).toContain('ENOENT');
+    });
+    it('e) caps the length', () => {
+        expect(extractSearchText('x '.repeat(300_000), 'claude')).toHaveLength(SEARCH_TEXT_CAP);
+    });
+    it('f) nothing in, empty string out', () => {
+        expect(extractSearchText(null, 'claude')).toBe('');
+        expect(extractSearchText('   ', null)).toBe('');
+    });
+    it('g) codex: the reply, commands, tool names and changed paths; no reasoning or command output', () => {
+        // Wave 4b's hand-written fixture, unverified against a live run.
+        const fixture = readFileSync(new URL('./__fixtures__/codex-exec.jsonl', import.meta.url), 'utf8');
+        const raw = fixture.replace('"aggregated_output":"hello.txt\\n"', '"aggregated_output":"CMDOUTPUT"');
+        expect(raw).toContain('CMDOUTPUT');
+        const text = extractSearchText(raw, 'codex');
+        for (const s of ['done', 'command_execution', 'bash -lc ls', '/work/repo/hello.txt', 'mcp__atlas__get_item']) expect(text).toContain(s);
+        expect(text).not.toContain('Plan the change.');
+        expect(text).not.toContain('CMDOUTPUT');
+    });
+    it('h) ollama and a run with no cli snapshot read as Claude', () => {
+        const raw = line({ type: 'result', result: 'ollama said this' });
+        expect(extractSearchText(raw, 'ollama')).toBe('ollama said this');
+        expect(extractSearchText(raw, null)).toBe('ollama said this');
     });
 });

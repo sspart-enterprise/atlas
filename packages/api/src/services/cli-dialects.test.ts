@@ -6,7 +6,7 @@ describe('API_DIALECTS', () => {
     it('a) every dialect has a full adapter', () => {
         for (const cli of AGENT_CLIS) {
             const d = API_DIALECTS[CLI_DIALECT[cli]];
-            for (const k of ['parseCost', 'parseTrace', 'extractTranscript', 'finalText', 'sessionTranscriptPath', 'parseSessionUsage'] as const) expect(typeof d[k]).toBe('function');
+            for (const k of ['parseCost', 'parseTrace', 'extractTranscript', 'finalText', 'sessionTranscriptPath', 'parseSessionUsage', 'searchText'] as const) expect(typeof d[k]).toBe('function');
         }
     });
     it('b) ollama cost is the Claude token counts at $0', () => {
