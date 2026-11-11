@@ -18,7 +18,7 @@ export async function up(knex: Knex): Promise<void> {
     `);
 }
 
-// Fails while a Codex agent or session exists: a down that deleted them would lose work.
+// Fails while a Codex agent, session or marketplace agent exists: a down that deleted them would lose work.
 export async function down(knex: Knex): Promise<void> {
     await knex.raw(`DELETE FROM cli_models WHERE cli = 'codex'`);
     for (const t of TABLES) await knex.raw(cliCheck(t, ['claude', 'copilot', 'ollama']));

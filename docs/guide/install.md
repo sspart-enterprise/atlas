@@ -222,7 +222,8 @@ and Codex) are pinned in the image; to update them rebuild with
 `docker build --build-arg AI_CLI_PACKAGES="@anthropic-ai/claude-code@<version> @openai/codex@<version>" -t atlas-runner deploy/runner`.
 To run Codex agents on the container, log it in once with
 `docker exec -it atlas-runner-build-01 codex login --device-auth`; the login is kept in the volume
-(`/home/node/.codex`).
+(`/home/node/.codex`). A Codex login on a shared runner is spent by every project that uses the runner
+and is not capped by budgets (ADR 0034); tokens are visible in Analytics.
 `gh` is installed unpinned from GitHub's apt repository, so a rebuild picks up its latest release.
 
 **systemd.** Create a user `atlas`; install Node 22, git, `gh` and the AI CLIs for it (Claude Code; Codex if your agents use it), and log in as
