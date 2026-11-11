@@ -16,6 +16,7 @@ import { useDeleteRun } from '../../hooks/useDeleteRun.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { SimulatedBadge } from '../../components/index.js';
 import { isSimulatedRun } from '../../utils/isSimulatedRun.js';
+import { useSettings } from '../../hooks/useSettings.js';
 import { ATLAS_PALETTE, TYPOGRAPHY, TOUCH } from '../../theme/tokens.js';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { relativeTime } from './agentViewModel.js';
@@ -55,6 +56,7 @@ export function RunsTabContent({ agent, runs }: Props) {
     const navigate = useNavigate();
     const isMobile = useIsMobile();
     const { aiEnabled } = useAiEnabled();
+    const { data: settings } = useSettings();
     // P9 — pendingDelete drives the confirm dialog. Holding the whole
     // run object (not just the id) keeps the dialog copy specific —
     // showing the item ref the user is about to unstick rather than a
@@ -279,7 +281,7 @@ export function RunsTabContent({ agent, runs }: Props) {
                                 {scope.kind === 'freedom' ? 'Freedom run' : 'Project scope'}
                             </Box>
                         )}
-                        {isSimulatedRun(run, aiEnabled) && <SimulatedBadge size="sm" />}
+                        {isSimulatedRun(run, aiEnabled) && <SimulatedBadge size="sm" trial={settings?.trial === true} />}
                     </Box>
                 );
 

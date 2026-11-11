@@ -41,7 +41,7 @@ check() { if [ "$2" = "$3" ]; then pass "$1 ($3)"; else fail "$1: expected $2, g
 step() { printf '\n== %s\n' "$1"; }
 
 # The trial stack: its own project and port, the already-built image, no env file.
-tc() { ATLAS_IMAGE=$NEW_IMAGE ATLAS_TRIAL_PORT=$TPORT docker compose -p atlas-drill-trial -f "$(native "$REPO/deploy/docker-compose.trial.yml")" "$@"; }
+tc() { ATLAS_TRIAL_IMAGE=$NEW_IMAGE ATLAS_TRIAL_PORT=$TPORT docker compose -p atlas-drill-trial -f "$(native "$REPO/deploy/docker-compose.trial.yml")" "$@"; }
 
 dc() { ATLAS_IMAGE=$IMAGE docker compose -p "$PROJECT" -f "$(native "$REPO/deploy/docker-compose.yml")" --env-file "$ENVF" "$@"; }
 

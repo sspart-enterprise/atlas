@@ -16,6 +16,7 @@ import { useRunOutputTail } from '../hooks/useRunOutputTail.js';
 import { LiveDot } from '../components/LiveDot.js';
 import { useAiEnabled } from '../hooks/useAiEnabled.js';
 import { isSimulatedRun } from '../utils/isSimulatedRun.js';
+import { useSettings } from '../hooks/useSettings.js';
 import { SimulatedBadge } from '../components/SimulatedBadge.js';
 import { useToast } from '../hooks/useToast.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
@@ -158,6 +159,7 @@ export function AgentRunDetail() {
     const agentName = agent?.name ?? 'Deleted agent';
     const { data: run, isLoading: runLoading } = useAgentRun(runId);
     const { aiEnabled } = useAiEnabled();
+    const { data: settings } = useSettings();
 
     // Live tail of agent_output SSE events for the run in view. While the run
     // is still in_progress we render this above the master-detail viewer —
@@ -423,7 +425,7 @@ export function AgentRunDetail() {
                             run /* v8 ignore next -- unreachable: `run` is guaranteed non-null by the `!run` early-return above */ ??
                                 null,
                             aiEnabled
-                        ) && <SimulatedBadge size="sm" />}
+                        ) && <SimulatedBadge size="sm" trial={settings?.trial === true} />}
                         <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
                             {agentName}
                         </Typography>

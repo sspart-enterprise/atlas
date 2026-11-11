@@ -30,7 +30,7 @@ services:
       context: ..
       dockerfile: Dockerfile
     # Its own tag: `up --build` must not overwrite the on-prem kit's atlas:latest.
-    image: ${ATLAS_IMAGE:-atlas-trial:latest}
+    image: ${ATLAS_TRIAL_IMAGE:-atlas-trial:latest}
     init: true
     depends_on:
       postgres:

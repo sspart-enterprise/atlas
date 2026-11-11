@@ -46,7 +46,7 @@ A test that passes only on a clean machine is a failing test: U5 must pass with 
 | E3 | Real runner process | `pnpm -F @atlas/api test:runner-e2e` | the real `atlas-runner` CLI runs a Delivery Task, terminal and merge end to end |
 | E4 | On-prem lifecycle | `scripts/docker-drill.sh` | clean install, upgrade over the same volumes (applies every new migration), backup → destroy → restore, restart, container hygiene, and the trial stack |
 
-## 5. Product promise — golden path G1–G10
+## 5. Product promise — golden path G1–G14
 
 Every step of the golden path in `functional-checklist.md` names a test above; the
 golden path passes when all of those tests pass in sections 2 and 4. G1 (Docker install)

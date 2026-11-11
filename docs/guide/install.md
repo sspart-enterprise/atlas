@@ -273,6 +273,8 @@ git pull            # or unpack the new release bundle
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
+If the `atlas-data` volume predates the non-root image, fix its ownership once: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env run --rm -u root atlas chown -R node:node /home/node/.atlas`.
+
 Migrations run when the container starts. They only go forward: **take a backup first** (below);
 restoring it is the rollback. `scripts/docker-drill.sh` in the repository rehearses install,
 upgrade, backup/restore and restarts on a throwaway stack if you want to try a release first. After the upgrade, everyone re-runs the `npm i -g …` line from My
