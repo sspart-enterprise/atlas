@@ -50,6 +50,7 @@ let lastDays: string | null = null;
 function mount(body: FleetPayload = payload(), initial = '/agents/performance') {
     lastDays = null;
     server.use(
+        http.get(`${BASE}/evals/scorecards`, () => HttpResponse.json([])),
         http.get(`${BASE}/agents/performance`, ({ request }) => {
             lastDays = new URL(request.url).searchParams.get('days');
             return HttpResponse.json(body);

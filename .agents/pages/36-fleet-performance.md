@@ -30,6 +30,13 @@ Every agent that took a workflow step in the window, side by side, plus what the
 - Columns: **Agent** (accent dot + name) · **Steps** · **First attempt** (header legend Applied / Sent back / Asked you with their colours; cell = shared `OutcomeBar` + `applied · sent back · asked` counts, tooltip names them) · **Loops** · **Gate catches** · **Cost / step** (`—` when no steps) · **p95** · **Steps by week** (`TrendSparkline`; "no weeks yet" / "one week so far" below two weeks).
 - Row click → `/agents/:id?tab=performance`.
 
+## Golden set section (org admins, lazy)
+- `GoldenSetSection` (`pages/fleet/`), mounted after the comparison table and also in the empty and "no agent rows" states, via `lazyNamed` inside `<Suspense fallback={null}>`. Renders **nothing** while loading, on any error (a non-admin's 403 included, no second alert) or when no scorecard is stored.
+- `h4` **Golden set**, then the honesty line: "Atlas's own golden set: N fixture Tasks run through the delivery workflow on sandbox repos. The numbers are comparable across Atlas versions and models. They are not a public benchmark." N comes from the newest scorecard with `fixtures_checked`; without one the line says "fixture Tasks" with no number.
+- Table `Golden-set scorecards`, newest first: Date · Label (+ `imported`) · Atlas · Fixtures (`—` when not checked) · Runs · Dispatches · Cost · Cost per PR (`—` with no PR) · Gates (`N red of M`, ` · K skipped`, `—` with no results). Clicking a row (one open at a time) fetches that scorecard once and shows `Fixtures` and `Agents measured` tables (catalog version `—` for an agent no longer in the catalog).
+- **No pass rate or first-attempt column** (ADR 0023). Scoring is a terminal job: `pnpm eval:score`, see `evals/README.md`.
+- Hooks `useEvalScorecards()` (`['eval-scorecards']`, no retry), `useEvalScorecard(id)`. Endpoints `GET /api/evals/scorecards[?limit=]`, `GET /api/evals/scorecards/:id` (org admin).
+
 ## Why these affordances exist
 - **No sort controls** — the only sensible default orders are name or volume; a clickable First-attempt sort would be the leaderboard the ADR forbids.
 - **Interventions state their start date** — `park_reason` was nulled on every resume, so nothing before migration 024 survived. A silent zero would read as "the fleet never needed you".

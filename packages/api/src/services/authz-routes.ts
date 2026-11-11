@@ -423,6 +423,9 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     // ruling); members read per-project health and analytics instead.
     'GET /api/agents/performance': 'org_admin',
     'GET /api/agents/:id/performance': 'org_admin',
+    // Golden-set scorecards carry cost across every fixture run: org admins only, like fleet performance.
+    'GET /api/evals/scorecards': 'org_admin',
+    'GET /api/evals/scorecards/:id': 'org_admin',
     'POST /api/agents/:id/tests': 'org_admin',
     'PATCH /api/agent-tests/:testId': 'org_admin',
     'DELETE /api/agent-tests/:testId': 'org_admin',

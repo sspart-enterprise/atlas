@@ -121,6 +121,8 @@ import type {
     AgentTestBatch,
     AgentPerformance,
     FleetPerformance,
+    EvalScorecard,
+    EvalScorecardSummary,
     FleetWindowDays,
     ProjectHealth,
     ParkedFixture,
@@ -1394,6 +1396,11 @@ export const api = {
 
     // Agent tests (ADR 0023) — what makes "does this agent work?" answerable
     // without a terminal.
+    evals: {
+        /** Stored golden-set scorecards, newest first. Org admins only. */
+        scorecards: () => get<EvalScorecardSummary[]>('/evals/scorecards'),
+        scorecard: (id: string) => get<EvalScorecard>(`/evals/scorecards/${encodeURIComponent(id)}`),
+    },
     agentTests: {
         list: (agentId: string) => get<AgentTest[]>(`/agents/${agentId}/tests`),
         costEstimate: (agentId: string, nRuns = 1) =>

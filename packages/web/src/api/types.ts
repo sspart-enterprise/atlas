@@ -738,3 +738,61 @@ export interface ProjectHealth {
     specs: { reviewed: number; accepted_first_try: number };
     escalations: { items: number; pauses: number; since: string | null };
 }
+
+/** GET /api/evals/scorecards — one stored golden-set scorecard (ADR 0023). */
+export interface EvalTotals {
+    runs: number;
+    dispatches: number;
+    cost_usd: number;
+    wall_clock_s: number;
+    gate_results: number;
+    gate_failures: number;
+    /** null where the scorecard predates the field (an import). */
+    gate_skipped: number | null;
+    fixtures_checked: number | null;
+    fixtures_failed: number | null;
+    runs_with_pr: number;
+}
+interface EvalRunRow {
+    id: string;
+    item_id: string | null;
+    status: string;
+    fixture: { fixture_id: string; passed: boolean; failures: string[] } | null;
+    dispatches: number;
+    cost_usd: number;
+    wall_clock_s: number;
+    loop_count: number;
+    pr_urls: string[];
+    gates: Array<{ script_id: string; verdict: string }>;
+}
+interface EvalAgentVersions {
+    catalog_version: number | null;
+    catalog_hash: string | null;
+    prompt_versions: number[];
+    models: string[];
+    efforts: string[];
+}
+export interface EvalAgentScore {
+    agent_id: string;
+    steps: number;
+    dispatches: number;
+    loops: number;
+    escalations: number;
+    gate_catch: number;
+    cost_usd: number;
+    input_tokens: number;
+    cache_read_tokens: number;
+}
+export interface EvalScorecardSummary {
+    id: string;
+    label: string;
+    generated_at: string;
+    atlas_version: string | null;
+    source: 'score' | 'import';
+    totals: EvalTotals;
+}
+export interface EvalScorecard extends EvalScorecardSummary {
+    agents: EvalAgentScore[];
+    runs: EvalRunRow[];
+    versions: Record<string, EvalAgentVersions>;
+}

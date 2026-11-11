@@ -10,6 +10,7 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import { Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import type { FleetAgentRow, FleetDelivery, FleetWindowDays } from '../api/types.js';
@@ -23,6 +24,9 @@ import { formatSpan } from '../utils/time.js';
 import { formatDate } from '../utils/time.js';
 import { OUTCOMES, OutcomeBar } from './agents/PerformanceTabContent.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
+
+const GoldenSetSection = lazyNamed(() => import('./fleet/GoldenSetSection.js'), 'GoldenSetSection');
 
 // Fleet performance — every agent side by side, and what the fleet delivered.
 //
@@ -271,6 +275,11 @@ export function FleetPerformance() {
                         )}
                     </Box>
                 </>
+            )}
+            {!isLoading && !error && data && (
+                <Suspense fallback={null}>
+                    <GoldenSetSection />
+                </Suspense>
             )}
         </Box>
     );

@@ -242,3 +242,15 @@ inside them.
   it, and picking a real project is still one click for testing an agent
   against real code.
 
+
+## Amendment — 2026-11-11: the golden-set scorecard is stored and shown
+
+`pnpm eval:score` now saves each scorecard as a row (`eval_scorecards`) stamped
+with the Atlas version and each agent's catalog version, models, efforts and
+prompt versions. Org admins read them in a **Golden set** section at the bottom
+of Fleet performance (`GET /api/evals/scorecards`). The section shows steps,
+loops, escalations, gate catches and cost, and no pass rate, for the reason
+above. **Running** the golden set stays a CLI job: it needs sandbox repos, costs
+$5–12 and 30–60 minutes per fixture, and must not be interrupted by an API
+restart, so a button would put that spend one click from every org admin on
+installs that have no sandbox.
