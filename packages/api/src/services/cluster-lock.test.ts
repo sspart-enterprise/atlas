@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import pg from 'pg';
 import { sql } from 'kysely';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
@@ -98,4 +98,31 @@ describe('withAdvisoryLock', () => {
         );
         expect(done).toEqual(keys);
     }, 10_000);
+
+    it('a lock connection killed mid-work is logged, the work still returns, and the next lock gets a fresh session', async () => {
+        const writes: string[] = [];
+        const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(((chunk: string) => {
+            writes.push(String(chunk));
+            return true;
+        }) as never);
+        try {
+            // Two sessions in the lock pool: one goes idle, one stays checked out under `fn`.
+            let release: (() => void) | null = null;
+            const holding = withAdvisoryLock('idle-one', () => new Promise<void>((r) => (release = r)));
+            await vi.waitFor(() => expect(release).not.toBeNull());
+            const result = withAdvisoryLock('busy-one', async () => {
+                release?.();
+                await holding;
+                await sql`select pg_terminate_backend(pid) from pg_stat_activity where application_name = 'atlas-locks' and datname = current_database()`.execute(db);
+                await vi.waitFor(() => expect(writes.join('')).toContain('[cluster-lock] lock connection lost'));
+                return 'done';
+            });
+            await expect(result).resolves.toBe('done');
+            await vi.waitFor(() => expect(writes.join('')).toContain('[cluster-lock] idle connection lost'));
+            // The killed session's lock went with it. Other idle sessions die too; the pool drops each on its error event.
+            await vi.waitFor(async () => expect(await tryWithAdvisoryLock('busy-one', async () => undefined)).toBe(true));
+        } finally {
+            stderr.mockRestore();
+        }
+    });
 });

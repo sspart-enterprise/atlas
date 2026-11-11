@@ -12,6 +12,10 @@ import {
     stopReplica,
 } from './replica.js';
 
+// defaultOnFenced loads agent-runner lazily; a double keeps the test off real children.
+const killLiveChildren = vi.hoisted(() => vi.fn());
+vi.mock('./agent-runner.js', () => ({ killLiveChildren }));
+
 const onFenced = vi.fn();
 
 const beaters: NodeJS.Timeout[] = [];
@@ -111,6 +115,41 @@ describe('replica registry', () => {
         await beatOnce();
         expect(onFenced).toHaveBeenCalledTimes(1);
         expect(beat).not.toHaveBeenCalled();
+    });
+
+    it('d1) by default a fenced replica kills its CLI children and exits 1, even when the kill throws', async () => {
+        await startReplica();
+        const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        killLiveChildren.mockImplementationOnce(() => {
+            throw new Error('no such process');
+        });
+        try {
+            await testDb.deleteFrom('api_replicas').where('id', '=', replicaId()).execute();
+            await beatOnce();
+            await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
+            expect(killLiveChildren).toHaveBeenCalledTimes(1);
+            expect(String(error.mock.calls[0]?.[0])).toContain(`${replicaId()} was declared dead by another replica`);
+        } finally {
+            exit.mockRestore();
+            error.mockRestore();
+            await startReplica({ onFenced });
+        }
+    });
+
+    it('a failing beat hook is logged and does not stop the next one', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const next = vi.fn(async () => {});
+        replicaHooks.beat.push(async () => {
+            throw new Error('hook broke');
+        }, next);
+        try {
+            await expect(beatOnce()).resolves.toBeUndefined();
+            expect(next).toHaveBeenCalledTimes(1);
+            expect(warn).toHaveBeenCalledWith('[replica] beat hook failed: hook broke');
+        } finally {
+            warn.mockRestore();
+        }
     });
 
     it('d2) a replica whose own row went stale but was never claimed (a database outage) resumes beating', async () => {

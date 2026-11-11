@@ -88,6 +88,14 @@ describe('frames', () => {
         for (const f of frames.slice(0, 2)) expect(take(f)).toBeNull();
         expect(take(frames[2] as string)).toEqual({ from: 's1', body });
     });
+
+    it('drops a frame with no header and a frame that skips ahead', () => {
+        const take = createAssembler();
+        expect(take('not a frame')).toBeNull();
+        const frames = encodeFrames('s2', 1, 'b'.repeat(15_000));
+        expect(take(frames[1] as string)).toBeNull();
+        expect(take(frames[2] as string)).toBeNull();
+    });
 });
 
 describe('replica bus', () => {
@@ -177,5 +185,69 @@ describe('replica bus', () => {
         await until(() => warn.mock.calls.some((c) => String(c[0]).includes('later boom')));
         expect(String(warn.mock.calls.find((c) => String(c[0]).includes('later boom'))?.[0])).toContain(`async-bad handler for message from ${peer.id}`);
         warn.mockRestore();
+    });
+});
+
+describe('replica bus connection failures', () => {
+    const killBus = () =>
+        sql`select pg_terminate_backend(pid) from pg_stat_activity where application_name = 'atlas-bus' and datname = current_database()`.execute(testDb);
+
+    it('a message type with no handler is ignored', async () => {
+        const got: BusMessage[] = [];
+        onBus('known', (m) => got.push(m));
+        await peer.broadcast({ t: 'unknown-type' });
+        await peer.broadcast({ t: 'known' });
+        await until(() => got.length === 1);
+        expect(got).toEqual([{ t: 'known' }]);
+    });
+
+    it('a failed start reports the error, leaves the bus down and sends nothing; a later start works', async () => {
+        await stopBus();
+        const listener = await rawListen(`atlas_bus_${peer.id}`);
+        const connect = vi.spyOn(pg.Client.prototype, 'connect').mockRejectedValueOnce(new Error('connection refused'));
+        try {
+            await expect(startBus()).rejects.toThrow('connection refused');
+            expect(busConnected()).toBe(false);
+            busSendTo(peer.id, { t: 'x' });
+            await sleep(100);
+            expect(listener.payloads).toEqual([]);
+        } finally {
+            connect.mockRestore();
+        }
+        await startBus();
+        expect(busConnected()).toBe(true);
+    });
+
+    it('drops sends while down, retries a failed reconnect with backoff, then delivers again', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const connect = vi.spyOn(pg.Client.prototype, 'connect').mockRejectedValueOnce(new Error('still down'));
+        try {
+            await killBus();
+            await until(() => !busConnected());
+            busBroadcast({ t: 'x', lost: true });
+            await until(() => warn.mock.calls.some((c) => String(c[0]).includes('[bus] reconnect failed: still down')), 5_000);
+            await until(() => busConnected(), 10_000);
+            busBroadcast({ t: 'x', after: true });
+            await until(() => peer.received.some((m) => m['after'] === true));
+            expect(peer.received.some((m) => m['lost'] === true)).toBe(false);
+        } finally {
+            connect.mockRestore();
+            warn.mockRestore();
+        }
+    }, 20_000);
+
+    it('stopping while a reconnect is pending cancels it', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            await killBus();
+            await until(() => !busConnected());
+            await stopBus();
+            await sleep(1_300);
+            expect(busConnected()).toBe(false);
+        } finally {
+            warn.mockRestore();
+        }
+        await startBus();
+        expect(busConnected()).toBe(true);
     });
 });
