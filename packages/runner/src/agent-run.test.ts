@@ -8,7 +8,7 @@ import type { PassThrough } from 'node:stream';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { IAgentRunPayload, IRunnerCheckoutRef } from '@atlas/shared';
 
-// Only the AI CLI itself (claude / copilot) is faked; setup scripts, git and
+// Only the AI CLI itself (claude / copilot / codex) is faked; setup scripts, git and
 // taskkill run for real.
 
 interface IFakeChild extends EventEmitter {
@@ -21,7 +21,7 @@ interface IFakeChild extends EventEmitter {
 
 const h = vi.hoisted(() => ({
     script: null as null | ((c: IFakeChild) => void),
-    calls: [] as Array<{ cmd: string; args: string[]; opts: { env: NodeJS.ProcessEnv; shell: boolean; cwd: string } }>,
+    calls: [] as Array<{ cmd: string; args: string[]; opts: { env: NodeJS.ProcessEnv; shell: boolean; cwd: string }; child: IFakeChild }>,
     pid: undefined as number | undefined,
 }));
 
@@ -35,9 +35,9 @@ vi.mock('node:child_process', async (importOriginal) => {
             // Shell + an args array is deprecated (DEP0190): a shell call gets one command line, split here quote-aware.
             if (opts.shell && fileArgs.length) throw new Error('shell with an args array');
             const [cmd = '', ...args] = opts.shell ? (file.match(/"(?:\\"|[^"])*"|\S+/g) ?? []) : [file, ...fileArgs];
-            if (!/claude|copilot/.test(cmd)) return real.spawn(file, fileArgs, opts);
-            h.calls.push({ cmd, args, opts });
+            if (!/claude|copilot|codex/.test(cmd)) return real.spawn(file, fileArgs, opts);
             const c = new EE() as IFakeChild;
+            h.calls.push({ cmd, args, opts, child: c });
             c.stdout = new PT();
             c.stderr = new PT();
             c.stdin = new PT();
@@ -210,6 +210,20 @@ describe('agent.run with the real CLI', () => {
         writeFileSync(join(home, '.copilot', 'mcp-config.json'), '{}');
         await runAgent(context, payload({ agent: { id: 'a', slug: 'coder', cli: 'copilot', model: 'gpt-5', effort: null } }));
         expect(h.calls[3]?.args.filter((a) => a === '--deny-tool')).toHaveLength(1);
+    });
+
+    it('runs Codex with the prompt on stdin and the run token only in the environment', async () => {
+        h.script = (c) => setTimeout(() => c.emit('exit', 0), 20);
+        const { ctx: context } = ctx();
+        const p = payload({ agent: { id: 'a', slug: 'coder', cli: 'codex', model: 'gpt-5.3-codex', effort: 'low' } });
+        await runAgent(context, p);
+        const call = h.calls[0];
+        expect(call?.cmd).toBe('codex');
+        expect(call?.args.slice(0, 2)).toEqual(['exec', '--json']);
+        expect(call?.args).toContain('--ignore-user-config');
+        expect(call?.args.join(' ')).not.toContain(p.run_token);
+        expect(call?.opts.env['ATLAS_RUN_TOKEN']).toBe(p.run_token);
+        expect(call?.child.stdinText).toContain('.claude/commands/atlas-coder.md');
     });
 
     it('points Ollama at its local server with no effort flag and spawns without a shell off Windows', async () => {

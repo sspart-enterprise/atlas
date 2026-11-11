@@ -225,15 +225,56 @@ const copilot: ICliDialectSpec = {
     },
 };
 
-// TEMP wave-4b task 3: the real argv replaces these throws.
+// `-c` values are TOML or a literal string; none here holds a space or a quote,
+// so Windows' `codex.cmd` shim passes them through cmd.exe unchanged. The run
+// token travels as an env var name, never a value: argv is visible to every
+// process on the machine, and every executor already exports ATLAS_RUN_TOKEN.
+function codexMcp(url: string): string[] {
+    return ['-c', `mcp_servers.atlas.url=${url}`, '-c', 'mcp_servers.atlas.bearer_token_env_var=ATLAS_RUN_TOKEN'];
+}
+
 const codex: ICliDialectSpec = {
     binary: { env: 'ATLAS_CODEX_BINARY', name: 'codex' },
+    // `--ignore-user-config` does the isolating; there is no list to deny.
     userMcpConfig: null,
-    agentRun() {
-        throw new Error('codex: not implemented');
+    agentRun(input) {
+        return {
+            args: [
+                'exec',
+                '--json',
+                // Agent runs are never resumed (a parked step re-runs fresh), so no rollout file.
+                '--ephemeral',
+                '--skip-git-repo-check',
+                // Parity with Claude's unrestricted Bash and Copilot's
+                // --allow-all-tools on the user's own runner:
+                // workspace-write blocks network and the worktree's git dir,
+                // which lives outside the checkout, so agents could not commit.
+                '--sandbox',
+                'danger-full-access',
+                // Claude's --strict-mcp-config: an item run sees the Atlas
+                // server and nothing from ~/.codex/config.toml. Runs with no
+                // item keep the user's config, as on the other CLIs.
+                ...(input.itemAttached ? ['--ignore-user-config'] : []),
+                '--model',
+                input.model,
+                ...(input.effort === 'none' ? [] : ['-c', `model_reasoning_effort=${input.effort}`]),
+                // `exec` has no --ask-for-approval flag (codex-cli 0.167.1); the config key is the only way.
+                '-c',
+                'approval_policy=never',
+                // Claude's --disallowedTools WebFetch,WebSearch.
+                '-c',
+                'web_search=disabled',
+                ...codexMcp(input.mcp.url),
+                '-',
+            ],
+            // Codex has no non-interactive slash command, so the prompt points at the already-staged command file.
+            stdin: `Follow the instructions in .claude/commands/atlas-${input.slug}.md exactly. Read .atlas/constitution.md, .atlas/current-task.md and .atlas/outcome.md first, then complete the work.`,
+        };
     },
-    terminal() {
-        throw new Error('codex: not implemented');
+    terminal(input) {
+        // No flag assigns a session id to a new Codex session, so cliSessionId
+        // is unused: resume takes the folder's last interactive session.
+        return [...(input.resume ? ['resume', '--last'] : []), '--model', input.model, ...(input.mcp ? codexMcp(input.mcp.url) : [])];
     },
 };
 

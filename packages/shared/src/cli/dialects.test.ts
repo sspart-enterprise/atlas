@@ -74,9 +74,62 @@ describe('CLI_DIALECTS', () => {
         for (const cli of AGENT_CLIS) expect(CLI_DIALECTS[CLI_DIALECT[cli]]).toBeDefined();
     });
 
+    it('k) an in-process copilot item run with no user MCP config still denies the built-in GitHub server', () => {
+        const { args } = CLI_DIALECTS.copilot.agentRun({ ...base, cli: 'copilot', userMcpServers: [], mcp: { ...base.mcp, configFile: null } });
+        expect(args.filter((a, i) => args[i - 1] === '--deny-tool')).toEqual(['github-mcp-server']);
+    });
+
     it('j) the Atlas MCP entry carries the token as a bearer header', () => {
         expect(JSON.parse(atlasMcpConfigJson('http://x/mcp', 't0k'))).toEqual({
             mcpServers: { atlas: { type: 'http', url: 'http://x/mcp', headers: { Authorization: 'Bearer t0k' } } },
         });
+    });
+});
+
+describe('CLI_DIALECTS.codex', () => {
+    it('a) codex item run', () => {
+        expect(CLI_DIALECTS.codex.agentRun({ ...base, cli: 'codex' })).toEqual({
+            args: ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'danger-full-access', '--ignore-user-config',
+                '--model', 'm', '-c', 'model_reasoning_effort=high', '-c', 'approval_policy=never', '-c', 'web_search=disabled',
+                '-c', 'mcp_servers.atlas.url=http://x/mcp', '-c', 'mcp_servers.atlas.bearer_token_env_var=ATLAS_RUN_TOKEN', '-'],
+            stdin: 'Follow the instructions in .claude/commands/atlas-coder.md exactly. Read .atlas/constitution.md, .atlas/current-task.md and .atlas/outcome.md first, then complete the work.',
+        });
+    });
+
+    it('b) effort none passes no effort flag', () => {
+        expect(CLI_DIALECTS.codex.agentRun({ ...base, cli: 'codex', effort: 'none' }).args.join(' ')).not.toContain('model_reasoning_effort');
+    });
+
+    it('c) effort max passes through, and never as --effort', () => {
+        const { args } = CLI_DIALECTS.codex.agentRun({ ...base, cli: 'codex', effort: 'max' });
+        expect(args).toContain('model_reasoning_effort=max');
+        expect(args).not.toContain('--effort');
+    });
+
+    it('d) a run with no item keeps the user config', () => {
+        expect(CLI_DIALECTS.codex.agentRun({ ...base, cli: 'codex', itemAttached: false }).args).not.toContain('--ignore-user-config');
+    });
+
+    it('e) the run token is never in argv', () => {
+        const input = { ...base, cli: 'codex' as const, mcp: { url: 'http://x/mcp', configJson: atlasMcpConfigJson('http://x/mcp', 'SECRET'), configFile: null } };
+        expect(CLI_DIALECTS.codex.agentRun(input).args.join(' ')).not.toContain('SECRET');
+    });
+
+    it('f) terminal: start, resume, and in-process (no MCP)', () => {
+        const mcp = { url: 'http://x/mcp', configFile: '/s/c.json' };
+        expect(CLI_DIALECTS.codex.terminal({ model: 'm', cliSessionId: 'u', resume: false, mcp })).toEqual(
+            ['--model', 'm', '-c', 'mcp_servers.atlas.url=http://x/mcp', '-c', 'mcp_servers.atlas.bearer_token_env_var=ATLAS_RUN_TOKEN']);
+        expect(CLI_DIALECTS.codex.terminal({ model: 'm', cliSessionId: 'u', resume: true, mcp }).slice(0, 4)).toEqual(['resume', '--last', '--model', 'm']);
+        expect(CLI_DIALECTS.codex.terminal({ model: 'm', cliSessionId: 'u', resume: false, mcp: null })).toEqual(['--model', 'm']);
+    });
+
+    it('g) no argument contains a space or a quote (Windows cmd.exe passes them unchanged)', () => {
+        for (const a of CLI_DIALECTS.codex.agentRun({ ...base, cli: 'codex' }).args) expect(a).not.toMatch(/[\s"]/);
+    });
+
+    it('h) exec never gets -a: approvals go through -c (exec has no --ask-for-approval)', () => {
+        const { args } = CLI_DIALECTS.codex.agentRun({ ...base, cli: 'codex' });
+        expect(args).not.toContain('-a');
+        expect(args).not.toContain('--ask-for-approval');
     });
 });

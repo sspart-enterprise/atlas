@@ -32,7 +32,7 @@ beforeAll(() => {
             "process.stdin.on('data', (d) => { const s = d.toString(); process.stdout.write('GOT:' + JSON.stringify(s) + '\\r\\n'); if (s.includes('q')) process.exit(7); });",
         ].join('\n'),
     );
-    for (const name of ['fake-claude', 'fake-copilot']) {
+    for (const name of ['fake-claude', 'fake-copilot', 'fake-codex']) {
         if (isWin) writeFileSync(join(bin, `${name}.cmd`), '@node "%~dp0fake-cli.mjs" %*\r\n');
         else {
             writeFileSync(join(bin, name), `#!/bin/sh\nexec node "${join(bin, 'fake-cli.mjs')}" "$@"\n`, { mode: 0o755 });
@@ -40,6 +40,7 @@ beforeAll(() => {
     }
     process.env['ATLAS_CLAUDE_BINARY'] = join(bin, isWin ? 'fake-claude.cmd' : 'fake-claude');
     process.env['ATLAS_COPILOT_BINARY'] = 'fake-copilot';
+    process.env['ATLAS_CODEX_BINARY'] = 'fake-codex';
     process.env['PATH'] = `${bin}${delimiter}${process.env['PATH'] ?? ''}`;
     process.env['USERPROFILE'] = home;
     process.env['HOME'] = home;
@@ -187,6 +188,25 @@ describe('terminal host', () => {
         h.killAll();
         await until(() => status('oll-1', 'exited') && status('oll-2', 'exited'));
         h.killAll();
+    });
+
+    it('starts a Codex PTY with no session id flag and resumes with `resume --last`', async () => {
+        const { h, seen, status } = host();
+        await h.run(start({ session_id: 'cdx-1', cli: 'codex', model: 'gpt-5.3-codex', cli_session_id: 'cli-3' }));
+        h.attach('cdx-1', 'v');
+        const startLine = await until(() => seen('v').match(/READY [^\r]*/)?.[0]);
+        expect(startLine).not.toContain('--session-id');
+        expect(startLine).not.toContain('cli-3');
+        expect(startLine).toContain('mcp_servers.atlas.bearer_token_env_var=ATLAS_RUN_TOKEN');
+        expect(startLine).toContain('tok=ats_0');
+        expect(await h.run({ action: 'pause', session_id: 'cdx-1' })).toEqual({});
+        await until(() => status('cdx-1', 'exited'));
+
+        await h.run(start({ action: 'resume', session_id: 'cdx-2', cli: 'codex', model: 'gpt-5.3-codex', cli_session_id: 'cli-3' }));
+        h.attach('cdx-2', 'w');
+        await until(() => seen('w').includes('READY resume --last --model gpt-5.3-codex -c mcp_servers.atlas.url='));
+        h.killAll();
+        await until(() => status('cdx-2', 'exited'));
     });
 
     it('refuses bad folders, a missing CLI and a missing checkout', async () => {
