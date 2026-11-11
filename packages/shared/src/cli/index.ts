@@ -39,8 +39,9 @@ export const CLI_SHORT_LABEL: Record<AgentCli, string> = {
     codex: 'Codex',
 };
 
-// Default model when a create payload omits `model`. The web dialog and the
-// server's create-handler both fall back to this. Update here when rotating
+// Default model when a create payload omits `model`. The web dialog falls back
+// to this, and so do CLI sessions on the server (agent create requires `model`).
+// Update here when rotating
 // any CLI's default. Every value must exist as a `cli_models` row for its
 // CLI — the composite FK `agents (cli, model) → cli_models (cli, model_name)`
 // rejects anything else.
