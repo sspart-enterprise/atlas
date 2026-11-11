@@ -122,13 +122,28 @@ export async function runTranscript(runId: string): Promise<string | null | unde
     return row ? row.output_text || null : undefined;
 }
 
-const MAX_TASK_EXPORT_BYTES = 250 * 1024 * 1024;
+const MAX_TASK_EXPORT_BYTES = 50 * 1024 * 1024;
+
+// ponytail: one Task export per process, built in memory (peak ~3x the cap); stream with generateNodeStream if Tasks outgrow 50 MB.
+let building = false;
 
 /** Every stored transcript of a Task and its Sub-tasks, oldest first, zipped with a cost-free manifest. */
 export async function taskTranscriptZip(
     taskId: string,
     maxBytes = MAX_TASK_EXPORT_BYTES,
-): Promise<{ zip: Buffer; runs: number; bytes: number } | 'empty' | 'too_large'> {
+): Promise<{ zip: Buffer; runs: number; bytes: number } | 'not_task' | 'empty' | 'too_large' | 'busy'> {
+    if (building) return 'busy';
+    building = true;
+    try {
+        return await buildTaskZip(taskId, maxBytes);
+    } finally {
+        building = false;
+    }
+}
+
+async function buildTaskZip(taskId: string, maxBytes: number): Promise<{ zip: Buffer; runs: number; bytes: number } | 'not_task' | 'empty' | 'too_large'> {
+    const task = await db.selectFrom('items').select('type').where('id', '=', taskId).executeTakeFirst();
+    if (task?.type !== 'task') return 'not_task';
     const ofTask = db
         .selectFrom('agent_runs as r')
         .innerJoin('items as i', 'i.id', 'r.item_id')

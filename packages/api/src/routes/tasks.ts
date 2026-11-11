@@ -42,6 +42,8 @@ export async function tasksRoutes(app: FastifyInstance) {
     app.get('/api/tasks/:id/transcripts', async (req, reply) => {
         const { id } = req.params as { id: string };
         const out = await taskTranscriptZip(id);
+        if (out === 'not_task') return reply.status(404).send({ error: 'Task not found' });
+        if (out === 'busy') return reply.status(429).send({ error: 'An export is already being prepared; try again in a moment' });
         if (out === 'empty') return reply.status(404).send({ error: 'No transcripts stored for this Task yet' });
         if (out === 'too_large') {
             return reply.status(413).send({ error: 'Too large to export in one file: download runs one at a time from their run pages' });

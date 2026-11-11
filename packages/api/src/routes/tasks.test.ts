@@ -9,6 +9,7 @@ vi.mock('../routes/events.js', () => ({
 }));
 
 import JSZip from 'jszip';
+import { sql } from 'kysely';
 import { TEST_ORIGIN, addMember, buildTestApp, createTestUser, ensureTestSession, runAs } from '../../tests/_auth.js';
 import { taskTranscriptZip } from '../services/transcript-search.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
@@ -481,5 +482,25 @@ describe('GET /api/tasks/:id/transcripts — audited export', () => {
     it('h) a Task over the size limit is refused before any transcript is read', async () => {
         expect(await taskTranscriptZip('ATL-1', 10)).toBe('too_large');
         expect(await taskTranscriptZip('ATL-4')).toBe('empty');
+    });
+    it('i) one Task export at a time per process: a second concurrent one gets 429', async () => {
+        // The lock parks the first export inside its build, so the second arrives while it runs.
+        const { pending } = await testDb.transaction().execute(async (trx) => {
+            await sql`lock table agent_runs in access exclusive mode`.execute(trx);
+            const pending = taskTranscriptZip('ATL-1');
+            expect(await taskTranscriptZip('ATL-1')).toBe('busy');
+            const b = await get(view, '/api/tasks/ATL-1/transcripts');
+            expect(b.statusCode).toBe(429);
+            expect(b.json().error).toBe('An export is already being prepared; try again in a moment');
+            return { pending };
+        });
+        expect(typeof (await pending)).toBe('object');
+        expect((await get(view, '/api/tasks/ATL-1/transcripts')).statusCode).toBe(200);
+    });
+    it('j) only a Task exports: a Sub-task or Epic id is 404', async () => {
+        const res = await get(view, '/api/tasks/ATL-2/transcripts');
+        expect(res.statusCode).toBe(404);
+        expect(res.json().error).toBe('Task not found');
+        expect(await exports()).toEqual([]);
     });
 });
