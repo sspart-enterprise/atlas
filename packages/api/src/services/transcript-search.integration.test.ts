@@ -21,6 +21,7 @@ import { completeRun, errorRun } from './agent-runner.js';
 import { extractSearchText } from './cli-dialects.js';
 import { backfillTranscriptSearch, indexRunTranscript } from './transcript-search.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { projectEnvFileService } from './project-env-file.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 
 const agentId = 'agent-coder';
@@ -80,6 +81,26 @@ describe('transcript search index', () => {
         await seedRun('r-err');
         await errorRun('r-err', agentId, null, null, 'spawn claude ENOENT');
         expect((await body('run_id', 'r-err'))?.body).toContain('ENOENT');
+    });
+
+    it("b2) the error path masks the project's secrets in the message it stores and indexes", SLOW, async () => {
+        await projectEnvFileService.dbUpsert('p1', [{ key: 'DB_PASS', value: 'hunter2-secret' }]);
+        await testDb.insertInto('agent_runs').values({ id: 'r-sec', agent_id: agentId, project_id: null, item_id: itemId, status: 'in_progress' }).execute();
+        await errorRun('r-sec', agentId, 'task', itemId, 'connect failed: password hunter2-secret rejected');
+        const run = await testDb.selectFrom('agent_runs').select('output_text').where('id', '=', 'r-sec').executeTakeFirstOrThrow();
+        expect(run.output_text).toContain('password *** rejected');
+        expect(run.output_text).not.toContain('hunter2-secret');
+        expect((await body('run_id', 'r-sec'))?.body).not.toContain('hunter2-secret');
+    });
+
+    it("b3) completion parses with the run's own CLI, not the agent's current one", SLOW, async () => {
+        await testDb.insertInto('agent_runs').values({ id: 'r-cdx', agent_id: agentId, project_id: 'p1', status: 'in_progress', cli: 'codex' }).execute();
+        const codex = '{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"pelican report ready"}}';
+        await completeRun('r-cdx', agentId, 'task', itemId, codex);
+        expect((await body('run_id', 'r-cdx'))?.body).toContain('pelican report ready');
+        await testDb.insertInto('agent_runs').values({ id: 'r-cdx2', agent_id: agentId, project_id: 'p1', status: 'in_progress', cli: 'codex' }).execute();
+        await errorRun('r-cdx2', agentId, null, null, `CLI exited with code 1\n\n${codex}`);
+        expect((await body('run_id', 'r-cdx2'))?.body).toContain('pelican report ready');
     });
 
     it('c) a 5 MB single-token transcript does not fail the run', SLOW, async () => {

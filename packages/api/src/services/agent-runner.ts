@@ -24,6 +24,7 @@ import {
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
 import { projectScope, runScope } from './sse-streams.js';
@@ -305,12 +306,6 @@ export async function completeRun(
     output: string,
 ): Promise<void> {
     const now = new Date().toISOString();
-    // Look up the agent's CLI so the cost parser picks the right NDJSON
-    // shape (Claude stream-json vs Copilot json). Missing agent (deleted
-    // mid-run) falls back to Claude.
-    const agent = await getAgent(agentId);
-    const cli: AgentCli = agent?.cli ?? 'claude';
-    const cost = parseCostFromOutput(output, cli);
     // If the Owner clicked Stop mid-flight the row is already `cancelled`.
     // Keep that status; the output + cost were earned regardless.
     const currentRow = await db
@@ -318,9 +313,15 @@ export async function completeRun(
         // `started_at` comes along for the trace: the transcript's own
         // `system/init` event carries no timestamp, so the run's start is the
         // only thing the first assistant event can be measured against.
-        .select(['status', 'started_at'])
+        .select(['status', 'started_at', 'cli'])
         .where('id', '=', runId)
         .executeTakeFirst();
+    // The CLI the run used picks the NDJSON shape for cost, trace and search;
+    // the agent's (it may have been switched or deleted since) only for
+    // runs from before `cli` was snapshotted, else Claude.
+    const agent = await getAgent(agentId);
+    const cli: AgentCli = currentRow?.cli ?? agent?.cli ?? 'claude';
+    const cost = parseCostFromOutput(output, cli);
     const wasCancelled = (currentRow?.status as string | undefined) === 'cancelled';
     // Migration 017 — read the transcript once, here, rather than on every
     // poll of a multi-megabyte column. A run stopped mid-flight still did
@@ -464,7 +465,7 @@ export async function errorRun(
     agentId: string,
     issueType: IssueType | null,
     issueId: string | null,
-    errorMsg: string,
+    rawErrorMsg: string,
     classification?: RunErrorClassification,
 ): Promise<void> {
     const now = new Date().toISOString();
@@ -474,10 +475,14 @@ export async function errorRun(
     // Preserve `cancelled` the same way completeRun does: the crash that
     // follows SIGTERM must not flip the row back to `error`.
     const errCurrentRow = await db
-        .selectFrom('agent_runs')
-        .select(['status', 'output_text'])
-        .where('id', '=', runId)
+        .selectFrom('agent_runs as r')
+        .leftJoin('items as i', 'i.id', 'r.item_id')
+        .select(['r.status', 'r.output_text', 'r.cli', sql<string | null>`coalesce(r.project_id, i.project_id)`.as('project_id')])
+        .where('r.id', '=', runId)
         .executeTakeFirst();
+    // Error messages can quote the environment (a failed connect, a crashed
+    // setup): mask them here, once, with the secrets the run was given (X10).
+    const errorMsg = redactSecretValues(rawErrorMsg, await secretValues(errCurrentRow?.project_id ?? null));
     // Keep what the run streamed (the periodic flush) ahead of the error,
     // unless the message already carries it (the exit-code path does): the
     // transcript is the evidence, and its turns are what the run cost.
@@ -485,7 +490,7 @@ export async function errorRun(
     const kept = streamed && !errorMsg.includes(streamed) ? `${streamed.trimEnd()}\n` : '';
     const errOutput = `${kept}[ERROR] ${marker}${errorMsg}`;
     const errAgent = await getAgent(agentId);
-    const errCli: AgentCli = errAgent?.cli ?? 'claude';
+    const errCli: AgentCli = errCurrentRow?.cli ?? errAgent?.cli ?? 'claude';
     const errCost = parseCostFromOutput(errOutput, errCli);
     const errWasCancelled = (errCurrentRow?.status as string | undefined) === 'cancelled';
     await db
