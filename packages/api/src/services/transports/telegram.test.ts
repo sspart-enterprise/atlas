@@ -9,6 +9,8 @@ const channel = (over: Partial<INotifyChannel> = {}): INotifyChannel => ({
     token: '123:abc',
     chat_id: '-100',
     webhook_url: null,
+    email: null,
+    smtp: null,
     ...over,
 });
 

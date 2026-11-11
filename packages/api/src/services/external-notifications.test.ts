@@ -24,7 +24,11 @@ const mocks = vi.hoisted(() => ({
         endpoint_label: 'Microsoft Teams (Power Automate)' as string | null,
     })),
     teamsIsConfigured: vi.fn((c: { webhook_url: string | null }) => !!c.webhook_url),
+    sendMail: vi.fn(async (_mail: { to: string }) => ({})),
 }));
+
+// The real email transport, with nodemailer stubbed at the edge.
+vi.mock('nodemailer', () => ({ createTransport: () => ({ sendMail: mocks.sendMail }) }));
 
 vi.mock('./transports/telegram.js', () => ({
     telegramTransport: {
@@ -94,6 +98,7 @@ beforeEach(async () => {
     mocks.teamsSend.mockClear();
     mocks.teamsTest.mockClear();
     mocks.teamsIsConfigured.mockClear().mockImplementation((c) => !!c.webhook_url);
+    mocks.sendMail.mockReset().mockResolvedValue({});
     ownerId = (await createUser({ email: 'owner@example.com', display_name: 'Owner', org_role: 'admin' })).id;
     await updatePreferences(ownerId, { notify_token: '123:abc', notify_chat_id: '-100' });
 });
@@ -821,5 +826,47 @@ describe('per-recipient rows: each person gated by their own prefs', () => {
         const rows = await testDb.selectFrom('users').select(['id', 'notify_last_test_ok', 'notify_endpoint_label']).execute();
         expect(rows.find((r) => r.id === second)).toMatchObject({ notify_last_test_ok: 1, notify_endpoint_label: '@AtlasBot' });
         expect(rows.find((r) => r.id === ownerId)).toMatchObject({ notify_last_test_ok: null });
+    });
+});
+
+describe('email recipients', () => {
+    let pat: string;
+    const setMailServer = () =>
+        testDb.updateTable('org_settings').set({ smtp_host: 'smtp.acme.test', smtp_from: 'atlas@acme.test' }).where('id', '=', 1).execute();
+    beforeEach(async () => {
+        pat = (await createUser({ email: 'pat@acme.test', display_name: 'Pat', org_role: 'admin' })).id;
+        await updatePreferences(pat, { notify_provider: 'email' });
+    });
+
+    it('a user on email with no org mail server is not a recipient; with one, they are', async () => {
+        expect((await userRecipients(pat)).map((r) => r.user_id)).toEqual([]);
+        await setMailServer();
+        const [r] = await userRecipients(pat);
+        expect(r?.channel).toMatchObject({ provider: 'email', email: 'pat@acme.test', smtp: { host: 'smtp.acme.test', from: 'atlas@acme.test' } });
+    });
+
+    it('an email send failure marks the notification failed and the other recipients still get theirs', async () => {
+        await setMailServer();
+        mocks.sendMail.mockRejectedValue(new Error('Connection timeout'));
+        const rows = await notificationsService.create({ event_type: 'e', message: 'm' });
+        expect(rows).toHaveLength(2);
+        await expect(sendExternalForEach(rows, undefined)).rejects.toThrow('Connection timeout');
+        expect(mocks.sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: 'pat@acme.test' }));
+        expect(mocks.telegramSend).toHaveBeenCalledTimes(1);
+        const status = new Map<string, string>();
+        for (const r of rows) {
+            const row = await testDb.selectFrom('notifications').select(['user_id', 'external_status']).where('id', '=', r.id).executeTakeFirstOrThrow();
+            status.set(row.user_id, row.external_status);
+        }
+        expect(status.get(pat)).toBe('failed');
+        expect(status.get(ownerId)).toBe('sent');
+    });
+
+    it("Send Test without a mail server tells the user to ask an admin and records the failure", async () => {
+        const r = await testExternalNotification(pat);
+        expect(r).toEqual({ ok: false, error: 'Email is not set up yet. Ask an admin to add the mail server under Admin → Email.' });
+        expect(mocks.sendMail).not.toHaveBeenCalled();
+        const row = await testDb.selectFrom('users').select('notify_last_test_ok').where('id', '=', pat).executeTakeFirstOrThrow();
+        expect(row.notify_last_test_ok).toBe(0);
     });
 });

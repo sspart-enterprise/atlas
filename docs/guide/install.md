@@ -125,6 +125,17 @@ These changes appear in **Admin → Audit log** as System.
 Only verified email addresses in the allowed domains can sign in. An org admin can turn off password
 sign-in (`local_login_enabled: false`) once SSO works.
 
+### Email notifications
+
+People can choose Email as their notification channel. Messages go to their sign-in address. An org
+admin sets the mail server once under **Admin → Email**: the SMTP host and port, the security
+(STARTTLS on 587, TLS on 465, or None for an unauthenticated internal relay on 25), a username and
+password if the server needs a sign-in, and the From address. **Send test email** sends a test to
+your own address. STARTTLS is required when selected: a server that does not offer it fails the
+send rather than receiving the password in clear. Certificates are always verified. If your mail
+server uses a private CA, mount its certificate and set `NODE_EXTRA_CA_CERTS=/path/to/ca.pem` on the
+server container. The server needs outbound access to the mail server.
+
 ## 5. Licence
 
 The licence sets the number of seats (active people) and the expiry date. Without one, Atlas lets

@@ -51,9 +51,9 @@ export interface UsersTable {
     last_login_at: TSn;
     created_at: CreatedAt;
     notify_provider: ColumnType<
-        'telegram' | 'teams' | 'slack',
-        'telegram' | 'teams' | 'slack' | undefined,
-        'telegram' | 'teams' | 'slack'
+        'telegram' | 'teams' | 'slack' | 'email',
+        'telegram' | 'teams' | 'slack' | 'email' | undefined,
+        'telegram' | 'teams' | 'slack' | 'email'
     >;
     notify_token_enc: StrN;
     notify_chat_id: StrN;

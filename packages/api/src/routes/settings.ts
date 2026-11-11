@@ -3,7 +3,8 @@ import { testExternalNotification } from '../services/external-notifications.js'
 import { UpdateEmailSettingsSchema, UpdateOrgSettingsSchema, UpdatePreferencesSchema } from '@atlas/shared';
 import { isValidLogLevel } from '../server.js';
 import { getOrgSettings, updateOrgSettings } from '../services/org-settings.js';
-import { getEmailSettings, updateEmailSettings } from '../services/email-settings.js';
+import { getEmailSettings, loadSmtp, updateEmailSettings } from '../services/email-settings.js';
+import { sendTestMail } from '../services/transports/email.js';
 import {
     getPreferences,
     revealNotifyToken,
@@ -12,6 +13,7 @@ import {
 } from '../services/user-preferences.js';
 import { requireOrgAdmin, requireUser } from '../services/principal.js';
 import { auditFrom } from '../services/audit.js';
+import { ApiError } from '../utils/errors.js';
 import { rescheduleWorkflows } from '../services/workflows.js';
 
 export async function settingsRoutes(app: FastifyInstance) {
@@ -47,6 +49,15 @@ export async function settingsRoutes(app: FastifyInstance) {
         const admin = requireOrgAdmin(req);
         const body = UpdateEmailSettingsSchema.parse(req.body);
         return reply.send(await updateEmailSettings(body, { user_id: admin.id, ip: req.ip ?? null }));
+    });
+
+    // The test mail goes to the admin who clicked, with the saved settings.
+    app.post('/api/admin/email/test', async (req, reply) => {
+        const admin = requireOrgAdmin(req);
+        const smtp = await loadSmtp();
+        if (!smtp) throw new ApiError('conflict', 'Save the mail server first', 409);
+        const result = await sendTestMail(smtp, admin.email);
+        return reply.status(result.ok ? 200 : 400).send(result);
     });
 
     // Personal preferences: always the caller's own row.

@@ -9,6 +9,7 @@ export const PROVIDER_LABEL: Record<ExternalNotificationProvider, string> = {
     telegram: 'Telegram',
     teams: 'Microsoft Teams',
     slack: 'Slack',
+    email: 'Email',
 };
 
 /**

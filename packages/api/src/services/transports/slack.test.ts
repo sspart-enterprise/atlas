@@ -9,6 +9,8 @@ const channel = (webhook_url: string | null = WEBHOOK): INotifyChannel => ({
     token: null,
     chat_id: null,
     webhook_url,
+    email: null,
+    smtp: null,
 });
 
 beforeEach(() => {

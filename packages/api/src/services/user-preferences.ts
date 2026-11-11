@@ -2,6 +2,7 @@ import type { ExternalNotificationProvider, IUserPreferences } from '@atlas/shar
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { decrypt, encrypt } from './crypto.js';
+import { loadSmtp, type ISmtpConfig } from './email-settings.js';
 import type { UserRow } from './users.js';
 import { transports } from './transports/index.js';
 
@@ -24,6 +25,9 @@ export interface INotifyChannel {
     token: string | null;
     chat_id: string | null;
     webhook_url: string | null;
+    /** Email: the user's sign-in address and the org mail server (null until an admin sets one). */
+    email: string | null;
+    smtp: ISmtpConfig | null;
 }
 
 export interface INotifyRecipient {
@@ -67,12 +71,14 @@ function channelConfigured(c: INotifyChannel): boolean {
     return transports[c.provider].isConfigured(c);
 }
 
-function channelOf(r: UserRow): INotifyChannel {
+function channelOf(r: UserRow, smtp: ISmtpConfig | null): INotifyChannel {
     return {
         provider: r.notify_provider,
         token: open(r.notify_token_enc),
         chat_id: r.notify_chat_id,
         webhook_url: open(r.notify_webhook_enc),
+        email: r.email,
+        smtp,
     };
 }
 
@@ -151,7 +157,7 @@ export async function recordNotifyTest(userId: string, ok: boolean, endpointLabe
 }
 
 export async function getNotifyChannel(userId: string): Promise<INotifyChannel> {
-    return channelOf(await row(userId));
+    return channelOf(await row(userId), await loadSmtp());
 }
 
 export async function revealNotifyToken(userId: string): Promise<string | null> {
@@ -168,8 +174,9 @@ export async function revealNotifyWebhook(userId: string): Promise<string | null
  */
 export async function listNotifyRecipients(): Promise<INotifyRecipient[]> {
     const rows = await db.selectFrom('users').selectAll().where('status', '=', 'active').orderBy('created_at').execute();
+    const smtp = await loadSmtp();
     return rows
-        .map((r) => ({ user_id: r.id, channel: channelOf(r), gating: gatingOf(r) }))
+        .map((r) => ({ user_id: r.id, channel: channelOf(r, smtp), gating: gatingOf(r) }))
         .filter((r) => channelConfigured(r.channel));
 }
 

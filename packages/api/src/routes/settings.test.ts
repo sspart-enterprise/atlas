@@ -14,6 +14,9 @@ vi.mock('../services/external-notifications.js', () => ({
     isInQuietHours: vi.fn().mockReturnValue(false),
 }));
 
+const mail = vi.hoisted(() => ({ sendMail: vi.fn(async (_m: { to: string }) => ({})) }));
+vi.mock('nodemailer', () => ({ createTransport: () => ({ sendMail: mail.sendMail }) }));
+
 import { isValidLogLevel } from '../server.js';
 import { TEST_ORIGIN, TEST_USER_ID, buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
@@ -288,6 +291,42 @@ describe('org mail server: GET / PUT /api/admin/email', () => {
         const res = await put(noPassword);
         expect(res.statusCode).toBe(400);
         expect(res.body).not.toContain('s3cret');
+    });
+});
+
+describe('POST /api/admin/email/test', () => {
+    const smtp = { host: 'smtp.acme.test', port: 587, security: 'starttls', username: 'bot', password: 's3cret', from_address: 'atlas@acme.test' };
+
+    it('409 until the mail server is saved, then sends to the caller and returns { ok: true }', async () => {
+        mail.sendMail.mockReset().mockResolvedValue({});
+        const { cookie } = await createTestUser({ org_role: 'admin', email: 'admin@acme.test' });
+        const headers = { cookie, origin: TEST_ORIGIN };
+        const before = await app.inject({ method: 'POST', url: '/api/admin/email/test', headers });
+        expect(before.statusCode).toBe(409);
+        expect(before.json().error).toBe('Save the mail server first');
+        expect(mail.sendMail).not.toHaveBeenCalled();
+
+        await app.inject({ method: 'PUT', url: '/api/admin/email', headers, payload: smtp });
+        const res = await app.inject({ method: 'POST', url: '/api/admin/email/test', headers });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({ ok: true });
+        expect(mail.sendMail).toHaveBeenCalledTimes(1);
+        expect(mail.sendMail.mock.calls[0]![0].to).toBe('admin@acme.test');
+    });
+
+    it('a failed send returns ok: false with the error and never the password', async () => {
+        mail.sendMail.mockReset().mockRejectedValue(new Error('Invalid login: 535 nope'));
+        const { cookie } = await createTestUser({ org_role: 'admin' });
+        const headers = { cookie, origin: TEST_ORIGIN };
+        await app.inject({ method: 'PUT', url: '/api/admin/email', headers, payload: smtp });
+        const res = await app.inject({ method: 'POST', url: '/api/admin/email/test', headers });
+        expect(res.statusCode).toBe(400);
+        expect(res.json()).toEqual({ ok: false, error: 'Invalid login: 535 nope' });
+        expect(res.body).not.toContain('s3cret');
+    });
+
+    it('is 403 for a member', async () => {
+        expect((await asMember('POST', '/api/admin/email/test')).statusCode).toBe(403);
     });
 });
 

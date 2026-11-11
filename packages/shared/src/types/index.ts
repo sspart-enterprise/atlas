@@ -1004,7 +1004,7 @@ export interface IToolCatalogGroup {
     tools: Array<{ tool_name: string; description: string }>;
 }
 
-export type ExternalNotificationProvider = 'telegram' | 'teams' | 'slack';
+export type ExternalNotificationProvider = 'telegram' | 'teams' | 'slack' | 'email';
 
 export type ExternalNotificationEventKey =
     | 'item.status_changed:waiting_for_info'

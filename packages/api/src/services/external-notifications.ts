@@ -14,7 +14,7 @@ import type { ExternalNotificationEventKey } from '@atlas/shared';
 
 // Orchestrator for the channel-agnostic external-notification surface. Owns
 // the gating (quiet hours + per-event toggles) and dispatches each recipient's
-// copy to that user's transport (Telegram, Teams or Slack).
+// copy to that user's transport (Telegram, Teams, Slack or Email).
 //
 // Recipients (Atlas Enterprise P0, owner ruling 2026-10-27): until P2 picks
 // recipients per event, every active user with a working channel gets every

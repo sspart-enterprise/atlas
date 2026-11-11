@@ -315,6 +315,8 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'PUT /api/admin/sso': orgAdminUser(noRunWrite),
     'GET /api/admin/email': 'org_admin',
     'PUT /api/admin/email': orgAdminUser(noRunWrite),
+    // Sends mail with the stored password: a person's click, never an agent's.
+    'POST /api/admin/email/test': orgAdminUser(noRunWrite),
     'GET /api/license': 'user',
     'GET /api/about': 'user',
     'PUT /api/admin/license': 'org_admin',

@@ -115,7 +115,7 @@ describe('user preferences', () => {
         await testDb.updateTable('users').set({ status: 'deactivated' }).where('id', '=', gone.id).execute();
         const r = await listNotifyRecipients();
         expect(r.map((x) => x.user_id)).toEqual([teams.id]);
-        expect(r[0]?.channel).toEqual({ provider: 'teams', token: null, chat_id: null, webhook_url: 'https://hook' });
+        expect(r[0]?.channel).toEqual({ provider: 'teams', token: null, chat_id: null, webhook_url: 'https://hook', email: 't@example.com', smtp: null });
         expect(await getNotifyChannel(userId)).toMatchObject({ token: 'tok', chat_id: null });
     });
 
