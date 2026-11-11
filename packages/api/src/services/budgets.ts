@@ -127,7 +127,7 @@ export async function checkBudgetAlerts(now: Date = new Date()): Promise<number>
         .selectFrom('budgets as b')
         .leftJoin('projects as p', 'p.id', 'b.project_id')
         .leftJoin('users as u', 'u.id', 'b.user_id')
-        .select(['b.id', 'b.scope', 'b.project_id', 'b.user_id', 'b.monthly_usd', 'p.name as project_name', 'u.display_name'])
+        .select(['b.id', 'b.scope', 'b.project_id', 'b.user_id', 'b.monthly_usd', 'b.alerted_month', 'b.alerted_pct', 'p.name as project_name', 'u.display_name'])
         .execute();
     let sent = 0;
     for (const b of budgets) {
@@ -150,15 +150,21 @@ export async function checkBudgetAlerts(now: Date = new Date()): Promise<number>
                 pct === 100
                     ? `Budget reached: ${label} has spent ${usd(spent)} of its ${usd(b.monthly_usd)} monthly budget. New work waits until next month or until the budget is raised.`
                     : `Budget alert: ${label} has spent ${usd(spent)} of its ${usd(b.monthly_usd)} monthly budget (80%).`;
-            const rows = await notificationsService.create({
-                event_type: 'budget',
-                event_key: 'budget.alert',
-                kind: 'system',
-                message,
-                link_url: b.scope === 'org' ? '/admin/budgets' : b.scope === 'project' ? `/projects/${b.project_id}?tab=setup` : '/analytics',
-                ...(b.scope === 'project' ? { project_id: b.project_id } : {}),
-                ...(b.scope === 'user' ? { user_id: b.user_id } : {}),
-            });
+            const rows = await notificationsService
+                .create({
+                    event_type: 'budget',
+                    event_key: 'budget.alert',
+                    kind: 'system',
+                    message,
+                    link_url: b.scope === 'org' ? '/admin/budgets' : b.scope === 'project' ? `/projects/${b.project_id}?tab=setup` : '/analytics',
+                    ...(b.scope === 'project' ? { project_id: b.project_id } : {}),
+                    ...(b.scope === 'user' ? { user_id: b.user_id } : {}),
+                })
+                .catch(async (err: unknown) => {
+                    // Nothing was sent: give the claim back so the next tick tries again.
+                    await db.updateTable('budgets').set({ alerted_month: b.alerted_month, alerted_pct: b.alerted_pct }).where('id', '=', b.id).execute();
+                    throw err;
+                });
             sent++;
             await sendExternalForEach(rows, 'budget.alert');
         } catch (err) {

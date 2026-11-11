@@ -262,4 +262,17 @@ describe('checkBudgetAlerts', () => {
             create.mockRestore();
         }
     });
+
+    it('f2) a failed alert is not claimed, so the next tick sends it', async () => {
+        await budget(10);
+        await run(8);
+        const create = vi.spyOn(notificationsService, 'create').mockRejectedValueOnce(new Error('boom'));
+        try {
+            expect(await checkBudgetAlerts()).toBe(0);
+        } finally {
+            create.mockRestore();
+        }
+        expect(await checkBudgetAlerts()).toBe(1);
+        expect(await rows()).toHaveLength(1);
+    });
 });
