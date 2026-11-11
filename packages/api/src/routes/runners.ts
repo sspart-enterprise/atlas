@@ -40,17 +40,17 @@ export async function runnersRoutes(app: FastifyInstance) {
     // code is worthless until a signed-in user approves it in the browser.
     app.post('/api/runners/device-code', async (req, reply) => {
         const body = RunnerDeviceCodeSchema.parse(req.body);
-        return reply.status(201).send(createDeviceCode(body));
+        return reply.status(201).send(await createDeviceCode(body));
     });
 
     app.post('/api/runners/device-code/token', async (req, reply) => {
         const body = RunnerDeviceTokenSchema.parse(req.body);
-        return reply.send(pollDeviceCode(body.device_code));
+        return reply.send(await pollDeviceCode(body.device_code));
     });
 
     app.get('/api/runners/connect-requests/:code', async (req, reply) => {
         const { code } = req.params as { code: string };
-        const found = connectRequest(code);
+        const found = await connectRequest(code);
         if (!found) throw new ApiError('not_found', 'This code is unknown or expired. Run atlas-runner configure again.', 404);
         return reply.send(found);
     });

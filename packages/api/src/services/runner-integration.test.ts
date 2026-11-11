@@ -21,7 +21,6 @@ import { workflowsService } from './workflows.js';
 import { agentTestsService } from './agent-tests.js';
 import { kickWorkflowDispatch } from './workflow-engine.js';
 import { resetRunnerGateway, runnerTimings } from './runner-rpc.js';
-import { resetDeviceCodes } from './runners.js';
 
 const scratch = mkdtempSync(join(tmpdir(), 'atlas-runner-int-'));
 const SIMULATED: IRunnerCapabilities = {
@@ -139,7 +138,6 @@ beforeEach(async () => {
 afterEach(async () => {
     for (const r of runners.splice(0)) await r.kill();
     resetRunnerGateway();
-    resetDeviceCodes();
     Object.assign(runnerTimings, saved);
 });
 

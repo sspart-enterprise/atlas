@@ -3,10 +3,12 @@ import type { IRunner, IRunnerConnectRequest, IRunnerDeviceCode, IRunnerDeviceTo
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { writeAudit } from './audit.js';
+import { decrypt, encrypt } from './crypto.js';
 import { publicOrigin } from './principal.js';
 
-// Device-code registration. Pending codes live in memory with a
-// 10-minute TTL: a restart only means running `configure` again.
+// Device-code registration. Pending codes live in Postgres (every replica
+// sees them) with a 10-minute TTL. The row keeps the hash of the device code
+// and the pending state encrypted; only the user code and expiry are in clear.
 
 export const DEVICE_CODE_TTL_MS = 10 * 60_000;
 const POLL_INTERVAL_S = 3;
@@ -15,25 +17,17 @@ const USER_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const TOKEN_PREFIX = 'atrn_';
 
 interface IPendingCode {
-    device_code: string;
     user_code: string;
     name: string;
     hostname: string | null;
     os: string | null;
-    expires: number;
     answer: IRunnerDeviceToken;
 }
 
-const byDevice = new Map<string, IPendingCode>();
-const byUser = new Map<string, IPendingCode>();
+const now = (): Date => new Date(Date.now());
 
-function sweep(now = Date.now()): void {
-    for (const p of byDevice.values()) {
-        if (p.expires <= now) {
-            byDevice.delete(p.device_code);
-            byUser.delete(p.user_code);
-        }
-    }
+async function sweep(): Promise<void> {
+    await db.deleteFrom('runner_device_codes').where('expires_at', '<=', now()).execute();
 }
 
 function userCode(): string {
@@ -54,46 +48,63 @@ export function isRunnerToken(token: string): boolean {
     return token.startsWith(TOKEN_PREFIX);
 }
 
-export function createDeviceCode(input: { name: string; hostname?: string | undefined; os?: string | undefined }): IRunnerDeviceCode {
-    sweep();
-    let code = userCode();
-    while (byUser.has(code)) code = userCode();
-    const pending: IPendingCode = {
-        device_code: randomBytes(32).toString('base64url'),
-        user_code: code,
-        name: input.name,
-        hostname: input.hostname ?? null,
-        os: input.os ?? null,
-        expires: Date.now() + DEVICE_CODE_TTL_MS,
-        answer: { status: 'pending' },
-    };
-    byDevice.set(pending.device_code, pending);
-    byUser.set(pending.user_code, pending);
-    return {
-        device_code: pending.device_code,
-        user_code: pending.user_code,
-        verification_url: `${publicOrigin()}/runners/connect?code=${encodeURIComponent(pending.user_code)}`,
-        expires_in: DEVICE_CODE_TTL_MS / 1000,
-        interval: POLL_INTERVAL_S,
-    };
-}
-
-/** The runner's poll. An approved token is handed out once, then the code is gone. */
-export function pollDeviceCode(deviceCode: string): IRunnerDeviceToken {
-    sweep();
-    const pending = byDevice.get(deviceCode);
-    if (!pending) return { status: 'expired' };
-    if (pending.answer.status !== 'pending') {
-        byDevice.delete(pending.device_code);
-        byUser.delete(pending.user_code);
+export async function createDeviceCode(input: { name: string; hostname?: string | undefined; os?: string | undefined }): Promise<IRunnerDeviceCode> {
+    await sweep();
+    const deviceCode = randomBytes(32).toString('base64url');
+    for (;;) {
+        const pending: IPendingCode = {
+            user_code: userCode(),
+            name: input.name,
+            hostname: input.hostname ?? null,
+            os: input.os ?? null,
+            answer: { status: 'pending' },
+        };
+        try {
+            await db
+                .insertInto('runner_device_codes')
+                .values({
+                    device_code_hash: hashRunnerToken(deviceCode),
+                    user_code: pending.user_code,
+                    pending_enc: encrypt(JSON.stringify(pending)),
+                    expires_at: new Date(Date.now() + DEVICE_CODE_TTL_MS).toISOString(),
+                })
+                .execute();
+        } catch (err) {
+            if ((err as { code?: string }).code === '23505') continue;
+            throw err;
+        }
+        return {
+            device_code: deviceCode,
+            user_code: pending.user_code,
+            verification_url: `${publicOrigin()}/runners/connect?code=${encodeURIComponent(pending.user_code)}`,
+            expires_in: DEVICE_CODE_TTL_MS / 1000,
+            interval: POLL_INTERVAL_S,
+        };
     }
-    return pending.answer;
 }
 
-export function connectRequest(code: string): IRunnerConnectRequest | null {
-    sweep();
-    const pending = byUser.get(normalizeUserCode(code));
-    if (!pending || pending.answer.status !== 'pending') return null;
+/** The runner's poll. An answer is handed out once: the row is deleted in the same statement that returns it. */
+export async function pollDeviceCode(deviceCode: string): Promise<IRunnerDeviceToken> {
+    await sweep();
+    const hash = hashRunnerToken(deviceCode);
+    const row = await db.selectFrom('runner_device_codes').select('pending_enc').where('device_code_hash', '=', hash).executeTakeFirst();
+    if (!row) return { status: 'expired' };
+    const pending = JSON.parse(decrypt(row.pending_enc)) as IPendingCode;
+    if (pending.answer.status === 'pending') return pending.answer;
+    const taken = await db.deleteFrom('runner_device_codes').where('device_code_hash', '=', hash).returning('pending_enc').executeTakeFirst();
+    return taken ? (JSON.parse(decrypt(taken.pending_enc)) as IPendingCode).answer : { status: 'expired' };
+}
+
+export async function connectRequest(code: string): Promise<IRunnerConnectRequest | null> {
+    const row = await db
+        .selectFrom('runner_device_codes')
+        .select('pending_enc')
+        .where('user_code', '=', normalizeUserCode(code))
+        .where('expires_at', '>', now())
+        .executeTakeFirst();
+    if (!row) return null;
+    const pending = JSON.parse(decrypt(row.pending_enc)) as IPendingCode;
+    if (pending.answer.status !== 'pending') return null;
     return { user_code: pending.user_code, name: pending.name, hostname: pending.hostname, os: pending.os };
 }
 
@@ -111,51 +122,69 @@ export async function approveDeviceCode(
     ip: string | null,
     shared: { labels: string[] } | null = null,
 ): Promise<{ runner_id: string } | null> {
-    sweep();
-    const pending = byUser.get(normalizeUserCode(code));
-    if (!pending || pending.answer.status !== 'pending') return null;
-    if (!approve) {
-        pending.answer = { status: 'denied' };
-        return null;
-    }
+    await sweep();
+    const userCodeKey = normalizeUserCode(code);
     const token = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
     const ownerId = shared ? null : userId;
-    const existing = await db
-        .selectFrom('runners')
-        .select('id')
-        .where((eb) => (ownerId ? eb('user_id', '=', ownerId) : eb('user_id', 'is', null)))
-        .where('name', '=', pending.name)
-        .executeTakeFirst();
-    const runnerId = existing?.id ?? randomUUID();
-    const labels = shared ? { labels: shared.labels } : {};
-    if (existing) {
-        // Re-registering a shared name (lost volume, moved host) without labels keeps the ones set in Admin → Runners.
-        const relabel = shared && shared.labels.length > 0 ? labels : {};
-        await db
-            .updateTable('runners')
-            .set({ token_hash: hashRunnerToken(token), revoked_at: null, hostname: pending.hostname, os: pending.os, ...relabel })
-            .where('id', '=', runnerId)
-            .execute();
+    // The row is locked for the whole transaction: two approvals cannot both mint a token.
+    const result = await db.transaction().execute(async (trx) => {
+        const row = await trx
+            .selectFrom('runner_device_codes')
+            .select('pending_enc')
+            .where('user_code', '=', userCodeKey)
+            .where('expires_at', '>', now())
+            .forUpdate()
+            .executeTakeFirst();
+        if (!row) return null;
+        const pending = JSON.parse(decrypt(row.pending_enc)) as IPendingCode;
+        if (pending.answer.status !== 'pending') return null;
+        const save = (answer: IRunnerDeviceToken) =>
+            trx.updateTable('runner_device_codes').set({ pending_enc: encrypt(JSON.stringify({ ...pending, answer })) }).where('user_code', '=', userCodeKey).execute();
+        if (!approve) {
+            await save({ status: 'denied' });
+            return null;
+        }
+        const existing = await trx
+            .selectFrom('runners')
+            .select('id')
+            .where((eb) => (ownerId ? eb('user_id', '=', ownerId) : eb('user_id', 'is', null)))
+            .where('name', '=', pending.name)
+            .executeTakeFirst();
+        const runnerId = existing?.id ?? randomUUID();
+        const labels = shared ? { labels: shared.labels } : {};
+        if (existing) {
+            // Re-registering a shared name (lost volume, moved host) without labels keeps the ones set in Admin → Runners.
+            const relabel = shared && shared.labels.length > 0 ? labels : {};
+            await trx
+                .updateTable('runners')
+                .set({ token_hash: hashRunnerToken(token), revoked_at: null, hostname: pending.hostname, os: pending.os, ...relabel })
+                .where('id', '=', runnerId)
+                .execute();
+        } else {
+            try {
+                await trx
+                    .insertInto('runners')
+                    .values({ id: runnerId, user_id: ownerId, name: pending.name, hostname: pending.hostname, os: pending.os, token_hash: hashRunnerToken(token), ...labels })
+                    .execute();
+            } catch (err) {
+                // Two approvals of one name raced; the code stays pending, so approving it again rotates the winner.
+                if ((err as { code?: string }).code === '23505') throw new ApiError('conflict', `A runner named "${pending.name}" was just registered. Approve again.`, 409);
+                throw err;
+            }
+        }
+        await save({ status: 'approved', runner_id: runnerId, token, name: pending.name });
+        return { runnerId, name: pending.name, rotated: Boolean(existing) };
+    });
+    if (!result) return null;
+    if (result.rotated) {
         // The name was re-configured elsewhere: the process on the old token must not keep its socket.
         // Dynamic import: runner-rpc → principal → runners is a cycle.
         const { disconnectRunner } = await import('./runner-rpc.js');
-        disconnectRunner(runnerId, 'revoked');
-    } else {
-        try {
-            await db
-                .insertInto('runners')
-                .values({ id: runnerId, user_id: ownerId, name: pending.name, hostname: pending.hostname, os: pending.os, token_hash: hashRunnerToken(token), ...labels })
-                .execute();
-        } catch (err) {
-            // Two approvals of one name raced; the code stays pending, so approving it again rotates the winner.
-            if ((err as { code?: string }).code === '23505') throw new ApiError('conflict', `A runner named "${pending.name}" was just registered. Approve again.`, 409);
-            throw err;
-        }
+        disconnectRunner(result.runnerId, 'revoked');
     }
-    const detail = shared ? { name: pending.name, shared: true, labels: shared.labels } : { name: pending.name };
-    await writeAudit({ user_id: userId, action: 'runner.register', target_type: 'runner', target_id: runnerId, detail, ip });
-    pending.answer = { status: 'approved', runner_id: runnerId, token, name: pending.name };
-    return { runner_id: runnerId };
+    const detail = shared ? { name: result.name, shared: true, labels: shared.labels } : { name: result.name };
+    await writeAudit({ user_id: userId, action: 'runner.register', target_type: 'runner', target_id: result.runnerId, detail, ip });
+    return { runner_id: result.runnerId };
 }
 
 export interface RunnerRow {
@@ -257,10 +286,4 @@ export async function revokeRunner(id: string, actorUserId: string | null, ip: s
 export async function revokeRunnersOf(userId: string, actorUserId: string | null): Promise<void> {
     const rows = await db.selectFrom('runners').select('id').where('user_id', '=', userId).where('revoked_at', 'is', null).execute();
     for (const r of rows) await revokeRunner(r.id, actorUserId, null);
-}
-
-/** Test hook: forget every pending device code. */
-export function resetDeviceCodes(): void {
-    byDevice.clear();
-    byUser.clear();
 }

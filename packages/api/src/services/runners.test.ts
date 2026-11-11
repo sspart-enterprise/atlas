@@ -11,14 +11,12 @@ import {
     createDeviceCode,
     listRunners,
     pollDeviceCode,
-    resetDeviceCodes,
     revokeRunner,
     runnerByToken,
 } from './runners.js';
 
 beforeEach(async () => {
     await truncateAll();
-    resetDeviceCodes();
 });
 afterEach(() => vi.restoreAllMocks());
 afterAll(async () => {
@@ -26,27 +24,70 @@ afterAll(async () => {
 });
 
 describe('device codes', () => {
-    it('expire after the TTL and are swept', () => {
-        const code = createDeviceCode({ name: 'laptop' });
-        expect(connectRequest(code.user_code)).toEqual({ user_code: code.user_code, name: 'laptop', hostname: null, os: null });
+    it('expire after the TTL and are swept', async () => {
+        const code = await createDeviceCode({ name: 'laptop' });
+        expect(await connectRequest(code.user_code)).toEqual({ user_code: code.user_code, name: 'laptop', hostname: null, os: null });
         const now = Date.now();
         vi.spyOn(Date, 'now').mockReturnValue(now + DEVICE_CODE_TTL_MS + 1);
-        expect(connectRequest(code.user_code)).toBeNull();
-        expect(pollDeviceCode(code.device_code)).toEqual({ status: 'expired' });
+        expect(await connectRequest(code.user_code)).toBeNull();
+        expect(await pollDeviceCode(code.device_code)).toEqual({ status: 'expired' });
     });
 
     it('a denied code answers denied once, then is gone', async () => {
-        const code = createDeviceCode({ name: 'laptop', hostname: 'box', os: 'linux' });
+        const code = await createDeviceCode({ name: 'laptop', hostname: 'box', os: 'linux' });
         const { user } = await createTestUser();
         expect(await approveDeviceCode(code.user_code, user.id, false, null)).toBeNull();
-        expect(connectRequest(code.user_code)).toBeNull();
+        expect(await connectRequest(code.user_code)).toBeNull();
         expect(await approveDeviceCode(code.user_code, user.id, true, null)).toBeNull();
-        expect(pollDeviceCode(code.device_code)).toEqual({ status: 'denied' });
-        expect(pollDeviceCode(code.device_code)).toEqual({ status: 'expired' });
+        expect(await pollDeviceCode(code.device_code)).toEqual({ status: 'denied' });
+        expect(await pollDeviceCode(code.device_code)).toEqual({ status: 'expired' });
     });
 
-    it('a short or odd code is normalised and unknown', () => {
-        expect(connectRequest('ab-c')).toBeNull();
+    it('a) a code survives without any process memory', async () => {
+        const { user } = await createTestUser();
+        const code = await createDeviceCode({ name: 'laptop' });
+        vi.resetModules();
+        const fresh = await import('./runners.js');
+        expect(await fresh.connectRequest(code.user_code)).toMatchObject({ name: 'laptop' });
+        expect(await fresh.approveDeviceCode(code.user_code, user.id, true, null)).toEqual({ runner_id: expect.any(String) });
+        expect(await fresh.pollDeviceCode(code.device_code)).toMatchObject({ status: 'approved', token: expect.stringMatching(/^atrn_/) });
+    });
+
+    it('b) two polls at once hand the token out once', async () => {
+        const { user } = await createTestUser();
+        const code = await createDeviceCode({ name: 'laptop' });
+        await approveDeviceCode(code.user_code, user.id, true, null);
+        const answers = await Promise.all([pollDeviceCode(code.device_code), pollDeviceCode(code.device_code)]);
+        expect(answers.filter((a) => a.status === 'approved')).toHaveLength(1);
+    });
+
+    it('b2) two approvals at once mint one token', async () => {
+        const { user } = await createTestUser();
+        const code = await createDeviceCode({ name: 'laptop' });
+        const results = await Promise.all([approveDeviceCode(code.user_code, user.id, true, null), approveDeviceCode(code.user_code, user.id, true, null)]);
+        expect(results.filter(Boolean)).toHaveLength(1);
+    });
+
+    it('c) the row holds neither the device code nor the token in clear', async () => {
+        const { user } = await createTestUser();
+        const code = await createDeviceCode({ name: 'laptop' });
+        await approveDeviceCode(code.user_code, user.id, true, null);
+        const row = JSON.stringify(await testDb.selectFrom('runner_device_codes').selectAll().executeTakeFirstOrThrow());
+        expect(row).not.toContain(code.device_code);
+        expect(row).not.toContain('atrn_');
+        expect(row).not.toContain('laptop');
+    });
+
+    it('d) an expired code is unknown and is removed by the next create', async () => {
+        const code = await createDeviceCode({ name: 'old' });
+        await testDb.updateTable('runner_device_codes').set({ expires_at: new Date(Date.now() - 1000).toISOString() }).execute();
+        expect(await connectRequest(code.user_code)).toBeNull();
+        await createDeviceCode({ name: 'new' });
+        expect(await testDb.selectFrom('runner_device_codes').select('user_code').execute()).toHaveLength(1);
+    });
+
+    it('a short or odd code is normalised and unknown', async () => {
+        expect(await connectRequest('ab-c')).toBeNull();
     });
 });
 

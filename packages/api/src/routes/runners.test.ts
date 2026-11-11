@@ -5,7 +5,7 @@ import { buildTestApp, createTestUser, TEST_ORIGIN } from '../../tests/_auth.js'
 import { sql } from 'kysely';
 import { connectFake, makeSharedRunner, until } from '../../tests/_fake-runner.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { DEVICE_CODE_TTL_MS, hashRunnerToken, resetDeviceCodes, runnerByToken } from '../services/runners.js';
+import { DEVICE_CODE_TTL_MS, hashRunnerToken, runnerByToken } from '../services/runners.js';
 
 let app: FastifyInstance;
 
@@ -14,7 +14,6 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
     await truncateAll();
-    resetDeviceCodes();
 });
 afterAll(async () => {
     await app.close();
