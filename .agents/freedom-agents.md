@@ -26,7 +26,7 @@
 
 The CLI never sees that built prompt directly — it is the audit `prompt_snapshot`. What the CLI reads is staged on disk by `stageCliWorktree(... includeOutcome)`: `.atlas/constitution.md`, `.atlas/outcome.md` (how to report the result), `.atlas/self-memory.md`, and the `.claude/commands/atlas-<agent>.md` / `.github/prompts/atlas-<agent>.prompt.md` body, whose preamble (`preamble-assembler.ts`) says: do your job, commit, end with the `atlas-outcome` block, never assign, change status, push or open PRs. `.atlas/current-task.md` is absent.
 
-Isolation: no-item runs skip `claudeIsolationArgs`, so they keep the Owner's user-level MCP servers (Playwright plugin, claude.ai Atlassian) that scouts depend on.
+Isolation: no-item runs skip the item isolation flags in `CLI_DIALECTS` (`packages/shared/src/cli/dialects.ts`), so they keep the Owner's user-level MCP servers (Playwright plugin, claude.ai Atlassian) that scouts depend on.
 
 ---
 

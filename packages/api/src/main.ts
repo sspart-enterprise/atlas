@@ -207,8 +207,8 @@ async function main(): Promise<void> {
     // hasn't edited). No generated mcp-config.json is needed: a FREEDOM run
     // inherits the Owner's user-level MCP config (Atlas + Atlassian +
     // Playwright + …), and an item-attached run is confined instead — Claude
-    // by `claudeIsolationArgs` (strict, Atlas-only), Copilot by
-    // `copilotDenyToolArgs`. See services/agent-runner.ts.
+    // by a strict, Atlas-only MCP config, Copilot by `--deny-tool` per server.
+    // See `CLI_DIALECTS` in packages/shared/src/cli/dialects.ts.
     await bootStep('agent defaults sync', syncAgentDefaults);
     // Verify the stored licence (and seed ATLAS_LICENSE) before
     // the first request or tick reads the cached result.

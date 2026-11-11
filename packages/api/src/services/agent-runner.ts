@@ -56,8 +56,11 @@ import { buildGitAuth, buildMultiRepoGitAuth, cleanupGitConfig } from './git-cre
 import { agentIdToSlug } from './commands-assembler.js';
 import { assemblePreamble } from './preamble-assembler.js';
 import {
+    atlasMcpConfigJson,
     CLI_DIALECT,
+    CLI_DIALECTS,
     type AgentCli,
+    type ICliDialectSpec,
     type ApiErrorKind,
     type ExternalNotificationEventKey,
     type IAgent,
@@ -739,103 +742,20 @@ interface SpawnCliOptions {
     copilotUserAgentPath?: string | null;
 }
 
-/** The Atlas entry carries this run's token: the MCP host is one
- *  listener for every run, so identity has to travel with each request. */
-function atlasMcpConfig(runToken: string): string {
-    return JSON.stringify({
-        mcpServers: { atlas: { type: 'http', url: ATLAS_MCP_URL, headers: { Authorization: `Bearer ${runToken}` } } },
-    });
-}
-
-/**
- * Claude-dialect flags that cut an agent run off from the Owner's personal
- * Claude Code config. Without them the child inherits ~/.claude hooks and
- * plugins (the Owner's SessionStart hooks ran inside agent runs), the user
- * CLAUDE.md, and whatever MCP servers ~/.claude.json declares. `project,local`
- * keeps the worktree's `.claude/commands/atlas-*` slash commands loading; the
- * strict MCP config declares only the Atlas HTTP server, authenticated with
- * the run's token. `--mcp-config` is variadic, so the prompt must stay on stdin.
- */
-export function claudeIsolationArgs(itemAttached: boolean, runToken: string): string[] {
-    const atlas = atlasMcpConfig(runToken);
-    // Runs without an item (ai-news, market-research, regulations,
-    // jira-to-epic scouts) depend on Owner-scoped MCP servers — the Playwright
-    // plugin and claude.ai connectors — that a strict Atlas-only config would
-    // strip; the same-named entry here overrides only the user's `atlas` one.
-    if (!itemAttached) return ['--mcp-config', atlas];
-    return ['--setting-sources', 'project,local', '--strict-mcp-config', '--mcp-config', atlas];
-}
-
-/**
- * The `--allowedTools` list, narrowed to what the run can actually reach.
- *
- * An item-attached run is MCP-isolated by `claudeIsolationArgs`, so the
- * claude.ai Atlassian server is not loaded for it. Advertising the prefix
- * anyway told the agent it could call Jira — and a Task imported by the bridge
- * carries a Jira key and a browse URL in its description, which is exactly the
- * invitation. The snapshot in the description is the source of truth (ADR 0016);
- * a live re-fetch would read around Atlas and can't be audited.
- */
-export function allowedToolsFor(itemAttached: boolean): string {
-    const base = 'mcp__atlas,mcp__playwright';
-    const tools = 'Bash,Read,Write,Edit,Glob,Grep';
-    return itemAttached ? `${base},${tools}` : `${base},mcp__claude_ai_Atlassian,${tools}`;
-}
-
-/**
- * Copilot CLI's built-in GitHub MCP server. Named so it can be denied even
- * though it never appears in `mcp-config.json`.
- * https://github.com/github/github-mcp-server — "Name your server
- * `github-mcp-server` to replace the built-in server".
- */
-const COPILOT_BUILTIN_MCP_SERVERS = ['github-mcp-server'];
-
-/** `~/.copilot`, or `COPILOT_HOME` when the Owner has relocated it. */
-function copilotHome(): string {
-    return process.env['COPILOT_HOME']?.trim() || join(homedir(), '.copilot');
-}
-
-/**
- * The MCP servers an item-attached Copilot run must not reach.
- *
- * Claude gets this for free: `claudeIsolationArgs` hands it a strict, Atlas-only
- * MCP config. Copilot has no strict-config flag, and Atlas spawns it with
- * `--allow-all-tools` so it never stops to ask — which pre-approved every tool
- * of every MCP server the Owner had registered. An item-attached Copilot run
- * therefore reached further than an item-attached Claude run, and a Task
- * imported by the Jira bridge carries a Jira key and a browse URL in its
- * description: exactly the invitation to go and re-fetch the issue. The
- * snapshot in the description is the source of truth (ADR 0016).
- *
- * `--deny-tool <server>` with no tool in parentheses denies every tool from
- * that server, and GitHub documents that "deny rules always take precedence
- * over allow rules, even when `--allow-all` is set" — so this holds despite
- * `--allow-all-tools`.
- *
- * Deny-list rather than an `--allow-tool` allowlist on purpose: Copilot's
- * built-in tool names are not documented well enough to allowlist blind (see
- * github/copilot-cli#1482), and getting one wrong would approve nothing and
- * hang the run. A deny for a server that isn't configured is inert, so the
- * failure mode here is "no worse than before", never a broken run.
- *
- * Freedom scouts (no item) keep every server, exactly like `claudeIsolationArgs`
- * returns `[]` for them — `agent-jira-to-epic` exists to read Jira.
- */
-export function copilotDenyToolArgs(itemAttached: boolean): string[] {
-    if (!itemAttached) return [];
-    const servers = new Set(COPILOT_BUILTIN_MCP_SERVERS);
+/** An item run denies every MCP server the user registered for dialects with
+ *  no strict MCP config (deny beats allow-all). A copy of the runner's: the
+ *  API may not import the runner, and shared may not read files. */
+export function userMcpServers(spec: ICliDialectSpec): string[] {
+    if (!spec.userMcpConfig) return [];
+    const { homeEnv, homeDir, file } = spec.userMcpConfig;
     try {
-        const raw = readFileSync(join(copilotHome(), 'mcp-config.json'), 'utf8');
-        const parsed = JSON.parse(raw) as { mcpServers?: Record<string, unknown> };
-        for (const name of Object.keys(parsed.mcpServers ?? {})) {
-            // Atlas's own server is the one thing an item run is meant to reach.
-            if (name !== 'atlas') servers.add(name);
-        }
+        const home = process.env[homeEnv]?.trim() || join(homedir(), homeDir);
+        const parsed = JSON.parse(readFileSync(join(home, file), 'utf8')) as { mcpServers?: Record<string, unknown> };
+        return Object.keys(parsed.mcpServers ?? {}).filter((name) => name !== 'atlas');
     } catch {
-        // No config, unreadable, or not JSON: the built-ins are still denied.
-        // Copilot may simply never have been run on this machine.
+        // No config, unreadable, or not JSON: the spec still denies the built-ins.
+        return [];
     }
-    return [...servers].flatMap((name) => ['--deny-tool', name]);
 }
 
 /**
@@ -885,207 +805,23 @@ function spawnCli(opts: SpawnCliOptions): void {
     };
     // Ollama runs the Claude Code binary — it differs only in the env overlay
     // applied to `childEnv` below. Branch on the dialect, never on `agent.cli`.
-    const dialect = CLI_DIALECT[agent.cli];
-    const bin = dialect === 'claude' ? 'claude' : 'copilot';
-
-    // Claude Code CLI: --print = non-interactive, prompt on stdin. Since
-    // 2026-09-14 `claudeIsolationArgs` limits item-driven (SDLC) runs to
-    // project/local settings and the Atlas MCP server only; freedom-mode scouts
-    // keep the Owner's config because their playwright / claude.ai Atlassian
-    // prefixes below come from Owner-scoped servers.
-    // To silence --print-mode permission prompts on MCP tool calls — without
-    // an interactive UI to answer them, an un-allowlisted call either denies
-    // or hangs and worker models then overgeneralise to "I don't have
-    // permission for any tool" — we pass --allowedTools with an explicit
-    // list of MCP server prefixes the agent fleet uses (atlas, playwright,
-    // claude.ai Atlassian). Claude Code's permission pattern syntax doesn't
-    // support an `mcp__*` wildcard; each server must be named. Extend this
-    // list when a new agent needs a new server.
-    // An ITEM-attached run does NOT get the Atlassian prefix: `--strict-mcp-config`
-    // already strips that server, so naming it only advertised a capability the
-    // agent doesn't have — and a Jira key in the Task description invited it to
-    // try. The Jira snapshot in the description IS the source of truth (ADR 0016);
-    // the issue must never be re-fetched live. Freedom scouts keep it: it is the
-    // whole point of agent-jira-to-epic. The constitution's "Forbidden
-    // Atlas MCP tool calls" clause in prompt-builder.ts stays as the prompt-
-    // level safety net for destructive control-plane mutations (createAgent
-    // / updateAgent / deleteAgent etc.) regardless of the wildcard.
-    //
-    // --verbose --output-format stream-json: prints one NDJSON event per turn
-    // (system/init, assistant text+tool_use, tool_result, final result with
-    // cost+duration) instead of just the final assistant text. Required pair
-    // — `--print --output-format stream-json` without `--verbose` errors out.
-    // We parse each line back into a readable transcript below so the Owner
-    // sees "what the CLI did" (tool calls, file edits, results) in the run
-    // log, not just the wrap-up paragraph.
-    //
-    // GitHub Copilot CLI (`copilot` binary, installed via
-    // `npm i -g @github/copilot`): --allow-all-tools is required for
-    // non-interactive runs; --add-dir whitelists the repo path. Because
-    // --allow-all-tools pre-approves every MCP tool too, an item-attached run
-    // adds `--deny-tool <server>` per server (`copilotDenyToolArgs`) — deny
-    // beats allow-all, and that is Copilot's equivalent of the strict MCP
-    // config `claudeIsolationArgs` gives Claude. The prompt
-    // arrives via `-p <text>` argv, but `<text>` is now a short shim
-    // pointing at the staged prompt file (see prompt staging block below);
-    // Copilot reads the file via its built-in tools.
-    const model = normalizeModelForCli(agent.model, agent.cli);
-    // Task 6 — reasoning-effort knob forwarded to the CLI. Both
-    // `claude --effort` and `copilot --reasoning-effort` accept the same
-    // six values (verified live via `copilot --help` and
-    // code.claude.com/docs/en/cli-reference). `--effort` is the long
-    // form on both, so we use it uniformly.
-    const effort = agent.effort ?? 'medium';
-
-    // 2026-06-09 — /commands framework. The orchestrator pre-stages
-    // every artifact the agent needs (constitution / handoff /
-    // current-task / templates / scripts / agent body) before spawning,
-    // and the CLI invocation is exactly and only the slash command.
-    // No prompt envelope, no Read-and-execute trigger. See plan:
-    // `.../glittery-quail.md` and memory `feedback_speckit_pure_slash_invocation`.
-    //
-    //   Claude  : `claude --print [flags] /atlas-<slug>` — slug carries
-    //             the positional `[prompt]` argv slot. Phase 0 spike
-    //             confirmed Claude's slash-command resolver expands the
-    //             positional in `--print` mode against
-    //             `<cwd>/.claude/commands/atlas-<slug>.md`. The `-p`
-    //             short-form of `--print` does NOT work with a positional
-    //             value (it greedily consumes it as the print mode's
-    //             value); use `--print` explicitly.
-    //
-    //   Copilot : `copilot -p "execute the atlas-<slug> agent" --agent
-    //             atlas-<runId>`. Copilot CLI has no slash-command
-    //             resolver in non-interactive `-p` mode (it would
-    //             interpret `/X` as a filesystem path); custom agents
-    //             via `--agent` is the equivalent. The agent body lives
-    //             at `~/.copilot/agents/atlas-<runId>.md` — user-level
-    //             because Copilot CLI has no worktree-local lookup.
-    //             Per-run UUID name prevents collision across worktrees.
-    //
-    // The `prompt` parameter passed in by `spawnAgentRun` is the giant
-    // envelope that used to be sent over the wire — we still build it
-    // for `agent_runs.prompt_snapshot` (audit trail) but the CLI never
-    // sees it; it reads `.atlas/current-task.md` + constitution.md +
-    // handoff.md + the slash-command body instead.
+    // The CLI reads the staged `.atlas/` files and the slash-command body; the
+    // assembled `prompt` is kept only for `agent_runs.prompt_snapshot`.
     void prompt;
-    const slug = agentIdToSlug(agent.id);
-    const slashCommand = `/atlas-${slug}`;
-    const copilotTrigger = `Execute the atlas-${slug} agent — read .atlas/constitution.md, .atlas/current-task.md, .atlas/outcome.md, and the relevant template, then complete the work.`;
-
-    // `--effort` is omitted on the Ollama dialect. Ollama's docs scope thinking
-    // controls to "compatible models" only, and most local models have no
-    // thinking mode at all — a rejected flag fails the whole run, which is a
-    // far worse trade than losing the knob. Claude proper keeps it.
-    const effortArgs = agent.cli === 'ollama' ? [] : ['--effort', effort];
-
-    const args = dialect === 'claude'
-        ? [
-              // Claude Code CLI — non-interactive single-shot. The slash
-              // command sits at the end as the positional `[prompt]`
-              // argv slot; Claude's resolver expands it against
-              // `.claude/commands/atlas-<slug>.md` (written per run by
-              // `assembleCommands`).
-              //
-              // --verbose --output-format stream-json: prints one NDJSON
-              // event per turn (system/init, assistant text+tool_use,
-              // tool_result, final result with cost+duration) instead of
-              // just the final assistant text. Required pair —
-              // `--print --output-format stream-json` without `--verbose`
-              // errors out.
-              //
-              // P1 — extend the allowlist with Claude's built-in file +
-              // shell tools so SDLC agents downstream of PO Writer
-              // (Architect, Coder, Automation) can drive git worktrees,
-              // run `specify`/`gh`, and edit spec/test files directly
-              // instead of going through MCP. PO Writer and QA Writer
-              // don't strictly need Bash/file tools but inheriting them
-              // is harmless — the prompt-level guardrails still scope
-              // what each agent actually does.
-              //
-              // Hard-block sub-agent dispatch + off-charter network tools.
-              // `Task` is Claude Code's sub-agent tool; its runs would not
-              // be itemized in the Atlas run row, so cost and logs would
-              // vanish into this run's summary. `WebFetch`/`WebSearch` are
-              // off-charter for SDLC agents and add silent token cost. The
-              // constitution's "One run = one model session" clause is the
-              // soft block; this flag is the hard block.
-              // NB: do NOT append `slashCommand` as a positional argv
-              // here. `--allowedTools` and `--disallowedTools` are
-              // declared `<tools...>` (variadic) in `claude --help`, so
-              // Commander.js would greedily absorb anything after them
-              // as additional tool names — the positional `[prompt]`
-              // slot ends up empty and Claude errors with "Input must
-              // be provided either through stdin or as a prompt
-              // argument". Phase 4b regression observed on PO Writer
-              // run 5beea850-..., 2026-06-09. The slash command is now
-              // written to stdin below (unambiguous — no flag can
-              // consume stdin).
-              '--print',
-              '--verbose',
-              ...claudeIsolationArgs(issueId !== null, runToken),
-              '--model', model,
-              ...effortArgs,
-              '--output-format', 'stream-json',
-              '--allowedTools', allowedToolsFor(issueId !== null),
-              '--disallowedTools', 'Task,WebFetch,WebSearch',
-          ]
-        : [
-              // GitHub Copilot CLI — non-interactive single-shot. Phase
-              // 0 spike (2026-06-09) confirmed:
-              //   - `copilot -p "/X"` does NOT resolve a slash command;
-              //     `/X` is interpreted as an absolute filesystem path.
-              //   - `copilot -p "<text>" --agent X` DOES resolve the
-              //     agent X from `~/.copilot/agents/X.md` (user-level
-              //     ONLY — no worktree-local lookup).
-              // So Copilot's invocation is: `-p "<trigger>"` carrying a
-              // short imperative (the model sees it as the user
-              // message), plus `--agent atlas-<runId>` selecting the
-              // active agent body. `assembleCommands` has already
-              // written `~/.copilot/agents/atlas-<runId>.md` per run
-              // (UUID-unique to prevent collision across worktrees).
-              // The body itself references `.atlas/{constitution,
-              // handoff, current-task,...}` for the actual workflow.
-              //
-              // Text output, NOT `--output-format json`. JSON mode
-              // (probed 2026-06-01) under-reports premium-request usage,
-              // which broke credit accounting in the runs UI. The default
-              // text mode emits a human-readable trailer to stderr —
-              // `Changes +X -Y` / `AI Credits N (Ns)` /
-              // `Tokens ↑ X (Y cached) • ↓ Z (W reasoning)` — and
-              // `parseCopilotCostFromOutput` already extracts credits +
-              // token counts from those lines via regex (see lines
-              // 166–296 in this file). Switching back to JSON mode means
-              // re-introducing the credit-accounting bug.
-              //
-              // `--autopilot` (2026-06-01, per
-              // docs.github.com/en/copilot/concepts/agents/copilot-cli/autopilot)
-              // is required for the CLI to continue across multiple model
-              // turns autonomously. Without it the CLI does ONE turn and
-              // exits — even a research task that needs to "browse a docs
-              // page via Playwright MCP then summarise" can't complete in
-              // one turn, which is why the observed run had
-              // `premiumRequests: 1` and zero code changes. The
-              // `--max-autopilot-continues` cap prevents runaway loops in
-              // the (rare) case where the agent can't decide it's done.
-              // 30 is roughly the headroom a real multi-file Coder task
-              // needs (each turn ≈ 1 LLM call ≈ 1 premium request);
-              // adjust if Owner reports tasks hitting the cap.
-              '-p', copilotTrigger,
-              '--agent', `atlas-${runId}`,
-              '--model', model,
-              ...effortArgs,
-              '--allow-all-tools',
-              // Same-named, so it replaces the headerless `atlas` entry in ~/.copilot/mcp-config.json.
-              '--additional-mcp-config', atlasMcpConfig(runToken),
-              // Deny beats --allow-all-tools, so this is the isolation an
-              // item-attached Copilot run gets in place of Claude's strict
-              // MCP config. See `copilotDenyToolArgs`.
-              ...copilotDenyToolArgs(issueId !== null),
-              '--autopilot',
-              '--max-autopilot-continues', '30',
-              '--add-dir', cwd,
-              '--no-color',
-          ];
+    const spec = CLI_DIALECTS[CLI_DIALECT[agent.cli]];
+    const bin = spec.binary.name;
+    const model = normalizeModelForCli(agent.model, agent.cli);
+    const { args, stdin } = spec.agentRun({
+        cli: agent.cli,
+        model,
+        effort: agent.effort ?? 'medium',
+        slug: agentIdToSlug(agent.id),
+        runId,
+        cwd,
+        itemAttached: issueId !== null,
+        mcp: { url: ATLAS_MCP_URL, configJson: atlasMcpConfigJson(ATLAS_MCP_URL, runToken), configFile: null },
+        userMcpServers: issueId !== null ? userMcpServers(spec) : [],
+    });
 
     // Theme 09b — inject GIT_CONFIG_GLOBAL when the run is project-
     // scope and the project has a credential. The agent's git
@@ -1370,16 +1106,7 @@ function spawnCli(opts: SpawnCliOptions): void {
     });
 
     try {
-        // 2026-06-09 — Phase 4b hotfix. Claude receives the slash
-        // command via stdin (not as a positional argv) because the
-        // `--allowedTools`/`--disallowedTools` variadic flags would
-        // otherwise swallow it. Stdin is unambiguous — no flag can
-        // consume it. Copilot's prompt continues to ride `-p` argv
-        // (the `-p <text>` flag is single-value, not variadic) plus
-        // `--agent` for the body lookup; nothing to write on stdin.
-        if (dialect === 'claude') {
-            child.stdin?.write(slashCommand);
-        }
+        if (stdin !== null) child.stdin?.write(stdin);
         child.stdin?.end();
     } catch (err) {
         void errorRun(

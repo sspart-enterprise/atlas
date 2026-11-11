@@ -98,7 +98,7 @@ function simulate(payload: IAgentRunPayload, ctx: IAgentRunContext): Promise<IAg
 }
 
 /** An item run denies every MCP server the user registered for dialects with no strict MCP config (deny beats allow-all). */
-export function userMcpServers(spec: ICliDialectSpec): string[] {
+function userMcpServers(spec: ICliDialectSpec): string[] {
     if (!spec.userMcpConfig) return [];
     const { homeEnv, homeDir, file } = spec.userMcpConfig;
     try {

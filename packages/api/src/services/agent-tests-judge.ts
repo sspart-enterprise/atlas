@@ -4,10 +4,8 @@ import { tmpdir } from 'node:os';
 import type { IRunTraceSummary } from '@atlas/shared';
 
 import { resolveSpawn } from './cli-model-naming.js';
-// `parseClaudeCostFromOutput` directly, NOT `agent-runner.ts`'s dispatcher:
-// the runner imports the evaluator which imports this, so reaching back into
-// it would close a cycle. The judge always spawns `claude`, so the dispatcher
-// would only have picked this branch anyway.
+// `parseClaudeCostFromOutput` directly, not `cli-dialects.ts`'s dispatcher:
+// the judge always spawns `claude`, so the dispatcher would only pick this branch.
 import { parseClaudeCostFromOutput } from './claude-cost-parser.js';
 import { parseRunOutcome } from './run-outcome-parser.js';
 import type { JudgeVerdict } from '../db/types.js';

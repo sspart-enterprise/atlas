@@ -80,7 +80,9 @@ const CLAUDE_DISALLOWED_TOOLS = 'Task,WebFetch,WebSearch';
 // and a browse URL in its description: exactly the invitation. The snapshot in
 // the description is the source of truth (ADR 0016); a live re-fetch would read
 // around Atlas and can't be audited. Freedom scouts keep it: it is the whole
-// point of agent-jira-to-epic.
+// point of agent-jira-to-epic. The constitution's "Forbidden Atlas MCP tool
+// calls" clause (prompt-builder.ts) stays the prompt-level safety net for
+// destructive control-plane mutations (createAgent, updateAgent, deleteAgent…).
 function claudeAllowedTools(itemAttached: boolean): string {
     return itemAttached ? `mcp__atlas,mcp__playwright,${BUILTIN_TOOLS}` : `mcp__atlas,mcp__playwright,mcp__claude_ai_Atlassian,${BUILTIN_TOOLS}`;
 }
@@ -187,6 +189,7 @@ const copilot: ICliDialectSpec = {
                 `atlas-${input.runId}`,
                 '--model',
                 input.model,
+                // The long form of `--reasoning-effort`; it takes the same six values as Claude's `--effort`.
                 '--effort',
                 input.effort,
                 // Required for a non-interactive run.

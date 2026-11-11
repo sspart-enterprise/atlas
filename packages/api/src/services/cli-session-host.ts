@@ -55,7 +55,7 @@ import { sendExternalForEach } from './external-notifications.js';
 import { gitInvokeEnv } from './git-env.js';
 import { ollamaEnv } from './ollama-env.js';
 import { cleanupGitConfig } from './git-credentials.js';
-import { CLI_DIALECT, TERMINAL_COLS, TERMINAL_ROWS, type AgentCli } from '@atlas/shared';
+import { CLI_DIALECT, CLI_DIALECTS, cliBinaryFor, TERMINAL_COLS, TERMINAL_ROWS, type AgentCli } from '@atlas/shared';
 import { createScreenState } from './terminal-screen-state.js';
 import type { TerminalScreenState, WindowsPtyHostInfo } from './terminal-screen-state.js';
 
@@ -106,24 +106,6 @@ const IDLE_CHECK_INTERVAL_MS = 5_000;
 // Default threshold if the settings row hasn't been loaded yet (boot race
 // guard). Matches the DB default in migration 015.
 const IDLE_THRESHOLD_DEFAULT_MS = 300_000;
-// Allowed tools mirror agent-runner.ts plus a deliberate addition: the
-// Atlas MCP server is the whole point of in-app sessions (so the user
-// can talk Claude through dispatching agents). Task / WebFetch / WebSearch
-// stay disallowed to match the agent-runner stance -- the user can ask
-// Claude to call them explicitly and we'll add them in v2 if needed.
-const DEFAULT_ALLOWED_TOOLS = [
-    'mcp__atlas',
-    'mcp__playwright',
-    'mcp__claude_ai_Atlassian',
-    'Bash',
-    'Read',
-    'Write',
-    'Edit',
-    'Glob',
-    'Grep',
-].join(',');
-const DEFAULT_DISALLOWED_TOOLS = ['Task', 'WebFetch', 'WebSearch'].join(',');
-
 export interface WebSocketLike {
     send(data: string | Buffer | Uint8Array): void;
     close(): void;
@@ -234,8 +216,7 @@ export function resolveCliBinary(cli: CliKind): string {
     // ATLAS_CLAUDE_BINARY override) as `claude` — it *is* Claude Code, just
     // pointed at a different base URL by `ollamaEnv`. That also means the e2e
     // fake-claude fixture covers Ollama sessions with no extra plumbing.
-    if (CLI_DIALECT[cli] === 'copilot') return process.env['ATLAS_COPILOT_BINARY'] ?? 'copilot';
-    return process.env['ATLAS_CLAUDE_BINARY'] ?? 'claude';
+    return cliBinaryFor(cli, process.env);
 }
 
 /**
@@ -294,24 +275,7 @@ function buildCliArgs(params: {
     if (!params.sessionId) {
         throw new CliSessionSpawnError('pty_failed', `${params.cli} spawn requires a session id`);
     }
-    const args: string[] = [];
-    if (params.resume) {
-        args.push('--resume', params.sessionId);
-    } else {
-        args.push('--session-id', params.sessionId);
-    }
-    args.push('--model', params.model);
-    if (CLI_DIALECT[params.cli] === 'copilot') {
-        // Copilot uses one big "allow everything" switch instead of named
-        // allow/disallow lists. The user is at the terminal so any
-        // guardrails belong in repo config, not the spawn flags. Matches
-        // how agent-runner.ts invokes copilot for non-interactive jobs.
-        args.push('--allow-all-tools');
-    } else {
-        args.push('--allowedTools', DEFAULT_ALLOWED_TOOLS);
-        args.push('--disallowedTools', DEFAULT_DISALLOWED_TOOLS);
-    }
-    return args;
+    return CLI_DIALECTS[CLI_DIALECT[params.cli]].terminal({ model: params.model, cliSessionId: params.sessionId, resume: params.resume, mcp: null });
 }
 
 // Idle detector: fires `terminal.waiting_for_input` notifications when a

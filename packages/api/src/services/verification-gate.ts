@@ -149,7 +149,7 @@ function capLog(text: string): string {
  *
  * The hardening is the same one ADR 0020's pre-push gate has always used, and
  * it is load-bearing for a different reason now. Running an LLM-named string is
- * no new capability — `allowedToolsFor` hands the same agent unrestricted
+ * no new capability — the dialect's `--allowedTools` hands the same agent unrestricted
  * `Bash` in this same checkout, and it could have typed the command inline.
  * What IS new is that this runs unsupervised after the dispatch ended and its
  * output is persisted to `run_gate_results` and posted on the item. So:
