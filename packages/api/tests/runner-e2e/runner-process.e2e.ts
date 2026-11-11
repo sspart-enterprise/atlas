@@ -465,8 +465,9 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
 
     it('a) runs a Codex Task end to end on the runner and opens the PR', async () => {
         const agentIds = [...new Set(workflowsService.templateAgentIds('delivery'))];
-        const saved = await testDb.selectFrom('agents').select(['id', 'cli', 'model']).where('id', 'in', agentIds).execute();
-        await testDb.updateTable('agents').set({ cli: 'codex', model: 'gpt-5.3-codex' }).where('id', 'in', agentIds).execute();
+        const saved = await testDb.selectFrom('agents').select(['id', 'cli', 'model', 'prompt_md']).where('id', 'in', agentIds).execute();
+        // Only agents with a body get a staged `.claude/commands/atlas-<slug>.md`; the seeded ones here have none.
+        await testDb.updateTable('agents').set({ cli: 'codex', model: 'gpt-5.3-codex', prompt_md: 'Do the e2e step.' }).where('id', 'in', agentIds).execute();
         await testDb.updateTable('workflows').set({ raises_pr: true }).where('id', '=', workflowId).execute();
         try {
             const itemId = await queueTask(projectId, workflowId, admin.id, 'E2E Codex happy path');
@@ -499,7 +500,7 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
             expect(link.url).toMatch(/\/pull\/\d+$/);
         } finally {
             await testDb.updateTable('workflows').set({ raises_pr: false }).where('id', '=', workflowId).execute();
-            for (const s of saved) await testDb.updateTable('agents').set({ cli: s.cli, model: s.model }).where('id', '=', s.id).execute();
+            for (const s of saved) await testDb.updateTable('agents').set({ cli: s.cli, model: s.model, prompt_md: s.prompt_md }).where('id', '=', s.id).execute();
         }
     });
 
