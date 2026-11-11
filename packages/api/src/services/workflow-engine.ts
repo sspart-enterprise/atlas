@@ -2044,13 +2044,19 @@ function enqueueDispatch<T>(pass: () => Promise<T>): Promise<T> {
  * queued a Task never fails because dispatch did. The tick stays the fallback.
  */
 export function kickWorkflowDispatch(reason: string): Promise<void> {
-    queuedKick ??= enqueueDispatch(async () => {
+    if (queuedKick) return queuedKick;
+    // The catch also covers the dispatch lock itself (a Postgres blip), and the
+    // finally frees the slot even when the pass never ran.
+    const kick: Promise<void> = enqueueDispatch(async () => {
         queuedKick = null;
-        try {
-            await dispatchPass(new Date());
-        } catch (err) {
+        await dispatchPass(new Date());
+    })
+        .catch((err: unknown) => {
             console.warn(`[workflow-dispatch] kick (${reason}) failed: ${(err as Error).message}`);
-        }
-    });
-    return queuedKick;
+        })
+        .finally(() => {
+            if (queuedKick === kick) queuedKick = null;
+        });
+    queuedKick = kick;
+    return kick;
 }

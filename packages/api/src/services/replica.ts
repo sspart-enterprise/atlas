@@ -5,10 +5,12 @@ import { db } from '../db/kysely-client.js';
 import { executionMode } from './runner-exec.js';
 
 // One row per API process in `api_replicas`, heartbeated on the database clock.
-// A row silent for `deadMs` belongs to a dead replica: a survivor runs the dead
-// hooks with its id, then deletes it. A replica that finds its own row gone or
-// stale was declared dead while still alive (long GC, Postgres outage) and exits:
-// its runs were already retried elsewhere.
+// A row silent for `deadMs` belongs to a dead replica: a survivor claims it
+// (`claimed_by`), runs the dead hooks with its id, then deletes it. A replica
+// that finds its own row claimed or gone was declared dead while still alive
+// (long GC, a network partition) and exits: its runs are being retried
+// elsewhere. A row that merely went stale, because the database itself was
+// unreachable, is refreshed: nobody reaped it.
 
 /** Mutable for tests, like `runnerTimings`. */
 export const replicaTimings = { beatMs: 10_000, deadMs: 30_000 };
@@ -31,6 +33,8 @@ let live: readonly string[] = [];
 let timer: NodeJS.Timeout | null = null;
 let beating = false;
 let sweeping = false;
+/** Date.now() before which this replica claims nobody: its own beat lapsed, so peers' likely did too. */
+let claimHoldUntil = 0;
 let fenced: () => void = defaultOnFenced;
 
 function defaultOnFenced(): void {
@@ -66,34 +70,51 @@ export async function refreshLive(): Promise<void> {
     live = rows.map((r) => r.id);
 }
 
+/**
+ * The claim is a conditional UPDATE on the same row the victim's heartbeat
+ * updates, so the two serialize: either the victim beat first (no longer stale,
+ * not claimed) or the claim committed first (the victim's beat matches nothing
+ * and it fences). A claim that is ours, or whose claimer went quiet for
+ * deadMs, can be taken again, so a failed cleanup is retried.
+ */
 async function claimDead(): Promise<void> {
-    const dead = await db.selectFrom('api_replicas').select('id').where('id', '!=', id).where('heartbeat_at', '<', deadInterval()).execute();
+    if (Date.now() < claimHoldUntil) return;
+    const dead = await db
+        .updateTable('api_replicas')
+        .set({ claimed_by: id, claimed_at: sql<string>`now()` })
+        .where('id', '!=', id)
+        .where('heartbeat_at', '<', deadInterval())
+        .where((eb) => eb.or([eb('claimed_by', 'is', null), eb('claimed_by', '=', id), eb('claimed_at', '<', deadInterval())]))
+        .returning('id')
+        .execute();
     for (const { id: deadId } of dead) {
         try {
             for (const hook of replicaHooks.dead) await hook(deadId);
         } catch (err) {
-            // The row stays, so the next beat (here or on another survivor) retries.
+            // The row stays claimed (its replica stays fenced); our next beat retries, or a survivor once our claim ages.
             console.warn(`[replica] cleanup of dead replica ${deadId} failed: ${(err as Error).message}`);
             continue;
         }
-        await db.deleteFrom('api_replicas').where('id', '=', deadId).where('heartbeat_at', '<', deadInterval()).execute();
+        await db.deleteFrom('api_replicas').where('id', '=', deadId).where('claimed_by', '=', id).execute();
         console.log(`[replica] claimed dead replica ${deadId}`);
     }
 }
 
 /**
- * Refreshes this replica's own heartbeat, under the same staleness test a
- * survivor uses to claim it: once a row is stale it can never be refreshed,
- * so a survivor reaping it and the replica itself always agree it is dead.
+ * Refreshes this replica's own heartbeat unless a survivor has claimed the row.
+ * After a lapse (a database outage stales every row at once) it holds off
+ * claiming peers for deadMs, so they get a beat in before being reaped.
  */
 async function heartbeat(): Promise<boolean> {
-    const res = await db
-        .updateTable('api_replicas')
-        .set({ heartbeat_at: sql<string>`now()` })
-        .where('id', '=', id)
-        .where('heartbeat_at', '>=', deadInterval())
-        .executeTakeFirst();
-    if (res.numUpdatedRows > 0n) return true;
+    const { rows } = await sql<{ lapsed: boolean }>`
+        UPDATE api_replicas r SET heartbeat_at = now()
+        FROM (SELECT heartbeat_at FROM api_replicas WHERE id = ${id}) prev
+        WHERE r.id = ${id} AND r.claimed_by IS NULL
+        RETURNING prev.heartbeat_at < ${deadInterval()} AS lapsed`.execute(db);
+    if (rows[0]) {
+        if (rows[0].lapsed) claimHoldUntil = Date.now() + replicaTimings.deadMs;
+        return true;
+    }
     stopTimer();
     fenced();
     return false;
@@ -167,6 +188,7 @@ async function refuseLocalCluster(waitMs: number): Promise<void> {
 
 export async function startReplica(opts: { onFenced?: () => void; localWaitMs?: number } = {}): Promise<void> {
     fenced = opts.onFenced ?? defaultOnFenced;
+    claimHoldUntil = 0;
     await register();
     await refuseLocalCluster(opts.localWaitMs ?? 35_000);
     // This first beat may already claim a dead replica (this install's previous

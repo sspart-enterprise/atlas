@@ -10,7 +10,9 @@ export async function up(knex: Knex): Promise<void> {
             hostname text NOT NULL,
             execution text NOT NULL,
             started_at timestamptz NOT NULL DEFAULT now(),
-            heartbeat_at timestamptz NOT NULL DEFAULT now()
+            heartbeat_at timestamptz NOT NULL DEFAULT now(),
+            claimed_by text,
+            claimed_at timestamptz
         );
         CREATE TABLE cluster_ticks (name text PRIMARY KEY, last_run_at timestamptz NOT NULL);
         CREATE TABLE runner_device_codes (

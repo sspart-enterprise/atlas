@@ -605,6 +605,25 @@ describe('workflow engine — stop, reconcile, dispatch', () => {
         expect(live.map((r) => r.item_id)).toEqual(['ATL-2', 'ATL-3']);
     });
 
+    it('a kick whose dispatch lock cannot be taken resolves, and the next kick still dispatches', async () => {
+        await testDb.updateTable('workflows').set({ trigger: 'item_ready' }).where('id', '=', 'wf-dev').execute();
+        const realConnect = pg.Pool.prototype.connect;
+        let failed = 0;
+        const connect = vi.spyOn(pg.Pool.prototype, 'connect').mockImplementation(function (this: pg.Pool) {
+            if (this.options.application_name !== 'atlas-locks' || failed++ > 0) return realConnect.call(this);
+            return Promise.reject(new Error('lock pool down'));
+        } as never);
+        try {
+            await expect(kickWorkflowDispatch('blip')).resolves.toBeUndefined();
+            expect(failed).toBe(1);
+        } finally {
+            connect.mockRestore();
+        }
+        await testDb.updateTable('items').set({ workflow_id: 'wf-dev' }).where('id', '=', 'ATL-2').execute();
+        await kickWorkflowDispatch('after');
+        expect(vi.mocked(spawnAgentRun)).toHaveBeenCalledTimes(1);
+    });
+
     it('a scheduled project-level workflow starts when its cron fires', async () => {
         await testDb
             .insertInto('workflows')

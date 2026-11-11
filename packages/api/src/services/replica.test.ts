@@ -113,7 +113,7 @@ describe('replica registry', () => {
         expect(beat).not.toHaveBeenCalled();
     });
 
-    it('d2) a replica whose own row went stale is fenced, not revived, and never reaps itself', async () => {
+    it('d2) a replica whose own row went stale but was never claimed (a database outage) resumes beating', async () => {
         await testDb
             .updateTable('api_replicas')
             .set({ heartbeat_at: sql<string>`now() - make_interval(secs => ${(replicaTimings.deadMs + 1_000) / 1000})` })
@@ -124,9 +124,36 @@ describe('replica registry', () => {
             seen.push(id);
         });
         await beatOnce();
-        expect(onFenced).toHaveBeenCalledTimes(1);
+        expect(onFenced).not.toHaveBeenCalled();
         expect(seen).toEqual([]);
-        expect((await replicaRow(replicaId()))!.heartbeat_at.getTime()).toBeLessThan(Date.now() - replicaTimings.deadMs); // reason: only the heartbeat was changed
+        expect((await replicaRow(replicaId()))!.heartbeat_at.getTime()).toBeGreaterThan(Date.now() - 5_000); // reason: own row exists
+    });
+
+    it('d2b) a replica whose own row a survivor claimed is fenced, not revived', async () => {
+        await testDb
+            .updateTable('api_replicas')
+            .set({ claimed_by: 'peer1', claimed_at: sql<string>`now()` })
+            .where('id', '=', replicaId())
+            .execute();
+        await beatOnce();
+        expect(onFenced).toHaveBeenCalledTimes(1);
+    });
+
+    it('d2c) after its own heartbeat lapsed, a replica waits deadMs before claiming peers that lapsed in the same outage', async () => {
+        await testDb
+            .updateTable('api_replicas')
+            .set({ heartbeat_at: sql<string>`now() - make_interval(secs => ${(replicaTimings.deadMs + 1_000) / 1000})` })
+            .where('id', '=', replicaId())
+            .execute();
+        await insertReplica('peer2', { heartbeatAgoMs: replicaTimings.deadMs + 1_000 });
+        const seen: string[] = [];
+        replicaHooks.dead.push(async (id) => {
+            seen.push(id);
+        });
+        await beatOnce();
+        await beatOnce();
+        expect(seen).toEqual([]);
+        expect(await replicaRow('peer2')).toMatchObject({ claimed_by: null });
     });
 
     it('d3) a slow dead-replica cleanup does not hold up its own heartbeat', async () => {

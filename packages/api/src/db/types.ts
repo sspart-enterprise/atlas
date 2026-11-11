@@ -1157,6 +1157,9 @@ export interface ApiReplicasTable {
     execution: string;
     started_at: ColumnType<Date, string | undefined, never>;
     heartbeat_at: ColumnType<Date, string | undefined, string>;
+    /** Set by the survivor reaping this row; the replica itself never beats again once set. */
+    claimed_by: string | null;
+    claimed_at: TSD;
 }
 
 // Migration 023 — last run of each once-per-cluster tick, on the database clock.
