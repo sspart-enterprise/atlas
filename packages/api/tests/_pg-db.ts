@@ -93,6 +93,9 @@ const TRUNCATE_TABLES = [
     'jira_attachments',
     // Migration 010 — cascades from projects, but truncate runs before them.
     'jira_sources',
+    // Migration 019 — GitHub Issues bridge.
+    'github_issues',
+    'github_issue_sources',
     'items',
     // Migration 043 — a project's extra repos (ADR 0017).
     'project_repos',
