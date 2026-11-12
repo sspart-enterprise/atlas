@@ -18,11 +18,11 @@ Sign-in page. Offers whichever methods the install allows: the break-glass email
 ## Error copy
 | Source | Copy |
 |---|---|
-| `?error=domain_not_allowed` | Your email domain isn't allowed to sign in to this Atlas. |
+| `?error=domain_not_allowed` | Your email domain isn't allowed to sign in to this Atlas. Ask your Atlas admin to add it under Admin → SSO → Allowed domains. |
 | `?error=deactivated` | Your account is deactivated. Contact your Atlas admin. |
-| `?error=no_seat` | No seat available, contact your Atlas admin. (a NEW SSO user when active users ≥ licence seats) |
-| `?error=sso_failed` | Single sign-on failed. Try again or contact your Atlas admin. (SAML) |
-| `?error=oidc_failed` | Single sign-on failed. Try again or contact your Atlas admin. |
+| `?error=no_seat` | No seat available. Your Atlas admin can free one in Admin → Users or add seats in Admin → Licence. (a NEW SSO user when active users ≥ licence seats) |
+| `?error=sso_failed` | Single sign-on failed. Try again. If it keeps failing, your Atlas admin can sign in with the break-glass account and check Admin → SSO; the server log line starting [oidc] or [saml] has the reason. (SAML) |
+| `?error=oidc_failed` | Single sign-on failed. Try again. If it keeps failing, your Atlas admin can sign in with the break-glass account and check Admin → SSO; the server log line starting [oidc] or [saml] has the reason. |
 | `POST /auth/login` 401 | Invalid email or password |
 
 ## Why these affordances exist

@@ -6,6 +6,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type { ApiErrorKind } from '@atlas/shared';
 import { AtlasApiError } from '../api/api.js';
+import { hintOf } from '../utils/apiErrorToast.js';
 
 interface Props {
     /** The thrown value from a useMutation/useQuery onError or a try/catch. */
@@ -44,7 +45,7 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
                 cta: (
                     <Button
                         component={RouterLink}
-                        to="/credentials"
+                        to="/admin/credentials"
                         variant="outlined"
                         size="small"
                         sx={{ textTransform: 'none', fontWeight: 600 }}
@@ -60,7 +61,7 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
                 cta: (
                     <Button
                         component={RouterLink}
-                        to="/credentials"
+                        to="/admin/credentials"
                         variant="outlined"
                         size="small"
                         sx={{ textTransform: 'none', fontWeight: 600 }}
@@ -146,7 +147,29 @@ export function ApiErrorAlert({ error, contextLabel, actionSlot, sx }: Props): R
         );
     }
 
-    const { title, detail, cta } = copyForKind(error.kind, error.message, error.details);
+    // A hint from the server (ADR 0049) says what to do; it wins over the per-kind copy. Plain markup
+    // here, not FixHint: this alert sits in ProjectDetail's first visit (F20).
+    const hint = hintOf(error);
+    const { title, detail, cta } = hint
+        ? {
+              title: hint.message,
+              detail: (
+                  <>
+                      {hint.fix}
+                      {hint.command && (
+                          <Box component="code" sx={{ display: 'block', mt: 0.5, fontFamily: 'mono', fontSize: 12 }}>
+                              {hint.command}
+                          </Box>
+                      )}
+                  </>
+              ),
+              cta: hint.link && (
+                  <Button component={RouterLink} to={hint.link.href} variant="outlined" size="small" sx={{ textTransform: 'none', fontWeight: 600 }}>
+                      {hint.link.label}
+                  </Button>
+              ),
+          }
+        : copyForKind(error.kind, error.message, error.details);
     return (
         <Alert
             severity="error"

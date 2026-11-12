@@ -39,6 +39,7 @@ import { useProjects } from '../../hooks/useProjects.js';
 import { useTabParam } from '../../hooks/useTabParam.js';
 import { useDraftGuard } from '../../hooks/useDraftGuard.js';
 import { useToast } from '../../hooks/useToast.js';
+import { toastFromError } from '../../utils/apiErrorToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useSetPageTitle } from '../../components/shell/index.js';
@@ -302,10 +303,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
             const { run_id } = await start.mutateAsync({ workflowId: baseline.id });
             navigate(`/workflows/${baseline.id}/runs/${run_id}`);
         } catch (err) {
-            toast.show({
-                message: 'Could not start run',
-                detail: err instanceof Error ? err.message : String(err),
-            });
+            toast.show(toastFromError(err, navigate, 'Could not start run'));
         }
     }
 

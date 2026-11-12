@@ -22,7 +22,9 @@ import { useProjectRoles } from '../hooks/useTeam.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useCliModels } from '../hooks/useCliModels.js';
 import { flattenIssueTree, useIssues } from '../hooks/useIssues.js';
+import { useNavigate } from 'react-router-dom';
 import { useToast } from '../hooks/useToast.js';
+import { toastFromError } from '../utils/apiErrorToast.js';
 import { useRunnerMode } from '../hooks/useRunners.js';
 import { RunnerPicker } from './RunnerPicker.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
@@ -63,6 +65,7 @@ export function StartSessionDialog({
     const { data: cliModels = [] } = useCliModels();
     const createMutation = useCreateCliSession();
     const toast = useToast();
+    const navigate = useNavigate();
     const runnerMode = useRunnerMode();
     const [runnerId, setRunnerId] = useState('');
 
@@ -159,7 +162,7 @@ export function StartSessionDialog({
                 onCreated(created);
             },
             onError: (err: Error) => {
-                toast.show({ message: 'Could not start session', detail: err.message });
+                toast.show(toastFromError(err, navigate, 'Could not start session'));
             },
         });
     }

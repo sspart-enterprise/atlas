@@ -22,7 +22,9 @@ import { useRunnerMode } from '../hooks/useRunners.js';
 import { useCreateStandaloneCliSession } from '../hooks/useCliSessions.js';
 import { useCliModels } from '../hooks/useCliModels.js';
 import { useCredentials } from '../hooks/useCredentials.js';
+import { useNavigate } from 'react-router-dom';
 import { useToast } from '../hooks/useToast.js';
+import { toastFromError } from '../utils/apiErrorToast.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 
 // Standalone terminal — a PTY on a folder you pick, under a credential you
@@ -47,6 +49,7 @@ export function StartStandaloneSessionDialog({
     const { data: credentials = [] } = useCredentials();
     const createMutation = useCreateStandaloneCliSession();
     const toast = useToast();
+    const navigate = useNavigate();
     // Runner mode: the folder is on my runner's machine and its own git login applies.
     const runnerMode = useRunnerMode();
     const [runnerId, setRunnerId] = useState('');
@@ -109,7 +112,7 @@ export function StartStandaloneSessionDialog({
                 onCreated(created);
             },
             onError: (err: Error) => {
-                toast.show({ message: 'Could not open terminal', detail: err.message });
+                toast.show(toastFromError(err, navigate, 'Could not open terminal'));
             },
         });
     }

@@ -21,6 +21,7 @@ import {
     useUpdateWorkflow,
 } from '../hooks/useWorkflows.js';
 import { EmptyState } from '../components/EmptyState.js';
+import { FixHint } from '../components/FixHint.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { WorkflowQueueCard } from './queue/WorkflowQueueCard.js';
 import { UnassignedTasks } from './queue/UnassignedTasks.js';
@@ -64,7 +65,11 @@ export function Queue() {
     // A queued Task runs on its owner's runner, or a shared one its project allows; with none free it waits.
     const waitingOwners = (data?.owners_without_runner ?? []).map((id) => {
         const reason = data?.runner_wait_reasons?.[id];
-        return `Waiting for a runner for ${nameOf(id) ?? 'someone'}${reason ? `: ${reason}` : ''}`;
+        return {
+            id,
+            text: `Waiting for a runner for ${nameOf(id) ?? 'someone'}${reason ? `: ${reason}` : ''}`,
+            hint: data?.runner_wait_hints?.[id],
+        };
     });
     const total = (k: 'running' | 'queued' | 'waiting') =>
         entries.reduce((n, e) => n + e[k].length, 0);
@@ -110,8 +115,14 @@ export function Queue() {
 
             {waitingOwners.length > 0 && (
                 <Alert severity="info" sx={{ mb: 3 }}>
-                    {waitingOwners.join(' · ')}. Their queued Tasks start when one of their runners, or a shared
-                    runner the project allows, is online and free (
+                    {waitingOwners.map((w) => (
+                        <Box key={w.id} sx={{ mb: 1 }}>
+                            {w.text}
+                            <FixHint hint={w.hint} />
+                        </Box>
+                    ))}
+                    Their queued Tasks start when one of their runners, or a shared runner the project allows, is
+                    online and free (
                     <Link component={RouterLink} to="/runners">
                         My runners
                     </Link>
@@ -163,6 +174,7 @@ export function Queue() {
                             starting={startRun.isPending}
                             mayStart={mayStart}
                             waitReasons={data?.task_wait_reasons ?? {}}
+                            waitHints={data?.task_wait_hints}
                             onToggleActive={
                                 roleOf(entry.workflow.project_id).canAdmin
                                     ? (active) =>

@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import Link from '@mui/material/Link';
+import type { IFailureHint } from '@atlas/shared';
+import { useCurrentUser } from '../hooks/useAuth.js';
+import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+
+/**
+ * The fix for a failure (ADR 0049): what is wrong, what to do, the command to run and where to go.
+ * An `/admin` link is hidden from a viewer who is not an org admin (F17; the API strips it too).
+ */
+export function FixHint({ hint }: { hint: IFailureHint | null | undefined }) {
+    const me = useCurrentUser();
+    const [copied, setCopied] = useState(false);
+    if (!hint) return null;
+    const link = hint.link && (!hint.link.href.startsWith('/admin') || me?.org_role === 'admin') ? hint.link : null;
+    const copy = async (text: string) => {
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1500);
+        } catch {
+            // Clipboard can fail outside a secure context; the command is still selectable.
+        }
+    };
+    return (
+        <Box data-testid="fix-hint" sx={{ fontSize: 12.5, lineHeight: 1.55, mt: 0.5, flexBasis: '100%' }}>
+            <Box sx={{ fontWeight: 600 }}>{hint.message}</Box>
+            <Box>
+                <Box component="span" sx={{ fontWeight: 600 }}>
+                    Fix:
+                </Box>{' '}
+                {hint.fix}
+                {link && (
+                    <>
+                        {' '}
+                        <Link component={RouterLink} to={link.href} underline="always">
+                            {link.label}
+                        </Link>
+                    </>
+                )}
+            </Box>
+            {hint.command && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5 }}>
+                    <Box
+                        component="code"
+                        sx={{
+                            fontFamily: TYPOGRAPHY.fontFamilyMono,
+                            fontSize: 12,
+                            px: 1,
+                            py: 0.25,
+                            borderRadius: 1,
+                            bgcolor: 'action.hover',
+                            overflowWrap: 'anywhere',
+                        }}
+                    >
+                        {hint.command}
+                    </Box>
+                    <IconButton size="small" aria-label={copied ? 'Copied' : 'Copy command'} onClick={() => void copy(hint.command ?? '')} sx={{ p: 0.25 }}>
+                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }}>
+                            {copied ? 'check' : 'content_copy'}
+                        </Box>
+                    </IconButton>
+                </Box>
+            )}
+        </Box>
+    );
+}

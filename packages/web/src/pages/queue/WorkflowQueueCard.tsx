@@ -6,7 +6,8 @@ import LinearProgress from '@mui/material/LinearProgress';
 import Link from '@mui/material/Link';
 import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
-import type { ITask, IWorkflowQueueEntry, IWorkflowRunSummary } from '@atlas/shared';
+import type { IFailureHint, ITask, IWorkflowQueueEntry, IWorkflowRunSummary } from '@atlas/shared';
+import { FixHint } from '../../components/FixHint.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { itemPath } from '../../utils/itemPath.js';
 import { formatAbsolute } from '../../utils/time.js';
@@ -27,6 +28,8 @@ interface Props {
     starting: boolean;
     /** Why dispatch skips a queued Task right now, by Task id. */
     waitReasons: Record<string, string>;
+    /** The fix for each wait reason, same keys (worked out for the viewer by the server). */
+    waitHints?: Record<string, IFailureHint> | undefined;
 }
 
 const NODE_LABEL = {
@@ -153,6 +156,7 @@ export function WorkflowQueueCard({
     mayStart,
     starting,
     waitReasons,
+    waitHints = {},
 }: Props) {
     const { workflow: wf, running, waiting, queued } = entry;
     const active = wf.status === 'active';
@@ -280,6 +284,7 @@ export function WorkflowQueueCard({
                                 {r.park_reason}
                             </Typography>
                         )}
+                        <FixHint hint={r.park_hint} />
                     </Row>
                 ))}
             </Section>
@@ -337,6 +342,7 @@ export function WorkflowQueueCard({
                                 {waitReasons[t.id]}
                             </Typography>
                         )}
+                        <FixHint hint={waitHints[t.id]} />
                     </Row>
                 ))}
             </Section>

@@ -27,6 +27,7 @@ import { useToast } from '../../hooks/useToast.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useSetPageTitle } from '../../components/shell/index.js';
+import { FixHint } from '../../components/FixHint.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
@@ -310,6 +311,11 @@ function RunBanner({ run, itemPath }: { run: IWorkflowRunDetail; itemPath: strin
                 {run.park_reason && (
                     <Box component="span" sx={{ display: 'block', fontWeight: 600, mb: 0.5 }}>
                         {run.park_reason}
+                    </Box>
+                )}
+                {run.park_hint && (
+                    <Box sx={{ mb: 1 }}>
+                        <FixHint hint={run.park_hint} />
                     </Box>
                 )}
                 The run is waiting for you.{' '}

@@ -21,7 +21,7 @@ Watch one workflow run move node-by-node: the run's `graph_snapshot` on a read-o
 
 **Banner**
 - Any step whose `outcome_summary` starts with "Simulated run" → warning "Simulated run: its agent steps did not call a real AI CLI. The runner was started with `ATLAS_AI_ENABLED=false`…" above the status banner (the run payload names no runner, so the steps are the signal).
-- `waiting_for_owner` → warning led by `park_reason`, then "The run is waiting for you. Reply on the item to continue — open {item}." (project runs: "Resume it when you are ready."). A Task run held by a parked sub-task reads `Sub-task <id> is waiting for you: <reason>`; replying on either the sub-task or the Task resumes both.
+- `waiting_for_owner` → warning led by `park_reason`, then, when the run has a `park_hint` (Wave 11, ADR 0049), `FixHint` (`components/FixHint.tsx`): the hint's message, `Fix: <fix>` with its link (a `RouterLink`; an `/admin` link is hidden from a viewer who is not an org admin, F17), and the command in mono with a **Copy command** button; then "The run is waiting for you. Reply on the item to continue — open {item}." (project runs: "Resume it when you are ready."). A Task run held by a parked sub-task reads `Sub-task <id> is waiting for you: <reason>`; replying on either the sub-task or the Task resumes both.
 - `completed` with a PR → success "Delivered — open the pull request".
 - `error` → "The run stopped on an error. Check the failed step's log."
 

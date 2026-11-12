@@ -11,6 +11,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useToast } from '../../hooks/useToast.js';
+import { toastFromError } from '../../utils/apiErrorToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { PromptPreviewDialog } from './PromptPreviewDialog.js';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
@@ -35,11 +36,7 @@ export function RunNowDialog({ open, agent, onClose }: Props) {
             onClose();
             navigate(`/agents/${agent.id}/runs/${runId}`);
         },
-        onError: (e) =>
-            toast.show({
-                message: 'Could not start run',
-                detail: (e as Error).message,
-            }),
+        onError: (e) => toast.show(toastFromError(e, navigate, 'Could not start run')),
     });
 
     const [previewOpen, setPreviewOpen] = useState(false);
