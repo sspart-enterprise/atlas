@@ -3,6 +3,7 @@ import type { FastifyRequest } from 'fastify';
 import type { IRunner, IRunnerCheckoutInfo, IRunnerConnectRequest, IRunnerDetail, IRunnerDeviceCode, IRunnerDeviceToken, IRunnerJob, IRunnerRecentRun, UpdateRunnerInput, WorkflowRunStatus } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
+import { isoAt } from '../utils/iso.js';
 import { auditFrom, writeAudit } from './audit.js';
 import { decrypt, encrypt } from './crypto.js';
 import { publicOrigin } from './principal.js';
@@ -241,10 +242,10 @@ export async function listRunners(filter: { userId?: string; id?: string } = {})
         capabilities: normalizeCapabilities(r.capabilities),
         last_seen_at: iso(r.last_seen_at),
         revoked_at: iso(r.revoked_at),
-        created_at: iso(r.created_at) ?? '',
+        created_at: isoAt(r.created_at),
         live_jobs: jobs
             .filter((j) => j.runner_id === r.id)
-            .map((j): IRunnerJob => ({ ...j, created_at: iso(j.created_at) ?? '', started_at: iso(j.started_at), finished_at: iso(j.finished_at) })),
+            .map((j): IRunnerJob => ({ ...j, created_at: isoAt(j.created_at), started_at: iso(j.started_at), finished_at: iso(j.finished_at) })),
     }));
 }
 
@@ -290,7 +291,7 @@ export async function getRunnerDetail(id: string, visible: readonly string[] | n
                 item_title: r.item_title ?? null,
                 item_type: r.item_type ?? null,
                 status: r.status as WorkflowRunStatus,
-                started_at: iso(r.started_at) ?? '',
+                started_at: isoAt(r.started_at),
                 finished_at: iso(r.finished_at),
             }),
         ),

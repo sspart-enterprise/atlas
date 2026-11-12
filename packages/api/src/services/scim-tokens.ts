@@ -4,6 +4,7 @@ import { sql } from 'kysely';
 import type { IScimToken, IScimTokenCreated } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
+import { iso, isoAt } from '../utils/iso.js';
 import { auditFrom } from './audit.js';
 import { requireUser } from './principal.js';
 
@@ -20,7 +21,6 @@ export interface ScimTokenRow {
 
 const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
 
-const iso = (v: unknown): string | null => (v instanceof Date ? v.toISOString() : (v as string | null));
 
 export function isScimToken(token: string): boolean {
     return token.startsWith(TOKEN_PREFIX);
@@ -60,7 +60,7 @@ export async function listScimTokens(): Promise<IScimToken[]> {
         .orderBy('created_at', 'desc')
         .orderBy('id', 'desc')
         .execute();
-    return rows.map((r) => ({ ...r, created_at: iso(r.created_at) ?? '', last_used_at: iso(r.last_used_at) }));
+    return rows.map((r) => ({ ...r, created_at: isoAt(r.created_at), last_used_at: iso(r.last_used_at) }));
 }
 
 export async function createScimToken(req: FastifyRequest, label: string): Promise<IScimTokenCreated> {
@@ -72,7 +72,7 @@ export async function createScimToken(req: FastifyRequest, label: string): Promi
         .returning(['id', 'label', 'created_by', 'created_at', 'last_used_at'])
         .executeTakeFirstOrThrow();
     await auditFrom(req, 'scim_token.create', { type: 'scim_token', id: row.id }, { label });
-    return { token: { ...row, created_at: iso(row.created_at) ?? '', last_used_at: iso(row.last_used_at) }, secret };
+    return { token: { ...row, created_at: isoAt(row.created_at), last_used_at: iso(row.last_used_at) }, secret };
 }
 
 export async function revokeScimToken(req: FastifyRequest, id: string): Promise<void> {

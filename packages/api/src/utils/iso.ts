@@ -11,3 +11,8 @@ export function iso(value: unknown): string | null {
     if (value instanceof Date) return value.toISOString();
     return String(value);
 }
+
+/** `iso` for a column that is never null (NOT NULL, or filtered `IS NOT NULL`). */
+export function isoAt(value: unknown): string {
+    return value instanceof Date ? value.toISOString() : String(value);
+}

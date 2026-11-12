@@ -22,14 +22,17 @@ interface GeminiModelPrices {
     cache_read: number;
 }
 
+// ponytail: price unverified for gemini-3.5-flash (pilot P11); this is the
+// Gemini 3 Flash list price, the nearest published row.
+const FLASH: GeminiModelPrices = { input: 0.5, output: 3.0, cache_read: 0.05 };
+// ponytail: price unverified for gemini-3.1-flash-lite (pilot P11); this is
+// the Gemini 2.5 Flash-Lite list price, the nearest published row.
+const FLASH_LITE: GeminiModelPrices = { input: 0.1, output: 0.4, cache_read: 0.025 };
+
 const GEMINI_MODEL_PRICING: Record<string, GeminiModelPrices> = {
     'gemini-2.5-pro': { input: 1.25, output: 10.0, cache_read: 0.125 },
-    // ponytail: price unverified for gemini-3.5-flash (pilot P11); this is the
-    // Gemini 3 Flash list price, the nearest published row.
-    'gemini-3.5-flash': { input: 0.5, output: 3.0, cache_read: 0.05 },
-    // ponytail: price unverified for gemini-3.1-flash-lite (pilot P11); this is
-    // the Gemini 2.5 Flash-Lite list price, the nearest published row.
-    'gemini-3.1-flash-lite': { input: 0.1, output: 0.4, cache_read: 0.025 },
+    'gemini-3.5-flash': FLASH,
+    'gemini-3.1-flash-lite': FLASH_LITE,
 };
 
 const DEAREST: GeminiModelPrices = Object.values(GEMINI_MODEL_PRICING).reduce((a, b) => (b.output > a.output ? b : a));
@@ -46,7 +49,7 @@ export function geminiPrices(model: string): GeminiModelPrices {
     const exact = GEMINI_MODEL_PRICING[model];
     if (exact) return exact;
     // flash-lite before flash: every flash-lite name also contains "flash".
-    if (model.includes('flash-lite')) return GEMINI_MODEL_PRICING['gemini-3.1-flash-lite'] ?? DEAREST;
-    if (model.includes('flash')) return GEMINI_MODEL_PRICING['gemini-3.5-flash'] ?? DEAREST;
+    if (model.includes('flash-lite')) return FLASH_LITE;
+    if (model.includes('flash')) return FLASH;
     return DEAREST;
 }

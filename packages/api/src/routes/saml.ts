@@ -10,7 +10,7 @@ import { SsoLoginError } from '../services/sso-provision.js';
 
 function requestMeta(req: FastifyRequest): { ip: string | null; user_agent: string | null } {
     const ua = req.headers['user-agent'];
-    return { ip: req.ip ?? null, user_agent: typeof ua === 'string' ? ua : null };
+    return { ip: req.ip, user_agent: typeof ua === 'string' ? ua : null };
 }
 
 // The code goes in the URL, the reason only in the log; never the response itself.

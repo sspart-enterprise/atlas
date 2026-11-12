@@ -66,7 +66,7 @@ export async function runnersRoutes(app: FastifyInstance) {
         const body = RunnerApproveSchema.parse(req.body);
         // A shared runner has no owner and serves the org: org admins only.
         const user = body.shared ? requireOrgAdmin(req) : requireUser(req);
-        const approved = await approveDeviceCode(body.user_code, user.id, body.approve, req.ip ?? null, body.shared ? { labels: body.labels ?? [] } : null);
+        const approved = await approveDeviceCode(body.user_code, user.id, body.approve, req.ip, body.shared ? { labels: body.labels ?? [] } : null);
         if (body.approve && !approved) throw new ApiError('not_found', 'This code is unknown or expired. Run atlas-runner configure again.', 404);
         return reply.send({ approved: Boolean(approved), runner_id: approved?.runner_id ?? null });
     });
@@ -82,7 +82,7 @@ export async function runnersRoutes(app: FastifyInstance) {
     app.patch('/api/admin/runners/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         const patch = UpdateRunnerSchema.parse(req.body);
-        return reply.send(await updateRunner(id, patch, requireUser(req).id, req.ip ?? null));
+        return reply.send(await updateRunner(id, patch, requireUser(req).id, req.ip));
     });
 
     // The Runner page. Checkouts and runs only from projects the viewer can see.
@@ -96,7 +96,7 @@ export async function runnersRoutes(app: FastifyInstance) {
     app.patch('/api/runners/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         const patch = OwnRunnerLabelsSchema.parse(req.body);
-        return reply.send(await updateRunner(id, patch, requireUser(req).id, req.ip ?? null));
+        return reply.send(await updateRunner(id, patch, requireUser(req).id, req.ip));
     });
 
     // Re-check: the runner answers with a `capabilities` frame, which updates the row.
@@ -109,7 +109,7 @@ export async function runnersRoutes(app: FastifyInstance) {
     app.delete('/api/runners/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         const user = requireUser(req);
-        await revokeRunner(id, user.id, req.ip ?? null);
+        await revokeRunner(id, user.id, req.ip);
         return reply.status(204).send();
     });
 

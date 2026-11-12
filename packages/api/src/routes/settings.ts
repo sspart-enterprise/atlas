@@ -48,7 +48,7 @@ export async function settingsRoutes(app: FastifyInstance) {
     app.put('/api/admin/email', async (req, reply) => {
         const admin = requireOrgAdmin(req);
         const body = UpdateEmailSettingsSchema.parse(req.body);
-        return reply.send(await updateEmailSettings(body, { user_id: admin.id, ip: req.ip ?? null }));
+        return reply.send(await updateEmailSettings(body, { user_id: admin.id, ip: req.ip }));
     });
 
     // The test mail goes to the admin who clicked, with the saved settings.

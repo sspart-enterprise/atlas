@@ -15,7 +15,7 @@ export async function licenseRoutes(app: FastifyInstance) {
     app.put('/api/admin/license', async (req, reply) => {
         const admin = requireOrgAdmin(req);
         const { license } = LicenseUploadSchema.parse(req.body);
-        await installLicense(license, { user_id: admin.id, ip: req.ip ?? null }, 'upload');
+        await installLicense(license, { user_id: admin.id, ip: req.ip }, 'upload');
         await reloadLicenseEverywhere();
         return reply.send(await getLicenseStatus(true));
     });

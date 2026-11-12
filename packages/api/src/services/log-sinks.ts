@@ -12,7 +12,7 @@ import type {
 import { db } from '../db/kysely-client.js';
 import type { DB, LogSinksTable } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
-import { iso } from '../utils/iso.js';
+import { iso, isoAt } from '../utils/iso.js';
 import { writeAudit } from './audit.js';
 import { withAdvisoryLock } from './cluster-lock.js';
 import { decrypt, encrypt } from './crypto.js';
@@ -73,8 +73,8 @@ function checkedCa(pem: string | null | undefined): string | null {
 
 function health(s: SinkRow): LogSinkHealth {
     if (!s.enabled) return 'off';
-    const err = s.last_error_at ? Date.parse(iso(s.last_error_at) ?? '') : null;
-    const ok = s.last_delivered_at ? Date.parse(iso(s.last_delivered_at) ?? '') : null;
+    const err = s.last_error_at ? Date.parse(isoAt(s.last_error_at)) : null;
+    const ok = s.last_delivered_at ? Date.parse(isoAt(s.last_delivered_at)) : null;
     if (err !== null && (ok === null || err > ok)) return 'failing';
     return ok === null ? 'new' : 'ok';
 }
@@ -107,8 +107,8 @@ async function readSinks(ex: Transaction<DB> | typeof db, id?: string): Promise<
         last_delivered_at: iso(r.last_delivered_at),
         last_error: r.last_error,
         last_error_at: iso(r.last_error_at),
-        created_at: iso(r.created_at) ?? '',
-        updated_at: iso(r.updated_at) ?? '',
+        created_at: isoAt(r.created_at),
+        updated_at: isoAt(r.updated_at),
     }));
 }
 
@@ -352,10 +352,10 @@ export async function listDeadLetters(id: string): Promise<ILogSinkDeadLetter[]>
     return rows.map((r) => ({
         audit_id: String(r.audit_id),
         action: r.action as AuditAction,
-        created_at: iso(r.created_at) ?? '',
+        created_at: isoAt(r.created_at),
         attempts: r.attempts,
         last_error: r.last_error,
-        dead_at: iso(r.dead_at) ?? '',
+        dead_at: isoAt(r.dead_at),
     }));
 }
 

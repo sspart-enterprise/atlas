@@ -21,7 +21,7 @@ import { toPublicUser } from '../services/users.js';
 
 function requestMeta(req: FastifyRequest): { ip: string | null; user_agent: string | null } {
     const ua = req.headers['user-agent'];
-    return { ip: req.ip ?? null, user_agent: typeof ua === 'string' ? ua : null };
+    return { ip: req.ip, user_agent: typeof ua === 'string' ? ua : null };
 }
 
 // Identity routes. The public ones are listed in PUBLIC_ROUTES
@@ -61,7 +61,7 @@ export async function authRoutes(app: FastifyInstance) {
         const user = requireUser(req);
         const token = readCookie(req.headers['cookie'], SESSION_COOKIE);
         if (token) await deleteSession(token);
-        await writeAudit({ user_id: user.id, action: 'auth.logout', ip: req.ip ?? null });
+        await writeAudit({ user_id: user.id, action: 'auth.logout', ip: req.ip });
         return reply.status(204).header('set-cookie', clearSessionCookie()).send();
     });
 
@@ -74,7 +74,7 @@ export async function authRoutes(app: FastifyInstance) {
     app.put('/api/admin/sso', async (req, reply) => {
         const admin = requireOrgAdmin(req);
         const body = UpdateSsoSchema.parse(req.body);
-        const org = await updateSso(body, { user_id: admin.id, ip: req.ip ?? null });
+        const org = await updateSso(body, { user_id: admin.id, ip: req.ip });
         resetOidcCache();
         return reply.send(org);
     });

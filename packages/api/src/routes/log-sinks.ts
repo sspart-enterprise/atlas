@@ -14,7 +14,7 @@ import { requireOrgAdmin } from '../services/principal.js';
 
 // Admin → Audit → Log streaming (ADR 0045). Access rules live in services/authz-routes.ts;
 // every write is a signed-in org admin's, never a run's.
-const actor = (req: FastifyRequest): Actor => ({ user_id: requireOrgAdmin(req).id, ip: req.ip ?? null });
+const actor = (req: FastifyRequest): Actor => ({ user_id: requireOrgAdmin(req).id, ip: req.ip });
 const idOf = (req: FastifyRequest) => (req.params as { id: string }).id;
 
 export async function logSinksRoutes(app: FastifyInstance) {

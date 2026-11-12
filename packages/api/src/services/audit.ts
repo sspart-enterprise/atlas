@@ -41,7 +41,7 @@ export async function auditFrom(
     const userId = p?.kind === 'user' ? p.user.id : p?.kind === 'run' ? p.run.user_id : null;
     // Decision 20: a SCIM change is the system's (user_id null), marked with the token that made it.
     const full = p?.kind === 'scim' ? { ...detail, via: 'scim', scim_token_id: p.token.id } : detail;
-    await writeAudit({ user_id: userId, action, target_type: target.type, target_id: target.id, detail: full, ip: req.ip ?? null });
+    await writeAudit({ user_id: userId, action, target_type: target.type, target_id: target.id, detail: full, ip: req.ip });
 }
 
 /** Which keys a replace-all secret write adds, changes and removes — never the values. */
