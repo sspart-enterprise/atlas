@@ -427,6 +427,10 @@ export async function projectsRoutes(app: FastifyInstance) {
             await auditFrom(req, 'project.shared_runners', { type: 'project', id }, { from: before.shared_runners, to: project.shared_runners });
             void kickWorkflowDispatch('project_updated');
         }
+        // Dropping a required tool can start a Task that was waiting for a runner with it.
+        if (body.required_tools !== undefined && JSON.stringify(body.required_tools) !== JSON.stringify(before.required_tools)) {
+            void kickWorkflowDispatch('project_updated');
+        }
         return reply.send(project);
     });
 

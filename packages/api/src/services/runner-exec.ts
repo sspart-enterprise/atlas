@@ -147,15 +147,9 @@ export async function runnerCommand(
     return 'output' in result ? { ...result, output: redactSecretValues(result.output, mask) } : { ...result, reason: redactSecretValues(result.reason, mask) };
 }
 
-/** Why a Task cannot start on any runner open to it right now (the Queue shows it). */
-export const RUNNER_WAIT = {
-    none: 'no runner online',
-    busy: 'all runners busy (max_parallel_jobs)',
-    gh: 'GitHub CLI not logged in',
-    glab: 'GitLab CLI not logged in',
-    cli: (name: string) => `missing CLI ${name}`,
-    labels: (missing: string[]) => `no runner labelled ${missing.join(', ')}`,
-} as const;
+import { RUNNER_WAIT } from './failure-hints.js';
+
+export { RUNNER_WAIT };
 
 type PrCli = 'gh' | 'glab';
 /** The order a missing login is reported in. */
@@ -201,9 +195,11 @@ export async function runnerFit(
     repoIds: string[] | null = null,
 ): Promise<{ runner_id: string } | { reason: string }> {
     const online = onlineRunnerIds();
-    const shared = projectId
-        ? !!(await db.selectFrom('projects').select('shared_runners').where('id', '=', projectId).executeTakeFirst())?.shared_runners
-        : false;
+    const project = projectId
+        ? await db.selectFrom('projects').select(['shared_runners', 'required_tools']).where('id', '=', projectId).executeTakeFirst()
+        : undefined;
+    const shared = !!project?.shared_runners;
+    const requiredTools = project?.required_tools ?? [];
     if ((!userId && !shared) || online.length === 0) return { reason: RUNNER_WAIT.none };
     const rows = await db
         .selectFrom('runners as r')
@@ -227,6 +223,9 @@ export async function runnerFit(
         if (!caps) return RUNNER_WAIT.none;
         const labels = workflow.runner_labels.filter((l) => !r.labels.includes(l));
         if (labels.length > 0) return RUNNER_WAIT.labels(nowhere.length > 0 ? nowhere : labels);
+        // Before the simulated shortcut: setup scripts and Script steps run for real even with AI off.
+        const tool = requiredTools.find((t) => !caps.tools[t]);
+        if (tool) return RUNNER_WAIT.tool(tool);
         if (caps.simulated) return null;
         const cli = dialects.find((d) => !caps[d]);
         if (cli) return RUNNER_WAIT.cli(cli);

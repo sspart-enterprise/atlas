@@ -283,6 +283,7 @@ export const projectsService = {
             team_id?: string | null | undefined;
             branch_prefix?: string | undefined;
             shared_runners?: boolean | undefined;
+            required_tools?: string[] | undefined;
         },
     ): Promise<IProject> {
         const keys = Object.keys(data).filter((k) => data[k as keyof typeof data] !== undefined);

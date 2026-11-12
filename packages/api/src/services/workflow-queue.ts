@@ -13,14 +13,16 @@ import { asRunSummary, workflowsService } from './workflows.js';
 
 const LIVE = ['running', 'waiting_for_owner'] as const;
 const LOGIN_WAITS = new Set<string>([RUNNER_WAIT.gh, RUNNER_WAIT.glab]);
+/** A wait that depends on the Task's repos or project, not only on its owner: filed under the Task. */
+const perTask = (reason: string) => LOGIN_WAITS.has(reason) || reason.startsWith(RUNNER_WAIT.tool(''));
 
 /**
  * Why queued Tasks cannot start on any runner open to them (`runnerFit`, the
  * check dispatch itself makes), judged per owner, project and repos since a
  * project may allow shared runners and each repo's host needs its own CLI login.
  * Owned Tasks report by owner (the Queue names them); a Task with no owner,
- * which only a shared runner can take, and a missing CLI login, which depends
- * on the Task's repos, by Task id.
+ * which only a shared runner can take, a missing CLI login, which depends
+ * on the Task's repos, and a missing tool, which depends on its project, by Task id.
  */
 async function runnerWaitReasons(
     entries: Array<{ workflow: IWorkflow; queued: ITask[] }>,
@@ -37,7 +39,7 @@ async function runnerWaitReasons(
             if (!fits.has(key)) fits.set(key, runnerFit(owner, workflow, task.project_id, task.repo_ids));
             const fit = await fits.get(key);
             if (fit && 'reason' in fit) {
-                if (owner && !LOGIN_WAITS.has(fit.reason)) byOwner[owner] = fit.reason;
+                if (owner && !perTask(fit.reason)) byOwner[owner] = fit.reason;
                 else byTask[task.id] = fit.reason;
             }
         }
