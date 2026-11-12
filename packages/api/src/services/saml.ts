@@ -232,12 +232,11 @@ function identityFrom(profile: Profile, o: SamlOrg): ISsoIdentity {
 }
 
 async function verify(
+    o: SamlOrg,
     body: Record<string, string>,
     flowCookie: string | null,
     meta: { ip: string | null; user_agent: string | null },
 ): Promise<{ user: UserRow; session: { token: string; expires_at: Date } }> {
-    // F5: before the library runs, so a stored-but-inactive IdP can sign no one in.
-    const o = await activeSamlOrg();
     const SAMLResponse = body['SAMLResponse'];
     if (typeof SAMLResponse !== 'string' || SAMLResponse === '') throw fail('no SAMLResponse');
     // Decoded exactly as the library decodes it, so both read the same bytes.
@@ -272,11 +271,15 @@ export async function finishSamlLogin(
     flowCookie: string | null,
     meta: { ip: string | null; user_agent: string | null },
 ): Promise<{ user: UserRow; session: { token: string; expires_at: Date } }> {
+    // F5: before the library runs, so a stored-but-inactive IdP can sign no one in.
+    // Outside the audit (M2): junk POSTed to the ACS of an install without SAML writes no row.
+    const o = await activeSamlOrg();
     try {
-        return await verify(body, flowCookie, meta);
+        return await verify(o, body, flowCookie, meta);
     } catch (err) {
-        // No reason or response content in the audit row: the reason goes to the log only.
-        if (err instanceof SsoLoginError) await writeAudit({ user_id: null, action: 'auth.login_failed', detail: { method: 'saml' }, ip: meta.ip });
+        // Every failure is audited (ADR 0043 decision 11), with no reason or response
+        // content in the row: the reason goes to the log only.
+        await writeAudit({ user_id: null, action: 'auth.login_failed', detail: { method: 'saml' }, ip: meta.ip });
         throw err;
     }
 }

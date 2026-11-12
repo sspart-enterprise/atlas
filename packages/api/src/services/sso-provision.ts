@@ -55,6 +55,12 @@ export async function provisionSsoUser(
     const isAdmin = !!adminGroup && (groups ?? []).includes(adminGroup);
     const name = id.name?.trim() || email;
 
+    // Two tabs (or a SCIM create) racing the same first login: the loser hits a
+    // unique key. Signing in again finds the winner's row, so it is a retryable failure.
+    const raced = (err: unknown): never => {
+        if ((err as { code?: string }).code === '23505') throw new SsoLoginError(failed, 'a concurrent first login; sign in again');
+        throw err;
+    };
     let user = await db
         .selectFrom('users')
         .selectAll()
@@ -81,7 +87,8 @@ export async function provisionSsoUser(
                 .where(column, 'is', null)
                 .$if(id.protocol === 'saml', (qb) => qb.where('password_hash', 'is', null))
                 .returningAll()
-                .executeTakeFirst();
+                .executeTakeFirst()
+                .catch(raced);
             if (!linked) throw new SsoLoginError(failed, 'account is linked to another identity');
             user = linked;
         } else {
@@ -101,7 +108,7 @@ export async function provisionSsoUser(
                     },
                     trx
                 );
-            });
+            }).catch(raced);
         }
     }
     if (user.status !== 'active') throw new SsoLoginError('deactivated', 'user is deactivated');
