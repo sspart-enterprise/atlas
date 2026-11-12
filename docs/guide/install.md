@@ -492,9 +492,47 @@ balancer sees `/api/ready` turn 503 and routes around it. Design and limits: ADR
 
 ## 7b. Streaming the audit log
 
-Org admins add log sinks in **Admin → Audit → Log streaming**: an HTTPS webhook or an RFC 5424 syslog receiver over TLS (RFC 5425 framing, port 6514 by default). Delivery is at least once; dedupe on the event `id`. Design and limits: ADR 0045.
+A **log sink** is a place Atlas sends every audit event as it happens: an HTTPS webhook, or an RFC 5424 syslog receiver over TLS (RFC 5425 framing, port 6514 by default). Org admins add up to 10 sinks in **Admin → Audit → Log streaming** (an 11th is refused with 409). Design and limits: ADR 0045. The load, soak and replica-kill proofs are pending the test phase.
 
-**Syslog receivers must accept messages over 2048 octets.** RFC 5425 only requires 2048, and Atlas sends each audit event whole, so a large event can go over it. Raise the limit (rsyslog `$MaxMessageSize 64k`, syslog-ng `log-msg-size(65536)`), or large events may be truncated or dropped. A batch counts as delivered once every frame is flushed and the receiver then closes the connection or stays quiet for 2 s.
+**Who can use it.** Org admins only. An agent's run token cannot read or change sinks, or export the audit log. Downloading the audit log (CSV or NDJSON, with the page's filters) and exporting a Task's transcript are themselves audited (`audit.export`, `transcript.export`). Both carry user emails and IP addresses. Transcript and run-log downloads from a Task or terminal follow the access rules of the page they are downloaded from.
+
+**Where Atlas may connect.** Atlas connects directly: there is no HTTPS proxy support, so the API host needs direct egress to the receiver. Private ranges are allowed (RFC 1918, `fc00::/7`), since an on-prem SIEM lives there. Refused: loopback, link-local (`169.254.0.0/16`, `fe80::/10`), cloud metadata addresses (`fd00:ec2::254`, `100.100.100.200`), `0.0.0.0/8`, multicast and broadcast, including those hidden inside IPv6 forms (mapped, NAT64, 6to4, Teredo). Redirects are never followed. TLS is always verified; a receiver with a private CA needs its **CA PEM** pasted into the sink (it replaces the default roots).
+
+### Webhook
+
+Atlas POSTs a JSON array of events (each: `id`, `created_at`, `user_id`, `user_email`, `runner_id`, `action`, `target_type`, `target_id`, `detail`, `ip`). Headers: `X-Atlas-Signature: t=<unix>,v1=<hex>` and `X-Atlas-Delivery` (a fresh UUID per attempt, for your logs). Answer 2xx. A 400, 413 or 422 counts as a rejection of that content; anything else (including 3xx, 401, 403, 404, 429, 5xx, a timeout) is retried with backoff.
+
+The URL must be `https://` and carry **no credentials** (user:password in the URL is refused). Atlas sends no other auth header, so **Splunk HEC and Datadog cannot be targeted directly: put a small relay in front that checks the signature and adds their `Authorization` or API key.**
+
+Verify the signature over the raw body, with the secret shown once when the sink was created:
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+function verify(rawBody, header, secret) {
+    const parts = Object.fromEntries(header.split(',').map((p) => p.split('=')));
+    const t = Number(parts.t);
+    if (!t || Math.abs(Date.now() / 1000 - t) > 300) return false; // older than 5 minutes
+    const want = createHmac('sha256', secret).update(`${t}.${rawBody}`).digest();
+    const got = Buffer.from(parts.v1 ?? '', 'hex');
+    return got.length === want.length && timingSafeEqual(got, want);
+}
+```
+
+### Syslog
+
+One RFC 5425 frame per event: `<length> <PRI>1 <timestamp> <host> atlas - <action> [atlas@32473 id="…" user="…" target="type:id"] <event JSON>`. `32473` is the IANA documentation enterprise number; Atlas has no registered one. Null fields are left out of the structured data.
+
+**Receivers must accept messages over 2048 octets.** RFC 5425 only requires 2048, and Atlas sends each event whole, so a large one can go over it. Raise the limit (rsyslog `$MaxMessageSize 64k`, syslog-ng `log-msg-size(65536)`), or large events may be truncated or dropped. A batch counts as delivered once every frame is flushed and the receiver then closes the connection, or 2 s pass with no error. A receiver that drops events after accepting the bytes loses them, as with any TCP syslog.
+
+### Delivery
+
+- **At least once.** A retry can resend an event the receiver already has: **dedupe on the event `id`** (the audit row id). Events go in `id` order per sink; a row that commits late arrives late, a retried dead letter arrives out of order, and a lost cluster lock can briefly duplicate and reorder. Order by `id` when it matters.
+- **Backlog.** A sink that cannot deliver keeps its events (retry after 5 s, doubling to 1 h). At 1,000,000 queued events Atlas turns the sink off, audits it, and notifies the org admins in the app and outward (Slack, Telegram and the other channels, as budgets do): the `log_sink.disabled` alert. Re-enable or delete the sink after fixing the receiver.
+- **Dead letters** (webhook only). An event the receiver rejects 5 times is set aside. The sink's panel lists them with **Retry** (queue it again) and **Discard**. They count toward the cap. Syslog has no per-event answer and never dead-letters.
+- **Backfill.** On create, or when turning a sink on, an optional "send events from" date queues the older audit rows. Without it the stream starts from now. A backfill briefly pauses audit writes across the org (up to 2 s waiting, then a short catch-up) so that no event is missed; if the log is busy Atlas answers 409 "busy, try again": repeat the request. A disabled sink queues nothing.
+- **Test send** posts one synthetic `log_sink.test` event straight to the receiver. Health per sink: `ok`, `failing`, `new`, `off`, with pending and dead counts.
+- **Throughput** is about 1,000 events/s per sink against a 100 ms receiver, far above audit volume.
 
 ## 8. Backups and restore
 

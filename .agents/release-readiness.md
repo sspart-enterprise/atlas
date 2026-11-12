@@ -66,6 +66,9 @@ Each feature in the release has its own row, proven both by tests and once by ha
 | Guard-rails Discard rolls back | `Guardrails.test.tsx` "Discard rolls edits, adds and deletes back…", `e2e/flows/guardrails-global.spec.ts` | edit, delete, add, Discard: the rules are as before |
 | SAML 2.0 SSO (ADR 0043) | test phase (pending): `routes/saml.test.ts` (XSW1–8, comment injection, unsigned assertion, two assertions, foreign key and stripped KeyInfo, expiry and skew, audience, issuer, Destination and Recipient, replay across two app instances, SHA-1, InResponseTo, IdP-initiated with a foreign RelayState, rotation), `services/saml-cache.test.ts`, `services/saml-metadata.test.ts`, `AdminSso.test.tsx`, `e2e/flows/saml-login.spec.ts` | with a real Okta and a real Entra ID tenant: configure from their metadata, sign in from Atlas and from the app tile (switch on), confirm the team mapping, rotate the certificate |
 | SCIM 2.0 (ADR 0044) | test phase (pending): `routes/scim.test.ts` (Okta and Entra request shapes), `services/scim.test.ts`, `e2e/flows/scim-deprovision.spec.ts` | Okta "Test API credentials" and Entra "Test connection" pass; assign, update, unassign a person and push a group from each; unassigning signs them out within one request |
+| Audit export (CSV / NDJSON, filters) | test phase (pending): `audit.test.ts`, `users.test.ts`, `AdminAudit.test.tsx`, `e2e/pages/admin-audit.spec.ts` | open the CSV in Excel: a cell `=1+1` shows as text |
+| Log streaming (ADR 0045) | test phase (pending): the G17 tests, plus the load/soak and replica-kill proofs | point a sink at the customer's real SIEM (P9) |
+| Transcript export gaps | test phase (pending): `tasks.test.ts` g–h, `TerminalHistory.test.tsx`, `e2e/flows/transcript-export.spec.ts` | export a Task that parked once: its zip has the park in `run-…-events.json` |
 
 ## 7. Hygiene
 
@@ -77,7 +80,7 @@ Each feature in the release has its own row, proven both by tests and once by ha
 
 ## The last 5% — not provable in-house
 
-The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot-checklist.md) (P1–P8).
+The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot-checklist.md) (P1–P9).
 
 - A real corporate IdP (group claims, conditional access) — mocked by `_mock-oidc.ts`.
 - Corporate proxies between runner and server; GitHub Enterprise Server.
