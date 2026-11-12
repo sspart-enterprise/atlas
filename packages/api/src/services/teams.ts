@@ -23,6 +23,12 @@ function conflictOr(err: unknown): never {
     throw err;
 }
 
+/** A SCIM group write's transaction; `after` runs once it has committed. */
+export interface IIdpTx {
+    trx: Transaction<DB>;
+    after: Array<() => Promise<void>>;
+}
+
 interface ITeamInput {
     name: string;
     /** Omitted = unchanged (update) or none (create); null = cleared. */
@@ -81,7 +87,7 @@ export const teamsService = {
                 from: before.name,
                 to: input.name,
                 ...(idp_group !== before.idp_group ? { idp_group: { from: before.idp_group, to: idp_group } } : {}),
-            },
+            }
         );
         return teamOr404(id);
     },
@@ -104,7 +110,7 @@ export const teamsService = {
                       eb
                           .selectFrom('teams')
                           .select(['id', eb.val(userId).as('user_id'), eb.val('member').as('role')])
-                          .where('idp_group', 'in', list),
+                          .where('idp_group', 'in', list)
                   )
                   .onConflict((oc) => oc.columns(['team_id', 'user_id']).doNothing())
                   .returning('team_id')
@@ -126,9 +132,14 @@ export const teamsService = {
                     action: 'team.member.add',
                     target_type: 'team',
                     target_id: a.team_id,
-                    detail: { user_id: userId, role: 'member', via: 'sso', group: groupOf.get(a.team_id) },
+                    detail: {
+                        user_id: userId,
+                        role: 'member',
+                        via: 'sso',
+                        group: groupOf.get(a.team_id),
+                    },
                 },
-                trx,
+                trx
             );
         }
         for (const r of removed) {
@@ -138,9 +149,14 @@ export const teamsService = {
                     action: 'team.member.remove',
                     target_type: 'team',
                     target_id: r.team_id,
-                    detail: { user_id: userId, role: r.role, via: 'sso', group: groupOf.get(r.team_id) },
+                    detail: {
+                        user_id: userId,
+                        role: r.role,
+                        via: 'sso',
+                        group: groupOf.get(r.team_id),
+                    },
                 },
-                trx,
+                trx
             );
         }
         return added.length + removed.length > 0;
@@ -193,15 +209,18 @@ export const teamsService = {
 
     /**
      * SCIM Groups: add people as `member` (an existing member's role stays).
-     * Only password-less accounts: a break-glass account is never touched
-     * (decision 13, F11). Ids that are neither added nor already members are
-     * logged once at warn (decision 17).
+     * Only password-less accounts: a break-glass or unknown id is skipped
+     * (decision 13, F11) and logged once at warn (decision 17). With `tx`, the
+     * writes join that transaction and the audit and SSE refresh are queued in
+     * `tx.after` to run once it has committed.
      */
-    async addIdpMembers(req: FastifyRequest, teamId: string, userIds: readonly string[]): Promise<void> {
+    async addIdpMembers(req: FastifyRequest, teamId: string, userIds: readonly string[], tx?: IIdpTx): Promise<void> {
         const ids = [...new Set(userIds)];
         if (ids.length === 0) return;
-        const team = await teamOr404(teamId);
-        const added = await db
+        const q = tx?.trx ?? db;
+        const team = await q.selectFrom('teams').selectAll().where('id', '=', teamId).executeTakeFirst();
+        if (!team) throw new ApiError('not_found', 'Team not found', 404);
+        const added = await q
             .insertInto('team_members')
             .columns(['team_id', 'user_id', 'role'])
             .expression((eb) =>
@@ -209,44 +228,65 @@ export const teamsService = {
                     .selectFrom('users')
                     .select([eb.val(teamId).as('team_id'), 'id', eb.val('member').as('role')])
                     .where('id', 'in', ids)
-                    .where('password_hash', 'is', null),
+                    .where('password_hash', 'is', null)
             )
             .onConflict((oc) => oc.columns(['team_id', 'user_id']).doNothing())
             .returning('user_id')
             .execute();
-        for (const a of added) {
-            await auditFrom(req, 'team.member.add', { type: 'team', id: teamId }, { user_id: a.user_id, role: 'member', group: team.idp_group });
-            await refreshStreamScopes(a.user_id);
-        }
+        const effects = async () => {
+            for (const a of added) {
+                await auditFrom(
+                    req,
+                    'team.member.add',
+                    { type: 'team', id: teamId },
+                    { user_id: a.user_id, role: 'member', group: team.idp_group }
+                );
+                await refreshStreamScopes(a.user_id);
+            }
+        };
+        if (tx) tx.after.push(effects);
+        else await effects();
         const done = new Set(added.map((a) => a.user_id));
         const rest = ids.filter((i) => !done.has(i));
         if (rest.length > 0) {
-            const known = await db
+            const known = await q
                 .selectFrom('team_members')
                 .select('user_id')
                 .where('team_id', '=', teamId)
                 .where('user_id', 'in', rest)
                 .execute();
             const skipped = rest.filter((i) => !known.some((k) => k.user_id === i));
-            if (skipped.length > 0) appLog().warn(`[scim] group ${teamId}: skipped ${skipped.length} id(s) that are not SCIM-visible users`);
+            if (skipped.length > 0)
+                appLog().warn(`[scim] group ${teamId}: skipped ${skipped.length} id(s) that are not SCIM-visible users`);
         }
     },
 
-    /** SCIM Groups: remove people (password-less accounts only, F11), keeping their role in the audit row. */
-    async removeIdpMembers(req: FastifyRequest, teamId: string, userIds: readonly string[]): Promise<void> {
+    /** SCIM Groups: remove people (password-less accounts only, F11); `tx` as for `addIdpMembers`. */
+    async removeIdpMembers(req: FastifyRequest, teamId: string, userIds: readonly string[], tx?: IIdpTx): Promise<void> {
         const ids = [...new Set(userIds)];
         if (ids.length === 0) return;
-        const team = await teamOr404(teamId);
-        const removed = await db
+        const q = tx?.trx ?? db;
+        const team = await q.selectFrom('teams').selectAll().where('id', '=', teamId).executeTakeFirst();
+        if (!team) throw new ApiError('not_found', 'Team not found', 404);
+        const removed = await q
             .deleteFrom('team_members')
             .where('team_id', '=', teamId)
             .where('user_id', 'in', ids)
             .where('user_id', 'in', (eb) => eb.selectFrom('users').select('id').where('password_hash', 'is', null))
             .returning(['user_id', 'role'])
             .execute();
-        for (const r of removed) {
-            await auditFrom(req, 'team.member.remove', { type: 'team', id: teamId }, { user_id: r.user_id, role: r.role, group: team.idp_group });
-            await refreshStreamScopes(r.user_id);
-        }
+        const effects = async () => {
+            for (const r of removed) {
+                await auditFrom(
+                    req,
+                    'team.member.remove',
+                    { type: 'team', id: teamId },
+                    { user_id: r.user_id, role: r.role, group: team.idp_group }
+                );
+                await refreshStreamScopes(r.user_id);
+            }
+        };
+        if (tx) tx.after.push(effects);
+        else await effects();
     },
 };

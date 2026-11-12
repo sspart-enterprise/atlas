@@ -8,7 +8,7 @@ import { ApiError } from '../utils/errors.js';
 import { auditFrom } from './audit.js';
 import { seatAvailable } from './license.js';
 import { publicOrigin } from './principal.js';
-import { teamsService } from './teams.js';
+import { teamsService, type IIdpTx } from './teams.js';
 import { adminUpdateUser, createUser, findUserByEmail, type UserRow } from './users.js';
 
 // SCIM 2.0 Users (RFC 7643 / 7644; ADR 0044). SCIM never sees a break-glass
@@ -21,7 +21,7 @@ export class ScimError extends ApiError {
         kind: ConstructorParameters<typeof ApiError>[0],
         message: string,
         status: number,
-        public readonly scimType: 'invalidFilter' | 'invalidValue' | 'uniqueness',
+        public readonly scimType: 'invalidFilter' | 'invalidValue' | 'invalidPath' | 'uniqueness'
     ) {
         super(kind, message, status);
     }
@@ -30,12 +30,18 @@ export class ScimError extends ApiError {
 const FILTER = /^\s*(userName|externalId|emails(?:\.value)?|emails\[type eq "work"\]\.value)\s+eq\s+"((?:[^"\\]|\\.)*)"\s*$/i;
 
 /** The only filters Okta and Entra send for Users; any other is refused, never guessed at. */
-export function parseUserFilter(filter: string): { attr: 'userName' | 'externalId' | 'email'; value: string } {
+export function parseUserFilter(filter: string): {
+    attr: 'userName' | 'externalId' | 'email';
+    value: string;
+} {
     const m = FILTER.exec(filter);
     if (!m) throw new ScimError('validation_error', 'Unsupported filter', 400, 'invalidFilter');
     const name = (m[1] ?? '').toLowerCase();
     const value = (m[2] ?? '').replace(/\\(["\\])/g, '$1');
-    return { attr: name === 'username' ? 'userName' : name === 'externalid' ? 'externalId' : 'email', value };
+    return {
+        attr: name === 'username' ? 'userName' : name === 'externalid' ? 'externalId' : 'email',
+        value,
+    };
 }
 
 export interface IScimUserChange {
@@ -53,8 +59,7 @@ const text = (max: number) => z.string().trim().max(max);
 const { userName: UserNameSchema, externalId: ExternalIdSchema, emails: EmailsSchema } = ScimUserSchema.shape;
 
 type Emails = NonNullable<z.infer<typeof EmailsSchema>>;
-const emailOf = (emails: Emails | null | undefined): string | undefined =>
-    (emails?.find((e) => e.primary === true) ?? emails?.[0])?.value;
+const emailOf = (emails: Emails | null | undefined): string | undefined => (emails?.find((e) => e.primary === true) ?? emails?.[0])?.value;
 
 /** One attribute Atlas keeps; every other one is ignored, not refused (decision 15). */
 function applyAttr(out: IScimUserChange, key: string, value: unknown): void {
@@ -137,7 +142,11 @@ export function toScimUser(row: UserRow): Record<string, unknown> {
         name: { formatted: row.display_name },
         emails: [{ value: row.email, type: 'work', primary: true }],
         active: row.status === 'active',
-        meta: { resourceType: 'User', created: iso(row.created_at), location: `${publicOrigin()}/api/scim/v2/Users/${row.id}` },
+        meta: {
+            resourceType: 'User',
+            created: iso(row.created_at),
+            location: `${publicOrigin()}/api/scim/v2/Users/${row.id}`,
+        },
     };
 }
 
@@ -152,7 +161,7 @@ export async function findScimUser(id: string): Promise<UserRow> {
 export async function listScimUsers(
     filter: string | undefined,
     startIndex: number,
-    count: number,
+    count: number
 ): Promise<{ total: number; rows: UserRow[] }> {
     let q = scimVisible();
     if (filter !== undefined) {
@@ -163,16 +172,21 @@ export async function listScimUsers(
         // Decision 14: a JIT-created person (no scim_user_name yet) is found through their email, so the IdP links, not duplicates.
         else {
             q = q.where((eb) =>
-                eb.or([
-                    eb(sql`lower(scim_user_name)`, '=', lower),
-                    eb.and([eb('scim_user_name', 'is', null), eb('email', '=', lower)]),
-                ]),
+                eb.or([eb(sql`lower(scim_user_name)`, '=', lower), eb.and([eb('scim_user_name', 'is', null), eb('email', '=', lower)])])
             );
         }
     }
     const [{ n }, rows] = await Promise.all([
-        q.clearSelect().select((eb) => eb.fn.countAll<string>().as('n')).executeTakeFirstOrThrow(),
-        q.orderBy('created_at').orderBy('id').offset(startIndex - 1).limit(count).execute(),
+        q
+            .clearSelect()
+            .select((eb) => eb.fn.countAll<string>().as('n'))
+            .executeTakeFirstOrThrow(),
+        q
+            .orderBy('created_at')
+            .orderBy('id')
+            .offset(startIndex - 1)
+            .limit(count)
+            .execute(),
     ]);
     return { total: Number(n), rows };
 }
@@ -239,7 +253,7 @@ export async function createScimUser(req: FastifyRequest, change: IScimUserChang
                     scim_user_name: userName,
                     scim_external_id: change.externalId ?? null,
                 },
-                trx,
+                trx
             );
         })
         .catch(uniqueConflict);
@@ -254,12 +268,7 @@ export async function createScimUser(req: FastifyRequest, change: IScimUserChang
  * so every deactivation side effect, the seat rule and the last-admin rule run
  * exactly as on Admin → Users.
  */
-export async function updateScimUser(
-    req: FastifyRequest,
-    id: string,
-    change: IScimUserChange,
-    mode: 'put' | 'patch',
-): Promise<UserRow> {
+export async function updateScimUser(req: FastifyRequest, id: string, change: IScimUserChange, mode: 'put' | 'patch'): Promise<UserRow> {
     let row = await findScimUser(id);
     const emailIn = mode === 'put' ? (change.email ?? change.userName) : change.email;
     const next: Updateable<UsersTable> = {};
@@ -351,26 +360,37 @@ export function groupChangeFromPatch(ops: ScimPatchOp[]): IScimGroupChange {
         const m = path ? MEMBER_PATH.exec(path) : null;
         if (m) {
             const one = m[1]?.replace(/\\(["\\])/g, '$1');
-            if (op.op === 'add') addTo(memberIds(op.value));
-            else if (op.op === 'replace') {
-                out.replaceMembers = memberIds(op.value);
-                out.add = [];
-                out.remove = [];
-            } else if (one !== undefined) removeFrom([one]);
-            else {
-                const ids = memberIds(op.value);
+            if (op.op === 'remove') {
                 // F23 (RFC 7644 §3.5.2.2): `remove` on members with no value removes every member.
-                if (op.value === undefined || op.value === null) {
+                if (one !== undefined) removeFrom([one]);
+                else if (op.value === undefined || op.value === null) {
                     out.replaceMembers = [];
                     out.add = [];
                     out.remove = [];
-                } else removeFrom(ids);
+                } else removeFrom(memberIds(op.value));
+            } else if (one !== undefined) {
+                // Atlas stores nothing on a member but its id, so a filtered add or replace has nothing to change: refuse, never widen to the whole list.
+                throw new ScimError('validation_error', 'A filtered members path is only supported for remove', 400, 'invalidPath');
+            } else if (op.op === 'add') addTo(memberIds(op.value));
+            else if (Array.isArray(op.value)) {
+                // Only an explicit list (`[]` included) replaces; a replace with no value changes nothing.
+                out.replaceMembers = memberIds(op.value);
+                out.add = [];
+                out.remove = [];
             }
         } else if (op.op === 'remove') continue;
         else if (path) setAttr(path, op.value);
-        // Okta: `replace` with no path and an object value (`{ displayName }`; its `id` is ignored).
+        // Okta: `replace` with no path and an object value (`{ displayName }`; its `id` is ignored). `members` in it applies too.
         else if (op.value && typeof op.value === 'object' && !Array.isArray(op.value)) {
-            for (const [k, v] of Object.entries(op.value)) setAttr(k, v);
+            for (const [k, v] of Object.entries(op.value)) {
+                if (k.toLowerCase() !== 'members') setAttr(k, v);
+                else if (op.op === 'add') addTo(memberIds(v));
+                else if (Array.isArray(v)) {
+                    out.replaceMembers = memberIds(v);
+                    out.add = [];
+                    out.remove = [];
+                }
+            }
         }
     }
     return out;
@@ -395,7 +415,11 @@ export function toScimGroup(team: ITeam, members: ScimMember[] | null): Record<s
         displayName: team.name,
         ...(team.idp_group !== team.name && team.idp_group ? { externalId: team.idp_group } : {}),
         ...(members ? { members: members.map((m) => ({ value: m.user_id, display: m.email })) } : {}),
-        meta: { resourceType: 'Group', created: iso(team.created_at), location: `${publicOrigin()}/api/scim/v2/Groups/${team.id}` },
+        meta: {
+            resourceType: 'Group',
+            created: iso(team.created_at),
+            location: `${publicOrigin()}/api/scim/v2/Groups/${team.id}`,
+        },
     };
 }
 
@@ -426,16 +450,24 @@ export async function scimMembersOf(teamIds: string[]): Promise<Map<string, Scim
 export async function listScimGroups(
     filter: string | undefined,
     startIndex: number,
-    count: number,
+    count: number
 ): Promise<{ total: number; rows: ITeam[] }> {
     let q = mappedTeams();
     if (filter !== undefined) {
         const { attr, value } = parseGroupFilter(filter);
-        q = q.where(attr === 'displayName' ? 'name' : 'idp_group', '=', value);
+        q = attr === 'displayName' ? q.where(sql`lower(name)`, '=', value.toLowerCase()) : q.where('idp_group', '=', value);
     }
     const [{ n }, rows] = await Promise.all([
-        q.clearSelect().select((eb) => eb.fn.countAll<string>().as('n')).executeTakeFirstOrThrow(),
-        q.orderBy('created_at').orderBy('id').offset(startIndex - 1).limit(count).execute(),
+        q
+            .clearSelect()
+            .select((eb) => eb.fn.countAll<string>().as('n'))
+            .executeTakeFirstOrThrow(),
+        q
+            .orderBy('created_at')
+            .orderBy('id')
+            .offset(startIndex - 1)
+            .limit(count)
+            .execute(),
     ]);
     return { total: Number(n), rows };
 }
@@ -446,55 +478,119 @@ function teamClash(err: unknown): never {
     throw err;
 }
 
-/** A member id must be a SCIM-visible user: unknown and break-glass ids are 400, not a silent skip. */
-async function assertVisibleUsers(ids: readonly string[]): Promise<void> {
-    const want = [...new Set(ids)];
-    if (want.length === 0) return;
-    const found = await db.selectFrom('users').select('id').where('id', 'in', want).where('password_hash', 'is', null).execute();
-    const have = new Set(found.map((f) => f.id));
-    const missing = want.filter((i) => !have.has(i));
-    if (missing.length > 0) {
-        throw new ScimError('validation_error', `Unknown member id: ${missing.slice(0, 5).join(', ')}`, 400, 'invalidValue');
-    }
-}
-
-async function applyMembers(req: FastifyRequest, team: ITeam, change: IScimGroupChange): Promise<void> {
+/** Unknown and break-glass member ids are skipped by the team functions (F11), never refused. */
+async function applyMembers(req: FastifyRequest, tx: IIdpTx, teamId: string, change: IScimGroupChange): Promise<void> {
     if (change.replaceMembers) {
         const want = new Set(change.replaceMembers);
-        const current = (await scimMembersOf([team.id])).get(team.id) ?? [];
-        await teamsService.removeIdpMembers(req, team.id, current.filter((m) => !want.has(m.user_id)).map((m) => m.user_id));
-        await teamsService.addIdpMembers(req, team.id, [...want]);
+        const rows = await tx.trx
+            .selectFrom('team_members as tm')
+            .innerJoin('users as u', 'u.id', 'tm.user_id')
+            .select('tm.user_id')
+            .where('tm.team_id', '=', teamId)
+            .where('u.password_hash', 'is', null)
+            .execute();
+        await teamsService.removeIdpMembers(
+            req,
+            teamId,
+            rows.map((r) => r.user_id).filter((i) => !want.has(i)),
+            tx
+        );
+        await teamsService.addIdpMembers(req, teamId, [...want], tx);
     }
-    await teamsService.addIdpMembers(req, team.id, change.add);
-    await teamsService.removeIdpMembers(req, team.id, change.remove);
+    await teamsService.addIdpMembers(req, teamId, change.add, tx);
+    await teamsService.removeIdpMembers(req, teamId, change.remove, tx);
 }
 
-/** F12: links only by `idp_group = key`; a team that merely has that name is never taken over. */
+/** One transaction per write: the team row is locked so concurrent pushes serialise; audit and SSE run after commit (M1). */
+async function inTeamTx<T>(teamId: string, work: (tx: IIdpTx) => Promise<T>): Promise<T> {
+    const tx: Pick<IIdpTx, 'after'> = { after: [] };
+    const result = await db.transaction().execute(async (trx) => {
+        const locked = await trx
+            .selectFrom('teams')
+            .select('id')
+            .where('id', '=', teamId)
+            .where('idp_group', 'is not', null)
+            .forUpdate()
+            .executeTakeFirst();
+        if (!locked) throw new ApiError('not_found', 'Group not found', 404);
+        return work({ trx, ...tx });
+    });
+    for (const f of tx.after) await f();
+    return result;
+}
+
+/**
+ * F12: links only by `idp_group = key`; a team that merely has that name is never taken over.
+ * Linking an existing group only ADDS the given members (I1); it never removes anyone.
+ */
 export async function createScimGroup(req: FastifyRequest, change: IScimGroupChange): Promise<ITeam> {
     const name = change.displayName ?? '';
     const key = change.externalId ?? name;
-    await assertVisibleUsers([...(change.replaceMembers ?? []), ...change.add]);
     let team = await db.selectFrom('teams').selectAll().where('idp_group', '=', key).executeTakeFirst();
     if (!team) {
-        const clash = await db.selectFrom('teams').select('id').where('name', '=', name).executeTakeFirst();
+        const clash = await db
+            .selectFrom('teams')
+            .select('id')
+            .where(sql`lower(name)`, '=', name.toLowerCase())
+            .executeTakeFirst();
         if (clash) {
-            throw new ScimError('conflict', 'A team with that name exists and is not mapped to an IdP group; map it on Admin → Teams', 409, 'uniqueness');
+            throw new ScimError(
+                'conflict',
+                'A team with that name exists and is not mapped to an IdP group; map it on Admin → Teams',
+                409,
+                'uniqueness'
+            );
         }
         team = await teamsService.create(req, { name, idp_group: key }).catch(teamClash);
     }
-    await applyMembers(req, team, { ...change, remove: [] });
+    const add = [...(change.replaceMembers ?? []), ...change.add];
+    const id = team.id;
+    await inTeamTx(id, (tx) => applyMembers(req, tx, id, { add, remove: [] }));
     return team;
 }
 
 /** PUT and PATCH. `idp_group` follows a rename only when it equalled the old name (decision 16). */
 export async function updateScimGroup(req: FastifyRequest, id: string, change: IScimGroupChange): Promise<ITeam> {
-    let team = await findScimTeam(id);
-    await assertVisibleUsers([...(change.replaceMembers ?? []), ...change.add]);
-    const name = change.displayName ?? team.name;
-    const idp_group = change.externalId ?? (team.idp_group === team.name ? name : team.idp_group);
-    if (name !== team.name || idp_group !== team.idp_group) team = await teamsService.update(req, id, { name, idp_group }).catch(teamClash);
-    await applyMembers(req, team, change);
-    return team;
+    return inTeamTx(id, async (tx) => {
+        const before = await tx.trx.selectFrom('teams').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
+        const name = change.displayName ?? before.name;
+        const idp_group = change.externalId ?? (before.idp_group === before.name ? name : before.idp_group);
+        if (name !== before.name || idp_group !== before.idp_group) {
+            await tx.trx
+                .updateTable('teams')
+                .set({ name, idp_group })
+                .where('id', '=', id)
+                .execute()
+                .catch((err: unknown) => {
+                    const { code, constraint } = err as { code?: string; constraint?: string };
+                    if (code === '23505') {
+                        throw new ScimError(
+                            'conflict',
+                            constraint === 'teams_idp_group_key'
+                                ? 'Another team is already mapped to that group'
+                                : 'A team with that name already exists',
+                            409,
+                            'uniqueness'
+                        );
+                    }
+                    throw err;
+                });
+            tx.after.push(() =>
+                auditFrom(
+                    req,
+                    'team.update',
+                    { type: 'team', id },
+                    {
+                        from: before.name,
+                        to: name,
+                        ...(idp_group !== before.idp_group ? { idp_group: { from: before.idp_group, to: idp_group } } : {}),
+                    }
+                )
+            );
+        }
+        await applyMembers(req, tx, id, change);
+        return { ...before, name, idp_group };
+    });
 }
 
 /** DELETE unmaps the team: the team, its projects and its people stay. */
