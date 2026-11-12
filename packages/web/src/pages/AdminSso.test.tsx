@@ -5,30 +5,20 @@ import { http, HttpResponse } from 'msw';
 import type { IOrgSettings } from '@atlas/shared';
 import { server } from '../test-setup.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
-import { makeUser } from '../test-utils/factories.js';
+import { makeOrgSettings, makeUser } from '../test-utils/factories.js';
 import { AdminSso } from './AdminSso.js';
 
 const BASE = 'http://localhost:3000/api';
 
-const org: IOrgSettings = {
-    org_name: 'Acme',
+const org: IOrgSettings = makeOrgSettings({
     public_url: null,
-    scheduling_timezone: 'UTC',
-    local_login_enabled: true,
     oidc_issuer: 'https://idp.acme.io',
     oidc_client_id: 'atlas',
     oidc_client_secret_set: true,
     oidc_allowed_domains: ['acme.io'],
     oidc_admin_group: 'atlas-admins',
-    oidc_groups_scope: 'groups',
-    oidc_groups_claim: 'groups',
-    guardrails_published_at: null,
     ai_enabled: false,
-    github_host: 'github.com',
-    gitlab_host: 'gitlab.com',
-    bitbucket_dc_host: null,
-    trial: false,
-};
+});
 
 function renderSso(role: 'admin' | 'member' = 'admin', settings: IOrgSettings = org) {
     server.use(

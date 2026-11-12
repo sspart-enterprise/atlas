@@ -2,6 +2,7 @@ import type { IOrgSettings } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { githubHost } from './github-host.js';
 import { bitbucketDcHost, gitlabHost } from './git-providers/provider-id.js';
+import { publicOrigin } from './principal.js';
 import { isTrial } from '../config.js';
 
 // The org singleton (`org_settings`). Secrets never leave as
@@ -21,6 +22,18 @@ export async function getOrgSettings(): Promise<IOrgSettings> {
         oidc_admin_group: row.oidc_admin_group,
         oidc_groups_scope: row.oidc_groups_scope,
         oidc_groups_claim: row.oidc_groups_claim,
+        // Placeholders until Task 2 reads the SAML columns.
+        sso_protocol: 'oidc',
+        saml_idp_entity_id: null,
+        saml_idp_sso_url: null,
+        saml_idp_certs: [],
+        saml_email_attribute: null,
+        saml_name_attribute: null,
+        saml_groups_attribute: null,
+        saml_idp_initiated: false,
+        saml_sp_entity_id: `${publicOrigin()}/api/auth/saml/metadata`,
+        saml_acs_url: `${publicOrigin()}/api/auth/saml/acs`,
+        scim_base_url: `${publicOrigin()}/api/scim/v2`,
         guardrails_published_at: row.guardrails_published_at ? new Date(row.guardrails_published_at).toISOString() : null,
         ai_enabled: process.env['ATLAS_AI_ENABLED'] === 'true',
         github_host: githubHost(),

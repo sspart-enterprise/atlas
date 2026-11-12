@@ -277,7 +277,8 @@ export type UpdateOrgSettingsInput = Partial<
 >;
 
 /** PUT /admin/sso body — mirrors `UpdateSsoSchema`; omit `client_secret` to keep the saved one. */
-export interface UpdateSsoInput {
+export interface IUpdateOidcSso {
+    protocol?: 'oidc';
     issuer: string;
     client_id: string;
     client_secret?: string;
@@ -285,7 +286,23 @@ export interface UpdateSsoInput {
     admin_group: string;
     groups_scope?: string;
     groups_claim?: string;
+    local_login_enabled?: boolean;
 }
+
+/** PUT /admin/sso body for SAML; omit `idp_metadata_xml` to keep the stored IdP. */
+export interface IUpdateSamlSso {
+    protocol: 'saml';
+    idp_metadata_xml?: string;
+    allowed_domains: string[];
+    admin_group: string;
+    email_attribute?: string | null;
+    name_attribute?: string | null;
+    groups_attribute?: string | null;
+    idp_initiated?: boolean;
+    local_login_enabled?: boolean;
+}
+
+export type UpdateSsoInput = IUpdateOidcSso | IUpdateSamlSso;
 
 /** PUT /admin/email body — mirrors `UpdateEmailSettingsSchema`; omit `password` to keep the stored one. */
 export interface UpdateEmailInput {

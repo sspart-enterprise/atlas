@@ -487,10 +487,34 @@ export const LoginSchema = z.object({
 });
 
 /** PUT /api/admin/sso — omit `client_secret` to keep the stored one. */
-export const UpdateSsoSchema = SsoConfigSchema.extend({
+const UpdateOidcSsoSchema = SsoConfigSchema.extend({
+    // An old client sending no `protocol` still means OIDC.
+    protocol: z.literal('oidc').optional(),
     client_secret: z.string().min(1).optional(),
     local_login_enabled: z.boolean().optional(),
 });
+
+const SamlAttrName = z.string().trim().min(1).max(300);
+
+/** `idp_metadata_xml` omitted = keep the stored IdP. */
+const UpdateSamlSsoSchema = z
+    .object({
+        protocol: z.literal('saml'),
+        idp_metadata_xml: z.string().trim().min(1).max(200_000).optional(),
+        allowed_domains: z.array(z.string().trim().min(1)).min(1),
+        admin_group: z.string().min(1),
+        email_attribute: SamlAttrName.nullable().optional(),
+        name_attribute: SamlAttrName.nullable().optional(),
+        groups_attribute: SamlAttrName.nullable().optional(),
+        idp_initiated: z.boolean().optional(),
+        local_login_enabled: z.boolean().optional(),
+    })
+    .strict();
+
+export const UpdateSsoSchema = z.union([UpdateOidcSsoSchema, UpdateSamlSsoSchema]);
+
+/** POST /api/admin/scim-tokens */
+export const CreateScimTokenSchema = z.object({ label: z.string().trim().min(1).max(100) }).strict();
 
 /** PUT /api/admin/email — `password` omitted keeps the stored one, null clears it. */
 export const UpdateEmailSettingsSchema = z
@@ -1206,3 +1230,5 @@ export const UpdateRunnerSchema = z
     .object({ labels: RunnerLabelsSchema.optional(), max_parallel_jobs: z.number().int().min(1).max(32).optional() })
     .strict();
 export type UpdateRunnerInput = z.infer<typeof UpdateRunnerSchema>;
+
+export * from './scim.js';

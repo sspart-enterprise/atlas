@@ -793,10 +793,19 @@ export interface IUser {
     status: UserStatus;
     /** Break-glass local account (has a password). */
     has_password: boolean;
-    /** Linked to an OIDC subject. */
+    /** Linked to an OIDC or SAML subject. */
     has_sso: boolean;
     last_login_at: string | null;
     created_at: string;
+}
+
+export type SsoProtocol = 'oidc' | 'saml';
+
+/** A pinned SAML IdP signing certificate; `sha256` is the colon-separated upper-case fingerprint. */
+export interface ISamlCertInfo {
+    sha256: string;
+    subject: string;
+    not_after: string;
 }
 
 /** Org-wide settings singleton (`org_settings`). Secrets surface only as `_set` flags. */
@@ -814,6 +823,19 @@ export interface IOrgSettings {
     oidc_groups_scope: string;
     /** The ID token / userinfo claim that lists a person's groups. */
     oidc_groups_claim: string;
+    sso_protocol: SsoProtocol;
+    saml_idp_entity_id: string | null;
+    saml_idp_sso_url: string | null;
+    saml_idp_certs: ISamlCertInfo[];
+    /** null = the Okta and Entra ID defaults. */
+    saml_email_attribute: string | null;
+    saml_name_attribute: string | null;
+    saml_groups_attribute: string | null;
+    saml_idp_initiated: boolean;
+    // Derived from ATLAS_PUBLIC_URL at read time; never persisted.
+    saml_sp_entity_id: string;
+    saml_acs_url: string;
+    scim_base_url: string;
     guardrails_published_at: string | null;
     // Reflects ATLAS_AI_ENABLED env var at read time; never persisted.
     ai_enabled: boolean;
@@ -825,6 +847,20 @@ export interface IOrgSettings {
     bitbucket_dc_host: string | null;
     // Reflects the ATLAS_TRIAL env var at read time; never persisted.
     trial: boolean;
+}
+
+export interface IScimToken {
+    id: string;
+    label: string;
+    created_by: string | null;
+    created_at: string;
+    last_used_at: string | null;
+}
+
+/** The secret is shown once, at creation. */
+export interface IScimTokenCreated {
+    token: IScimToken;
+    secret: string;
 }
 
 export type SmtpSecurity = 'starttls' | 'tls' | 'none';
@@ -866,6 +902,8 @@ export type AuditAction =
     | 'auth.logout'
     | 'setup.complete'
     | 'sso.update'
+    | 'scim_token.create'
+    | 'scim_token.revoke'
     | 'org.update'
     | 'secret.update'
     | 'secret.reveal'
@@ -997,7 +1035,10 @@ export interface ISetupStatus {
 export interface IAuthConfig {
     org_name: string;
     local_login_enabled: boolean;
+    /** OIDC is the active protocol and configured. */
     oidc_enabled: boolean;
+    /** SAML is the active protocol and configured. */
+    saml_enabled: boolean;
     /** `ATLAS_EXECUTION`: `runner` = work runs on the user's runner (pickers list its folders); `local` = on the server. */
     execution?: 'runner' | 'local';
 }

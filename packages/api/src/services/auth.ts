@@ -48,6 +48,7 @@ export async function getAuthConfig(): Promise<IAuthConfig> {
         org_name: row.org_name,
         local_login_enabled: row.local_login_enabled,
         oidc_enabled: !!(row.oidc_issuer && row.oidc_client_id && row.oidc_client_secret_enc),
+        saml_enabled: false, // Task 6 reads the active protocol
         execution: executionMode(),
     };
 }
@@ -82,6 +83,8 @@ export async function updateSso(
     input: z.infer<typeof UpdateSsoSchema>,
     actor: { user_id: string; ip: string | null },
 ): Promise<IOrgSettings> {
+    // Task 6 replaces this refusal with the SAML branch.
+    if (input.protocol === 'saml') throw new ApiError('validation_error', 'SAML is not available yet', 400);
     const current = await db.selectFrom('org_settings').select('oidc_client_secret_enc').where('id', '=', 1).executeTakeFirstOrThrow();
     const secretSet = !!input.client_secret || !!current.oidc_client_secret_enc;
     // Turning off the break-glass door before SSO can open is a lockout.
