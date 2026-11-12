@@ -48,7 +48,7 @@ export async function registerRunner(request: APIRequestContext, name: string): 
     return answer.token;
 }
 
-export interface SetupScript {
+interface SetupScript {
     progress: string[];
     result: { ok: boolean; exit_code: number | null; timed_out?: boolean };
 }
