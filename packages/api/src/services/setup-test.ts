@@ -16,10 +16,14 @@ import { callRunner, runnerInfo } from './runner-rpc.js';
 
 const DONE_OUTPUT_MAX = 64 * 1024;
 
-/** Every value to mask, plus each 8+ char line of a multi-line one: output is masked a line at a time (F11). */
+/** Every value to mask, plus each line of a multi-line one: output is masked a line at a time (F11). */
 function maskValues(referenced: readonly string[]): string[] {
     const all = new Set<string>(referenced);
-    for (const v of referenced) if (v.includes('\n')) for (const line of v.split(/\r?\n/)) if (line.trim().length >= 8) all.add(line.trim());
+    for (const v of referenced) {
+        // A PEM's body lines whatever their length (its last line can be `AB==`), as the runner's `redact` does.
+        const min = v.includes('-----BEGIN') ? 1 : 8;
+        if (v.includes('\n')) for (const line of v.split(/\r?\n/)) if (line.trim().length >= min) all.add(line.trim());
+    }
     return [...all].sort((a, b) => b.length - a.length);
 }
 
