@@ -188,21 +188,33 @@ export async function adminUpdateUser(
             .executeTakeFirstOrThrow();
         return { before: prior, row: next };
     });
-    if (row.status === 'deactivated' && before.status !== 'deactivated') {
-        await deleteUserSessions(id);
+    // The status has committed, so each side effect runs even when another one
+    // throws; the first error is rethrown afterwards so the caller (an IdP)
+    // retries. A repeat deactivation re-runs them all (each is idempotent), so
+    // that retry heals whatever failed.
+    const errors: unknown[] = [];
+    const step = async (what: string, run: () => Promise<void>) => {
+        try {
+            await run();
+        } catch (err) {
+            req.log.error({ err, userId: id }, `[users] ${what} failed after the user update`);
+            errors.push(err);
+        }
+    };
+    if (row.status === 'deactivated' && patch.status === 'deactivated') {
+        await step('session delete', () => deleteUserSessions(id));
         // Terminals before runners: a PTY on the person's own runner is stopped
         // while that runner can still be reached. Dynamic imports: both modules
         // sit on the runner-rpc import cycle.
-        const { pauseTerminalsOf } = await import('./terminal-relay.js');
-        await pauseTerminalsOf(id);
-        const { revokeRunnersOf } = await import('./runners.js');
-        await revokeRunnersOf(id, req);
+        await step('terminal pause', async () => (await import('./terminal-relay.js')).pauseTerminalsOf(id));
+        await step('runner revoke', async () => (await import('./runners.js')).revokeRunnersOf(id, req));
     }
-    await refreshStreamScopes(id);
+    await step('stream scope refresh', () => refreshStreamScopes(id));
     const detail: Record<string, unknown> = {};
     if (before.org_role !== row.org_role) detail['org_role'] = { from: before.org_role, to: row.org_role };
     if (before.status !== row.status) detail['status'] = { from: before.status, to: row.status };
     if (before.manager_id !== row.manager_id) detail['manager_id'] = { from: before.manager_id, to: row.manager_id };
-    if (Object.keys(detail).length > 0) await auditFrom(req, 'user.update', { type: 'user', id }, detail);
+    if (Object.keys(detail).length > 0) await step('audit', () => auditFrom(req, 'user.update', { type: 'user', id }, detail));
+    if (errors.length > 0) throw errors[0];
     return row;
 }
