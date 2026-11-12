@@ -46,6 +46,12 @@ const FAKE_TELEGRAM_PORT = 6091;
 const FAKE_GITHUB_API_PORT = 6092;
 // gitlab-delivery.spec.ts runs a fake GitLab REST API (v4) here.
 const FAKE_GITLAB_API_PORT = 6093;
+// 6094 is push-delivery.spec.ts's push service. bitbucket-delivery.spec.ts runs
+// fake Bitbucket Cloud (REST 2.0) and Data Center (REST 1.0) APIs here.
+const FAKE_BITBUCKET_API_PORT = 6095;
+const FAKE_BITBUCKET_DC_API_PORT = 6096;
+// Reserved for the other fakes (e2e/helpers/api.ts): 6097 SAML IdP, 6098 log
+// webhook receiver, 6099 syslog receiver, 6090 Linear GraphQL.
 const LOG_DIR = join(REPO_ROOT, 'e2e-logs');
 const PID_FILE = join(LOG_DIR, 'pids.json');
 // flows/push-delivery.spec.ts runs a local HTTPS push service: web-push only
@@ -311,6 +317,11 @@ export function startApi(
                 ATLAS_GITHUB_API_BASE: `http://127.0.0.1:${FAKE_GITHUB_API_PORT}`,
                 // GitLab MR and pipeline reads: same guard (git-providers/host-env.ts).
                 ATLAS_GITLAB_API_BASE: `http://127.0.0.1:${FAKE_GITLAB_API_PORT}`,
+                // Bitbucket Cloud and Data Center PR calls: same guard. The DC host is a name
+                // nothing resolves; its repos' clones come from local fixtures.
+                ATLAS_BITBUCKET_API_BASE: `http://127.0.0.1:${FAKE_BITBUCKET_API_PORT}`,
+                ATLAS_BITBUCKET_DC_HOST: 'bitbucket.e2e.test',
+                ATLAS_BITBUCKET_DC_API_BASE: `http://127.0.0.1:${FAKE_BITBUCKET_DC_API_PORT}`,
                 ...(existsSync(join(PUSH_TLS_DIR, 'cert.pem')) ? { NODE_EXTRA_CA_CERTS: join(PUSH_TLS_DIR, 'cert.pem') } : {}),
                 // Add repo specs clone / connect github.com/atlas-e2e/* from
                 // local bare repos (helpers/fake-github.ts).

@@ -9,6 +9,11 @@ export const FAKE_TELEGRAM_PORT = 6091;
 export const FAKE_GITHUB_API_PORT = 6092;
 /** The e2e API's ATLAS_GITLAB_API_BASE (global-setup.ts) points here. */
 export const FAKE_GITLAB_API_PORT = 6093;
+/** The e2e API's ATLAS_BITBUCKET_API_BASE (Cloud) and ATLAS_BITBUCKET_DC_API_BASE point here. */
+export const FAKE_BITBUCKET_API_PORT = 6095;
+export const FAKE_BITBUCKET_DC_API_PORT = 6096;
+/** The e2e API's ATLAS_BITBUCKET_DC_HOST. */
+export const BITBUCKET_DC_HOST = 'bitbucket.e2e.test';
 // The e2e seed's only project (fixtures/run-seed.ts).
 const PROJECT_ID = 'e2e-terminal-project';
 export const PROJECT_NAME = 'E2E Terminal';
