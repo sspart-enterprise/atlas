@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from '@fastify/websocket';
 import { RunnerApproveSchema, RunnerDeviceCodeSchema, RunnerDeviceTokenSchema, UpdateRunnerSchema } from '@atlas/shared';
+import { visibleProjectIds } from '../services/authz.js';
 import { requireOrgAdmin, requireUser } from '../services/principal.js';
 import { attachRunnerSocket } from '../services/runner-rpc.js';
 import { replicaState } from '../services/replica.js';
@@ -8,8 +9,10 @@ import {
     approveDeviceCode,
     connectRequest,
     createDeviceCode,
+    getRunnerDetail,
     listRunners,
     pollDeviceCode,
+    probeRunner,
     revokeRunner,
     updateRunner,
 } from '../services/runners.js';
@@ -17,6 +20,8 @@ import { ApiError } from '../utils/errors.js';
 import { runnerFs } from '../services/runner-local.js';
 import { runnerTarball } from '../services/runner-package.js';
 import { ATLAS_VERSION } from '../config.js';
+
+const OwnRunnerLabelsSchema = UpdateRunnerSchema.pick({ labels: true }).strict();
 
 // Runner registration, My runners, Admin → Runners and the gateway.
 // Access rules live in services/authz-routes.ts.
@@ -77,6 +82,26 @@ export async function runnersRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         const patch = UpdateRunnerSchema.parse(req.body);
         return reply.send(await updateRunner(id, patch, requireUser(req).id, req.ip ?? null));
+    });
+
+    // The Runner page. Checkouts and runs only from projects the viewer can see.
+    app.get('/api/runners/:id', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        return reply.send(await getRunnerDetail(id, await visibleProjectIds(req)));
+    });
+
+    // A person's own personal runner: labels only. An org admin edits any runner through /api/admin/runners.
+    app.patch('/api/runners/:id', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const patch = OwnRunnerLabelsSchema.parse(req.body);
+        return reply.send(await updateRunner(id, patch, requireUser(req).id, req.ip ?? null));
+    });
+
+    // Re-check: the runner answers with a `capabilities` frame, which updates the row.
+    app.post('/api/runners/:id/probe', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        await probeRunner(id);
+        return reply.status(202).send({ ok: true });
     });
 
     app.delete('/api/runners/:id', async (req, reply) => {

@@ -3,7 +3,7 @@
 **Route:** `/runners` (My runners), `/admin/runners` (all runners, org admins) • **Component:** `packages/web/src/pages/Runners.tsx` (`scope="mine" | "all"`) • **Slug:** `42-runners`
 
 ## Purpose
-A runner (`atlas-runner`) runs the Tasks you own on your machine with your own git, GitHub / GitLab and AI-CLI logins. This page shows your runners and how to add one; org admins see every runner, each person's and the shared ones (no owner), and edit any runner's labels and Tasks at once. Members never see shared runners here (the Queue's wait reason tells them a Task is waiting).
+A runner (`atlas-runner`) runs the Tasks you own on your machine with your own git, GitHub / GitLab and AI-CLI logins. This page shows your runners and how to add one; org admins see every runner, each person's and the shared ones (no owner), and edit any runner's labels and Tasks at once. A member edits their own personal runner's labels on its Runner page (`PATCH /api/runners/:id`, labels only); only an org admin edits a shared runner or Tasks at once. Members never see shared runners here (the Queue's wait reason tells them a Task is waiting).
 
 Subtitles: mine "Queued Tasks you own run on your runners first. With none free, they wait, or run on a shared runner if the project allows it."; all "Every runner connected to this install: each person’s, and shared runners with no owner."
 

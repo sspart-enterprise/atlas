@@ -13,6 +13,7 @@ import { appLog } from './app-log.js';
 import { publicOrigin } from './principal.js';
 import { liveReplicaIds, replicaHooks, replicaId, replicaTimings } from './replica.js';
 import { busBroadcast, busHooks, busSendTo, onBus } from './replica-bus.js';
+import { normalizeCapabilities } from './runner-capabilities.js';
 import type { RunnerRow } from './runners.js';
 
 // The runner gateway and `callRunner`. Each connected
@@ -266,7 +267,7 @@ async function readRemote(): Promise<void> {
     const next = new Map<string, { replica: string; os: string; capabilities: IRunnerCapabilities }>();
     for (const r of rows) {
         // Not null: filtered by the `in` above. `os`/`capabilities` are written by the same hello that claims.
-        next.set(r.id, { replica: r.connected_replica as string, os: r.os ?? '', capabilities: r.capabilities as IRunnerCapabilities });
+        next.set(r.id, { replica: r.connected_replica as string, os: r.os ?? '', capabilities: normalizeCapabilities(r.capabilities) as IRunnerCapabilities });
     }
     remote = next;
     for (const [id, info] of next) {
@@ -408,6 +409,8 @@ async function onHello(
         socket.close(RUNNER_CLOSE.refused, 'version');
         return;
     }
+    // Same protocol, but the frame is the runner's word: fill anything it left out.
+    const capabilities = normalizeCapabilities(msg.capabilities) as IRunnerCapabilities;
     const existing = connections.get(runner.id);
     if (existing && existing.instance !== msg.instance) {
         // One configured name is one runner; its workspace and locks are single-owner.
@@ -425,7 +428,7 @@ async function onHello(
         socket,
         instance: msg.instance,
         os: msg.os,
-        capabilities: msg.capabilities,
+        capabilities,
         lastSeen: Date.now(),
         liveJobs: new Set(msg.live_jobs),
         claimSeq: null,
@@ -448,7 +451,7 @@ async function onHello(
             hostname: msg.hostname,
             os: msg.os,
             version: msg.version,
-            capabilities: JSON.stringify(msg.capabilities),
+            capabilities: JSON.stringify(capabilities),
             workspace_path: msg.workspace_path,
             connected_replica: replicaId(),
             connected_instance: msg.instance,
@@ -651,6 +654,26 @@ async function forward(runnerId: string, msg: JobFrame): Promise<void> {
     if (isResult) sendToRunner(runnerId, { type: 'ack', job_id: msg.job_id });
 }
 
+/**
+ * The runner's answer to `probe` (the Runner page's Re-check). Stored on the row so other replicas
+ * pick it up on their next `refreshRemoteRunners` (ADR 0041); a new tool can start a waiting Task.
+ */
+async function onCapabilities(conn: IConnection, raw: unknown): Promise<void> {
+    const capabilities = normalizeCapabilities(raw);
+    if (!capabilities) return;
+    conn.capabilities = capabilities;
+    await db
+        .updateTable('runners')
+        .set({ capabilities: JSON.stringify(capabilities) })
+        .where('id', '=', conn.runner.id)
+        .where('connected_replica', '=', replicaId())
+        .execute();
+    busBroadcast({ t: 'runners.changed' });
+    // Dynamic: the engine imports this module.
+    const { kickWorkflowDispatch } = await import('./workflow-engine.js');
+    void kickWorkflowDispatch('runner_updated');
+}
+
 /** Wire one accepted `/api/runners/connect` socket. The principal hook already checked the token. */
 export function attachRunnerSocket(socket: ISocket, runner: RunnerRow): void {
     let conn: IConnection | null = null;
@@ -686,6 +709,9 @@ export function attachRunnerSocket(socket: ISocket, runner: RunnerRow): void {
                 .where((eb) => eb.or([eb('connected_replica', '=', replicaId()), eb('connected_replica', 'is', null)]))
                 .execute()
                 .catch(() => undefined);
+        } else if (msg.type === 'capabilities') {
+            if (connections.get(runner.id) !== conn) return;
+            void onCapabilities(conn, msg.capabilities).catch((err: unknown) => appLog().warn({ err, runnerId: runner.id }, '[runner] storing re-checked capabilities failed'));
         } else {
             onFrame(runner.id, msg, conn);
         }

@@ -422,6 +422,10 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/runners': 'personal',
     'GET /api/admin/runners': 'org_admin',
     'PATCH /api/admin/runners/:id': 'org_admin',
+    'GET /api/runners/:id': { custom: ownRunner },
+    // The owner's own personal runner only (labels); org admins use PATCH /api/admin/runners/:id (F6, F27).
+    'PATCH /api/runners/:id': { custom: ownRunnerOnly },
+    'POST /api/runners/:id/probe': { custom: ownRunner },
     'DELETE /api/runners/:id': { custom: ownRunner },
     'GET /api/runners/:id/fs': { custom: ownRunnerOnly },
     'GET /api/cli/sessions/:id': { custom: ownCliSession },

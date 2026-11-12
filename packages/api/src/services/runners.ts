@@ -1,11 +1,12 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
-import type { IRunner, IRunnerConnectRequest, IRunnerDeviceCode, IRunnerDeviceToken, IRunnerJob, UpdateRunnerInput } from '@atlas/shared';
+import type { IRunner, IRunnerCheckoutInfo, IRunnerConnectRequest, IRunnerDetail, IRunnerDeviceCode, IRunnerDeviceToken, IRunnerJob, IRunnerRecentRun, UpdateRunnerInput, WorkflowRunStatus } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { auditFrom, writeAudit } from './audit.js';
 import { decrypt, encrypt } from './crypto.js';
 import { publicOrigin } from './principal.js';
+import { normalizeCapabilities } from './runner-capabilities.js';
 
 // Device-code registration. Pending codes live in Postgres (every replica
 // sees them) with a 10-minute TTL. The row keeps the hash of the device code
@@ -237,6 +238,7 @@ export async function listRunners(filter: { userId?: string; id?: string } = {})
     const iso = (v: unknown): string | null => (v instanceof Date ? v.toISOString() : (v as string | null));
     return rows.map((r) => ({
         ...r,
+        capabilities: normalizeCapabilities(r.capabilities),
         last_seen_at: iso(r.last_seen_at),
         revoked_at: iso(r.revoked_at),
         created_at: iso(r.created_at) ?? '',
@@ -244,6 +246,58 @@ export async function listRunners(filter: { userId?: string; id?: string } = {})
             .filter((j) => j.runner_id === r.id)
             .map((j): IRunnerJob => ({ ...j, created_at: iso(j.created_at) ?? '', started_at: iso(j.started_at), finished_at: iso(j.finished_at) })),
     }));
+}
+
+/** The Runner page: the runner, its clones and its last 10 runs, only in projects `visible` (null = all) holds. */
+export async function getRunnerDetail(id: string, visible: readonly string[] | null): Promise<IRunnerDetail> {
+    const [runner] = await listRunners({ id });
+    if (!runner) throw new ApiError('not_found', 'Runner not found', 404);
+    if (visible && visible.length === 0) return { ...runner, checkouts: [], recent_runs: [] };
+    let checkoutsQ = db
+        .selectFrom('runner_checkouts as c')
+        .innerJoin('project_repos as pr', 'pr.id', 'c.repo_id')
+        .innerJoin('projects as p', 'p.id', 'pr.project_id')
+        .select(['c.repo_id', 'pr.name as repo_name', 'p.id as project_id', 'p.name as project_name', 'c.path', 'c.clone_status', 'c.last_fetch_at'])
+        .where('c.runner_id', '=', id)
+        .orderBy('p.name')
+        .orderBy('pr.name');
+    let runsQ = db
+        .selectFrom('workflow_runs as w')
+        .innerJoin('workflows as wf', 'wf.id', 'w.workflow_id')
+        .leftJoin('items as i', 'i.id', 'w.item_id')
+        .select(['w.id', 'w.workflow_id', 'wf.name as workflow_name', 'w.item_id', 'i.title as item_title', 'w.status', 'w.started_at', 'w.finished_at'])
+        .where('w.runner_id', '=', id)
+        .orderBy('w.started_at', 'desc')
+        .limit(10);
+    if (visible) {
+        checkoutsQ = checkoutsQ.where('p.id', 'in', visible);
+        runsQ = runsQ.where('w.project_id', 'in', visible);
+    }
+    const [checkouts, runs] = await Promise.all([checkoutsQ.execute(), runsQ.execute()]);
+    const iso = (v: unknown): string | null => (v instanceof Date ? v.toISOString() : (v as string | null));
+    return {
+        ...runner,
+        checkouts: checkouts.map((c): IRunnerCheckoutInfo => ({ ...c, last_fetch_at: iso(c.last_fetch_at) })),
+        recent_runs: runs.map(
+            (r): IRunnerRecentRun => ({
+                ...r,
+                item_title: r.item_title ?? null,
+                status: r.status as WorkflowRunStatus,
+                started_at: iso(r.started_at) ?? '',
+                finished_at: iso(r.finished_at),
+            }),
+        ),
+    };
+}
+
+/** Re-check: the runner re-reads its env file and probes again; its answer lands on the row (`capabilities` frame). */
+export async function probeRunner(id: string): Promise<void> {
+    // Dynamic: runner-rpc → principal → runners is a cycle.
+    const { sendToRunner } = await import('./runner-rpc.js');
+    if (!sendToRunner(id, { type: 'probe' })) {
+        const { runnerOfflineError } = await import('./runner-exec.js');
+        throw await runnerOfflineError(id);
+    }
 }
 
 /** Admin → Runners: labels and Tasks at once. Audits each changed field as `{ from, to }`. */
