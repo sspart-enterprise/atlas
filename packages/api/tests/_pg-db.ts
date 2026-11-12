@@ -259,7 +259,8 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             oidc_groups_scope=DEFAULT, oidc_groups_claim=DEFAULT,
             vapid_public_key=NULL, vapid_private_key_enc=NULL,
             smtp_host=NULL, smtp_port=DEFAULT, smtp_security=DEFAULT, smtp_username=NULL, smtp_password_enc=NULL, smtp_from=NULL,
-            guardrails_published_at=NULL
+            guardrails_published_at=NULL,
+            linear_api_key_enc=NULL, linear_workspace=NULL, linear_key_owner=NULL
         WHERE id=1
     `.execute(db);
     // Reference data, not test data — see reseedCliModels above.
