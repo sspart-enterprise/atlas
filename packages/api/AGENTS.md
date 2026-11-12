@@ -108,4 +108,5 @@ If push *fails*, cleanup is skipped so manual recovery is possible. A parked run
 - No CORS changes without checking `@fastify/cors` config in `server.ts`
 - Never edit existing migration files — always add a new numbered one
 - Never return a stored secret from a list/get route. Plaintext leaves the server only through a dedicated reveal endpoint for signed-in users only, never a run token (`noRunToken` in `authz-routes.ts`), that logs `{tag:'secret_reveal'}` (`environment-secrets`, `projects/:id/env`, `credentials/:id/token`, `settings/external-notification/reveal-*`). A run token also cannot write setup scripts, secret values, SSO or teams (`noRunWrite`): a setup script naming `${variable.KEY}` is a read of that secret
+- A SCIM token (`scim` principal) opens `/api/scim/v2` and nothing else, like a runner token opens only the gateway: never give another rule a way to admit it, never resolve it as a person (`loadSubject` / `actingUserId` throw for it), and never log, audit or return a token or its hash
 - No `console.log` — use Fastify's logger: `app.log.info(...)`, `app.log.error(...)`

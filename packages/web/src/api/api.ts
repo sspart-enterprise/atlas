@@ -36,6 +36,8 @@ import type {
     IJiraTestResult,
     IEmailSettings,
     IOrgSettings,
+    IScimToken,
+    IScimTokenCreated,
     IUser,
     IUserPreferences,
     IAuditPage,
@@ -526,6 +528,11 @@ export const api = {
             return apiUrl(`/admin/audit?${qs}`);
         },
         updateSso: (data: UpdateSsoInput) => put<IOrgSettings>('/admin/sso', data),
+        scimTokens: {
+            list: () => get<IScimToken[]>('/admin/scim-tokens'),
+            create: (label: string) => post<IScimTokenCreated>('/admin/scim-tokens', { label }),
+            revoke: (id: string) => del(`/admin/scim-tokens/${encodeURIComponent(id)}`),
+        },
         email: {
             get: () => get<IEmailSettings>('/admin/email'),
             update: (data: UpdateEmailInput) => put<IEmailSettings>('/admin/email', data),

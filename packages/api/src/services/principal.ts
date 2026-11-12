@@ -6,6 +6,7 @@ import { SESSION_COOKIE, readCookie, resolveSession } from './sessions.js';
 import type { UserRow } from './users.js';
 import { isSessionToken, verifyRunToken, verifySessionToken } from './run-token.js';
 import { isRunnerToken, runnerByToken, type RunnerRow } from './runners.js';
+import { isScimToken, scimTokenByToken, type ScimTokenRow } from './scim-tokens.js';
 
 /** What a signed run token asserts (`run` principal); a terminal session's token has `agent_id: ''`. */
 export interface IRunClaims {
@@ -18,7 +19,12 @@ export interface IRunClaims {
 
 // One global onRequest hook resolves exactly one principal per
 // request, or answers 401. Reads are no longer open.
-type Principal = { kind: 'user'; user: UserRow } | { kind: 'run'; run: IRunClaims } | { kind: 'runner'; runner: RunnerRow };
+// A `scim` principal opens `/api/scim/v2` and nothing else (authz `'scim'` rule).
+type Principal =
+    | { kind: 'user'; user: UserRow }
+    | { kind: 'run'; run: IRunClaims }
+    | { kind: 'runner'; runner: RunnerRow }
+    | { kind: 'scim'; token: ScimTokenRow };
 
 declare module 'fastify' {
     interface FastifyRequest {
@@ -93,6 +99,10 @@ async function resolve(req: FastifyRequest): Promise<Principal | null> {
     const auth = req.headers['authorization'];
     if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
         const token = auth.slice(7).trim();
+        if (isScimToken(token)) {
+            const scim = await scimTokenByToken(token);
+            return scim ? { kind: 'scim', token: scim } : null;
+        }
         if (isRunnerToken(token)) {
             const runner = await runnerByToken(token);
             return runner ? { kind: 'runner', runner } : null;
@@ -126,7 +136,8 @@ export function registerPrincipalHook(app: FastifyInstance): void {
         // A bearer token is not sent ambiently by a browser, so it needs no
         // CSRF check; cookies and the unauthenticated login/setup writes do.
         const upgrade = String(req.headers['upgrade'] ?? '').toLowerCase() === 'websocket';
-        const bearer = req.principal?.kind === 'run' || req.principal?.kind === 'runner';
+        const kind = req.principal?.kind;
+        const bearer = kind === 'run' || kind === 'runner' || kind === 'scim';
         const originless = route !== undefined && ORIGINLESS_ROUTES.has(`${req.method} ${route}`);
         if ((WRITE_METHODS.has(req.method) || upgrade) && !bearer && !originless) {
             if (req.headers['origin'] !== publicOrigin()) return reply.status(403).send(CROSS_ORIGIN);
@@ -155,6 +166,8 @@ export function principalAgentId(req: FastifyRequest): string | null {
  * for its user; a run nobody started acts for its Task's owner.
  */
 export async function actingUserId(req: FastifyRequest): Promise<string> {
+    // F26: SCIM acts for no one; never credit its writes to an admin.
+    if (req.principal?.kind === 'scim') throw new ApiError('forbidden', 'A SCIM token only opens /api/scim/v2', 403);
     if (req.principal?.kind === 'user') return req.principal.user.id;
     if (req.principal?.kind === 'run' && req.principal.run.user_id) return req.principal.run.user_id;
     if (req.principal?.kind === 'run') {

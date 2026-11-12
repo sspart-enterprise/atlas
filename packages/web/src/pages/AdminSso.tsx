@@ -14,6 +14,7 @@ import { useCurrentUser } from '../hooks/useAuth.js';
 import { useSettings, useUpdateSso } from '../hooks/useSettings.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { SamlForm } from './admin-sso/SamlForm.js';
+import { ScimTokens } from './admin-sso/ScimTokens.js';
 import { NotFound } from './NotFound.js';
 
 function OidcForm({ org }: { org: IOrgSettings }) {
@@ -130,6 +131,7 @@ function SsoBody({ org }: { org: IOrgSettings }) {
                 <ToggleButton value="saml">SAML 2.0</ToggleButton>
             </ToggleButtonGroup>
             {protocol === 'saml' ? <SamlForm org={org} /> : <OidcForm org={org} />}
+            <ScimTokens org={org} />
         </Stack>
     );
 }

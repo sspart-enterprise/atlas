@@ -1,0 +1,155 @@
+import { useState } from 'react';
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import type { IOrgSettings, IScimToken } from '@atlas/shared';
+import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
+import { useCreateScimToken, useRevokeScimToken, useScimTokens } from '../../hooks/useScimTokens.js';
+import { formatAbsolute } from '../../utils/time.js';
+import { CopyField } from './SamlForm.js';
+
+function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+    const create = useCreateScimToken();
+    const [label, setLabel] = useState('');
+    const secret = create.data?.secret;
+    const close = () => {
+        // The secret leaves memory with the dialog: it is never shown again.
+        create.reset();
+        setLabel('');
+        onClose();
+    };
+    return (
+        <Dialog open={open} onClose={secret ? undefined : close} maxWidth="sm" fullWidth>
+            <DialogTitle>New SCIM token</DialogTitle>
+            <DialogContent>
+                {secret ? (
+                    <Stack spacing={2} sx={{ pt: 1 }}>
+                        <CopyField label="Token" value={secret} />
+                        <Alert severity="warning">
+                            Copy this token into your identity provider now. You won't see it again. To rotate, create a new
+                            token, update your identity provider, then revoke the old one.
+                        </Alert>
+                    </Stack>
+                ) : (
+                    <Stack
+                        component="form"
+                        id="scim-token-form"
+                        spacing={2}
+                        sx={{ pt: 1 }}
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            create.mutate(label.trim());
+                        }}
+                    >
+                        <TextField
+                            label="Label"
+                            required
+                            autoFocus
+                            value={label}
+                            onChange={(e) => setLabel(e.target.value)}
+                            slotProps={{ htmlInput: { maxLength: 100 } }}
+                        />
+                        {create.error && <Alert severity="error">{create.error.message}</Alert>}
+                    </Stack>
+                )}
+            </DialogContent>
+            <DialogActions>
+                {secret ? (
+                    <Button variant="contained" onClick={close}>
+                        Done
+                    </Button>
+                ) : (
+                    <>
+                        <Button onClick={close}>Cancel</Button>
+                        <Button
+                            type="submit"
+                            form="scim-token-form"
+                            variant="contained"
+                            disabled={!label.trim() || create.isPending}
+                        >
+                            Create
+                        </Button>
+                    </>
+                )}
+            </DialogActions>
+        </Dialog>
+    );
+}
+
+/** Admin → SSO: SCIM provisioning, under either protocol's form. */
+export function ScimTokens({ org }: { org: IOrgSettings }) {
+    const { data: tokens } = useScimTokens();
+    const revoke = useRevokeScimToken();
+    const [creating, setCreating] = useState(false);
+    const [revoking, setRevoking] = useState<IScimToken | null>(null);
+
+    return (
+        <Paper variant="outlined" sx={{ p: 3 }}>
+            <Stack spacing={2}>
+                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
+                    SCIM provisioning
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                    Your identity provider creates, updates and deactivates people through SCIM 2.0. Deactivating someone
+                    there signs them out of Atlas and revokes their runners at once.
+                </Typography>
+                <CopyField label="SCIM base URL" value={org.scim_base_url} />
+                {tokens && tokens.length > 0 && (
+                    <Table size="small" aria-label="SCIM tokens">
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>Label</TableCell>
+                                <TableCell>Created</TableCell>
+                                <TableCell>Last used</TableCell>
+                                <TableCell />
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {tokens.map((t) => (
+                                <TableRow key={t.id}>
+                                    <TableCell>{t.label}</TableCell>
+                                    <TableCell>{formatAbsolute(t.created_at)}</TableCell>
+                                    <TableCell>{t.last_used_at ? formatAbsolute(t.last_used_at) : 'Never'}</TableCell>
+                                    <TableCell align="right">
+                                        <Button size="small" color="error" onClick={() => setRevoking(t)}>
+                                            Revoke
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                )}
+                {revoke.error && <Alert severity="error">{revoke.error.message}</Alert>}
+                <Button variant="outlined" sx={{ alignSelf: 'flex-start' }} onClick={() => setCreating(true)}>
+                    New token
+                </Button>
+            </Stack>
+            <NewTokenDialog open={creating} onClose={() => setCreating(false)} />
+            <ConfirmActionModal
+                open={revoking !== null}
+                title="Revoke token"
+                body={`Revoke ${revoking?.label ?? ''}? Your identity provider stops provisioning until it has a new token.`}
+                confirmLabel="Revoke"
+                tone="destructive"
+                busy={revoke.isPending}
+                onCancel={() => setRevoking(null)}
+                onConfirm={() => {
+                    if (revoking) revoke.mutate(revoking.id, { onSettled: () => setRevoking(null) });
+                }}
+            />
+        </Paper>
+    );
+}

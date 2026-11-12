@@ -27,6 +27,7 @@ async function loadSubject(req: FastifyRequest): Promise<ISubject> {
     const p = req.principal;
     // A runner token opens the gateway and nothing else.
     if (p?.kind === 'runner') throw new ApiError('forbidden', 'A runner token only opens the runner gateway', 403);
+    if (p?.kind === 'scim') throw new ApiError('forbidden', 'A SCIM token only opens /api/scim/v2', 403);
     if (p?.kind === 'user') return { userId: p.user.id, orgAdmin: p.user.org_role === 'admin', run: null };
     if (p?.kind === 'run') {
         if (!p.run.user_id) return { userId: null, orgAdmin: false, run: p.run };
@@ -191,6 +192,9 @@ async function applyProjectRule(req: FastifyRequest, rule: IProjectRule): Promis
 }
 
 async function applyRule(req: FastifyRequest, rule: RouteRule): Promise<void> {
+    if ((rule === 'scim') !== (req.principal?.kind === 'scim')) {
+        throw new ApiError('forbidden', rule === 'scim' ? 'A SCIM token is required' : 'A SCIM token only opens /api/scim/v2', 403);
+    }
     if ((rule === 'runner') !== (req.principal?.kind === 'runner')) {
         throw new ApiError('forbidden', rule === 'runner' ? 'A runner token is required' : 'A runner token only opens the runner gateway', 403);
     }
@@ -220,7 +224,7 @@ export function registerAuthz(app: FastifyInstance): void {
         const store = context.getStore();
         if (store) {
             const p = req.principal;
-            store.userId = p.kind === 'user' ? p.user.id : p.kind === 'runner' ? p.runner.user_id : p.run.user_id;
+            store.userId = p.kind === 'user' ? p.user.id : p.kind === 'runner' ? p.runner.user_id : p.kind === 'run' ? p.run.user_id : null;
         }
         const rule = ruleFor(req.method === 'HEAD' ? 'GET' : req.method, route);
         // Fail closed: a route nobody classified is nobody's.

@@ -37,6 +37,8 @@ const ACTIONS: AuditAction[] = [
     'team.member.remove',
     'project.team',
     'sso.update',
+    'scim_token.create',
+    'scim_token.revoke',
     'org.update',
     'license.update',
     'secret.update',

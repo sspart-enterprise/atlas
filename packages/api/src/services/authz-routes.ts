@@ -15,6 +15,7 @@ import { runProject } from './transcript-search.js';
 //   user      — a signed-in person only (not a run token)
 //   org_admin — org admins only
 //   runner    — a runner token only (the gateway); a runner token is refused everywhere else
+//   scim      — a SCIM token only (/api/scim/v2); a SCIM token is refused everywhere else
 //   handler   — the handler checks the project role itself (its target is in a multipart body)
 //   { project, min } — the role `min` on the project the resolver finds (no role → 404)
 
@@ -33,6 +34,7 @@ export interface IProjectRule {
 export type RouteRule =
     | 'public'
     | 'runner'
+    | 'scim'
     | 'personal'
     | 'list'
     | 'org_read'
@@ -315,6 +317,13 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/auth/logout': 'user',
     'GET /api/auth/me': 'user',
     'PUT /api/admin/sso': orgAdminUser(noRunWrite),
+    'GET /api/admin/scim-tokens': 'org_admin',
+    'POST /api/admin/scim-tokens': orgAdminUser(noRunWrite),
+    'DELETE /api/admin/scim-tokens/:id': orgAdminUser(noRunWrite),
+    // SCIM 2.0 (routes/scim.ts): a SCIM token and nothing else.
+    'GET /api/scim/v2/ServiceProviderConfig': 'scim',
+    'GET /api/scim/v2/ResourceTypes': 'scim',
+    'GET /api/scim/v2/Schemas': 'scim',
     'GET /api/admin/email': 'org_admin',
     'PUT /api/admin/email': orgAdminUser(noRunWrite),
     // Sends mail with the stored password: a person's click, never an agent's.

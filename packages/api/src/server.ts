@@ -56,6 +56,7 @@ import { publicOrigin, registerPrincipalHook } from './services/principal.js';
 import { registerAuthz } from './services/authz.js';
 import { authRoutes } from './routes/auth.js';
 import { samlRoutes } from './routes/saml.js';
+import { scimRoutes } from './routes/scim.js';
 import { licenseRoutes } from './routes/license.js';
 import { aboutRoutes } from './routes/about.js';
 import { usersRoutes } from './routes/users.js';
@@ -402,6 +403,8 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     registerWorkflowItemLock(server);
     await server.register(authRoutes);
     await server.register(samlRoutes);
+    // Prefixed so its SCIM-shaped error and not-found handlers cover every path below it (F13).
+    await server.register(scimRoutes, { prefix: '/api/scim/v2' });
     await server.register(licenseRoutes);
     await server.register(aboutRoutes);
     await server.register(usersRoutes);

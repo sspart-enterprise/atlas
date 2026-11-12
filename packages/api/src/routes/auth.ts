@@ -1,8 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { LoginSchema, SetupSchema, UpdateSsoSchema } from '@atlas/shared';
+import { CreateScimTokenSchema, LoginSchema, SetupSchema, UpdateSsoSchema } from '@atlas/shared';
 import { getAuthConfig, loginLocal, updateSso } from '../services/auth.js';
 import { writeAudit } from '../services/audit.js';
 import { requireOrgAdmin, requireUser } from '../services/principal.js';
+import { createScimToken, listScimTokens, revokeScimToken } from '../services/scim-tokens.js';
 import { completeSetup, getSetupStatus } from '../services/setup.js';
 import { seedTrial } from '../services/trial-seed.js';
 import { isTrial } from '../config.js';
@@ -76,6 +77,23 @@ export async function authRoutes(app: FastifyInstance) {
         const org = await updateSso(body, { user_id: admin.id, ip: req.ip ?? null });
         resetOidcCache();
         return reply.send(org);
+    });
+
+    // Admin → SSO's SCIM card. The secret is in the create answer only.
+    app.get('/api/admin/scim-tokens', async (_req, reply) => {
+        return reply.send(await listScimTokens());
+    });
+
+    app.post('/api/admin/scim-tokens', async (req, reply) => {
+        requireOrgAdmin(req);
+        const { label } = CreateScimTokenSchema.parse(req.body);
+        return reply.status(201).send(await createScimToken(req, label));
+    });
+
+    app.delete('/api/admin/scim-tokens/:id', async (req, reply) => {
+        requireOrgAdmin(req);
+        await revokeScimToken(req, (req.params as { id: string }).id);
+        return reply.status(204).send();
     });
 
     // OIDC failures land on the login page with a code it has copy for; the

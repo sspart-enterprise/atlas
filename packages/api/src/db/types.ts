@@ -47,6 +47,9 @@ export interface UsersTable {
     oidc_subject: StrN;
     // Migration 027 — the person's SAML subject (set at first SAML sign-in).
     saml_subject: StrN;
+    // Migration 028 — what the IdP calls the person over SCIM.
+    scim_user_name: StrN;
+    scim_external_id: StrN;
     password_hash: StrN;
     org_role: OrgRoleColumn;
     manager_id: StrN;
@@ -1177,6 +1180,7 @@ export interface DB {
     runner_device_codes: RunnerDeviceCodesTable;
     saml_requests: SamlRequestsTable;
     saml_assertion_ids: SamlAssertionIdsTable;
+    scim_tokens: ScimTokensTable;
 }
 
 // Migration 027 — outstanding SAML AuthnRequest IDs (node-saml's cache).
@@ -1190,6 +1194,17 @@ export interface SamlRequestsTable {
 export interface SamlAssertionIdsTable {
     key: string;
     expires_at: ColumnType<Date, string, string>;
+}
+
+// Migration 028 — SCIM bearer tokens (sha256 only; the secret is shown once).
+export interface ScimTokensTable {
+    id: string;
+    label: string;
+    token_hash: string;
+    created_by: StrN;
+    created_at: CreatedAt;
+    last_used_at: TSn;
+    revoked_at: TSn;
 }
 
 // Migration 023 — one row per live API process (`services/replica.ts`).

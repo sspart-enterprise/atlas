@@ -15,7 +15,7 @@ import Typography from '@mui/material/Typography';
 import type { IOrgSettings } from '@atlas/shared';
 import { useUpdateSso } from '../../hooks/useSettings.js';
 
-function CopyField({ label, value }: { label: string; value: string }) {
+export function CopyField({ label, value }: { label: string; value: string }) {
     return (
         <TextField
             label={label}

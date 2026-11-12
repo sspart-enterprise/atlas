@@ -11,6 +11,13 @@ Org admins pick OpenID Connect or SAML 2.0 (MUI `ToggleButtonGroup`, `aria-label
 - **Allowed domains**, **Admin group**, optional **Email / Name / Groups attribute** (blank sends `null` = defaults), **Allow IdP-initiated sign-in** switch.
 - The API refuses (409) disabling local login unless the protocol being saved is usable.
 
+## SCIM card (`pages/admin-sso/ScimTokens.tsx`, under either form)
+- Title **SCIM provisioning**; body "Your identity provider creates, updates and deactivates people through SCIM 2.0. Deactivating someone there signs them out of Atlas and revokes their runners at once."
+- Read-only **SCIM base URL** (`scim_base_url`) with a copy button.
+- Table of active tokens (shown when there is at least one): **Label**, **Created**, **Last used** (`Never` when null), **Revoke** — confirm "Revoke <label>? Your identity provider stops provisioning until it has a new token." → `DELETE /api/admin/scim-tokens/:id`.
+- **New token** opens a dialog: **Label** → **Create** (`POST /api/admin/scim-tokens`); the dialog then shows the secret in a read-only field with copy, "Copy this token into your identity provider now. You won't see it again. To rotate, create a new token, update your identity provider, then revoke the old one." and **Done** (clears the secret from memory). The dialog does not close on a backdrop click while the secret is shown.
+- Hooks: `useScimTokens()`, `useCreateScimToken()`, `useRevokeScimToken()` (`hooks/useScimTokens.ts`, query key `['admin', 'scim-tokens']`).
+
 ## States
 - **Member** — Not found page
 - **Loading** — spinner until `GET /settings` and the signed-in user arrive
