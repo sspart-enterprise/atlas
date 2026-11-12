@@ -15,6 +15,7 @@ const saved = {
     claude: process.env['ATLAS_CLAUDE_BINARY'],
     copilot: process.env['ATLAS_COPILOT_BINARY'],
     codex: process.env['ATLAS_CODEX_BINARY'],
+    gemini: process.env['ATLAS_GEMINI_BINARY'],
 };
 
 beforeEach(async () => {
@@ -22,6 +23,7 @@ beforeEach(async () => {
     process.env['ATLAS_CLAUDE_BINARY'] = process.execPath;
     process.env['ATLAS_COPILOT_BINARY'] = '/nonexistent/atlas-test/copilot';
     process.env['ATLAS_CODEX_BINARY'] = '/nonexistent/atlas-test/codex';
+    process.env['ATLAS_GEMINI_BINARY'] = '/nonexistent/atlas-test/gemini';
     if (!app) {
         app = await buildTestApp({ logger: false });
         await app.ready();
@@ -55,6 +57,8 @@ describe('GET /api/cli/availability', () => {
             },
             { cli: 'ollama', binary: process.execPath, available: true, version: process.version },
             { cli: 'codex', binary: '/nonexistent/atlas-test/codex', available: false, version: null },
+            // W10 64404f24: gemini is the fifth CLI.
+            { cli: 'gemini', binary: '/nonexistent/atlas-test/gemini', available: false, version: null },
         ]);
     });
 

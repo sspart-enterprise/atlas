@@ -70,12 +70,12 @@ describe('cliModelsService', () => {
     });
 
     it('rejects an unknown cli (check constraint)', async () => {
-        // `ollama` used to be the sentinel here; migration 029 made it real.
+        // `ollama`, then `gemini` (migration 032, W10) used to be the sentinel here.
         // Pick a CLI Atlas genuinely doesn't support so this keeps testing the
         // constraint rather than testing a stale assumption.
         await expect(
             cliModelsService.create({
-                cli: 'gemini' as unknown as 'claude',
+                cli: 'not-a-cli' as unknown as 'claude',
                 model_name: 'foo',
                 note: null,
             }),
