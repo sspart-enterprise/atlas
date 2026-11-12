@@ -72,12 +72,18 @@ export async function provisionSsoUser(
             if (id.protocol === 'saml' && byEmail.password_hash) {
                 throw new SsoLoginError('sso_failed', 'a password account cannot sign in by SAML');
             }
-            user = await db
+            // Conditional on the row still being unlinked (and, for SAML,
+            // password-free): two identities racing for one email link once.
+            const linked = await db
                 .updateTable('users')
-                .set({ [column]: id.subject })
+                .set(column === 'oidc_subject' ? { oidc_subject: id.subject } : { saml_subject: id.subject })
                 .where('id', '=', byEmail.id)
+                .where(column, 'is', null)
+                .$if(id.protocol === 'saml', (qb) => qb.where('password_hash', 'is', null))
                 .returningAll()
-                .executeTakeFirstOrThrow();
+                .executeTakeFirst();
+            if (!linked) throw new SsoLoginError(failed, 'account is linked to another identity');
+            user = linked;
         } else {
             // A new person needs a free seat. The row lock on the org
             // singleton serialises concurrent first logins, so two cannot
