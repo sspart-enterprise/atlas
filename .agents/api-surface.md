@@ -735,7 +735,7 @@ All events flow through `/api/events`, each to its scope (above): project events
 | **CLI smoke-test (dry-run)** | | |
 | `dry_run_started` | services/dry-run.ts, services/setup-test.ts | `POST /api/agents/:id/dry-run` accepted; carries `dryRunId`, `agentId`, summary line. Wave 11: a setup test started (`dryRunId` = test id, `projectId`, `repoId`), scope `{ userId }` |
 | `dry_run_output` | services/dry-run.ts, services/setup-test.ts | stdout / stderr chunk from the spawned CLI; carries `stream: 'stdout' \| 'stderr'`. Setup test: one masked line of the script's output (runner `progress` → `stdout`) |
-| `dry_run_done` | services/dry-run.ts, services/setup-test.ts | CLI exited (or timed out / errored); carries `exitCode`. Setup test: `exitCode` (-1 when the runner went offline or the job failed), `status` `completed` \| `error`, `output` = the last 64 KB of the streamed, masked lines |
+| `dry_run_done` | services/dry-run.ts, services/setup-test.ts | CLI exited (or timed out / errored); carries `exitCode`. Setup test: `exitCode` (-1 when the runner went offline or the job failed), `status` `completed` \| `error`, `output` = the last 64 KB of the streamed, masked lines; `errorDetail: 'timeout'` when the script ran past `ATLAS_SETUP_TIMEOUT_MS` |
 | **Memory regeneration (Theme 08)** | | |
 | `memory_regenerated` | services/agent-memory.ts (`regenerate` + `appendLesson`) | a memory write landed; payload carries `agentId`, optional `runId`, `memoryRegenerationTrigger` (`manual`/`cadence`/`high_signal`/`mcp_update`), `memoryVersion`. Used by the Memory tab to refresh the history list + body without a manual fetch. |
 | **Commit discipline (Theme 11)** | | |

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -19,7 +19,11 @@ import { useProjectRepos, useUpdateProjectRepo } from '../../hooks/useProjectRep
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { lazyNamed } from '../../utils/lazyNamed.js';
 import { GenericGitChip } from './ProjectReposCard.js';
+import { RequiredToolsCard } from './RequiredToolsCard.js';
+
+const SetupTestDialog = lazyNamed(() => import('./SetupTestDialog.js'), 'SetupTestDialog');
 
 // Setup scripts, one `.sh` and one `.ps1` per repo (ADR 0018). The tab lists
 // the project's repos with what each has; a repo opens its two scripts in a
@@ -62,6 +66,7 @@ export function SetupTab({ projectId }: Props) {
 
     return (
         <Box>
+            <RequiredToolsCard projectId={projectId} />
             <Typography
                 component="h2"
                 sx={{
@@ -199,6 +204,7 @@ function SetupScriptsDialog({
     const [sh, setSh] = useState(repo.setup_sh_body ?? '');
     const [ps1, setPs1] = useState(repo.setup_ps1_body ?? '');
     const [confirmDiscard, setConfirmDiscard] = useState(false);
+    const [testing, setTesting] = useState(false);
     const dirty = sh !== (repo.setup_sh_body ?? '') || ps1 !== (repo.setup_ps1_body ?? '');
 
     // A clean dialog follows the stored scripts if they change underneath it
@@ -330,6 +336,16 @@ function SetupScriptsDialog({
                     </>
                 ) : (
                     <>
+                        {/* The test runs the saved script, so it waits for unsaved edits to be saved. */}
+                        <Button
+                            variant="outlined"
+                            onClick={() => setTesting(true)}
+                            disabled={dirty}
+                            title={dirty ? 'Save first: the test runs the saved script.' : undefined}
+                            sx={{ textTransform: 'none', mr: 'auto' }}
+                        >
+                            Test on my runner
+                        </Button>
                         <Button onClick={requestClose} sx={{ textTransform: 'none' }}>
                             Cancel
                         </Button>
@@ -349,6 +365,11 @@ function SetupScriptsDialog({
                     </>
                 )}
             </DialogActions>
+            {testing && (
+                <Suspense fallback={null}>
+                    <SetupTestDialog projectId={projectId} repo={repo} onClose={() => setTesting(false)} />
+                </Suspense>
+            )}
         </Dialog>
     );
 }

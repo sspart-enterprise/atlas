@@ -194,7 +194,7 @@ repo you connected from somewhere else is kept, and Atlas says so.
 
 ![Project — Setup tab](images/doc-10-project-setup.png)
 
-The project's **Setup** tab holds three things.
+The project's **Setup** tab holds the required tools, the default workflow and the setup scripts.
 
 **Default workflow.** New Tasks in this project start on this workflow when you submit them; you can still
 pick another, or none, on the form. Jira imports use their source's workflow instead.
@@ -204,6 +204,16 @@ PowerShell. Before any agent runs, Atlas provisions a worktree and runs the matc
 `npm ci`, migrations, whatever the repo needs to be workable. An empty body means "nothing needed here".
 Scripts run on **every** worktree provision, so keep them idempotent. A failing script ends the run as
 `setup_failed` and no agent CLI is started.
+
+**Test on my runner.** In a repo's setup scripts dialog, **Test on my runner** runs the saved script on one
+of your online runners, in a scratch checkout of the repo's default branch, and streams each line as it
+prints. It ends with `Setup passed in <s> s`, `Setup failed (exit <n>)` or `Setup timed out`. Nothing is
+committed and no Task is created; secrets and the runner's env-file values are masked. Save your edits
+first: the test runs the saved script.
+
+**Required tools.** The card at the top of the tab lists toolchains (`java`, `go`, `docker`, …) a runner
+must report before this project's Tasks go to it. Under it, each of your runners reads `has all` or
+`missing <tool>`; the runner's page (**My runners** → its name) shows what it found and has **Re-check**.
 
 **Script steps — in the workflow, not here.** Verification is a step in the workflow: you add a **Script**
 step, type its command (`npm run build`, `npm test`, …), and Atlas runs it in every repo of the Task with

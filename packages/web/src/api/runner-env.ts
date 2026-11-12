@@ -16,4 +16,9 @@ export const runnerEnvApi = {
     /** The owner's own personal runner: labels only. */
     updateLabels: (id: string, labels: string[]) => send<IRunner>('PATCH', `/runners/${encodeURIComponent(id)}`, { labels }),
     probe: (id: string) => send<{ ok: true }>('POST', `/runners/${encodeURIComponent(id)}/probe`, {}),
+    /** "Test on my runner": 202 `{test_id}`; output streams as `dry_run_*` SSE with `dryRunId = test_id`. */
+    setupTest: (projectId: string, repoId: string, runnerId: string) =>
+        send<{ test_id: string }>('POST', `/projects/${encodeURIComponent(projectId)}/repos/${encodeURIComponent(repoId)}/setup-test`, {
+            runner_id: runnerId,
+        }),
 };

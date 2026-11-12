@@ -43,8 +43,12 @@ export async function startSetupTest(user: { id: string }, projectId: string, re
     const base = { dryRunId: testId, projectId, repoId };
     let output = '';
     broadcastSSE({ type: 'dry_run_started', ...base }, scope);
-    const done = (exitCode: number, ok: boolean, tail: string) =>
-        broadcastSSE({ type: 'dry_run_done', ...base, exitCode, output: tail.slice(-DONE_OUTPUT_MAX), status: ok ? 'completed' : 'error' }, scope);
+    // `errorDetail: 'timeout'` tells the dialog to say "Setup timed out" rather than an exit code.
+    const done = (exitCode: number, ok: boolean, tail: string, timedOut = false) =>
+        broadcastSSE(
+            { type: 'dry_run_done', ...base, exitCode, output: tail.slice(-DONE_OUTPUT_MAX), status: ok ? 'completed' : 'error', ...(timedOut ? { errorDetail: 'timeout' } : {}) },
+            scope,
+        );
     const timeoutMs = (Number(process.env['ATLAS_SETUP_TIMEOUT_MS']) || 300_000) + 60_000;
     // `setup` and `redact` are SECRET_KEYS: runner_jobs.payload_redacted never stores the script or the values.
     void callRunner<IRepoOpResult>(
@@ -64,7 +68,7 @@ export async function startSetupTest(user: { id: string }, projectId: string, re
     )
         .then((result) => {
             const r = result as Extract<IRepoOpResult, { kind: 'setup' }>;
-            done(r.exit_code ?? -1, r.ok, output);
+            done(r.exit_code ?? -1, r.ok, output, r.timed_out === true);
         })
         .catch((err: unknown) => {
             if (isRunnerGone(err)) return done(-1, false, 'The runner went offline during the test.');
