@@ -4,16 +4,19 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import TextField from '@mui/material/TextField';
-import type { IOrgSettings } from '@atlas/shared';
+import type { IOrgSettings, SsoProtocol } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useSettings, useUpdateSso } from '../hooks/useSettings.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { SamlForm } from './admin-sso/SamlForm.js';
 import { NotFound } from './NotFound.js';
 
-function SsoForm({ org }: { org: IOrgSettings }) {
+function OidcForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateSso();
     const [issuer, setIssuer] = useState(org.oidc_issuer ?? '');
     const [clientId, setClientId] = useState(org.oidc_client_id ?? '');
@@ -111,7 +114,27 @@ function SsoForm({ org }: { org: IOrgSettings }) {
     );
 }
 
-/** Admin → SSO: the OIDC provider people sign in with. */
+function SsoBody({ org }: { org: IOrgSettings }) {
+    const [protocol, setProtocol] = useState<SsoProtocol>(org.sso_protocol);
+    return (
+        <Stack spacing={3}>
+            <ToggleButtonGroup
+                exclusive
+                color="primary"
+                aria-label="Protocol"
+                value={protocol}
+                onChange={(_, v: SsoProtocol | null) => v && setProtocol(v)}
+                sx={{ alignSelf: 'flex-start' }}
+            >
+                <ToggleButton value="oidc">OpenID Connect</ToggleButton>
+                <ToggleButton value="saml">SAML 2.0</ToggleButton>
+            </ToggleButtonGroup>
+            {protocol === 'saml' ? <SamlForm org={org} /> : <OidcForm org={org} />}
+        </Stack>
+    );
+}
+
+/** Admin → SSO: the identity provider people sign in with. */
 export function AdminSso() {
     useSetPageTitle('SSO');
     const user = useCurrentUser();
@@ -123,14 +146,14 @@ export function AdminSso() {
             <PageHeader
                 icon="security"
                 title="SSO"
-                subtitle="The OpenID Connect provider people sign in with. Changes are audited."
+                subtitle="The identity provider people sign in with. One protocol is active at a time. Changes are audited."
             />
             {!user || !data ? (
                 <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
                     <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
                 </Box>
             ) : (
-                <SsoForm org={data} />
+                <SsoBody org={data} />
             )}
         </Box>
     );

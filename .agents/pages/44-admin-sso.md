@@ -3,7 +3,13 @@
 **Route:** `/admin/sso` • **Component:** `packages/web/src/pages/AdminSso.tsx` • **Slug:** `44-admin-sso`
 
 ## Purpose
-Org admins set the OpenID Connect provider people sign in with. Saving calls `PUT /api/admin/sso`, which audits `sso.update` (never the secret) and resets the OIDC discovery cache.
+Org admins pick OpenID Connect or SAML 2.0 (MUI `ToggleButtonGroup`, `aria-label="Protocol"`, initial value `sso_protocol`) and set the identity provider people sign in with. One protocol is active at a time. Saving calls `PUT /api/admin/sso`, which sets `sso_protocol`, audits `sso.update` (never the secret or the metadata XML) and resets the OIDC discovery cache.
+
+## SAML form (`pages/admin-sso/SamlForm.tsx`)
+- Read-only **Entity ID (Audience)** (`saml_sp_entity_id`) and **ACS URL** (`saml_acs_url`) with copy buttons; link **Download Atlas metadata** to `/api/auth/saml/metadata`.
+- **Identity provider metadata** (8 rows) and **Upload XML file** (read as text into the field). Blank on save keeps the stored IdP; the first save needs it (409 otherwise). One `saml-cert` line per stored certificate: first 11 chars of the SHA-256 and the expiry.
+- **Allowed domains**, **Admin group**, optional **Email / Name / Groups attribute** (blank sends `null` = defaults), **Allow IdP-initiated sign-in** switch.
+- The API refuses (409) disabling local login unless the protocol being saved is usable.
 
 ## States
 - **Member** — Not found page

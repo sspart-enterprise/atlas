@@ -6,6 +6,7 @@ import { ApiError } from '../utils/errors.js';
 import { writeAudit } from './audit.js';
 import { encrypt } from './crypto.js';
 import { getOrgSettings } from './org-settings.js';
+import { parseIdpMetadata, samlCertInfo } from './saml-metadata.js';
 import { hashPassword, verifyPassword } from './passwords.js';
 import { createSession } from './sessions.js';
 import { findUserByEmail, type UserRow } from './users.js';
@@ -41,14 +42,25 @@ let dummyHash: Promise<string> | null = null;
 export async function getAuthConfig(): Promise<IAuthConfig> {
     const row = await db
         .selectFrom('org_settings')
-        .select(['org_name', 'local_login_enabled', 'oidc_issuer', 'oidc_client_id', 'oidc_client_secret_enc'])
+        .select([
+            'org_name',
+            'local_login_enabled',
+            'sso_protocol',
+            'oidc_issuer',
+            'oidc_client_id',
+            'oidc_client_secret_enc',
+            'saml_idp_entity_id',
+            'saml_idp_sso_url',
+            'saml_idp_certs',
+        ])
         .where('id', '=', 1)
         .executeTakeFirstOrThrow();
     return {
         org_name: row.org_name,
         local_login_enabled: row.local_login_enabled,
-        oidc_enabled: !!(row.oidc_issuer && row.oidc_client_id && row.oidc_client_secret_enc),
-        saml_enabled: false, // Task 6 reads the active protocol
+        oidc_enabled: row.sso_protocol === 'oidc' && !!(row.oidc_issuer && row.oidc_client_id && row.oidc_client_secret_enc),
+        saml_enabled:
+            row.sso_protocol === 'saml' && !!(row.saml_idp_entity_id && row.saml_idp_sso_url && row.saml_idp_certs.length > 0),
         execution: executionMode(),
     };
 }
@@ -83,18 +95,76 @@ export async function updateSso(
     input: z.infer<typeof UpdateSsoSchema>,
     actor: { user_id: string; ip: string | null },
 ): Promise<IOrgSettings> {
-    // Task 6 replaces this refusal with the SAML branch.
-    if (input.protocol === 'saml') throw new ApiError('validation_error', 'SAML is not available yet', 400);
-    const current = await db.selectFrom('org_settings').select('oidc_client_secret_enc').where('id', '=', 1).executeTakeFirstOrThrow();
+    const current = await db
+        .selectFrom('org_settings')
+        .select(['oidc_client_secret_enc', 'local_login_enabled', 'saml_idp_entity_id', 'saml_idp_sso_url', 'saml_idp_certs'])
+        .where('id', '=', 1)
+        .executeTakeFirstOrThrow();
+    const domains = input.allowed_domains.map((d) => d.toLowerCase());
+    const now = new Date().toISOString();
+    const localLogin = input.local_login_enabled ?? current.local_login_enabled;
+
+    if (input.protocol === 'saml') {
+        const idp = input.idp_metadata_xml ? parseIdpMetadata(input.idp_metadata_xml) : null;
+        const stored = !!(current.saml_idp_entity_id && current.saml_idp_sso_url && current.saml_idp_certs.length > 0);
+        if (!idp && !stored) throw new ApiError('conflict', "Paste your identity provider's metadata XML", 409);
+        // The 409 above already guarantees a usable IdP, so turning local login off here cannot lock anyone out.
+        const certs = idp?.certs ?? current.saml_idp_certs;
+        await db
+            .updateTable('org_settings')
+            .set({
+                sso_protocol: 'saml',
+                ...(idp ? { saml_idp_entity_id: idp.entity_id, saml_idp_sso_url: idp.sso_url, saml_idp_certs: idp.certs } : {}),
+                oidc_allowed_domains: domains,
+                oidc_admin_group: input.admin_group,
+                // undefined = unchanged, null = back to the default.
+                ...(input.email_attribute !== undefined ? { saml_email_attribute: input.email_attribute } : {}),
+                ...(input.name_attribute !== undefined ? { saml_name_attribute: input.name_attribute } : {}),
+                ...(input.groups_attribute !== undefined ? { saml_groups_attribute: input.groups_attribute } : {}),
+                ...(input.idp_initiated !== undefined ? { saml_idp_initiated: input.idp_initiated } : {}),
+                ...(input.local_login_enabled !== undefined ? { local_login_enabled: input.local_login_enabled } : {}),
+                updated_at: now,
+            })
+            .where('id', '=', 1)
+            .execute();
+        await writeAudit({
+            user_id: actor.user_id,
+            action: 'sso.update',
+            target_type: 'org_settings',
+            detail: {
+                protocol: 'saml',
+                idp_entity_id: idp?.entity_id ?? current.saml_idp_entity_id,
+                sso_url: idp?.sso_url ?? current.saml_idp_sso_url,
+                cert_sha256: certs.flatMap((pem) => {
+                    try {
+                        return [samlCertInfo(pem).sha256];
+                    } catch {
+                        return [];
+                    }
+                }),
+                metadata_changed: !!idp,
+                ...(input.email_attribute !== undefined ? { email_attribute: input.email_attribute } : {}),
+                ...(input.name_attribute !== undefined ? { name_attribute: input.name_attribute } : {}),
+                ...(input.groups_attribute !== undefined ? { groups_attribute: input.groups_attribute } : {}),
+                ...(input.idp_initiated !== undefined ? { idp_initiated: input.idp_initiated } : {}),
+                allowed_domains: domains,
+                admin_group: input.admin_group,
+                ...(input.local_login_enabled !== undefined ? { local_login_enabled: input.local_login_enabled } : {}),
+            },
+            ip: actor.ip,
+        });
+        return getOrgSettings();
+    }
+
     const secretSet = !!input.client_secret || !!current.oidc_client_secret_enc;
     // Turning off the break-glass door before SSO can open is a lockout.
-    if (input.local_login_enabled === false && !secretSet) {
+    if (!localLogin && !secretSet) {
         throw new ApiError('conflict', 'Configure single sign-on (including the client secret) before disabling local login', 409);
     }
-    const domains = input.allowed_domains.map((d) => d.toLowerCase());
     await db
         .updateTable('org_settings')
         .set({
+            sso_protocol: 'oidc',
             oidc_issuer: input.issuer,
             oidc_client_id: input.client_id,
             ...(input.client_secret ? { oidc_client_secret_enc: encrypt(input.client_secret) } : {}),
@@ -103,7 +173,7 @@ export async function updateSso(
             ...(input.groups_scope !== undefined ? { oidc_groups_scope: input.groups_scope } : {}),
             ...(input.groups_claim !== undefined ? { oidc_groups_claim: input.groups_claim } : {}),
             ...(input.local_login_enabled !== undefined ? { local_login_enabled: input.local_login_enabled } : {}),
-            updated_at: new Date().toISOString(),
+            updated_at: now,
         })
         .where('id', '=', 1)
         .execute();
@@ -112,6 +182,7 @@ export async function updateSso(
         action: 'sso.update',
         target_type: 'org_settings',
         detail: {
+            protocol: 'oidc',
             issuer: input.issuer,
             client_id: input.client_id,
             allowed_domains: domains,

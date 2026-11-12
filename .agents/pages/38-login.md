@@ -11,7 +11,7 @@ Sign-in page. Offers whichever methods the install allows: the break-glass email
 - **Error** — red `Alert` for an `?error=` code or a failed password sign-in
 
 ## UI elements
-- **Sign in with SSO** — contained button, `href="/api/auth/oidc/start"` (a plain link; the API 302s to the IdP). Shown only when `oidc_enabled`.
+- **Sign in with SSO** — contained button, `href="/api/auth/saml/start"` when `saml_enabled`, else `"/api/auth/oidc/start"` (a plain link; the API redirects to the IdP). Shown when either is enabled.
 - **or** divider — only when both methods are on
 - **Email** · **Password** · **Sign in** — shown only when `local_login_enabled`; Sign in disabled until both are filled and while pending. Outlined when SSO is the primary method, contained otherwise.
 
@@ -21,6 +21,7 @@ Sign-in page. Offers whichever methods the install allows: the break-glass email
 | `?error=domain_not_allowed` | Your email domain isn't allowed to sign in to this Atlas. |
 | `?error=deactivated` | Your account is deactivated. Contact your Atlas admin. |
 | `?error=no_seat` | No seat available, contact your Atlas admin. (a NEW SSO user when active users ≥ licence seats) |
+| `?error=sso_failed` | Single sign-on failed. Try again or contact your Atlas admin. (SAML) |
 | `?error=oidc_failed` | Single sign-on failed. Try again or contact your Atlas admin. |
 | `POST /auth/login` 401 | Invalid email or password |
 

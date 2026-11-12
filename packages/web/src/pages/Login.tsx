@@ -13,6 +13,7 @@ const ERROR_COPY: Record<string, string> = {
     domain_not_allowed: "Your email domain isn't allowed to sign in to this Atlas.",
     deactivated: 'Your account is deactivated. Contact your Atlas admin.',
     no_seat: 'No seat available, contact your Atlas admin.',
+    sso_failed: 'Single sign-on failed. Try again or contact your Atlas admin.',
     oidc_failed: 'Single sign-on failed. Try again or contact your Atlas admin.',
 };
 
@@ -27,6 +28,7 @@ export function Login() {
 
     if (setup?.needs_setup) return <Navigate to="/setup" replace />;
 
+    const sso = !!(config?.oidc_enabled || config?.saml_enabled);
     const urlError = ERROR_COPY[params.get('error') ?? ''];
     const loginError =
         login.error instanceof AtlasApiError && login.error.status === 401
@@ -43,12 +45,12 @@ export function Login() {
             <Stack spacing={2}>
                 {urlError && <Alert severity="error">{urlError}</Alert>}
                 {loginError && <Alert severity="error">{loginError}</Alert>}
-                {config?.oidc_enabled && (
-                    <Button variant="contained" href="/api/auth/oidc/start" size="large">
+                {sso && (
+                    <Button variant="contained" href={config?.saml_enabled ? '/api/auth/saml/start' : '/api/auth/oidc/start'} size="large">
                         Sign in with SSO
                     </Button>
                 )}
-                {config?.oidc_enabled && config.local_login_enabled && <Divider>or</Divider>}
+                {sso && config?.local_login_enabled && <Divider>or</Divider>}
                 {config?.local_login_enabled && (
                     <Stack component="form" spacing={2} onSubmit={submit} noValidate>
                         <TextField
@@ -70,7 +72,7 @@ export function Login() {
                         />
                         <Button
                             type="submit"
-                            variant={config.oidc_enabled ? 'outlined' : 'contained'}
+                            variant={sso ? 'outlined' : 'contained'}
                             size="large"
                             disabled={login.isPending || !email || !password}
                         >
