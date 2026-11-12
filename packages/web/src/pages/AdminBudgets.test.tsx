@@ -45,15 +45,23 @@ describe('AdminBudgets', () => {
         expect(within(rows[1]!).getByText(/\$60\.00 · 120%/)).toBeInTheDocument();
     });
 
-    it('shows the empty copy', async () => {
+    // W11 Task 14 (c0f2c579): the empty state has its own Add budget action.
+    it('shows the empty state, whose Add budget opens the dialog', async () => {
         mount([]);
-        expect(await screen.findByText('No budgets yet. Spend is not capped.')).toBeInTheDocument();
+        expect(await screen.findByText('No budgets yet')).toBeInTheDocument();
+        expect(
+            screen.getByText('Spend is not capped. Set an org, project or person budget to stop new work at a monthly limit.')
+        ).toBeInTheDocument();
+        const adds = screen.getAllByRole('button', { name: 'Add budget' });
+        expect(adds).toHaveLength(2);
+        await userEvent.click(adds[1]!);
+        expect(await screen.findByRole('dialog', { name: 'Add budget' })).toBeInTheDocument();
     });
 
     it('adds a project budget; Save waits for a positive amount and a target', async () => {
         const sent: unknown[] = [];
         mount([], sent);
-        await userEvent.click(await screen.findByRole('button', { name: 'Add budget' }));
+        await userEvent.click((await screen.findAllByRole('button', { name: 'Add budget' }))[0]!);
         const dialog = await screen.findByRole('dialog', { name: 'Add budget' });
         const save = within(dialog).getByRole('button', { name: 'Save' });
         await userEvent.click(within(dialog).getByRole('combobox', { name: 'For' }));
@@ -78,7 +86,7 @@ describe('AdminBudgets', () => {
     it('shows an API refusal inside the dialog', async () => {
         mount([]);
         server.use(http.put(`${BASE}/budgets`, () => HttpResponse.json({ error: 'User not found', kind: 'not_found' }, { status: 404 })));
-        await userEvent.click(await screen.findByRole('button', { name: 'Add budget' }));
+        await userEvent.click((await screen.findAllByRole('button', { name: 'Add budget' }))[0]!);
         const dialog = await screen.findByRole('dialog', { name: 'Add budget' });
         await userEvent.type(within(dialog).getByRole('spinbutton', { name: 'Monthly budget (USD)' }), '5');
         await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));

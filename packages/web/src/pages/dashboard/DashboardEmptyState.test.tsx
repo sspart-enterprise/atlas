@@ -23,11 +23,13 @@ describe('DashboardEmptyState', () => {
         server.use(...defaultHandlers);
     });
 
-    it('only promises GitHub URLs and GitHub credential kinds the API accepts', () => {
+    // W6a/6b added GitLab, Bitbucket and generic HTTPS hosts; W11 Task 14 (c0f2c579) names them.
+    // SSH URLs are still refused by the API, so the copy must not promise them.
+    it('names the hosts the API accepts and never promises SSH', () => {
         renderWithProviders(<DashboardEmptyState ownerFirstName="Bob" />);
         const text = document.body.textContent ?? '';
-        expect(text).not.toMatch(/GitLab|Bitbucket|SSH/);
-        expect(text).toContain('Personal Access Token or GitHub App');
+        expect(text).toContain('GitHub, GitLab, Bitbucket or any HTTPS git host');
+        expect(text).not.toMatch(/SSH/);
     });
 
     it('points to the Marketplace when no agents are installed', async () => {

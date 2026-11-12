@@ -19,7 +19,13 @@ const BASE = 'http://localhost:3000/api';
 describe('InAppFeedTabContent', () => {
     it('renders an empty state when there are no notifications', () => {
         renderWithProviders(<InAppFeedTabContent allRows={[]} agents={[]} />);
-        expect(screen.getByText(/Nothing here yet/i)).toBeInTheDocument();
+        // W11 Task 14 (c0f2c579): EmptyState with a Notification settings action.
+        expect(screen.getByText('Nothing here')).toBeInTheDocument();
+        expect(screen.getByText('When a workflow needs you or a Task changes, it shows up here.')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Notification settings' })).toHaveAttribute(
+            'href',
+            '/settings?tab=notifications'
+        );
     });
 
     it('renders rows from allRows with agent metadata', () => {
