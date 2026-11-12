@@ -10,6 +10,7 @@ import {
     approveDeviceCode,
     connectRequest,
     createDeviceCode,
+    getRunnerDetail,
     listRunners,
     pollDeviceCode,
     revokeRunner,
@@ -143,6 +144,37 @@ describe('listRunners', () => {
         expect(r!.created_at).toMatch(/T.*Z$/);
         expect(r!.last_seen_at).toBeNull();
         expect(await listRunners({ userId: 'nobody' })).toEqual([]);
+    });
+
+    it('normalizes stored capabilities: an older runner row reads with the Wave 11 fields filled', async () => {
+        const { user } = await createTestUser();
+        await testDb
+            .insertInto('runners')
+            .values({ id: 'rn', user_id: user.id, name: 'laptop', token_hash: 'h', capabilities: JSON.stringify({ claude: true, logged_in: { gh: true } }) })
+            .execute();
+        await testDb.insertInto('runners').values({ id: 'rn2', user_id: user.id, name: 'new', token_hash: 'h2' }).execute();
+        const rows = await listRunners({ userId: user.id });
+        expect(rows.find((r) => r.id === 'rn')!.capabilities).toMatchObject({ claude: true, tools: {}, env_keys: [], arch: '', logged_in: { gh: true, claude: null } });
+        expect(rows.find((r) => r.id === 'rn2')!.capabilities).toBeNull();
+    });
+});
+
+describe('getRunnerDetail', () => {
+    it('unknown runner 404; a viewer with no projects and no id gets no checkouts and no runs', async () => {
+        await expect(getRunnerDetail('nope', null)).rejects.toMatchObject({ status: 404 });
+        const { user } = await createTestUser();
+        await insertProject('p1');
+        await testDb.insertInto('runners').values({ id: 'rn', user_id: user.id, name: 'laptop', token_hash: 'h' }).execute();
+        await testDb.insertInto('runner_checkouts').values({ runner_id: 'rn', repo_id: 'p1', path: '/w', clone_status: 'ready' } as never).execute();
+        await testDb.insertInto('workflows').values({ id: 'wf', project_id: 'p1', name: 'Dev', input_kind: 'item' }).execute();
+        await testDb
+            .insertInto('workflow_runs')
+            .values({ id: 'r1', workflow_id: 'wf', item_id: null, project_id: 'p1', status: 'completed', graph_snapshot: '{"nodes":[],"edges":[]}', runner_id: 'rn' } as never)
+            .execute();
+        expect(await getRunnerDetail('rn', [])).toMatchObject({ checkouts: [], recent_runs: [] });
+        const all = await getRunnerDetail('rn', null);
+        expect(all.checkouts).toHaveLength(1);
+        expect(all.recent_runs.map((r) => r.id)).toEqual(['r1']);
     });
 });
 

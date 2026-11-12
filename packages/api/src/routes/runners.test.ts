@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { IRunner, IRunnerDeviceCode, IRunnerDeviceToken } from '@atlas/shared';
-import { buildTestApp, createTestUser, TEST_ORIGIN } from '../../tests/_auth.js';
+import { createHash } from 'node:crypto';
+import { addMember, buildTestApp, createTestUser, runAs, TEST_ORIGIN } from '../../tests/_auth.js';
+import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { sql } from 'kysely';
 import { connectFake, makeSharedRunner, until } from '../../tests/_fake-runner.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
@@ -346,6 +348,148 @@ describe('shared runners', () => {
             expect(res.json()).toMatchObject({ error: 'Runner not found' });
         }
         expect(sock.of('job.start')).toEqual([]);
+        sock.close();
+    });
+});
+
+// Wave 11: the Runner page, Re-check and a person's own labels (F27).
+describe('Runner page (GET/PATCH /api/runners/:id, POST /api/runners/:id/probe)', () => {
+    const GRAPH = JSON.stringify({ nodes: [], edges: [] });
+    const get = (cookie: string, id: string) => app.inject({ method: 'GET', url: `/api/runners/${id}`, headers: { cookie } });
+    const patch = (headers: Record<string, string>, id: string, payload: unknown) =>
+        app.inject({ method: 'PATCH', url: `/api/runners/${id}`, headers: { origin: TEST_ORIGIN, ...headers }, payload: payload as Record<string, unknown> });
+    const probe = (headers: Record<string, string>, id: string) => app.inject({ method: 'POST', url: `/api/runners/${id}/probe`, headers: { origin: TEST_ORIGIN, ...headers } });
+    const scimBearer = async (createdBy: string) => {
+        await testDb
+            .insertInto('scim_tokens')
+            .values({ id: 'st1', label: 'idp', token_hash: createHash('sha256').update('atsc_runner_page').digest('hex'), created_by: createdBy })
+            .execute();
+        return { authorization: 'Bearer atsc_runner_page' };
+    };
+
+    let mia: Awaited<ReturnType<typeof createTestUser>>;
+    let bob: Awaited<ReturnType<typeof createTestUser>>;
+    let admin: Awaited<ReturnType<typeof createTestUser>>;
+    let runnerId: string;
+
+    beforeEach(async () => {
+        mia = await createTestUser({ display_name: 'Mia' });
+        bob = await createTestUser({ display_name: 'Bob' });
+        admin = await createTestUser({ org_role: 'admin' });
+        runnerId = (await register(mia.cookie, 'mia-laptop')).runnerId;
+        await insertProject('p1', 'ATL', { name: 'Seen' });
+        await insertProject('p2', 'OTH', { name: 'Hidden' });
+        await addMember('p1', mia.user.id, 'member');
+        await testDb
+            .insertInto('workflows')
+            .values([
+                { id: 'wf1', project_id: 'p1', name: 'Dev', input_kind: 'item' },
+                { id: 'wf2', project_id: 'p2', name: 'Other', input_kind: 'item' },
+                { id: 'wf-org', project_id: null, name: 'Org', input_kind: 'none', use_worktree: false },
+            ])
+            .execute();
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'A task' });
+        await insertItem({ id: 'ATL-2', type: 'sub_task', project_id: 'p1', title: 'A sub-task', parent_id: 'ATL-1', parent_type: 'task' });
+        await testDb
+            .insertInto('runner_checkouts')
+            .values([
+                { runner_id: runnerId, repo_id: 'p1', path: '/w/p1', clone_status: 'ready' },
+                { runner_id: runnerId, repo_id: 'p2', path: '/w/p2', clone_status: 'ready' },
+            ] as never)
+            .execute();
+        const run = (id: string, workflow_id: string, over: Record<string, unknown>, started: string) =>
+            testDb
+                .insertInto('workflow_runs')
+                .values({ id, workflow_id, item_id: null, project_id: 'p1', status: 'completed', graph_snapshot: GRAPH, runner_id: runnerId, started_at: started, ...over } as never)
+                .execute();
+        await run('task-run', 'wf1', { item_id: 'ATL-1' }, '2026-11-01T00:00:01Z');
+        await run('sub-run', 'wf1', { item_id: 'ATL-2' }, '2026-11-01T00:00:02Z');
+        await run('project-run', 'wf1', {}, '2026-11-01T00:00:03Z');
+        await run('hidden-run', 'wf2', { project_id: 'p2' }, '2026-11-01T00:00:04Z');
+        await run('mia-org-run', 'wf-org', { project_id: null, started_by_user_id: mia.user.id }, '2026-11-01T00:00:05Z');
+        await run('bob-org-run', 'wf-org', { project_id: null, started_by_user_id: bob.user.id }, '2026-11-01T00:00:06Z');
+    });
+
+    it('the owner sees checkouts and runs only from visible projects, plus their own project-less runs, and the CLI commands', async () => {
+        const res = await get(mia.cookie, runnerId);
+        expect(res.statusCode).toBe(200);
+        const body = res.json();
+        expect(body).toMatchObject({ id: runnerId, name: 'mia-laptop', user_display_name: 'Mia' });
+        expect(body.checkouts).toEqual([{ repo_id: 'p1', repo_name: 'repo', project_id: 'p1', project_name: 'Seen', path: '/w/p1', clone_status: 'ready', last_fetch_at: null }]);
+        expect(body.recent_runs.map((r: { id: string }) => r.id)).toEqual(['mia-org-run', 'project-run', 'sub-run', 'task-run']);
+        // M13: recent_runs[].item_type tells the web which page to link.
+        const byId = Object.fromEntries(body.recent_runs.map((r: { id: string }) => [r.id, r]));
+        expect(byId['task-run']).toMatchObject({ item_type: 'task', item_title: 'A task', workflow_name: 'Dev', status: 'completed', started_at: '2026-11-01T00:00:01.000Z', finished_at: null });
+        expect(byId['sub-run']).toMatchObject({ item_type: 'sub_task', item_title: 'A sub-task' });
+        expect(byId['project-run']).toMatchObject({ item_type: null, item_title: null });
+        expect(body.cli_commands.claude).toEqual({ install: 'npm i -g @anthropic-ai/claude-code', login: 'claude auth login' });
+        expect(body.cli_commands.gh).toEqual({ install: null, login: 'gh auth login' });
+    });
+
+    it('an owner with no visible project still gets their own project-less runs and no checkouts (M13)', async () => {
+        await testDb.deleteFrom('project_members').where('user_id', '=', mia.user.id).execute();
+        const body = (await get(mia.cookie, runnerId)).json();
+        expect(body.checkouts).toEqual([]);
+        expect(body.recent_runs.map((r: { id: string }) => r.id)).toEqual(['mia-org-run']);
+    });
+
+    it('only the last 10 runs', async () => {
+        for (let i = 0; i < 12; i++) {
+            await testDb
+                .insertInto('workflow_runs')
+                .values({ id: `bulk-${i}`, workflow_id: 'wf1', item_id: null, project_id: 'p1', status: 'completed', graph_snapshot: GRAPH, runner_id: runnerId, started_at: `2026-11-02T00:00:${String(i).padStart(2, '0')}Z` } as never)
+                .execute();
+        }
+        const body = (await get(mia.cookie, runnerId)).json();
+        expect(body.recent_runs).toHaveLength(10);
+        expect(body.recent_runs[0].id).toBe('bulk-11');
+    });
+
+    it('an org admin sees every project; another member, a run token and a SCIM token do not get in', async () => {
+        const body = (await get(admin.cookie, runnerId)).json();
+        expect(body.checkouts.map((c: { repo_id: string }) => c.repo_id)).toEqual(['p2', 'p1']);
+        expect(body.recent_runs.map((r: { id: string }) => r.id)).toEqual(['bob-org-run', 'mia-org-run', 'hidden-run', 'project-run', 'sub-run', 'task-run']);
+        expect((await get(bob.cookie, runnerId)).statusCode).toBe(404);
+        expect((await get(mia.cookie, 'nope')).statusCode).toBe(404);
+        await insertAgent();
+        const run = await runAs('agent-coder', 'p1');
+        expect((await app.inject({ method: 'GET', url: `/api/runners/${runnerId}`, headers: run })).statusCode).toBe(403);
+        expect((await probe(run, runnerId)).statusCode).toBe(403);
+        expect((await patch(run, runnerId, { labels: ['x'] })).statusCode).toBe(404);
+        const scim = await scimBearer(admin.user.id);
+        expect((await app.inject({ method: 'GET', url: `/api/runners/${runnerId}`, headers: scim })).statusCode).toBe(403);
+        expect((await probe(scim, runnerId)).statusCode).toBe(403);
+        expect((await patch(scim, runnerId, { labels: ['x'] })).statusCode).toBe(403);
+    });
+
+    it('PATCH: the owner edits labels (audited, runner.update); nothing else; an admin or another member 404; a shared runner 404 (F27)', async () => {
+        const ok = await patch({ cookie: mia.cookie }, runnerId, { labels: ['mac', 'gpu'] });
+        expect(ok.statusCode).toBe(200);
+        expect(ok.json()).toMatchObject({ labels: ['mac', 'gpu'] });
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id', 'detail']).where('action', '=', 'runner.update').execute();
+        expect(audit).toEqual([{ action: 'runner.update', user_id: mia.user.id, target_id: runnerId, detail: { labels: { from: [], to: ['mac', 'gpu'] } } }]);
+        expect((await patch({ cookie: mia.cookie }, runnerId, { max_parallel_jobs: 4 })).statusCode).toBe(400);
+        expect((await patch({ cookie: mia.cookie }, runnerId, { labels: ['BAD LABEL'] })).statusCode).toBe(400);
+        expect((await patch({ cookie: admin.cookie }, runnerId, { labels: [] })).statusCode).toBe(404);
+        expect((await patch({ cookie: bob.cookie }, runnerId, { labels: [] })).statusCode).toBe(404);
+        const sharedRunner = await makeSharedRunner('build-01');
+        expect((await patch({ cookie: admin.cookie }, sharedRunner.id, { labels: [] })).statusCode).toBe(404);
+        expect(await testDb.selectFrom('runners').select('labels').where('id', '=', runnerId).executeTakeFirstOrThrow()).toEqual({ labels: ['mac', 'gpu'] });
+    });
+
+    it('Re-check: an online runner gets a probe and the call answers 202; an offline one 409 runner_offline', async () => {
+        const off = await probe({ cookie: mia.cookie }, runnerId);
+        expect(off.statusCode).toBe(409);
+        expect(off.json()).toMatchObject({ kind: 'conflict', details: { code: 'runner_offline' }, error: 'Waiting for runner mia-laptop: start it, then try again.' });
+        const row = await testDb.selectFrom('runners').select(['id', 'user_id', 'name', 'max_parallel_jobs']).where('id', '=', runnerId).executeTakeFirstOrThrow();
+        const sock = await connectFake(row);
+        const res = await probe({ cookie: mia.cookie }, runnerId);
+        expect(res.statusCode).toBe(202);
+        expect(res.json()).toEqual({ ok: true });
+        expect(sock.sent.filter((m) => m.type === 'probe')).toEqual([{ type: 'probe' }]);
+        // An org admin may press Re-check on anyone's runner; another member may not.
+        expect((await probe({ cookie: admin.cookie }, runnerId)).statusCode).toBe(202);
+        expect((await probe({ cookie: bob.cookie }, runnerId)).statusCode).toBe(404);
         sock.close();
     });
 });
