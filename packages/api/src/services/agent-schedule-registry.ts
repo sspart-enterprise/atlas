@@ -11,6 +11,7 @@ import { checkBudgetAlerts } from './budgets.js';
 import { checkInIfDue } from './license.js';
 import { onStepFinished, reconcileWorkflowRuns, tickWorkflowDispatch } from './workflow-engine.js';
 import type { TrackerBridge } from './tracker-common.js';
+import { pruneSamlCache } from './saml-cache.js';
 import { indexRunTranscript } from './transcript-search.js';
 
 // Single clock-driven poller. One setInterval ticks every minute on every
@@ -102,6 +103,11 @@ export async function tickAgentScheduler(): Promise<void> {
     await runJob('budgets', async () => {
         const sent = await checkBudgetAlerts(now);
         return ifAny(sent, `sent ${sent} budget alert(s)`);
+    });
+
+    await runJob('saml-cache', async () => {
+        const n = await pruneSamlCache();
+        return ifAny(n, `pruned ${n} SAML cache row(s)`);
     });
 
     // Last, so a slow or unreachable portal never delays this minute's work.
