@@ -4,6 +4,8 @@ import JSZip from 'jszip';
 import { db } from '../db/kysely-client.js';
 import { extractSearchText } from './cli-dialects.js';
 import { visibleWhere } from './authz.js';
+import { listGateResultsForRun } from './run-gate-results.js';
+import { listRunEvents } from './workflow-run-events.js';
 
 // The search index holds an extract of what was stored (already masked,
 // invariant X10), never the live in-memory output.
@@ -158,15 +160,39 @@ async function buildTaskZip(taskId: string, maxBytes: number): Promise<{ zip: Bu
     const size = await ofTask
         .select(sql<string>`coalesce(sum(octet_length(r.output_text)), 0)`.as('bytes'))
         .executeTakeFirstOrThrow();
-    if (Number(size.bytes) > maxBytes) return 'too_large';
+    const wfRuns = await db
+        .selectFrom('workflow_runs as w')
+        .innerJoin('items as i', 'i.id', 'w.item_id')
+        .where((eb) => eb.or([eb('i.id', '=', taskId), eb('i.parent_id', '=', taskId)]))
+        .select(['w.id', 'w.item_id', 'w.status'])
+        .orderBy('w.started_at')
+        .orderBy('w.id')
+        .execute();
+    // Events and checks are built before the cap check so their bytes count toward it.
+    const wfFiles = await Promise.all(
+        wfRuns.map(async (w) => {
+            const base = `run-${safeFileName(w.id)}`;
+            return {
+                run_id: w.id,
+                item_id: w.item_id,
+                status: w.status,
+                events_file: `${base}-events.json`,
+                checks_file: `${base}-checks.json`,
+                events: JSON.stringify(await listRunEvents(w.id), null, 2),
+                checks: JSON.stringify(await listGateResultsForRun(w.id), null, 2),
+            };
+        }),
+    );
+    const wfBytes = wfFiles.reduce((n, f) => n + Buffer.byteLength(f.events) + Buffer.byteLength(f.checks), 0);
+    if (Number(size.bytes) + wfBytes > maxBytes) return 'too_large';
     const rows = await ofTask
         .select(['r.id', 'r.agent_id', 'r.item_id', 'r.status', 'r.started_at', 'r.completed_at', 'r.output_text'])
         .orderBy('r.created_at')
         .orderBy('r.id')
         .execute();
-    if (rows.length === 0) return 'empty';
+    if (rows.length === 0 && wfFiles.length === 0) return 'empty';
     const zip = new JSZip();
-    let bytes = 0;
+    let bytes = wfBytes;
     const runs = rows.map((r, i) => {
         const file = safeFileName(`${String(i + 1).padStart(3, '0')}-${r.agent_id ?? 'deleted-agent'}-${r.id.slice(0, 8)}.ndjson`);
         const text = r.output_text ?? '';
@@ -174,7 +200,12 @@ async function buildTaskZip(taskId: string, maxBytes: number): Promise<{ zip: Bu
         zip.file(file, text);
         return { file, run_id: r.id, agent_id: r.agent_id, item_id: r.item_id, status: r.status, started_at: r.started_at, completed_at: r.completed_at };
     });
-    zip.file('manifest.json', JSON.stringify({ task_id: taskId, exported_at: new Date().toISOString(), runs }, null, 2));
+    const workflow_runs = wfFiles.map(({ events, checks, ...m }) => {
+        zip.file(m.events_file, events);
+        zip.file(m.checks_file, checks);
+        return m;
+    });
+    zip.file('manifest.json', JSON.stringify({ task_id: taskId, exported_at: new Date().toISOString(), runs, workflow_runs }, null, 2));
     return { zip: await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }), runs: runs.length, bytes };
 }
 

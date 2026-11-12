@@ -1410,6 +1410,8 @@ export const api = {
             },
             transcript: (id: string) =>
                 get<ICliSessionTranscriptResponse>(`/cli/sessions/${id}/transcript`),
+            transcriptDownloadUrl: (id: string) =>
+                `${BASE}/cli/sessions/${encodeURIComponent(id)}/transcript?download=1`,
             delete: (id: string) => del(`/cli/sessions/${id}`),
         },
     },

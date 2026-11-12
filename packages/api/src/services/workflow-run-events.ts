@@ -34,3 +34,17 @@ export async function recordRunEvent(
         /* the run's own status is the source of truth; this is only its history */
     }
 }
+
+/** A run's park / resume history, oldest first. */
+export async function listRunEvents(runId: string): Promise<
+    Array<{ id: string; kind: 'parked' | 'resumed'; item_id: string | null; node_id: string | null; reason: string | null; park_kind: WorkflowParkKind | null; created_at: string }>
+> {
+    const rows = await db
+        .selectFrom('workflow_run_events')
+        .select(['id', 'kind', 'item_id', 'node_id', 'reason', 'park_kind', 'created_at'])
+        .where('workflow_run_id', '=', runId)
+        .orderBy('created_at', 'asc')
+        .orderBy('id', 'asc')
+        .execute();
+    return rows.map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() }));
+}

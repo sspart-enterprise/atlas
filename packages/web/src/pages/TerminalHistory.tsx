@@ -5,9 +5,11 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
+import Link from '@mui/material/Link';
 import Alert from '@mui/material/Alert';
 import HistoryRounded from '@mui/icons-material/HistoryRounded';
 import type { CliSessionStatus } from '@atlas/shared';
+import { api } from '../api/api.js';
 import { useCliSession, useCliSessionTranscript } from '../hooks/useCliSessions.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { RunEventViewer, RUN_EVENT_SOURCE } from '../components/RunEventViewer.js';
@@ -109,6 +111,15 @@ export function TerminalHistory() {
                         label={session.status}
                         color={STATUS_COLOUR[session.status]}
                     />
+                    {transcriptQuery.data?.jsonl_content ? (
+                        <Link
+                            href={api.cli.sessions.transcriptDownloadUrl(id)}
+                            download
+                            variant="body2"
+                        >
+                            Download
+                        </Link>
+                    ) : null}
                 </Stack>
             </Box>
 

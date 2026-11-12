@@ -25,6 +25,7 @@ Re-open a *closed* or *errored* terminal session's transcript by reading the JSO
 - Breadcrumb Terminal (→ `/terminal`) › session title.
 - History icon + session title (`h1`, `PAGE_TITLE_SX`).
 - CLI chip (outlined) + status chip (color-mapped).
+- **Download** link (only once the transcript has content): `GET /api/cli/sessions/:id/transcript?download=1`, saves `terminal-<id>.jsonl`; audited `transcript.export`.
 
 **Metadata strip**
 - Branch · Model · Closed-at timestamp · "Transcript captured" timestamp (when `ingested_at` is set).

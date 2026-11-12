@@ -49,6 +49,7 @@ import {
     attachWebSocket as hostAttachWebSocket,
     CliSessionSpawnError,
 } from '../services/cli-session-host.js';
+import { safeFileName } from '../services/transcript-search.js';
 import { ingestTranscript } from '../services/cli-transcript-ingest.js';
 import { stageCliWorktree } from '../services/worktree-stage.js';
 import { runProjectSetup } from '../services/project-setup-runner.js';
@@ -1390,19 +1391,26 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             .select(['transcript_jsonl', 'transcript_ingested_at'])
             .where('id', '=', id)
             .executeTakeFirst();
-        if (row?.transcript_jsonl) {
-            return {
-                jsonl_content: row.transcript_jsonl,
-                /* v8 ignore next */
-                ingested_at: (row.transcript_ingested_at as string | null) ?? null,
-                source: CLI_DIALECT[asAgentCli(session.cli)],
-            };
-        }
-        const result = await ingestTranscript(id);
+        const result = row?.transcript_jsonl
+            ? {
+                  jsonl_content: row.transcript_jsonl,
+                  /* v8 ignore next */
+                  ingested_at: (row.transcript_ingested_at as string | null) ?? null,
+                  source: CLI_DIALECT[asAgentCli(session.cli)],
+              }
+            : await ingestTranscript(id);
         if (!result) {
             return reply.status(404).send({ error: 'session not found', kind: 'not_found' });
         }
-        return result;
+        if ((req.query as { download?: string }).download !== '1') return result;
+        // Same content GET serves (stored or just ingested); access is the route's ownCliSession rule.
+        const body = result.jsonl_content;
+        if (!body) return reply.status(404).send({ error: 'transcript unavailable', kind: 'not_found' });
+        await auditFrom(req, 'transcript.export', { type: 'cli_session', id }, { bytes: Buffer.byteLength(body) });
+        return reply
+            .header('content-type', 'application/x-ndjson; charset=utf-8')
+            .header('content-disposition', `attachment; filename="terminal-${safeFileName(id)}.jsonl"`)
+            .send(body);
     });
 
     // DELETE -- destructive; intended for tests / cleanup. If the session is

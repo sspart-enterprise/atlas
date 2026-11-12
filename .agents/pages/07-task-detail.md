@@ -18,7 +18,7 @@ Full view of one Task (ADR 0015): its brief (description, acceptance criteria), 
 **Shell**
 - Breadcrumb: Tasks → Task id (mono) + `CopyLinkButton`.
 - `EditableTitle` → `PATCH /api/tasks/:id {title}`.
-- **3-dots menu** → `IssueDeleteAction`, shown to every role that can open the Task: **Export transcripts** (`GET /api/tasks/:id/transcripts`, saves `<taskId>-transcripts.zip`; a non-200 toasts the API's `error`, e.g. `No transcripts stored for this Task yet`), then, for members and admins only, Delete → `ConfirmDeleteModal` ("every sub-task, comment, and run history will be removed"), then `/tasks`. A viewer sees the menu with Export only.
+- **3-dots menu** → `IssueDeleteAction`, shown to every role that can open the Task: **Export transcripts** (`GET /api/tasks/:id/transcripts`, saves `<taskId>-transcripts.zip` (transcripts plus each workflow run's `run-<id>-events.json` and `-checks.json`); a non-200 toasts the API's `error`, e.g. `Nothing stored for this Task yet`), then, for members and admins only, Delete → `ConfirmDeleteModal` ("every sub-task, comment, and run history will be removed"), then `/tasks`. A viewer sees the menu with Export only.
 - **`AddRelatedMenu`** (`+`): **Link an item**, **Add dependency** → `LinkPickerDialog` (candidates: every Task and sub-task).
 
 **Body cards** (in order)
