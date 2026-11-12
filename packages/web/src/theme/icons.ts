@@ -21,7 +21,7 @@ export const ICONS = [
     'edit_note', 'email', 'enterprise', 'error', 'event', 'expand_more', 'fact_check', 'filter',
     'filter_alt_off', 'flag', 'flaky', 'folder', 'folder_open', 'fork_right', 'front_hand',
     'function', 'gavel', 'grid_view', 'group', 'height', 'help', 'help_outline', 'history',
-    'home', 'host', 'hourglass_empty', 'info', 'input', 'join', 'key', 'label', 'light', 'lightbulb',
+    'home', 'host', 'hourglass_empty', 'info', 'input', 'join', 'key', 'label', 'license', 'light', 'lightbulb',
     'link', 'list', 'loop', 'memory', 'menu', 'menu_book', 'merge', 'merge_type', 'message',
     'mode', 'monitoring', 'more', 'more_horiz', 'more_vert', 'move', 'newspaper',
     'notifications', 'open_in_new', 'output', 'overview', 'palette', 'password', 'pause',
