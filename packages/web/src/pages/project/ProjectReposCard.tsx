@@ -286,7 +286,14 @@ export function ProjectReposCard({ project, displayId }: Props) {
 
 /** A repo on a host with no pull-request support in Atlas. */
 export function GenericGitChip() {
-    return <Chip label="Generic git: push only" size="small" variant="outlined" sx={{ fontSize: 11 }} />;
+    return (
+        <Chip
+            label="Generic git: push only"
+            size="small"
+            variant="outlined"
+            sx={{ fontSize: 11 }}
+        />
+    );
 }
 
 function EditRepoDialog({
@@ -307,7 +314,8 @@ function EditRepoDialog({
     const [credentialId, setCredentialId] = useState(repo.credential_id ?? '');
     // F4: the server refuses a credential of another provider, so say what to do.
     const mismatched = credentials.find((c) => c.id === repo.credential_id);
-    const mismatch = mismatched !== undefined && mismatched.host !== repo.provider ? mismatched : null;
+    const mismatch =
+        mismatched !== undefined && mismatched.host !== repo.provider ? mismatched : null;
     // A mismatched current credential is not in the list; show none rather than an unknown id.
     const shownCredentialId = mismatch && credentialId === repo.credential_id ? '' : credentialId;
     const [limit, setLimit] = useState(String(repo.max_concurrent_tasks));
@@ -327,7 +335,9 @@ function EditRepoDialog({
                 default_branch: branch.trim(),
                 ...(credentialChanged ? { credential_id: credentialId } : {}),
                 ...(limitN !== repo.max_concurrent_tasks ? { max_concurrent_tasks: limitN } : {}),
-                ...(templateValue !== repo.branch_url_template ? { branch_url_template: templateValue } : {}),
+                ...(templateValue !== repo.branch_url_template
+                    ? { branch_url_template: templateValue }
+                    : {}),
             },
         });
         toast.show({ message: `Saved ${repo.name}` });
@@ -354,9 +364,10 @@ function EditRepoDialog({
                 <Box sx={{ mt: 2 }}>
                     {mismatch && (
                         <Alert severity="warning" sx={{ mb: 2 }}>
-                            {mismatch.label} is a {GIT_PROVIDER_LABELS[mismatch.host]} credential, but this is a{' '}
-                            {GIT_PROVIDER_LABELS[repo.provider]} repo. Pushes and pull requests stop until you pick a{' '}
-                            {GIT_PROVIDER_LABELS[repo.provider]} credential.
+                            {mismatch.label} is a {GIT_PROVIDER_LABELS[mismatch.host]} credential,
+                            but this is a {GIT_PROVIDER_LABELS[repo.provider]} repo. Pushes and pull
+                            requests stop until you pick a {GIT_PROVIDER_LABELS[repo.provider]}{' '}
+                            credential.
                         </Alert>
                     )}
                     <CredentialSelect

@@ -68,7 +68,7 @@ Manage encrypted git credentials. Personal Access Tokens (PAT) and GitHub App cr
 - **Verify** and **Check expiries** are stubs (see coming-soon).
 - "Expiring soon" and the Expiring chip share `daysUntilExpiry()` in `CredentialsTable.tsx`: expiry within 0-30 days (`EXPIRY_WARN_DAYS`). `github_app` credentials are skipped — their `expires_at` is the ~1h installation token the API re-mints on its own. Status chip rules: Active (not expiring AND used recently or <30d old); Expiring (0-30d); Unused (no use for ≥30d).
 - In edit mode, blank token keeps the existing token. Revealing does NOT populate the submit payload — `revealedToken` is transient display state, `token` stays empty, so saving after a reveal preserves the stored value.
-- A repo takes only its own provider's credential: `POST`/`PATCH` repo routes answer 400 on a mismatch, and at run time `getToken(id, gitUrl)` refuses one (see the API surface). The credential lists in AddRepo / EditRepo are not filtered by provider yet (Wave 6a Task 6).
+- A repo takes only its own provider's credential: `POST`/`PATCH` repo routes answer 400 on a mismatch, and at run time `getToken(id, gitUrl)` refuses one (see the API surface).
 
 ## Connectivity
 - **Pages**: [Projects](02-projects.md) — NewProjectModal picks a credential from this list; [Terminal — Standalone](26-terminal-standalone.md) — its create dialog picks a credential per session, and the commit identity above is what makes that pick affect authorship and not just the push token.

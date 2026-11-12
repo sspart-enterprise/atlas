@@ -81,7 +81,9 @@ export function CredentialModal({ open, mode, onClose }: Props) {
     const githubHost = settings?.github_host ?? 'github.com';
     // A generic credential has no configured host to show.
     const hostName = (h: CredentialHost) =>
-        h === 'github' ? githubHost : h === 'gitlab'
+        h === 'github'
+            ? githubHost
+            : h === 'gitlab'
               ? (settings?.gitlab_host ?? GIT_PROVIDER_LABELS.gitlab)
               : h === 'bitbucket_dc'
                 ? (settings?.bitbucket_dc_host ?? GIT_PROVIDER_LABELS.bitbucket_dc)
@@ -105,7 +107,9 @@ export function CredentialModal({ open, mode, onClose }: Props) {
     const [label, setLabel] = useState(mode.kind === 'edit' ? mode.credential.label : '');
     // The provider the credential belongs to. Fixed once saved, and always
     // GitHub for a GitHub App; only a new PAT picks it.
-    const [host, setHost] = useState<CredentialHost>(mode.kind === 'edit' ? mode.credential.host : 'github');
+    const [host, setHost] = useState<CredentialHost>(
+        mode.kind === 'edit' ? mode.credential.host : 'github'
+    );
     // Generic git only: GitHub and GitLab tokens ignore the username, so the
     // server sets theirs.
     const [username, setUsername] = useState('x-access-token');
@@ -562,12 +566,18 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                         </Box>
                                     </MenuItem>
                                     <MenuItem value="gitlab">{GIT_PROVIDER_LABELS.gitlab}</MenuItem>
-                                    <MenuItem value="bitbucket">{GIT_PROVIDER_LABELS.bitbucket}</MenuItem>
+                                    <MenuItem value="bitbucket">
+                                        {GIT_PROVIDER_LABELS.bitbucket}
+                                    </MenuItem>
                                     {/* Hidden, not greyed, until an admin sets the host. */}
                                     {(settings?.bitbucket_dc_host || host === 'bitbucket_dc') && (
-                                        <MenuItem value="bitbucket_dc">{GIT_PROVIDER_LABELS.bitbucket_dc}</MenuItem>
+                                        <MenuItem value="bitbucket_dc">
+                                            {GIT_PROVIDER_LABELS.bitbucket_dc}
+                                        </MenuItem>
                                     )}
-                                    <MenuItem value="generic">{GIT_PROVIDER_LABELS.generic}</MenuItem>
+                                    <MenuItem value="generic">
+                                        {GIT_PROVIDER_LABELS.generic}
+                                    </MenuItem>
                                 </Select>
                             </FormControl>
                             <TextField
@@ -615,7 +625,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                 helperText={
                                     mode.kind === 'edit'
                                         ? 'Leave blank to keep existing token.'
-                                                                                : host === 'bitbucket_dc' && settings?.bitbucket_dc_host
+                                        : host === 'bitbucket_dc' && settings?.bitbucket_dc_host
                                           ? `An HTTP access token from ${settings.bitbucket_dc_host} (personal, project or repository) with Repository write permission.`
                                           : TOKEN_COPY[host].helper
                                 }

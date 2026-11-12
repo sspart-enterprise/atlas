@@ -14,7 +14,10 @@ export function githubRepoUrlRe(host: string): RegExp {
 
 /** A merge request on the configured GitLab host (`gitlab_host`), nested groups included. */
 export function gitlabMrUrlRe(host: string): RegExp {
-    return new RegExp(`^https?:\\/\\/${esc(host)}\\/[^?#\\s]+?\\/-\\/merge_requests\\/\\d+(?:[/?#].*)?$`, 'i');
+    return new RegExp(
+        `^https?:\\/\\/${esc(host)}\\/[^?#\\s]+?\\/-\\/merge_requests\\/\\d+(?:[/?#].*)?$`,
+        'i'
+    );
 }
 
 /** Any https repo URL: no userinfo, at least `<owner>/<repo>`. The provider's own path rules stay on the server. */
@@ -45,11 +48,14 @@ function urlHost(url: string): string | null {
  */
 export function gitProviderOf(
     url: string,
-    hosts: Pick<IOrgSettings, 'github_host' | 'gitlab_host'> & Partial<Pick<IOrgSettings, 'bitbucket_dc_host'>>,
+    hosts: Pick<IOrgSettings, 'github_host' | 'gitlab_host'> &
+        Partial<Pick<IOrgSettings, 'bitbucket_dc_host'>>
 ): GitProviderId {
     const host = urlHost(url);
     if (host === null || host === hosts.github_host.toLowerCase()) return 'github';
     if (host === hosts.gitlab_host.toLowerCase()) return 'gitlab';
     if (host === 'bitbucket.org') return 'bitbucket';
-    return hosts.bitbucket_dc_host && host === hosts.bitbucket_dc_host.toLowerCase() ? 'bitbucket_dc' : 'generic';
+    return hosts.bitbucket_dc_host && host === hosts.bitbucket_dc_host.toLowerCase()
+        ? 'bitbucket_dc'
+        : 'generic';
 }
