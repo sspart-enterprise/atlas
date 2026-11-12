@@ -3,6 +3,7 @@ import { db } from '../db/kysely-client.js';
 import { githubHost } from './github-host.js';
 import { bitbucketDcHost, gitlabHost } from './git-providers/provider-id.js';
 import { publicOrigin } from './principal.js';
+import { acsUrl, samlCertInfo, spEntityId } from './saml-metadata.js';
 import { isTrial } from '../config.js';
 
 // The org singleton (`org_settings`). Secrets never leave as
@@ -25,15 +26,13 @@ export async function getOrgSettings(): Promise<IOrgSettings> {
         sso_protocol: row.sso_protocol,
         saml_idp_entity_id: row.saml_idp_entity_id,
         saml_idp_sso_url: row.saml_idp_sso_url,
-        // Placeholder until Task 4's samlCertInfo(pem) describes each stored cert.
-        saml_idp_certs: [],
+        saml_idp_certs: row.saml_idp_certs.map(samlCertInfo),
         saml_email_attribute: row.saml_email_attribute,
         saml_name_attribute: row.saml_name_attribute,
         saml_groups_attribute: row.saml_groups_attribute,
         saml_idp_initiated: row.saml_idp_initiated,
-        // Placeholders until Task 4's spEntityId() / acsUrl().
-        saml_sp_entity_id: `${publicOrigin()}/api/auth/saml/metadata`,
-        saml_acs_url: `${publicOrigin()}/api/auth/saml/acs`,
+        saml_sp_entity_id: spEntityId(),
+        saml_acs_url: acsUrl(),
         scim_base_url: `${publicOrigin()}/api/scim/v2`,
         guardrails_published_at: row.guardrails_published_at ? new Date(row.guardrails_published_at).toISOString() : null,
         ai_enabled: process.env['ATLAS_AI_ENABLED'] === 'true',
