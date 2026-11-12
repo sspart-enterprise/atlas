@@ -1,9 +1,9 @@
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type Selectable, type Transaction } from 'kysely';
 import type { FastifyRequest } from 'fastify';
-import type { AuditAction, IAuditEntry, IAuditPage } from '@atlas/shared';
+import type { AuditAction, IAuditEntry, IAuditEvent, IAuditPage } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { listUsers } from './users.js';
-import type { DB } from '../db/types.js';
+import type { AuditLogTable, DB } from '../db/types.js';
 
 /** Append one audit row. `detail` must never hold a secret value. */
 export async function writeAudit(
@@ -58,14 +58,19 @@ export function keyDiff(
     };
 }
 
-/** Admin → Audit log: newest first, keyset-paged on (`created_at`, `id`). `next_before` is the last
- *  row's id, so the cursor keeps Postgres's microseconds and breaks ties (one transaction shares `now()`). */
-export async function listAuditPage(opts: {
-    limit: number;
-    before?: string;
+export interface IAuditFilter {
     action?: string;
     user_id?: string;
-}): Promise<IAuditPage> {
+    target_type?: string;
+    /** Inclusive, on `created_at`. */
+    from?: string;
+    /** Exclusive, on `created_at`. */
+    to?: string;
+}
+
+/** Admin → Audit log: newest first, keyset-paged on (`created_at`, `id`). `next_before` is the last
+ *  row's id, so the cursor keeps Postgres's microseconds and breaks ties (one transaction shares `now()`). */
+export async function listAuditPage(opts: IAuditFilter & { limit: number; before?: string }): Promise<IAuditPage> {
     const rows = await db
         .selectFrom('audit_log')
         .selectAll()
@@ -74,12 +79,21 @@ export async function listAuditPage(opts: {
         )
         .$if(opts.action !== undefined, (q) => q.where('action', '=', opts.action as string))
         .$if(opts.user_id !== undefined, (q) => q.where('user_id', '=', opts.user_id as string))
+        .$if(opts.target_type !== undefined, (q) => q.where('target_type', '=', opts.target_type as string))
+        .$if(opts.from !== undefined, (q) => q.where(sql<boolean>`created_at >= ${opts.from}::timestamptz`))
+        .$if(opts.to !== undefined, (q) => q.where(sql<boolean>`created_at < ${opts.to}::timestamptz`))
         .orderBy('created_at', 'desc')
         .orderBy('id', 'desc')
         .limit(opts.limit + 1)
         .execute();
+    const entries = rows.slice(0, opts.limit).map(toAuditEntry);
+    const last = entries[entries.length - 1];
+    return { entries, next_before: rows.length > opts.limit && last ? last.id : null };
+}
+
+function toAuditEntry(r: Selectable<AuditLogTable>): IAuditEntry {
     const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v));
-    const entries: IAuditEntry[] = rows.slice(0, opts.limit).map((r) => ({
+    return {
         id: String(r.id),
         user_id: r.user_id,
         runner_id: r.runner_id,
@@ -89,9 +103,23 @@ export async function listAuditPage(opts: {
         detail: (typeof r.detail === 'string' ? JSON.parse(r.detail) : r.detail) as Record<string, unknown>,
         ip: r.ip,
         created_at: iso(r.created_at),
-    }));
-    const last = entries[entries.length - 1];
-    return { entries, next_before: rows.length > opts.limit && last ? last.id : null };
+    };
+}
+
+/** The one builder of an `IAuditEvent` (export now, log streaming later). */
+function toAuditEvent(e: IAuditEntry, email: string | null): IAuditEvent {
+    return { ...e, user_email: email };
+}
+
+/** The whole filtered log, newest first, a page of 200 at a time (keyset), emails from one `listUsers` call. */
+async function* auditEvents(filter: IAuditFilter): AsyncGenerator<IAuditEvent[]> {
+    const emails = new Map((await listUsers({ activeOnly: false })).map((u) => [u.id, u.email]));
+    let before: string | undefined;
+    do {
+        const page = await listAuditPage({ limit: 200, ...(before ? { before } : {}), ...filter });
+        yield page.entries.map((e) => toAuditEvent(e, e.user_id ? (emails.get(e.user_id) ?? null) : null));
+        before = page.next_before ?? undefined;
+    } while (before);
 }
 
 export function csvCell(v: string | null): string {
@@ -101,28 +129,21 @@ export function csvCell(v: string | null): string {
 }
 
 /** Admin → Audit log export: the whole filtered log, newest first, one chunk per page. */
-export async function* auditCsv(filter: { action?: string; user_id?: string }): AsyncGenerator<string> {
+export async function* auditCsv(filter: IAuditFilter): AsyncGenerator<string> {
     yield 'created_at,user_id,user_email,action,target_type,target_id,detail,ip\r\n';
-    const emails = new Map((await listUsers({ activeOnly: false })).map((u) => [u.id, u.email]));
-    let before: string | undefined;
-    do {
-        const page = await listAuditPage({ limit: 200, ...(before ? { before } : {}), ...filter });
-        yield page.entries
-            .map((e) =>
-                [
-                    e.created_at,
-                    e.user_id,
-                    e.user_id ? (emails.get(e.user_id) ?? null) : null,
-                    e.action,
-                    e.target_type,
-                    e.target_id,
-                    JSON.stringify(e.detail),
-                    e.ip,
-                ]
-                    .map(csvCell)
-                    .join(',') + '\r\n',
+    for await (const events of auditEvents(filter)) {
+        yield events
+            .map(
+                (e) =>
+                    [e.created_at, e.user_id, e.user_email, e.action, e.target_type, e.target_id, JSON.stringify(e.detail), e.ip]
+                        .map(csvCell)
+                        .join(',') + '\r\n',
             )
             .join('');
-        before = page.next_before ?? undefined;
-    } while (before);
+    }
+}
+
+/** Same log as NDJSON: one `IAuditEvent` per line. */
+export async function* auditNdjson(filter: IAuditFilter): AsyncGenerator<string> {
+    for await (const events of auditEvents(filter)) yield events.map((e) => JSON.stringify(e) + '\n').join('');
 }
