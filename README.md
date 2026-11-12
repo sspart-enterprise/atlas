@@ -113,6 +113,7 @@ Optional (only matters once you start spawning real agent runs):
 - **GitLab CLI** (`glab`) — only needed on a runner that opens merge requests for GitLab repos without a server credential (ADR 0042)
 - **Ollama** (`ollama`) — for the free, local `ollama` CLI option (see below)
 - **Codex** (`codex`) — OpenAI's Codex CLI, optional (see below)
+- **Gemini CLI** (`gemini`) — Google's Gemini CLI, optional (see below)
 
 ---
 
@@ -199,6 +200,42 @@ What is different:
   and Copilot agents run with their tools unrestricted. Web search is off.
 - In a Codex terminal the `/atlas-*` commands are not available, Codex asks
   before acting, and **Resume** reopens the folder's last Codex session.
+- Memory regeneration and agent-test judging still need Claude Code.
+
+---
+
+## Gemini CLI
+
+`gemini` runs your agents on Google's [Gemini CLI](https://github.com/google-gemini/gemini-cli).
+Atlas is built against `@google/gemini-cli@0.68.0`; the shared-runner Docker
+image installs that version.
+
+Setup:
+
+1. On the runner's machine, install the CLI and sign in as the user the runner
+   runs as (or set `GEMINI_API_KEY` in the runner's environment):
+   ```bash
+   npm i -g @google/gemini-cli@0.68.0
+   gemini
+   ```
+2. Restart the runner (`atlas-runner run`) so it reports `gemini` on **My runners**.
+3. In Atlas, go to **Admin → Model registry → Gemini CLI** and check the
+   models your account can use. `gemini-2.5-pro` (the default) and
+   `gemini-3.5-flash` are seeded.
+4. Pick **Gemini CLI** as the CLI when creating an agent, or in the
+   Terminal's Start Session dialog.
+
+What is different:
+
+- Gemini reports tokens, not dollars. Atlas prices the tokens at the Gemini
+  API list price, so the cost is an estimate (high for free-tier or Code Assist
+  logins) and budgets count it.
+- Runs on a Task see only the Atlas MCP server and no extension. The machine's
+  system settings file still applies; your `~/.gemini` servers do not.
+- Agents run in yolo mode without Gemini's sandbox, as Claude and Copilot
+  agents run with their tools unrestricted. Gemini ignores the effort setting.
+- In a Gemini terminal the `/atlas-*` commands are not available, and the
+  session stores no transcript or cost yet.
 - Memory regeneration and agent-test judging still need Claude Code.
 
 ---

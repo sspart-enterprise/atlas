@@ -17,7 +17,7 @@ Re-open a *closed* or *errored* terminal session's transcript by reading the JSO
 - **Loading transcript**: terminal-state session loaded, `useCliSessionTranscript().isLoading` → centered spinner.
 - **Transcript fetch error**: red Alert with the error message.
 - **Transcript unavailable** (file missing on disk + DB null): info Alert "Transcript unavailable — the CLI may have removed its on-disk copy".
-- **Populated**: the shared `<RunEventViewer>` renders the transcript with `source={RUN_EVENT_SOURCE[source].pty}`, i.e. `'claude-pty' | 'copilot' | 'codex'` (`TerminalHistory.tsx:172-176`), plus an `AiUsagePanel` card (`:186-192`), hidden only when cost, input tokens and output tokens are all null (cache-only token counts alone do not show it); input/output tokens with a null cost (Copilot, unpriced Claude model, Codex) show Cost `—`. **There is no `JsonlTranscriptViewer` component** — it does not exist in the codebase.
+- **Populated**: the shared `<RunEventViewer>` renders the transcript with `source={RUN_EVENT_SOURCE[source].pty}`, i.e. `'claude-pty' | 'copilot' | 'codex' | 'gemini'` (a Gemini session stores no transcript yet, so it always shows the empty state) (`TerminalHistory.tsx:172-176`), plus an `AiUsagePanel` card (`:186-192`), hidden only when cost, input tokens and output tokens are all null (cache-only token counts alone do not show it); input/output tokens with a null cost (Copilot, unpriced Claude model, Codex) show Cost `—`. **There is no `JsonlTranscriptViewer` component** — it does not exist in the codebase.
 
 ## UI elements
 
@@ -39,7 +39,7 @@ Re-open a *closed* or *errored* terminal session's transcript by reading the JSO
 - **DB-cached transcripts** — Claude and Copilot each rotate their on-disk state independently. Once a session is finished, we slurp the file into `cli_sessions.transcript_jsonl` so subsequent views work even after the user wipes `~/.claude`.
 
 ## Transcript viewer — `components/RunEventViewer.tsx` (shared with agent runs)
-- Generic JSONL viewer with four dispatch branches: `claude` (interactive on-disk JSONL), `copilot` (events.jsonl), `codex` (exec JSONL and rollout files), and `agent-stream-json` (matches the `AgentRunDetail` viewer's existing shape). Dispatch is on the CLI **dialect**, not the `cli` value — Ollama sessions write Claude's own JSONL, so they take the `claude` branch.
+- Generic JSONL viewer with five dispatch branches: `claude` (interactive on-disk JSONL), `copilot` (events.jsonl), `codex` (exec JSONL and rollout files), `gemini` (stream-json; agent runs only), and `agent-stream-json` (matches the `AgentRunDetail` viewer's existing shape). Dispatch is on the CLI **dialect**, not the `cli` value — Ollama sessions write Claude's own JSONL, so they take the `claude` branch.
 - One row per JSONL line. Each row carries a role chip (You / Assistant / Tool / System / Meta), a typed event header in monospace, and a per-source preview. Clicking expands the raw JSON.
 - Caps at 5 000 events to keep the DOM tractable; any further lines are summarised at the bottom.
 

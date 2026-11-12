@@ -30,14 +30,14 @@ const PREVIEW_MAX = 140;
 // but the regex is harmless on them.
 const ATLAS_API_ERROR_RE = /\[atlas-api-\d{3}\]/;
 
-type RunEventSource = 'agent-stream-json' | 'claude-pty' | 'copilot' | 'codex';
+type RunEventSource = 'agent-stream-json' | 'claude-pty' | 'copilot' | 'codex' | 'gemini';
 
 export const RUN_EVENT_SOURCE: Record<CliDialect, { run: RunEventSource; pty: RunEventSource }> = {
     claude: { run: 'agent-stream-json', pty: 'claude-pty' },
     copilot: { run: 'copilot', pty: 'copilot' },
     codex: { run: 'codex', pty: 'codex' },
-    // TEMP wave-10 task 12
-    gemini: { run: 'codex', pty: 'codex' },
+    // Gemini terminals store no transcript yet (ADR 0047), so `pty` is never rendered.
+    gemini: { run: 'gemini', pty: 'gemini' },
 };
 
 
@@ -220,11 +220,18 @@ function extractCodexPreview(obj: Record<string, unknown>): string {
     return shortenPreview(str(payload?.['type']) ?? str(obj['type']) ?? '');
 }
 
+// Gemini stream-json: a message's text, else the tool it called, else the event type.
+function extractGeminiPreview(obj: Record<string, unknown>): string {
+    const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+    return shortenPreview(str(obj['content']) ?? str(obj['tool_name']) ?? str(obj['type']) ?? '');
+}
+
 const PREVIEW: Record<RunEventSource, (obj: Record<string, unknown>) => string> = {
     'agent-stream-json': extractStreamJsonPreview,
     'claude-pty': extractClaudePtyPreview,
     copilot: extractCopilotPreview,
     codex: extractCodexPreview,
+    gemini: extractGeminiPreview,
 };
 
 const DEFAULT_VIEW: Record<RunEventSource, 'text' | 'timeline'> = {
@@ -232,6 +239,7 @@ const DEFAULT_VIEW: Record<RunEventSource, 'text' | 'timeline'> = {
     'claude-pty': 'timeline',
     copilot: 'text',
     codex: 'timeline',
+    gemini: 'timeline',
 };
 
 function extractPreview(obj: Record<string, unknown>, source: RunEventSource): string {

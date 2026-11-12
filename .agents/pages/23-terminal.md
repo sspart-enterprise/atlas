@@ -3,7 +3,7 @@
 **Route:** `/terminal` • **Component:** `packages/web/src/pages/Terminal.tsx` • **Slug:** `terminal`
 
 ## Purpose
-List every PTY-backed Claude Code, GitHub Copilot, Codex, or Ollama CLI session scoped to a **project worktree**. Filter the list by status, CLI, project, or free-text search; click a card to open the single-session view; create a new session from the Start Session dialog.
+List every PTY-backed Claude Code, GitHub Copilot, Codex, Gemini, or Ollama CLI session scoped to a **project worktree**. Filter the list by status, CLI, project, or free-text search; click a card to open the single-session view; create a new session from the Start Session dialog.
 
 **Project sessions only.** The page fetches `useCliSessions({ standalone: false })`; folder-scoped sessions live on [Terminal — Standalone](26-terminal-standalone.md), which is an independent channel with its own create dialog and opposite Stop semantics (leave-untouched, not finalize-and-tear-down). Every filter here — project, branch, item — is empty for a standalone session, which is why the two are separate surfaces rather than one filtered list.
 
@@ -22,13 +22,13 @@ List every PTY-backed Claude Code, GitHub Copilot, Codex, or Ollama CLI session 
 
 **Filter row (`TerminalFilters`)**
 - **Status pills** (single-select with All): All · Active · Paused · Closed · Errored. Each pill carries the status's accent color and a material-symbols icon. Count chip shows the unfiltered session count per status.
-- **CLI dropdown chip**: Any · Claude Code · GitHub Copilot · Ollama · Codex. Options render from `AGENT_CLIS`; the icon comes from `utils/cliIcons.ts` (`Terminal.tsx:14`), a module deliberately split out of `cliPresentation.ts`.
+- **CLI dropdown chip**: Any · Claude Code · GitHub Copilot · Ollama · Codex · Gemini. Options render from `AGENT_CLIS`; the icon comes from `utils/cliIcons.ts` (`Terminal.tsx:14`), a module deliberately split out of `cliPresentation.ts`.
 - **Project dropdown chip**: Any · then every project from `useProjects()`.
 - **Search field**: substring match against `title`, `worktree_branch`, `id`, and `item_id`. `/` keyboard shortcut focuses it (inherited from `SearchPillTextField`).
 - Filter state persists to `localStorage` under `atlas.terminal-filters.v1` so a reload preserves the chip configuration.
 
 **Card grid (`SessionCard`)** — `gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(3, 1fr)' }`, fixed `height: 200`, hover-lift transform.
-- Row 1: CLI icon from `utils/cliIcons.ts` (TerminalRounded for Claude, SmartToyRounded for Copilot, MemoryRounded for Ollama, CodeRounded for Codex) + truncated title.
+- Row 1: CLI icon from `utils/cliIcons.ts` (TerminalRounded for Claude, SmartToyRounded for Copilot, MemoryRounded for Ollama, CodeRounded for Codex, GridViewRounded for Gemini) + truncated title.
 - Row 2: status chip (colored), CLI chip (outlined), optional item-id chip (monospace, outlined).
 - Row 3 (bottom-anchored): project name (mono), branch · model line, "last active …" timestamp.
 - Click anywhere on the `CardActionArea` → `navigate('/terminal/:id')`.
@@ -85,3 +85,9 @@ List every PTY-backed Claude Code, GitHub Copilot, Codex, or Ollama CLI session 
 - The analytics card lists sub-agents for Codex without per-subagent cost, as for Copilot.
 - Codex terminals pass no sandbox or approval flags, so Codex keeps its own interactive defaults and **prompts for approvals** before acting (Claude and Copilot terminals do not). Web search is off (`-c web_search=disabled`), as Claude terminals deny WebFetch/WebSearch.
 - The transcript is read on a runner only (`ATLAS_EXECUTION=local` stores none, and the history page shows "Transcript unavailable"). The runner picks the newest `rollout-*.jsonl` under `$CODEX_HOME|~/.codex/sessions` whose `session_meta.cwd` is the session's folder and that was written after the terminal started; two Codex sessions open in the same folder at the same time can still be matched to each other's rollout (ADR 0038).
+
+## Gemini sessions
+- A new session starts with `--session-id <uuid>` and **Resume** runs `gemini --resume <uuid>`, so each session reopens itself (ADR 0047). The model goes in with `-m`; effort is ignored.
+- The staged `/atlas-*` slash commands are Claude and Copilot only; they are not available in a Gemini session.
+- The terminal reaches Atlas MCP through a 0600 settings file in the runner's temp folder named by `GEMINI_CLI_SYSTEM_SETTINGS_PATH` (merged with the machine's system settings). Gemini's own trust prompt appears in a folder it has not seen.
+- No transcript or cost is stored yet: Gemini files sessions under its own project registry, so the runner cannot find the chat file from the folder (`TRANSCRIPT_FILES.gemini` is empty). The history page shows its existing "no transcript" state, and the analytics card lists no per-subagent cost.

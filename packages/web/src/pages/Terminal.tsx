@@ -259,7 +259,7 @@ function EmptyState({ onStart }: { onStart: () => void }) {
             <TerminalRounded sx={{ fontSize: 56, color: ATLAS_PALETTE.green, mb: 2 }} />
             <Typography variant="h6">No sessions yet</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 3 }}>
-                Start one to spin up a Claude Code, GitHub Copilot or Codex session in a fresh worktree.
+                Start one to spin up a Claude Code, GitHub Copilot, Codex or Gemini session in a fresh worktree.
             </Typography>
             <Button
                 variant="contained"

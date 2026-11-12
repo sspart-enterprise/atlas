@@ -112,7 +112,21 @@ function extractFinalResult(output: string | null): string {
             /* keep searching */
         }
     }
-    return '';
+    // Gemini fallback — the assistant deltas after the last tool event, joined.
+    const reply: string[] = [];
+    for (let i = lines.length - 1; i >= 0; i--) {
+        /* v8 ignore next -- unreachable: same noUncheckedIndexedAccess guard as the loop above */
+        const line = (lines[i] ?? '').trim();
+        if (!line.startsWith('{')) continue;
+        try {
+            const obj = JSON.parse(line) as { type?: unknown; role?: unknown; content?: unknown };
+            if (obj.type === 'tool_use' || obj.type === 'tool_result') break;
+            if (obj.type === 'message' && obj.role === 'assistant' && typeof obj.content === 'string') reply.unshift(obj.content);
+        } catch {
+            /* keep searching */
+        }
+    }
+    return reply.join('').trim();
 }
 
 // W4 — Parse the `[error-kind:KIND[:JSON]]` marker the API runner prepends

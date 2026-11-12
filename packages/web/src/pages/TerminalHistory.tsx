@@ -178,7 +178,8 @@ export function TerminalHistory() {
                 // Reuses the same master-detail viewer the agent-run detail
                 // page uses. Source maps the CLI to the viewer's per-format
                 // preview extractor: claude PTY-mode session JSONL vs
-                // copilot's events.jsonl. Selection resets when the session
+                // copilot's events.jsonl, codex's rollout (gemini sessions store
+                // no transcript yet). Selection resets when the session
                 // id changes.
                 <RunEventViewer
                     content={transcriptQuery.data.jsonl_content}

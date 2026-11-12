@@ -274,6 +274,13 @@ atlas-runner run --name laptop
   and runs that are not on a Task merge it with Atlas's flags and may fail to reach Atlas; remove or
   rename it.
 - Codex (`@openai/codex`) needs `codex login` once per machine, as the user the runner runs as.
+- Gemini CLI (`@google/gemini-cli@0.68.0`) needs a sign-in (run `gemini` once) or `GEMINI_API_KEY`
+  in the runner's environment, as the user the runner runs as. Nothing is registered for it either:
+  each run and terminal gets a 0600 settings file in a temp folder, named by
+  `GEMINI_CLI_SYSTEM_SETTINGS_PATH`, that merges the machine's system settings file
+  (`/etc/gemini-cli/settings.json`, `/Library/Application Support/GeminiCli/settings.json` or
+  `C:\ProgramData\gemini-cli\settings.json`) with Atlas's server. A system file with comments
+  cannot be merged and is not applied to Atlas runs (ADR 0047).
 - A queued Task runs on its owner's online runner with a free slot, else on a shared runner if its
   project allows them (below). If neither exists it waits, and the Queue says so. Org admins see
   every runner under **Admin → Runners** and can revoke any.
@@ -319,9 +326,11 @@ ATLAS_AI_ENABLED=true
 `docker logs atlas-runner-build-01` prints the link and code. Open it as an org admin and tick
 **Shared runner**. An unapproved container prints a new code every 10 minutes; if the server is
 unreachable it exits with a clear message and Docker retries. Upgrade after a server upgrade with
-`docker restart` (the runner package is reinstalled from the server at start). The AI CLIs (Claude Code
-and Codex) are pinned in the image; to update them rebuild with
-`docker build --build-arg AI_CLI_PACKAGES="@anthropic-ai/claude-code@<version> @openai/codex@<version>" -t atlas-runner deploy/runner`.
+`docker restart` (the runner package is reinstalled from the server at start). The AI CLIs (Claude Code,
+Codex and Gemini CLI) are pinned in the image; to update them rebuild with
+`docker build --build-arg AI_CLI_PACKAGES="@anthropic-ai/claude-code@<version> @openai/codex@<version> @google/gemini-cli@<version>" -t atlas-runner deploy/runner`.
+To run Gemini agents on the container, pass `-e GEMINI_API_KEY=…` or sign in once with
+`docker exec -it atlas-runner-build-01 gemini`; Gemini runs are priced at list price and count toward budgets.
 To run Codex agents on the container, log it in once with
 `docker exec -it atlas-runner-build-01 codex login --device-auth`; the login is kept in the volume
 (`/home/node/.codex`). A Codex login on a shared runner is spent by every project that uses the runner
@@ -331,7 +340,7 @@ and is not capped by budgets (ADR 0034); tokens are visible in Analytics.
 `--build-arg GLAB_VERSION=<version>`. For a self-managed GitLab, pass `-e GITLAB_HOST=gitlab.example.com`
 to the container.
 
-**systemd.** Create a user `atlas`; install Node 22, git, `gh` (and `glab` for GitLab) and the AI CLIs for it (Claude Code; Codex if your agents use it), and log in as
+**systemd.** Create a user `atlas`; install Node 22, git, `gh` (and `glab` for GitLab) and the AI CLIs for it (Claude Code; Codex or Gemini CLI if your agents use them), and log in as
 that user (a bot account). Run the three commands above once over SSH as `atlas` and approve the code as
 shared. Then copy `deploy/runner/atlas-runner@.service` to `/etc/systemd/system/` and run
 `systemctl enable --now atlas-runner@build-01`. The unit's `PATH` includes `/home/atlas/.npm-global/bin`;
@@ -430,7 +439,8 @@ upgrade, backup/restore and restarts on a throwaway stack if you want to try a r
 runners so their runner matches the server. When a release raises the runner protocol, an old runner
 is refused until it is reinstalled ("Update your runner: this server speaks runner protocol …"), so
 every runner, personal and shared, must be upgraded before it takes work again. The release that adds
-Codex raises it to 3 (ADR 0038); the release that adds GitLab raises it to 4 (ADR 0042).
+Codex raises it to 3 (ADR 0038); the release that adds GitLab raises it to 4 (ADR 0042); the release
+that adds Gemini CLI raises it to 5 (ADR 0047).
 
 ## 7a. Running two replicas
 
