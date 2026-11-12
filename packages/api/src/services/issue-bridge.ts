@@ -100,6 +100,14 @@ export function composeImported(p: {
 export const emptyResult = (): IGithubIssuesSyncResult => ({ imported: 0, queued: 0, needs_workflow: 0, updated: 0, comments_posted: 0 });
 export const errMsg = (err: unknown) => (err instanceof Error ? err.message : String(err));
 export const stopsPass = (err: unknown) => err instanceof ApiError && (err.kind === 'rate_limited' || err.kind === 'credentials_invalid');
+/**
+ * The pull failed the same way last time, so the owner was already told. Push
+ * notes are appended after the pull's text (`noteOnSources`), so the stored
+ * message may carry them: compare the pull's part only, or a stuck comment
+ * would turn "notify once per failing streak" into "notify every poll".
+ */
+export const sameFailure = (prev: { last_sync_ok: boolean | null; last_sync_message: string | null }, text: string) =>
+    prev.last_sync_ok === false && (prev.last_sync_message === text || !!prev.last_sync_message?.startsWith(`${text} `));
 export const summarize = (r: IGithubIssuesSyncResult) =>
     `Imported ${r.imported} (${r.queued} queued, ${r.needs_workflow} need a workflow), refreshed ${r.updated}.`;
 
@@ -399,7 +407,7 @@ export function createIssueBridge<I>(spec: IssueBridgeSpec<I>) {
             .where('id', '=', source.id)
             .execute();
         // Notify on a NEW failure only: the same failure every poll would spam.
-        if (ok || (source.last_sync_ok === false && source.last_sync_message === text)) return;
+        if (ok || sameFailure(source, text)) return;
         const ownerCanAct = await ownerEligible(source);
         const repo = await projectReposService.get(source.repo_id);
         const n = await notificationsService.create({
