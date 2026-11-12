@@ -131,6 +131,8 @@ async function readSink(ex: Transaction<DB>, id: string): Promise<ILogSink> {
  * in between were all written by transactions open at, or begun after, the
  * moment `oldest` is read, so their `created_at` (DEFAULT now(), the writer's
  * transaction start) is at or after `oldest`: the catch-up re-queues from there.
+ * With no other transaction open, `oldest` is this transaction's own start
+ * (it began before the read), so the catch-up spans only the backfill itself.
  */
 async function backfill(trx: Transaction<DB>, sinkId: string, from: string, fenced: boolean): Promise<void> {
     const counted = await sql<{ queued: string; adding: string }>`
@@ -146,28 +148,41 @@ async function backfill(trx: Transaction<DB>, sinkId: string, from: string, fenc
         );
     }
     // Read before the backfill's snapshot. Transactions are this database's only: no other writes audit_log.
+    // None open (or none visible): this transaction's start, now(), which is still before the backfill.
     const oldest = fenced
         ? (
-              await sql<{ t: string | null }>`SELECT min(xact_start)::text AS t FROM pg_stat_activity
+              await sql<{ t: string }>`SELECT coalesce(min(xact_start), now())::text AS t FROM pg_stat_activity
                   WHERE datname = current_database() AND xact_start IS NOT NULL AND pid <> pg_backend_pid()`.execute(trx)
-          ).rows[0]?.t ?? null
-        : null;
+          ).rows[0]?.t
+        : undefined;
     await sql`INSERT INTO log_sink_outbox (sink_id, audit_id)
               SELECT ${sinkId}, id FROM audit_log WHERE created_at >= ${from}::timestamptz
               ON CONFLICT DO NOTHING`.execute(trx);
     if (!fenced) return;
-    // Audit writes wait while this is queued; a writer stuck mid-transaction must not stall them for long.
-    await sql`SET LOCAL lock_timeout = '2s'`.execute(trx);
     try {
+        // Audit writes wait while this is queued; a writer stuck mid-transaction must not stall them for long.
+        // The timeout covers this LOCK only, then goes back to what it was, so the catch-up cannot hit it (M2).
+        const prev = await sql<{ v: string }>`SELECT current_setting('lock_timeout') AS v`.execute(trx);
+        await sql`SET LOCAL lock_timeout = '2s'`.execute(trx);
         await sql`LOCK TABLE audit_log IN SHARE MODE`.execute(trx);
+        await sql`SELECT set_config('lock_timeout', ${prev.rows[0]?.v ?? '0'}, true)`.execute(trx);
+        await sql`INSERT INTO log_sink_outbox (sink_id, audit_id)
+                  SELECT ${sinkId}, id FROM audit_log WHERE created_at >= greatest(${from}::timestamptz, ${oldest ?? from}::timestamptz)
+                  ON CONFLICT DO NOTHING`.execute(trx);
     } catch (err) {
-        if ((err as { code?: string }).code === '55P03') throw new ApiError('conflict', 'The audit log is busy; try again in a moment', 409);
+        // 55P03 lock timeout, 40P01 deadlock, 57014 statement timeout: all mean "busy", none left anything behind.
+        if (['55P03', '40P01', '57014'].includes((err as { code?: string }).code ?? '')) {
+            throw new ApiError('conflict', 'The audit log is busy; try again in a moment', 409);
+        }
         throw err;
     }
-    // No `oldest` (no other open transaction, or none visible): from the start of the backfill, which is always enough.
-    await sql`INSERT INTO log_sink_outbox (sink_id, audit_id)
-              SELECT ${sinkId}, id FROM audit_log WHERE created_at >= greatest(${from}::timestamptz, ${oldest ?? from}::timestamptz)
-              ON CONFLICT DO NOTHING`.execute(trx);
+}
+
+/** A backfill needs the sink on: a disabled sink queues nothing, and silently dropping the date would lose the gap (I1). */
+function backfillNeedsOn(backfillFrom: string | null | undefined, enabled: boolean): void {
+    if (backfillFrom && !enabled) {
+        throw new ApiError('validation_error', 'A backfill ("send events from") needs the sink turned on; send enabled: true with it', 400);
+    }
 }
 
 async function audit(trx: Transaction<DB>, actor: Actor, action: AuditAction, id: string, detail: Record<string, unknown>) {
@@ -184,6 +199,7 @@ export async function createLogSink(input: CreateLogSinkInput, actor: Actor): Pr
             ? { url: checkedUrl(input.url), host: null, port: null, secret_enc: encrypt(input.secret) }
             : { url: null, host: assertOutboundHost(input.host), port: input.port, secret_enc: null };
     const ca_pem = checkedCa(input.ca_pem);
+    backfillNeedsOn(input.backfill_from, input.enabled);
     return withAdvisoryLock(ADMIN_LOCK, () =>
         db.transaction().execute(async (trx) => {
             const count = await trx.selectFrom('log_sinks').select((eb) => eb.fn.countAll<string>().as('n')).executeTakeFirstOrThrow();
@@ -194,8 +210,7 @@ export async function createLogSink(input: CreateLogSinkInput, actor: Actor): Pr
                 .values({ id, name: input.name, kind: input.kind, ...target, ca_pem, enabled: input.enabled, created_by: actor.user_id })
                 .returningAll()
                 .executeTakeFirstOrThrow();
-            // A disabled sink queues nothing (decision 10); turning it on later takes the same field.
-            if (input.backfill_from && input.enabled) await backfill(trx, id, input.backfill_from, true);
+            if (input.backfill_from) await backfill(trx, id, input.backfill_from, true);
             // Read before the audit row: the trigger queues that row to this sink too.
             const sink = await readSink(trx, id);
             await audit(trx, actor, 'log_sink.create', id, auditDetail(row, input.backfill_from ? { backfill_from: input.backfill_from } : {}));
@@ -236,8 +251,9 @@ export async function updateLogSink(id: string, input: UpdateLogSinkInput, actor
                 .where('id', '=', id)
                 .returningAll()
                 .executeTakeFirstOrThrow();
+            backfillNeedsOn(f.backfill_from, row.enabled);
             // Fenced only when this turns the sink on: an enabled sink's trigger already queues every new row.
-            if (f.backfill_from && row.enabled) await backfill(trx, id, f.backfill_from, !cur.enabled);
+            if (f.backfill_from) await backfill(trx, id, f.backfill_from, !cur.enabled);
             const sink = await readSink(trx, id);
             await audit(
                 trx,
@@ -266,7 +282,11 @@ export async function deleteLogSink(id: string, actor: Actor): Promise<void> {
     await withAdvisoryLock(ADMIN_LOCK, async () => {
         const before = await db.selectFrom('log_sinks').selectAll().where('id', '=', id).executeTakeFirst();
         if (!before) throw notFound();
-        await db.updateTable('log_sinks').set({ enabled: false }).where('id', '=', id).execute();
+        // Audited with the off commit: if the purge below is interrupted, the log still says why the stream stopped (M5).
+        await db.transaction().execute(async (trx) => {
+            await trx.updateTable('log_sinks').set({ enabled: false, updated_at: sql<string>`now()` }).where('id', '=', id).execute();
+            await audit(trx, actor, 'log_sink.update', id, auditDetail({ ...before, enabled: false }, { reason: 'deleting' }));
+        });
         for (;;) {
             const res = await sql`DELETE FROM log_sink_outbox WHERE ctid = ANY(ARRAY(
                                       SELECT ctid FROM log_sink_outbox WHERE sink_id = ${id} LIMIT ${DELETE_BATCH}))`.execute(db);
@@ -341,7 +361,8 @@ export async function listDeadLetters(id: string): Promise<ILogSinkDeadLetter[]>
 
 /** Retry puts every dead letter back in the queue (it arrives out of order, decision 3c); discard deletes them. */
 export async function actOnDeadLetters(id: string, action: 'retry' | 'discard', actor: Actor): Promise<{ count: number }> {
-    return db.transaction().execute(async (trx) => {
+    // Under ADMIN_LOCK: a fenced backfill's catch-up may wait on these rows while this audit row waits on its SHARE lock (40P01).
+    return withAdvisoryLock(ADMIN_LOCK, () => db.transaction().execute(async (trx) => {
         const sink = await trx.selectFrom('log_sinks').select('name').where('id', '=', id).executeTakeFirst();
         if (!sink) throw notFound();
         const res =
@@ -356,5 +377,5 @@ export async function actOnDeadLetters(id: string, action: 'retry' | 'discard', 
         const count = Number('numUpdatedRows' in res ? res.numUpdatedRows : res.numDeletedRows);
         await audit(trx, actor, 'log_sink.update', id, { name: sink.name, dead_letters: action, count });
         return { count };
-    });
+    }));
 }

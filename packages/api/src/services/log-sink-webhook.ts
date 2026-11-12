@@ -85,11 +85,14 @@ export async function postWebhook(
         const signal = AbortSignal.timeout(timeoutMs);
         const errorText = (err: Error) => (signal.aborted ? `timed out after ${timeoutMs} ms` : clampError(err.message));
         let settled = false;
-        const finish = (r: DeliveryResult) => {
+        const settle = (r: DeliveryResult) => {
             if (!settled) {
                 settled = true;
                 resolve(r);
             }
+        };
+        const finish = (r: DeliveryResult) => {
+            settle(r);
             req.destroy();
         };
         const req = request(
@@ -116,6 +119,9 @@ export async function postWebhook(
                 const status = res.statusCode ?? 0;
                 // Never followed: the Location could name any host, past this guard.
                 if (status >= 300 && status < 400) return finish(fail(`redirects are not followed (HTTP ${status})`));
+                // The status is the receiver's verdict: a 2xx body that never ends must not fail the attempt (M4).
+                // The body is still read below, best-effort, until it ends, hits 1 KiB or the deadline aborts it.
+                if (status >= 200 && status < 300) settle({ ok: true });
                 const chunks: Buffer[] = [];
                 let size = 0;
                 const done = () => {
