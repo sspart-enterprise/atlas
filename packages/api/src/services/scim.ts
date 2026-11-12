@@ -235,17 +235,37 @@ const NO_SEAT = 'No seat available: deactivate someone or add seats to the licen
 export async function createScimUser(req: FastifyRequest, change: IScimUserChange): Promise<UserRow> {
     const userName = change.userName ?? '';
     const email = scimEmail(change.email ?? userName);
-    const user = await db
+    const { user, linked } = await db
         .transaction()
         .execute(async (trx) => {
             await sql`SELECT id FROM org_settings WHERE id = 1 FOR UPDATE`.execute(trx);
-            // Also for a break-glass account: SCIM may not see it, but cannot take its email (decision 13).
-            if (await findUserByEmail(email, trx)) {
-                throw new ScimError('conflict', 'A user with that email already exists', 409, 'uniqueness');
+            const existing = await findUserByEmail(email, trx);
+            if (existing) {
+                // M5 ruling: an SSO-created person (no SCIM link, no password) is adopted, since Entra's
+                // userName is the UPN, not the email. A break-glass account or an already-linked one never is
+                // (decision 13): SCIM may not see it, but cannot take its email either.
+                if (existing.scim_user_name !== null || existing.password_hash !== null) {
+                    throw new ScimError('conflict', 'A user with that email already exists', 409, 'uniqueness');
+                }
+                await assertUserNameFree(userName, trx, existing.id);
+                const adopted = await trx
+                    .updateTable('users')
+                    .set({
+                        scim_user_name: userName,
+                        scim_external_id: change.externalId ?? null,
+                        ...(displayNameOf(change) ? { display_name: displayNameOf(change) } : {}),
+                    })
+                    .where('id', '=', existing.id)
+                    .where('scim_user_name', 'is', null)
+                    .where('password_hash', 'is', null)
+                    .returningAll()
+                    .executeTakeFirst();
+                if (!adopted) throw new ScimError('conflict', 'A user with that email already exists', 409, 'uniqueness');
+                return { user: adopted, linked: true };
             }
             await assertUserNameFree(userName, trx);
             if (!(await seatAvailable(trx))) throw new ApiError('conflict', NO_SEAT, 409);
-            return createUser(
+            const created = await createUser(
                 {
                     email,
                     display_name: displayNameOf(change) ?? email,
@@ -255,8 +275,16 @@ export async function createScimUser(req: FastifyRequest, change: IScimUserChang
                 },
                 trx
             );
+            return { user: created, linked: false };
         })
         .catch(uniqueConflict);
+    if (linked) {
+        await auditFrom(req, 'user.update', { type: 'user', id: user.id }, { linked: 'scim' });
+        // The create's `active` applies to the adopted person too; reactivation takes a seat like any other.
+        const status = change.active === undefined ? undefined : change.active ? 'active' : 'deactivated';
+        if (status !== undefined && status !== user.status) return adminUpdateUser(req, null, user.id, { status });
+        return user;
+    }
     await auditFrom(req, 'user.create', { type: 'user', id: user.id }, { email: user.email, org_role: 'member', local: false });
     // An IdP may provision someone inactive; the seat is freed again at once.
     if (change.active === false) return adminUpdateUser(req, null, user.id, { status: 'deactivated' });
@@ -282,7 +310,8 @@ export async function updateScimUser(req: FastifyRequest, id: string, change: IS
     for (const k of Object.keys(next) as Array<keyof typeof next>) if (next[k] === row[k as keyof UserRow]) delete next[k];
     const changed = Object.keys(next).sort();
     const status = change.active === undefined ? undefined : change.active ? 'active' : 'deactivated';
-    if (status !== undefined && status !== row.status) {
+    // M3: a repeat deactivation goes through too, so an IdP retry re-runs side effects that failed the first time.
+    if (status !== undefined && (status !== row.status || status === 'deactivated')) {
         // One UPDATE: a 409 on the status (no seat, last active admin) leaves the profile as it was.
         row = await adminUpdateUser(req, null, id, { status }, next).catch(uniqueConflict);
         if (changed.length > 0) await auditFrom(req, 'user.update', { type: 'user', id }, { changed });
@@ -304,8 +333,9 @@ export async function updateScimUser(req: FastifyRequest, id: string, change: IS
 
 /** DELETE is a deactivation: the row, the person's history and Tasks stay (decision 18). */
 export async function deactivateScimUser(req: FastifyRequest, id: string): Promise<void> {
-    const row = await findScimUser(id);
-    if (row.status !== 'deactivated') await adminUpdateUser(req, null, id, { status: 'deactivated' });
+    await findScimUser(id);
+    // Also when already deactivated: the retry re-runs any side effect that failed (M3).
+    await adminUpdateUser(req, null, id, { status: 'deactivated' });
 }
 
 // SCIM Groups (ADR 0044): a group is a team with `idp_group` set; any other
@@ -556,6 +586,14 @@ export async function updateScimGroup(req: FastifyRequest, id: string, change: I
         const name = change.displayName ?? before.name;
         const idp_group = change.externalId ?? (before.idp_group === before.name ? name : before.idp_group);
         if (name !== before.name || idp_group !== before.idp_group) {
+            // Names are case-insensitive (ADR 0044); `teams.name UNIQUE` alone is not.
+            const clash = await tx.trx
+                .selectFrom('teams')
+                .select('id')
+                .where(sql`lower(name)`, '=', name.toLowerCase())
+                .where('id', '!=', id)
+                .executeTakeFirst();
+            if (clash) throw new ScimError('conflict', 'A team with that name already exists', 409, 'uniqueness');
             await tx.trx
                 .updateTable('teams')
                 .set({ name, idp_group })
