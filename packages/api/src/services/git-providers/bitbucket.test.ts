@@ -147,22 +147,41 @@ describe('git-providers/bitbucket', () => {
             expect(calls[0]?.url).toBe(`${API}/pullrequests?state=OPEN&q=${encodeURIComponent('source.branch.name="a\\"b\\\\c"')}`);
         });
 
-        it('d) an open PR on the branch is updated, not duplicated', async () => {
-            stubFetch([200, { values: [{ id: 3, links: { html: { href: 'https://bitbucket.org/acme/api/pull-requests/3' } } }] }], [200, {}]);
+        // Wave 6b final fix (ff77e412, I1): the PUT replaces the reviewer list, so the update first GETs
+        // the full PR and echoes its reviewers; a failed GET leaves `reviewers` out.
+        const FOUND: [number, unknown] = [200, { values: [{ id: 3, links: { html: { href: 'https://bitbucket.org/acme/api/pull-requests/3' } } }] }];
+        const FIND_URL = `${API}/pullrequests?state=OPEN&q=${encodeURIComponent('source.branch.name="atlas/wf/T-1"')}`;
+
+        it('d) an open PR on the branch is updated, not duplicated, echoing its reviewers', async () => {
+            stubFetch(FOUND, [200, { reviewers: [{ uuid: '{u-1}', display_name: 'Ada' }, { display_name: 'no uuid' }] }], [200, {}]);
             expect(await bitbucket.pr?.open(openInput(credentialId))).toEqual({ opened: false, url: 'https://bitbucket.org/acme/api/pull-requests/3', alreadyExists: true });
             expect(calls.map((c) => [c.method, c.url])).toEqual([
-                ['GET', `${API}/pullrequests?state=OPEN&q=${encodeURIComponent('source.branch.name="atlas/wf/T-1"')}`],
+                ['GET', FIND_URL],
+                ['GET', `${API}/pullrequests/3`],
                 ['PUT', `${API}/pullrequests/3`],
             ]);
-            expect(JSON.parse(calls[1]?.body ?? '')).toEqual({ title: '[T-1] x', description: 'body' });
+            expect(JSON.parse(calls[2]?.body ?? '')).toEqual({ title: '[T-1] x', description: 'body', reviewers: [{ uuid: '{u-1}' }] });
+        });
+
+        it('d2) a PR with no reviewers sends []; an unreadable PR leaves reviewers out', async () => {
+            stubFetch(FOUND, [200, { reviewers: [] }], [200, {}]);
+            await bitbucket.pr?.open(openInput(credentialId));
+            expect(JSON.parse(calls[2]?.body ?? '')).toEqual({ title: '[T-1] x', description: 'body', reviewers: [] });
+            stubFetch(FOUND, [404, {}], [200, {}]);
+            await bitbucket.pr?.open(openInput(credentialId));
+            expect(JSON.parse(calls[2]?.body ?? '')).toEqual({ title: '[T-1] x', description: 'body' });
+            stubFetch(FOUND, [200, { reviewers: 'nope' }], [200, {}]);
+            await bitbucket.pr?.open(openInput(credentialId));
+            expect(JSON.parse(calls[2]?.body ?? '')).toEqual({ title: '[T-1] x', description: 'body' });
         });
 
         it('e) when the update is refused (403) the description is posted as a PR comment', async () => {
-            stubFetch([200, { values: [{ id: 3, links: { html: { href: 'https://bitbucket.org/acme/api/pull-requests/3' } } }] }], [403, {}], [201, {}]);
+            stubFetch(FOUND, [200, { reviewers: [] }], [403, {}], [201, {}]);
             expect(await bitbucket.pr?.open(openInput(credentialId))).toEqual({ opened: false, url: 'https://bitbucket.org/acme/api/pull-requests/3', alreadyExists: true });
-            expect(calls[2]?.method).toBe('POST');
-            expect(calls[2]?.url).toBe(`${API}/pullrequests/3/comments`);
-            expect(JSON.parse(calls[2]?.body ?? '')).toEqual({ content: { raw: 'body' } });
+            expect(calls).toHaveLength(4);
+            expect(calls[3]?.method).toBe('POST');
+            expect(calls[3]?.url).toBe(`${API}/pullrequests/3/comments`);
+            expect(JSON.parse(calls[3]?.body ?? '')).toEqual({ content: { raw: 'body' } });
         });
 
         it('f) no credential, and a refused create, return the documented errors without the token', async () => {
