@@ -98,6 +98,7 @@ describe('buildGitAuth', () => {
         const content = readFile(auth!.configPath);
         expect(content).toContain('[http]');
         expect(content).toContain('extraheader = AUTHORIZATION: basic ');
+        expect(content).toContain(`extraheader = AUTHORIZATION: basic ${Buffer.from('x-access-token:ghp_fake_token_1234').toString('base64')}\n`);
         expect(content).toContain('[credential]');
         expect(content).toContain('helper =');
         expect(content).not.toContain('[user]');

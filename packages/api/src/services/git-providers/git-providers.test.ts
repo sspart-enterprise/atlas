@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const m = vi.hoisted(() => ({ openPullRequest: vi.fn(async () => ({ opened: true, url: 'https://github.com/o/r/pull/1', alreadyExists: false })) }));
 vi.mock('../worktree-orchestrator.js', () => ({ openPullRequest: m.openPullRequest }));
 
-import { prProviderFor, providerFor, prUrlShapes, urlHost } from './index.js';
+import { opensOnServer, prProviderFor, providerFor, prUrlShapes, urlHost } from './index.js';
 import { github } from './github.js';
+import { gitlab } from './gitlab.js';
 import { testApiBase } from './host-env.js';
-import { assertCredentialFitsUrl, bitbucketDcHost } from './provider-id.js';
+import { assertCredentialFitsUrl, bitbucketDcHost, gitAuthHeader } from './provider-id.js';
 
 describe('git-providers', () => {
     afterEach(() => {
@@ -82,5 +83,26 @@ describe('bitbucketDcHost', () => {
         expect(bitbucketDcHost()).toBe('bitbucket.example.com');
         vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', 'https://x');
         expect(() => bitbucketDcHost()).toThrow('must be a bare hostname');
+    });
+});
+
+describe('opensOnServer', () => {
+    // `pr` is non-null on the github and gitlab records.
+    const ghPr = github.pr!;
+    const glPr = gitlab.pr!;
+    it('GitHub never, GitLab only with a credential, a CLI-less host always', () => {
+        const noCli = { ...glPr, cli: null };
+        expect(opensOnServer(ghPr, { credential_id: 'c' })).toBe(false);
+        expect(opensOnServer(glPr, { credential_id: null })).toBe(false);
+        expect(opensOnServer(glPr, { credential_id: 'c' })).toBe(true);
+        expect(opensOnServer(noCli, { credential_id: null })).toBe(true);
+    });
+});
+
+describe('gitAuthHeader', () => {
+    it('is Bearer for Bitbucket Data Center and basic (user:token) for every other host', () => {
+        expect(gitAuthHeader('bitbucket_dc', 'u', 'tok')).toBe('AUTHORIZATION: Bearer tok');
+        const basic = `AUTHORIZATION: basic ${Buffer.from('u:tok').toString('base64')}`;
+        for (const h of ['github', 'gitlab', 'bitbucket', 'generic'] as const) expect(gitAuthHeader(h, 'u', 'tok')).toBe(basic);
     });
 });

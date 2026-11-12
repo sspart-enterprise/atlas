@@ -41,7 +41,7 @@ import { notificationsService, plainNotice } from './notifications.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { appLog } from './app-log.js';
 import { externalLinks } from './external-links.js';
-import { prProviderFor, providerFor, type PullRequests } from './git-providers/index.js';
+import { opensOnServer, prProviderFor, providerFor, type PullRequests } from './git-providers/index.js';
 import { commentsService } from './comments.js';
 import { assertDepsAllDoneForDispatch } from './dependency-guard.js';
 import { decideRunRouting } from './agent-runner-outcome-routing.js';
@@ -1313,7 +1313,7 @@ function deliveryOps(run: RunRow): DeliveryOps {
             },
             openPr: async (repo, path, pr) => {
                 const prs = prsOf(repo);
-                if (prs.serverOpensWithCredential && repo.credential_id) {
+                if (opensOnServer(prs, repo)) {
                     return prs.open({ worktreePath: path, branch: pr.branch, base: pr.base, title: pr.title, body: pr.body, credentialId: repo.credential_id, projectId: repo.id, gitUrl: repo.git_url });
                 }
                 const r = await runnerGitOp(run, repo.id, { op: 'openPr', base: pr.base, title: pr.title, body: pr.body, ...prs.runnerWire });

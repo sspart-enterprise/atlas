@@ -38,9 +38,14 @@ export interface PullRequests {
     open(input: OpenPrInput): Promise<OpenPullRequestResult>;
     /** Spread into `git.op openPr` / `local.rpc gh.prView`: `{}` for GitHub, `{ provider: 'gitlab' }`. */
     runnerWire: { provider?: 'gitlab' };
-    /** The CLI a runner must be logged into to open this host's PRs itself. */
-    cli: 'gh' | 'glab';
+    /** The CLI a runner must be logged into to open this host's PRs itself; null when the host has none (PRs only on the server, credential required). */
+    cli: 'gh' | 'glab' | null;
     serverOpensWithCredential: boolean;
+}
+
+/** Whether the server (not the runner's CLI) opens this repo's PRs: a CLI-less host always, else when the provider opens with the repo's credential. */
+export function opensOnServer(pr: PullRequests, repo: { credential_id: string | null }): boolean {
+    return pr.cli === null || (pr.serverOpensWithCredential && !!repo.credential_id);
 }
 
 export interface GitProvider {

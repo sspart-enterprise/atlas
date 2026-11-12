@@ -171,11 +171,12 @@ async function prLogins(projectId: string | null, repoIds: string[] | null): Pro
     const repos = projectId ? await projectReposService.forTask({ project_id: projectId, repo_ids: repoIds ?? [] }) : [];
     if (repos.length === 0) return new Set(['gh']);
     // Loaded on use: this module sits in runner-rpc's import graph, which must not hold the provider records (Task 2).
-    const { providerFor } = await import('./git-providers/index.js');
+    const { providerFor, opensOnServer } = await import('./git-providers/index.js');
     return new Set(
         repos.flatMap((r) => {
             const pr = providerFor(r.git_url).pr;
-            return pr && !(pr.serverOpensWithCredential && r.credential_id) ? [pr.cli] : [];
+            // A CLI-less host (`cli` null) is opened on the server, so it needs no login; this also narrows the type.
+            return pr?.cli && !opensOnServer(pr, r) ? [pr.cli] : [];
         }),
     );
 }

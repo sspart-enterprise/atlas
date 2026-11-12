@@ -2,7 +2,7 @@ import { writeFileSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
 import { credentialsService } from './credentials.js';
-import { CredentialMismatchError, gitlabHost, urlHost } from './git-providers/provider-id.js';
+import { CredentialMismatchError, gitAuthHeader, gitlabHost, urlHost } from './git-providers/provider-id.js';
 
 // Per-call git auth helpers.
 //
@@ -116,7 +116,6 @@ export async function buildGitAuth(
     try {
         const configPath = join(configDir, 'config');
 
-        const authB64 = Buffer.from(`${enriched.username}:${token}`, 'utf8').toString('base64');
         // A GitLab or generic token goes only over https to its repo's own
         // host: the urlmatch section keeps it off a submodule's or a
         // rewritten origin's host. The section only decides which requests
@@ -136,7 +135,7 @@ export async function buildGitAuth(
                     : null;
         const lines: string[] = [
             ...(host ? [`[http "https://${host}/"]`, '\tfollowRedirects = false'] : ['[http]']),
-            `\textraheader = AUTHORIZATION: basic ${authB64}`,
+            `\textraheader = ${gitAuthHeader(enriched.host, enriched.username, token)}`,
             '[credential]',
             '\thelper =',
         ];

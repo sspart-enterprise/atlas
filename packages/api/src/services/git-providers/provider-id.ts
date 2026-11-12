@@ -34,6 +34,13 @@ export function gitlabHost(): string {
     return envHost('ATLAS_GITLAB_HOST', 'gitlab.com', 'gitlab.example.com');
 }
 
+/** The `http.extraheader` value git sends to `host`'s repos: Bearer for Bitbucket Data Center, basic for every other host. */
+export function gitAuthHeader(host: GitProviderId, username: string, token: string): string {
+    return host === 'bitbucket_dc'
+        ? `AUTHORIZATION: Bearer ${token}`
+        : `AUTHORIZATION: basic ${Buffer.from(`${username}:${token}`, 'utf8').toString('base64')}`;
+}
+
 export const BITBUCKET_CLOUD_HOST = 'bitbucket.org';
 
 /** The Data Center host from ATLAS_BITBUCKET_DC_HOST; null when unset or blank. */

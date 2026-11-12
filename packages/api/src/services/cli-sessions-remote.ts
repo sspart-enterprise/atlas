@@ -22,7 +22,7 @@ import { ingestTranscript } from './cli-transcript-ingest.js';
 import { projectReposService } from './project-repos.js';
 import { externalLinks } from './external-links.js';
 import { notificationsService } from './notifications.js';
-import { prProviderFor, providerFor } from './git-providers/index.js';
+import { opensOnServer, prProviderFor, providerFor } from './git-providers/index.js';
 import { withRemoteGit, type RemoteGit } from './worktree-diff.js';
 
 // The runner branch of every `/api/cli/sessions` route (`terminal`).
@@ -370,7 +370,7 @@ export async function stopOnRunner(
             // server credential does so here too, so the runner needs no CLI
             // login for it (runnerFit does not ask for one).
             const pr =
-                prs.serverOpensWithCredential && repo.credential_id
+                opensOnServer(prs, repo)
                     ? await prs.open({ worktreePath: session.worktree_path ?? '', branch, base, title, body: prBody, credentialId: repo.credential_id, projectId: repo.id, gitUrl: repo.git_url })
                     : await callRunner<IGitOpResult>(
                           session.runner_id,
