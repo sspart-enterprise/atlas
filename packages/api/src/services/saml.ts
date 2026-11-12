@@ -23,14 +23,13 @@ const EMAIL_FORMAT = 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress';
 const SKEW_MS = 180_000;
 
 // F7: an allowlist, so SHA-1 and anything else xml-crypto would accept is refused before verification.
+// No SHA-384: xml-crypto 6.4.0 cannot verify rsa-sha384 or sha384, so advertising them would mislead (ADR 0043).
 const SIGNATURE_ALGS = new Set([
     'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256',
-    'http://www.w3.org/2001/04/xmldsig-more#rsa-sha384',
     'http://www.w3.org/2001/04/xmldsig-more#rsa-sha512',
 ]);
 const DIGEST_ALGS = new Set([
     'http://www.w3.org/2001/04/xmlenc#sha256',
-    'http://www.w3.org/2001/04/xmldsig-more#sha384',
     'http://www.w3.org/2001/04/xmlenc#sha512',
 ]);
 

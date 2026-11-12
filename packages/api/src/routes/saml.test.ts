@@ -270,12 +270,12 @@ describe('SAML sign-in', () => {
         refused(await login({ afterSign: (x) => x.replace(` Algorithm="${ALG.sha256}"`, '') }));
         expect(lastReason()).toBe('DigestMethod algorithm not allowed: (none)');
         signedIn(await login({ sigAlg: ALG.rsaSha512, digest: ALG.sha512 }));
-        // rsa-sha384 / sha384 pass the allowlist, but xml-crypto 6.4.0 implements neither (it cannot
-        // sign them either), so such a response fails verification: refused, not signed in.
+        // rsa-sha384 / sha384 are not on the allowlist (xml-crypto 6.4.0 cannot verify them; ADR 0043),
+        // so they are refused before verification with the allowlist reason.
         refused(await login({ sigAlg: ALG.rsaSha512, afterSign: (x) => x.replace(`Algorithm="${ALG.rsaSha512}"`, `Algorithm="${ALG.rsaSha384}"`) }));
-        expect(lastReason()).not.toContain('not allowed');
+        expect(lastReason()).toBe(`SignatureMethod algorithm not allowed: ${ALG.rsaSha384}`);
         refused(await login({ afterSign: (x) => x.replace(`Algorithm="${ALG.sha256}"`, `Algorithm="${ALG.sha384}"`) }));
-        expect(lastReason()).not.toContain('not allowed');
+        expect(lastReason()).toBe(`DigestMethod algorithm not allowed: ${ALG.sha384}`);
     });
 
     it('m) a wrong issuer signed with the real key is refused', async () => {
