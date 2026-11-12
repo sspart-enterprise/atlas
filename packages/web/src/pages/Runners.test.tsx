@@ -81,6 +81,10 @@ describe('My runners', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Copy install commands' }));
         expect(writeText).toHaveBeenCalledWith(expect.stringContaining('atlas-runner configure --url'));
         expect(scroll).toHaveBeenCalled();
+        // A clipboard refusal is swallowed: the commands stay on the page to copy by hand.
+        writeText.mockRejectedValueOnce(new Error('insecure context'));
+        await userEvent.click(screen.getByRole('button', { name: 'Copy install commands' }));
+        expect(writeText).toHaveBeenCalledTimes(2);
     });
 
     it('All runners with none: Add a shared runner scrolls to it; the text names the install guide, no link', async () => {

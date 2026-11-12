@@ -81,4 +81,14 @@ describe('git provider URLs', () => {
         expect(gitProviderOf(dc, { ...s, bitbucket_dc_host: null })).toBe('generic');
         expect(gitProviderOf(dc, s)).toBe('generic');
     });
+
+    it('gitProviderOf reads hosts as the server does: ssh :22 dropped, other ports kept, other schemes hostless', () => {
+        const s = { github_host: 'github.com', gitlab_host: 'gitlab.example.com' };
+        expect(gitProviderOf('ssh://git@GitLab.example.com:22/a/b.git', s)).toBe('gitlab');
+        expect(gitProviderOf('ssh://git@gitlab.example.com:2222/a/b.git', s)).toBe('generic');
+        expect(gitProviderOf('https://gitlab.example.com:8443/a/b', s)).toBe('generic');
+        expect(gitProviderOf('https://gitlab.example.com:443/a/b', s)).toBe('gitlab');
+        // Not http(s) or ssh: no host, so GitHub (legacy rule).
+        expect(gitProviderOf('ftp://gitlab.example.com/a/b', s)).toBe('github');
+    });
 });
