@@ -9,7 +9,7 @@ import { tryWithAdvisoryLock } from './cluster-lock.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { postWebhook, type DeliveryResult } from './log-sink-webhook.js';
 import { sendSyslog } from './log-sink-syslog.js';
-import { loadSinkTarget, MAX_OUTBOX, type Actor, type ILogSinkTarget } from './log-sinks.js';
+import { loadSinkTarget, OUTBOX_CAP, type Actor, type ILogSinkTarget } from './log-sinks.js';
 import { notificationsService } from './notifications.js';
 
 // ADR 0045 decisions 3-5 and 11 — the outbox drain. Every replica runs the
@@ -27,7 +27,7 @@ const SINK_BUDGET_MS = 10_000;
 const TURNED_OFF = 'Turned off: 1,000,000 events were waiting. Fix the receiver, then turn the sink back on.';
 
 /** Head-of-line backoff after the `attempts`-th failure: 5 s doubling, capped at 1 h. */
-function backoffMs(attempts: number): number {
+export function backoffMs(attempts: number): number {
     return Math.min(3_600_000, 5_000 * 2 ** (attempts - 1));
 }
 
@@ -42,9 +42,9 @@ async function deliver(t: ILogSinkTarget, events: IAuditEvent[]): Promise<Delive
 
 /** At the cap: turn the sink off once (the conditional UPDATE), audit it as the system, tell the org admins. */
 async function turnOffIfFull(id: string): Promise<void> {
-    // Is the MAX_OUTBOX-th row there? Stops at the cap rather than counting past it. Dead letters count too (F8);
+    // Is the cap-th row there? Stops at the cap rather than counting past it. Dead letters count too (F8);
     // checked only after a failure, so at 1 h backoff it can overshoot (accepted).
-    const full = await sql`SELECT 1 FROM log_sink_outbox WHERE sink_id = ${id} OFFSET ${MAX_OUTBOX - 1} LIMIT 1`.execute(db);
+    const full = await sql`SELECT 1 FROM log_sink_outbox WHERE sink_id = ${id} OFFSET ${OUTBOX_CAP.max - 1} LIMIT 1`.execute(db);
     if (full.rows.length === 0) return;
     const off = await db.transaction().execute(async (trx) => {
         const row = await trx
@@ -161,13 +161,13 @@ async function drainBatch(id: string): Promise<boolean> {
 }
 
 /** Drain one sink until it has nothing due or its budget is spent. The caller holds `atlas:logsink:<id>`. */
-async function drainSink(id: string): Promise<void> {
+export async function drainSink(id: string): Promise<void> {
     const until = Date.now() + SINK_BUDGET_MS;
     while (!stopped && Date.now() < until && (await drainBatch(id)));
 }
 
 /** Every enabled sink with a due head, oldest sink first, one at a time; a sink another session holds is skipped. Never throws. */
-async function drainAllSinks(): Promise<void> {
+export async function drainAllSinks(): Promise<void> {
     let ids: string[];
     try {
         const rows = await db

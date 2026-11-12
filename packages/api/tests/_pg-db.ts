@@ -59,6 +59,9 @@ export async function closeTestDb(): Promise<void> {
 const TRUNCATE_TABLES = [
     // Enterprise P0 — identity. `audit_log` is append-only (UPDATE/DELETE
     // trigger), which TRUNCATE does not fire.
+    // Migration 029 — log sinks queue audit rows (FK to audit_log), so they go first.
+    'log_sink_outbox',
+    'log_sinks',
     'audit_log',
     'sessions',
     'project_members',
