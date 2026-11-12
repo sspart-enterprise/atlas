@@ -296,7 +296,11 @@ export function MarketplaceAgentDetail() {
                         >
                             Prompt
                         </Typography>
+                        {/* A scrolling region keyboard users can reach and scroll (WCAG 2.1.1). */}
                         <Box
+                            tabIndex={0}
+                            role="region"
+                            aria-label="Prompt"
                             sx={{
                                 p: 3,
                                 borderRadius: 1.5,
@@ -339,6 +343,9 @@ export function MarketplaceAgentDetail() {
                             <Box>
                                 <Typography sx={SECTION_LABEL_SX}>Custom settings</Typography>
                                 <Box
+                                    tabIndex={0}
+                                    role="region"
+                                    aria-label="Custom settings"
                                     sx={{
                                         p: 2.5,
                                         borderRadius: 1.5,

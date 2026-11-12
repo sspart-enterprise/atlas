@@ -13,6 +13,7 @@ import { LiveDot } from '../../components/LiveDot.js';
 import { CliUnavailableAlert } from '../../components/CliUnavailableAlert.js';
 import {
     agentStatusColor,
+    agentStatusTextColor,
     agentSubtitle,
     relativeTime,
     resolveAgentStatusLabel,
@@ -256,7 +257,7 @@ export const AgentHero = memo(function AgentHero({
                                     }}
                                 />
                             )}
-                            <Typography sx={{ fontSize: 13, fontWeight: 500, color: statusColor }}>
+                            <Typography sx={{ fontSize: 13, fontWeight: 500, color: agentStatusTextColor(statusLabel) }}>
                                 {statusLabel}
                             </Typography>
                         </Box>

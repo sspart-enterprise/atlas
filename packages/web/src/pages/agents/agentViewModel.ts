@@ -237,6 +237,13 @@ export function agentStatusColor(label: AgentStatusLabel): string {
     return ATLAS_PALETTE.success;
 }
 
+/** The label's text colour: the dot hues for success and warning are under 4.5:1 as text (WCAG 1.4.3). */
+export function agentStatusTextColor(label: AgentStatusLabel): string {
+    if (label === 'Queued') return ATLAS_PALETTE.warnFg;
+    if (label === 'Running' || label === 'Idle') return ATLAS_PALETTE.successFg;
+    return agentStatusColor(label);
+}
+
 export type AgentStatusLabel = 'Running' | 'Queued' | 'Idle' | 'Paused' | 'Failed';
 
 /**

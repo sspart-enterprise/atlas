@@ -182,7 +182,8 @@ function StepRow({ step, onOpen }: { step: IWorkflowRunStep; onOpen: () => void 
                     >
                         {step.agent_name ?? step.agent_id}
                     </Typography>
-                    <Typography sx={{ fontSize: 11, fontWeight: 600, color: tone.fg }}>
+                    {/* Body text: the pastel pill's fg fails contrast on the dark canvas; the dot carries the hue. */}
+                    <Typography sx={{ fontSize: 11, fontWeight: 600, color: ATLAS_PALETTE.slate60 }}>
                         {step.status.replace('_', ' ')}
                     </Typography>
                     {step.outcome_kind && (

@@ -429,7 +429,8 @@ export function AgentRunDetail() {
                                 sx={{
                                     fontSize: 13,
                                     fontWeight: 500,
-                                    color: statusPalette.fg,
+                                    // Body text: the pastel pill's fg fails contrast on the dark canvas.
+                                    color: ATLAS_PALETTE.slate,
                                 }}
                             >
                                 {statusLabel}

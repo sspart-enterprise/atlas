@@ -29,6 +29,7 @@ const QUALIFICATION_HINT: Record<QualificationVerdict, string> = {
 import { AgentCardMenu, type AgentCardMenuActions } from '../pages/agents/AgentCardMenu.js';
 import {
     agentStatusColor,
+    agentStatusTextColor,
     agentSubtitle,
     getAgentView,
     getRuntimeStats,
@@ -118,9 +119,9 @@ export function AgentCard({
 
     return (
         <Box
+            // The card is clickable by mouse; the name is its keyboard stop. A focusable card
+            // around the favourite and menu buttons was nested-interactive (axe, WCAG 4.1.2).
             onClick={handleCardClick}
-            tabIndex={0}
-            role="button"
             sx={{
                 position: 'relative',
                 background: ATLAS_PALETTE.white,
@@ -179,6 +180,7 @@ export function AgentCard({
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                         <Typography
                             title={agent.name}
+                            {...keyActivate(onClick, 'link')}
                             sx={{
                                 fontSize: 15,
                                 fontWeight: 600,
@@ -412,7 +414,7 @@ export function AgentCard({
                             }}
                         />
                     )}
-                    <Typography sx={{ fontSize: 12, fontWeight: 500, color: statusColor }}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 500, color: agentStatusTextColor(statusLabel) }}>
                         {statusLabel}
                     </Typography>
                 </Box>

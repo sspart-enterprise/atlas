@@ -252,7 +252,7 @@ function extractPreview(obj: Record<string, unknown>, source: RunEventSource): s
 function eventColor(header: string): string {
     if (header.startsWith('assistant')) return ATLAS_PALETTE.slate60;
     if (header.startsWith('user')) return ATLAS_PALETTE.slate;
-    if (header.startsWith('result')) return ATLAS_PALETTE.success;
+    if (header.startsWith('result')) return ATLAS_PALETTE.successFg;
     if (header.startsWith('session')) return ATLAS_PALETTE.slate40;
     if (header.includes('error') || header.includes('hook_response')) return ATLAS_PALETTE.error;
     return ATLAS_PALETTE.slate60;

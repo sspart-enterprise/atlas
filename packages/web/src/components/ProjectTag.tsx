@@ -2,7 +2,6 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
-import { keyActivate } from '../utils/keyActivate.js';
 
 interface Props {
     projectId?: string;
@@ -26,8 +25,10 @@ export function ProjectTag({ projectId, name, size = 'sm', clickable = false }: 
 
     return (
         <Box
+            // Mouse only: every clickable tag sits inside a row that is itself a button or
+            // link (TaskTable, MobileTaskList, SearchResults), and a tab stop inside one is
+            // nested-interactive (axe, WCAG 4.1.2). The row's own page links the project.
             onClick={handleClick}
-            {...keyActivate(handleClick && (() => navigate(`/projects/${projectId}`)), 'link')}
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',

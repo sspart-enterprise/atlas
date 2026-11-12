@@ -299,7 +299,7 @@ function RoleSection({ agent }: { agent: IAgent }) {
                     onChange={(e) =>
                         setMemoryCadence(Math.max(1, Math.min(100, Number(e.target.value) || 1)))
                     }
-                    inputProps={{ min: 1, max: 100 }}
+                    inputProps={{ min: 1, max: 100, 'aria-label': 'Memory cadence' }}
                     helperText="Runs between automatic memory regenerations (errors count double). Owner [lesson:] markers trigger high-signal regen regardless."
                 />
             </FormRow>

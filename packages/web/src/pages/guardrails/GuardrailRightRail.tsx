@@ -34,7 +34,7 @@ export function GuardrailRightRail() {
                         borderRadius: '6px',
                         border: '1px solid rgba(255,255,255,.06)',
                         whiteSpace: 'pre-wrap',
-                        '& .c-comment': { color: '#64748B' },
+                        '& .c-comment': { color: '#94A3B8' },
                         '& .c-heading': { color: '#E2E8F0', fontWeight: 600 },
                         '& .c-block': { color: '#FCA5A5', fontWeight: 600 },
                         '& .c-code': { color: '#FCD34D' },

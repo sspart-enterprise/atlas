@@ -12,7 +12,7 @@ interface Props {
 const STYLE: Record<GuardrailSeverity, { bg: string; fg: string }> = {
     block: { bg: 'rgba(220,38,38,.10)', fg: ATLAS_PALETTE.error },
     ask_owner: { bg: 'rgba(0,122,201,.10)', fg: ATLAS_PALETTE.brandBlue },
-    warn: { bg: 'rgba(223,172,45,.16)', fg: ATLAS_PALETTE.gold },
+    warn: { bg: 'rgba(223,172,45,.16)', fg: ATLAS_PALETTE.warnFg },
 };
 
 export function GuardrailSeverityChip({ severity, size = 'sm' }: Props) {

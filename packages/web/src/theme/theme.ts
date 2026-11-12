@@ -45,8 +45,12 @@ export function createAtlasTheme(mode: ThemeMode): Theme {
                 secondary: raw.slate60,
                 disabled: raw.slate40,
             },
+            // WCAG AA: MUI's default threshold (3) put white text on the success
+            // and warning fills at 3.1:1 and 4.4:1; 4.5 makes it pick dark text there.
+            // On the light warning fill even MUI's 87% black is 4.3:1, so it gets solid black (4.75:1).
+            contrastThreshold: 4.5,
             error: { main: raw.error },
-            warning: { main: raw.orange },
+            warning: { main: raw.orange, contrastText: '#000' },
             success: { main: raw.success },
             info: { main: raw.brandBlue },
             divider: raw.slate08,
