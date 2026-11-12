@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildKyselyLog, db } from './kysely-client.js';
+import { buildKyselyLog, closeDb, db } from './kysely-client.js';
 import { testDb } from '../../tests/_pg-db.js';
 
 describe('kysely-client pool', () => {
@@ -15,6 +15,11 @@ describe('kysely-client pool', () => {
         await new Promise((r) => setTimeout(r, 200));
         const again = await sql<{ one: number }>`select 1 as one`.execute(db);
         expect(again.rows[0]?.one).toBe(1);
+    });
+    it('opens a new pool on the next query after closeDb', async () => {
+        await closeDb();
+        const { rows } = await sql<{ one: number }>`select 1 as one`.execute(db);
+        expect(rows[0]?.one).toBe(1);
     });
 });
 

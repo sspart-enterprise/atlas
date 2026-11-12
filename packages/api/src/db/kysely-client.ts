@@ -84,18 +84,21 @@ export function buildKyselyLog(): (event: KyselyLogEvent) => void {
     };
 }
 
+// Kysely uses class-private fields, which a generic Proxy can't forward. Make
+// `db` a lazy getter so the first import doesn't connect, but subsequent
+// `db.selectFrom(...)` calls go directly to the underlying instance.
+let _dbCache: Kysely<DB> | null = null;
+
+/** Destroys the pool; the next use of `db` opens a new one (the load harness seeds once per scenario). */
 export async function closeDb(): Promise<void> {
     if (kysely) {
         await kysely.destroy();
         kysely = null;
     }
     pool = null;
+    _dbCache = null;
 }
 
-// Kysely uses class-private fields, which a generic Proxy can't forward. Make
-// `db` a lazy getter so the first import doesn't connect, but subsequent
-// `db.selectFrom(...)` calls go directly to the underlying instance.
-let _dbCache: Kysely<DB> | null = null;
 export const db: Kysely<DB> = new Proxy({} as Kysely<DB>, {
     get(_t, prop) {
         if (!_dbCache) _dbCache = getDb();
