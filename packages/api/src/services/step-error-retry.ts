@@ -10,26 +10,18 @@
 // is only the failures a second attempt cannot fix: the binary is not there,
 // the CLI is not signed in, the account cannot pay, the agent is gone.
 //
-// ponytail: substring heuristics over free-form CLI output. A step whose own
-// work happens to print one of these phrases parks without a retry — the safe
-// direction, since that is exactly today's behaviour. Give the runner a typed
-// error kind for auth/billing (it already tags `cli_not_installed`) if the
-// guesses ever misfire.
+// The not-signed-in lines are `CLI_LOGIN_PATTERNS`, shared with the failure hints so a step that
+// parks for a login gets the login fix.
+import { CLI_LOGIN_PATTERNS } from './failure-hints.js';
+
 const PERMANENT_PATTERNS: RegExp[] = [
     // The runner's typed marker for ENOENT (`classifyRunError`), and the raw
     // spawn error when it is untagged.
     /\[error-kind:cli_not_installed/,
     /\bspawn\b.*\bENOENT\b/,
     /command not found/i,
-    // Not signed in / bad key / expired token — Claude Code and Copilot's
-    // wording.
-    /invalid api key/i,
-    /please run \/login/i,
-    /\bnot logged in\b/i,
-    /authentication[_ ](error|failed|required)/i,
-    /no authentication information/i,
-    /oauth token (has )?expired/i,
-    /\b401\b.*unauthori[sz]ed|unauthori[sz]ed.*\b401\b/i,
+    // Not signed in / bad key / expired token.
+    ...CLI_LOGIN_PATTERNS.map((p) => p.re),
     /credit balance is too low/i,
     // `spawnNode`'s own refusal — the Owner has to reinstall or re-enable it.
     /is missing or inactive/,
