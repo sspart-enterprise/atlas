@@ -16,6 +16,7 @@ import type {
     RunnerJobType,
     RunnerStatus,
     SmtpSecurity,
+    LogSinkKind,
 } from '@atlas/shared';
 
 // Helper aliases
@@ -1181,6 +1182,8 @@ export interface DB {
     saml_requests: SamlRequestsTable;
     saml_assertion_ids: SamlAssertionIdsTable;
     scim_tokens: ScimTokensTable;
+    log_sinks: LogSinksTable;
+    log_sink_outbox: LogSinkOutboxTable;
 }
 
 // Migration 027 — outstanding SAML AuthnRequest IDs (node-saml's cache).
@@ -1205,6 +1208,39 @@ export interface ScimTokensTable {
     created_at: CreatedAt;
     last_used_at: TSn;
     revoked_at: TSn;
+}
+
+// Migration 029 — audit log streaming targets (ADR 0045). `secret_enc` is the
+// webhook HMAC secret via `encrypt()`; it never leaves the service.
+export interface LogSinksTable {
+    id: string;
+    name: string;
+    kind: LogSinkKind;
+    url: StrN;
+    host: StrN;
+    port: IntN;
+    ca_pem: StrN;
+    secret_enc: StrN;
+    enabled: ColumnType<boolean, boolean | undefined, boolean>;
+    last_delivered_at: TSn;
+    last_error: StrN;
+    last_error_at: TSn;
+    created_by: StrN;
+    created_at: CreatedAt;
+    updated_at: UpdatedAt;
+}
+
+// Migration 029 — one row per (sink, audit row) still to deliver, filled by the
+// `audit_log_to_sinks` trigger. `dead_at` set = a dead letter (still counts
+// toward the cap). `audit_id` is a bigint, read back as a string like `audit_log.id`.
+export interface LogSinkOutboxTable {
+    sink_id: ColumnType<string, string, never>;
+    audit_id: ColumnType<string, string, never>;
+    attempts: Int;
+    rejections: Int;
+    next_attempt_at: TS;
+    last_error: StrN;
+    dead_at: TSn;
 }
 
 // Migration 023 — one row per live API process (`services/replica.ts`).
