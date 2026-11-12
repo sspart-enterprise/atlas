@@ -428,6 +428,8 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/runners/:id/probe': { custom: ownRunner },
     'DELETE /api/runners/:id': { custom: ownRunner },
     'GET /api/runners/:id/fs': { custom: ownRunnerOnly },
+    // Wave 11: the Get started checklist, for a signed-in person only (no run token, F8).
+    'GET /api/onboarding': 'user',
     'GET /api/cli/sessions/:id': { custom: ownCliSession },
     'POST /api/cli/sessions/:id/pause': { custom: ownCliSession },
     'POST /api/cli/sessions/:id/resume': { custom: ownCliSession },

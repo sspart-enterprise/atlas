@@ -65,6 +65,7 @@ import { logSinksRoutes } from './routes/log-sinks.js';
 import { teamsRoutes } from './routes/teams.js';
 import { budgetsRoutes } from './routes/budgets.js';
 import { runnersRoutes } from './routes/runners.js';
+import { onboardingRoutes } from './routes/onboarding.js';
 import type { ApiErrorBody } from '@atlas/shared';
 import { registerCompression } from './plugins/compression.js';
 import { sql } from 'kysely';
@@ -414,6 +415,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     await server.register(teamsRoutes);
     await server.register(budgetsRoutes);
     await server.register(runnersRoutes);
+    await server.register(onboardingRoutes);
     await server.register(settingsRoutes);
     await server.register(jiraRoutes);
     await server.register(githubIssuesRoutes);
