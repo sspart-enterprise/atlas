@@ -38,12 +38,23 @@ describe('CLI registry', () => {
     });
 
     it('codex is its own dialect with a label and a default model', () => {
-        expect(AGENT_CLIS).toEqual(['claude', 'copilot', 'ollama', 'codex']);
+        // W10 (64404f24) appended gemini as the fifth CLI.
+        expect(AGENT_CLIS).toEqual(['claude', 'copilot', 'ollama', 'codex', 'gemini']);
         expect(CLI_DIALECT.codex).toBe('codex');
         expect(CLI_LABEL.codex).toBe('OpenAI Codex');
         expect(CLI_SHORT_LABEL.codex).toBe('Codex');
         expect(DEFAULT_MODEL_BY_CLI.codex).toBe('gpt-5.3-codex');
         expect(asAgentCli('codex')).toBe('codex');
+    });
+});
+
+describe('gemini (W10 Task 8)', () => {
+    it('is the last CLI, its own dialect, with labels and a default model', () => {
+        expect(AGENT_CLIS.at(-1)).toBe('gemini');
+        expect(CLI_DIALECT.gemini).toBe('gemini');
+        expect(CLI_LABEL.gemini).toBe('Gemini CLI');
+        expect(CLI_SHORT_LABEL.gemini).toBe('Gemini');
+        expect(DEFAULT_MODEL_BY_CLI.gemini).toBe('gemini-2.5-pro');
     });
 });
 
@@ -59,7 +70,8 @@ describe('asAgentCli', () => {
     });
 
     it('falls back to claude for unknown, empty, and non-string input', () => {
-        expect(asAgentCli('gemini')).toBe('claude');
+        // gemini became a real CLI in W10 (64404f24); pick a value that is still unknown.
+        expect(asAgentCli('cursor')).toBe('claude');
         expect(asAgentCli('')).toBe('claude');
         expect(asAgentCli(undefined)).toBe('claude');
         expect(asAgentCli(null)).toBe('claude');

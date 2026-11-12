@@ -133,3 +133,36 @@ describe('CLI_DIALECTS.codex', () => {
         expect(args).not.toContain('--ask-for-approval');
     });
 });
+
+describe('CLI_DIALECTS.gemini (W10 Task 9, Gemini fix round)', () => {
+    const gem = { ...base, cli: 'gemini' as const };
+
+    it('a) item run: headless, yolo, stream-json, skip-trust, Atlas MCP only, nothing on stdin', () => {
+        expect(CLI_DIALECTS.gemini.agentRun(gem)).toEqual({
+            args: ['-p', 'Follow the instructions in .claude/commands/atlas-coder.md exactly. Read .atlas/constitution.md, .atlas/current-task.md and .atlas/outcome.md first, then complete the work.',
+                '-m', 'm', '--approval-mode', 'yolo', '--output-format', 'stream-json', '--skip-trust',
+                '--allowed-mcp-server-names', 'atlas', '--extensions', 'none'],
+            stdin: null,
+        });
+        expect(CLI_DIALECTS.gemini.binary).toEqual({ env: 'ATLAS_GEMINI_BINARY', name: 'gemini' });
+        expect(CLI_DIALECTS.gemini.userMcpConfig).toBeNull();
+    });
+
+    it('b) a run with no item keeps the user servers and extensions', () => {
+        const { args } = CLI_DIALECTS.gemini.agentRun({ ...gem, itemAttached: false });
+        expect(args).not.toContain('--allowed-mcp-server-names');
+        expect(args).not.toContain('--extensions');
+        expect(args.at(-1)).toBe('--skip-trust');
+    });
+
+    it('d) terminal: --session-id on start, --resume on resume, never an effort flag', () => {
+        const mcp = { url: 'http://x/mcp', configFile: '/s/c.json' };
+        expect(CLI_DIALECTS.gemini.terminal({ model: 'm', cliSessionId: 'u', resume: false, mcp })).toEqual(['--session-id', 'u', '-m', 'm']);
+        expect(CLI_DIALECTS.gemini.terminal({ model: 'm', cliSessionId: 'u', resume: true, mcp: null })).toEqual(['--resume', 'u', '-m', 'm']);
+    });
+
+    it('F24) the run token is never in argv', () => {
+        const input = { ...gem, mcp: { url: 'http://x/mcp', configJson: atlasMcpConfigJson('http://x/mcp', 'SECRET'), configFile: null } };
+        expect(CLI_DIALECTS.gemini.agentRun(input).args.join(' ')).not.toContain('SECRET');
+    });
+});
