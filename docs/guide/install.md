@@ -504,7 +504,7 @@ Atlas POSTs a JSON array of events (each: `id`, `created_at`, `user_id`, `user_e
 
 The URL must be `https://` and carry **no credentials** (user:password in the URL is refused). Atlas sends no other auth header, so **Splunk HEC and Datadog cannot be targeted directly: put a small relay in front that checks the signature and adds their `Authorization` or API key.**
 
-Verify the signature over the raw body, with the secret shown once when the sink was created:
+Verify the signature over the raw body, with the signing secret you typed when you added the sink (Atlas stores it encrypted and never shows it again; Edit can replace it):
 
 ```js
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -529,9 +529,9 @@ One RFC 5425 frame per event: `<length> <PRI>1 <timestamp> <host> atlas - <actio
 
 - **At least once.** A retry can resend an event the receiver already has: **dedupe on the event `id`** (the audit row id). Events go in `id` order per sink; a row that commits late arrives late, a retried dead letter arrives out of order, and a lost cluster lock can briefly duplicate and reorder. Order by `id` when it matters.
 - **Backlog.** A sink that cannot deliver keeps its events (retry after 5 s, doubling to 1 h). At 1,000,000 queued events Atlas turns the sink off, audits it, and notifies the org admins in the app and outward (Slack, Telegram and the other channels, as budgets do): the `log_sink.disabled` alert. Re-enable or delete the sink after fixing the receiver.
-- **Dead letters** (webhook only). An event the receiver rejects 5 times is set aside. The sink's panel lists them with **Retry** (queue it again) and **Discard**. They count toward the cap. Syslog has no per-event answer and never dead-letters.
-- **Backfill.** On create, or when turning a sink on, an optional "send events from" date queues the older audit rows. Without it the stream starts from now. A backfill briefly pauses audit writes across the org (up to 2 s waiting, then a short catch-up) so that no event is missed; if the log is busy Atlas answers 409 "busy, try again": repeat the request. A disabled sink queues nothing.
-- **Test send** posts one synthetic `log_sink.test` event straight to the receiver. Health per sink: `ok`, `failing`, `new`, `off`, with pending and dead counts.
+- **Dead letters** (webhook only). An event the receiver rejects 5 times is set aside. The sink's panel lists them with **Retry all** (queue them again) and **Discard all**. They count toward the cap. Syslog has no per-event answer and never dead-letters. **Fix the receiver before Retry all:** retried events go back to the head of the queue, and each one the receiver still rejects holds up the live stream for about 75 s (a batch plus 4 single sends with backoff) before it is set aside again, so 1,000 of them stall new events for about 21 hours.
+- **Backfill.** On create, on **Turn on**, or on **Edit** (picking a date there turns an off sink on), an optional "send events from" date queues the older audit rows. Without it the stream starts from now. A backfill needs the sink on: the API answers 400 to `backfill_from` on a sink that stays off, so send `enabled: true` with it. Turning a sink on with a backfill briefly pauses audit writes across the org (up to 2 s waiting, then a catch-up of the rows written during the backfill) so that no event is missed; if the log is busy Atlas answers 409 "busy, try again": repeat the request. A backfill on a sink that is already streaming resends older events after newer ones (out of `id` order); dedupe on the `id`.
+- **Send test event** posts one synthetic `log_sink.test` event (id `test-<uuid>`) straight to the receiver. Health per sink: `ok`, `failing`, `new`, `off`, with pending and dead counts.
 - **Throughput** is about 1,000 events/s per sink against a 100 ms receiver, far above audit volume.
 
 ## 8. Backups and restore
