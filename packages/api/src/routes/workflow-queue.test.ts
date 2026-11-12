@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type { IWorkflowQueue } from '@atlas/shared';
 
@@ -7,7 +7,7 @@ vi.mock('../routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import { buildTestApp, createTestUser } from '../../tests/_auth.js';
+import { addMember, buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
 import { SIMULATED_CAPS, connectFake, makeRunner, makeSharedRunner } from '../../tests/_fake-runner.js';
@@ -527,5 +527,153 @@ describe('GET /api/workflow-queue task_wait_reasons', () => {
         await testDb.updateTable('items').set({ is_test: true }).where('id', '=', 'ATL-2').execute();
         await run('r1', 'wf-dev', 'ATL-1', 'running');
         expect(await reasons()).toEqual({});
+    });
+});
+
+// Wave 11 (ADR 0049): a fix per wait reason, per viewer. F16: the owner's runner name, command and
+// link only for the owner and org admins (reviews M3, M6); F17: no /admin link for anyone else.
+describe('GET /api/workflow-queue wait hints', () => {
+    let ann: { id: string; cookie: string };
+    let bob: { id: string; cookie: string };
+    const prev = process.env['ATLAS_EXECUTION'];
+    const as = async (cookie?: string): Promise<IWorkflowQueue> => {
+        const res = await app.inject({ method: 'GET', url: '/api/workflow-queue', ...(cookie ? { headers: { cookie } } : {}) });
+        expect(res.statusCode).toBe(200);
+        return res.json();
+    };
+    const owned = async (id: string, owner: string | null) => {
+        await insertItem({ id, type: 'task', project_id: 'p1', title: id, status: 'ready' });
+        await testDb.updateTable('items').set({ owner_user_id: owner }).where('id', '=', id).execute();
+        await queueFor('wf-dev', id);
+    };
+
+    beforeEach(async () => {
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        resetRunnerGateway();
+        const a = await createTestUser({ display_name: 'Ann' });
+        const b = await createTestUser({ display_name: 'Bob' });
+        ann = { id: a.user.id, cookie: a.cookie };
+        bob = { id: b.user.id, cookie: b.cookie };
+        await addMember('p1', ann.id, 'member');
+        await addMember('p1', bob.id, 'member');
+        await workflow('wf-dev', 'p1');
+    });
+    afterEach(() => {
+        process.env['ATLAS_EXECUTION'] = prev;
+        resetRunnerGateway();
+    });
+
+    it("an offline runner: the owner and an admin get the start command; another member waits for the owner's runner (F16)", async () => {
+        await owned('ATL-1', ann.id);
+        await testDb.insertInto('runners').values({ id: 'runner-off', user_id: ann.id, name: 'laptop', token_hash: 'h-off', last_seen_at: new Date(Date.now() - 3 * 3_600_000).toISOString() }).execute();
+        const full = { kind: 'runner_offline', message: 'Runner laptop is offline (last seen 3 h ago)', fix: 'Start it on its machine.', command: 'atlas-runner run --name laptop', link: { label: 'My runners', href: '/runners' } };
+        expect((await as(ann.cookie)).runner_wait_hints).toEqual({ [ann.id]: full });
+        expect((await as()).runner_wait_hints).toEqual({ [ann.id]: full });
+        expect((await as(bob.cookie)).runner_wait_hints).toEqual({ [ann.id]: { kind: 'runner_offline', message: "Waiting for Ann's runner", fix: 'They need to start it.', command: null, link: null } });
+    });
+
+    it('an ownerless Task with no shared runner: an admin reads the runner hint, a member the shared copy', async () => {
+        await owned('ATL-1', null);
+        expect((await as()).task_wait_hints).toEqual({ 'ATL-1': expect.objectContaining({ kind: 'runner_none' }) });
+        expect((await as(bob.cookie)).task_wait_hints).toEqual({ 'ATL-1': { kind: 'runner_none', message: 'No shared runner is set up', fix: 'An org admin needs to add one.', command: null, link: null } });
+    });
+
+    it("missing tool (M6): filed under the Task; the owner reads their runner, another member the owner's runner has no java", async () => {
+        await testDb.updateTable('projects').set({ required_tools: ['java'] }).where('id', '=', 'p1').execute();
+        await owned('ATL-1', ann.id);
+        await connectFake(await makeRunner('laptop', ann.id));
+        const mine = await as(ann.cookie);
+        expect(mine.runner_wait_hints).toEqual({});
+        expect(mine.task_wait_reasons).toEqual({ 'ATL-1': 'missing tool java' });
+        expect(mine.task_wait_hints?.['ATL-1']).toMatchObject({ kind: 'tool_missing', message: 'Runner laptop has no java' });
+        expect((await as(bob.cookie)).task_wait_hints).toEqual({
+            'ATL-1': { kind: 'tool_missing', message: "Ann's runner has no java", fix: "They need to install it on that machine or put it on PATH in the runner's env file.", command: null, link: null },
+        });
+    });
+
+    it('missing tool on an ownerless Task: an admin reads "Shared runners have no java", a member "A shared runner has no java"', async () => {
+        await testDb.updateTable('projects').set({ required_tools: ['java'], shared_runners: true }).where('id', '=', 'p1').execute();
+        await owned('ATL-1', null);
+        await connectFake(await makeSharedRunner('build-01'));
+        expect((await as()).task_wait_hints?.['ATL-1']).toMatchObject({ kind: 'tool_missing', message: 'Shared runners have no java', link: { href: '/admin/runners' } });
+        expect((await as(bob.cookie)).task_wait_hints?.['ATL-1']).toEqual({
+            kind: 'tool_missing',
+            message: 'A shared runner has no java',
+            fix: "An org admin needs to install it on that machine or put it on PATH in the runner's env file.",
+            command: null,
+            link: null,
+        });
+    });
+
+    it('over budget: the Budgets link for an admin; admin names and no link for a member', async () => {
+        await owned('ATL-1', ann.id);
+        await connectFake(await makeRunner('laptop', ann.id));
+        await createTestUser({ org_role: 'admin', display_name: 'Zoe' });
+        await testDb.insertInto('budgets').values({ scope: 'project', project_id: 'p1', user_id: null, monthly_usd: 5 }).execute();
+        await insertAgent({ id: 'agent-coder' });
+        await testDb.insertInto('agent_runs').values({ id: 'spent', agent_id: 'agent-coder', project_id: 'p1', status: 'completed', total_cost_usd: 6, completed_at: new Date().toISOString() }).execute();
+        expect((await as()).task_wait_hints?.['ATL-1']).toMatchObject({ kind: 'budget_blocked', link: { label: 'Budgets', href: '/admin/budgets' } });
+        const member = (await as(bob.cookie)).task_wait_hints?.['ATL-1'];
+        expect(member).toMatchObject({ kind: 'budget_blocked', link: null });
+        expect(member?.fix).toMatch(/^Ask an org admin \(.*Zoe.*\) to raise it, or wait for next month\.$/);
+    });
+
+    it('a busy repo or a dependency has no hint; get() without a viewer has no hint maps', async () => {
+        await connectFake(await makeRunner('laptop', ann.id));
+        await insertItem({ id: 'ATL-0', type: 'task', project_id: 'p1', title: 'dep', status: 'in_progress' });
+        await owned('ATL-1', ann.id);
+        await testDb.insertInto('item_links').values({ from_id: 'ATL-1', to_id: 'ATL-0', relation_type: 'depends_on' }).execute();
+        const q = await as(ann.cookie);
+        expect(q.task_wait_reasons).toEqual({ 'ATL-1': 'Waiting for ATL-0 to be done' });
+        expect(q.task_wait_hints).toEqual({});
+        const { workflowQueueService } = await import('../services/workflow-queue.js');
+        const bare = await workflowQueueService.get();
+        expect(bare).not.toHaveProperty('runner_wait_hints');
+        expect(bare).not.toHaveProperty('task_wait_hints');
+    });
+});
+
+// F16/F17 on the Queue's live runs and the dashboard (reviews M2, M3).
+describe('park hints on live runs, per viewer', () => {
+    const runnerHint = { kind: 'cli_not_logged_in', message: 'Runner laptop: Claude Code is not logged in', fix: 'Log in.', command: 'claude auth login', link: { label: 'Open laptop', href: '/runners/r1' } };
+    const credHint = { kind: 'credential_rejected', message: 'GitHub rejected credential "bot"', fix: 'Renew it.', command: null, link: { label: 'Service credentials', href: '/admin/credentials' } };
+    let ann: { id: string; cookie: string };
+    let bob: { id: string; cookie: string };
+
+    beforeEach(async () => {
+        const a = await createTestUser({ display_name: 'Ann' });
+        const b = await createTestUser({ display_name: 'Bob' });
+        ann = { id: a.user.id, cookie: a.cookie };
+        bob = { id: b.user.id, cookie: b.cookie };
+        await addMember('p1', ann.id, 'member');
+        await addMember('p1', bob.id, 'member');
+        await workflow('wf-dev', 'p1');
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'Parked', status: 'waiting_for_info' });
+        await insertItem({ id: 'ATL-2', type: 'task', project_id: 'p1', title: 'Parked 2', status: 'waiting_for_info' });
+        await testDb.updateTable('items').set({ owner_user_id: ann.id }).where('id', 'in', ['ATL-1', 'ATL-2']).execute();
+        await queueFor('wf-dev', 'ATL-1', 'ATL-2');
+        await run('r-1', 'wf-dev', 'ATL-1', 'waiting_for_owner', { park_reason: 'Not logged in', park_hint: JSON.stringify(runnerHint) });
+        await run('r-2', 'wf-dev', 'ATL-2', 'waiting_for_owner', { park_reason: 'Bad credentials', park_hint: JSON.stringify(credHint) });
+    });
+
+    const hints = (runs: Array<{ id: string; park_hint: unknown }>) => Object.fromEntries(runs.map((r) => [r.id, r.park_hint]));
+    const queueRuns = async (cookie?: string) => hints(((await app.inject({ method: 'GET', url: '/api/workflow-queue', ...(cookie ? { headers: { cookie } } : {}) })).json() as IWorkflowQueue).workflows[0]!.waiting);
+    const dashRuns = async (cookie?: string) => hints((await app.inject({ method: 'GET', url: '/api/dashboard', ...(cookie ? { headers: { cookie } } : {}) })).json().pipelines.runs);
+
+    it('an org admin sees both hints in full on the Queue and the dashboard', async () => {
+        for (const read of [queueRuns, dashRuns]) expect(await read()).toEqual({ 'r-1': runnerHint, 'r-2': credHint });
+    });
+
+    it('the Task owner keeps the runner hint but not the /admin link', async () => {
+        for (const read of [queueRuns, dashRuns]) expect(await read(ann.cookie)).toEqual({ 'r-1': runnerHint, 'r-2': { ...credHint, link: null } });
+    });
+
+    it('another member gets no runner name, no /runners link, no command and no /admin link', async () => {
+        for (const read of [queueRuns, dashRuns]) {
+            expect(await read(bob.cookie)).toEqual({
+                'r-1': { kind: 'cli_not_logged_in', message: "Ann's runner: Claude Code is not logged in", fix: 'They need to log in on that machine.', command: null, link: null },
+                'r-2': { ...credHint, link: null },
+            });
+        }
     });
 });
