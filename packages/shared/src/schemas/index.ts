@@ -995,13 +995,13 @@ export const UpdateJiraSourceSchema = z
     .partial()
     .strict();
 
-const GITHUB_ISSUE_LABELS = z.array(z.string().trim().min(1).max(50)).min(1).max(10);
+const TRACKER_LABELS = z.array(z.string().trim().min(1).max(50)).min(1).max(10);
 
 /** POST GitHub Issues source — one repo + the labels an issue must all carry. */
 export const CreateGithubIssueSourceSchema = z
     .object({
         repo_id: z.string().min(1),
-        labels: GITHUB_ISSUE_LABELS,
+        labels: TRACKER_LABELS,
         workflow_id: z.string().min(1).nullable().default(null),
     })
     .strict();
@@ -1009,8 +1009,31 @@ export const CreateGithubIssueSourceSchema = z
 /** PATCH GitHub Issues source. The repo is fixed; written out for the same reason as UpdateJiraSourceSchema. */
 export const UpdateGithubIssueSourceSchema = z
     .object({
-        labels: GITHUB_ISSUE_LABELS,
+        labels: TRACKER_LABELS,
         workflow_id: z.string().min(1).nullable(),
+    })
+    .partial()
+    .strict();
+
+/** PUT /api/linear/connection — the org's Linear personal API key. */
+export const SetLinearConnectionSchema = z.object({ api_key: z.string().trim().min(1).max(200) }).strict();
+
+/** POST Linear source — one team + the labels an issue must all carry + repos. */
+export const CreateLinearSourceSchema = z
+    .object({
+        team_id: z.string().min(1).max(100),
+        labels: TRACKER_LABELS,
+        workflow_id: z.string().min(1).nullable().default(null),
+        repo_ids: REPO_IDS,
+    })
+    .strict();
+
+/** PATCH Linear source. The team is fixed; written out for the same reason as UpdateJiraSourceSchema. */
+export const UpdateLinearSourceSchema = z
+    .object({
+        labels: TRACKER_LABELS,
+        workflow_id: z.string().min(1).nullable(),
+        repo_ids: REPO_IDS,
     })
     .partial()
     .strict();

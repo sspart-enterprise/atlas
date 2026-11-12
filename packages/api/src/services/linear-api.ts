@@ -1,3 +1,4 @@
+import type { ILinearTeam } from '@atlas/shared';
 import { ApiError } from '../utils/errors.js';
 import { testApiBase } from './git-providers/host-env.js';
 
@@ -95,8 +96,8 @@ export async function viewer(key: string): Promise<{ key_owner_name: string; wor
     return { key_owner_name: d.viewer.name, workspace_name: d.viewer.organization.name };
 }
 
-export async function listTeams(key: string): Promise<{ id: string; key: string; name: string }[]> {
-    const d = await linearRequest<{ teams: { nodes: { id: string; key: string; name: string }[] } }>(
+export async function listTeams(key: string): Promise<ILinearTeam[]> {
+    const d = await linearRequest<{ teams: { nodes: ILinearTeam[] } }>(
         key,
         'AtlasTeams',
         'query AtlasTeams { teams(first: 100) { nodes { id key name } } }',

@@ -1127,6 +1127,7 @@ export type ExternalNotificationEventKey =
     | 'jira.sync_failed'
     | 'github.sync_failed'
     | 'gitlab.sync_failed'
+    | 'linear.sync_failed'
     | 'workflow.failed'
     | 'workflow.finished'
     | 'agent.failed_no_item'
@@ -1142,6 +1143,7 @@ export const EXTERNAL_NOTIFICATION_EVENT_KEYS: ExternalNotificationEventKey[] = 
     'jira.sync_failed',
     'github.sync_failed',
     'gitlab.sync_failed',
+    'linear.sync_failed',
     'workflow.failed',
     'workflow.finished',
     'agent.failed_no_item',
@@ -1181,6 +1183,10 @@ export const EXTERNAL_NOTIFICATION_EVENT_LABELS: Record<ExternalNotificationEven
     'gitlab.sync_failed': {
         title: 'GitLab Issues sync failed',
         sub: 'gitlab.sync_failed · a GitLab Issues sync pass errored (sent once per new failure)',
+    },
+    'linear.sync_failed': {
+        title: 'Linear sync failed',
+        sub: 'linear.sync_failed · a Linear sync pass errored (sent once per new failure)',
     },
     'workflow.failed': {
         title: 'Workflow Failed',
@@ -1233,9 +1239,9 @@ export interface IIssueLink {
 }
 
 // External (off-platform) link attached to an item: PR URLs, the Jira or
-// GitHub issue a Task was imported from (written only by that tracker's bridge),
+// GitHub, GitLab or Linear issue a Task was imported from (written only by that tracker's bridge),
 // and the branch a generic-git delivery pushed (written only by delivery).
-export type ExternalLinkKind = 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue';
+export type ExternalLinkKind = 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue' | 'linear_issue';
 
 // Kinds a caller may add by hand (UI, MCP). Tracker links come only from the bridges.
 export const EXTERNAL_LINK_KINDS: ExternalLinkKind[] = ['pull_request'];
@@ -1369,6 +1375,43 @@ export interface IGithubIssuesSyncResult {
 /** GitLab Issues bridge (Wave 6a): the GitHub shapes, keyed by (project path, iid). */
 export type IGitlabIssueSource = IGithubIssueSource;
 export type IGitlabIssuesSyncResult = IGithubIssuesSyncResult;
+
+/** The org's Linear connection (Wave 10, ADR 0046). The key itself is never returned. */
+export interface ILinearConnection {
+    configured: boolean;
+    workspace_name: string | null;
+    key_owner_name: string | null;
+}
+
+export interface ILinearTeam {
+    id: string;
+    key: string;
+    name: string;
+}
+
+/**
+ * Linear source: one team + 1–10 labels (+ optional workflow) + repos in a
+ * project. An issue carrying every label becomes a Task owned by the source's
+ * creator. Syncs with the org's one Linear key.
+ */
+export interface ILinearSource {
+    id: number;
+    project_id: string;
+    team_id: string;
+    team_key: string;
+    team_name: string;
+    labels: string[];
+    /** Null leaves the Task a draft with a `needs_you` notification. */
+    workflow_id: string | null;
+    repo_ids: string[];
+    owner_user_id: string | null;
+    owner_name: string | null;
+    last_sync_at: string | null;
+    last_sync_ok: boolean | null;
+    last_sync_message: string | null;
+}
+
+export type ILinearSyncResult = IGithubIssuesSyncResult;
 
 /** A link enriched with the target item's display info, for the UI list. */
 export interface IIssueLinkRow {

@@ -567,6 +567,10 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'PATCH /api/projects/:projectId/gitlab-issue-sources/:id': admin(PP),
     'DELETE /api/projects/:projectId/gitlab-issue-sources/:id': admin(PP),
     'POST /api/projects/:projectId/gitlab-issues-sync': admin(PP),
+    // Linear (ADR 0046): one org key, set by an org admin in person; never a run, runner or SCIM token.
+    'GET /api/linear/connection': 'user',
+    'PUT /api/linear/connection': orgAdminUser(noRunWrite),
+    'DELETE /api/linear/connection': orgAdminUser(noRunWrite),
     'GET /api/projects/:projectId/guardrails': viewer(PP),
     'POST /api/projects/:projectId/guardrails': admin(PP),
     'PATCH /api/projects/:projectId/guardrails/:id': admin(PP),

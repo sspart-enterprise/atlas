@@ -157,6 +157,10 @@ export interface OrgSettingsTable {
     smtp_username: StrN;
     smtp_password_enc: StrN;
     smtp_from: StrN;
+    // Migration 031 — the org's Linear key (sealed) and the names read when it was saved.
+    linear_api_key_enc: StrN;
+    linear_workspace: StrN;
+    linear_key_owner: StrN;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
@@ -678,10 +682,47 @@ export interface GitlabIssuesTable extends Omit<GithubIssuesTable, 'github_repo'
     iid: number;
 }
 
+// Migration 031 — Linear bridge (ADR 0046). A source is one team + labels +
+// repos; it syncs with the org's one key (`org_settings.linear_api_key_enc`).
+export interface LinearSourcesTable {
+    id: Generated<number>;
+    project_id: string;
+    team_id: string;
+    team_key: string;
+    team_name: string;
+    labels: ColumnType<string[], string, string>;
+    workflow_id: StrN;
+    repo_ids: ColumnType<string[], string, string>;
+    owner_user_id: StrN;
+    last_sync_at: TSD;
+    last_sync_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+    last_sync_message: StrN;
+    created_at: CreatedAt;
+}
+
+// One row per imported issue, keyed by Linear's issue UUID (the identifier
+// changes when the issue moves team). `source_id` null = claimable (F29).
+export interface LinearIssuesTable {
+    id: Generated<number>;
+    linear_id: string;
+    identifier: string;
+    item_id: StrN;
+    source_id: ColumnType<number | null, number | null | undefined, number | null>;
+    url: string;
+    state_type: string;
+    author_trusted: boolean;
+    synced_title: string;
+    synced_description: string;
+    posted_comment_ids: ColumnType<string[], string | undefined, string>;
+    pushed_status: StrN;
+    done_synced_at: TSD;
+    created_at: CreatedAt;
+}
+
 export interface ItemExternalLinksTable {
     id: Generated<number>;
     item_id: string;
-    link_kind: 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue';
+    link_kind: 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue' | 'linear_issue';
     url: string;
     title: StrN;
     external_ref: StrN;
@@ -1155,6 +1196,8 @@ export interface DB {
     github_issues: GithubIssuesTable;
     gitlab_issue_sources: GitlabIssueSourcesTable;
     gitlab_issues: GitlabIssuesTable;
+    linear_sources: LinearSourcesTable;
+    linear_issues: LinearIssuesTable;
     jira_attachments: JiraAttachmentsTable;
     agent_runs: AgentRunsTable;
     comments: CommentsTable;
