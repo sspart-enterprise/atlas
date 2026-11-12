@@ -18,15 +18,16 @@ src/
 ├── configure.ts   → device-code registration, saves ~/.atlas-runner/<name>/config.json (0600), then
 │                    registers the `atlas` MCP server (its local proxy URL) in ~/.claude.json and
 │                    ~/.copilot/mcp-config.json for the CLIs probe finds (the repo
-│                    bootstrap scripts no longer do this). Codex is not registered:
-│                    its runs and terminals get Atlas by `-c` flags, and outside Atlas
-│                    the proxy would answer 401
+│                    bootstrap scripts no longer do this). Codex and Gemini are not
+│                    registered: their runs and terminals get Atlas by `-c` flags (Codex)
+│                    or a per-run settings file (Gemini), and outside Atlas the proxy
+│                    would answer 401
 ├── config.ts      → config file load/save (ATLAS_RUNNER_HOME moves the root)
 ├── client.ts      → startRunner(): socket, hello/heartbeat/reconnect, job dispatch, result buffer
 ├── layout.ts      → where a run's clones and checkouts live (deterministic from repos + branch)
 ├── git.ts         → checkout.prepare and git.op (per-repo lock); openPr through gh, or glab for `provider: 'gitlab'`
 ├── command.ts     → command.run (Script steps), output redaction
-├── agent-run.ts   → agent.run: staging bundle, setup scripts, claude/copilot/ollama/codex spawn or simulation
+├── agent-run.ts   → agent.run: staging bundle, setup scripts, claude/copilot/ollama/codex/gemini spawn or simulation; `writeMcpFile` (the run's 0600 MCP file, merged over the machine's Gemini system settings)
 ├── mcp-proxy.ts   → 127.0.0.1 MCP + /api proxy that accepts only live jobs' run tokens (and live terminal session tokens)
 ├── terminal.ts    → `terminal` job: PTY host (node-pty), viewers, attach snapshot, idle, transcript read on kill
 ├── screen-state.ts→ headless xterm mirror for the attach snapshot

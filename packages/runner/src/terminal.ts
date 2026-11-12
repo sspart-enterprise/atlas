@@ -101,7 +101,11 @@ const TRANSCRIPT_FILES: Record<CliDialect, (cliSessionId: string, cwd: string | 
         });
         return match ? [match.file] : [];
     },
-    // TEMP wave-10 task 11
+    // Gemini files a session under a short id from its own registry
+    // (~/.gemini/projects.json), not a hash of the folder, so the chat file
+    // cannot be derived from the cwd alone (Decision 19). Gemini terminals ship
+    // with no transcript and no cost; pilot P11 checks whether the
+    // `--session-id` prefix in the file name is enough to find it.
     gemini: () => [],
 };
 
