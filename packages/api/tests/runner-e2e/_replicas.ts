@@ -46,7 +46,7 @@ function isDevPort(port: number): boolean {
 }
 
 /** Throws on a port the owner's dev stack or another suite uses; else returns it. */
-function assertNotDevPort(port: number): number {
+export function assertNotDevPort(port: number): number {
     if (isDevPort(port)) throw new Error(`refusing port ${port}: it belongs to the dev stack or another suite`);
     return port;
 }

@@ -26,7 +26,8 @@
     "db:reset": "pnpm db:down:purge && pnpm db:up && pnpm db:wait && pnpm db:migrate",
     "doctor": "tsx src/scripts/check-prereqs.ts",
     "catalog:lock": "tsx src/scripts/write-catalog-lock.ts",
-    "test:runner-e2e": "vitest run -c vitest.runner-e2e.config.ts"
+    "test:runner-e2e": "vitest run -c vitest.runner-e2e.config.ts",
+    "test:load": "vitest run -c vitest.load.config.ts"
   },
   "dependencies": {
     "@atlas/mcp": "workspace:*",

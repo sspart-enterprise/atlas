@@ -150,3 +150,45 @@ export function baselineDrift(
         return [{ metric, current: c, baseline: b, within: Math.abs(c - b) <= tolerance * b }];
     });
 }
+
+function hist(m: Map<string, Histogram>, name: string): Histogram {
+    let h = m.get(name);
+    if (!h) m.set(name, (h = new Histogram()));
+    return h;
+}
+
+/**
+ * Named latency histograms and counters: the whole run (samples at or after
+ * `from`, the end of warm-up) and the current minute (every sample). Bounded:
+ * histograms are buckets, counters are numbers.
+ */
+export class Book {
+    from = Number.POSITIVE_INFINITY;
+    private readonly total = new Map<string, Histogram>();
+    private minute = new Map<string, Histogram>();
+    private minuteCounts = new Map<string, number>();
+
+    record(name: string, ms: number, at = Date.now()): void {
+        hist(this.minute, name).record(ms);
+        if (at >= this.from) hist(this.total, name).record(ms);
+    }
+
+    count(name: string, n = 1): void {
+        this.minuteCounts.set(name, (this.minuteCounts.get(name) ?? 0) + n);
+    }
+
+    hist(name: string): Histogram {
+        return hist(this.total, name);
+    }
+
+    /** This minute's summaries and counts; the next minute starts empty. */
+    takeMinute(): { hist: Record<string, IHistSummary>; counts: Record<string, number> } {
+        const out = {
+            hist: Object.fromEntries([...this.minute].map(([k, h]) => [k, h.summary()])),
+            counts: Object.fromEntries(this.minuteCounts),
+        };
+        this.minute = new Map();
+        this.minuteCounts = new Map();
+        return out;
+    }
+}
