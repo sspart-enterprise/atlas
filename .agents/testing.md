@@ -197,6 +197,13 @@ debugging a red spec:**
   failed pipeline shows **CI failed** naming the job, and once CI follow-through's
   fix run settles back to `in_review` the merged MR closes the Task. The e2e
   GitLab host is the default `gitlab.com`, so repo rows use `https://gitlab.com/…`.
+- **Generic git from a spec.** No fake server: `generic-git-delivery.spec.ts`
+  (prefix `GGD`) inserts a `gitFixture` clone with `git_url https://git.e2e.test/acme/ggd.git`
+  (a host no provider owns) and a generic credential (the push needs one; over the
+  fixture's file origin the host-scoped extraheader is never sent). It checks the
+  `Generic git: push only` chip, sets the Branch link in Edit, runs a `raises_pr`
+  Task (AI off) to `in_review` with no PR, the branch in the bare origin
+  (`git for-each-ref`), the **Branch pushed** rail link and the receipt comment.
 - **MCP from a spec.** The e2e API's MCP listener is on `:6011`
   (`E2E_MCP_URL`, off the 4500 default a dev stack holds). MCP calls need a
   `run` principal token, which only works while its run is `queued` /

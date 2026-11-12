@@ -216,6 +216,14 @@ describe('runnerFit asks for the CLI of the Task\'s git host', () => {
         // A workflow that opens no PR needs no login at all.
         expect(await runnerFit(userId, wf(), 'p-mix', ['repo-gl2', 'repo-gh'])).toEqual({ runner_id: both.id });
     });
+
+    it('e) a generic repo needs no host CLI login', async () => {
+        await insertProject('p-gen', 'GEN', { no_repo: true });
+        await insertProjectRepo('p-gen', { id: 'repo-gen', git_url: 'https://git.example.com/acme/api.git' });
+        const runner = await makeRunner('no-cli', userId);
+        await connectFake(runner, caps(null, null));
+        expect(await runnerFit(userId, raisesPr, 'p-gen', ['repo-gen'])).toEqual({ runner_id: runner.id });
+    });
 });
 
 describe('shared runners', () => {

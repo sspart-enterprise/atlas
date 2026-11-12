@@ -998,6 +998,61 @@ describe('workflow engine — delivery modes', () => {
 });
 
 
+describe('workflow engine — generic git delivers to "branch pushed"', () => {
+    const links = () => testDb.selectFrom('item_external_links').selectAll().where('item_id', '=', 'ATL-2').execute();
+    async function runToEnd(): Promise<string> {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+        return runId;
+    }
+    beforeEach(async () => {
+        await testDb.updateTable('workflows').set({ push_code: true, raises_pr: true }).where('id', '=', 'wf-dev').execute();
+        await testDb.updateTable('project_repos').set({ git_url: 'https://git.example.com/acme/api.git' }).where('id', '=', 'p1').execute();
+    });
+
+    it('c) a generic repo pushes, opens no PR, stores the branch link, comments the receipt and goes to review', async () => {
+        await testDb
+            .updateTable('project_repos')
+            .set({ branch_url_template: 'https://git.example.com/{owner}/{repo}/src/branch/{branch}' })
+            .where('id', '=', 'p1')
+            .execute();
+        const runId = await runToEnd();
+
+        expect(git.pushWorktree).toHaveBeenCalledWith('/tmp/atlas-wf-test', 'atlas/wf/ATL-2', null, 'p1');
+        expect(git.openPullRequest).not.toHaveBeenCalled();
+        const run = await runOf(runId);
+        expect(run).toMatchObject({ status: 'completed', pr_url: null });
+        const task = await testDb.selectFrom('items').select(['status', 'pr_url']).where('id', '=', 'ATL-2').executeTakeFirstOrThrow();
+        expect(task).toEqual({ status: 'in_review', pr_url: null });
+        expect(await links()).toEqual([
+            expect.objectContaining({ link_kind: 'branch', url: 'https://git.example.com/acme/api/src/branch/atlas/wf/ATL-2', external_ref: 'atlas/wf/ATL-2', title: 'repo: atlas/wf/ATL-2' }),
+        ]);
+        const comment = (await commentsService.list('task', 'ATL-2')).find((c) => c.body.includes('**Branch pushed**'));
+        expect(comment?.body).toContain('- repo: `atlas/wf/ATL-2` — https://git.example.com/acme/api/src/branch/atlas/wf/ATL-2');
+        expect(comment?.body).toContain('## Run receipt');
+        expect(comment).toMatchObject({ author: 'agent', agent_id: null });
+        expect(sendExternal.mock.calls.at(-1)?.[1]).toContain('Branch pushed: atlas/wf/ATL-2');
+        expect(sendExternal.mock.calls.at(-1)?.[2]).toBe('item.status_changed:in_review');
+    });
+
+    it('d) without a template there is no link, and the Task still goes to review', async () => {
+        await runToEnd();
+        expect(git.openPullRequest).not.toHaveBeenCalled();
+        expect(await links()).toEqual([]);
+        expect(await itemOf('ATL-2')).toMatchObject({ status: 'in_review' });
+        const comment = (await commentsService.list('task', 'ATL-2')).find((c) => c.body.includes('**Branch pushed**'));
+        expect(comment?.body).toContain('- repo: `atlas/wf/ATL-2`\n');
+    });
+
+    it('a push-only workflow on a generic repo is done, with no branch comment', async () => {
+        await testDb.updateTable('workflows').set({ raises_pr: false }).where('id', '=', 'wf-dev').execute();
+        await runToEnd();
+        expect(await itemOf('ATL-2')).toMatchObject({ status: 'done' });
+        expect((await commentsService.list('task', 'ATL-2')).some((c) => c.body.includes('**Branch pushed**'))).toBe(false);
+    });
+});
+
 describe('workflow engine — script steps', () => {
     // Start -> Coder -> [script] -> End, with the script failing to a fixer
     // that loops back to it. The Owner typed the command; no agent is

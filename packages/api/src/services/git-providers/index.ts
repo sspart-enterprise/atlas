@@ -1,6 +1,7 @@
 import type { GitProviderId, ExternalPrState } from '@atlas/shared';
 import type { CiResult } from '../ci-routing.js';
 import type { openPullRequest, OpenPullRequestResult } from '../worktree-orchestrator.js';
+import { generic } from './generic.js';
 import { github } from './github.js';
 import { gitlab } from './gitlab.js';
 import { providerIdFor, urlHost } from './provider-id.js';
@@ -55,19 +56,18 @@ export interface GitProvider {
     pr: PullRequests | null;
 }
 
-const PROVIDERS: Partial<Record<GitProviderId, GitProvider>> = { github, gitlab };
+const PROVIDERS: Record<GitProviderId, GitProvider> = { github, gitlab, generic };
 
 export { urlHost };
 
 export function providerFor(gitUrl: string | null): GitProvider {
-    // ponytail: the generic id resolves to GitHub until its record exists (Task 7).
-    return PROVIDERS[providerIdFor(gitUrl)] ?? github;
+    return PROVIDERS[providerIdFor(gitUrl)];
 }
 
 /** The provider whose `pr.parseUrl` accepts `url`, with the parsed ref. */
 export function prProviderFor(url: string): { provider: GitProvider & { pr: PullRequests }; ref: PrRef } | null {
     for (const provider of Object.values(PROVIDERS)) {
-        const ref = provider?.pr?.parseUrl(url);
+        const ref = provider.pr?.parseUrl(url);
         // A parsed ref means `provider.pr` is set; TS cannot carry that through `?.`.
         if (ref) return { provider: provider as GitProvider & { pr: PullRequests }, ref };
     }
@@ -76,5 +76,5 @@ export function prProviderFor(url: string): { provider: GitProvider & { pr: Pull
 
 /** Every provider's URL shape, for the comments route's 400. */
 export function prUrlShapes(): string {
-    return Object.values(PROVIDERS).flatMap((p) => (p?.pr ? [p.pr.urlShape()] : [])).join(' or ');
+    return Object.values(PROVIDERS).flatMap((p) => (p.pr ? [p.pr.urlShape()] : [])).join(' or ');
 }

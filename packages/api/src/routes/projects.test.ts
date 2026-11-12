@@ -1335,25 +1335,34 @@ describe('project repos (ADR 0018)', () => {
         expect(bad.statusCode).toBe(400);
     });
 
-    it('h) POST /api/projects/:id/repos refuses a repo_url on another host', async () => {
+    it('h) POST /api/projects/:id/repos takes a repo on another host as generic git, with a generic credential only', async () => {
         await insertProject('p1', 'ATL', { name: 'Dhe Quest', git_path: '/ws/dhe' });
-        await insertTestCredential();
+        await insertCredentialOf('cred-gh', 'gh-pat', 'github');
+        await insertCredentialOf('cred-gen', 'gen-pat', 'generic');
         const { startClone } = await import('../services/clone-runner.js');
         const cloneCalls = (startClone as ReturnType<typeof vi.fn>).mock.calls.length;
         for (const payload of [
-            { mode: 'clone', name: 'web', repo_url: 'https://ghe.example.com/acme/web', credential_id: 'cred-1' },
-            { mode: 'connect', name: 'web', folder_path: '/ws/web', repo_url: 'https://ghe.example.com/acme/web', credential_id: 'cred-1' },
+            { mode: 'clone', name: 'web', repo_url: 'https://ghe.example.com/acme/web', credential_id: 'cred-gh' },
+            { mode: 'connect', name: 'web', folder_path: '/ws/web', repo_url: 'https://ghe.example.com/acme/web', credential_id: 'cred-gh' },
         ]) {
             const res = await app.inject({ method: 'POST', url: '/api/projects/p1/repos', payload });
             expect(res.statusCode).toBe(400);
-            expect(JSON.parse(res.body).error).toBe('Only https://github.com URLs are supported');
+            expect(JSON.parse(res.body).error).toBe('gh-pat is a GitHub credential; ghe.example.com is a Generic git repo. Pick a Generic git credential.');
         }
         expect((startClone as ReturnType<typeof vi.fn>).mock.calls.length).toBe(cloneCalls);
         const rows = await testDb.selectFrom('project_repos').select('name').where('project_id', '=', 'p1').execute();
         expect(rows.map((r) => r.name)).not.toContain('web');
+
+        const ok = await app.inject({
+            method: 'POST',
+            url: '/api/projects/p1/repos',
+            payload: { mode: 'clone', name: 'web', repo_url: 'https://ghe.example.com/acme/web', credential_id: 'cred-gen' },
+        });
+        expect(ok.statusCode).toBe(202);
+        expect((startClone as ReturnType<typeof vi.fn>).mock.calls.length).toBe(cloneCalls + 1);
     });
 
-    async function insertCredentialOf(id: string, label: string, host: 'github' | 'gitlab') {
+    async function insertCredentialOf(id: string, label: string, host: 'github' | 'gitlab' | 'generic') {
         await insertTestCredential(id);
         await testDb.updateTable('credentials').set({ label, host }).where('id', '=', id).execute();
     }

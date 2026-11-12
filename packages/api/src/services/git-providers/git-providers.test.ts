@@ -41,6 +41,19 @@ describe('git-providers', () => {
         expect(m.openPullRequest).toHaveBeenCalledWith(opts);
     });
 
+    it('f) an unclaimed https host is generic: push only, https repo URLs with an owner and a repo', () => {
+        expect(providerFor('https://git.example.com/acme/api.git').id).toBe('generic');
+        expect(providerFor('https://dev.azure.com/acme/proj/_git/api').id).toBe('generic');
+        const g = providerFor('https://git.example.com/acme/api.git');
+        expect(g.pr).toBeNull();
+        expect(g.claims('git.example.com')).toBe(false);
+        expect(g.repoSlug('https://Git.Example.com/Acme/Team/API.git')).toBe('acme/team/api');
+        expect(g.repoSlug('https://github.com/acme/web')).toBeNull();
+        expect(() => g.assertRepoUrl('https://git.example.com/acme/api.git')).not.toThrow();
+        for (const bad of ['http://git.example.com/acme/api', 'https://u:p@git.example.com/acme/api', 'https://git.example.com/api', 'git@git.example.com:acme/api.git', 'https://github.com/acme/web'])
+            expect(() => g.assertRepoUrl(bad), bad).toThrow('Use an https:// repository URL: https://<host>/<owner>/<repo>');
+    });
+
     it('e) testApiBase keeps the GitHub message for ATLAS_GITHUB_API_BASE', () => {
         vi.stubEnv('ATLAS_GITHUB_API_BASE', 'http://evil.example');
         expect(() => testApiBase('ATLAS_GITHUB_API_BASE', 'http://127.0.0.1:6092')).toThrow(

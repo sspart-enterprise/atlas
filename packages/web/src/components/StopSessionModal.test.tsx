@@ -149,6 +149,7 @@ interface ModalProps {
     sessionId?: string;
     onClose?: () => void;
     onClosed?: (result: StopSessionResult) => void;
+    pushOnly?: boolean;
 }
 
 function renderModal(overrides: ModalProps = {}) {
@@ -411,6 +412,19 @@ describe('StopSessionModal — open_pull_request', () => {
         fireEvent.click(confirmButton());
         await waitFor(() => expect(body).not.toBeNull());
         expect(body!['open_pull_request']).toBe(true);
+    });
+
+    it('h) a generic repo session has no "Open a pull request" checkbox, and its Stop opens none', async () => {
+        let body: Record<string, unknown> | null = null;
+        stubStop((b) => {
+            body = b;
+        });
+        renderModal({ pushOnly: true });
+        await screen.findByText(/no changes to review/i);
+        expect(screen.queryByRole('checkbox', { name: /open a pull request/i })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /^stop session$/i }));
+        await waitFor(() => expect(body).not.toBeNull());
+        expect(body!['open_pull_request']).toBe(false);
     });
 
     it('persists the choice to localStorage', async () => {

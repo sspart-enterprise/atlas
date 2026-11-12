@@ -336,6 +336,60 @@ describe('ProjectReposCard', () => {
         expect(screen.queryByRole('option', { name: /My PAT/ })).toBeNull();
     });
 
+    describe('generic git (push only)', () => {
+        const GEN = makeProjectRepo({ id: 'r-gen', name: 'gen', provider: 'generic', git_url: 'https://git.example.com/acme/gen.git' });
+        const TEMPLATE = 'https://git.example.com/{owner}/{repo}/src/branch/{branch}';
+
+        it('the row says "Generic git: push only"; a GitHub row does not', async () => {
+            mockRepos([API, GEN]);
+            renderCard();
+            expect(await screen.findByTestId('repo-row-gen')).toHaveTextContent('Generic git: push only');
+            expect(screen.getByTestId('repo-row-api')).not.toHaveTextContent('Generic git');
+        });
+
+        it('Edit sets the branch link only when changed, blank sends null; GitHub repos have no such field', async () => {
+            const bodies: unknown[] = [];
+            mockRepos([API, GEN, { ...GEN, id: 'r-gen2', name: 'gen2', branch_url_template: TEMPLATE }]);
+            server.use(
+                http.patch(`${BASE}/projects/p1/repos/:id`, async ({ request }) => {
+                    bodies.push(await request.json());
+                    return HttpResponse.json(GEN);
+                })
+            );
+            renderCard();
+
+            await clickRowAction('gen', 'Edit');
+            let dialog = within(await screen.findByRole('dialog'));
+            const field = dialog.getByLabelText('Branch link');
+            expect(field).toHaveAttribute('placeholder', TEMPLATE);
+            expect(dialog.getByText('Optional. Where a pushed branch opens on your git host. Without it Atlas shows only the branch name.')).toBeTruthy();
+            fireEvent.change(field, { target: { value: ` ${TEMPLATE} ` } });
+            fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(bodies.at(-1)).toEqual({ default_branch: 'main', branch_url_template: TEMPLATE }));
+            await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+            await clickRowAction('gen2', 'Edit');
+            dialog = within(await screen.findByRole('dialog'));
+            expect(dialog.getByLabelText('Branch link')).toHaveValue(TEMPLATE);
+            fireEvent.change(dialog.getByLabelText('Branch link'), { target: { value: '' } });
+            fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(bodies.at(-1)).toEqual({ default_branch: 'main', branch_url_template: null }));
+            await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+            await clickRowAction('api', 'Edit');
+            dialog = within(await screen.findByRole('dialog'));
+            expect(dialog.queryByLabelText('Branch link')).toBeNull();
+        });
+
+        it('with no credential of its provider, Edit names the provider to add one for', async () => {
+            mockRepos([GEN]);
+            renderCard();
+            await clickRowAction('gen', 'Edit');
+            const dialog = within(await screen.findByRole('dialog'));
+            expect(await dialog.findByText('Add a Generic git credential in Admin → Service credentials first.')).toBeTruthy();
+        });
+    });
+
     it('saves a repo’s default branch; setup scripts moved to the Setup tab', async () => {
         mockRepos([API, WEB]);
         let body: unknown;

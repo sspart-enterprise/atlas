@@ -63,6 +63,7 @@ import { buildGitAuth, cleanupGitConfig } from './git-credentials.js';
 import { CredentialMismatchError } from './git-providers/provider-id.js';
 import { gitInvokeEnv } from './git-env.js';
 import { runRepos } from './run-repos.js';
+import { branchUrl } from './project-repos.js';
 import { fileList, syncWithBase, unfinishedMerge, type GitRun, type SyncBaseResult } from './sync-base.js';
 import { redactSecretValues } from './project-setup-runner.js';
 import { stageArgs } from './atlas-artifacts.js';
@@ -1237,6 +1238,8 @@ interface DeliveryResult {
     prUrl: string | null;
     /** Every PR opened this delivery, in repo order. `prUrl` is its first. */
     prUrls: string[];
+    /** Branches pushed to a host with no pull requests (generic git), in repo order. */
+    branches: { repo: string; branch: string; url: string | null }[];
     /** Set when a delivery step the workflow asked for did not happen. */
     failure: string | null;
     log: string[];
@@ -1353,7 +1356,7 @@ function deliveryOps(run: RunRow): DeliveryOps {
 async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<DeliveryResult> {
     const ops = deliveryOps(run);
     const log: string[] = [];
-    const result: DeliveryResult = { pushed: false, prUrl: null, prUrls: [], failure: null, log };
+    const result: DeliveryResult = { pushed: false, prUrl: null, prUrls: [], branches: [], failure: null, log };
     const workflow = await loadWorkflow(run.workflow_id);
     if (!workflow || !run.worktree_path || !run.branch || !run.project_id) return result;
     const project = await db.selectFrom('projects').select(['id', 'name']).where('id', '=', run.project_id).executeTakeFirst();
@@ -1424,7 +1427,21 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
             if (workspace) await db.updateTable('workflow_runs').set({ updated_at: new Date().toISOString() }).where('id', '=', run.id).execute();
         }
 
-        if (opts.openPr && workflow.raises_pr && workflow.push_code && !workflow.push_to_default && pushOk) {
+        const wantsPr = opts.openPr && workflow.raises_pr && workflow.push_code && !workflow.push_to_default && pushOk;
+        if (wantsPr && providerFor(repo.git_url).pr === null) {
+            // A push-only host: the branch is the deliverable. Its link is a
+            // `branch` link, never `items.pr_url`, so nothing reads it as a PR.
+            const url = branchUrl(repo, branch);
+            log.push(`${tag}branch pushed: ${branch}`);
+            result.branches.push({ repo: repo.name, branch, url });
+            if (url && item) {
+                try {
+                    await externalLinks.create({ itemId: item.id, url, linkKind: 'branch', title: `${repo.name}: ${branch}`, externalRef: branch, createdByRunId: null, actorAgentId: null });
+                } catch (err) {
+                    log.push(`${tag}could not link the branch: ${(err as Error).message}`);
+                }
+            }
+        } else if (wantsPr) {
             const pr = await ops.openPr(repo, path, { branch, base, title, body });
             if (pr.url) {
                 opened.push({ repo, path, base, url: pr.url });
@@ -1458,6 +1475,24 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
     // F-018 — keep every PR, not just the first. `prUrl` stays the first so
     // agents and `items.pr_url` are unchanged.
     result.prUrls = opened.map((o) => o.url);
+
+    // No PR carries the receipt on a push-only host, so the Task does. Only on
+    // a delivery that succeeded: a parked one re-runs on resume and posts then.
+    if (item && result.branches.length && !result.failure) {
+        const lines = result.branches.map((b) => `- ${b.repo}: \`${b.branch}\`${b.url ? ` — ${b.url}` : ''}`).join('\n');
+        try {
+            await commentsService.create({
+                author: 'agent',
+                agent_id: null,
+                issue_type: 'task',
+                issue_id: item.id,
+                body: `**Branch pushed** (this git host has no pull-request support in Atlas):\n\n${lines}\n\n${body}`,
+                system: true,
+            });
+        } catch (err) {
+            log.push(`could not post the run receipt: ${(err as Error).message}`);
+        }
+    }
 
     // Each PR names its siblings: they only make sense merged together. An
     // existing PR gets its body edited, so this second pass is safe to repeat.
@@ -1524,14 +1559,18 @@ async function finishRun(run: RunRow, endNode: IWorkflowNode): Promise<void> {
             .where('parent_id', '=', run.item_id)
             .where('status', '!=', 'done')
             .executeTakeFirst();
-        const finalStatus = delivery.prUrl || openSubtask ? 'in_review' : 'done';
+        // A branch pushed to a host without PRs waits for review the same way.
+        // Every repo of a run pushes the run's one branch.
+        const pushedBranch = delivery.branches[0]?.branch;
+        const forReview = Boolean(delivery.prUrl || pushedBranch);
+        const finalStatus = forReview || openSubtask ? 'in_review' : 'done';
         await setItemStatus(run.item_id, finalStatus, `workflow_completed: ${name}`, { clearAssignee: true });
-        const suffix = delivery.prUrl ? ` PR: ${delivery.prUrl}` : '';
+        const suffix = delivery.prUrl ? ` PR: ${delivery.prUrl}` : pushedBranch ? ` Branch pushed: ${pushedBranch}` : '';
         await notifyOwner(
             run,
             `${name} finished ${run.item_id}.${suffix}${delivery.log.length ? ` (${delivery.log.join('; ')})` : ''}`,
-            delivery.prUrl ? 'needs_you' : 'update',
-            delivery.prUrl ? 'item.status_changed:in_review' : 'workflow.finished',
+            forReview ? 'needs_you' : 'update',
+            forReview ? 'item.status_changed:in_review' : 'workflow.finished',
         );
     } else {
         await notifyOwner(run, `${name} finished.${delivery.prUrl ? ` PR: ${delivery.prUrl}` : ''}`, 'update', 'workflow.finished');

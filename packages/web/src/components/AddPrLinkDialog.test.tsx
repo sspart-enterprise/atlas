@@ -222,6 +222,17 @@ describe('AddPrLinkDialog', () => {
         expect(posted).toEqual(['https://gitlab.example.com/grp/sub/proj/-/merge_requests/3']);
     });
 
+    it('before settings answer, the error names no empty GitLab host', () => {
+        server.use(
+            http.get('http://localhost:3000/api/settings', () => new Promise<Response>(() => {})),
+            ...defaultHandlers
+        );
+        renderWithProviders(<AddPrLinkDialog open onClose={vi.fn()} issueType="task" issueId="S1" />);
+        fireEvent.change(screen.getByLabelText('Pull request URL'), { target: { value: 'nope' } });
+        fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
+        expect(screen.getByText('Enter a pull request URL — https://github.com/<owner>/<repo>/pull/<number>')).toBeInTheDocument();
+    });
+
     it('X button calls onClose', () => {
         const onClose = vi.fn();
         server.use(...defaultHandlers);

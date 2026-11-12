@@ -10,6 +10,7 @@ import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import type {
+    GitProviderId,
     IProject,
     IAgent,
     IItemExternalLink,
@@ -81,6 +82,8 @@ interface Props {
      */
     worktreeBranch?: string | null | undefined;
     worktreePath?: string | null | undefined;
+    /** The providers of the Task's repos: a generic one shows "Branch pushed" in review. */
+    repoProviders?: GitProviderId[] | undefined;
 
     /**
      * Task 1c — Jira-style labels row inside the Details panel. When
@@ -155,6 +158,15 @@ function CopyValueButton({ value, label }: { value: string; label: string }) {
     );
 }
 
+/** Only an https link is rendered as one: a stored URL never becomes `javascript:` or the like. */
+function httpsHref(url: string): string | null {
+    try {
+        return new URL(url).protocol === 'https:' ? url : null;
+    } catch {
+        return null;
+    }
+}
+
 const unmergedPrs = (links: IItemExternalLink[]) =>
     links.filter((l) => l.link_kind === 'pull_request' && l.pr_state !== 'merged');
 
@@ -180,6 +192,7 @@ export function DetailsRailCard({
     totalCostUsd,
     worktreeBranch,
     worktreePath,
+    repoProviders,
     labels,
     onLabelsChange,
     labelSuggestions,
@@ -187,6 +200,14 @@ export function DetailsRailCard({
     onRepoIdsChange,
 }: Props) {
     const showWorktree = worktreeBranch !== undefined || worktreePath !== undefined;
+    // A push-only host (generic git): the pushed branch stands where a PR would.
+    const branchLink = externalLinks?.find((l) => l.link_kind === 'branch');
+    const pushedBranch = branchLink
+        ? (branchLink.external_ref ?? branchLink.url)
+        : status === 'in_review' && worktreeBranch && repoProviders?.includes('generic')
+          ? worktreeBranch
+          : null;
+    const pushedHref = branchLink ? httpsHref(branchLink.url) : null;
     // The API's lock (workflow-lock.ts): while a run is `running` on this
     // item it owns status and assignee, and PATCHes 409. Same query and key
     // as the Task rail's ItemWorkflowPanel, so it costs no extra request there.
@@ -409,6 +430,30 @@ export function DetailsRailCard({
                     {relativeTime(updatedAt)}
                 </Typography>
             </InfoRow>
+
+            {pushedBranch && (
+                <InfoRow label="Branch pushed">
+                    <Box sx={{ minWidth: 0, maxWidth: { md: '70%' }, textAlign: { md: 'right' } }}>
+                        {pushedHref ? (
+                            <Link
+                                href={pushedHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                sx={{ fontSize: 12.5, fontFamily: MONO, overflowWrap: 'anywhere' }}
+                            >
+                                {pushedBranch}
+                            </Link>
+                        ) : (
+                            <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate, fontFamily: MONO, overflowWrap: 'anywhere' }}>
+                                {pushedBranch}
+                            </Typography>
+                        )}
+                        <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                            This git host has no pull-request support in Atlas: open the PR on the host and mark the Task done when it merges.
+                        </Typography>
+                    </Box>
+                </InfoRow>
+            )}
 
             {showWorktree && (
                 <InfoRow label="Branch">

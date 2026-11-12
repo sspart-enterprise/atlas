@@ -456,3 +456,65 @@ describe('DetailsRailCard', () => {
         expect(await screen.findByRole('menuitem', { name: 'In Progress' })).toBeInTheDocument();
     });
 });
+
+describe('DetailsRailCard — Branch pushed (generic git)', () => {
+    const NO_PR = 'This git host has no pull-request support in Atlas: open the PR on the host and mark the Task done when it merges.';
+    const branchLink = (url: string): IItemExternalLink => ({
+        id: 9,
+        item_id: 'T1',
+        link_kind: 'branch',
+        url,
+        title: 'api: atlas/wf/T-1',
+        external_ref: 'atlas/wf/T-1',
+        created_at: '2026-11-12T00:00:00.000Z',
+        created_by_run_id: null,
+        pr_state: null,
+    });
+    function rail(props: Partial<Parameters<typeof DetailsRailCard>[0]>) {
+        return renderWithProviders(
+            <DetailsRailCard
+                issueType="task"
+                issueId="T1"
+                status="in_review"
+                assigneeAgentId={null}
+                assignee={null}
+                project={null}
+                ownerName="Bob"
+                ownerAccent="#0A0A0A"
+                createdAt="2026-05-15T00:00:00.000Z"
+                updatedAt="2026-05-16T00:00:00.000Z"
+                worktreeBranch="atlas/wf/T-1"
+                {...props}
+            />
+        );
+    }
+
+    it('g) shows Branch pushed with the link and the no-PR sentence; nothing for a GitHub Task', () => {
+        const { unmount } = rail({ externalLinks: [branchLink('https://git.example.com/acme/api/src/branch/atlas/wf/T-1')], repoProviders: ['generic'] });
+        expect(screen.getByText('Branch pushed')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'atlas/wf/T-1' })).toHaveAttribute('href', 'https://git.example.com/acme/api/src/branch/atlas/wf/T-1');
+        expect(screen.getByText(NO_PR)).toBeInTheDocument();
+        unmount();
+
+        rail({ externalLinks: [], repoProviders: ['github'] });
+        expect(screen.queryByText('Branch pushed')).not.toBeInTheDocument();
+        expect(screen.queryByText(NO_PR)).not.toBeInTheDocument();
+    });
+
+    it('without a link, an in-review Task on a generic repo shows the branch as text; not before review', () => {
+        const { unmount } = rail({ externalLinks: [], repoProviders: ['generic'] });
+        expect(screen.getByText('Branch pushed')).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'atlas/wf/T-1' })).not.toBeInTheDocument();
+        expect(screen.getByText(NO_PR)).toBeInTheDocument();
+        unmount();
+
+        rail({ externalLinks: [], repoProviders: ['generic'], status: 'in_progress' });
+        expect(screen.queryByText('Branch pushed')).not.toBeInTheDocument();
+    });
+
+    it('never renders a non-https branch link as a link', () => {
+        rail({ externalLinks: [branchLink('javascript:alert(1)')], repoProviders: ['generic'] });
+        expect(screen.getByText('Branch pushed')).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'atlas/wf/T-1' })).not.toBeInTheDocument();
+    });
+});

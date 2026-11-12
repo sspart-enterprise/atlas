@@ -2,7 +2,7 @@ import { writeFileSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
 import { credentialsService } from './credentials.js';
-import { CredentialMismatchError } from './git-providers/provider-id.js';
+import { CredentialMismatchError, urlHost } from './git-providers/provider-id.js';
 
 // Per-call git auth helpers.
 //
@@ -117,8 +117,12 @@ export async function buildGitAuth(
         const configPath = join(configDir, 'config');
 
         const authB64 = Buffer.from(`${enriched.username}:${token}`, 'utf8').toString('base64');
+        // A GitLab or generic token goes only over https to its repo's own
+        // host, never to a submodule's or a redirect's. GitHub's stays as it
+        // always was.
+        const host = enriched.host !== 'github' && gitUrl ? urlHost(gitUrl) : null;
         const lines: string[] = [
-            '[http]',
+            host ? `[http "https://${host}/"]` : '[http]',
             `\textraheader = AUTHORIZATION: basic ${authB64}`,
             '[credential]',
             '\thelper =',

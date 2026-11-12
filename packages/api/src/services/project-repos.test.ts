@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { projectReposService } from './project-repos.js';
+import { branchUrl, projectReposService } from './project-repos.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
 
@@ -127,6 +127,36 @@ describe('projectReposService', () => {
 //
 // Mutation proof: restore the old unconditional
 // `${slug(project.name)}-${body.name}` and the first two cases fail.
+describe('branchUrl', () => {
+    const template = 'https://git.example.com/{owner}/{repo}/src/branch/{branch}';
+    it('b) fills owner, repo and an encoded branch', () => {
+        expect(branchUrl({ git_url: 'https://git.example.com/acme/team/api.git', branch_url_template: template }, 'atlas/wf/T 1')).toBe(
+            'https://git.example.com/acme/team/api/src/branch/atlas/wf/T%201',
+        );
+        expect(branchUrl({ git_url: 'https://git.example.com/a/b', branch_url_template: null }, 'x')).toBeNull();
+    });
+
+    it('a branch cannot leave the path, add a query or a fragment, or change the host', () => {
+        const repo = { git_url: 'https://git.example.com/acme/api', branch_url_template: template };
+        expect(branchUrl(repo, 'feat/x#1?a=b')).toBe('https://git.example.com/acme/api/src/branch/feat/x%231%3Fa%3Db');
+        for (const b of ['a/../../../evil', '..', 'a/./b', '', 'a//b']) expect(branchUrl(repo, b), b).toBeNull();
+        expect(branchUrl({ ...repo, branch_url_template: 'https://{branch}.example.com/x/{branch}' }, 'evil.com')).toBeNull();
+        expect(branchUrl({ ...repo, branch_url_template: 'https://git.example.com@{branch}/{branch}' }, 'evil.com')).toBeNull();
+        expect(branchUrl({ ...repo, branch_url_template: 'http://git.example.com/{branch}' }, 'x')).toBeNull();
+    });
+
+    it('update stores a template with known placeholders, clears it with null, and refuses an unknown one', async () => {
+        await insertProject('p1', 'ATL');
+        expect((await projectReposService.update('p1', 'p1', { branch_url_template: template })).branch_url_template).toBe(template);
+        await expect(projectReposService.update('p1', 'p1', { branch_url_template: 'https://h.example/{org}/{branch}' })).rejects.toMatchObject({
+            status: 400,
+            message: 'The branch link may use only {owner}, {repo} and {branch}, and not in its host',
+        });
+        await expect(projectReposService.update('p1', 'p1', { branch_url_template: 'https://{owner}.example/{branch}' })).rejects.toMatchObject({ status: 400 });
+        expect((await projectReposService.update('p1', 'p1', { branch_url_template: null })).branch_url_template).toBeNull();
+    });
+});
+
 describe('repoFolderName (F-009)', () => {
     it('does not repeat the project name when the repo already carries it', () => {
         expect(

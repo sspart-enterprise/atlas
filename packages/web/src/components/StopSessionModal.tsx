@@ -66,9 +66,11 @@ interface Props {
     sessionId: string;
     onClose: () => void;
     onClosed: (result: StopSessionResult) => void;
+    /** The session's repo is on a host with no pull-request support in Atlas (generic git). */
+    pushOnly?: boolean | undefined;
 }
 
-export function StopSessionModal({ open, sessionId, onClose, onClosed }: Props) {
+export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly = false }: Props) {
     const toast = useToast();
     const theme = useTheme();
     const isNarrow = useMediaQuery(theme.breakpoints.down('md'));
@@ -112,7 +114,7 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed }: Props) 
     // Mirrors the server gate: it only opens a PR when the push shipped
     // something (or the branch was already up to date with commits on it).
     const prPossible = ahead > 0 || anySelected;
-    const openPr = prefs.openPr && prPossible;
+    const openPr = !pushOnly && prefs.openPr && prPossible;
 
     function setPref<K extends keyof DiffPrefs>(key: K, value: DiffPrefs[K]): void {
         setPrefs((p) => ({ ...p, [key]: value }));
@@ -289,21 +291,26 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed }: Props) 
                         accessibility tree. The reason it's disabled goes in
                         the caption below instead, where it's always visible
                         rather than hover-only. */}
-                    <FormControlLabel
-                        control={
-                            <Checkbox
-                                size="small"
-                                checked={openPr}
-                                disabled={!prPossible}
-                                onChange={(e) => setPref('openPr', e.target.checked)}
-                            />
-                        }
-                        label={
-                            <Typography variant="body2">
-                                Open a pull request for this branch
-                            </Typography>
-                        }
-                    />
+                    {pushOnly ? (
+                        // Holds the buttons to the right; a generic host gets no PR toggle at all.
+                        <span />
+                    ) : (
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    size="small"
+                                    checked={openPr}
+                                    disabled={!prPossible}
+                                    onChange={(e) => setPref('openPr', e.target.checked)}
+                                />
+                            }
+                            label={
+                                <Typography variant="body2">
+                                    Open a pull request for this branch
+                                </Typography>
+                            }
+                        />
+                    )}
                     <Stack direction="row" spacing={1}>
                         <Button
                             onClick={handleClose}
@@ -337,7 +344,9 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed }: Props) 
                     </Stack>
                 </Stack>
                 <Typography variant="caption" sx={{ color: ATLAS_PALETTE.slate60 }}>
-                    {prPossible
+                    {pushOnly && prPossible
+                        ? 'The branch is pushed and the worktree is deleted on close. This git host has no pull-request support in Atlas: open the PR on the host.'
+                        : prPossible
                         ? 'The branch is always pushed — the worktree is deleted on close. Unchecking only skips opening a pull request.'
                         : 'Nothing to push, so there is no pull request to open.'}
                 </Typography>

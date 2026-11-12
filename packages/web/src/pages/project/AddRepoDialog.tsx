@@ -59,9 +59,12 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const qc = useQueryClient();
     const toast = useToast();
     const { data: credentials = [] } = useCredentials();
-    const settings = useSettings().data;
+    const settingsQuery = useSettings();
+    const settings = settingsQuery.data;
+    // Until settings answer the hosts are unknown: a GitLab URL would read as
+    // generic. A failed load falls back to the defaults below.
+    const hostsKnown = !settingsQuery.isPending;
     const host = settings?.github_host ?? 'github.com';
-    // Empty until settings load: a GitLab URL reads as generic for that moment.
     const gitlabHost = settings?.gitlab_host ?? '';
     const cloneRepo = useCloneProjectRepo(projectId);
     const connectRepo = useConnectProjectRepo(projectId);
@@ -80,10 +83,12 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const trimmedUrl = repoUrl.trim();
     const provider = gitProviderOf(trimmedUrl, { github_host: host, gitlab_host: gitlabHost });
     // GitHub keeps its exact <owner>/<repo> shape; the other providers' path rules live on the server.
-    const urlValid = (provider === 'github' ? githubRepoUrlRe(host) : repoUrlRe).test(trimmedUrl);
+    const shapeValid = (provider === 'github' ? githubRepoUrlRe(host) : repoUrlRe).test(trimmedUrl);
+    // The provider (caption, credential list, submit) waits for the hosts; the name does not.
+    const urlValid = hostsKnown && shapeValid;
     // The server refuses a credential of another provider, so offer only this URL's.
     const offered = urlValid ? credentials.filter((c) => c.host === provider) : credentials;
-    const name = nameChoice ?? (urlValid ? slugFromUrl(trimmedUrl) : '');
+    const name = nameChoice ?? (shapeValid ? slugFromUrl(trimmedUrl) : '');
     const credentialId =
         offered.find((c) => c.id === credentialChoice)?.id ?? offered[0]?.id ?? '';
     const cloning = cloneId !== null && job.status === 'cloning';
@@ -256,8 +261,10 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             onChange={(e) => setRepoUrl(e.target.value)}
                             placeholder={`https://${host}/acme/orion-web.git`}
                             helperText={
-                                mode === 'clone'
+                                mode === 'clone' && gitlabHost
                                     ? `HTTPS. ${host} and ${gitlabHost} get pull requests; any other host is push only.`
+                                    : mode === 'clone'
+                                    ? 'HTTPS.'
                                     : "We verify this matches the folder's remote."
                             }
                             sx={{ mb: urlValid ? 1 : 3 }}

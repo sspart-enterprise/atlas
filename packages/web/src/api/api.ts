@@ -831,6 +831,7 @@ export const api = {
                 setup_sh_body?: string;
                 setup_ps1_body?: string;
                 max_concurrent_tasks?: number;
+                branch_url_template?: string | null;
             }
         ) => patch<IProjectRepo>(`/projects/${id}/repos/${repoId}`, data),
         removeRepo: (id: string, repoId: string) => del(`/projects/${id}/repos/${repoId}`),

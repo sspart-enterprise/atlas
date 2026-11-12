@@ -110,6 +110,27 @@ describe('buildGitAuth', () => {
         expect(existsSync(join(auth!.configDir, 'prepare-commit-msg'))).toBe(false);
     });
 
+    it('scopes a non-GitHub token to https on its repo\'s host, so git never sends it anywhere else', async () => {
+        svc.get.mockResolvedValueOnce({ id: 'g1', kind: 'pat', host: 'generic', username: 'ci-bot', app_id: null, app_slug: null, human_name: null, human_email: null, human_gh_login: null });
+        svc.getToken.mockResolvedValueOnce('generic-secret');
+        const auth = await buildGitAuth('g1', 'https://git.example.com:8443/acme/api.git');
+        cleanupDirs.push(auth!.configDir);
+        expect(svc.getToken).toHaveBeenCalledWith('g1', 'https://git.example.com:8443/acme/api.git');
+        expect(readFile(auth!.configPath)).toContain('[http "https://git.example.com:8443/"]');
+        expect(auth!.ghToken).toBeNull();
+        if (!gitAvailable()) return;
+        const header = (url: string) => {
+            try {
+                return execFileSync('git', ['config', '--file', auth!.configPath, '--get-urlmatch', 'http.extraheader', url], { encoding: 'utf8' }).trim();
+            } catch {
+                return '';
+            }
+        };
+        expect(header('https://git.example.com:8443/acme/api.git')).toContain('AUTHORIZATION: basic ');
+        for (const other of ['https://github.com/acme/api.git', 'http://git.example.com:8443/acme/api.git', 'https://git.example.com/acme/api.git', 'https://evil.example/x'])
+            expect(header(other), other).toBe('');
+    });
+
     it('adds [user] name / email for a PAT credential carrying both human fields', async () => {
         // On a PAT the human IS the author (no bot identity exists), so this
         // is a `[user]` block — not the Co-Authored-By hook the github_app

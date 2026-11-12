@@ -48,8 +48,9 @@ export function ownerOf(host: string | null): GitProviderId | null {
 
 export function providerIdFor(gitUrl: string | null): GitProviderId {
     // No parseable host ('', a local path, file://) is GitHub: what those repos did before providers.
-    // ponytail: an unclaimed host is GitHub too until the generic record exists (Task 7).
-    return ownerOf(urlHost(gitUrl)) ?? 'github';
+    // Any other host is generic: push only.
+    const host = urlHost(gitUrl);
+    return host === null ? 'github' : (ownerOf(host) ?? 'generic');
 }
 
 /**

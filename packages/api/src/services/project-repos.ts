@@ -163,8 +163,10 @@ async function update(
         setup_sh_body?: string | undefined;
         setup_ps1_body?: string | undefined;
         max_concurrent_tasks?: number | undefined;
+        branch_url_template?: string | null | undefined;
     }
 ): Promise<IProjectRepo> {
+    if (patch.branch_url_template) assertBranchTemplate(patch.branch_url_template);
     if (patch.credential_id !== undefined) {
         const cred = await db.selectFrom('credentials').select(['id', 'label', 'host']).where('id', '=', patch.credential_id).executeTakeFirst();
         if (!cred) throw new ApiError('validation_error', 'Credential not found', 400);
@@ -191,6 +193,54 @@ async function update(
                   .executeTakeFirst();
     if (!row) throw new ApiError('not_found', 'Repo not found', 404);
     return fromRow(row);
+}
+
+const PLACEHOLDER_RE = /\{[^}]*\}/g;
+const KNOWN_PLACEHOLDERS = new Set(['{owner}', '{repo}', '{branch}']);
+
+/** Template's literal `https://host[:port]` and the path after it; null when the host is not plain. */
+function splitTemplate(template: string): { origin: string; rest: string } | null {
+    const m = /^(https:\/\/[^/?#@\s{}]+)(\/.*)$/.exec(template);
+    return m ? { origin: m[1]!, rest: m[2]! } : null; // both groups are required, so a match fills them
+}
+
+function assertBranchTemplate(template: string): void {
+    const parts = splitTemplate(template);
+    const ok = parts && (parts.rest.match(PLACEHOLDER_RE) ?? []).every((p) => KNOWN_PLACEHOLDERS.has(p));
+    if (!ok) throw new ApiError('validation_error', 'The branch link may use only {owner}, {repo} and {branch}, and not in its host', 400);
+}
+
+/**
+ * The pushed branch's page on its host, from the repo's `branch_url_template`.
+ * `{owner}` = every path segment but the last, `{repo}` = the last without
+ * `.git`, `{branch}` = each segment encodeURIComponent'd, joined by '/'.
+ * Placeholders fill only the path, so the link stays https on the template's
+ * host; a `.`/`..`/empty branch segment (a path escape git would never name a
+ * branch with) gives null rather than a link elsewhere. Null without a template.
+ */
+export function branchUrl(repo: Pick<IProjectRepo, 'git_url' | 'branch_url_template'>, branch: string): string | null {
+    const parts = repo.branch_url_template ? splitTemplate(repo.branch_url_template) : null;
+    if (!parts) return null;
+    const segments = branch.split('/');
+    if (segments.some((s) => s === '' || s === '.' || s === '..')) return null;
+    let path: string[];
+    try {
+        path = new URL(repo.git_url).pathname.replace(/\/$/, '').replace(/\.git$/, '').split('/').slice(1);
+    } catch {
+        path = [];
+    }
+    const values: Record<string, string> = {
+        '{owner}': path.slice(0, -1).join('/'),
+        '{repo}': path.at(-1) ?? '',
+        '{branch}': segments.map(encodeURIComponent).join('/'),
+    };
+    const url = parts.origin + parts.rest.replace(PLACEHOLDER_RE, (p) => values[p] ?? p);
+    try {
+        const u = new URL(url);
+        return u.protocol === 'https:' && u.origin === new URL(parts.origin).origin ? url : null;
+    } catch {
+        return null;
+    }
 }
 
 /** 400 when the credential belongs to another provider than the one owning `gitUrl`. A missing credential is left to the caller's own check. */

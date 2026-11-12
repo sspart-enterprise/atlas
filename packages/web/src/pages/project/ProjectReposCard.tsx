@@ -17,7 +17,7 @@ import EditRounded from '@mui/icons-material/EditRounded';
 import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
 import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import SourceRounded from '@mui/icons-material/SourceRounded';
-import type { IProject, IProjectRepo } from '@atlas/shared';
+import { GIT_PROVIDER_LABELS, type IProject, type IProjectRepo } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import {
     useProjectRepos,
@@ -193,6 +193,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                 </Typography>
                             )}
                             <CloneStatusChip status={repo.clone_status} />
+                            {repo.provider === 'generic' && <GenericGitChip />}
                         </Box>
                         {repo.git_url && (
                             <Box
@@ -283,6 +284,11 @@ export function ProjectReposCard({ project, displayId }: Props) {
     );
 }
 
+/** A repo on a host with no pull-request support in Atlas. */
+export function GenericGitChip() {
+    return <Chip label="Generic git: push only" size="small" variant="outlined" sx={{ fontSize: 11 }} />;
+}
+
 function EditRepoDialog({
     projectId,
     repo,
@@ -300,6 +306,8 @@ function EditRepoDialog({
     const [branch, setBranch] = useState(repo.default_branch);
     const [credentialId, setCredentialId] = useState(repo.credential_id ?? '');
     const [limit, setLimit] = useState(String(repo.max_concurrent_tasks));
+    const [template, setTemplate] = useState(repo.branch_url_template ?? '');
+    const templateValue = template.trim() || null;
     const limitN = Number(limit);
     const limitValid =
         limit.trim() !== '' && Number.isInteger(limitN) && limitN >= 1 && limitN <= 10;
@@ -314,6 +322,7 @@ function EditRepoDialog({
                 default_branch: branch.trim(),
                 ...(credentialChanged ? { credential_id: credentialId } : {}),
                 ...(limitN !== repo.max_concurrent_tasks ? { max_concurrent_tasks: limitN } : {}),
+                ...(templateValue !== repo.branch_url_template ? { branch_url_template: templateValue } : {}),
             },
         });
         toast.show({ message: `Saved ${repo.name}` });
@@ -348,8 +357,22 @@ function EditRepoDialog({
                             navigate('/admin/credentials');
                         }}
                         githubHost={githubHost}
+                        emptyMessage={`Add a ${GIT_PROVIDER_LABELS[repo.provider]} credential in Admin → Service credentials first.`}
                     />
                 </Box>
+                {repo.provider === 'generic' && (
+                    <TextField
+                        fullWidth
+                        size="small"
+                        label="Branch link"
+                        value={template}
+                        onChange={(e) => setTemplate(e.target.value)}
+                        placeholder="https://git.example.com/{owner}/{repo}/src/branch/{branch}"
+                        helperText="Optional. Where a pushed branch opens on your git host. Without it Atlas shows only the branch name."
+                        slotProps={{ htmlInput: { style: { fontFamily: MONO } } }}
+                        sx={{ mt: 2 }}
+                    />
+                )}
                 <TextField
                     fullWidth
                     size="small"

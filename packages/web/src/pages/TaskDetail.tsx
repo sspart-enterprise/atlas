@@ -37,6 +37,8 @@ import { IssueDeleteAction } from '../components/ConfirmDeleteModal.js';
 import { api, downloadFile } from '../api/api.js';
 import { useToast } from '../hooks/useToast.js';
 import { useProjectLabels } from '../hooks/useProjectLabels.js';
+import type { IProjectRepo } from '@atlas/shared';
+import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useItemAgentRuns } from '../hooks/useAgents.js';
 import { useDraftGuard } from '../hooks/useDraftGuard.js';
@@ -163,6 +165,13 @@ function AddSubTaskForm({
     );
 }
 
+/** A Task's repos, as the server picks them: its own, else the project's first. */
+function taskRepos(repos: IProjectRepo[] | undefined, ids: string[] | undefined): IProjectRepo[] {
+    if (!repos) return [];
+    const picked = repos.filter((r) => ids?.includes(r.id));
+    return picked.length ? picked : repos.slice(0, 1);
+}
+
 export function TaskDetail() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
@@ -192,6 +201,7 @@ export function TaskDetail() {
     const { data: people } = useUsers();
     // Viewers read; controls they cannot use are hidden.
     const { canWrite, canAdmin } = useProjectRole(project?.id);
+    const { data: projectRepos } = useProjectRepos(project?.id ?? '');
 
     const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w])), [agents]);
 
@@ -373,6 +383,7 @@ export function TaskDetail() {
                             totalCostUsd={totalCostUsd}
                             worktreeBranch={task.worktree_branch}
                             worktreePath={task.worktree_path}
+                            repoProviders={taskRepos(projectRepos, task.repo_ids).map((r) => r.provider)}
                         />
                         <ActivityLogCard
                             issueType="task"

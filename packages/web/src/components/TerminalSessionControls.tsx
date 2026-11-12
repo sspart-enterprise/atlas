@@ -14,6 +14,7 @@ import {
     useStopCliSession,
 } from '../hooks/useCliSessions.js';
 import { useToast } from '../hooks/useToast.js';
+import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { StopSessionModal, type StopSessionResult } from './StopSessionModal.js';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
 
@@ -45,6 +46,7 @@ interface StopControlProps {
 function StopControlModal({ open, session, onClose, onClosed }: StopControlProps) {
     const stop = useStopCliSession();
     const toast = useToast();
+    const { data: repos } = useProjectRepos(session.project_id ?? '');
 
     if (session.project_id !== null) {
         return (
@@ -53,6 +55,7 @@ function StopControlModal({ open, session, onClose, onClosed }: StopControlProps
                 sessionId={session.id}
                 onClose={onClose}
                 onClosed={onClosed}
+                pushOnly={repos?.find((r) => r.id === session.repo_id)?.provider === 'generic'}
             />
         );
     }

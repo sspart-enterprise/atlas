@@ -386,3 +386,26 @@ describe('AddRepoDialog', () => {
         expect(await screen.findByText('Could not add the repo')).toBeInTheDocument();
     });
 });
+
+describe('AddRepoDialog — before settings answer', () => {
+    it('a GitLab URL is not read as generic, and the helper names no empty host', async () => {
+        let answer!: () => void;
+        const answered = new Promise<void>((r) => (answer = r));
+        server.use(
+            http.get(`${BASE}/settings`, async () => {
+                await answered;
+                return HttpResponse.json(makeOrgSettings({ gitlab_host: 'gitlab.com' }));
+            })
+        );
+        renderDialog();
+        await screen.findByText(/My PAT/);
+        expect(screen.getByText('HTTPS.')).toBeInTheDocument();
+        fireEvent.change(url(), { target: { value: 'https://gitlab.com/acme/web.git' } });
+        expect(name()).toHaveValue('web');
+        expect(screen.queryByText('Generic git: push only (no pull requests)')).toBeNull();
+        expect(cloneButton()).toBeDisabled();
+        answer();
+        expect(await screen.findByText('GitLab')).toBeInTheDocument();
+        expect(screen.queryByText('Generic git: push only (no pull requests)')).toBeNull();
+    });
+});

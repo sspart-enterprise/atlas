@@ -41,8 +41,11 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
         const trimmed = url.trim();
         // Same check the server runs; doing it here shows the error before the round-trip.
         if (!githubPrUrlRe(host).test(trimmed) && !(gitlabHost && gitlabMrUrlRe(gitlabHost).test(trimmed))) {
+            // Until settings answer there is no GitLab host to name, so no `https:///`.
             setError(
-                `Enter a pull request URL — https://${host}/<owner>/<repo>/pull/<number> or https://${gitlabHost}/<group>/<project>/-/merge_requests/<number>`
+                gitlabHost
+                    ? `Enter a pull request URL — https://${host}/<owner>/<repo>/pull/<number> or https://${gitlabHost}/<group>/<project>/-/merge_requests/<number>`
+                    : `Enter a pull request URL — https://${host}/<owner>/<repo>/pull/<number>`
             );
             return;
         }

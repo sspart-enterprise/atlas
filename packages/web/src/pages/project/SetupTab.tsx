@@ -19,6 +19,7 @@ import { useProjectRepos, useUpdateProjectRepo } from '../../hooks/useProjectRep
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { GenericGitChip } from './ProjectReposCard.js';
 
 // Setup scripts, one `.sh` and one `.ps1` per repo (ADR 0018). The tab lists
 // the project's repos with what each has; a repo opens its two scripts in a
@@ -134,6 +135,7 @@ export function SetupTab({ projectId }: Props) {
                                 <Box sx={{ display: 'flex', gap: 1, mt: 0.75, flexWrap: 'wrap' }}>
                                     <ScriptChip ext=".sh" body={r.setup_sh_body} />
                                     <ScriptChip ext=".ps1" body={r.setup_ps1_body} />
+                                    {r.provider === 'generic' && <GenericGitChip />}
                                 </Box>
                             </Box>
                             <ChevronRightRounded sx={{ color: ATLAS_PALETTE.slate40 }} />

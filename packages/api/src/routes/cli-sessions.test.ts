@@ -1777,6 +1777,26 @@ describe('item linkage (terminal-v2 + item)', () => {
         expect(links[0]?.external_ref).toBe('42');
     });
 
+    it('f) Stop on a generic repo pushes and opens no PR', async () => {
+        const wo = await import('../services/worktree-orchestrator.js');
+        await testDb.updateTable('project_repos').set({ git_url: 'https://git.example.com/acme/api.git' }).where('id', '=', 'p1').execute();
+        await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'Generic' });
+        const create = await app.inject({ method: 'POST', url: '/api/cli/sessions', payload: { project_id: 'p1', item_id: 'ATL-1' } });
+        expect(create.statusCode).toBe(201);
+        vi.mocked(wo.pushWorktree).mockClear();
+        vi.mocked(wo.openPullRequest).mockClear();
+        const stop = await app.inject({
+            method: 'POST',
+            url: `/api/cli/sessions/${create.json().id as string}/stop`,
+            payload: { files_to_stage: [], open_pull_request: true },
+        });
+        expect(stop.statusCode).toBe(200);
+        expect(stop.json().finalize_pr_url).toBeNull();
+        expect(wo.pushWorktree).toHaveBeenCalledTimes(1);
+        expect(wo.openPullRequest).not.toHaveBeenCalled();
+        expect(await testDb.selectFrom('item_external_links').selectAll().where('item_id', '=', 'ATL-1').execute()).toEqual([]);
+    });
+
     it('idempotent: re-Stop on the same item collapses to a single external-links row', async () => {
         await insertItem({
             id: 'ATL-1',
