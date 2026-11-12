@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as ExternalNotifications from './external-notifications.js';
 
 // The outward send of a turned-off notice is checked here, not performed.
 vi.mock('./external-notifications.js', async (orig) => ({
-    ...(await orig<typeof import('./external-notifications.js')>()),
+    ...(await orig<typeof ExternalNotifications>()),
     sendExternalForEach: vi.fn(async () => undefined),
 }));
 

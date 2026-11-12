@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createServer, type Server } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import type { IAuditEvent } from '@atlas/shared';
-import { makeTlsPair, startFakeSyslog, type FakeSyslog, type TlsPair } from '../../tests/_log-receivers.js';
+import { makeTlsPair, startFakeSyslog, type TlsPair } from '../../tests/_log-receivers.js';
 import { sendSyslog, syslogFrame, syslogMessage } from './log-sink-syslog.js';
 
 const event = (id: string, over: Partial<IAuditEvent> = {}): IAuditEvent => ({

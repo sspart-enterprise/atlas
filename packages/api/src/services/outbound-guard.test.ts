@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type * as NodeDns from 'node:dns';
 import type { LookupAddress } from 'node:dns';
 
 // guardedLookup resolves through node:dns; a test can make it answer anything.
 const dnsAnswer = vi.hoisted(() => ({ value: null as null | string | LookupAddress[] }));
 vi.mock('node:dns', async (orig) => {
-    const real = await orig<typeof import('node:dns')>();
+    const real = await orig<typeof NodeDns>();
     return {
         ...real,
         lookup: (host: string, opts: { all?: boolean }, cb: (e: Error | null, a: string | LookupAddress[], f?: number) => void) => {

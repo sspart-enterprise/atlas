@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as NodeFs from 'node:fs';
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +8,7 @@ import { ensureGeminiAtlasServer, geminiSessionResumable } from './gemini-home.j
 // A rename can be made to fail (Windows EPERM when another program holds the file).
 const renameFails = vi.hoisted(() => ({ code: null as string | null }));
 vi.mock('node:fs', async (orig) => {
-    const real = await orig<typeof import('node:fs')>();
+    const real = await orig<typeof NodeFs>();
     return {
         ...real,
         renameSync: (a: string, b: string) => {

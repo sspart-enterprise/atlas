@@ -48,7 +48,7 @@ export function makeTlsPair(cn = 'localhost', sans = 'IP:127.0.0.1,DNS:localhost
     }
 }
 
-export interface WebhookDelivery {
+interface WebhookDelivery {
     delivery: string | undefined;
     events: Array<Record<string, unknown>>;
     signatureOk: boolean;
