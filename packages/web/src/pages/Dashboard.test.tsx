@@ -176,4 +176,42 @@ describe('Dashboard page', () => {
             expect(/there|no projects/i.test(txt)).toBe(true);
         });
     });
+
+    // W11 review M9: on both variants the page h1 comes before the Get started h2 in DOM order,
+    // and the card renders above (inside) both branches.
+    it.each([
+        ['empty', { kpis: { projectCount: 0 } }],
+        [
+            'populated',
+            {
+                kpis: { projectCount: 3, openItems: 0, inFlightItems: 0, agentsRunning: 0 },
+                awaiting: [],
+                inMotion: [],
+                todaysPass: [],
+                perProject: [],
+                monthlyCost: { spent: 0, limit: null, runs: 0 },
+                agentCategoryStats: [],
+            },
+        ],
+    ])('%s: the h1 precedes the Get started h2', async (_name, payload) => {
+        server.use(
+            http.get(`${BASE}/dashboard`, () => HttpResponse.json(payload)),
+            http.get(`${BASE}/onboarding`, () =>
+                HttpResponse.json({
+                    steps: [{ id: 'runner', done: false }],
+                    runner_id: null,
+                    runner_name: null,
+                    runner_simulated: false,
+                    quick_workflow_id: null,
+                })
+            ),
+            ...defaultHandlers
+        );
+        renderWithProviders(<Dashboard />, { initialEntries: ['/dashboard'] });
+        const h2 = await screen.findByRole('heading', { level: 2, name: 'Get started' });
+        const headings = screen.getAllByRole('heading').filter((h) => h.tagName === 'H1' || h === h2);
+        expect(headings.map((h) => h.tagName)).toEqual(['H1', 'H2']);
+        const h1 = headings[0]!;
+        expect(h1.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
 });
