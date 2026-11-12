@@ -275,12 +275,16 @@ atlas-runner run --name laptop
   rename it.
 - Codex (`@openai/codex`) needs `codex login` once per machine, as the user the runner runs as.
 - Gemini CLI (`@google/gemini-cli@0.68.0`) needs a sign-in (run `gemini` once) or `GEMINI_API_KEY`
-  in the runner's environment, as the user the runner runs as. Nothing is registered for it either:
-  each run and terminal gets a 0600 settings file in a temp folder, named by
-  `GEMINI_CLI_SYSTEM_SETTINGS_PATH`, that merges the machine's system settings file
-  (`/etc/gemini-cli/settings.json`, `/Library/Application Support/GeminiCli/settings.json` or
-  `C:\ProgramData\gemini-cli\settings.json`) with Atlas's server. A system file with comments
-  cannot be merged and is not applied to Atlas runs (ADR 0047).
+  in the runner's environment, as the user the runner runs as. `configure` registers nothing for it.
+  Instead, before each Gemini run and terminal, Atlas upserts this entry into that user's
+  `~/.gemini/settings.json` (`$GEMINI_CLI_HOME/.gemini/settings.json` if set):
+  `"atlas": {"url": "${ATLAS_MCP_URL}", "type": "http", "headers": {"Authorization": "Bearer ${ATLAS_RUN_TOKEN}"}}`.
+  Every other key is kept, and the file is written atomically (0600 if new).
+  Gemini fills both variables from the run's environment, so no token is stored. In your own
+  `gemini` sessions they are unset, and the entry only produces a connection warning for `atlas`.
+  If the file has comments, Atlas does not rewrite it: the run fails and names the entry to add
+  by hand. The machine's system settings (`/etc/gemini-cli/settings.json` and the like) are not
+  touched and apply as usual (ADR 0047).
 - A queued Task runs on its owner's online runner with a free slot, else on a shared runner if its
   project allows them (below). If neither exists it waits, and the Queue says so. Org admins see
   every runner under **Admin → Runners** and can revoke any.

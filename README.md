@@ -230,8 +230,14 @@ What is different:
 - Gemini reports tokens, not dollars. Atlas prices the tokens at the Gemini
   API list price, so the cost is an estimate (high for free-tier or Code Assist
   logins) and budgets count it.
+- Before each Gemini run or terminal, Atlas adds an `atlas` server to the
+  runner user's `~/.gemini/settings.json`. The entry's URL and token are
+  `${ATLAS_MCP_URL}` / `${ATLAS_RUN_TOKEN}`, filled in from the run's
+  environment. Outside Atlas they are unset, so your own `gemini` sessions only
+  warn that `atlas` cannot connect. If that file has comments, Atlas leaves it
+  alone and the run fails with the entry to add by hand.
 - Runs on a Task see only the Atlas MCP server and no extension. The machine's
-  system settings file still applies; your `~/.gemini` servers do not.
+  system settings and policies apply untouched.
 - Agents run in yolo mode without Gemini's sandbox, as Claude and Copilot
   agents run with their tools unrestricted. Gemini ignores the effort setting.
 - In a Gemini terminal the `/atlas-*` commands are not available, and the

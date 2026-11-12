@@ -56,6 +56,7 @@ import { ollamaEnv } from './ollama-env.js';
 import { gitInvokeEnv } from './git-env.js';
 import { mintRunToken, RUN_TOKEN_TTL_MS } from './run-token.js';
 import { ATLAS_MCP_URL } from '../plugins/mcp-host.js';
+import { ensureGeminiAtlasServer } from './gemini-home.js';
 import { apiPort, serverWorkspacePath } from '../config.js';
 import { buildGitAuth, buildMultiRepoGitAuth, cleanupGitConfig } from './git-credentials.js';
 import { CredentialMismatchError } from './git-providers/provider-id.js';
@@ -816,35 +817,6 @@ export function agentRunEnv(
     };
 }
 
-// The machine's system settings file, which the dialect's settings-path env
-// var would otherwise replace (Gemini CLI 0.68.0's default paths).
-function systemSettingsPath(env: string): string {
-    const inherited = process.env[env]?.trim();
-    if (inherited) return inherited;
-    if (process.platform === 'darwin') return '/Library/Application Support/GeminiCli/settings.json';
-    if (process.platform === 'win32') return 'C:\\ProgramData\\gemini-cli\\settings.json';
-    return '/etc/gemini-cli/settings.json';
-}
-
-// Twin of the runner's `writeMcpFile` merge: a dialect whose MCP file replaces
-// the machine's system settings gets that file merged in, so an enforced
-// policy (auth type, telemetry, MCP allowlist) is not bypassed by an Atlas run.
-function mcpFileContent(spec: ICliDialectSpec, runToken: string): string {
-    const json = spec.mcpFile.json(ATLAS_MCP_URL, runToken);
-    if (!spec.mcpFile.env) return json;
-    try {
-        const base: unknown = JSON.parse(readFileSync(systemSettingsPath(spec.mcpFile.env), 'utf8'));
-        if (!base || typeof base !== 'object' || Array.isArray(base)) return json;
-        const b = base as { mcpServers?: unknown };
-        const servers = b.mcpServers && typeof b.mcpServers === 'object' ? b.mcpServers : {};
-        const own = JSON.parse(json) as { mcpServers: Record<string, unknown> };
-        return JSON.stringify({ ...b, mcpServers: { ...servers, ...own.mcpServers } });
-    } catch {
-        // ponytail: an unreadable file, or one with comments (Gemini strips them, JSON.parse does not), is skipped; ADR 0047 records it.
-        return json;
-    }
-}
-
 function spawnCli(opts: SpawnCliOptions): void {
     const {
         agent,
@@ -867,8 +839,7 @@ function spawnCli(opts: SpawnCliOptions): void {
     const mcpConfigFile = join(mcpDir, 'mcp-config.json');
     const mcpConfigJson = atlasMcpConfigJson(ATLAS_MCP_URL, runToken);
     const spec = CLI_DIALECTS[CLI_DIALECT[agent.cli]];
-    writeFileSync(mcpConfigFile, mcpFileContent(spec, runToken), { encoding: 'utf8', mode: 0o600 });
-    const mcpEnv: Record<string, string> = spec.mcpFile.env ? { [spec.mcpFile.env]: mcpConfigFile } : {};
+    writeFileSync(mcpConfigFile, mcpConfigJson, { encoding: 'utf8', mode: 0o600 });
     // One helper for both the exit and the error handler below, so they can
     // never drift on which dirs get removed.
     const cleanupGitDirs = (): void => {
@@ -910,7 +881,7 @@ function spawnCli(opts: SpawnCliOptions): void {
     // inherit the exact same GCM-silencing env shape. Drift between
     // the spawn env and the orchestrator's would re-open the same
     // class of leak we just closed.
-    const childEnv = { ...agentRunEnv(agent.cli, model, gitConfigPath ?? null, ghToken ?? null), ATLAS_RUN_TOKEN: runToken, ...mcpEnv };
+    const childEnv = { ...agentRunEnv(agent.cli, model, gitConfigPath ?? null, ghToken ?? null), ATLAS_RUN_TOKEN: runToken, ATLAS_MCP_URL };
 
     let child: ReturnType<typeof nodeSpawn>;
     try {
@@ -919,6 +890,9 @@ function spawnCli(opts: SpawnCliOptions): void {
         // constitution + Coder v3 prompt blows past it as `-p` argv).
         // On non-Windows this is a no-op; on Windows it raises the
         // ceiling to CreateProcess's 32,767 chars.
+        // Gemini reads Atlas MCP from its own user settings, which expand
+        // ATLAS_MCP_URL and ATLAS_RUN_TOKEN from this env (ADR 0047 decision 14).
+        if (CLI_DIALECT[agent.cli] === 'gemini') ensureGeminiAtlasServer();
         const resolved = resolveSpawn(bin, args);
         child = nodeSpawn(resolved.command, resolved.args, {
             cwd,

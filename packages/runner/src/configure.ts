@@ -56,9 +56,8 @@ const MCP_CONFIG_FILE: Record<CliDialect, (home: string) => string | null> = {
     // Codex runs and terminals get the Atlas server by `-c` flags, and a Codex
     // session outside Atlas would get 401 from the proxy: nothing to register.
     codex: () => null,
-    // Gemini runs and terminals get the Atlas server from a per-run settings
-    // file (GEMINI_CLI_SYSTEM_SETTINGS_PATH), and a Gemini session outside
-    // Atlas would get 401 from the proxy: nothing to register (Decision 21).
+    // Nothing at configure time: each Gemini run and terminal upserts its own
+    // `atlas` entry into ~/.gemini/settings.json first (ADR 0047 decisions 14, 21).
     gemini: () => null,
 };
 

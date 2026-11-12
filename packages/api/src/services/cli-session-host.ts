@@ -55,6 +55,7 @@ import { sendExternalForEach } from './external-notifications.js';
 import { gitInvokeEnv } from './git-env.js';
 import { ollamaEnv } from './ollama-env.js';
 import { cleanupGitConfig } from './git-credentials.js';
+import { ensureGeminiAtlasServer, geminiSessionResumable } from './gemini-home.js';
 import { CLI_DIALECT, CLI_DIALECTS, cliBinaryFor, TERMINAL_COLS, TERMINAL_ROWS, type AgentCli } from '@atlas/shared';
 import { createScreenState } from './terminal-screen-state.js';
 import type { TerminalScreenState, WindowsPtyHostInfo } from './terminal-screen-state.js';
@@ -275,7 +276,18 @@ function buildCliArgs(params: {
     if (!params.sessionId) {
         throw new CliSessionSpawnError('pty_failed', `${params.cli} spawn requires a session id`);
     }
-    return CLI_DIALECTS[CLI_DIALECT[params.cli]].terminal({ model: params.model, cliSessionId: params.sessionId, resume: params.resume, mcp: null });
+    const gemini = CLI_DIALECT[params.cli] === 'gemini';
+    if (gemini) {
+        // ADR 0047 decision 14. In-process terminals carry no Atlas MCP env, so the entry stays inert here.
+        try {
+            ensureGeminiAtlasServer();
+        } catch (err) {
+            throw new CliSessionSpawnError('pty_failed', (err as Error).message);
+        }
+    }
+    // A Gemini session that never got a message cannot be resumed (exit 42): start it fresh with the same id.
+    const resume = params.resume && (!gemini || geminiSessionResumable(params.sessionId));
+    return CLI_DIALECTS[CLI_DIALECT[params.cli]].terminal({ model: params.model, cliSessionId: params.sessionId, resume, mcp: null });
 }
 
 // Idle detector: fires `terminal.waiting_for_input` notifications when a

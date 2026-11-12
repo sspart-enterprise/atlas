@@ -19,15 +19,17 @@ src/
 │                    registers the `atlas` MCP server (its local proxy URL) in ~/.claude.json and
 │                    ~/.copilot/mcp-config.json for the CLIs probe finds (the repo
 │                    bootstrap scripts no longer do this). Codex and Gemini are not
-│                    registered: their runs and terminals get Atlas by `-c` flags (Codex)
-│                    or a per-run settings file (Gemini), and outside Atlas the proxy
-│                    would answer 401
+│                    registered: Codex runs and terminals get Atlas by `-c` flags; Gemini's
+│                    get an `atlas` entry upserted into ~/.gemini/settings.json before
+│                    each start (gemini-home.ts), and outside Atlas the proxy would
+│                    answer 401
 ├── config.ts      → config file load/save (ATLAS_RUNNER_HOME moves the root)
 ├── client.ts      → startRunner(): socket, hello/heartbeat/reconnect, job dispatch, result buffer
 ├── layout.ts      → where a run's clones and checkouts live (deterministic from repos + branch)
 ├── git.ts         → checkout.prepare and git.op (per-repo lock); openPr through gh, or glab for `provider: 'gitlab'`
 ├── command.ts     → command.run (Script steps), output redaction
-├── agent-run.ts   → agent.run: staging bundle, setup scripts, claude/copilot/ollama/codex/gemini spawn or simulation; `writeMcpFile` (the run's 0600 MCP file, merged over the machine's Gemini system settings)
+├── agent-run.ts   → agent.run: staging bundle, setup scripts, claude/copilot/ollama/codex/gemini spawn or simulation
+├── gemini-home.ts → ensureGeminiAtlasServer (upserts the env-expanded `atlas` entry into ~/.gemini/settings.json; refuses a file with comments) and geminiSessionResumable (Resume of an empty session starts fresh); twin in api services/gemini-home.ts
 ├── mcp-proxy.ts   → 127.0.0.1 MCP + /api proxy that accepts only live jobs' run tokens (and live terminal session tokens)
 ├── terminal.ts    → `terminal` job: PTY host (node-pty), viewers, attach snapshot, idle, transcript read on kill
 ├── screen-state.ts→ headless xterm mirror for the attach snapshot

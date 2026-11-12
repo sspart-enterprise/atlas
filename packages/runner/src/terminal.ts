@@ -1,9 +1,10 @@
-import { closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, release, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { spawn as ptySpawn, type IPty } from 'node-pty';
-import { CLI_DIALECT, CLI_DIALECTS, TERMINAL_COLS, TERMINAL_ROWS, type AgentCli, type CliDialect, type ITerminalJobPayload, type ITerminalJobResult, type RunnerToServer } from '@atlas/shared';
-import { runSetup, writeFiles, writeMcpFile } from './agent-run.js';
+import { atlasMcpConfigJson, CLI_DIALECT, CLI_DIALECTS, TERMINAL_COLS, TERMINAL_ROWS, type AgentCli, type CliDialect, type ITerminalJobPayload, type ITerminalJobResult, type RunnerToServer } from '@atlas/shared';
+import { runSetup, writeFiles } from './agent-run.js';
+import { ensureGeminiAtlasServer, geminiSessionResumable } from './gemini-home.js';
 import { checkoutLayout } from './layout.js';
 import { cliBinary } from './probe.js';
 import { createScreenState, type IScreenState, type IWindowsPtyInfo } from './screen-state.js';
@@ -103,7 +104,7 @@ const TRANSCRIPT_FILES: Record<CliDialect, (cliSessionId: string, cwd: string | 
     },
     // Gemini files a session under a short id from its own registry
     // (~/.gemini/projects.json), not a hash of the folder, so the chat file
-    // cannot be derived from the cwd alone (Decision 19). Gemini terminals ship
+    // cannot be derived from the cwd alone (ADR 0047 decision 19). Gemini terminals ship
     // with no transcript and no cost; pilot P11 checks whether the
     // `--session-id` prefix in the file name is enough to find it.
     gemini: () => [],
@@ -231,15 +232,19 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
         } else if (p.folder) cwd = folderOf(p.folder);
         else throw new Error('A terminal needs a checkout or a folder');
 
+        const gemini = CLI_DIALECT[p.cli] === 'gemini';
+        // Gemini reads Atlas MCP from its own user settings (ADR 0047 decision 14).
+        if (gemini) ensureGeminiAtlasServer();
+
         // The token travels in a 0600 file: argv is visible to every process on the machine.
         const scratch = mkdtempSync(join(tmpdir(), `atlas-term-${p.session_id.slice(0, 8)}-`));
         const config = join(scratch, 'mcp-config.json');
-        const dialect = CLI_DIALECTS[CLI_DIALECT[p.cli]];
-        const mcpEnv = writeMcpFile(dialect, config, `${ctx.proxyUrl}/mcp`, p.session_token);
-        const args = dialect.terminal({
+        writeFileSync(config, atlasMcpConfigJson(`${ctx.proxyUrl}/mcp`, p.session_token), { encoding: 'utf8', mode: 0o600 });
+        const args = CLI_DIALECTS[CLI_DIALECT[p.cli]].terminal({
             model: p.model,
             cliSessionId: p.cli_session_id,
-            resume: p.action === 'resume',
+            // A Gemini session that never got a message cannot be resumed (exit 42): start it fresh with the same id.
+            resume: p.action === 'resume' && (!gemini || geminiSessionResumable(p.cli_session_id)),
             mcp: { url: `${ctx.proxyUrl}/mcp`, configFile: config },
         });
 
@@ -270,7 +275,7 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
                     ATLAS_CLI_SESSION_ID: p.session_id,
                     ATLAS_API_URL: ctx.proxyUrl,
                     ATLAS_RUN_TOKEN: p.session_token,
-                    ...mcpEnv,
+                    ATLAS_MCP_URL: `${ctx.proxyUrl}/mcp`,
                 } as Record<string, string>,
             });
         } catch (err) {

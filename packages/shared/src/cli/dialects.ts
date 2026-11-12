@@ -49,8 +49,6 @@ export interface ICliDialectSpec {
     binary: { env: string; name: string };
     /** The user's own MCP config for this dialect, read by the executor on an item run; null when the dialect needs no such list. */
     userMcpConfig: { homeEnv: string; homeDir: string; file: string } | null;
-    /** What the executor writes into the run's 0600 MCP file, and the env var (if any) that points the CLI at it. */
-    mcpFile: { json(url: string, token: string): string; env: string | null };
     agentRun(input: ICliAgentRunInput): ICliSpawn;
     terminal(input: ICliTerminalInput): string[];
 }
@@ -97,7 +95,6 @@ const COPILOT_BUILTIN_MCP_SERVERS = ['github-mcp-server'];
 const claude: ICliDialectSpec = {
     binary: { env: 'ATLAS_CLAUDE_BINARY', name: 'claude' },
     userMcpConfig: null,
-    mcpFile: { json: atlasMcpConfigJson, env: null },
     agentRun(input) {
         return {
             args: [
@@ -165,7 +162,6 @@ const claude: ICliDialectSpec = {
 const copilot: ICliDialectSpec = {
     binary: { env: 'ATLAS_COPILOT_BINARY', name: 'copilot' },
     userMcpConfig: { homeEnv: 'COPILOT_HOME', homeDir: '.copilot', file: 'mcp-config.json' },
-    mcpFile: { json: atlasMcpConfigJson, env: null },
     agentRun(input) {
         const mcpConfig = input.mcp.configFile ? `@${input.mcp.configFile}` : input.mcp.configJson;
         // Copilot has no strict MCP config, and `--allow-all-tools` pre-approves
@@ -246,7 +242,6 @@ const codex: ICliDialectSpec = {
     binary: { env: 'ATLAS_CODEX_BINARY', name: 'codex' },
     // `--ignore-user-config` does the isolating; there is no list to deny.
     userMcpConfig: null,
-    mcpFile: { json: atlasMcpConfigJson, env: null },
     agentRun(input) {
         return {
             args: [
@@ -296,24 +291,16 @@ const codex: ICliDialectSpec = {
     },
 };
 
-// Flag spellings, `${VAR}` expansion and the settings-path env var are read
-// from @google/gemini-cli 0.68.0's source (ADR 0047).
+// Flag spellings are read from @google/gemini-cli 0.68.0's source (ADR 0047).
 // ponytail: not yet run against a logged-in CLI; pilot P11 checks each flag live.
+// Gemini reaches Atlas MCP through an `atlas` entry the executor upserts into
+// the user's ~/.gemini/settings.json (url `${ATLAS_MCP_URL}`, Authorization
+// `Bearer ${ATLAS_RUN_TOKEN}`, expanded from the child's env at settings load),
+// so neither argv nor any file holds the token (ADR 0047 decision 14).
 const gemini: ICliDialectSpec = {
     binary: { env: 'ATLAS_GEMINI_BINARY', name: 'gemini' },
     // `--allowed-mcp-server-names atlas` does the isolating; there is no list to deny.
     userMcpConfig: null,
-    mcpFile: {
-        // A literal `${ATLAS_RUN_TOKEN}`, not a template: Gemini expands it from
-        // the child's env (every executor exports ATLAS_RUN_TOKEN), so the token
-        // is in neither this file nor argv.
-        json: (url) =>
-            JSON.stringify({ mcpServers: { atlas: { httpUrl: url, headers: { Authorization: 'Bearer ${ATLAS_RUN_TOKEN}' } } } }),
-        // System settings override every other settings file, so the user's own
-        // `atlas` entry cannot shadow the run's. The executor merges the
-        // machine's system file in, so its enforced policy still applies.
-        env: 'GEMINI_CLI_SYSTEM_SETTINGS_PATH',
-    },
     agentRun(input) {
         return {
             args: [
@@ -342,7 +329,9 @@ const gemini: ICliDialectSpec = {
     },
     terminal(input) {
         // Effort is never passed: Gemini has no per-run reasoning flag.
-        // `--session-id` names a new session (G9), so resume finds this one, not the folder's last.
+        // `--session-id` names a new session (G9), so resume finds this one, not
+        // the folder's last. The executor asks for a fresh start instead when the
+        // session never got a message: Gemini cannot resume it (exit 42).
         return [input.resume ? '--resume' : '--session-id', input.cliSessionId, '-m', input.model];
     },
 };

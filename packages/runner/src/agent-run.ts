@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { atlasMcpConfigJson, CLI_DIALECT, CLI_DIALECTS, type IAgentRunPayload, type IAgentRunResult, type ICliDialectSpec } from '@atlas/shared';
 import { killTree, redact } from './command.js';
+import { ensureGeminiAtlasServer } from './gemini-home.js';
 import { checkoutLayout } from './layout.js';
 import { cliBinary, shellSpawn } from './probe.js';
 
@@ -109,42 +110,6 @@ function simulate(payload: IAgentRunPayload, ctx: IAgentRunContext): Promise<IAg
     });
 }
 
-// The machine's own system settings file, which a settings-path env var would
-// otherwise replace (the paths are Gemini CLI 0.68.0's defaults).
-function systemSettingsPath(env: string): string {
-    const inherited = process.env[env]?.trim();
-    if (inherited) return inherited;
-    if (process.platform === 'darwin') return '/Library/Application Support/GeminiCli/settings.json';
-    if (process.platform === 'win32') return 'C:\\ProgramData\\gemini-cli\\settings.json';
-    return '/etc/gemini-cli/settings.json';
-}
-
-/**
- * Writes the run's 0600 MCP file (in the scratch dir, never the worktree) and
- * returns the env that points the CLI at it. When that env var replaces the
- * machine's system settings, the machine's file is merged in, so an enforced
- * policy (auth type, telemetry, MCP allowlist) is not bypassed by an Atlas run.
- * The API's in-process `spawnCli` keeps a twin of this merge.
- */
-export function writeMcpFile(spec: ICliDialectSpec, file: string, url: string, token: string): Record<string, string> {
-    let json = spec.mcpFile.json(url, token);
-    if (spec.mcpFile.env) {
-        try {
-            const base: unknown = JSON.parse(readFileSync(systemSettingsPath(spec.mcpFile.env), 'utf8'));
-            if (base && typeof base === 'object' && !Array.isArray(base)) {
-                const b = base as { mcpServers?: unknown };
-                const servers = b.mcpServers && typeof b.mcpServers === 'object' ? b.mcpServers : {};
-                const own = JSON.parse(json) as { mcpServers: Record<string, unknown> };
-                json = JSON.stringify({ ...b, mcpServers: { ...servers, ...own.mcpServers } });
-            }
-        } catch {
-            // ponytail: an unreadable file, or one with comments (Gemini strips them, JSON.parse does not), is skipped; ADR 0047 records it.
-        }
-    }
-    writeFileSync(file, json, { encoding: 'utf8', mode: 0o600 });
-    return spec.mcpFile.env ? { [spec.mcpFile.env]: file } : {};
-}
-
 /** An item run denies every MCP server the user registered for dialects with no strict MCP config (deny beats allow-all). */
 function userMcpServers(spec: ICliDialectSpec): string[] {
     if (!spec.userMcpConfig) return [];
@@ -165,7 +130,9 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
     // The MCP config travels as a file: it holds the run token, and a JSON
     // argument would need shell quoting on Windows.
     const mcpConfig = join(scratch, 'mcp-config.json');
-    const mcpEnv = writeMcpFile(spec, mcpConfig, `${ctx.proxyUrl}/mcp`, payload.run_token);
+    writeFileSync(mcpConfig, configJson, { encoding: 'utf8', mode: 0o600 });
+    // Gemini reads Atlas MCP from its own user settings instead (ADR 0047 decision 14).
+    if (CLI_DIALECT[agent.cli] === 'gemini') ensureGeminiAtlasServer();
     const { args, stdin } = spec.agentRun({
         cli: agent.cli,
         model: agent.model,
@@ -182,7 +149,8 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
         GIT_TERMINAL_PROMPT: '0',
         ATLAS_API_URL: ctx.proxyUrl,
         ATLAS_RUN_TOKEN: payload.run_token,
-        ...mcpEnv,
+        // Expanded by Gemini's `atlas` settings entry; the other CLIs get the URL by file or flag.
+        ATLAS_MCP_URL: `${ctx.proxyUrl}/mcp`,
         // After the process.env spread, so a shell ANTHROPIC_API_KEY cannot bill a local Ollama run.
         ...(agent.cli === 'ollama'
             ? {

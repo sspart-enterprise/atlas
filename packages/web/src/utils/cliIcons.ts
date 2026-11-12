@@ -15,7 +15,7 @@ import type { AgentCli } from '@atlas/shared';
 // Code, a bot for Copilot, a memory chip for Ollama (it runs on your own
 // hardware), a code glyph for Codex and a grid for Gemini. Gemini reuses an icon
 // the app already ships: every icon lands in the startup `mui-icons` chunk, so
-// a new one (Decision 23's AutoAwesomeRounded) would grow every route's first visit.
+// a new one (ADR 0047 decision 23: the plan's AutoAwesomeRounded) would grow every route's first visit.
 const CLI_ICON: Record<AgentCli, SvgIconComponent> = {
     claude: TerminalRounded,
     copilot: SmartToyRounded,
