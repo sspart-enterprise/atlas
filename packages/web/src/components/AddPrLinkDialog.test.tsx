@@ -26,7 +26,7 @@ describe('AddPrLinkDialog', () => {
         expect(screen.getByRole('button', { name: /Cancel/i })).toBeInTheDocument();
     });
 
-    it('rejects a non-GitHub-PR URL with an inline error and does NOT hit the API', () => {
+    it('rejects a URL on no configured git host with an inline error and does NOT hit the API', () => {
         const calls: string[] = [];
         server.use(
             ...defaultHandlers,
@@ -40,7 +40,7 @@ describe('AddPrLinkDialog', () => {
         );
         const input = screen.getByLabelText('Pull request URL');
         fireEvent.change(input, {
-            target: { value: 'https://bitbucket.org/foo/bar/pull-requests/1' },
+            target: { value: 'https://example.org/foo/bar/pull-requests/1' },
         });
         fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
         expect(screen.getByText(/Enter a pull request URL/i)).toBeInTheDocument();
@@ -181,7 +181,7 @@ describe('AddPrLinkDialog', () => {
         fireEvent.change(input, { target: { value: 'https://github.com/o/r/pull/1' } });
         fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
         expect(
-            screen.getByText('Enter a pull request URL — https://ghe.example.com/<owner>/<repo>/pull/<number> or https://gitlab.com/<group>/<project>/-/merge_requests/<number>')
+            screen.getByText('Enter a pull request URL — https://ghe.example.com/<owner>/<repo>/pull/<number> or https://gitlab.com/<group>/<project>/-/merge_requests/<number> or https://bitbucket.org/<workspace>/<repo>/pull-requests/<number>')
         ).toBeInTheDocument();
         fireEvent.change(input, { target: { value: 'https://ghe.example.com/o/r/pull/1' } });
         fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
@@ -206,7 +206,7 @@ describe('AddPrLinkDialog', () => {
             <AddPrLinkDialog open onClose={onClose} issueType="task" issueId="S1" />
         );
         expect(
-            screen.getByText('Attach a GitHub pull request or a GitLab merge request to this item.')
+            screen.getByText('Attach a pull request or merge request from a configured git host.')
         ).toBeInTheDocument();
         const input = screen.getByLabelText('Pull request URL');
         const add = () => fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
@@ -230,7 +230,70 @@ describe('AddPrLinkDialog', () => {
         renderWithProviders(<AddPrLinkDialog open onClose={vi.fn()} issueType="task" issueId="S1" />);
         fireEvent.change(screen.getByLabelText('Pull request URL'), { target: { value: 'nope' } });
         fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
-        expect(screen.getByText('Enter a pull request URL — https://github.com/<owner>/<repo>/pull/<number>')).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                'Enter a pull request URL — https://github.com/<owner>/<repo>/pull/<number> or https://bitbucket.org/<workspace>/<repo>/pull-requests/<number>'
+            )
+        ).toBeInTheDocument();
+    });
+
+    // W6b Task 6 (11db5cad): Bitbucket Cloud PRs are accepted everywhere; the Data Center
+    // shape is only offered (and only accepted) once ATLAS_BITBUCKET_DC_HOST is set.
+    it('accepts a Bitbucket Cloud PR URL and offers no Data Center shape without a DC host', async () => {
+        const onClose = vi.fn();
+        const posted: string[] = [];
+        server.use(
+            ...defaultHandlers,
+            http.post('http://localhost:3000/api/issues/task/S1/external-links', async ({ request }) => {
+                posted.push(((await request.json()) as { url: string }).url);
+                return HttpResponse.json({ id: 1 });
+            })
+        );
+        renderWithProviders(<AddPrLinkDialog open onClose={onClose} issueType="task" issueId="S1" />);
+        const input = screen.getByLabelText('Pull request URL');
+        fireEvent.change(input, {
+            target: { value: 'https://bitbucket.example.com/projects/ABC/repos/r/pull-requests/2' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
+        expect(screen.getByText(/Enter a pull request URL/)).not.toHaveTextContent('/projects/<KEY>');
+        expect(posted).toEqual([]);
+        fireEvent.change(input, { target: { value: 'https://bitbucket.org/ws/repo/pull-requests/5' } });
+        fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(posted).toEqual(['https://bitbucket.org/ws/repo/pull-requests/5']);
+    });
+
+    it('with a Data Center host, names its shape in the error and accepts its PR URLs', async () => {
+        const onClose = vi.fn();
+        const posted: string[] = [];
+        server.use(
+            http.get('http://localhost:3000/api/settings', () =>
+                HttpResponse.json(makeOrgSettings({ bitbucket_dc_host: 'bitbucket.example.com' }))
+            ),
+            ...defaultHandlers,
+            http.post('http://localhost:3000/api/issues/task/S1/external-links', async ({ request }) => {
+                posted.push(((await request.json()) as { url: string }).url);
+                return HttpResponse.json({ id: 1 });
+            })
+        );
+        renderWithProviders(<AddPrLinkDialog open onClose={onClose} issueType="task" issueId="S1" />);
+        const input = screen.getByLabelText('Pull request URL');
+        const add = () => fireEvent.click(screen.getByRole('button', { name: /Add link/i }));
+        fireEvent.change(input, { target: { value: 'nope' } });
+        await waitFor(() => {
+            add();
+            expect(
+                screen.getByText(
+                    /or https:\/\/bitbucket\.example\.com\/projects\/<KEY>\/repos\/<repo>\/pull-requests\/<number>$/
+                )
+            ).toBeInTheDocument();
+        });
+        fireEvent.change(input, {
+            target: { value: 'https://bitbucket.example.com/projects/ABC/repos/r/pull-requests/2' },
+        });
+        add();
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(posted).toEqual(['https://bitbucket.example.com/projects/ABC/repos/r/pull-requests/2']);
     });
 
     it('X button calls onClose', () => {
