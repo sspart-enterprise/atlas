@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { readProcessStats } from '../services/process-stats.js';
 import { readStats } from '../services/perf-stats.js';
 
 // W4 — dev-only perf snapshot endpoint.
@@ -16,5 +17,11 @@ import { readStats } from '../services/perf-stats.js';
 export async function perfRoutes(app: FastifyInstance) {
     app.get('/api/_perf/routes', async (_req, reply) => {
         return reply.send(readStats());
+    });
+
+    // Per-replica numbers for load and soak runs; org admins only. Each read resets the
+    // event-loop histogram, so two pollers split the interval.
+    app.get('/api/_perf/process', async (_req, reply) => {
+        return reply.send(readProcessStats());
     });
 }

@@ -12,6 +12,7 @@ function createPool(): pg.Pool {
         connectionString: config.databaseUrl,
         max: 10,
         idleTimeoutMillis: 30_000,
+        application_name: 'atlas-api',
     });
     // A Postgres restart or failover kills idle pooled connections; pg-pool
     // reports that as an 'error' event, which crashes the process unless
@@ -29,6 +30,17 @@ let kysely: Kysely<DB> | null = null;
 function getPool(): pg.Pool {
     if (!pool) pool = createPool();
     return pool;
+}
+
+export interface IPoolStats {
+    total: number;
+    idle: number;
+    waiting: number;
+}
+
+/** Zeros before the pool exists. */
+export function mainPoolStats(): IPoolStats {
+    return pool ? { total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount } : { total: 0, idle: 0, waiting: 0 };
 }
 
 function getDb(): Kysely<DB> {

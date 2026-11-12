@@ -89,6 +89,11 @@ interface IPendingJob {
 
 const connections = new Map<string, IConnection>();
 const pending = new Map<string, IPendingJob>();
+
+export function gatewayCounts(): { sockets: number; pending: number } {
+    return { sockets: connections.size, pending: pending.size };
+}
+
 /** Runners whose socket another live replica holds, as read from `runners`. */
 let remote = new Map<string, { replica: string; os: string; capabilities: IRunnerCapabilities }>();
 let claimSeq = 0;

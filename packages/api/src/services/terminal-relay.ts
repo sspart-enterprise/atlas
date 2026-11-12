@@ -28,6 +28,10 @@ interface IViewer {
 
 const viewers = new Map<string, IViewer>();
 
+export function viewerCount(): number {
+    return viewers.size;
+}
+
 function closeViewer(id: string, notice?: string): void {
     const v = viewers.get(id);
     if (!v) return;

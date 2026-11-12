@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { sql } from 'kysely';
-import { db } from '../db/kysely-client.js';
+import { db, type IPoolStats } from '../db/kysely-client.js';
 import { loadConfig } from '../config.js';
 
 // Work that must run once across every API replica.
@@ -39,6 +39,10 @@ function locks(): pg.Pool {
         });
     }
     return lockPool;
+}
+
+export function lockPoolStats(): IPoolStats {
+    return lockPool ? { total: lockPool.totalCount, idle: lockPool.idleCount, waiting: lockPool.waitingCount } : { total: 0, idle: 0, waiting: 0 };
 }
 
 // ponytail: if the lock connection drops while `fn` runs, Postgres frees the lock and exclusion is lost for the rest of `fn` — only logged; abort `fn` on loss if that ever matters.

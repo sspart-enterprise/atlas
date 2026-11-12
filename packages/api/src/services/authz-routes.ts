@@ -374,6 +374,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'PATCH /api/settings': 'org_admin',
     'POST /api/settings/log-level': 'org_admin',
     'GET /api/_perf/routes': 'org_admin',
+    'GET /api/_perf/process': 'org_admin',
 
     // Personal.
     'GET /api/me/preferences': 'user',

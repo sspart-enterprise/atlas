@@ -30,6 +30,8 @@ let connected = false;
 let started = false;
 let seq = 0;
 let chain: Promise<void> = Promise.resolve();
+let queued = 0;
+let notifies = 0;
 let reconnectTimer: NodeJS.Timeout | null = null;
 let backoffMs = 1_000;
 
@@ -77,15 +79,26 @@ export function busConnected(): boolean {
 function send(channel: string, body: string): void {
     if (!started) return;
     const frames = encodeFrames(replicaId(), seq++, body);
+    queued++;
     chain = chain.then(async () => {
-        const c = client;
-        if (!c || !connected) return;
         try {
-            for (const f of frames) await c.query('select pg_notify($1, $2)', [channel, f]);
+            const c = client;
+            if (!c || !connected) return;
+            for (const f of frames) {
+                await c.query('select pg_notify($1, $2)', [channel, f]);
+                notifies++;
+            }
         } catch (err) {
             console.warn(`[bus] send failed: ${(err as Error).message}`);
+        } finally {
+            queued--;
         }
     });
+}
+
+/** `queue` = sends enqueued and not yet finished; `notifies` = lifetime pg_notify frames sent. */
+export function busStats(): { queue: number; notifies: number; connected: boolean } {
+    return { queue: queued, notifies, connected };
 }
 
 export function busBroadcast(msg: BusMessage): void {
