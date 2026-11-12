@@ -45,6 +45,8 @@ export interface UsersTable {
     display_name: string;
     accent_color: Str;
     oidc_subject: StrN;
+    // Migration 027 — the person's SAML subject (set at first SAML sign-in).
+    saml_subject: StrN;
     password_hash: StrN;
     org_role: OrgRoleColumn;
     manager_id: StrN;
@@ -133,6 +135,15 @@ export interface OrgSettingsTable {
     oidc_groups_scope: ColumnType<string, string | undefined, string>;
     oidc_groups_claim: ColumnType<string, string | undefined, string>;
     local_login_enabled: ColumnType<boolean, boolean | undefined, boolean>;
+    // Migration 027 — SAML SSO; `sso_protocol` picks which IdP is active.
+    sso_protocol: ColumnType<'oidc' | 'saml', 'oidc' | 'saml' | undefined, 'oidc' | 'saml'>;
+    saml_idp_entity_id: StrN;
+    saml_idp_sso_url: StrN;
+    saml_idp_certs: ColumnType<string[], string[] | undefined, string[]>;
+    saml_email_attribute: StrN;
+    saml_name_attribute: StrN;
+    saml_groups_attribute: StrN;
+    saml_idp_initiated: ColumnType<boolean, boolean | undefined, boolean>;
     vapid_public_key: StrN;
     vapid_private_key_enc: StrN;
     guardrails_published_at: TSn;
@@ -1164,6 +1175,21 @@ export interface DB {
     api_replicas: ApiReplicasTable;
     cluster_ticks: ClusterTicksTable;
     runner_device_codes: RunnerDeviceCodesTable;
+    saml_requests: SamlRequestsTable;
+    saml_assertion_ids: SamlAssertionIdsTable;
+}
+
+// Migration 027 — outstanding SAML AuthnRequest IDs (node-saml's cache).
+export interface SamlRequestsTable {
+    id: string;
+    value: string;
+    created_at: ColumnType<Date, string | undefined, never>;
+}
+
+// Migration 027 — the SAML assertion replay cache.
+export interface SamlAssertionIdsTable {
+    key: string;
+    expires_at: ColumnType<Date, string, string>;
 }
 
 // Migration 023 — one row per live API process (`services/replica.ts`).

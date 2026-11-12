@@ -1,16 +1,14 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { sql } from 'kysely';
 import * as client from 'openid-client';
 import { db } from '../db/kysely-client.js';
 import { appLog } from './app-log.js';
 import { writeAudit } from './audit.js';
 import { decrypt, deriveSubkey } from './crypto.js';
-import { seatAvailable } from './license.js';
 import { publicOrigin } from './principal.js';
 import { createSession } from './sessions.js';
 import { refreshStreamScopes } from './sse-streams.js';
-import { teamsService } from './teams.js';
-import { createUser, findUserByEmail, type UserRow } from './users.js';
+import { provisionSsoUser, SsoLoginError } from './sso-provision.js';
+import type { UserRow } from './users.js';
 
 // OIDC authorization code + PKCE via openid-client. The PKCE
 // verifier, state and nonce ride in a short-lived signed HttpOnly cookie, so
@@ -18,13 +16,6 @@ import { createUser, findUserByEmail, type UserRow } from './users.js';
 
 export const OIDC_FLOW_COOKIE = 'atlas_oidc';
 const FLOW_TTL_S = 600;
-
-/** A failure the login page has copy for (`/login?error=<code>`). */
-export class OidcLoginError extends Error {
-    constructor(public readonly code: 'domain_not_allowed' | 'deactivated' | 'no_seat' | 'oidc_failed', reason: string) {
-        super(reason);
-    }
-}
 
 interface IFlow {
     v: string;
@@ -63,7 +54,7 @@ async function orgOidc() {
 async function getOidcConfig(): Promise<client.Configuration> {
     const o = await orgOidc();
     if (!o.oidc_issuer || !o.oidc_client_id || !o.oidc_client_secret_enc) {
-        throw new OidcLoginError('oidc_failed', 'single sign-on is not configured');
+        throw new SsoLoginError('oidc_failed', 'single sign-on is not configured');
     }
     const key = `${o.oidc_issuer}|${o.oidc_client_id}|${o.oidc_client_secret_enc}`;
     if (cached?.key === key) return cached.config;
@@ -161,82 +152,13 @@ async function groupsOf(
     return list((await client.fetchUserInfo(config, tokens.access_token, claims.sub))[claimName]);
 }
 
-/**
- * JIT provisioning: only for an IdP-verified email in an allowed
- * domain (an unverified one could claim the domain, or take over the
- * break-glass admin by linking); match by subject, else by email, else create. The admin group
- * and the IdP-mapped teams are re-evaluated on every login, except
- * break-glass accounts are left alone and unknown groups (`null`) change
- * neither the role nor any team.
- */
-async function provision(
-    claims: client.IDToken,
-    groups: string[] | null,
-    adminGroup: string | null,
-    allowed: string[],
-): Promise<{ user: UserRow; teamsChanged: boolean }> {
-    const email = typeof claims['email'] === 'string' ? claims['email'].trim().toLowerCase() : '';
-    const domain = email.split('@')[1] ?? '';
-    if (!email || !allowed.map((d) => d.toLowerCase()).includes(domain)) {
-        throw new OidcLoginError('domain_not_allowed', `email domain not allowed: ${domain || '(none)'}`);
-    }
-    // The allowed-domain rule is only as good as the email: an IdP that lets
-    // users set their own (Keycloak profiles, social connections, multi-tenant
-    // Entra) would otherwise let an outsider claim an allowed domain.
-    if (claims['email_verified'] !== true) {
-        throw new OidcLoginError('oidc_failed', 'the identity provider did not verify this email');
-    }
-    const isAdmin = !!adminGroup && (groups ?? []).includes(adminGroup);
-    const name = typeof claims['name'] === 'string' && claims['name'].trim() ? claims['name'].trim() : email;
-
-    let user = await db.selectFrom('users').selectAll().where('oidc_subject', '=', claims.sub).executeTakeFirst();
-    if (!user) {
-        const byEmail = await findUserByEmail(email);
-        if (byEmail) {
-            if (byEmail.status !== 'active') throw new OidcLoginError('deactivated', 'user is deactivated');
-            if (byEmail.oidc_subject) throw new OidcLoginError('oidc_failed', 'account is linked to another identity');
-            user = await db
-                .updateTable('users')
-                .set({ oidc_subject: claims.sub })
-                .where('id', '=', byEmail.id)
-                .returningAll()
-                .executeTakeFirstOrThrow();
-        } else {
-            // A new person needs a free seat. The row lock on the
-            // org singleton serialises concurrent first logins, so two cannot
-            // both take the last seat.
-            user = await db.transaction().execute(async (trx) => {
-                await sql`SELECT id FROM org_settings WHERE id = 1 FOR UPDATE`.execute(trx);
-                if (!(await seatAvailable(trx))) throw new OidcLoginError('no_seat', 'no seat available');
-                return createUser({ email, display_name: name, org_role: isAdmin ? 'admin' : 'member', oidc_subject: claims.sub }, trx);
-            });
-        }
-    }
-    if (user.status !== 'active') throw new OidcLoginError('deactivated', 'user is deactivated');
-    // With no admin group configured, Admin → Users decides the role; a
-    // break-glass (password) account keeps whatever role it was given there.
-    // Unknown groups (e.g. an Entra overage token) never demote anyone.
-    const role = adminGroup && !user.password_hash && groups !== null ? (isAdmin ? 'admin' : 'member') : user.org_role;
-    const { id, password_hash } = user;
-    return db.transaction().execute(async (trx) => {
-        const updated = await trx
-            .updateTable('users')
-            .set({ org_role: role, last_login_at: new Date().toISOString() })
-            .where('id', '=', id)
-            .returningAll()
-            .executeTakeFirstOrThrow();
-        const teamsChanged = groups !== null && !password_hash ? await teamsService.syncIdpTeams(id, groups, trx) : false;
-        return { user: updated, teamsChanged };
-    });
-}
-
 export async function finishOidcLogin(
     currentUrl: URL,
     flowValue: string | null,
     meta: { ip: string | null; user_agent: string | null },
 ): Promise<{ user: UserRow; session: { token: string; expires_at: Date } }> {
     const flow = openFlow(flowValue);
-    if (!flow) throw new OidcLoginError('oidc_failed', 'missing or expired login flow');
+    if (!flow) throw new SsoLoginError('oidc_failed', 'missing or expired login flow');
     const config = await getOidcConfig();
     const o = await orgOidc();
     const useUserinfo = await groupsUsed(o.oidc_admin_group);
@@ -252,10 +174,26 @@ export async function finishOidcLogin(
         claims = tokens.claims();
         if (claims) groups = await groupsOf(config, tokens, claims, o.oidc_groups_claim, useUserinfo);
     } catch (err) {
-        throw new OidcLoginError('oidc_failed', err instanceof Error ? err.message : String(err));
+        throw new SsoLoginError('oidc_failed', err instanceof Error ? err.message : String(err));
     }
-    if (!claims) throw new OidcLoginError('oidc_failed', 'no ID token');
-    const { user, teamsChanged } = await provision(claims, groups, o.oidc_admin_group, o.oidc_allowed_domains);
+    if (!claims) throw new SsoLoginError('oidc_failed', 'no ID token');
+    // The allowed-domain rule is only as good as the email: an IdP that lets
+    // users set their own (Keycloak profiles, social connections, multi-tenant
+    // Entra) would otherwise let an outsider claim an allowed domain, or take
+    // over the break-glass admin by linking.
+    if (claims['email_verified'] !== true) {
+        throw new SsoLoginError('oidc_failed', 'the identity provider did not verify this email');
+    }
+    const { user, teamsChanged } = await provisionSsoUser(
+        {
+            protocol: 'oidc',
+            subject: claims.sub,
+            email: typeof claims['email'] === 'string' ? claims['email'] : '',
+            name: typeof claims['name'] === 'string' ? claims['name'] : null,
+            groups,
+        },
+        { adminGroup: o.oidc_admin_group, allowedDomains: o.oidc_allowed_domains },
+    );
     if (teamsChanged) await refreshStreamScopes(user.id);
     if (groups === null && useUserinfo) {
         appLog().warn(

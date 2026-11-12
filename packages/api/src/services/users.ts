@@ -29,7 +29,7 @@ export function toPublicUser(row: UserRow): IUser {
         manager_id: row.manager_id,
         status: row.status,
         has_password: row.password_hash !== null,
-        has_sso: row.oidc_subject !== null,
+        has_sso: row.oidc_subject !== null || row.saml_subject !== null,
         last_login_at: row.last_login_at === null ? null : iso(row.last_login_at),
         created_at: iso(row.created_at),
     };
@@ -55,6 +55,7 @@ export async function createUser(
         org_role: OrgRole;
         password_hash?: string | null;
         oidc_subject?: string | null;
+        saml_subject?: string | null;
     },
     ex: Executor = db,
 ): Promise<UserRow> {
@@ -67,6 +68,7 @@ export async function createUser(
             org_role: input.org_role,
             password_hash: input.password_hash ?? null,
             oidc_subject: input.oidc_subject ?? null,
+            saml_subject: input.saml_subject ?? null,
         })
         .returningAll()
         .executeTakeFirstOrThrow();

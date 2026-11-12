@@ -8,13 +8,13 @@ import { seedTrial } from '../services/trial-seed.js';
 import { isTrial } from '../config.js';
 import {
     OIDC_FLOW_COOKIE,
-    OidcLoginError,
     clearFlowCookie,
     finishOidcLogin,
     resetOidcCache,
     startOidcLogin,
 } from '../services/oidc.js';
 import { publicOrigin } from '../services/principal.js';
+import { SsoLoginError } from '../services/sso-provision.js';
 import { SESSION_COOKIE, clearSessionCookie, deleteSession, readCookie, sessionCookie } from '../services/sessions.js';
 import { toPublicUser } from '../services/users.js';
 
@@ -81,7 +81,7 @@ export async function authRoutes(app: FastifyInstance) {
     // OIDC failures land on the login page with a code it has copy for; the
     // reason goes to the log, never the URL.
     const toLogin = (err: unknown, req: FastifyRequest): string => {
-        const code = err instanceof OidcLoginError ? err.code : 'oidc_failed';
+        const code = err instanceof SsoLoginError ? err.code : 'oidc_failed';
         req.log.warn({ reason: err instanceof Error ? err.message : String(err), code }, '[auth] OIDC login failed');
         return `/login?error=${code}`;
     };
