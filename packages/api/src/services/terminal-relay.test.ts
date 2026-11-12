@@ -1,15 +1,23 @@
 // Terminal relay: browser viewers of a runner-pinned session, the
 // runner on a fake socket.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { connectFake, makeRunner, until, type FakeSocket } from '../../tests/_fake-runner.js';
+import { createTestUser } from '../../tests/_auth.js';
 import { createPeer, type Peer } from '../../tests/_peer.js';
 import { isRunnerOnline, registerRunnerBus, resetRunnerGateway } from './runner-rpc.js';
 import { replicaId, replicaTimings, startReplica, stopReplica } from './replica.js';
 import { startBus, stopBus } from './replica-bus.js';
 import type { RunnerRow } from './runners.js';
 import type { WebSocketLike } from './cli-session-host.js';
-import { attachViewer, closeAllViewers } from './terminal-relay.js';
+import { pauseSession } from './cli-session-host.js';
+import { attachViewer, closeAllViewers, pauseTerminalsOf, registerTerminalBus } from './terminal-relay.js';
+
+// F15: deactivation kills the person's in-process PTYs through pauseSession; spied, never a real PTY here.
+vi.mock('./cli-session-host.js', async (orig) => {
+    const actual = await orig<typeof import('./cli-session-host.js')>();
+    return { ...actual, pauseSession: vi.fn() };
+});
 
 class FakeViewer implements WebSocketLike {
     frames: Array<string | Buffer | Uint8Array> = [];
@@ -37,10 +45,10 @@ class FakeViewer implements WebSocketLike {
 let runner: RunnerRow;
 let sock: FakeSocket;
 
-async function session(id: string, status: 'active' | 'paused' = 'active', title = ''): Promise<void> {
+async function session(id: string, status: 'active' | 'paused' = 'active', title = '', over: { runner_id?: string | null; user_id?: string } = {}): Promise<void> {
     await testDb
         .insertInto('cli_sessions')
-        .values({ id, project_id: null, runner_id: runner.id, user_id: runner.user_id, title, status, cli: 'claude', model: 'm', worktree_path: null, worktree_branch: null, claude_session_id: null, initial_prompt: null } as never)
+        .values({ id, project_id: null, runner_id: over.runner_id === undefined ? runner.id : over.runner_id, user_id: over.user_id ?? runner.user_id, title, status, cli: 'claude', model: 'm', worktree_path: null, worktree_branch: null, claude_session_id: null, initial_prompt: null } as never)
         .execute();
 }
 
@@ -177,6 +185,45 @@ describe('runner arrives and leaves', () => {
     });
 });
 
+describe('deactivation (F15, Wave 7 Task 8)', () => {
+    it("pauses the person's active terminals: PTY killed, runner told to pause, relay viewers told and closed; nobody else's", async () => {
+        sock.reply = () => ({});
+        const other = (await createTestUser()).user.id;
+        await session('s-run');
+        await session('s-local', 'active', '', { runner_id: null });
+        await session('s-paused', 'paused');
+        await session('s-other', 'active', '', { user_id: other });
+        const mine = new FakeViewer();
+        const theirs = new FakeViewer();
+        attachViewer('s-run', runner.id, mine);
+        const myViewer = viewerId();
+        attachViewer('s-other', runner.id, theirs);
+        vi.mocked(pauseSession).mockClear();
+
+        await pauseTerminalsOf(runner.user_id as string);
+
+        expect(await statusOf('s-run')).toBe('paused');
+        expect(await statusOf('s-local')).toBe('paused');
+        expect(await statusOf('s-paused')).toBe('paused');
+        expect(await statusOf('s-other')).toBe('active');
+        expect(vi.mocked(pauseSession).mock.calls.map((c) => c[0]).sort()).toEqual(['s-local', 's-run']);
+        expect(mine.closed).toBe(true);
+        expect(mine.text().join('')).toContain('this account was deactivated');
+        expect(theirs.closed).toBe(false);
+        expect(sock.of('pty.detach')).toEqual([{ type: 'pty.detach', session_id: 's-run', viewer: myViewer }]);
+        await until(() => sock.of('job.start').length > 0, 'pause job');
+        expect(sock.of('job.start').map((j) => [j.job_type, j.payload])).toEqual([['terminal', { action: 'pause', session_id: 's-run' }]]);
+    });
+
+    it('a person with no active terminal: nothing is paused or sent', async () => {
+        await session('s-paused', 'paused');
+        vi.mocked(pauseSession).mockClear();
+        await pauseTerminalsOf(runner.user_id as string);
+        expect(pauseSession).not.toHaveBeenCalled();
+        expect(sock.of('job.start')).toEqual([]);
+    });
+});
+
 describe('across replicas', () => {
     let peer: Peer;
     type Sent = { type: string; viewer?: string; data?: string };
@@ -302,6 +349,29 @@ describe('across replicas', () => {
         await peer.broadcast({ t: 'runners.changed', reconnected: runner.id });
         await until(() => ws.closed, 'closed');
         expect(isRunnerOnline(runner.id)).toBe(true);
+    });
+
+    it('F15) terminal.end: pausing broadcasts the ids; a received one ends only sessions whose owner is not active', async () => {
+        registerTerminalBus();
+        const gone = (await createTestUser()).user.id;
+        await session('s-gone', 'active', '', { user_id: gone });
+        await session('s-live');
+        await testDb.updateTable('users').set({ status: 'deactivated' }).where('id', '=', gone).execute();
+        const g = new FakeViewer();
+        const l = new FakeViewer();
+        attachViewer('s-gone', runner.id, g);
+        attachViewer('s-live', runner.id, l);
+        // A forged message naming an active owner's session does nothing.
+        await peer.broadcast({ t: 'terminal.end', sessionIds: ['s-live', 's-gone'] });
+        await until(() => g.closed, 'ended');
+        expect(g.text().join('')).toContain('this account was deactivated');
+        expect(l.closed).toBe(false);
+        await peer.broadcast({ t: 'terminal.end', sessionIds: [] });
+        await peer.broadcast({ t: 'terminal.end' });
+        // This replica's own pause tells the others.
+        await pauseTerminalsOf(runner.user_id as string);
+        await until(() => peer.received.some((m) => m.t === 'terminal.end'), 'broadcast');
+        expect(peer.received.find((m) => m.t === 'terminal.end')).toMatchObject({ sessionIds: ['s-live'] });
     });
 
     it('e) shutdown closes the browser terminals here with a notice and detaches them', async () => {
