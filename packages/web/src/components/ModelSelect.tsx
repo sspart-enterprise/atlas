@@ -67,9 +67,10 @@ export function ModelSelect({
                   },
               };
 
+    // Unlabelled inside a form row, the combobox still needs a name (WCAG 4.1.2).
     const labelProps = showLabel
         ? ({ labelId: `model-select-${cli}`, label: 'Model' } as const)
-        : {};
+        : ({ inputProps: { 'aria-label': 'Model' } } as const);
 
     return (
         <FormControl fullWidth={fullWidth} size={size === 'dense' ? 'small' : 'medium'}>
