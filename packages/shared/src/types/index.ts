@@ -120,8 +120,12 @@ export interface IRunOutcome {
     checklist?: IRunOutcomeChecklistItem[];
 }
 
-export type GitProviderId = 'github' | 'gitlab' | 'generic';
-export const GIT_PROVIDER_LABELS: Record<GitProviderId, string> = { github: 'GitHub', gitlab: 'GitLab', generic: 'Generic git' };
+export type GitProviderId = 'github' | 'gitlab' | 'bitbucket' | 'bitbucket_dc' | 'generic';
+export const GIT_PROVIDER_LABELS: Record<GitProviderId, string> = { github: 'GitHub', gitlab: 'GitLab',
+    bitbucket: 'Bitbucket Cloud',
+    bitbucket_dc: 'Bitbucket Data Center',
+    generic: 'Generic git',
+};
 // ADR 0036: a credential's host is the provider it belongs to.
 export type CredentialHost = GitProviderId;
 export type CredentialKind = 'pat' | 'github_app';
@@ -817,6 +821,8 @@ export interface IOrgSettings {
     github_host: string;
     // Reflects ATLAS_GITLAB_HOST at read time (default gitlab.com); never persisted.
     gitlab_host: string;
+    // Reflects ATLAS_BITBUCKET_DC_HOST at read time; null when unset; never persisted. Cloud's host is fixed.
+    bitbucket_dc_host: string | null;
     // Reflects the ATLAS_TRIAL env var at read time; never persisted.
     trial: boolean;
 }

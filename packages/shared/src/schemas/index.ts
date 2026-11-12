@@ -586,7 +586,7 @@ export const ReorderSubTasksSchema = z.object({
     ids: z.array(z.string().min(1)).min(1).max(500),
 });
 
-export const CredentialHostSchema = z.enum(['github', 'gitlab', 'generic']);
+export const CredentialHostSchema = z.enum(['github', 'gitlab', 'bitbucket', 'bitbucket_dc', 'generic']);
 export const CredentialKindSchema = z.enum(['pat', 'github_app']);
 
 // human_* fields flow into shell (prepare-commit-msg hook), git-config, and
@@ -682,6 +682,8 @@ export const CreateCredentialSchema = z.preprocess((val) => {
     const out = { ...(val as Record<string, unknown>) };
     if (!('kind' in out)) out['kind'] = 'pat';
     if (out['host'] === 'gitlab' && !('username' in out)) out['username'] = 'oauth2';
+    // Bitbucket Cloud access tokens sign in to git as x-token-auth; Data Center sends Bearer, so it keeps the default.
+    if (out['host'] === 'bitbucket' && !('username' in out)) out['username'] = 'x-token-auth';
     return out;
 }, z.discriminatedUnion('kind', [CreatePatCredentialSchema, CreateGithubAppCredentialSchema]));
 

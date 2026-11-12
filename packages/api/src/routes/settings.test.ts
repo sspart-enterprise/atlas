@@ -49,6 +49,7 @@ describe('org settings: GET / PATCH /api/settings', () => {
         expect(Object.keys(body).sort()).toEqual(
             [
                 'ai_enabled',
+                'bitbucket_dc_host',
                 'github_host',
                 'gitlab_host',
                 'guardrails_published_at',

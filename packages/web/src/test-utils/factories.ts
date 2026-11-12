@@ -208,6 +208,7 @@ export function makeOrgSettings(overrides: Partial<IOrgSettings> = {}): IOrgSett
         ai_enabled: true,
         github_host: 'github.com',
         gitlab_host: 'gitlab.com',
+        bitbucket_dc_host: null,
         trial: false,
         ...overrides,
     };

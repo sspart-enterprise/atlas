@@ -34,6 +34,14 @@ export function gitlabHost(): string {
     return envHost('ATLAS_GITLAB_HOST', 'gitlab.com', 'gitlab.example.com');
 }
 
+export const BITBUCKET_CLOUD_HOST = 'bitbucket.org';
+
+/** The Data Center host from ATLAS_BITBUCKET_DC_HOST; null when unset or blank. */
+export function bitbucketDcHost(): string | null {
+    if (!(process.env['ATLAS_BITBUCKET_DC_HOST'] ?? '').trim()) return null;
+    return envHost('ATLAS_BITBUCKET_DC_HOST', '', 'bitbucket.example.com');
+}
+
 // The one host rule: each record's `claims` asks this table, so `providerFor`
 // and `claims` cannot disagree. A provider absent here (generic) owns no host.
 const OWNED_HOSTS: [GitProviderId, () => string][] = [

@@ -26,6 +26,7 @@ const org: IOrgSettings = {
     ai_enabled: false,
     github_host: 'github.com',
     gitlab_host: 'gitlab.com',
+    bitbucket_dc_host: null,
     trial: false,
 };
 

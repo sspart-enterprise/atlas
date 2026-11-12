@@ -626,7 +626,7 @@ describe('024_git_providers', () => {
             await pat('gl', 'gitlab');
             await pat('gen', 'generic');
             await app('app', 'github');
-            await expect(pat('bb', 'bitbucket')).rejects.toThrow(/credentials_host_check/);
+            await expect(pat('bb', 'svn')).rejects.toThrow(/credentials_host_check/);
             await expect(app('glapp', 'gitlab')).rejects.toThrow(/credentials_app_host_check/);
             expect(await linkKindCheck()).toContain("'branch'");
             expect(await linkKindCheck()).toContain('github_issue');
@@ -639,6 +639,52 @@ describe('024_git_providers', () => {
             expect(await linkKindCheck()).not.toContain("'branch'");
             expect(await linkKindCheck()).toContain('github_issue');
             expect(await templateColumn()).toBe(0);
+        } finally {
+            await knex.destroy();
+            await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+            await admin.end();
+        }
+    }, 120_000);
+});
+
+describe('026_bitbucket', () => {
+    it('026 allows bitbucket and bitbucket_dc PATs and still refuses a bitbucket App; down deletes them and restores the 6a check', async () => {
+        const base = new URL(process.env['DATABASE_URL'] as string);
+        const name = `${base.pathname.slice(1)}_m026_${randomBytes(4).toString('hex')}`;
+        const adminUrl = new URL(base);
+        adminUrl.pathname = '/postgres';
+        const admin = new pg.Client({ connectionString: adminUrl.toString() });
+        await admin.connect();
+        await admin.query(`CREATE DATABASE "${name}"`);
+        const url = new URL(base);
+        url.pathname = `/${name}`;
+        const knex = Knex({
+            client: 'pg',
+            connection: url.toString(),
+            migrations: {
+                directory: path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations'),
+                extension: 'ts',
+                loadExtensions: ['.ts'],
+                tableName: '_knex_migrations',
+            },
+            pool: { min: 0, max: 1 },
+        });
+        const pat = (id: string, host: string) =>
+            knex.raw(`INSERT INTO credentials (id, label, host, kind, token_encrypted, token_fingerprint) VALUES (?, ?, ?, 'pat', 'enc', 'fp')`, [id, id, host]);
+        try {
+            await knex.migrate.latest();
+            for (const host of ['github', 'gitlab', 'bitbucket', 'bitbucket_dc', 'generic']) await pat(`c-${host}`, host);
+            await expect(
+                knex.raw(
+                    `INSERT INTO credentials (id, label, host, kind, app_id, app_private_key_encrypted, app_installation_owner) VALUES ('bbapp', 'bbapp', 'bitbucket', 'github_app', 1, 'enc', 'o')`,
+                ),
+            ).rejects.toThrow(/credentials_app_host_check/);
+
+            await knex.migrate.down({ name: '026_bitbucket.ts' });
+            const ids = (await knex.raw(`SELECT id FROM credentials ORDER BY id`)).rows.map((r: { id: string }) => r.id);
+            expect(ids).toEqual(['c-generic', 'c-github', 'c-gitlab']);
+            await expect(pat('bb2', 'bitbucket')).rejects.toThrow(/credentials_host_check/);
+            await pat('gl2', 'gitlab');
         } finally {
             await knex.destroy();
             await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);

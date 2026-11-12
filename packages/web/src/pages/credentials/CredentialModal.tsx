@@ -59,6 +59,14 @@ const TOKEN_COPY: Record<CredentialHost, { placeholder: string; helper: string }
         placeholder: 'glpat-…',
         helper: 'A personal, project or group access token with the api and write_repository scopes.',
     },
+    bitbucket: {
+        placeholder: 'ATCTT…',
+        helper: 'A repository, project or workspace access token with the repository:write and pullrequest:write scopes. App passwords no longer work.',
+    },
+    bitbucket_dc: {
+        placeholder: '',
+        helper: 'An HTTP access token (personal, project or repository) with Repository write permission.',
+    },
     generic: { placeholder: '', helper: 'The token or password the git host accepts over HTTPS.' },
 };
 

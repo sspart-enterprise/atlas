@@ -1187,3 +1187,13 @@ describe('SetBudgetSchema', () => {
         expect(SetBudgetSchema.safeParse({ scope: 'user', scope_id: null, monthly_usd: 50 }).success).toBe(false);
     });
 });
+
+describe('Bitbucket credentials', () => {
+    it('a Bitbucket Cloud credential defaults its git username to x-token-auth; Data Center keeps the default', () => {
+        expect(CreateCredentialSchema.parse({ label: 'bb', host: 'bitbucket', token: 'ATCTT3xFfGN0aaaa' })).toMatchObject({ host: 'bitbucket', kind: 'pat', username: 'x-token-auth' });
+        expect(CreateCredentialSchema.parse({ label: 'dc', host: 'bitbucket_dc', token: 'MDM3aaaaaaaa' })).toMatchObject({ host: 'bitbucket_dc', username: 'x-access-token' });
+    });
+    it('a GitHub App is still GitHub only', () => {
+        expect(CreateCredentialSchema.safeParse({ label: 'a', host: 'bitbucket', kind: 'github_app', bot_info_path: '/x', app_installation_owner: 'o' }).success).toBe(false);
+    });
+});

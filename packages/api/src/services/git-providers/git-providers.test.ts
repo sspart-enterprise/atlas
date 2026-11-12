@@ -6,7 +6,7 @@ vi.mock('../worktree-orchestrator.js', () => ({ openPullRequest: m.openPullReque
 import { prProviderFor, providerFor, prUrlShapes, urlHost } from './index.js';
 import { github } from './github.js';
 import { testApiBase } from './host-env.js';
-import { assertCredentialFitsUrl } from './provider-id.js';
+import { assertCredentialFitsUrl, bitbucketDcHost } from './provider-id.js';
 
 describe('git-providers', () => {
     afterEach(() => {
@@ -68,5 +68,19 @@ describe('git-providers', () => {
             'GL is a GitLab credential; /srv/clones/web is a GitHub repo. Pick a GitHub credential.',
         );
         expect(() => assertCredentialFitsUrl({ label: 'GH', host: 'github' }, '/srv/clones/web')).not.toThrow();
+    });
+});
+
+describe('bitbucketDcHost', () => {
+    afterEach(() => vi.unstubAllEnvs());
+    it('is null when unset or blank, the lower-cased host when set, and refuses a URL', () => {
+        vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', '');
+        expect(bitbucketDcHost()).toBeNull();
+        vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', '  ');
+        expect(bitbucketDcHost()).toBeNull();
+        vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', 'Bitbucket.Example.com');
+        expect(bitbucketDcHost()).toBe('bitbucket.example.com');
+        vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', 'https://x');
+        expect(() => bitbucketDcHost()).toThrow('must be a bare hostname');
     });
 });

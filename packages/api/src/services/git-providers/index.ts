@@ -56,7 +56,9 @@ export interface GitProvider {
     pr: PullRequests | null;
 }
 
-const PROVIDERS: Record<GitProviderId, GitProvider> = { github, gitlab, generic };
+// bitbucket and bitbucket_dc map to generic until their records land (Tasks 3, 4):
+// OWNED_HOSTS has no Bitbucket entry yet, so providerIdFor never returns them.
+const PROVIDERS: Record<GitProviderId, GitProvider> = { github, gitlab, bitbucket: generic, bitbucket_dc: generic, generic };
 
 export { urlHost };
 
