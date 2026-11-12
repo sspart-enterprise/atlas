@@ -20,10 +20,13 @@ function signBody(secret: string, body: string, t: number): string {
     return `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
 }
 
+const CERT_BLOCK = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g;
+
 /** Every certificate in the pinned CA PEM, each parsed by X509Certificate; throws when any block (or anything else in the text) is not one (F27). */
 export function caCerts(pem: string): string[] {
-    const blocks = pem.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? [];
-    if (blocks.length === 0 || blocks.length !== (pem.match(/-----BEGIN /g) ?? []).length) {
+    const blocks = pem.match(CERT_BLOCK) ?? [];
+    // Only whitespace may sit outside the blocks, and no other BEGIN (a private key) inside one.
+    if (blocks.length === 0 || pem.replace(CERT_BLOCK, '').trim() !== '' || blocks.length !== (pem.match(/-----BEGIN /g) ?? []).length) {
         throw new Error('the CA certificate must be PEM CERTIFICATE blocks only');
     }
     try {
@@ -33,9 +36,22 @@ export function caCerts(pem: string): string[] {
     }
 }
 
-/** Status plus ≤200 printable characters of the receiver's answer (F23). */
+/**
+ * ≤200 printable characters of text that may come from the receiver (its body,
+ * or a TLS error naming its certificate's SANs) (F23). Control, format (bidi
+ * overrides) and line/paragraph separators become spaces; the cut never splits
+ * a surrogate pair.
+ */
+export function clampError(text: string): string {
+    return Array.from(text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ').trim())
+        .slice(0, 200)
+        .join('')
+        .trim();
+}
+
+/** Status plus the receiver's answer, clamped. */
 function httpError(status: number, body: string): string {
-    const text = body.replace(/\p{Cc}+/gu, ' ').trim().slice(0, 200);
+    const text = clampError(body);
     return text ? `HTTP ${status}: ${text}` : `HTTP ${status}`;
 }
 
@@ -58,7 +74,7 @@ export async function postWebhook(
         hostname = assertOutboundHost(url.hostname);
         ca = target.ca_pem ? caCerts(target.ca_pem) : undefined;
     } catch (err) {
-        return fail((err as Error).message);
+        return fail(clampError((err as Error).message));
     }
     const body = JSON.stringify(events);
     const signature = signBody(target.secret, body, Math.floor(Date.now() / 1000));
@@ -67,7 +83,7 @@ export async function postWebhook(
         // One deadline for the whole attempt (connect, TLS, response): a socket-idle
         // timer would let a slow-drip receiver hold the sink's lock forever (F5).
         const signal = AbortSignal.timeout(timeoutMs);
-        const errorText = (err: Error) => (signal.aborted ? `timed out after ${timeoutMs} ms` : err.message);
+        const errorText = (err: Error) => (signal.aborted ? `timed out after ${timeoutMs} ms` : clampError(err.message));
         let settled = false;
         const finish = (r: DeliveryResult) => {
             if (!settled) {

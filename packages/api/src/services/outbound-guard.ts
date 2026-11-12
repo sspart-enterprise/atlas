@@ -15,6 +15,8 @@ function subnets(...nets: Array<[string, number]>): BlockList {
 
 // Order matters: ::1 and :: sit inside ::/96, so their own reason wins.
 const RULES: Array<[reason: string, list: BlockList]> = [
+    // Inside ranges otherwise allowed (fc00::/7; CGNAT): AWS IMDS over IPv6, Alibaba Cloud's metadata service.
+    ['cloud metadata', subnets(['fd00:ec2::254', 128], ['100.100.100.200', 32])],
     ['loopback', subnets(['127.0.0.0', 8], ['::1', 128])],
     ['link-local', subnets(['169.254.0.0', 16], ['fe80::', 10])],
     ['unspecified', subnets(['0.0.0.0', 8], ['::', 128])],
@@ -23,9 +25,55 @@ const RULES: Array<[reason: string, list: BlockList]> = [
     ['IPv4-compatible', subnets(['::', 96])],
 ];
 
-// An IPv4 address carried in IPv6 (mapped ::ffff:0:0/96, NAT64 64:ff9b::/96),
-// as the canonical form prints it: the last two groups in hex.
-const EMBEDDED_V4 = /^(?:::ffff:|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/;
+function ruleFor(addr: string, type: 'ipv4' | 'ipv6', allowLoopback: boolean): string | null {
+    for (const [reason, list] of RULES) {
+        if (list.check(addr, type)) return reason === 'loopback' && allowLoopback ? null : reason;
+    }
+    return null;
+}
+
+/** The 16 bytes of a canonical (WHATWG-printed, all-hex) IPv6 address. */
+function v6Bytes(addr: string): number[] {
+    const [head = '', tail] = addr.split('::');
+    const h = head ? head.split(':') : [];
+    const t = tail ? tail.split(':') : [];
+    const groups = tail === undefined ? h : [...h, ...Array<string>(8 - h.length - t.length).fill('0'), ...t];
+    return groups.flatMap((g) => {
+        const n = parseInt(g, 16);
+        return [n >> 8, n & 255];
+    });
+}
+
+// RFC 6052 §2.2: where the IPv4 octets sit for a /48, /56, /64 and /96 NAT64 prefix (octet 8 is always skipped).
+const NAT64_AT = [
+    [6, 7, 9, 10],
+    [7, 9, 10, 11],
+    [9, 10, 11, 12],
+    [12, 13, 14, 15],
+];
+
+/**
+ * Every IPv4 address `b` may carry, each of which must pass on its own: the
+ * network can deliver to it. Mapped ::ffff:0:0/96, SIIT ::ffff:0:0:0/96, NAT64
+ * 64:ff9b::/96 and the local-use 64:ff9b:1::/48 (any RFC 6052 length, since the
+ * operator's is unknown, so every position is checked), 6to4 2002::/16, and Teredo 2001::/32 (the client
+ * address is the last 32 bits inverted).
+ */
+function embeddedV4(b: number[]): string[] {
+    const v4 = (at: number[], flip = 0) => at.map((i) => ((b[i] ?? 0) ^ flip) & 255).join('.');
+    const g = (i: number) => ((b[2 * i] ?? 0) << 8) | (b[2 * i + 1] ?? 0);
+    const zero = (from: number, to: number) => b.slice(from, to).every((x) => x === 0);
+    const last = [12, 13, 14, 15];
+    const out: string[] = [];
+    if (zero(0, 10) && g(5) === 0xffff) out.push(v4(last));
+    if (zero(0, 8) && g(4) === 0xffff && g(5) === 0) out.push(v4(last));
+    if (g(0) === 0x64 && g(1) === 0xff9b && zero(4, 12)) out.push(v4(last));
+    // 0.0.0.0/8 here is the zero padding of a position the prefix does not use (a translator never dials it), not an address.
+    if (g(0) === 0x64 && g(1) === 0xff9b && g(2) === 1) out.push(...NAT64_AT.map((at) => v4(at)).filter((a) => !a.startsWith('0.')));
+    if (g(0) === 0x2002) out.push(v4([2, 3, 4, 5]));
+    if (g(0) === 0x2001 && g(1) === 0) out.push(v4(last, 255));
+    return out;
+}
 
 /** Why Atlas refuses to send to `ip` (`loopback`, `link-local`, …), or null when it may. Anything that is not a bare IP is refused. */
 function blockedAddress(ip: string, allowLoopback: boolean): string | null {
@@ -34,21 +82,14 @@ function blockedAddress(ip: string, allowLoopback: boolean): string | null {
     if (addr.includes('%')) return 'zone ID';
     const family = isIP(addr);
     if (family === 0) return 'not an IP address';
-    if (family === 6) {
-        // WHATWG URL canonicalises (lower case, compressed, dotted tail → hex), so one regex sees every spelling.
-        addr = new URL(`https://[${addr}]`).hostname.slice(1, -1);
-        const m = EMBEDDED_V4.exec(addr);
-        if (m) {
-            const hi = parseInt(m[1] ?? '0', 16);
-            const lo = parseInt(m[2] ?? '0', 16);
-            addr = `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
-        }
+    if (family === 4) return ruleFor(addr, 'ipv4', allowLoopback);
+    // WHATWG URL canonicalises (lower case, compressed, dotted tail → hex), so one parser sees every spelling.
+    addr = new URL(`https://[${addr}]`).hostname.slice(1, -1);
+    for (const inner of embeddedV4(v6Bytes(addr))) {
+        const reason = ruleFor(inner, 'ipv4', allowLoopback);
+        if (reason) return reason;
     }
-    const type = isIP(addr) === 4 ? 'ipv4' : 'ipv6';
-    for (const [reason, list] of RULES) {
-        if (list.check(addr, type)) return reason === 'loopback' && allowLoopback ? null : reason;
-    }
-    return null;
+    return ruleFor(addr, 'ipv6', allowLoopback);
 }
 
 /** `dns.lookup` that fails when any resolved address is refused. On the agent/socket it is the connect-time check, so a rebinding DNS answer can't slip in between check and connect. */
