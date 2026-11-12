@@ -948,7 +948,12 @@ export type AuditAction =
     | 'guardrail.delete'
     | 'budget.update'
     | 'email.update'
-    | 'transcript.export';
+    | 'transcript.export'
+    | 'audit.export'
+    | 'log_sink.create'
+    | 'log_sink.update'
+    | 'log_sink.delete'
+    | 'log_sink.test';
 
 export type BudgetScope = 'org' | 'project' | 'user';
 
@@ -973,6 +978,53 @@ export interface IAuditEntry {
     detail: Record<string, unknown>;
     ip: string | null;
     created_at: string;
+}
+
+/** An audit row as streamed to a log sink and written to the NDJSON export: the entry plus the actor's email. */
+export interface IAuditEvent extends IAuditEntry {
+    user_email: string | null;
+}
+
+export type LogSinkKind = 'webhook' | 'syslog';
+export type LogSinkHealth = 'ok' | 'failing' | 'off' | 'new';
+
+/** A log-streaming destination (ADR 0045). The webhook secret is never returned; `secret_set` says whether one is stored. */
+export interface ILogSink {
+    id: string;
+    name: string;
+    kind: LogSinkKind;
+    /** Webhook only. */
+    url: string | null;
+    /** Syslog only. */
+    host: string | null;
+    port: number | null;
+    /** A public certificate, not a secret. */
+    ca_pem: string | null;
+    secret_set: boolean;
+    enabled: boolean;
+    pending: number;
+    dead: number;
+    health: LogSinkHealth;
+    last_delivered_at: string | null;
+    last_error: string | null;
+    last_error_at: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+/** An event a sink's receiver rejected five times; kept until retried or discarded. */
+export interface ILogSinkDeadLetter {
+    audit_id: string;
+    action: AuditAction;
+    created_at: string;
+    attempts: number;
+    last_error: string | null;
+    dead_at: string;
+}
+
+export interface ILogSinkTestResult {
+    ok: boolean;
+    error: string | null;
 }
 
 // ── Licensing (Atlas Enterprise) ───────────────────────────────────

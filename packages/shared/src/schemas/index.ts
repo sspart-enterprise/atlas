@@ -532,6 +532,57 @@ export const UpdateEmailSettingsSchema = z
         message: 'A username and password need STARTTLS or TLS',
     });
 
+const logSinkCommon = {
+    name: z.string().trim().min(1).max(100),
+    ca_pem: z.string().max(20_000).nullable().optional(),
+    enabled: z.boolean().default(true),
+    backfill_from: z.string().datetime({ offset: true }).optional(),
+};
+// Credentials in a URL would be stored in plain text, returned and audited (ADR 0045), so userinfo is refused.
+const webhookUrl = z
+    .url()
+    .max(2000)
+    .refine((v) => v.startsWith('https://'), { message: 'The webhook URL must use https' })
+    // shared has no URL global (no DOM or node lib): the authority is what sits before the first / ? or #.
+    .refine((v) => !/^https:\/\/[^/?#]*@/i.test(v), { message: 'Put the secret in the secret field, not in the URL' });
+const syslogHost = z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .refine((v) => !v.includes('://') && !v.includes('/'), { message: 'Host only, without a scheme or path' });
+const syslogPort = z.number().int().min(1).max(65535);
+
+/** POST /api/admin/log-sinks */
+export const CreateLogSinkSchema = z.discriminatedUnion('kind', [
+    z
+        .object({ kind: z.literal('webhook'), ...logSinkCommon, url: webhookUrl, secret: z.string().min(16).max(200) })
+        .strict(),
+    z.object({ kind: z.literal('syslog'), ...logSinkCommon, host: syslogHost, port: syslogPort.default(6514) }).strict(),
+]);
+export type CreateLogSinkInput = z.infer<typeof CreateLogSinkSchema>;
+
+const logSinkUpdateCommon = {
+    name: logSinkCommon.name.optional(),
+    ca_pem: logSinkCommon.ca_pem,
+    enabled: z.boolean().optional(),
+    backfill_from: logSinkCommon.backfill_from,
+};
+/**
+ * PATCH /api/admin/log-sinks/:id: the kind is not in the body (it cannot change); a
+ * body mixing the two kinds' fields fails here, so the service never sees one. `secret`
+ * omitted keeps the stored one. The service still refuses a field of the other kind
+ * than the stored sink's (400).
+ */
+export const UpdateLogSinkSchema = z.union([
+    z.object({ ...logSinkUpdateCommon, url: webhookUrl.optional(), secret: z.string().min(16).max(200).optional() }).strict(),
+    z.object({ ...logSinkUpdateCommon, host: syslogHost.optional(), port: syslogPort.optional() }).strict(),
+]);
+export type UpdateLogSinkInput = z.infer<typeof UpdateLogSinkSchema>;
+
+/** POST /api/admin/log-sinks/:id/dead-letters/:auditId */
+export const LogSinkDeadLetterActionSchema = z.object({ action: z.enum(['retry', 'discard']) }).strict();
+
 export const UpdateOrgSettingsSchema = z
     .object({
         org_name: z.string().trim().min(1).max(200),
