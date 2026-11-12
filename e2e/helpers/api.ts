@@ -3,6 +3,8 @@ import { expect, type APIRequestContext } from '@playwright/test';
 // Direct calls to the e2e API (global-setup.ts) for seeding what a spec needs.
 
 export const API = 'http://127.0.0.1:6001';
+/** The e2e web origin (global-setup.ts E2E_ORIGIN; the API's ATLAS_PUBLIC_URL). */
+export const E2E_ORIGIN_URL = 'http://127.0.0.1:6010';
 // Mirrors global-setup.ts: the port the e2e API's Telegram calls go to.
 export const FAKE_TELEGRAM_PORT = 6091;
 /** The e2e API's ATLAS_GITHUB_API_BASE (global-setup.ts) points here. */
@@ -12,6 +14,8 @@ export const FAKE_GITLAB_API_PORT = 6093;
 /** The e2e API's ATLAS_BITBUCKET_API_BASE (Cloud) and ATLAS_BITBUCKET_DC_API_BASE point here. */
 export const FAKE_BITBUCKET_API_PORT = 6095;
 export const FAKE_BITBUCKET_DC_API_PORT = 6096;
+/** e2e/helpers/fake-saml-idp.ts listens here (Wave 7, F2). */
+export const FAKE_SAML_IDP_PORT = 6097;
 /** The e2e API's ATLAS_BITBUCKET_DC_HOST. */
 export const BITBUCKET_DC_HOST = 'bitbucket.e2e.test';
 // The e2e seed's only project (fixtures/run-seed.ts).

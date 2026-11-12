@@ -1,18 +1,20 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { API } from '../helpers/api.js';
-import { one, sql } from '../helpers/db.js';
+import { one } from '../helpers/db.js';
+import { resetSso } from '../helpers/sso.js';
 
 // Atlas Enterprise Admin → SSO: the OIDC provider form saves through
 // PUT /api/admin/sso, keeps the secret write-only and writes sso.update.
 // The e2e install has no SSO; the spec puts that back when it is done so
 // the login page other specs see is unchanged.
 
+// Both protocol forms stay mounted (Wave 7, 82a2acfc "toggle keeps input"; the other one hidden),
+// so fields are found inside the OIDC form.
+const oidc = (page: Page) => page.locator('form').filter({ has: page.getByLabel(/Issuer URL/) });
+
 test.describe('Admin → SSO', () => {
-    test.afterEach(() => {
-        sql(
-            `UPDATE org_settings SET oidc_issuer = NULL, oidc_client_id = NULL, oidc_client_secret_enc = NULL, oidc_allowed_domains = '{}', oidc_admin_group = NULL, oidc_groups_scope = DEFAULT, oidc_groups_claim = DEFAULT WHERE id = 1`
-        );
-    });
+    // Also the SAML columns and sso_protocol (Wave 7): saml-login.spec.ts switches the protocol.
+    test.afterEach(() => resetSso());
 
     test('saves the provider from the sidenav page; the secret never comes back', async ({ page, request }) => {
         await page.goto('/', { waitUntil: 'load' });
@@ -20,14 +22,14 @@ test.describe('Admin → SSO', () => {
         await page.getByRole('tab', { name: 'SSO' }).click();
         await expect(page).toHaveURL(/\/admin\/sso$/);
 
-        await page.getByLabel(/Issuer URL/).fill('https://idp.e2e.example');
-        await page.getByLabel(/Client ID/).fill('atlas-e2e');
-        await page.getByLabel(/Client secret/).fill('e2e-client-secret');
-        await page.getByLabel(/Allowed domains/).fill('e2e.atlas, example.org');
-        await page.getByLabel(/Admin group/).fill('atlas-admins');
-        await page.getByRole('button', { name: 'Save' }).click();
+        await oidc(page).getByLabel(/Issuer URL/).fill('https://idp.e2e.example');
+        await oidc(page).getByLabel(/Client ID/).fill('atlas-e2e');
+        await oidc(page).getByLabel(/Client secret/).fill('e2e-client-secret');
+        await oidc(page).getByLabel(/Allowed domains/).fill('e2e.atlas, example.org');
+        await oidc(page).getByLabel(/Admin group/).fill('atlas-admins');
+        await oidc(page).getByRole('button', { name: 'Save' }).click();
         await expect(page.getByText('Single sign-on saved.')).toBeVisible();
-        await expect(page.getByLabel(/Client secret/)).toHaveValue('');
+        await expect(oidc(page).getByLabel(/Client secret/)).toHaveValue('');
         await expect(page.getByText(/A secret is saved/)).toBeVisible();
 
         const org = await (await request.get(`${API}/api/settings`)).json();
@@ -44,18 +46,18 @@ test.describe('Admin → SSO', () => {
 
     test('saves the groups claim and the extra scope', async ({ page }) => {
         await page.goto('/admin/sso', { waitUntil: 'load' });
-        await page.getByLabel(/Issuer URL/).fill('https://idp.e2e.example');
-        await page.getByLabel(/Client ID/).fill('atlas-e2e');
-        await page.getByLabel(/Client secret/).fill('e2e-client-secret');
-        await page.getByLabel(/Allowed domains/).fill('e2e.atlas');
-        await page.getByLabel(/Admin group/).fill('atlas-admins');
-        await page.getByLabel(/Groups claim/).fill('roles');
-        await page.getByLabel(/Extra scope/).fill('');
-        await page.getByRole('button', { name: 'Save' }).click();
+        await oidc(page).getByLabel(/Issuer URL/).fill('https://idp.e2e.example');
+        await oidc(page).getByLabel(/Client ID/).fill('atlas-e2e');
+        await oidc(page).getByLabel(/Client secret/).fill('e2e-client-secret');
+        await oidc(page).getByLabel(/Allowed domains/).fill('e2e.atlas');
+        await oidc(page).getByLabel(/Admin group/).fill('atlas-admins');
+        await oidc(page).getByLabel(/Groups claim/).fill('roles');
+        await oidc(page).getByLabel(/Extra scope/).fill('');
+        await oidc(page).getByRole('button', { name: 'Save' }).click();
         await expect(page.getByText('Single sign-on saved.')).toBeVisible();
 
         await page.reload({ waitUntil: 'load' });
-        await expect(page.getByLabel(/Groups claim/)).toHaveValue('roles');
-        await expect(page.getByLabel(/Extra scope/)).toHaveValue('');
+        await expect(oidc(page).getByLabel(/Groups claim/)).toHaveValue('roles');
+        await expect(oidc(page).getByLabel(/Extra scope/)).toHaveValue('');
     });
 });
