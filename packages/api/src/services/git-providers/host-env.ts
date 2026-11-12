@@ -21,11 +21,16 @@ export function envHost(name: string, fallback: string, example: string): string
 // Set anywhere else it stops every call to that provider rather than being ignored.
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
+/** A test run: `ATLAS_E2E=1` or `NODE_ENV=test`, never `NODE_ENV=production`. Gates every loopback-only test exception (git provider overrides, the log-sink outbound guard). */
+export function isTestRun(): boolean {
+    return (process.env['ATLAS_E2E'] === '1' || process.env['NODE_ENV'] === 'test') && process.env['NODE_ENV'] !== 'production';
+}
+
 /** The loopback-only, test-run-only API override in `name`; null when unset; throws `<name> is a test-only override: …` otherwise. */
 export function testApiBase(name: string, example: string): string | null {
     const raw = (process.env[name] ?? '').trim();
     if (!raw) return null;
-    const testRun = (process.env['ATLAS_E2E'] === '1' || process.env['NODE_ENV'] === 'test') && process.env['NODE_ENV'] !== 'production';
+    const testRun = isTestRun();
     let u: URL | null = null;
     try {
         u = new URL(raw);
