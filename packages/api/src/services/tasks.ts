@@ -102,18 +102,35 @@ async function resolveRepoIds(projectId: string, repoIds: string[] | undefined):
     );
 }
 
+/** Done Tasks `GET /api/tasks` returns at most (most recently done first). */
+export const DONE_LIST_CAP = 500;
+
+const tasksOnly = () => db.selectFrom('items_live').selectAll().where('type', '=', 'task');
+
 export const tasksService = {
-    // Open Tasks plus those done in the last 7 days. The archive is never
-    // listed; older done Tasks are reachable only through `/api/search`.
-    async list(projectId?: string, visible: readonly string[] | null = null): Promise<ITaskListItem[]> {
-        let q = db
-            .selectFrom('items_live')
-            .selectAll()
-            .where('type', '=', 'task')
-            .where(sql<boolean>`(status <> 'done' OR updated_at >= NOW() - INTERVAL '7 days')`);
-        if (projectId) q = q.where('project_id', '=', projectId);
-        q = scopeProjects(q, 'project_id', visible);
-        const rows = await q.orderBy('created_at', 'desc').execute();
+    // Open Tasks plus the most recent `doneCap` done in the last 7 days. The
+    // archive is never listed; older done Tasks are reachable only through
+    // `/api/search`. The cap keeps the response from growing with throughput
+    // (T3 soak: 35k done in 2 h made this 24 MB a call). The table and the
+    // board's Done column (50 a page) show far fewer than 500 at a glance.
+    async list(
+        projectId?: string,
+        visible: readonly string[] | null = null,
+        doneCap = DONE_LIST_CAP
+    ): Promise<ITaskListItem[]> {
+        const scoped = <Q extends ReturnType<typeof tasksOnly>>(q: Q): Q =>
+            scopeProjects(projectId ? (q.where('project_id', '=', projectId) as Q) : q, 'project_id', visible);
+        const recentDone = scoped(tasksOnly())
+            .clearSelect()
+            .select('id')
+            .where('status', '=', 'done')
+            .where(sql<boolean>`updated_at >= NOW() - INTERVAL '7 days'`)
+            .orderBy('updated_at', 'desc')
+            .limit(doneCap);
+        const rows = await scoped(tasksOnly())
+            .where((eb) => eb.or([eb('status', '<>', 'done'), eb('id', 'in', recentDone)]))
+            .orderBy('created_at', 'desc')
+            .execute();
         const tasks = rows.map((r) => rowToTask(r as never));
         const counts = await subTaskCounts(tasks.map((t) => t.id));
         return tasks.map((t) => ({ ...t, sub_task_count: counts.get(t.id) ?? 0 }));

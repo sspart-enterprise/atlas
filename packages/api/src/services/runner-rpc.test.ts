@@ -807,10 +807,14 @@ describe('across replicas: jobs', () => {
     it('j) a dead replica’s jobs are lost and cancelled on the runner', async () => {
         await connect(runner, { instance: 'i1' }, sock);
         const jobId = await insertJob({ runner_id: runner.id, replica_id: 'dead1', status: 'running' });
+        // A replica stopped while a job was only sent (a terminal's checkout cleanup at shutdown, T3) leaves it 'sent'.
+        const sent = await insertJob({ runner_id: runner.id, replica_id: 'dead1', status: 'sent' });
         const other = await insertJob({ runner_id: runner.id, replica_id: peer.id, status: 'running' });
         await loseJobsOf('dead1');
         expect((await jobRow(jobId)).status).toBe('lost');
+        expect((await jobRow(sent)).status).toBe('lost');
         expect((await jobRow(other)).status).toBe('running');
-        expect(sock.of('job.cancel')).toEqual([{ type: 'job.cancel', job_id: jobId }]);
+        expect(sock.of('job.cancel')).toEqual(expect.arrayContaining([{ type: 'job.cancel', job_id: jobId }, { type: 'job.cancel', job_id: sent }]));
+        expect(sock.of('job.cancel')).toHaveLength(2);
     });
 });

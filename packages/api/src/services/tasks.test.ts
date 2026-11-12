@@ -41,7 +41,7 @@ vi.mock('./events-log.js', () => {
     return { eventsLog };
 });
 
-import { tasksService } from './tasks.js';
+import { tasksService, DONE_LIST_CAP } from './tasks.js';
 import { eventsLog } from './events-log.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem, insertProjectRepo } from '../../tests/_items.js';
@@ -122,6 +122,32 @@ describe('tasksService', () => {
 
                 expect((await tasksService.list()).map((e) => e.id)).toEqual([fresh.id]);
                 expect((await tasksService.list('p1')).map((e) => e.id)).toEqual([fresh.id]);
+            } finally {
+                await sql`ALTER TABLE items ENABLE TRIGGER items_set_updated_at`.execute(testDb);
+            }
+        });
+
+        it('list() caps done Tasks to the most recently done, inside the project and visibility scope', async () => {
+            expect(DONE_LIST_CAP).toBe(500);
+            await insertProject('p2', 'BBB');
+            await sql`ALTER TABLE items DISABLE TRIGGER items_set_updated_at`.execute(testDb);
+            try {
+                const open = await tasksService.create({ project_id: 'p1', title: 'open' });
+                const done: string[] = [];
+                for (const [i, pid] of (['p1', 'p1', 'p1', 'p2'] as const).entries()) {
+                    const t = await tasksService.create({ project_id: pid, title: `d${i}` });
+                    await tasksService.transition(t.id, 'done', true);
+                    // p2's Task is the most recently done.
+                    await sql`UPDATE items SET updated_at = NOW() - make_interval(hours => ${4 - i}) WHERE id = ${t.id}`.execute(testDb);
+                    done.push(t.id);
+                }
+                const ids = async (...a: Parameters<typeof tasksService.list>) =>
+                    new Set((await tasksService.list(...a)).map((t) => t.id));
+
+                expect(await ids()).toEqual(new Set([open.id, ...done]));
+                expect(await ids(undefined, null, 2)).toEqual(new Set([open.id, done[2], done[3]]));
+                expect(await ids('p1', null, 2)).toEqual(new Set([open.id, done[1], done[2]]));
+                expect(await ids(undefined, ['p1'], 1)).toEqual(new Set([open.id, done[2]]));
             } finally {
                 await sql`ALTER TABLE items ENABLE TRIGGER items_set_updated_at`.execute(testDb);
             }

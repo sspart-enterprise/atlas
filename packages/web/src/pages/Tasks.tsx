@@ -257,7 +257,8 @@ export function Tasks() {
     }
 
     // Counts the rows on screen, so it follows every filter. Done Tasks older
-    // than 7 days never load here; they are found on the Search page.
+    // than 7 days, or beyond the 500 most recently done, never load here; they
+    // are found on the Search page.
     const readyCount = filtered.filter((t) => t.status === 'ready').length;
 
     return (
