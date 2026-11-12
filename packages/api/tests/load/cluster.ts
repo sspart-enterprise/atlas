@@ -95,19 +95,21 @@ export async function startCluster(p: ILoadParams, count: 1 | 2, runDir: string)
         }
         const replicaIds = await Promise.all(replicas.map((r) => replicaIdOf(r, admin.cookie)));
 
-        // P projects, ≤ 10 Tasks in flight each (max_concurrent_tasks' ceiling, migration 020).
+        // P projects, ≤ 10 Tasks in flight each: the repo's max_concurrent_tasks and the workflow's
+        // max_parallel_runs (default 1, which would serialise each project) both at their ceiling of 10.
         const P = Math.ceil((p.tasks + p.burst) / 10);
         for (const id of workflowsService.templateAgentIds('quick')) await insertAgent({ id, status: 'active' });
         const projects: ICluster['projects'] = [];
         for (let i = 0; i < P; i++) {
-            const id = await insertProject(`load-${i}`, `L${i}`, { git_path: `/srv/load-${i}`, git_url: `https://github.com/load/r${i}.git` });
+            // The prefix must be three capitals (projects_issue_key_prefix_check): LAA, LAB, …
+            const id = await insertProject(`load-${i}`, `L${String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26))}`, { git_path: `/srv/load-${i}`, git_url: `https://github.com/load/r${i}.git` });
             // insertProject gives the one repo the project's id.
             await testDb.updateTable('project_repos').set({ max_concurrent_tasks: 10 }).where('id', '=', id).execute();
             const wf = await workflowsService.createFromTemplate('quick', id);
             const graph = { ...wf.graph, nodes: wf.graph.nodes.map((n) => (n.id === 'check-tests' ? { ...n, command: 'node --test' } : n)) };
             await testDb
                 .updateTable('workflows')
-                .set({ graph: JSON.stringify(graph), raises_pr: false, push_code: true, status: 'active', trigger: 'item_ready' })
+                .set({ graph: JSON.stringify(graph), raises_pr: false, push_code: true, status: 'active', trigger: 'item_ready', max_parallel_runs: 10 })
                 .where('id', '=', wf.id)
                 .execute();
             projects.push({ id, repoId: id, workflowId: wf.id });

@@ -118,7 +118,10 @@ async function runScenario(params: ILoadParams, count: 1 | 2, opts: { kill?: { a
         // S2, second half: once the clients close, the SSE streams and terminal viewers reach 0 (≤ 30 s).
         let closed = await readAll();
         for (const deadline = Date.now() + 30_000; closed.some((e) => e.sse_streams > 0 || e.terminal_viewers > 0) && Date.now() < deadline; closed = await readAll()) await sleep(1000);
-        const db_end = await dbEnd();
+        // S3: a Task's or terminal's last job (a terminal's kill, then its checkout cleanup) is answered just
+        // after the HTTP call that caused it returns, so let in-flight jobs settle (≤ 30 s) before reading.
+        let db_end = await dbEnd();
+        for (const deadline = Date.now() + 30_000; Object.values(db_end).some((n) => n > 0) && Date.now() < deadline; db_end = await dbEnd()) await sleep(1000);
         await sampler.stop();
 
         const replicas = sampler.replicas().map((r, i) => ({ ...r, bus_queue_end: end[i]?.bus.queue ?? r.bus_queue_end }));
