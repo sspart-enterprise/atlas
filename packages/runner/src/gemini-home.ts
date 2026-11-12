@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -46,13 +46,27 @@ export function ensureGeminiAtlasServer(): void {
     const servers = isObj(cfg['mcpServers']) ? cfg['mcpServers'] : {};
     if (JSON.stringify(servers['atlas']) === JSON.stringify(ATLAS_SERVER)) return;
     mkdirSync(dirname(file), { recursive: true });
+    // Through a symlink (dotfiles repos): write the real file, so the link stays a link.
+    const target = existed ? realpathSync(file) : file;
     // Temp file + rename, so a concurrent Gemini start never reads half a file.
-    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
     writeFileSync(tmp, `${JSON.stringify({ ...cfg, mcpServers: { ...servers, atlas: ATLAS_SERVER } }, null, 2)}\n`, {
         encoding: 'utf8',
-        mode: existed ? statSync(file).mode & 0o777 : 0o600,
+        mode: existed ? statSync(target).mode & 0o777 : 0o600,
     });
-    renameSync(tmp, file);
+    try {
+        renameSync(tmp, target);
+    } catch (err) {
+        rmSync(tmp, { force: true });
+        const code = (err as NodeJS.ErrnoException).code;
+        // Windows refuses to replace a file another process holds open (an editor, a running Gemini).
+        if (code === 'EPERM' || code === 'EACCES' || code === 'EBUSY') {
+            throw new Error(
+                `Atlas could not update ${target} (${code}: another program may have it open). Close it and retry, or add this under "mcpServers" by hand: "atlas": ${JSON.stringify(ATLAS_SERVER)}`,
+            );
+        }
+        throw err;
+    }
 }
 
 /**
