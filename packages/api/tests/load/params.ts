@@ -47,18 +47,34 @@ function replicaList(env: NodeJS.ProcessEnv, soak: boolean): Array<1 | 2> {
     return list.map((s) => (s === '1' ? 1 : 2));
 }
 
-/** Only a dedicated load database: its name holds both `_test` and `load`, and no other suite points at it. */
+/** The database name pg would open for `url`: a `?db=` / `?dbname=` query wins over the path, as in pg-connection-string. Null when it is not a URL. */
+function dbNameOf(url: string): string | null {
+    try {
+        const u = new URL(url);
+        return u.searchParams.get('db') ?? u.searchParams.get('dbname') ?? decodeURIComponent(u.pathname.replace(/^\//, ''));
+    } catch {
+        return null;
+    }
+}
+
+/** Only a dedicated load database: its name holds both `_test` and `load`, and no other suite's URL names the same database. */
 function loadDbUrl(env: NodeJS.ProcessEnv): string {
     const url = env['LOAD_DB_URL'] ?? DEFAULT_DB;
-    let name: string;
+    let u: URL;
     try {
-        name = decodeURIComponent(new URL(url).pathname.replace(/^\//, ''));
+        u = new URL(url);
     } catch {
         throw new Error(`LOAD_DB_URL is not a URL: "${url}"`);
     }
+    if (u.protocol !== 'postgres:' && u.protocol !== 'postgresql:') throw new Error(`LOAD_DB_URL must be a postgres:// URL, got "${u.protocol}"`);
+    // pg-connection-string lets the query override the path's database and the host: refuse it rather than guess which one pg opens.
+    if (['db', 'dbname', 'host'].some((k) => u.searchParams.has(k))) throw new Error('LOAD_DB_URL must name its host and database in the URL itself, not in the query');
+    const name = dbNameOf(url) ?? '';
     if (!name.includes('_test') || !name.includes('load')) throw new Error(`LOAD_DB_URL database "${name}" must contain both "_test" and "load" (use atlas_test_load)`);
     for (const other of ['TEST_DATABASE_URL', 'RUNNER_E2E_DATABASE_URL']) {
-        if (env[other] && env[other] === url) throw new Error(`LOAD_DB_URL equals ${other}: the load harness needs its own database`);
+        const raw = env[other];
+        // By name, not by URL: localhost, 127.0.0.1 and another user can all reach the same server.
+        if (raw && (raw === url || dbNameOf(raw) === name)) throw new Error(`LOAD_DB_URL names the same database as ${other} ("${name}"): the load harness needs its own database`);
     }
     return url;
 }

@@ -44,7 +44,8 @@ interface IScenarioResult {
     thresholds: IThresholdResult[];
 }
 
-let live: ICluster | null = null;
+/** Every cluster not yet stopped: a timed-out scenario's promise is never cancelled, so its cluster may outlive its `it`. */
+const live = new Set<ICluster>();
 
 async function machine(): Promise<Record<string, unknown>> {
     const v = await sql<{ version: string; max_connections: string }>`SELECT current_setting('server_version') AS version, current_setting('max_connections') AS max_connections`.execute(testDb);
@@ -74,8 +75,11 @@ async function runScenario(params: ILoadParams, count: 1 | 2, opts: { kill?: { a
     const startedAt = new Date();
     const dir = join(params.outDir, `${startedAt.toISOString().replace(/[:.]/g, '-')}-${count}r${params.soak ? '-soak' : ''}`);
     mkdirSync(dir, { recursive: true });
+    // One scenario at a time on the load DB: stop any cluster a timed-out scenario left running before truncating under it.
+    await Promise.all([...live].map((c) => c.stop()));
+    live.clear();
     const c = await startCluster(params, count, dir);
-    live = c;
+    live.add(c);
     let killTimer: NodeJS.Timeout | null = null;
     /** Best-effort stops for a run that fails part way: no drain, just no timers left behind. */
     const halt: Array<() => unknown> = [];
@@ -223,7 +227,7 @@ async function runScenario(params: ILoadParams, count: 1 | 2, opts: { kill?: { a
     } finally {
         if (killTimer) clearTimeout(killTimer);
         await c.stop();
-        live = null;
+        live.delete(c);
     }
 }
 
@@ -235,7 +239,7 @@ const ran = new Map<1 | 2, IScenarioResult>();
 
 describe('load', () => {
     afterAll(async () => {
-        await live?.stop();
+        await Promise.all([...live].map((c) => c.stop()));
         await closeTestDb();
     });
 

@@ -65,13 +65,22 @@ export interface IReplicaProcess {
 
 /**
  * Boots `src/main.ts` on `port` and resolves once `/api/ready` answers 200.
- * The child env is this process's, scrubbed of the owner's debug and licence
- * exports (set to '' so the root `.env` cannot fill them back in), with its
- * own data and workspace dirs (removed when it exits) and its own MCP port.
- * `opts.env` is spread last. Never sets NODE_ENV=production (cookie and
- * loopback rules change).
+ * The child env is this process's, scrubbed of the owner's debug, licence,
+ * test-mode, proxy and git-host exports (set to '' so the root `.env` cannot
+ * fill them back in), with its own data and workspace dirs (removed when it
+ * exits) and its own MCP port. `opts.env` is spread over that, but never over
+ * the ports, the bind host, DATABASE_URL or ATLAS_MASTER_KEY: those are
+ * always set here, so the child's dotenv can never fill them from the root
+ * `.env` (the dev `atlas` DB and the real key). Never sets NODE_ENV=production
+ * (cookie and loopback rules change).
  */
 export async function startReplicaProcess(opts: { port: number; publicUrl: string; env?: NodeJS.ProcessEnv }): Promise<IReplicaProcess> {
+    const databaseUrl = opts.env?.['DATABASE_URL'] ?? process.env['DATABASE_URL'];
+    const masterKey = opts.env?.['ATLAS_MASTER_KEY'] ?? process.env['ATLAS_MASTER_KEY'];
+    if (!databaseUrl || !masterKey) throw new Error('startReplicaProcess needs DATABASE_URL and ATLAS_MASTER_KEY: unset, the child would read them from the root .env');
+    const apiPort = assertNotDevPort(opts.port);
+    const mcpPort = assertNotDevPort(await freePort());
+    // After the port checks, so a refused port leaves no dir behind.
     const dir = mkdtempSync(join(tmpdir(), 'atlas-replica-'));
     const env: NodeJS.ProcessEnv = {
         ...process.env,
@@ -81,17 +90,25 @@ export async function startReplicaProcess(opts: { port: number; publicUrl: strin
         ATLAS_LICENSE: '',
         ATLAS_LAN_ACCESS: '',
         ATLAS_MCP_TOKEN: '',
-        ATLAS_BIND_HOST: '127.0.0.1',
+        ATLAS_E2E: '',
+        ATLAS_TRUST_PROXY: '',
+        ATLAS_PERF: '',
+        ATLAS_GITHUB_HOST: '',
+        ATLAS_GITLAB_HOST: '',
+        ATLAS_BITBUCKET_DC_HOST: '',
         ATLAS_DATA_DIR: join(dir, 'data'),
         ATLAS_WORKSPACE_PATH: join(dir, 'workspace'),
-        DATABASE_URL: process.env['DATABASE_URL'],
-        API_PORT: String(assertNotDevPort(opts.port)),
-        ATLAS_MCP_PORT: String(assertNotDevPort(await freePort())),
         ATLAS_EXECUTION: 'runner',
         ATLAS_PUBLIC_URL: opts.publicUrl,
-        ATLAS_MASTER_KEY: process.env['ATLAS_MASTER_KEY'],
         ATLAS_LOG_FILE: 'off',
         ...opts.env,
+        ATLAS_BIND_HOST: '127.0.0.1',
+        API_PORT: String(apiPort),
+        ATLAS_MCP_PORT: String(mcpPort),
+        DATABASE_URL: databaseUrl,
+        ATLAS_MASTER_KEY: masterKey,
+        // Read only by the parent-watch preload: the dir an orphan removes on exit.
+        ATLAS_REPLICA_TMP: dir,
     };
     const child = spawn(process.execPath, ['--import', 'tsx', '--import', PARENT_WATCH, 'src/main.ts'], { cwd: API_DIR, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let out = '';
