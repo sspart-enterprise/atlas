@@ -191,7 +191,10 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                            <Chip label={s.team_key} title={s.team_name} size="small" sx={{ fontFamily: MONO, fontSize: 11 }} />
+                            <Chip label={s.team_key} size="small" sx={{ fontFamily: MONO, fontSize: 11 }} />
+                            <Typography component="span" sx={{ fontSize: 13 }}>
+                                {s.team_name}
+                            </Typography>
                             {s.labels.map((l) => (
                                 <Chip key={l} label={l} size="small" variant="outlined" sx={{ fontSize: 11 }} />
                             ))}
@@ -408,7 +411,11 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                     slotProps={{ select: { multiple: true } }}
                     fullWidth
                     error={effectiveRepos.length === 0}
-                    helperText="The repos these Tasks work on; the first holds the Task-wide files."
+                    helperText={
+                        effectiveRepos.length === 0
+                            ? 'Pick at least one repo: an imported Task needs a repo to work on.'
+                            : 'The repos these Tasks work on; the first holds the Task-wide files.'
+                    }
                 >
                     {repos.map((r) => (
                         <MenuItem key={r.id} value={r.id}>
