@@ -123,15 +123,22 @@ export const bitbucket: GitProvider = {
                     // git allows `"` and `\` in a branch name; inside a BBQL string both must be backslash-escaped.
                     const q = encodeURIComponent(`source.branch.name="${branch.replace(/["\\]/g, '\\$&')}"`);
                     const r = await bbRequest<{ values?: unknown }>(base, 'GET', `${repo}/pullrequests?state=OPEN&q=${q}`, token);
-                    const pr = (r.ok && Array.isArray(r.body.values) ? r.body.values[0] : undefined) as (BbPr & { id?: unknown; reviewers?: { uuid?: unknown }[] }) | undefined;
+                    const pr = (r.ok && Array.isArray(r.body.values) ? r.body.values[0] : undefined) as (BbPr & { id?: unknown }) | undefined;
                     const url = pr?.links?.html?.href;
                     if (typeof pr?.id !== 'number' || typeof url !== 'string') return null;
                     const prApi = `${repo}/pullrequests/${pr.id}`;
-                    // The PUT replaces the reviewer list when it is omitted: send them back.
-                    const reviewers = (Array.isArray(pr.reviewers) ? pr.reviewers : []).flatMap((r) => (typeof r.uuid === 'string' ? [{ uuid: r.uuid }] : []));
                     return {
                         url,
-                        update: async (t) => (await bbRequest(base, 'PUT', prApi, t, { title, description: body, reviewers })).ok,
+                        update: async (t) => {
+                            // The PUT replaces the reviewer list, and the list response above omits it:
+                            // read the full PR and send its reviewers back. Unreadable → leave them out, as before.
+                            const full = await bbRequest<{ reviewers?: unknown }>(base, 'GET', prApi, t);
+                            const reviewers =
+                                full.ok && Array.isArray(full.body.reviewers)
+                                    ? (full.body.reviewers as { uuid?: unknown }[]).flatMap((v) => (typeof v.uuid === 'string' ? [{ uuid: v.uuid }] : []))
+                                    : undefined;
+                            return (await bbRequest(base, 'PUT', prApi, t, { title, description: body, ...(reviewers ? { reviewers } : {}) })).ok;
+                        },
                         comment: async (t) => {
                             // Best-effort: the PR exists either way.
                             await bbRequest(base, 'POST', `${prApi}/comments`, t, { content: { raw: body } });
