@@ -550,7 +550,9 @@ const syslogHost = z
     .trim()
     .min(1)
     .max(255)
-    .refine((v) => !v.includes('://') && !v.includes('/'), { message: 'Host only, without a scheme or path' });
+    .refine((v) => !v.includes('://') && !v.includes('/'), { message: 'Host only, without a scheme or path' })
+    // A DNS name, IPv4, or an IPv6 literal (bare or bracketed): no whitespace, control characters, `@`, `?`, `#` or `\`.
+    .refine((v) => /^(?:[A-Za-z0-9.-]+|\[?[0-9A-Fa-f:.]+\]?)$/.test(v), { message: 'Host only, without a scheme or path' });
 const syslogPort = z.number().int().min(1).max(65535);
 
 /** POST /api/admin/log-sinks */
