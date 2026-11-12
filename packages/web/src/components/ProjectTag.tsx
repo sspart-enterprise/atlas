@@ -2,6 +2,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { keyActivate } from '../utils/keyActivate.js';
 
 interface Props {
     projectId?: string;
@@ -26,6 +27,7 @@ export function ProjectTag({ projectId, name, size = 'sm', clickable = false }: 
     return (
         <Box
             onClick={handleClick}
+            {...keyActivate(handleClick && (() => navigate(`/projects/${projectId}`)), 'link')}
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',

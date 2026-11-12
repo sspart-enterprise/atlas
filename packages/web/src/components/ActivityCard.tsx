@@ -346,6 +346,7 @@ function CommentRow({
                                 value={draft}
                                 onChange={(e) => setDraft(e.target.value)}
                                 slotProps={{
+                                    htmlInput: { 'aria-label': 'Edit comment' },
                                     input: {
                                         sx: {
                                             fontSize: 13,
@@ -878,6 +879,7 @@ export function ConversationCard({
                                 : undefined
                         }
                         slotProps={{
+                            htmlInput: { 'aria-label': 'Comment' },
                             input: {
                                 sx: {
                                     fontSize: 13,

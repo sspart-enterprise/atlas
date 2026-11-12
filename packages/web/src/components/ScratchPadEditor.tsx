@@ -155,6 +155,7 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
     return (
         <>
             <Dialog
+                aria-label="Scratch pad note"
                 open={open}
                 onClose={flushAndClose}
                 maxWidth="md"
@@ -180,6 +181,7 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                     }}
                 >
                     <TextField
+                        slotProps={{ htmlInput: { 'aria-label': 'Title' } }}
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         placeholder="Title (auto from first 3 words if blank)"

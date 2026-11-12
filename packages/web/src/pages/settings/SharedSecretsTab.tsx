@@ -379,6 +379,7 @@ export function SharedSecretsTab() {
                             }}
                         >
                             <InputBase
+                                inputProps={{ 'aria-label': 'Secret name' }}
                                 value={row.key}
                                 onChange={(e) =>
                                     updateRow(row.rid, { key: e.target.value.toUpperCase() })
@@ -400,6 +401,11 @@ export function SharedSecretsTab() {
                                 }}
                             />
                             <TextField
+                                slotProps={{
+                                    htmlInput: {
+                                        'aria-label': `Value of ${row.key || 'new secret'}`,
+                                    },
+                                }}
                                 value={row.revealedValue ?? row.value}
                                 onChange={(e) => {
                                     // Typing into the field is "replace the

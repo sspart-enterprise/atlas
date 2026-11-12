@@ -158,6 +158,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
             >
                 <FormRow label="Site URL">
                     <TextField
+                        slotProps={{ htmlInput: { 'aria-label': 'Site URL' } }}
                         fullWidth
                         size="small"
                         value={siteUrl}
@@ -168,6 +169,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                 </FormRow>
                 <FormRow label="Email">
                     <TextField
+                        slotProps={{ htmlInput: { 'aria-label': 'Email' } }}
                         fullWidth
                         size="small"
                         type="email"
@@ -301,6 +303,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                 </FormRow>
                 <FormRow label="Extra fields">
                     <TextField
+                        slotProps={{ htmlInput: { 'aria-label': 'Extra fields' } }}
                         fullWidth
                         size="small"
                         value={extra}

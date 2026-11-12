@@ -130,6 +130,15 @@ Do not invent a new subtitle shape (no status pills, no bold-keyword paragraphs 
 - IDs and paths: `sx={{ fontFamily: '"JetBrains Mono", monospace' }}`
 - Section labels (uppercase): `<Typography variant="overline">`
 
+## Accessibility Rules
+
+- One `h1` per page: `PageHeader`, `PAGE_TITLE_SX` with `variant="h1"`, or `HeroEmptyState titleComponent="h1"` when the empty state is the whole page. A page with no visible title gets a `VISUALLY_HIDDEN` `h1`.
+- An icon-only `IconButton` has an `aria-label`. A `Tooltip` names its direct child only, so a button wrapped in a `<span>` needs its own label.
+- Every input has a label: `label=`, or `slotProps={{ htmlInput: { 'aria-label': … } }}` when the visible label is a separate `Typography` (`FormRow` does not associate one). For an `Autocomplete` input, spread `params.inputProps` first.
+- A `Dialog` without a `DialogTitle` gets `aria-labelledby` pointing at its heading's `id`.
+- An element with an `onClick` that is not a button or link spreads `keyActivate(fn)` (`utils/keyActivate.ts`) for a role, a tab stop and Enter/Space. A clickable table row keeps its row role and puts a real link in a cell.
+- Streamed output is `role="log"` with an `aria-label`. Never remove the focus ring: no `outline: 'none'` on `:focus-visible` (the theme's `FOCUS_RING` applies).
+
 ## Component Naming
 
 - Page components: `Dashboard.tsx`, `AgentsLibrary.tsx` (PascalCase)

@@ -7,6 +7,7 @@ import type { QueueItem } from '../../api/types.js';
 import { StatusPill } from './StatusPill.js';
 import { itemPath } from '../../utils/itemPath.js';
 import type { AgentSummary } from '../../api/types.js';
+import { keyActivate } from '../../utils/keyActivate.js';
 
 interface IInMotionRowProps {
     row: QueueItem;
@@ -54,6 +55,7 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
     return (
         <Box
             onClick={() => navigate(itemPath(row.issue_type, row.id))}
+            {...keyActivate(() => navigate(itemPath(row.issue_type, row.id)), 'link')}
             sx={{
                 display: 'flex',
                 alignItems: 'center',

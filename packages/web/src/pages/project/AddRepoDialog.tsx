@@ -182,6 +182,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
 
     return (
         <Dialog
+            aria-labelledby="add-repo-title"
             open
             onClose={busy ? undefined : onClose}
             maxWidth="sm"
@@ -196,7 +197,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
         >
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, p: 4, pb: 0 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <FormHeading>Add repo</FormHeading>
+                    <FormHeading id="add-repo-title">Add repo</FormHeading>
                     <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
                         Tasks in this project can then pick it alongside the others.
                     </Typography>

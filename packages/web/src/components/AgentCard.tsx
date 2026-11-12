@@ -37,6 +37,7 @@ import {
 } from '../pages/agents/agentViewModel.js';
 import { formatCostUsd } from '../utils/formatCost.js';
 import { LiveDot } from './LiveDot.js';
+import { keyActivate } from '../utils/keyActivate.js';
 
 interface Props {
     agent: IAgent;
@@ -289,6 +290,8 @@ export function AgentCard({
                                     e.stopPropagation();
                                     onToggleFavorite();
                                 }}
+                                {...keyActivate(onToggleFavorite)}
+                                aria-pressed={isFavorite}
                                 sx={{
                                     width: 28,
                                     height: 28,

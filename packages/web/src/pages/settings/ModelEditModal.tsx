@@ -89,6 +89,7 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
 
     return (
         <Dialog
+            aria-labelledby="model-edit-title"
             open={open}
             onClose={onClose}
             maxWidth="sm"
@@ -97,6 +98,7 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
         >
             <Box sx={{ p: 5 }}>
                 <Typography
+                    id="model-edit-title"
                     sx={{
                         fontSize: 18,
                         fontWeight: 700,
@@ -149,6 +151,7 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
                             Note
                         </Typography>
                         <TextField
+                            slotProps={{ htmlInput: { 'aria-label': 'Note' } }}
                             fullWidth
                             size="small"
                             value={note}

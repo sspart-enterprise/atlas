@@ -6,9 +6,10 @@ import { ATLAS_PALETTE } from '../theme/tokens.js';
 // own spacing; the caller's layout controls margin. Replaces the
 // `<Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate }}>`
 // snippet repeated across ~10 sites.
-export function FormHeading({ children }: { children: ReactNode }) {
+export function FormHeading({ children, id }: { children: ReactNode; id?: string }) {
     return (
         <Typography
+            id={id}
             sx={{
                 fontSize: 16,
                 fontWeight: 600,

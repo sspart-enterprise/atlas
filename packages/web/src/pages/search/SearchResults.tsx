@@ -16,6 +16,7 @@ import {
 } from './searchViewModel.js';
 import { getAgentView } from '../agents/agentViewModel.js';
 import { itemPath } from '../../utils/itemPath.js';
+import { keyActivate } from '../../utils/keyActivate.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -198,6 +199,7 @@ export function SearchResults({
                                     <Box
                                         key={`${hit.type}:${hit.id}`}
                                         onClick={() => open(hit)}
+                                        {...keyActivate(() => open(hit), 'link')}
                                         sx={{
                                             display: 'flex',
                                             flexDirection: 'column',

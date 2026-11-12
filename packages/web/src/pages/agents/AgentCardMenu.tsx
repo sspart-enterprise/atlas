@@ -6,6 +6,7 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Divider from '@mui/material/Divider';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { keyActivate } from '../../utils/keyActivate.js';
 
 export interface AgentCardMenuActions {
     onOpen?: () => void;
@@ -41,6 +42,9 @@ export function AgentCardMenu({ actions }: { actions: AgentCardMenuActions }) {
             <Box
                 ref={anchorRef}
                 onClick={handleTrigger}
+                {...keyActivate(() => setOpen(true))}
+                aria-label="Agent actions"
+                aria-haspopup="menu"
                 sx={{
                     width: 28,
                     height: 28,

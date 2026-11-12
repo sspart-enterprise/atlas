@@ -71,6 +71,7 @@ function Kbd({ children }: { children: React.ReactNode }) {
 export function ShortcutsDialog({ open, onClose }: IShortcutsDialogProps) {
     return (
         <Dialog
+            aria-labelledby="shortcuts-title"
             open={open}
             onClose={onClose}
             maxWidth="sm"
@@ -97,6 +98,7 @@ export function ShortcutsDialog({ open, onClose }: IShortcutsDialogProps) {
         >
             <Box>
                 <Typography
+                    id="shortcuts-title"
                     sx={{
                         fontSize: 18,
                         fontWeight: 600,

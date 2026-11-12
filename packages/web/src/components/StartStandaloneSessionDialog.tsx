@@ -122,6 +122,7 @@ export function StartStandaloneSessionDialog({
 
     return (
         <Dialog
+            aria-labelledby="start-standalone-title"
             open={open}
             onClose={handleClose}
             fullWidth
@@ -149,6 +150,7 @@ export function StartStandaloneSessionDialog({
                     <FolderOpenRounded sx={{ color: accent, fontSize: 22, mt: 0.25 }} />
                     <Box sx={{ minWidth: 0 }}>
                         <Typography
+                            id="start-standalone-title"
                             sx={{
                                 fontSize: 18,
                                 fontWeight: 700,
@@ -165,6 +167,7 @@ export function StartStandaloneSessionDialog({
                     </Box>
                 </Box>
                 <IconButton
+                    aria-label="Close"
                     onClick={handleClose}
                     size="small"
                     disabled={isPending}

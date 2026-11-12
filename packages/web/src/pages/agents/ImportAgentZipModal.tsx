@@ -12,6 +12,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { keyActivate } from '../../utils/keyActivate.js';
 
 interface Props {
     open: boolean;
@@ -93,6 +94,7 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
                 </Typography>
                 <Box
                     onClick={() => fileRef.current?.click()}
+                    {...keyActivate(() => fileRef.current?.click())}
                     sx={{
                         border: `2px dashed ${ATLAS_PALETTE.slate06}`,
                         borderRadius: 2,

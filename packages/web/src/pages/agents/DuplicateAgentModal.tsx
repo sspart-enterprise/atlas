@@ -127,6 +127,7 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
 
     return (
         <Dialog
+            aria-labelledby="duplicate-agent-title"
             open={open}
             onClose={view === 'submitting' ? undefined : onClose}
             maxWidth="sm"
@@ -168,7 +169,7 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                     )}
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <FormHeading>
+                    <FormHeading id="duplicate-agent-title">
                         {view === 'confirm' && 'Duplicate agent?'}
                         {view === 'submitting' && 'Duplicating agent…'}
                         {view === 'success' && 'Agent duplicated'}
@@ -184,7 +185,7 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                     </Typography>
                 </Box>
                 {view !== 'submitting' && (
-                    <IconButton onClick={onClose} size="small">
+                    <IconButton onClick={onClose} size="small" aria-label="Close">
                         <CloseRounded sx={{ color: ATLAS_PALETTE.slate60 }} />
                     </IconButton>
                 )}
@@ -287,6 +288,7 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             New agent name
                         </Typography>
                         <TextField
+                            slotProps={{ htmlInput: { 'aria-label': 'New agent name' } }}
                             fullWidth
                             size="small"
                             value={name}

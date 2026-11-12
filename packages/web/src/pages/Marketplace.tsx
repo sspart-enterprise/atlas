@@ -187,6 +187,7 @@ export function Marketplace() {
                         }}
                     >
                         <TextField
+                            slotProps={{ htmlInput: { 'aria-label': 'Search marketplace' } }}
                             size="small"
                             placeholder="Search marketplace"
                             value={query}

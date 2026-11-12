@@ -81,6 +81,7 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
         <Dialog
             open={open}
             onClose={handleClose}
+            aria-labelledby="add-pr-link-title"
             PaperProps={{ sx: { width: 520, maxWidth: '90vw', borderRadius: 2 } }}
         >
             <Box sx={{ p: 3 }}>
@@ -93,7 +94,9 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
                     }}
                 >
                     <Box>
-                        <Typography sx={{ fontSize: 16, fontWeight: 600 }}>Add PR link</Typography>
+                        <Typography id="add-pr-link-title" sx={{ fontSize: 16, fontWeight: 600 }}>
+                            Add PR link
+                        </Typography>
                         <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
                             Attach a pull request or merge request from a configured git host.
                         </Typography>

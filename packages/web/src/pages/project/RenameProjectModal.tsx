@@ -56,6 +56,7 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
 
     return (
         <Dialog
+            aria-labelledby="rename-project-title"
             open={open}
             onClose={updateProject.isPending ? undefined : onClose}
             maxWidth="sm"
@@ -100,6 +101,7 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                             <Typography
+                                id="rename-project-title"
                                 sx={{
                                     fontSize: 16,
                                     fontWeight: 600,

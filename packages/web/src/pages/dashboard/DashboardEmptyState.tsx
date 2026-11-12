@@ -47,6 +47,7 @@ export function DashboardEmptyState({
     return (
         <>
             <HeroEmptyState
+                titleComponent="h1"
                 icon={
                     <FolderOpenRounded
                         sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 28 }}

@@ -157,6 +157,7 @@ export function LinkPickerDialog({
         <Dialog
             open={open}
             onClose={onClose}
+            aria-labelledby="link-picker-title"
             maxWidth={false}
             PaperProps={{
                 sx: {
@@ -187,6 +188,7 @@ export function LinkPickerDialog({
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography
+                        id="link-picker-title"
                         sx={{
                             fontSize: 18,
                             fontWeight: 700,

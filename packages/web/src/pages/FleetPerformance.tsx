@@ -11,7 +11,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { Suspense } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 
 import type { FleetAgentRow, FleetDelivery, FleetWindowDays } from '../api/types.js';
 import { EmptyState } from '../components/EmptyState.js';
@@ -109,7 +109,15 @@ function AgentRow({ row, onOpen }: { row: FleetAgentRow; onOpen: () => void }) {
                             background: row.accent_color ?? ATLAS_PALETTE.slate40,
                         }}
                     />
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}>{row.name}</Typography>
+                    {/* The row click is for the mouse; this link is the keyboard and screen-reader path. */}
+                    <Typography
+                        component={RouterLink}
+                        to={`/agents/${row.agent_id}?tab=performance`}
+                        onClick={(e) => e.stopPropagation()}
+                        sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate, textDecoration: 'none' }}
+                    >
+                        {row.name}
+                    </Typography>
                 </Box>
             </TableCell>
             <TableCell align="right" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>

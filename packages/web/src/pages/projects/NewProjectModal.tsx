@@ -181,6 +181,7 @@ export function NewProjectModal({ open, onClose }: Props) {
 
     return (
         <Dialog
+            aria-labelledby="new-project-title"
             open={open}
             onClose={submitting ? undefined : onClose}
             maxWidth="sm"
@@ -191,6 +192,7 @@ export function NewProjectModal({ open, onClose }: Props) {
                 <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 4 }}>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Typography
+                            id="new-project-title"
                             component="h2"
                             sx={{ fontSize: 18, fontWeight: 600, color: ATLAS_PALETTE.slate }}
                         >

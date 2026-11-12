@@ -271,6 +271,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
 
     return (
         <Dialog
+            aria-labelledby="delete-project-title"
             open={open}
             onClose={handleClose}
             maxWidth="md"
@@ -316,7 +317,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                     )}
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <FormHeading>
+                    <FormHeading id="delete-project-title">
                         {view === 'confirm' && 'Delete project?'}
                         {view === 'deleting' && 'Deleting project…'}
                         {view === 'success' && 'Project deleted'}
@@ -525,6 +526,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                             to confirm.
                                         </Alert>
                                         <TextField
+                                            slotProps={{ htmlInput: { 'aria-label': 'Project name to confirm' } }}
                                             fullWidth
                                             size="small"
                                             value={confirmInput}

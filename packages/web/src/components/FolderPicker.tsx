@@ -309,6 +309,7 @@ export function FolderPicker(props: Props) {
                         <Tooltip title="Up">
                             <span>
                                 <IconButton
+                                    aria-label="Up one folder"
                                     size="small"
                                     onClick={() => void goUp()}
                                     disabled={

@@ -233,6 +233,7 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
 
     return (
         <Dialog
+            aria-labelledby="reclone-project-title"
             open={open}
             onClose={handleClose}
             maxWidth="md"
@@ -274,7 +275,7 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                     )}
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <FormHeading>
+                    <FormHeading id="reclone-project-title">
                         {view === 'confirm' && 'Pull from remote?'}
                         {view === 'running' && 'Pulling from remote…'}
                         {view === 'success' && 'Pulled from remote'}

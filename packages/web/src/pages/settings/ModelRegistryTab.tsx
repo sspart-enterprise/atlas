@@ -312,6 +312,7 @@ function ConfirmRemoveModelDialog({
 
     return (
         <Dialog
+            aria-labelledby="remove-model-title"
             open={model !== null}
             onClose={busy ? undefined : onCancel}
             maxWidth="xs"
@@ -335,7 +336,7 @@ function ConfirmRemoveModelDialog({
                         <DeleteOutlineRounded sx={{ color: ATLAS_PALETTE.error, fontSize: 20 }} />
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <FormHeading>Remove this model?</FormHeading>
+                        <FormHeading id="remove-model-title">Remove this model?</FormHeading>
                         <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
                             <strong>{model?.model_name ?? ''}</strong> will be removed from{' '}
                             {cliLabel}. Only models nothing depends on can be removed — if any agent

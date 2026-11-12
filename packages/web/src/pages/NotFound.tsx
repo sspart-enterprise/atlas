@@ -10,6 +10,7 @@ export function NotFound() {
     const { pathname } = useLocation();
     return (
         <HeroEmptyState
+            titleComponent="h1"
             icon={<SearchOffRounded sx={{ fontSize: 28, color: ATLAS_PALETTE.brandBlue }} />}
             title="Page not found"
             description={`Nothing lives at ${pathname}.`}

@@ -5,6 +5,7 @@ import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
+import { keyActivate } from '../utils/keyActivate.js';
 
 interface Props {
     title: string;
@@ -132,6 +133,7 @@ export function EditableMarkdownCard({
                         onChange={(e) => setDraft(e.target.value)}
                         placeholder={placeholder ?? ''}
                         slotProps={{
+                            htmlInput: { 'aria-label': title },
                             input: {
                                 sx: {
                                     fontSize: 14,
@@ -178,6 +180,7 @@ export function EditableMarkdownCard({
             ) : (
                 <Typography
                     onClick={startEdit}
+                    {...keyActivate(startEdit)}
                     sx={{
                         fontSize: 13,
                         color: ATLAS_PALETTE.slate40,

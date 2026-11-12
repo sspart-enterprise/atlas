@@ -244,6 +244,7 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                         <TextField
                             {...params}
                             autoFocus
+                            inputProps={{ ...params.inputProps, 'aria-label': 'Labels' }}
                             placeholder={labels.length === 0 ? 'Type a label…' : ''}
                             variant="outlined"
                             slotProps={{
@@ -306,7 +307,6 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                         transition:
                             'border-color 120ms ease, color 120ms ease, background 120ms ease',
                         '&:hover, &:focus-visible': {
-                            outline: 'none',
                             borderColor: ATLAS_PALETTE.brandBlue,
                             color: ATLAS_PALETTE.brandBlue,
                             background: ATLAS_PALETTE.cloud,
@@ -341,7 +341,6 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                         cursor: 'pointer',
                         transition: 'background 120ms ease',
                         '&:hover, &:focus-visible': {
-                            outline: 'none',
                             background: ATLAS_PALETTE.cloud,
                         },
                     }}

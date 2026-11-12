@@ -1,5 +1,5 @@
 import { useProjectRole, useUsers } from '../hooks/useTeam.js';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -45,8 +45,14 @@ import { useDraftGuard } from '../hooks/useDraftGuard.js';
 import { IssueDetailShell, IssueDetailLoading } from './issues/IssueDetailShell.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { relativeTime } from '../utils/time.js';
-import { ReorderSubTasksDialog } from './tasks/ReorderSubTasksDialog.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
 import { useSetPageTitle } from '../components/shell/index.js';
+
+// Opened only on demand, so its chunk stays off the first visit (bundle budget, ADR 0031).
+const ReorderSubTasksDialog = lazyNamed(
+    () => import('./tasks/ReorderSubTasksDialog.js'),
+    'ReorderSubTasksDialog'
+);
 
 const CARD_SX = {
     background: ATLAS_PALETTE.white,
@@ -383,7 +389,9 @@ export function TaskDetail() {
                             totalCostUsd={totalCostUsd}
                             worktreeBranch={task.worktree_branch}
                             worktreePath={task.worktree_path}
-                            repoProviders={taskRepos(projectRepos, task.repo_ids).map((r) => r.provider)}
+                            repoProviders={taskRepos(projectRepos, task.repo_ids).map(
+                                (r) => r.provider
+                            )}
                         />
                         <ActivityLogCard
                             issueType="task"
@@ -492,11 +500,13 @@ export function TaskDetail() {
                 />
 
                 {reordering && (
-                    <ReorderSubTasksDialog
-                        taskId={task.id}
-                        subTasks={subTasks}
-                        onClose={() => setReordering(false)}
-                    />
+                    <Suspense fallback={null}>
+                        <ReorderSubTasksDialog
+                            taskId={task.id}
+                            subTasks={subTasks}
+                            onClose={() => setReordering(false)}
+                        />
+                    </Suspense>
                 )}
 
                 {adding && (

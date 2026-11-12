@@ -7,6 +7,7 @@ import type { AwaitingItem } from '../../api/types.js';
 import { KindIcon } from '../../components/KindIcon.js';
 import { StatusPill } from './StatusPill.js';
 import { itemPath } from '../../utils/itemPath.js';
+import { keyActivate } from '../../utils/keyActivate.js';
 
 interface IAwaitingYouRowProps {
     row: AwaitingItem;
@@ -42,6 +43,7 @@ export function AwaitingYouRow({ row }: IAwaitingYouRowProps) {
     return (
         <Box
             onClick={go}
+            {...keyActivate(go, 'link')}
             sx={{
                 display: 'flex',
                 // xs: vertical card-style row so the title gets full width

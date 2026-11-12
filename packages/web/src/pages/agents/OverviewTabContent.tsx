@@ -82,6 +82,7 @@ export function OverviewTabContent({ agent, view }: Props) {
                 {editingDescription ? (
                     <Box>
                         <TextField
+                            slotProps={{ htmlInput: { 'aria-label': 'Description' } }}
                             fullWidth
                             multiline
                             minRows={3}
@@ -153,6 +154,7 @@ export function OverviewTabContent({ agent, view }: Props) {
                 <CliUnavailableAlert cli={cli} sx={{ mb: 2 }} />
                 <FormRow label="CLI">
                     <Select
+                        inputProps={{ 'aria-label': 'CLI' }}
                         size="small"
                         value={cli}
                         onChange={(e) => handleCliChange(e.target.value as IAgent['cli'])}
@@ -184,6 +186,7 @@ export function OverviewTabContent({ agent, view }: Props) {
                 </FormRow>
                 <FormRow label="Effort">
                     <Select
+                        inputProps={{ 'aria-label': 'Effort' }}
                         size="small"
                         value={effort}
                         onChange={(e) => setEffort(e.target.value as IAgent['effort'])}
@@ -278,6 +281,7 @@ function RoleSection({ agent }: { agent: IAgent }) {
         <FormSection label="Role">
             <FormRow label="Designation">
                 <TextField
+                    slotProps={{ htmlInput: { 'aria-label': 'Designation' } }}
                     size="small"
                     fullWidth
                     value={designation}

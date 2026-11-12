@@ -12,6 +12,7 @@ import { useScratchPadList, useCreateScratchPad } from '../hooks/useScratchPad.j
 import { useToast } from '../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { keyActivate } from '../utils/keyActivate.js';
 
 // P12 — Scratch Pad page. Tile-grid of free-form markdown notes that don't
 // belong to any project / agent / issue. The list is rendered as a
@@ -142,6 +143,7 @@ function TileCard({ tile, onOpen }: TileCardProps) {
     return (
         <Box
             onClick={onOpen}
+            {...keyActivate(onOpen)}
             sx={{
                 display: 'flex',
                 flexDirection: 'column',

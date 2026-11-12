@@ -130,6 +130,7 @@ export function LabelsFormField({ labels, onChange, suggestions, helperText }: P
                 renderInput={(params) => (
                     <TextField
                         {...params}
+                        inputProps={{ ...params.inputProps, 'aria-label': 'Labels' }}
                         placeholder={labels.length === 0 ? 'Type a label and press Enter…' : ''}
                         helperText={helperText}
                         sx={{

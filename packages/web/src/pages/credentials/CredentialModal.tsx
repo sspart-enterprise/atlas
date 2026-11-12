@@ -351,6 +351,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
 
     return (
         <Dialog
+            aria-labelledby="credential-modal-title"
             open={open}
             onClose={handleClose}
             maxWidth="sm"
@@ -398,7 +399,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                     </Box>
                 )}
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <FormHeading>
+                    <FormHeading id="credential-modal-title">
                         {view === 'kind' && 'Add credential'}
                         {view === 'form' &&
                             (mode.kind === 'edit'

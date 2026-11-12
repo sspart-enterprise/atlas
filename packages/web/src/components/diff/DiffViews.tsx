@@ -6,6 +6,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { DiffLineText } from './DiffLineText.js';
 import { rowKey, type SplitViewRow, type UnifiedViewRow } from './diffRows.js';
+import { keyActivate } from '../../utils/keyActivate.js';
 
 // 2026-08-04 — Terminal finalize diff, the two row renderers.
 //
@@ -80,6 +81,7 @@ function HunkSeparator({ label, skipped, onExpand, canExpand }: HunkRowProps) {
             alignItems="center"
             spacing={1}
             onClick={canExpand ? onExpand : undefined}
+            {...keyActivate(canExpand ? onExpand : undefined)}
             sx={{
                 ...monoSx,
                 minHeight: LINE_H,

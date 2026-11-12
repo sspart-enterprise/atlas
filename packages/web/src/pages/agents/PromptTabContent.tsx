@@ -12,6 +12,7 @@ import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { relativeTime } from './agentViewModel.js';
 import { MarkdownPreview } from '../../components/MarkdownPreview.js';
+import { keyActivate } from '../../utils/keyActivate.js';
 
 interface Props {
     agent: IAgent;
@@ -36,6 +37,8 @@ function ViewModeChip({
     return (
         <Box
             onClick={onClick}
+            {...keyActivate(onClick)}
+            aria-pressed={active}
             sx={{
                 px: 1.5,
                 height: 26,
@@ -526,6 +529,7 @@ function VersionHistoryCard({
                                         {!isActive ? (
                                             <Box
                                                 onClick={() => onRevert(row.version)}
+                                                {...keyActivate(() => onRevert(row.version))}
                                                 sx={{
                                                     display: 'inline-flex',
                                                     alignItems: 'center',

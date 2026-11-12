@@ -601,6 +601,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, onClose }: Pr
                     >
                         <SearchRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40, mr: 1 }} />
                         <InputBase
+                            inputProps={{ 'aria-label': 'Search variables by key' }}
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search by key (e.g. STRIPE_)"
@@ -788,6 +789,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, onClose }: Pr
                                             error={Boolean(errors[r.rid])}
                                             helperText={errors[r.rid]}
                                             slotProps={{
+                                                htmlInput: { 'aria-label': 'Variable name' },
                                                 input: {
                                                     disableUnderline: true,
                                                     sx: {
@@ -822,6 +824,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, onClose }: Pr
                                                 : 'value'
                                         }
                                         slotProps={{
+                                            htmlInput: { 'aria-label': `Value of ${r.key || 'new variable'}` },
                                             input: {
                                                 disableUnderline: true,
                                                 // Read-only while a freshly-revealed

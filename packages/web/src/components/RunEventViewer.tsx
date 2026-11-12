@@ -456,6 +456,8 @@ export function RunEventViewer({
                 >
                     <Box
                         ref={indexRef}
+                        role="log"
+                        aria-label="Run events"
                         sx={{
                             background: ATLAS_PALETTE.surfaceRaised,
                             borderRadius: '10px',
@@ -740,6 +742,8 @@ export function RunEventViewer({
             {viewMode === 'text' && (
                 <Box
                     component="pre"
+                    role="log"
+                    aria-label="Run output"
                     sx={{
                         background: ATLAS_PALETTE.pageBg,
                         border: `1px solid ${ATLAS_PALETTE.slate12}`,

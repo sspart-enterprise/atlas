@@ -9,6 +9,8 @@ interface HeroEmptyStateProps {
     description?: ReactNode | undefined;
     primaryAction?: ReactNode | undefined;
     supplemental?: ReactNode | undefined;
+    // A page whose only content is this state (Not found, an empty Dashboard) needs it as its h1.
+    titleComponent?: 'h1' | 'h2';
 }
 
 export function HeroEmptyState({
@@ -17,6 +19,7 @@ export function HeroEmptyState({
     description,
     primaryAction,
     supplemental,
+    titleComponent = 'h2',
 }: HeroEmptyStateProps) {
     return (
         <Box
@@ -48,6 +51,7 @@ export function HeroEmptyState({
 
             <Typography
                 variant="h2"
+                component={titleComponent}
                 sx={{
                     fontSize: 28,
                     fontWeight: 700,

@@ -66,6 +66,7 @@ export function EditableTitle({ value, onSave, saving = false }: Props) {
                     fullWidth
                     variant="standard"
                     slotProps={{
+                        htmlInput: { 'aria-label': 'Title' },
                         input: {
                             sx: {
                                 fontSize: PAGE_TITLE_SX.fontSize,

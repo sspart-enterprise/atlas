@@ -127,7 +127,10 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                                     )
                                 )
                             }
-                            slotProps={{ input: { disableUnderline: true } }}
+                            slotProps={{
+                                input: { disableUnderline: true },
+                                htmlInput: { 'aria-label': 'Checklist item' },
+                            }}
                             sx={{
                                 '& .MuiInputBase-input': {
                                     fontSize: 13,
@@ -178,6 +181,7 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
             </Box>
 
             <Dialog
+                aria-labelledby="delete-check-title"
                 open={pendingDeleteCheck !== null}
                 onClose={() => setPendingDeleteIdx(null)}
                 maxWidth="xs"
@@ -187,7 +191,9 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                 <Box sx={{ p: 5 }}>
                     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, mb: 4 }}>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <FormHeading>Delete this checklist item?</FormHeading>
+                            <FormHeading id="delete-check-title">
+                                Delete this checklist item?
+                            </FormHeading>
                             <Typography
                                 sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}
                             >

@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import type { CliSessionDiffFile } from '@atlas/shared';
 import { ATLAS_PALETTE, TYPOGRAPHY, MOTION } from '../../theme/tokens.js';
 import { describeStatus, statusColor, statusLetter } from './fileStatus.js';
+import { keyActivate } from '../../utils/keyActivate.js';
 
 // 2026-08-04 — Terminal finalize diff, left panel. Deliberately a flat list
 // rather than a tree: agent sessions touch a handful of files across unrelated
@@ -97,6 +98,8 @@ export function DiffFileList({
                             alignItems="center"
                             spacing={0.5}
                             onClick={() => onActivate(f.path)}
+                            {...keyActivate(() => onActivate(f.path))}
+                            aria-current={isActive || undefined}
                             onMouseEnter={() => onPrefetch?.(f.path)}
                             sx={{
                                 px: 1,

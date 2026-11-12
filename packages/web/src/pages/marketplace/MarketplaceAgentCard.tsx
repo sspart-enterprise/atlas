@@ -13,6 +13,7 @@ import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { AddFromMarketplaceModal } from './AddFromMarketplaceModal.js';
 import { iconOr } from '../../theme/icons.js';
+import { keyActivate } from '../../utils/keyActivate.js';
 
 interface Props {
     agent: IMarketplaceAgentSummary;
@@ -116,6 +117,7 @@ export function MarketplaceAgentCard({
     return (
         <Box
             onClick={handleCardClick}
+            {...keyActivate(onOpen, 'link')}
             sx={{
                 position: 'relative',
                 p: 4,

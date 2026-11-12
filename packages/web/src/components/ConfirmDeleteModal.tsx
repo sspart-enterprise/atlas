@@ -94,6 +94,7 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
         <Dialog
             open={open}
             onClose={busy ? undefined : onClose}
+            aria-labelledby="confirm-delete-title"
             maxWidth="xs"
             fullWidth
             // Mobile parity with the broader app modal pattern (NewProjectModal,
@@ -126,7 +127,9 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
                         <DeleteOutlineRounded sx={{ color: ATLAS_PALETTE.error, fontSize: 20 }} />
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <FormHeading>Delete this {labels.lower}?</FormHeading>
+                        <FormHeading id="confirm-delete-title">
+                            Delete this {labels.lower}?
+                        </FormHeading>
                         <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
                             {labels.singular} <strong>{entityTitle}</strong> {labels.describeImpact}
                         </Typography>

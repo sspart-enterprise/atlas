@@ -29,7 +29,8 @@ import {
     LAYOUT_PANE_COUNT,
     type LayoutKind,
 } from '../components/LayoutPickerMenu.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { ATLAS_PALETTE, VISUALLY_HIDDEN } from '../theme/tokens.js';
+import { keyActivate } from '../utils/keyActivate.js';
 
 const STORAGE_KEY = 'atlas.terminal-layout.v1';
 const VALID_KINDS = new Set<LayoutKind>([
@@ -437,6 +438,9 @@ export function TerminalLayout() {
                 overflow: 'hidden',
             }}
         >
+            <Typography component="h1" sx={VISUALLY_HIDDEN}>
+                Terminal workspace
+            </Typography>
             {/* Toolbar */}
             {!hideChrome && (
                 <Box
@@ -472,6 +476,8 @@ export function TerminalLayout() {
             {hideChrome && (
                 <Box
                     onClick={() => setHideChrome(false)}
+                    {...keyActivate(() => setHideChrome(false))}
+                    aria-label="Show the toolbar"
                     sx={{
                         position: 'absolute',
                         top: 64,

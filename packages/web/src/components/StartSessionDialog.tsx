@@ -172,6 +172,7 @@ export function StartSessionDialog({
 
     return (
         <Dialog
+            aria-labelledby="start-session-title"
             open={open}
             onClose={handleClose}
             fullWidth
@@ -203,6 +204,7 @@ export function StartSessionDialog({
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography
+                        id="start-session-title"
                         sx={{
                             fontSize: 18,
                             fontWeight: 700,
@@ -218,6 +220,7 @@ export function StartSessionDialog({
                     </Typography>
                 </Box>
                 <IconButton
+                    aria-label="Close"
                     onClick={handleClose}
                     size="small"
                     disabled={isPending}

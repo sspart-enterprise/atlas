@@ -8,6 +8,7 @@ import { prefetchRoute } from '../../utils/prefetchRoute.js';
 import { useConfirmLeave } from '../../hooks/useDraftGuard.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { ADMIN_NAV_ITEM } from '../Sidenav.js';
+import { keyActivate } from '../../utils/keyActivate.js';
 
 interface Props {
     open: boolean;
@@ -134,6 +135,7 @@ export function MoreSheet({ open, onClose }: Props) {
                         <Box
                             key={item.key}
                             onClick={() => go(item.path)}
+                            {...keyActivate(() => go(item.path), 'link')}
                             onPointerEnter={() => prefetchRoute(item.key)}
                             sx={{
                                 display: 'flex',

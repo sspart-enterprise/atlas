@@ -78,7 +78,12 @@ export function PaneChrome({ session, onDetach, onStopped }: PaneChromeProps) {
             >
                 {session.title}
             </Typography>
-            <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.25 }}>
+            <IconButton
+                size="small"
+                aria-label="Session actions"
+                onClick={(e) => setAnchor(e.currentTarget)}
+                sx={{ p: 0.25 }}
+            >
                 <MoreVertRounded sx={{ fontSize: 16 }} />
             </IconButton>
             <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={close}>
