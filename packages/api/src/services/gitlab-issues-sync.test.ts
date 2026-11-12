@@ -285,6 +285,22 @@ describe('gitlabIssuesSync', () => {
         expect(sendExternal).toHaveBeenCalledWith(expect.any(Number), expect.any(String), 'gitlab.sync_failed');
     });
 
+    it('I1: a push note appended after a pull failure does not make the same failure notify again; a new failure does', async () => {
+        issues = [issue(12, { user_notes_count: 1 })];
+        rateLimitNotes = true;
+        await sync();
+        await testDb
+            .updateTable('gitlab_issue_sources')
+            .set({ last_sync_message: 'GitLab rate limit reached; the next sync retries Could not comment on core#9: boom' })
+            .execute();
+        await sync();
+        const failed = () => notes().then((r) => r.filter((n) => n.external_event_key === 'gitlab.sync_failed'));
+        expect(await failed()).toHaveLength(1);
+        await testDb.updateTable('gitlab_issue_sources').set({ last_sync_message: 'an older, different failure' }).execute();
+        await sync();
+        expect(await failed()).toHaveLength(2);
+    });
+
     it('skips a source whose repo lost its credential, without calling GitLab', async () => {
         await testDb.updateTable('project_repos').set({ credential_id: null }).where('id', '=', 'r1').execute();
         await sync();

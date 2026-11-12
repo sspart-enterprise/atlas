@@ -347,6 +347,22 @@ describe('githubIssuesSync pull', () => {
         expect((await notes()).filter((n) => n.external_event_key === 'github.sync_failed')).toHaveLength(1);
     });
 
+    it('I1: a push note appended after a pull failure does not make the same failure notify again; a new failure does', async () => {
+        issues = [issue(12, { comments: 2 })];
+        failComments = 429;
+        await sync();
+        await testDb
+            .updateTable('github_issue_sources')
+            .set({ last_sync_message: 'GitHub rate limit reached; the next sync retries Could not comment on core#9: boom' })
+            .execute();
+        await sync();
+        const failed = () => notes().then((r) => r.filter((n) => n.external_event_key === 'github.sync_failed'));
+        expect(await failed()).toHaveLength(1);
+        failComments = 500;
+        await sync();
+        expect(await failed()).toHaveLength(2);
+    });
+
     it("i) an untrusted author's issue is imported once and never refreshed", async () => {
         issues = [issue(12, { author_association: 'NONE', body: 'First' })];
         await sync();
