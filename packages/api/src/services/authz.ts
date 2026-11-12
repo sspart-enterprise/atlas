@@ -6,6 +6,7 @@ import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { PUBLIC_ROUTES, isGatedPath, type IRunClaims } from './principal.js';
 import { ROUTE_RULES, type IProjectRule, type RouteRule } from './authz-routes.js';
+import { touchScimToken } from './scim-tokens.js';
 
 // One helper decides who may touch what. Org admins hold `admin` on
 // every project; everyone else holds what `project_access` says (the higher of a
@@ -198,6 +199,10 @@ async function applyRule(req: FastifyRequest, rule: RouteRule): Promise<void> {
     if ((rule === 'runner') !== (req.principal?.kind === 'runner')) {
         throw new ApiError('forbidden', rule === 'runner' ? 'A runner token is required' : 'A runner token only opens the runner gateway', 403);
     }
+    // M4: a run token of a deactivated person is refused on every rule, not only those that load the subject.
+    if (req.principal?.kind === 'run') await subjectOf(req);
+    // M7: "Last used" means a request the token was allowed to make.
+    if (req.principal?.kind === 'scim') await touchScimToken(req.principal.token);
     if (typeof rule === 'string') {
         if (rule === 'org_admin') await requireOrgAdminSubject(req);
         else if (rule === 'user' && req.principal?.kind !== 'user') {

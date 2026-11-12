@@ -15,6 +15,7 @@ const TOKEN_PREFIX = 'atsc_';
 export interface ScimTokenRow {
     id: string;
     label: string;
+    last_used_at: Date | string | null;
 }
 
 const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
@@ -34,7 +35,11 @@ export async function scimTokenByToken(token: string): Promise<ScimTokenRow | nu
         .where('token_hash', '=', hashToken(token))
         .where('revoked_at', 'is', null)
         .executeTakeFirst();
-    if (!row) return null;
+    return row ?? null;
+}
+
+/** Called by authz once the token has passed the `scim` rule (M7): a refused probe is not a use. */
+export async function touchScimToken(row: ScimTokenRow): Promise<void> {
     const last = row.last_used_at ? new Date(row.last_used_at).getTime() : 0;
     if (Date.now() - last > 60_000) {
         // The WHERE repeats the minute check, so concurrent requests on several replicas write once.
@@ -45,7 +50,6 @@ export async function scimTokenByToken(token: string): Promise<ScimTokenRow | nu
             .where((eb) => eb.or([eb('last_used_at', 'is', null), eb('last_used_at', '<', sql<string>`now() - interval '60 seconds'`)]))
             .execute();
     }
-    return { id: row.id, label: row.label };
 }
 
 export async function listScimTokens(): Promise<IScimToken[]> {
