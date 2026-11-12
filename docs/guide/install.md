@@ -296,7 +296,9 @@ in a merge request whose state and pipeline Atlas follows, like a GitHub PR (ADR
 - With the credential on the repo, the server opens and reads merge requests itself. In runner mode
   the runner still clones and pushes with its user's own git credentials, so every runner user needs
   git push access to the GitLab projects (a credential helper or `glab auth login`); only the MR moves
-  to the server. A runner without it fails at the clone, before any agent time is spent. A GitLab repo
+  to the server. A runner without it fails at the clone, before any agent time is spent.
+  Git HTTP redirects are refused for GitLab and generic hosts, so clone by the host's final URL: a
+  host that redirects git traffic fails the clone. A GitLab repo
   without a server credential, in runner mode, uses each runner's own `glab`: every runner user runs
   `glab auth login --hostname <host>`. For a self-managed host also set `GITLAB_HOST=<host>` (with
   `:<port>` on a custom port) in the runner's environment: the runner refuses to point `glab` at a

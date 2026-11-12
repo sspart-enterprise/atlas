@@ -89,8 +89,10 @@ export async function lsRemote(authedUrl: string): Promise<boolean> {
         gitConfigPath = join(tmpdir(), `atlas-git-${randomUUID()}.config`);
         writeFileSync(
             gitConfigPath,
-            // Scoped to the URL's own origin, so a redirect or another host
-            // never matches the header.
+            // Scoped to the URL's own origin, so another host's request never
+            // starts with the header. A redirect off the origin relies on
+            // libcurl dropping a custom Authorization header across hosts;
+            // redirects stay allowed here because the URL's provider is unknown.
             `[http "${origin}/"]\n\textraheader = AUTHORIZATION: basic ${authB64}\n[credential]\n\thelper =\n`,
             { mode: 0o600 },
         );
