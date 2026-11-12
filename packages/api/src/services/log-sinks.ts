@@ -25,8 +25,8 @@ import { assertOutboundHost } from './outbound-guard.js';
 export type Actor = { user_id: string; ip: string | null };
 
 const MAX_SINKS = 10;
-/** Rows (live + dead, F8) one sink may hold before the drain turns it off. */
-export const MAX_OUTBOX = 1_000_000;
+/** Rows (live + dead, F8) one sink may hold before the drain turns it off. An object so a test can lower it. */
+export const OUTBOX_CAP = { max: 1_000_000 };
 // One key for every create/update: the sink count and the backfill count are
 // checked and acted on with no other create in between (F25).
 const ADMIN_LOCK = 'atlas:logsink:admin';
@@ -140,10 +140,10 @@ async function backfill(trx: Transaction<DB>, sinkId: string, from: string, fenc
                (SELECT count(*) FROM audit_log a WHERE a.created_at >= ${from}::timestamptz
                   AND NOT EXISTS (SELECT 1 FROM log_sink_outbox o WHERE o.sink_id = ${sinkId} AND o.audit_id = a.id)) AS adding`.execute(trx);
     const n = Number(counted.rows[0]?.queued ?? 0) + Number(counted.rows[0]?.adding ?? 0);
-    if (n > MAX_OUTBOX) {
+    if (n > OUTBOX_CAP.max) {
         throw new ApiError(
             'validation_error',
-            `That would queue ${n.toLocaleString('en-US')} events; the limit is ${MAX_OUTBOX.toLocaleString('en-US')}. Pick a later start.`,
+            `That would queue ${n.toLocaleString('en-US')} events; the limit is ${OUTBOX_CAP.max.toLocaleString('en-US')}. Pick a later start.`,
             400,
         );
     }

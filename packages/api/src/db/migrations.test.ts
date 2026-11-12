@@ -500,7 +500,7 @@ describe('015_oidc_groups on an upgrade', () => {
 // The shared test DB's cli_models is truncated by sibling files, so the
 // registry the migrations seed is checked on a throwaway database.
 describe('017_codex_cli', () => {
-    it('every CLI default model is in the registry after migrations; down removes codex', async () => {
+    it('every CLI default model is in the registry after migrations; down removes codex and keeps gemini', async () => {
         const base = new URL(process.env['DATABASE_URL'] as string);
         const name = `${base.pathname.slice(1)}_m017_${randomBytes(4).toString('hex')}`;
         const adminUrl = new URL(base);
@@ -531,6 +531,12 @@ describe('017_codex_cli', () => {
             await knex.migrate.down({ name: '017_codex_cli.ts' });
             expect((await knex.raw(`SELECT id FROM cli_models WHERE cli = 'codex'`)).rows).toEqual([]);
             await expect(knex.raw(`INSERT INTO cli_models (id, cli, model_name) VALUES ('x', 'codex', 'x')`)).rejects.toThrow(/cli_models_cli_check/);
+            // 017's down drops only codex: the gemini rows 032 seeded still pass, and gemini stays a valid value.
+            expect((await knex.raw(`SELECT id FROM cli_models WHERE cli = 'gemini' ORDER BY id`)).rows.map((r: { id: string }) => r.id)).toEqual([
+                'seed-gemini-flash',
+                'seed-gemini-pro',
+            ]);
+            await knex.raw(`INSERT INTO cli_models (id, cli, model_name) VALUES ('g', 'gemini', 'g')`);
         } finally {
             await knex.destroy();
             await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);

@@ -73,6 +73,28 @@ describe('projectReposService', () => {
         expect(row?.repo_ids).toEqual(['p1']);
     });
 
+    it('I2: strips a removed repo from Linear sources as from Jira sources, in this project only', async () => {
+        await insertProject('p1', 'ATL');
+        await insertProject('p2', 'BBB');
+        const web = await insertProjectRepo('p1', { name: 'web' });
+        const linear = (project_id: string) =>
+            testDb
+                .insertInto('linear_sources')
+                .values({ project_id, team_id: 't', team_key: 'ENG', team_name: 'Eng', labels: '["atlas"]', repo_ids: JSON.stringify(['p1', web]) })
+                .returning('id')
+                .executeTakeFirstOrThrow();
+        const mine = await linear('p1');
+        const other = await linear('p2');
+        await testDb.insertInto('jira_sources').values({ project_id: 'p1', jql: 'x', repo_ids: JSON.stringify(['p1', web]) } as never).execute();
+
+        await projectReposService.remove('p1', web);
+
+        const repoIds = (id: number) => testDb.selectFrom('linear_sources').select('repo_ids').where('id', '=', id).executeTakeFirstOrThrow();
+        expect((await repoIds(mine.id)).repo_ids).toEqual(['p1']);
+        expect((await repoIds(other.id)).repo_ids).toEqual(['p1', web]);
+        expect((await testDb.selectFrom('jira_sources').select('repo_ids').executeTakeFirstOrThrow()).repo_ids).toEqual(['p1']);
+    });
+
     it('numbers a new repo after the last one, even when an earlier one went', async () => {
         await insertProject('p1', 'ATL');
         const web = await projectReposService.insert({

@@ -31,7 +31,7 @@ function sdValue(value: string): string {
     return value.replace(/[\\"\]]/g, '\\$&').replace(/\p{Cc}/gu, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
-function syslogMessage(e: IAuditEvent, hostname: string): string {
+export function syslogMessage(e: IAuditEvent, hostname: string): string {
     const msgId = /^[\x21-\x7e]{1,32}$/.test(e.action) ? e.action : '-';
     const target = e.target_type === null && e.target_id === null ? null : `${e.target_type ?? '-'}:${e.target_id ?? '-'}`;
     // A null param is omitted rather than printed as `null` (F6).
@@ -45,13 +45,18 @@ function syslogMessage(e: IAuditEvent, hostname: string): string {
 }
 
 /** RFC 5425 framing: `MSG-LEN SP SYSLOG-MSG`, where MSG-LEN counts UTF-8 octets, not UTF-16 code units. */
-function syslogFrame(e: IAuditEvent, hostname: string): string {
+export function syslogFrame(e: IAuditEvent, hostname: string): string {
     const msg = syslogMessage(e, hostname);
     return `${Buffer.byteLength(msg)} ${msg}`;
 }
 
 /** Send `events` as one TLS connection's worth of frames. Never throws and never `rejected`: syslog has no per-batch refusal, so every failure is retryable. */
-export async function sendSyslog(target: { host: string; port: number; ca_pem: string | null }, events: IAuditEvent[]): Promise<DeliveryResult> {
+export async function sendSyslog(
+    target: { host: string; port: number; ca_pem: string | null },
+    events: IAuditEvent[],
+    o: { timeoutMs?: number } = {},
+): Promise<DeliveryResult> {
+    const timeoutMs = o.timeoutMs ?? TRANSPORT_TIMEOUT_MS;
     const fail = (error: string): DeliveryResult => ({ ok: false, rejected: false, error });
     let host: string;
     let ca: string[] | undefined;
@@ -93,8 +98,8 @@ export async function sendSyslog(target: { host: string; port: number; ca_pem: s
         // timer would let a slow-reading receiver hold the sink's lock forever (F5).
         // Once every frame is flushed, reaching it counts as delivered, like the grace.
         const deadline = setTimeout(
-            () => finish(sent ? { ok: true } : fail(`timed out after ${TRANSPORT_TIMEOUT_MS} ms`)),
-            TRANSPORT_TIMEOUT_MS,
+            () => finish(sent ? { ok: true } : fail(`timed out after ${timeoutMs} ms`)),
+            timeoutMs,
         );
         // Delivered = every frame flushed, then the receiver closes or stays quiet for the grace.
         socket.on('finish', () => {

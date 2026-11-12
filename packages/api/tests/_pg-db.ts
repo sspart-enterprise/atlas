@@ -59,6 +59,9 @@ export async function closeTestDb(): Promise<void> {
 const TRUNCATE_TABLES = [
     // Enterprise P0 — identity. `audit_log` is append-only (UPDATE/DELETE
     // trigger), which TRUNCATE does not fire.
+    // Migration 029 — log sinks queue audit rows (FK to audit_log), so they go first.
+    'log_sink_outbox',
+    'log_sinks',
     'audit_log',
     'sessions',
     'project_members',
@@ -263,7 +266,8 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             smtp_host=NULL, smtp_port=DEFAULT, smtp_security=DEFAULT, smtp_username=NULL, smtp_password_enc=NULL, smtp_from=NULL,
             guardrails_published_at=NULL,
             sso_protocol='oidc', saml_idp_entity_id=NULL, saml_idp_sso_url=NULL, saml_idp_certs='{}',
-            saml_email_attribute=NULL, saml_name_attribute=NULL, saml_groups_attribute=NULL, saml_idp_initiated=false
+            saml_email_attribute=NULL, saml_name_attribute=NULL, saml_groups_attribute=NULL, saml_idp_initiated=false,
+            linear_api_key_enc=NULL, linear_workspace=NULL, linear_key_owner=NULL
         WHERE id=1
     `.execute(db);
     // Reference data, not test data — see reseedCliModels above.

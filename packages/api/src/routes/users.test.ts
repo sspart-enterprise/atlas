@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { insertProject } from '../../tests/_items.js';
+import { insertAgent, insertProject } from '../../tests/_items.js';
+import { adminRunAs, runnerBearer, scimBearer } from '../../tests/_bearers.js';
 import { TEST_USER_ID, addMember, buildTestApp, createTestUser, ensureTestSession } from '../../tests/_auth.js';
 import { testLicense } from '../../tests/_license.js';
 import { installLicense, loadLicense } from '../services/license.js';
@@ -184,6 +185,66 @@ describe('Admin → Users', () => {
     it('format=xml is a 400', async () => {
         const res = await app.inject({ method: 'GET', url: '/api/admin/audit?format=xml', headers: { cookie: await ensureTestSession('admin') } });
         expect(res.statusCode).toBe(400);
+    });
+
+    describe('W8 T2 export', () => {
+        const day = () => new Date().toISOString().slice(0, 10);
+
+        it('format=json downloads NDJSON with the filters; the export is audited, a page read is not', async () => {
+            await ensureTestSession('admin');
+            await testDb
+                .insertInto('audit_log')
+                .values([
+                    { user_id: TEST_USER_ID.admin, action: 'auth.login', detail: '{}', created_at: '2026-01-01T00:00:00Z' },
+                    { user_id: TEST_USER_ID.admin, action: 'member.add', detail: '{}', created_at: '2026-01-02T00:00:00Z' },
+                ] as never)
+                .execute();
+            expect((await app.inject({ method: 'GET', url: '/api/admin/audit?action=auth.login' })).statusCode).toBe(200);
+            expect(await audits('audit.export')).toEqual([]);
+
+            const res = await app.inject({ method: 'GET', url: '/api/admin/audit?format=json&action=auth.login&from=2026-01-01T00:00:00Z' });
+            expect(res.statusCode).toBe(200);
+            expect(res.headers['content-type']).toBe('application/x-ndjson; charset=utf-8');
+            expect(res.headers['content-disposition']).toBe(`attachment; filename="atlas-audit-${day()}.ndjson"`);
+            const lines = res.body.split('\n').filter(Boolean).map((l) => JSON.parse(l) as { action: string; user_email: string | null });
+            // The export's own audit.export row does not match the auth.login filter.
+            expect(lines.map((l) => l.action)).toEqual(['auth.login']);
+            expect(typeof lines[0]?.user_email).toBe('string');
+
+            const csv = await app.inject({ method: 'GET', url: '/api/admin/audit?format=csv&action=auth.login&from=2026-01-01T00:00:00Z' });
+            expect(csv.statusCode).toBe(200);
+            const rows = await audits('audit.export');
+            expect(rows.map((r) => [r.user_id, r.target_type, r.detail])).toEqual([
+                [TEST_USER_ID.admin, 'audit_log', { format: 'json', action: 'auth.login', from: '2026-01-01T00:00:00Z' }],
+                [TEST_USER_ID.admin, 'audit_log', { format: 'csv', action: 'auth.login', from: '2026-01-01T00:00:00Z' }],
+            ]);
+        });
+
+        it('to before from, or a date without an offset, is 400', async () => {
+            await ensureTestSession('admin');
+            const bad = ['from=2026-01-02T00:00:00Z&to=2026-01-01T00:00:00Z', 'from=2026-01-01', 'from=2026-01-01T00:00:00'];
+            for (const q of bad) expect((await app.inject({ method: 'GET', url: `/api/admin/audit?format=csv&${q}` })).statusCode, q).toBe(400);
+            expect(await audits('audit.export')).toEqual([]);
+        });
+
+        it("F7: an admin's run token cannot export (403, no audit row) but still reads a page", async () => {
+            await insertAgent({ id: 'agent-x' });
+            const headers = await adminRunAs('agent-x');
+            for (const format of ['csv', 'json']) {
+                const res = await app.inject({ method: 'GET', url: `/api/admin/audit?format=${format}`, headers });
+                expect(res.statusCode).toBe(403);
+                expect(res.json().error).toBe('A run token cannot export the audit log');
+            }
+            expect(await audits('audit.export')).toEqual([]);
+            expect((await app.inject({ method: 'GET', url: '/api/admin/audit', headers })).statusCode).toBe(200);
+        });
+
+        it('SCIM and runner tokens are refused', async () => {
+            for (const headers of [await scimBearer(), await runnerBearer()]) {
+                expect((await app.inject({ method: 'GET', url: '/api/admin/audit?format=csv', headers })).statusCode).toBe(403);
+                expect((await app.inject({ method: 'GET', url: '/api/admin/audit', headers })).statusCode).toBe(403);
+            }
+        });
     });
 
     it('refuses a cursor that is not a row id', async () => {

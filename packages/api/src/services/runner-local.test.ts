@@ -108,7 +108,15 @@ describe('runnerCliAvailability', () => {
             { cli: 'copilot', binary: 'copilot', available: false, version: null },
             { cli: 'ollama', binary: 'claude', available: true, version: '2.0.1' },
             { cli: 'codex', binary: 'codex', available: false, version: null },
+            // W10 64404f24: gemini is the fifth CLI.
+            { cli: 'gemini', binary: 'gemini', available: false, version: null },
         ]);
+    });
+
+    it('lists gemini with its version from a runner hello', async () => {
+        sock.close();
+        await connectFake(runner, { capabilities: { ...SIMULATED_CAPS, simulated: false, gemini: true, versions: { gemini: '0.68.0' } } });
+        expect((await runnerCliAvailability(userId)).find((c) => c.cli === 'gemini')).toEqual({ cli: 'gemini', binary: 'gemini', available: true, version: '0.68.0' });
     });
 
     it('reports nothing available with no user, or when the runner is offline', async () => {

@@ -76,7 +76,7 @@ function embeddedV4(b: number[]): string[] {
 }
 
 /** Why Atlas refuses to send to `ip` (`loopback`, `link-local`, …), or null when it may. Anything that is not a bare IP is refused. */
-function blockedAddress(ip: string, allowLoopback: boolean): string | null {
+export function blockedAddress(ip: string, allowLoopback: boolean): string | null {
     let addr = ip.startsWith('[') && ip.endsWith(']') ? ip.slice(1, -1) : ip;
     // isIP accepts `fe80::1%eth0`; a zone names an interface, not a host.
     if (addr.includes('%')) return 'zone ID';
