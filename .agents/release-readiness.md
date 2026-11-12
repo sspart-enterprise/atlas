@@ -45,7 +45,7 @@ A test that passes only on a clean machine is a failing test: U5 must pass with 
 | E2 | No data-dependent skips | `grep -rn "test.skip(\|test.fixme(" e2e` | every hit is an environment gate, none says "no seeded …" |
 | E3 | Real runner process | `pnpm -F @atlas/api test:runner-e2e` | the real `atlas-runner` CLI runs a Delivery Task, terminal and merge end to end, a Bitbucket Cloud Task in runner mode (runner pushes, server opens the PR), a Gemini Task ending in a PR (plus its terminal and a not-logged-in step), and a GitLab Task through the runner's `glab` (the PR body carries the run receipt; a runner is sent only the secrets its setup script references); and (`two-replicas.e2e.ts`, same command) two API replicas behind one front share SSE, the minute tick and a runner, a Task survives killing the replica that drove it, and an audit event reaches its webhook after the replica delivering it is killed (at least once, in per-sink order) |
 | E4 | On-prem lifecycle | `scripts/docker-drill.sh` | clean install, upgrade over the same volumes (applies every new migration), backup → destroy → restore, restart, two replicas behind Caddy (`deploy/docker-compose.ha.yml`: both serve, one setup token, killing one keeps the session and writes working, its row is claimed, a graceful stop returns no non-200), container hygiene, the trial stack, and the shared-runner image (`runner`: builds `deploy/runner`, every pinned CLI (incl. `glab`) and `gh` answer `--version`) |
-| E5 | Load baseline | `pnpm -F @atlas/api test:load` | verdict pass; within 20% of `tests/load/baseline.json` on the recorded machine (section 8) |
+| E5 | Load baseline and soak | `pnpm -F @atlas/api test:load`; `LOAD_SOAK=1 pnpm -F @atlas/api test:load` | verdict pass; within 20% of `tests/load/baseline.json` on the recorded machine; the 2-hour soak passes every threshold, S1 included (section 8) |
 
 ## 5. Product promise — golden path G1–G20
 
@@ -129,26 +129,26 @@ Each feature in the release has its own row, proven both by tests and once by ha
 | Event-loop p99 max / max | 15.8 / 44.3 ms | 15.0 / 33.7 and 15.3 / 50.8 ms |
 | Lost SSE lines, notifications, keystrokes; failed or parked runs; runner reconnects | 0 | 0 |
 
-**Soak** (2 h after a 10-minute warm-up, 2 replicas, N 25, M 50, K 5, a burst of 10 every 15 min): 35,404 runs, 0 failed, 0 parked, 0 unfinished; SSE lost 0, notifications lost 0, keystrokes lost 0, runner reconnects 0; leaks (pending jobs, output registry, bus queue, SSE streams, terminal viewers) all 0 on both replicas; DB end state (open runner jobs, open terminals, stuck runs, open agent runs) all 0. **RSS failed S1**: 5-minute medians 511 → 803 MB (×1.57) and 485 → 793 MB (×1.64); heap-used slope 57 and 49 MB/h. Over the two hours API p95 rose from 10 to 250 ms (whole run p95 201, p99 255, max 1194 ms), SSE cross p95 from 4 to 54 ms, terminal cross p95 46 ms, replica event-loop p99 to 69 ms. See Known ceilings.
+**Soak** (2 h after a 10-minute warm-up, 2 replicas, N 25, M 50, K 5, a burst of 10 every 15 min; `c09b2434`, 2026-11-13): verdict **pass**, every threshold. 35,646 runs (297/min), 0 failed, 0 parked, 0 unfinished; SSE lost 0, notifications lost 0, keystrokes lost 0, runner reconnects 0; leaks (pending jobs, output registry, bus queue, SSE streams, terminal viewers) all 0 on both replicas; DB end state (open runner jobs, open terminals, stuck runs, open agent runs) all 0. RSS 5-minute medians 363 → 390 MB (×1.074) and 381 → 388 MB (×1.019); heap-used slope 2.0 and 1.2 MB/h. API p95 9 ms at the end of warm-up, 17 ms at minute 110 (whole run p95 14.1, p99 17, max 37 ms); SSE cross p95 3.1 ms throughout; replica event-loop p99 ≤ 12.8 ms. The first soak (`42583b8d`) failed S1 at ×1.57 / ×1.64 with API p95 drifting 10 → 250 ms: `GET /api/tasks` returned every Task done in 7 days (~24 MB a call by the end); it now returns at most the 500 most recently done (fixed, below).
 
-**Thresholds** (default run, both scenarios: all pass; soak: S1 fails):
+**Thresholds** (default run, both scenarios, and soak: all pass):
 
 | Id | Metric | Limit | 1r | 2r | Soak |
 |---|---|---|---|---|---|
-| T1 | connections per replica | ≤ 19 | 13 | 13, 12 | 12, 13 |
+| T1 | connections per replica | ≤ 19 | 13 | 13, 12 | 13, 13 |
 | T2 | main pool waiting p95 | 0 | 0 | 0, 0 | 0, 0 |
-| T3 | API p95 / p99 | ≤ 250 / 1000 ms | 25.2 / 34.3 | 24.2 / 32.3 | 200.8 / 254.9 |
-| T4 | dispatch p95 / p99; stuck runs | ≤ 5 / 15 s; 0 | 0.21 / 0.25 s; 0 | 0.21 / 0.24 s; 0 | 0.14 / 0.20 s; 0 |
-| T5 | SSE same p95; cross p95 / p99 | ≤ 200; ≤ 500 / 2000 ms | 3.1; n/a | 2; 6.1 / 13.2 | 15.3; 32.3 / 56.9 |
-| T6 | terminal cross p95 | ≤ 250 ms | n/a | 11.1 | 45.6 |
-| T7 | bus queue max; at end | ≤ 1000; 0 | 0; 0 | 15, 4; 0 | 35, 14; 0 |
+| T3 | API p95 / p99 | ≤ 250 / 1000 ms | 25.2 / 34.3 | 24.2 / 32.3 | 14.1 / 17 |
+| T4 | dispatch p95 / p99; stuck runs | ≤ 5 / 15 s; 0 | 0.21 / 0.25 s; 0 | 0.21 / 0.24 s; 0 | 0.18 / 0.21 s; 0 |
+| T5 | SSE same p95; cross p95 / p99 | ≤ 200; ≤ 500 / 2000 ms | 3.1; n/a | 2; 6.1 / 13.2 | 1; 3.1 / 4.1 |
+| T6 | terminal cross p95 | ≤ 250 ms | n/a | 11.1 | 4.1 |
+| T7 | bus queue max; at end | ≤ 1000; 0 | 0; 0 | 15, 4; 0 | 4, 3; 0 |
 | T8 | NOTIFY queue usage | ≤ 0.01 | 0 | 0.000001 | 0.000001 |
 | T9 | runs/min 2r ÷ 1r | ≥ 0.9 | | 1.01 | |
-| T10 | event-loop p99 max; max | ≤ 100; ≤ 1000 ms | 15.8; 44.3 | 15.3; 50.8 | 69.1; 977.3 |
+| T10 | event-loop p99 max; max | ≤ 100; ≤ 1000 ms | 15.8; 44.3 | 15.3; 50.8 | 12.8; 235 |
 | T11 | failed, parked, lost | 0 | 0 | 0 | 0 |
-| T12 | harness event-loop p99 (valid run) | ≤ 50 ms | 12.1 | 12.1 | 12.4 |
-| T13 | connections / `max_connections` | ≤ 0.8 | 0.16 | 0.28 | 0.29 |
-| S1 | RSS 5-min medians after warm-up ÷ first | ≤ 1.10 | | | **1.57, 1.64 (fail)** |
+| T12 | harness event-loop p99 (valid run) | ≤ 50 ms | 12.1 | 12.1 | 12.3 |
+| T13 | connections / `max_connections` | ≤ 0.8 | 0.16 | 0.28 | 0.28 |
+| S1 | RSS 5-min medians after warm-up ÷ first | ≤ 1.10 | | | 1.074, 1.019 |
 | S2 | registries drained | 0 | 0 | 0 | 0 |
 | S3 | DB end state | 0 | 0 | 0 | 0 |
 | S4 | SSE lost, runner reconnects | 0, 0 | 0, 0 | 0, 0 | 0, 0 |
@@ -161,10 +161,10 @@ Run to run: two reruns of the default at the same SHA came within 20% of `baseli
 
 | Ceiling | Measured | Threshold | What a fix needs |
 |---|---|---|---|
-| `GET /api/tasks` returns every open Task plus every Task done in the last 7 days, unpaginated | After the soak's 35,404 Tasks the list is ~24 MB of row JSON per call (4 calls/s in the soak); API p95 grew linearly 10 → 250 ms over 2 h, and with it SSE cross p95 4 → 54 ms and replica event-loop p99 to 69 ms. A real org's 7-day Done count is far below 300 Tasks/min, so the default 5-minute run is unaffected (API p95 25 ms) | T3 p95 ≤ 250 ms (at the limit by minute 110) | Page or cap the list (and the board's request), or move older Done Tasks behind the `before` cursor the audit list uses: an API contract change |
-| Replica RSS grows through a 2-hour soak | 5-minute medians ×1.57 and ×1.64 after warm-up (511 → 803 MB); heap-used slope ~50 MB/h; `vmmap` on a replica at 40 min: 424 MB resident in V8's own pages against ~130 MB heap used, malloc ~150 MB. Suspected (not proven) to follow the row above: the 24 MB responses and their brotli buffers keep V8's large-object and old-space pages high | S1 ≤ 1.10 (not moved) | Fix the row above, then soak again; if RSS still climbs, take two heap snapshots (`--heapsnapshot-signal`) 30 minutes apart and diff by constructor |
+| API reads still grow slowly with the live Task count | In the passing soak API p95 rose 9 → 17 ms over 2 h (35,646 Tasks), linear. Suspected (not profiled): `/api/counts`, `/api/projects/task-summary` and the `/api/tasks` filter each scan every live Task row. Harmless at this size | T3 p95 ≤ 250 ms | Per-route timings first (`atlas:perf:query`); then an index on `(type, status)` or counters maintained on transition, if a large deployment's p95 climbs |
+| `GET /api/issues/tree` (Project Detail) lists every item done in the last 7 days in the project, uncapped | Not measured (the harness does not read it); grows like `/api/tasks` did, per project | T3 | The same cap as `/api/tasks` (`DONE_LIST_CAP`), applied to done Tasks with their sub-tasks |
 
-**Fixed while measuring**: `d31a7d26` (harness: three-letter project prefixes; workflows at `max_parallel_runs` 10, so dispatch no longer queued behind a serialised workflow, T4 p95 9.8 s → 0.2 s; the DB end state read after in-flight jobs settle); `08982e83` (`closeDb()` also drops the `db` proxy's cached instance, so a second scenario in one process can seed).
+**Fixed while measuring**: `d31a7d26` (harness: three-letter project prefixes; workflows at `max_parallel_runs` 10, so dispatch no longer queued behind a serialised workflow, T4 p95 9.8 s → 0.2 s; the DB end state read after in-flight jobs settle); `08982e83` (`closeDb()` also drops the `db` proxy's cached instance, so a second scenario in one process can seed); `c09b2434` (`GET /api/tasks` returns open Tasks plus at most the 500 most recently done in 7 days, shape unchanged: the first soak's ~24 MB responses drove API p95 10 → 250 ms and replica RSS ×1.6, S1; after it the soak passes with RSS ×1.07 / ×1.02).
 
 ## The last 5% — not provable in-house
 
