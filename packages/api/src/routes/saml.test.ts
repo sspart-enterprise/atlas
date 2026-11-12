@@ -459,6 +459,10 @@ describe('SAML hardening (F5–F8, M1, M2)', () => {
         refused(await login());
         expect(await audits('auth.login_failed')).toEqual([{ user_id: null, detail: { method: 'saml' } }]);
         expect(lastReason()).toBe('cannot read x of undefined');
+        // A thrown non-Error is logged as its string.
+        boom.next = 'plain string' as never;
+        refused(await login());
+        expect(lastReason()).toBe('plain string');
         // A refusal the login page has copy for keeps its code.
         refused(await login({ attributes: { email: 'ada@evil.io' } }), 'domain_not_allowed');
     });

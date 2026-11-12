@@ -10,6 +10,8 @@ import { ENTRA, OKTA } from '../../tests/_scim-requests.js';
 import { installLicense, loadLicense } from '../services/license.js';
 import { mintRunToken, mintSessionToken } from '../services/run-token.js';
 import { provisionSsoUser } from '../services/sso-provision.js';
+import { scimTokenByToken } from '../services/scim-tokens.js';
+import { teamsService } from '../services/teams.js';
 import { createUser } from '../services/users.js';
 import { buildApp } from '../server.js';
 
@@ -172,6 +174,11 @@ describe('SCIM tokens (Task 7)', () => {
         // application/json works too.
         const json = await app.inject({ method: 'POST', url: '/api/scim/v2/Users', headers: { authorization: `Bearer ${secret}` }, payload: OKTA.createUser() });
         expect(json.statusCode).toBe(201);
+    });
+
+    it('scimTokenByToken looks up only atsc_ secrets', async () => {
+        expect(await scimTokenByToken('atr_whatever')).toBeNull();
+        expect(await scimTokenByToken(secret)).toMatchObject({ label: 'Okta' });
     });
 
     it('discovery: ResourceTypes and Schemas list what Atlas stores', async () => {
@@ -566,5 +573,21 @@ describe('SCIM Groups (Task 9)', () => {
         const moved = await scim('PATCH', `/Groups/${h.id}`, { Operations: [{ op: 'replace', path: 'externalId', value: 'oid-1' }] });
         expect(moved.json()).toMatchObject({ status: '409', scimType: 'uniqueness', detail: 'Another team is already mapped to that group' });
         expect((await scim('PATCH', `/Groups/${h.id}`, { Operations: [{ op: 'replace', path: 'externalId', value: 'oid-3' }] })).json().externalId).toBe('oid-3');
+    });
+
+    it('teams addIdpMembers / removeIdpMembers outside a SCIM transaction: roles kept, skipped ids, audits; an unknown team is 404', async () => {
+        const [a, b] = [await person('a@example.com'), await person('b@example.com')];
+        await testDb.insertInto('teams').values({ id: 't-x', name: 'X', idp_group: 'x' }).execute();
+        await testDb.insertInto('team_members').values({ team_id: 't-x', user_id: a, role: 'admin' }).execute();
+        const req = { principal: null, ip: null, log: { error: vi.fn() } } as never;
+        await teamsService.addIdpMembers(req, 't-x', [a, b, b, 'ghost', admin.id]);
+        expect(await membersOf('t-x')).toEqual([{ email: 'a@example.com', role: 'admin' }, { email: 'b@example.com', role: 'member' }]);
+        await teamsService.addIdpMembers(req, 't-x', []);
+        await teamsService.removeIdpMembers(req, 't-x', [b, admin.id]);
+        await teamsService.removeIdpMembers(req, 't-x', []);
+        expect(await membersOf('t-x')).toEqual([{ email: 'a@example.com', role: 'admin' }]);
+        expect((await audits('team.member.remove')).map((x) => x.detail)).toEqual([expect.objectContaining({ user_id: b, role: 'member', group: 'x' })]);
+        await expect(teamsService.addIdpMembers(req, 'nope', [a])).rejects.toMatchObject({ status: 404 });
+        await expect(teamsService.removeIdpMembers(req, 'nope', [a])).rejects.toMatchObject({ status: 404 });
     });
 });
