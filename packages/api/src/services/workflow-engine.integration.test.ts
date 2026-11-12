@@ -903,6 +903,29 @@ describe('workflow engine — multi-repo Tasks (ADR 0017/0018)', () => {
         expect(run.status).toBe('waiting_for_owner');
         expect(run.park_reason).toMatch(/^core: red/);
     });
+
+    // Wave 11 concern 8: the hint reads the failing repo's host and credential, not the first repo's.
+    it("a second repo's failed push parks with a hint built from that repo's host and credential", async () => {
+        await testDb
+            .insertInto('credentials')
+            .values({ id: 'gl-bot', label: 'GitLab bot', host: 'gitlab', kind: 'pat', username: 'u', token_encrypted: 'enc', token_fingerprint: 'fp', scope: 'api', expires_at: null })
+            .execute();
+        await testDb.updateTable('project_repos').set({ git_url: 'https://gitlab.com/o/web', credential_id: 'gl-bot' }).where('id', '=', 'repo-web').execute();
+        git.pushWorktree.mockImplementation((async (path: string) =>
+            path.endsWith('web') ? { pushed: false, alreadyUpToDate: false, error: 'remote: HTTP Basic: Access denied' } : { pushed: true, alreadyUpToDate: false }) as never);
+        try {
+            const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+            writeFileSync(join(ws, 'core', 'api.txt'), 'endpoint\n');
+            writeFileSync(join(ws, 'web', 'client.txt'), 'client\n');
+            await finishStep('completed', 'done');
+            await finishStep('completed', 'done');
+            const run = await runOf(runId);
+            expect(run.park_reason).toMatch(/^web: Push failed: remote: HTTP Basic: Access denied/);
+            expect(run.park_hint).toMatchObject({ kind: 'credential_rejected', message: 'GitLab rejected credential "GitLab bot"' });
+        } finally {
+            git.pushWorktree.mockImplementation((async () => ({ pushed: true, alreadyUpToDate: false })) as never);
+        }
+    });
 });
 
 describe('workflow engine — delivery modes', () => {
@@ -2598,5 +2621,90 @@ describe('workflow engine — End merges the default branch', () => {
             git.pushWorktree.mockImplementation(async () => ({ pushed: true, alreadyUpToDate: false }));
             rmSync(root, { recursive: true, force: true });
         }
+    });
+});
+
+// Wave 11 (ADR 0049): a failed park stores its fix; the comment every project viewer reads carries
+// neither the owner's runner (F16, review M3) nor an /admin link (F17); the owner's notification does.
+describe('workflow engine — park hints', () => {
+    const notices = async () => (await testDb.selectFrom('notifications').select(['user_id', 'message']).where('event_type', '=', 'workflow_run').orderBy('id').execute());
+    const hintOf = async (id: string) => (await runOf(id)).park_hint;
+
+    beforeEach(async () => {
+        await testDb.insertInto('users').values({ id: 'pat', email: 'pat@test.atlas', display_name: 'Pat', org_role: 'member' }).execute();
+        await testDb.updateTable('items').set({ owner_user_id: 'pat' }).where('id', '=', 'ATL-2').execute();
+        await testDb.insertInto('runners').values({ id: 'r-pat', user_id: 'pat', name: 'alice-laptop', token_hash: 'h-pat' }).execute();
+    });
+    afterEach(() => {
+        git.pushWorktree.mockImplementation(async () => ({ pushed: true, alreadyUpToDate: false }));
+    });
+
+    it("a signed-out CLI: the run keeps the owner's full hint; the comment has no runner name, link or command; the notification ends with the fix", async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await testDb.updateTable('agent_runs').set({ output_text: '[ERROR] CLI exited with code 1\n\nInvalid API key · Please run /login' }).where('id', '=', spawned.at(-1)!.runId).execute(); // reason: the run spawned its first step
+        await finishStep('error', null);
+        expect(await hintOf(runId)).toEqual({
+            kind: 'cli_not_logged_in',
+            message: 'Runner alice-laptop: Claude Code is not logged in',
+            fix: "On that machine, run the command below and finish the login, then press Re-check on the runner's page.",
+            command: 'claude auth login',
+            link: { label: 'Open alice-laptop', href: '/runners/r-pat' },
+        });
+        const [comment] = await parkComments();
+        expect(comment?.body).toContain('**Fix:** They need to log in on that machine.');
+        for (const leak of ['alice-laptop', '/runners/', 'claude auth login']) expect(comment?.body).not.toContain(leak);
+        const note = (await notices()).at(-1);
+        expect(note).toMatchObject({ user_id: 'pat' });
+        expect(note?.message).toMatch(/^wf-dev needs you on ATL-2: The agent step errored[^\n]*[^.]\. Fix: On that machine, run the command below/);
+    });
+
+    it('a push refused by a pre-receive hook parks with push_hook and a Fix line; Resume clears the hint', async () => {
+        git.pushWorktree.mockResolvedValueOnce({ pushed: false, alreadyUpToDate: false, error: '! [remote rejected] atlas/wf/ATL-2 (pre-receive hook declined)' } as never);
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+        expect(await hintOf(runId)).toMatchObject({ kind: 'push_hook' });
+        expect((await parkComments())[0]?.body).toContain("**Fix:** The hook's own message is in the log above");
+        // "… retry delivery." already ends in a period: one, not two.
+        expect((await notices()).at(-1)?.message).toMatch(/Resume the run to retry delivery\. Fix: The hook's own message/);
+        await resumeWorkflowRun(runId);
+        expect(await runOf(runId)).toMatchObject({ status: 'completed', park_hint: null });
+    });
+
+    it("F17: an admin-owned Task's credential hint keeps the /admin link on the run but not in the comment", async () => {
+        await testDb
+            .insertInto('credentials')
+            .values({ id: 'gh-bot', label: 'GH bot', host: 'github', kind: 'pat', username: 'u', token_encrypted: 'enc', token_fingerprint: 'fp', scope: 'repo', expires_at: null })
+            .execute();
+        await testDb.updateTable('project_repos').set({ credential_id: 'gh-bot', git_url: 'https://github.com/o/r' }).where('id', '=', 'p1').execute();
+        await testDb.updateTable('items').set({ owner_user_id: 'owner-1' }).where('id', '=', 'ATL-2').execute();
+        git.pushWorktree.mockResolvedValueOnce({ pushed: false, alreadyUpToDate: false, error: "fatal: Authentication failed for 'https://github.com/o/r/'" } as never);
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+        expect(await hintOf(runId)).toEqual({
+            kind: 'credential_rejected',
+            message: 'GitHub rejected credential "GH bot"',
+            fix: 'Renew the token and save it in Admin → Service credentials.',
+            command: null,
+            link: { label: 'Service credentials', href: '/admin/credentials' },
+        });
+        const body = (await parkComments())[0]?.body ?? '';
+        expect(body).toContain('**Fix:** Renew the token');
+        expect(body).not.toContain('/admin');
+    });
+
+    it('a question parks with no hint', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await finishStep('completed', 'asked_question', 'which API?');
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', park_hint: null });
+    });
+
+    it('a failure no rule knows parks with no hint and a plain comment', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await testDb.updateTable('agent_runs').set({ output_text: 'Credit balance is too low' }).where('id', '=', spawned.at(-1)!.runId).execute(); // reason: the run spawned its first step
+        await finishStep('error', null);
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', park_hint: null });
+        expect((await parkComments())[0]?.body).not.toContain('**Fix:**');
     });
 });

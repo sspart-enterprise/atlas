@@ -1538,6 +1538,53 @@ describe('PATCH /api/projects/:id shared_runners', () => {
     });
 });
 
+// Wave 11 (ADR 0049) and review M10: required tools, audited, never from a run token.
+describe('PATCH /api/projects/:id required_tools', () => {
+    const audits = () => testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail']).where('action', '=', 'project.required_tools').execute();
+
+    beforeEach(async () => {
+        await insertProject('p1', 'ATL');
+    });
+
+    it('a project admin sets them (returned on GET and the list), audited {from,to}; an unchanged list writes no row', async () => {
+        const pa = await createTestUser();
+        await addMember('p1', pa.user.id, 'admin');
+        const ok = await app.inject({ method: 'PATCH', url: '/api/projects/p1', payload: { required_tools: ['java', 'dotnet', 'g++'] }, headers: { cookie: pa.cookie } });
+        expect(ok.statusCode).toBe(200);
+        expect(ok.json().required_tools).toEqual(['java', 'dotnet', 'g++']);
+        expect((await app.inject({ method: 'GET', url: '/api/projects/p1' })).json().required_tools).toEqual(['java', 'dotnet', 'g++']);
+        const list = (await app.inject({ method: 'GET', url: '/api/projects' })).json() as Array<{ id: string; required_tools: string[] }>;
+        expect(list.find((p) => p.id === 'p1')?.required_tools).toEqual(['java', 'dotnet', 'g++']);
+        expect(await audits()).toEqual([{ action: 'project.required_tools', target_type: 'project', target_id: 'p1', detail: { from: [], to: ['java', 'dotnet', 'g++'] } }]);
+        expect((await app.inject({ method: 'PATCH', url: '/api/projects/p1', payload: { required_tools: ['java', 'dotnet', 'g++'] } })).statusCode).toBe(200);
+        expect((await app.inject({ method: 'PATCH', url: '/api/projects/p1', payload: { name: 'Renamed' } })).statusCode).toBe(200);
+        expect(await audits()).toHaveLength(1);
+    });
+
+    it('a member 403; a bad name or 21 names 400', async () => {
+        const m = await createTestUser();
+        await addMember('p1', m.user.id, 'member');
+        expect((await app.inject({ method: 'PATCH', url: '/api/projects/p1', payload: { required_tools: ['java'] }, headers: { cookie: m.cookie } })).statusCode).toBe(403);
+        expect((await app.inject({ method: 'PATCH', url: '/api/projects/p1', payload: { required_tools: ['Java'] } })).statusCode).toBe(400);
+        const many = Array.from({ length: 21 }, (_, i) => `tool${i}`);
+        expect((await app.inject({ method: 'PATCH', url: '/api/projects/p1', payload: { required_tools: many } })).statusCode).toBe(400);
+        expect(await audits()).toEqual([]);
+    });
+
+    it('a run token is refused for every field (noRunProjectWrite)', async () => {
+        const { insertAgent } = await import('../../tests/_items.js');
+        const { runAs } = await import('../../tests/_auth.js');
+        await insertAgent();
+        const headers = await runAs('agent-coder', 'p1');
+        for (const payload of [{ required_tools: [] }, { name: 'x' }]) {
+            const res = await app.inject({ method: 'PATCH', url: '/api/projects/p1', payload, headers: { ...headers, cookie: '' } });
+            // A run's own project role stops it first; noRunProjectWrite backs that up.
+            expect(res.statusCode).toBe(403);
+        }
+        expect(await testDb.selectFrom('projects').select(['name', 'required_tools']).where('id', '=', 'p1').executeTakeFirstOrThrow()).toEqual({ name: 'Project p1', required_tools: [] });
+    });
+});
+
 describe('GET /api/projects/:id/health', () => {
     it('404s an unknown project and answers 30-day delivery numbers for a real one', async () => {
         expect((await app.inject({ method: 'GET', url: '/api/projects/no-such/health' })).statusCode).toBe(404);

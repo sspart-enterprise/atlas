@@ -1,4 +1,9 @@
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
+import type * as Authz from './authz.js';
+
+// The request's user, as authz's request context would give it (null = background work such as dispatch).
+const viewer = vi.hoisted(() => ({ id: null as string | null }));
+vi.mock('./authz.js', async (importOriginal) => ({ ...(await importOriginal<typeof Authz>()), currentUserId: () => viewer.id }));
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { addMember, createTestUser } from '../../tests/_auth.js';
@@ -15,6 +20,7 @@ const p1 = 'p1';
 const p2 = 'p2';
 
 beforeEach(async () => {
+    viewer.id = null;
     await truncateAll();
     u1 = (await createTestUser({ display_name: 'Ada' })).user.id;
     u2 = (await createTestUser({ display_name: 'Bob' })).user.id;
@@ -176,6 +182,38 @@ describe('budgets', () => {
         expect(budgetSubjectFor({ owner_user_id: null, project_id: 'tp' }, wf, null)).toEqual({ userId: 'ra', projectId: 'tp' });
         expect(budgetSubjectFor(null, wf)).toEqual({ userId: 'ra', projectId: 'wp' });
         expect(budgetSubjectFor(null, { run_as_user_id: null, project_id: null })).toEqual({ userId: null, projectId: null });
+    });
+});
+
+// Wave 11 (ADR 0049): the refusal carries the fix for whoever made the request.
+describe('OverBudgetError hints', () => {
+    it('outside a request (dispatch): no details at all', async () => {
+        await budget(10);
+        await run(12.5);
+        const err = await assertWithinBudget({ userId: u1, projectId: p1 }).catch((e: unknown) => e);
+        expect(err).toMatchObject({ name: 'OverBudgetError', status: 403, details: undefined });
+    });
+
+    it('an org admin gets the Budgets link; a member the admin names and no link', async () => {
+        await budget(10);
+        await run(12.5);
+        const admin = await createTestUser({ org_role: 'admin', display_name: 'Ann' });
+        viewer.id = admin.user.id;
+        await expect(assertWithinBudget({ userId: u1, projectId: p1 })).rejects.toMatchObject({
+            details: {
+                hint: {
+                    kind: 'budget_blocked',
+                    message: "Over budget: the organisation's monthly budget is used up",
+                    fix: 'Raise or remove the budget in Admin → Budgets. Queued work starts as soon as spend is under it.',
+                    command: null,
+                    link: { label: 'Budgets', href: '/admin/budgets' },
+                },
+            },
+        });
+        viewer.id = u1;
+        await expect(assertWithinBudget({ userId: u1, projectId: p1 })).rejects.toMatchObject({
+            details: { hint: { kind: 'budget_blocked', fix: 'Ask an org admin (Ann) to raise it, or wait for next month.', link: null } },
+        });
     });
 });
 

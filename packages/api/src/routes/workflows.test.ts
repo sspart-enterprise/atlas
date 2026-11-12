@@ -976,3 +976,66 @@ describe('bulk queue', () => {
         expect((await row('OTH-1')).workflow_id).toBeNull();
     });
 });
+
+// Wave 11, F16/F17 at response time (reviews M3, fix round F17): park hints as each viewer may read them.
+describe('park hints per viewer on the run routes', () => {
+    const runnerHint = { kind: 'cli_not_logged_in', message: 'Runner alice-laptop: Claude Code is not logged in', fix: 'Log in.', command: 'claude auth login', link: { label: 'Open alice-laptop', href: '/runners/r1' } };
+    const credHint = { kind: 'credential_rejected', message: 'GitHub rejected credential "bot"', fix: 'Renew it.', command: null, link: { label: 'Service credentials', href: '/admin/credentials' } };
+    let ann: { id: string; cookie: string };
+    let bob: { id: string; cookie: string };
+
+    beforeEach(async () => {
+        const a = await createTestUser({ display_name: 'Alice' });
+        const b = await createTestUser({ display_name: 'Bob' });
+        ann = { id: a.user.id, cookie: a.cookie };
+        bob = { id: b.user.id, cookie: b.cookie };
+        await addMember('p1', ann.id, 'member');
+        await addMember('p1', bob.id, 'member');
+        await testDb.updateTable('items').set({ owner_user_id: ann.id, status: 'waiting_for_info' }).where('id', '=', 'ATL-1').execute();
+        await insertItem({ id: 'ATL-2', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-1', parent_type: 'task' });
+        await testDb.updateTable('items').set({ owner_user_id: ann.id }).where('id', '=', 'ATL-2').execute();
+        await testDb.insertInto('workflows').values({ id: 'wf-h', project_id: 'p1', name: 'Dev', input_kind: 'item', graph: JSON.stringify(graph) } as never).execute();
+        const g = JSON.stringify(graph);
+        await testDb
+            .insertInto('workflow_runs')
+            .values([
+                { id: 'run-h', workflow_id: 'wf-h', item_id: 'ATL-1', project_id: 'p1', status: 'waiting_for_owner', graph_snapshot: g, park_reason: 'Not logged in', park_hint: JSON.stringify(runnerHint) },
+                { id: 'child-h', workflow_id: 'wf-h', item_id: 'ATL-2', project_id: 'p1', status: 'waiting_for_owner', graph_snapshot: g, parent_workflow_run_id: 'run-h', park_reason: 'Bad credentials', park_hint: JSON.stringify(credHint) },
+            ] as never)
+            .execute();
+    });
+
+    const get = (url: string, cookie?: string) => app.inject({ method: 'GET', url, ...(cookie ? { headers: { cookie } } : {}) });
+    const generic = { kind: 'cli_not_logged_in', message: "Alice's runner: Claude Code is not logged in", fix: 'They need to log in on that machine.', command: null, link: null };
+
+    it('GET /api/workflow-runs/:id: an org admin reads everything, children too', async () => {
+        const run = (await get('/api/workflow-runs/run-h')).json();
+        expect(run.park_hint).toEqual(runnerHint);
+        expect(run.children.find((c: { id: string }) => c.id === 'child-h').park_hint).toEqual(credHint);
+    });
+
+    it('GET /api/workflow-runs/:id: the owner sees "Runner alice-laptop" and its link; the child loses the /admin link', async () => {
+        const run = (await get('/api/workflow-runs/run-h', ann.cookie)).json();
+        expect(run.park_hint).toEqual(runnerHint);
+        expect(run.children.find((c: { id: string }) => c.id === 'child-h').park_hint).toEqual({ ...credHint, link: null });
+    });
+
+    it('GET /api/workflow-runs/:id and the run lists: another member reads the generic copy', async () => {
+        const run = (await get('/api/workflow-runs/run-h', bob.cookie)).json();
+        expect(run.park_hint).toEqual(generic);
+        expect(run.children.find((c: { id: string }) => c.id === 'child-h').park_hint).toEqual({ ...credHint, link: null });
+        for (const url of ['/api/workflows/wf-h/runs', '/api/items/ATL-1/workflow-runs']) {
+            const runs = (await get(url, bob.cookie)).json() as Array<{ id: string; park_hint: unknown }>;
+            expect(runs.find((r) => r.id === 'run-h')?.park_hint, url).toEqual(generic);
+        }
+        const mine = (await get('/api/items/ATL-1/workflow-runs', ann.cookie)).json() as Array<{ id: string; park_hint: unknown }>;
+        expect(mine.find((r) => r.id === 'run-h')?.park_hint).toEqual(runnerHint);
+    });
+
+    it("POST /api/workflow-runs/:id/stop answers the run as the owner may read it", async () => {
+        await testDb.updateTable('workflow_runs').set({ park_hint: JSON.stringify(credHint) } as never).where('id', '=', 'run-h').execute();
+        const res = await app.inject({ method: 'POST', url: '/api/workflow-runs/run-h/stop', headers: { cookie: ann.cookie } });
+        expect(res.statusCode).toBe(200);
+        expect(res.json().park_hint).toEqual({ ...credHint, link: null });
+    });
+});

@@ -326,6 +326,74 @@ describe('shared runners', () => {
     });
 });
 
+// Wave 11 (ADR 0049): a project's required tools, checked on every runner including a simulated one.
+describe('required tools', () => {
+    const require = (tools: string[]) => testDb.updateTable('projects').set({ required_tools: tools }).where('id', '=', 'p1').execute();
+    const withTools = (tools: Record<string, string>) => ({ capabilities: { ...SIMULATED_CAPS, tools } });
+
+    it('a project requiring java waits on a runner without it, simulated or not; a runner with it is picked', async () => {
+        await require(['java']);
+        const own = await makeRunner('own', userId);
+        const sock = await connectFake(own);
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ reason: 'missing tool java' });
+        expect(await pickRunner(userId, wf(), 'p1')).toBeNull();
+        sock.close();
+        await connectFake(own, { capabilities: { ...REAL, tools: {} } });
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ reason: RUNNER_WAIT.tool('java') });
+        resetRunnerGateway();
+        await connectFake(own, withTools({ java: '21.0.1' }));
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ runner_id: own.id });
+    });
+
+    it('labels are reported before tools, tools before CLIs', async () => {
+        await insertAgent({ id: 'ag-claude' });
+        const graph = { nodes: [{ id: 'n1', type: 'agent', agent_id: 'ag-claude', position: { x: 0, y: 0 } }], edges: [] } as IWorkflowGraph;
+        await require(['java']);
+        await connectFake(await makeRunner('own', userId), { capabilities: REAL });
+        expect(await runnerFit(userId, wf(graph, false, false, ['gpu']), 'p1')).toEqual({ reason: RUNNER_WAIT.labels(['gpu']) });
+        expect(await runnerFit(userId, wf(graph), 'p1')).toEqual({ reason: RUNNER_WAIT.tool('java') });
+        await require([]);
+        expect(await runnerFit(userId, wf(graph), 'p1')).toEqual({ reason: RUNNER_WAIT.cli('claude') });
+    });
+
+    it("M4: a tool reported with version '' is present; 'constructor' is a tool name, not an inherited key", async () => {
+        await require(['make', 'constructor']);
+        const own = await makeRunner('own', userId);
+        await connectFake(own, withTools({ make: '' }));
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ reason: 'missing tool constructor' });
+        resetRunnerGateway();
+        await connectFake(own, withTools({ make: '', constructor: '1.0' }));
+        expect(await runnerFit(userId, wf(), 'p1')).toEqual({ runner_id: own.id });
+    });
+
+    it('a project-less run has no required tools', async () => {
+        await require(['java']);
+        const own = await makeRunner('own', userId);
+        await connectFake(own);
+        expect(await runnerFit(userId, wf(), null)).toEqual({ runner_id: own.id });
+    });
+});
+
+describe('userRunner hints (ADR 0049)', () => {
+    it('no_runner carries runner_none with no runners, runner_offline naming the most recently seen one', async () => {
+        await expect(userRunner(userId)).rejects.toMatchObject({ details: { code: 'no_runner', hint: { kind: 'runner_none' } } });
+        const old = await makeRunner('old', userId);
+        const recent = await makeRunner('recent', userId);
+        await testDb.updateTable('runners').set({ last_seen_at: '2026-01-01T00:00:00Z' }).where('id', '=', old.id).execute();
+        await testDb.updateTable('runners').set({ last_seen_at: '2026-06-01T00:00:00Z' }).where('id', '=', recent.id).execute();
+        await expect(userRunner(userId)).rejects.toMatchObject({
+            details: { code: 'no_runner', hint: { kind: 'runner_offline', command: 'atlas-runner run --name recent', link: { href: '/runners' } } },
+        });
+    });
+
+    it('runner_offline for a named runner carries its own hint', async () => {
+        const mine = await makeRunner('desk', userId);
+        await expect(userRunner(userId, mine.id)).rejects.toMatchObject({
+            details: { code: 'runner_offline', hint: { kind: 'runner_offline', message: expect.stringMatching(/^Runner desk is offline/), command: 'atlas-runner run --name desk' } },
+        });
+    });
+});
+
 describe('userRunner', () => {
     it('requires an online runner of the user', async () => {
         await expect(userRunner(null)).rejects.toMatchObject({ status: 409, details: { code: 'no_runner' } });

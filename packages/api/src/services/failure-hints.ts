@@ -308,7 +308,8 @@ export function runForViewer<T extends { park_hint: IFailureHint | null; childre
     };
 }
 
-const RUNNER_SUBJECT = /^(Runner \S+|Your runner|Shared runners)/;
+// Not `\S+`: a login hint reads "Runner <name>: …", and the colon stays.
+const RUNNER_SUBJECT = /^(Runner [^\s:]+|Your runner|Shared runners)/;
 
 /**
  * F16 on every surface (reviews M3, M6): what a viewer who is neither the Task owner nor an org
@@ -337,7 +338,8 @@ export function hintForOthers(h: IFailureHint, who: string | null): IFailureHint
         case 'credential_sso':
         case 'credential_rejected':
             // Only the no-credential variants name the runner ("On <runner>, …").
-            return h.fix.startsWith('On ') ? generic(h.message, `${they} sign in to the git host again on that runner.`) : h;
+            // Not `fix.startsWith('On ')`: the credential SSO fix starts "On <host>, …" and names no runner.
+            return h.message.includes("the runner's git login") ? generic(h.message, `${they} sign in to the git host again on that runner.`) : h;
         default:
             return h;
     }
