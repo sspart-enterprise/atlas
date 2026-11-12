@@ -587,12 +587,15 @@ export async function updateScimGroup(req: FastifyRequest, id: string, change: I
         const idp_group = change.externalId ?? (before.idp_group === before.name ? name : before.idp_group);
         if (name !== before.name || idp_group !== before.idp_group) {
             // Names are case-insensitive (ADR 0044); `teams.name UNIQUE` alone is not.
-            const clash = await tx.trx
-                .selectFrom('teams')
-                .select('id')
-                .where(sql`lower(name)`, '=', name.toLowerCase())
-                .where('id', '!=', id)
-                .executeTakeFirst();
+            // Only a rename can clash; an externalId-only change must not trip over a legacy case variant.
+            const clash =
+                name !== before.name &&
+                (await tx.trx
+                    .selectFrom('teams')
+                    .select('id')
+                    .where(sql`lower(name)`, '=', name.toLowerCase())
+                    .where('id', '!=', id)
+                    .executeTakeFirst());
             if (clash) throw new ScimError('conflict', 'A team with that name already exists', 409, 'uniqueness');
             await tx.trx
                 .updateTable('teams')
