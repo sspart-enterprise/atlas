@@ -14,6 +14,7 @@ export async function up(knex: Knex): Promise<void> {
             last_used_at timestamptz,
             revoked_at timestamptz
         );
+        CREATE INDEX idx_scim_tokens_created_by ON scim_tokens (created_by) WHERE created_by IS NOT NULL;
         ALTER TABLE users ADD COLUMN scim_user_name text, ADD COLUMN scim_external_id text;
         CREATE UNIQUE INDEX users_scim_user_name_key ON users (lower(scim_user_name));
     `);
