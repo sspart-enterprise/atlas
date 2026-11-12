@@ -249,10 +249,10 @@ export async function listRunners(filter: { userId?: string; id?: string } = {})
 }
 
 /** The Runner page: the runner, its clones and its last 10 runs, only in projects `visible` (null = all) holds. */
-export async function getRunnerDetail(id: string, visible: readonly string[] | null): Promise<IRunnerDetail> {
+/** `viewerId`: the caller, whose own project-less (org-level) runs on this runner still show (review M13). */
+export async function getRunnerDetail(id: string, visible: readonly string[] | null, viewerId: string | null = null): Promise<IRunnerDetail> {
     const [runner] = await listRunners({ id });
     if (!runner) throw new ApiError('not_found', 'Runner not found', 404);
-    if (visible && visible.length === 0) return { ...runner, checkouts: [], recent_runs: [] };
     let checkoutsQ = db
         .selectFrom('runner_checkouts as c')
         .innerJoin('project_repos as pr', 'pr.id', 'c.repo_id')
@@ -265,13 +265,19 @@ export async function getRunnerDetail(id: string, visible: readonly string[] | n
         .selectFrom('workflow_runs as w')
         .innerJoin('workflows as wf', 'wf.id', 'w.workflow_id')
         .leftJoin('items as i', 'i.id', 'w.item_id')
-        .select(['w.id', 'w.workflow_id', 'wf.name as workflow_name', 'w.item_id', 'i.title as item_title', 'w.status', 'w.started_at', 'w.finished_at'])
+        .select(['w.id', 'w.workflow_id', 'wf.name as workflow_name', 'w.item_id', 'i.type as item_type', 'i.title as item_title', 'w.status', 'w.started_at', 'w.finished_at'])
         .where('w.runner_id', '=', id)
         .orderBy('w.started_at', 'desc')
         .limit(10);
     if (visible) {
-        checkoutsQ = checkoutsQ.where('p.id', 'in', visible);
-        runsQ = runsQ.where('w.project_id', 'in', visible);
+        checkoutsQ = checkoutsQ.where((eb) => (visible.length > 0 ? eb('p.id', 'in', visible) : eb.val(false)));
+        runsQ = runsQ.where((eb) =>
+            eb.or([
+                ...(visible.length > 0 ? [eb('w.project_id', 'in', visible)] : []),
+                ...(viewerId ? [eb.and([eb('w.project_id', 'is', null), eb('w.started_by_user_id', '=', viewerId)])] : []),
+                eb.val(false),
+            ]),
+        );
     }
     const [checkouts, runs] = await Promise.all([checkoutsQ.execute(), runsQ.execute()]);
     const iso = (v: unknown): string | null => (v instanceof Date ? v.toISOString() : (v as string | null));
@@ -282,6 +288,7 @@ export async function getRunnerDetail(id: string, visible: readonly string[] | n
             (r): IRunnerRecentRun => ({
                 ...r,
                 item_title: r.item_title ?? null,
+                item_type: r.item_type ?? null,
                 status: r.status as WorkflowRunStatus,
                 started_at: iso(r.started_at) ?? '',
                 finished_at: iso(r.finished_at),

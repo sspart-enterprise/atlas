@@ -23,7 +23,7 @@ interface RunnerPickerProps {
 export function RunnerPicker({ value, onChange, disabled = false, requiredTools = [] }: RunnerPickerProps) {
     const { data: runners, isLoading } = useRunners('mine');
     const online = (runners ?? []).filter((r) => r.status === 'online' && !r.revoked_at);
-    const missing = (r: IRunner) => requiredTools.filter((t) => !r.capabilities?.tools?.[t]);
+    const missing = (r: IRunner) => requiredTools.filter((t) => !r.capabilities?.tools || !Object.hasOwn(r.capabilities.tools, t));
     const picked = online.find((r) => r.id === value);
     const pickedMissing = picked ? missing(picked) : [];
 

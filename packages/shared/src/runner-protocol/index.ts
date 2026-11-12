@@ -3,7 +3,7 @@
 // `@atlas/runner` import these, so a field added on one side cannot be
 // forgotten on the other.
 
-import type { AgentCli } from '../types/index.js';
+import type { AgentCli, IssueType } from '../types/index.js';
 import type { WorkflowRunStatus } from '../workflows/index.js';
 
 /** Bumped on an incompatible change; the server refuses a runner whose major differs. */
@@ -87,6 +87,8 @@ export interface IRunnerRecentRun {
     workflow_id: string;
     workflow_name: string;
     item_id: string | null;
+    /** Which page the item link opens: `/tasks/:id` or `/sub-tasks/:id`. */
+    item_type: IssueType | null;
     item_title: string | null;
     status: WorkflowRunStatus;
     started_at: string;

@@ -26,10 +26,12 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useProbeRunner, useRunner, useUpdateOwnRunnerLabels } from '../hooks/useRunnerDetail.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { itemPath } from '../utils/itemPath.js';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 import { WorkflowRunStatusChip } from './workflows/WorkflowRunStatusChip.js';
 import { NotFound } from './NotFound.js';
 
+const RECHECK_TIMEOUT_MS = 60_000;
 const MONO = { fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 } as const;
 const MUTED = { fontSize: 13, color: ATLAS_PALETTE.slate60 } as const;
 
@@ -114,6 +116,7 @@ export function RunnerDetail() {
     // The probed_at the runner had when Re-check was pressed: "Checking…" until it changes.
     const [checkingFrom, setCheckingFrom] = useState<string | null>(null);
     const [editing, setEditing] = useState(false);
+    const [timedOut, setTimedOut] = useState(false);
     const { data: r, error, isLoading } = useRunner(id, checkingFrom !== null);
     const probe = useProbeRunner(id);
     useSetPageTitle(r?.name ?? 'Runner');
@@ -123,6 +126,15 @@ export function RunnerDetail() {
     useEffect(() => {
         if (checkingFrom !== null && !checking && r) setCheckingFrom(null);
     }, [checkingFrom, checking, r]);
+    // A runner that never answers (an older version, a hung probe) must not leave "Checking…" forever.
+    useEffect(() => {
+        if (!checking) return;
+        const t = setTimeout(() => {
+            setCheckingFrom(null);
+            setTimedOut(true);
+        }, RECHECK_TIMEOUT_MS);
+        return () => clearTimeout(t);
+    }, [checking]);
 
     if (error instanceof AtlasApiError && error.status === 404) return <NotFound />;
     if (isLoading || !r) {
@@ -153,7 +165,10 @@ export function RunnerDetail() {
                     <Button
                         variant="outlined"
                         disabled={checking || probe.isPending}
-                        onClick={() => probe.mutate(undefined, { onSuccess: () => setCheckingFrom(probedAt) })}
+                        onClick={() => {
+                            setTimedOut(false);
+                            probe.mutate(undefined, { onSuccess: () => setCheckingFrom(probedAt) });
+                        }}
                     >
                         {checking ? 'Checking…' : 'Re-check'}
                     </Button>
@@ -164,6 +179,11 @@ export function RunnerDetail() {
                     </Button>
                 )}
             </Stack>
+            {timedOut && (
+                <Alert severity="warning" sx={{ mb: 3 }} onClose={() => setTimedOut(false)}>
+                    The runner did not answer within 60 seconds. Make sure it runs the latest atlas-runner, then press Re-check again.
+                </Alert>
+            )}
             {probe.error && (
                 <Alert severity="error" sx={{ mb: 3 }}>
                     {probe.error.message}
@@ -223,7 +243,8 @@ export function RunnerDetail() {
                         {tools.map((t) => (
                             <Row key={t} label={t}>
                                 <Box component="span" sx={MONO}>
-                                    {caps?.tools[t] ?? 'Not found'}
+                                    {/* Same test as dispatch: present when probed, even with an empty version line (review M4). */}
+                                    {caps && Object.hasOwn(caps.tools, t) ? caps.tools[t] || 'Found' : 'Not found'}
                                 </Box>
                             </Row>
                         ))}
@@ -330,7 +351,7 @@ export function RunnerDetail() {
                                     <TableRow key={run.id}>
                                         <TableCell sx={{ fontSize: 13 }}>
                                             {run.item_id ? (
-                                                <Link component={RouterLink} to={`/tasks/${run.item_id}`} underline="hover">
+                                                <Link component={RouterLink} to={itemPath(run.item_type ?? 'task', run.item_id)} underline="hover">
                                                     {run.item_title ?? run.item_id}
                                                 </Link>
                                             ) : (

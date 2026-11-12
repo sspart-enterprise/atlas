@@ -74,7 +74,7 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
             {saved.length > 0 && mine.length > 0 && (
                 <Box component="ul" aria-label="My runners" sx={{ listStyle: 'none', m: 0, mt: 2, p: 0 }}>
                     {mine.map((r) => {
-                        const missing = saved.filter((t) => !r.capabilities?.tools?.[t]);
+                        const missing = saved.filter((t) => !r.capabilities?.tools || !Object.hasOwn(r.capabilities.tools, t));
                         return (
                             <Box component="li" key={r.id} sx={{ fontSize: 13, py: 0.25 }}>
                                 <Link component={RouterLink} to={`/runners/${r.id}`} underline="hover">

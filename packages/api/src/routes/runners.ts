@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from '@fastify/websocket';
 import { RunnerApproveSchema, RunnerDeviceCodeSchema, RunnerDeviceTokenSchema, UpdateRunnerSchema } from '@atlas/shared';
-import { visibleProjectIds } from '../services/authz.js';
+import { viewerOf, visibleProjectIds } from '../services/authz.js';
 import { requireOrgAdmin, requireUser } from '../services/principal.js';
 import { attachRunnerSocket } from '../services/runner-rpc.js';
 import { replicaState } from '../services/replica.js';
@@ -89,7 +89,7 @@ export async function runnersRoutes(app: FastifyInstance) {
     // `cli_commands`: the install and login line per CLI (F3: one table, on the server).
     app.get('/api/runners/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
-        return reply.send({ ...(await getRunnerDetail(id, await visibleProjectIds(req))), cli_commands: CLI_FIX_COMMANDS });
+        return reply.send({ ...(await getRunnerDetail(id, await visibleProjectIds(req), (await viewerOf(req)).id)), cli_commands: CLI_FIX_COMMANDS });
     });
 
     // A person's own personal runner: labels only. An org admin edits any runner through /api/admin/runners.
