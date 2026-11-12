@@ -9,7 +9,7 @@ List every PTY-backed Claude Code, GitHub Copilot, Codex, Gemini, or Ollama CLI 
 
 ## States
 - **Loading**: `useCliSessions().isLoading` → centered `CircularProgress` (`Terminal.tsx`).
-- **Empty (no sessions at all)**: `sessions.length === 0` → `<EmptyState>` card with a dashed border and a "Start Session" CTA.
+- **Empty (no sessions at all)**: `sessions.length === 0` → the shared dashed `EmptyState` "No sessions yet" / "Start your AI CLI in a fresh worktree on your runner." with **New session** (opens `StartSessionDialog`).
 - **Filtered-empty**: `sessions.length > 0 && filtered.length === 0` → centered "No sessions match these filters." text. The filter pills stay rendered so the user can clear them.
 - **Populated**: header + filter row + card grid.
 

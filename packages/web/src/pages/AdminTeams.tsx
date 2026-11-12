@@ -21,6 +21,7 @@ import Typography from '@mui/material/Typography';
 import { PROJECT_ROLES, type ITeamDetail, type IUser, type ProjectRole } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { EmptyState } from '../components/EmptyState.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import {
@@ -261,7 +262,16 @@ export function AdminTeams() {
                 }
             />
             {teams.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No teams yet.</Typography>
+                <EmptyState
+                    icon="category"
+                    title="No teams yet"
+                    description="A team shares its projects with its members, and can follow an IdP group."
+                    actions={
+                        <Button variant="contained" onClick={() => setCreating(true)}>
+                            New team
+                        </Button>
+                    }
+                />
             ) : (
                 <Stack spacing={3}>
                     {teams.map((t) => (

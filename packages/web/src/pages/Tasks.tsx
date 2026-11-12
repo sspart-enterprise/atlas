@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
@@ -29,6 +29,10 @@ import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { RetryAlert } from '../components/ApiErrorAlert.js';
+import { EmptyState } from '../components/EmptyState.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
+
+const NewProjectModal = lazyNamed(() => import('./projects/NewProjectModal.js'), 'NewProjectModal');
 
 // Search matches the id too, so "ETM-1" finds the Task (as the link picker does).
 function matchesSearch(t: ITaskListItem, q: string): boolean {
@@ -149,6 +153,7 @@ export function Tasks() {
     const { data: projects = [], error: projectsError, refetch: refetchProjects } = useProjects();
     const { data: agents = [] } = useAgents();
     const currentUser = useCurrentUser();
+    const [newProjectOpen, setNewProjectOpen] = useState(false);
     // A viewer of every project creates nothing and moves no card.
     const roleOf = useProjectRoles(projects.map((p) => p.id));
     const canCreate = projects.length === 0 || projects.some((p) => roleOf(p.id).canWrite);
@@ -330,40 +335,22 @@ export function Tasks() {
                     onRetry={() => void (projectsError ? refetchProjects() : refetchTasks())}
                 />
             ) : projects.length === 0 ? (
-                <Box
-                    sx={{
-                        textAlign: 'center',
-                        py: 16,
-                        background: ATLAS_PALETTE.white,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        borderRadius: '12px',
-                    }}
-                >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{
-                            fontSize: 48,
-                            color: ATLAS_PALETTE.slate40,
-                            display: 'block',
-                            mb: 3,
-                        }}
-                    >
-                        flag
-                    </Box>
-                    <Typography
-                        sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate60, mb: 2 }}
-                    >
-                        No projects yet
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40, mb: 5 }}>
-                        Create a project first, then add tasks.
-                    </Typography>
-                    <Button variant="outlined" onClick={() => navigate('/projects')}>
-                        Go to Projects
-                    </Button>
-                </Box>
+                <EmptyState
+                    icon="flag"
+                    title="No projects yet"
+                    description="Tasks belong to a project. Admins add projects; members join one."
+                    actions={
+                        currentUser?.org_role === 'admin' ? (
+                            <Button variant="contained" onClick={() => setNewProjectOpen(true)}>
+                                New project
+                            </Button>
+                        ) : (
+                            <Button variant="outlined" onClick={() => navigate('/projects')}>
+                                Projects
+                            </Button>
+                        )
+                    }
+                />
             ) : viewMode === 'kanban' && !isMobile ? (
                 <WorkItemKanban
                     items={
@@ -427,6 +414,11 @@ export function Tasks() {
                 </>
             )}
             {canCreate && <PageFab onClick={() => navigate('/tasks/new')} label="New task" />}
+            {newProjectOpen && (
+                <Suspense fallback={null}>
+                    <NewProjectModal open={newProjectOpen} onClose={() => setNewProjectOpen(false)} />
+                </Suspense>
+            )}
         </Box>
     );
 }

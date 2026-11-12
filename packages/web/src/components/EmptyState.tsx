@@ -4,6 +4,7 @@ import Typography from '@mui/material/Typography';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 
 interface EmptyStateProps {
+    /** A node, or a Material Symbols name. */
     icon: ReactNode;
     title: string;
     description?: ReactNode | undefined;
@@ -51,7 +52,13 @@ export function EmptyState({
                     color: ATLAS_PALETTE.slate60,
                 }}
             >
-                {icon}
+                {typeof icon === 'string' ? (
+                    <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 28 }}>
+                        {icon}
+                    </Box>
+                ) : (
+                    icon
+                )}
             </Box>
             <Box>
                 <Typography

@@ -21,7 +21,8 @@ import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import type { IRunner } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
-import { RunnerInstallCommands } from '../components/RunnerInstallCommands.js';
+import { EmptyState } from '../components/EmptyState.js';
+import { RUNNER_INSTALL_COMMANDS_ID, RunnerInstallCommands, runnerInstallLines } from '../components/RunnerInstallCommands.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useRevokeRunner, useRunners, useUpdateRunner } from '../hooks/useRunners.js';
@@ -178,9 +179,11 @@ function AddRunner() {
     );
 }
 
+const ADD_SHARED_RUNNER_ID = 'add-shared-runner';
+
 function AddSharedRunner() {
     return (
-        <Paper variant="outlined" sx={{ p: 2.5, mb: 3 }}>
+        <Paper id={ADD_SHARED_RUNNER_ID} variant="outlined" sx={{ p: 2.5, mb: 3 }}>
             <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 1 }}>Add a shared runner</Typography>
             <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
                 A shared runner keeps Tasks moving when their owner’s machine is off. Install it on an always-on machine (Docker or systemd:
@@ -188,6 +191,43 @@ function AddSharedRunner() {
                 Project → Members.
             </Typography>
         </Paper>
+    );
+}
+
+const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+function NoRunners({ scope }: { scope: 'mine' | 'all' }) {
+    if (scope === 'all') {
+        return (
+            <EmptyState
+                icon="dns"
+                title="No runners connected"
+                description="People add their own runners from My runners. A shared runner keeps Tasks moving when their machines are off. The install guide (docs/guide/install.md, section 6) covers Docker and systemd."
+                actions={
+                    <Button variant="outlined" onClick={() => scrollTo(ADD_SHARED_RUNNER_ID)}>
+                        Add a shared runner
+                    </Button>
+                }
+            />
+        );
+    }
+    return (
+        <EmptyState
+            icon="dns"
+            title="No runners yet"
+            description="A runner does the work on your machine, with your own git, CLI logins and toolchains."
+            actions={
+                <Button
+                    variant="contained"
+                    onClick={() => {
+                        scrollTo(RUNNER_INSTALL_COMMANDS_ID);
+                        navigator.clipboard?.writeText(runnerInstallLines().join('\n')).catch(() => undefined);
+                    }}
+                >
+                    Copy install commands
+                </Button>
+            }
+        />
     );
 }
 
@@ -218,11 +258,12 @@ export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
                 }
             />
             {scope === 'mine' ? <AddRunner /> : <AddSharedRunner />}
-            {scope === 'mine' && !online && (
+            {scope === 'mine' && !online && runners.length > 0 && (
                 <Alert severity="info" sx={{ mb: 2 }}>
                     No runner online. Start <Box component="code">atlas-runner run</Box> on your machine.
                 </Alert>
             )}
+            {runners.length === 0 && <NoRunners scope={scope} />}
             {runners.length > 0 && (
                 <Table size="small" aria-label="Runners">
                     <TableHead>

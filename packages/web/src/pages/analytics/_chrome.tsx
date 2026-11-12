@@ -178,7 +178,8 @@ export function Hero({
     children,
 }: {
     breadcrumb: ReactNode;
-    title: ReactNode;
+    /** Omitted when the page renders its own h1 above (AnalyticsProject, AnalyticsTask). */
+    title?: ReactNode;
     sub?: ReactNode;
     /** `/analytics` already has the page h1 in PageHeader. */
     titleComponent?: 'h1' | 'h2' | 'p';
@@ -195,8 +196,8 @@ export function Hero({
                 mb: { xs: 3, md: 4 },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>{breadcrumb}</Box>
-            <Typography
+            {breadcrumb && <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>{breadcrumb}</Box>}
+            {title && <Typography
                 component={titleComponent}
                 sx={{
                     fontSize: { xs: 19, md: 24 },
@@ -208,8 +209,8 @@ export function Hero({
                 }}
             >
                 {title}
-            </Typography>
-            {sub && <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60, mt: 1 }}>{sub}</Typography>}
+            </Typography>}
+            {sub && <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60, mt: title ? 1 : 0 }}>{sub}</Typography>}
             {children && (
                 <Box
                     sx={{

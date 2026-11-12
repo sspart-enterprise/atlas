@@ -9,7 +9,7 @@ Spend is still tracked: `ingestTranscript` resolves the CLI's on-disk JSONL from
 
 ## States
 - **Loading**: `useCliSessions({ standalone: true }).isLoading` → centered `CircularProgress`.
-- **Empty**: `sessions.length === 0` → dashed-border `EmptyState` with an "Open folder" CTA.
+- **Empty**: `sessions.length === 0` → dashed `EmptyState` "No standalone terminals yet" / "Open your AI CLI in any folder on your runner, outside a project." with **New terminal** (opens the dialog).
 - **Populated**: header + card grid. No filter row — none of `/terminal`'s axes (project, branch, item) exist here.
 
 ## UI elements

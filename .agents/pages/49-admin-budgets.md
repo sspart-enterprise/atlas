@@ -8,7 +8,7 @@ Org admins set monthly spend caps for the organisation, a project or a named per
 ## States
 - **Loading** — spinner until `GET /auth/me` and `GET /budgets` resolve
 - **Member** — Not found (the hub is org-admin only; the API answers 403)
-- **Empty** — "No budgets yet. Spend is not capped."
+- **Empty** — `EmptyState` "No budgets yet" / "Spend is not capped. Set an org, project or person budget to stop new work at a monthly limit." with **Add budget**
 - **Loaded** — one row per budget: Organisation first, then projects, then people
 
 ## UI elements

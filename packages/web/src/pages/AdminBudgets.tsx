@@ -9,9 +9,9 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import Typography from '@mui/material/Typography';
 import type { IBudget } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
+import { EmptyState } from '../components/EmptyState.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useBudgets, useSetBudget } from '../hooks/useBudgets.js';
@@ -67,7 +67,16 @@ export function AdminBudgets() {
                 }
             />
             {budgets.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No budgets yet. Spend is not capped.</Typography>
+                <EmptyState
+                    icon="target"
+                    title="No budgets yet"
+                    description="Spend is not capped. Set an org, project or person budget to stop new work at a monthly limit."
+                    actions={
+                        <Button variant="contained" onClick={() => setEditing('new')}>
+                            Add budget
+                        </Button>
+                    }
+                />
             ) : (
                 <Table size="small" aria-label="Budgets">
                     <TableHead>

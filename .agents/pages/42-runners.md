@@ -9,8 +9,10 @@ Subtitles: mine "Queued Tasks you own run on your runners first. With none free,
 
 ## States
 - **Loading** — spinner (an error replaces it with an alert)
-- **No runner online** (mine) — info alert "No runner online. Start `atlas-runner run` on your machine."
-- **Loaded** — table of runners (none listed when you have none; the Add runner card is always shown on My runners)
+- **No runners** (mine) — `EmptyState` "No runners yet" / "A runner does the work on your machine, with your own git, CLI logins and toolchains." with **Copy install commands** (copies the three commands and scrolls to them in the Add runner card)
+- **No runners** (all) — `EmptyState` "No runners connected" / "People add their own runners from My runners. A shared runner keeps Tasks moving when their machines are off. The install guide (docs/guide/install.md, section 6) covers Docker and systemd." with **Add a shared runner** (scrolls to that card; the server serves no docs to link, F24)
+- **No runner online** (mine, with runners) — info alert "No runner online. Start `atlas-runner run` on your machine."
+- **Loaded** — table of runners (the Add runner card is always shown on My runners)
 - **Member on `/admin/runners`** — Not found page
 
 ## UI elements

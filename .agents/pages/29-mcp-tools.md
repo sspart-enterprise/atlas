@@ -9,7 +9,7 @@ Agent Detail used to offer — that picker was removed by B14, so this catalogue
 ## States
 - Loading: three `<Skeleton>` rows inside a group shell (`:82`).
 - Error: `isError` → a bordered panel (`:64`).
-- Empty: `groups.length === 0` → dashed panel, "No MCP tools registered." (`:184`).
+- Empty: `groups.length === 0` → dashed `EmptyState` "No MCP tools registered" / "Agents call Atlas through these tools. They appear once the MCP server is running." with **About** → `/about`.
 - Populated: one section per group, each with a `prettyGroupLabel(group.group_name)` heading, a count chip, and the group's tools as rows.
 
 ## UI elements

@@ -14,6 +14,7 @@ import Typography from '@mui/material/Typography';
 import type { AuditAction } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { EmptyState } from '../components/EmptyState.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useAdminUsers, useAuditLog } from '../hooks/useTeam.js';
@@ -198,6 +199,24 @@ export function AdminAudit() {
                 <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
                     <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
                 </Box>
+            ) : entries.length === 0 && (action || fromDay || toDay) ? (
+                <EmptyState
+                    icon="filter_alt_off"
+                    title="No audit entries match"
+                    description="Change the filters or the date range."
+                    actions={
+                        <Button
+                            variant="outlined"
+                            onClick={() => {
+                                setAction('');
+                                setFromDay('');
+                                setToDay('');
+                            }}
+                        >
+                            Clear filters
+                        </Button>
+                    }
+                />
             ) : entries.length === 0 ? (
                 <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No audit entries.</Typography>
             ) : (

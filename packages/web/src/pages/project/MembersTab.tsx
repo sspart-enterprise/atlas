@@ -29,6 +29,7 @@ import {
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useProject } from '../../hooks/useProjects.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { EmptyState } from '../../components/EmptyState.js';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -114,6 +115,7 @@ export function MembersTab({ projectId }: { projectId: string }) {
                     <TextField
                         select
                         size="small"
+                        id="add-member-person"
                         label="Person"
                         value={userId}
                         onChange={(e) => setUserId(e.target.value)}
@@ -154,7 +156,18 @@ export function MembersTab({ projectId }: { projectId: string }) {
                 </Box>
             )}
             {members.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No members yet.</Typography>
+                <EmptyState
+                    icon="group"
+                    title="No members yet"
+                    description="Add people or a team to share this project."
+                    actions={
+                        canAdmin && (
+                            <Button variant="contained" onClick={() => document.getElementById('add-member-person')?.focus()}>
+                                Add member
+                            </Button>
+                        )
+                    }
+                />
             ) : (
                 <Table size="small" aria-label="Members">
                     <TableHead>

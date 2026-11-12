@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import Alert from '@mui/material/Alert';
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import Button from '@mui/material/Button';
 import { notificationLinkUrl, type INotification, type NotificationKind } from '@atlas/shared';
 import { useMarkNotificationRead } from '../../hooks/useNotifications.js';
 import { useNow } from '../../hooks/useNow.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { EmptyState } from '../../components/EmptyState.js';
 import { FilterPill } from '../../components/filterPrimitives.js';
 import { EventTypeIcon, getEventMeta } from './EventTypeIcon.js';
 import { NotificationCard, PillRow } from './NotificationCard.js';
@@ -109,18 +110,16 @@ export function InAppFeedTabContent({ allRows: pageRows, agents }: Props) {
             </Box>
 
             {filtered.length === 0 ? (
-                <Box
-                    sx={{
-                        p: 8,
-                        textAlign: 'center',
-                        color: ATLAS_PALETTE.slate40,
-                        bgcolor: ATLAS_PALETTE.white,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        borderRadius: '12px',
-                    }}
-                >
-                    <Typography sx={{ fontSize: 13 }}>Nothing here yet.</Typography>
-                </Box>
+                <EmptyState
+                    icon="notifications"
+                    title="Nothing here"
+                    description="When a workflow needs you or a Task changes, it shows up here."
+                    actions={
+                        <Button variant="outlined" component={RouterLink} to="/settings?tab=notifications">
+                            Notification settings
+                        </Button>
+                    }
+                />
             ) : (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                     {filtered.map((row) => (

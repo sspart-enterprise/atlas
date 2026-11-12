@@ -1,4 +1,5 @@
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
 import Table from '@mui/material/Table';
 import TableHead from '@mui/material/TableHead';
@@ -10,6 +11,7 @@ import Skeleton from '@mui/material/Skeleton';
 import Alert from '@mui/material/Alert';
 import Link from '@mui/material/Link';
 import { useWorkflowRuns } from '../../hooks/useWorkflows.js';
+import { EmptyState } from '../../components/EmptyState.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { formatAbsolute, relativeTime } from '../../utils/time.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
@@ -36,18 +38,17 @@ export function WorkflowRunsTab({ workflowId }: { workflowId: string }) {
     if (isLoading) return <Skeleton variant="rounded" height={160} />;
     if (!runs || runs.length === 0) {
         return (
-            <Box
-                sx={{
-                    p: 6,
-                    textAlign: 'center',
-                    border: `1.5px dashed ${ATLAS_PALETTE.slate12}`,
-                    borderRadius: '12px',
-                }}
-            >
-                <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate60 }}>
-                    No runs yet. Use Run now, or queue ready items for this workflow.
-                </Typography>
-            </Box>
+            <EmptyState
+                icon="history"
+                variant="dashed"
+                title="No runs yet"
+                description="Runs appear when a Task is submitted to this workflow."
+                actions={
+                    <Button variant="outlined" component={RouterLink} to={`/tasks/new?workflow=${encodeURIComponent(workflowId)}`}>
+                        New Task
+                    </Button>
+                }
+            />
         );
     }
 

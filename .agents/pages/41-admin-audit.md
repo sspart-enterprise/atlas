@@ -8,7 +8,7 @@ Org admins read the append-only audit trail: sign-ins, people and membership cha
 ## States
 - **Member** — Not found page
 - **Loading** — spinner
-- **Empty** — "No audit entries."
+- **Empty** — "No audit entries." with no filter set; with an action or date filter, `EmptyState` "No audit entries match" / "Change the filters or the date range." with **Clear filters** (clears action, From and To)
 - **Loaded** — table of entries for the chosen filter, newest first, 50 at a time
 
 ## UI elements

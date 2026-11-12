@@ -11,13 +11,13 @@ import CardContent from '@mui/material/CardContent';
 import CircularProgress from '@mui/material/CircularProgress';
 import Tooltip from '@mui/material/Tooltip';
 import AddRounded from '@mui/icons-material/AddRounded';
-import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
 import KeyRounded from '@mui/icons-material/KeyRounded';
 import type { ICliSession, CliSessionStatus } from '@atlas/shared';
 import { cliIcon } from '../utils/cliIcons.js';
 import { useCliSessions } from '../hooks/useCliSessions.js';
 import { useCredentials } from '../hooks/useCredentials.js';
 import { useSetPageTitle } from '../components/shell/index.js';
+import { EmptyState } from '../components/EmptyState.js';
 import { useToast } from '../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { StartStandaloneSessionDialog } from '../components/StartStandaloneSessionDialog.js';
@@ -112,7 +112,7 @@ export function TerminalStandalone() {
                         <CircularProgress />
                     </Box>
                 ) : sessions.length === 0 ? (
-                    <EmptyState onStart={() => setDialogOpen(true)} />
+                    <NoTerminals onStart={() => setDialogOpen(true)} />
                 ) : (
                     <Box
                         sx={{
@@ -155,35 +155,19 @@ export function TerminalStandalone() {
     );
 }
 
-function EmptyState({ onStart }: { onStart: () => void }) {
+function NoTerminals({ onStart }: { onStart: () => void }) {
     return (
-        <Card
-            sx={{
-                p: 6,
-                textAlign: 'center',
-                background: ATLAS_PALETTE.surfaceRaised,
-                border: `1px dashed ${ATLAS_PALETTE.slate12}`,
-            }}
-        >
-            <FolderOpenRounded sx={{ fontSize: 56, color: ATLAS_PALETTE.green, mb: 2 }} />
-            <Typography variant="h6">No standalone terminals yet</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 3 }}>
-                Open one to run a CLI in any folder on this machine, under the git credentials you
-                choose.
-            </Typography>
-            <Button
-                variant="contained"
-                startIcon={<AddRounded />}
-                onClick={onStart}
-                sx={{
-                    textTransform: 'none',
-                    background: ATLAS_PALETTE.green,
-                    '&:hover': { background: ATLAS_PALETTE.greenDark },
-                }}
-            >
-                Open folder
-            </Button>
-        </Card>
+        <EmptyState
+            icon="folder_open"
+            variant="dashed"
+            title="No standalone terminals yet"
+            description="Open your AI CLI in any folder on your runner, outside a project."
+            actions={
+                <Button variant="contained" startIcon={<AddRounded />} onClick={onStart} sx={{ textTransform: 'none' }}>
+                    New terminal
+                </Button>
+            }
+        />
     );
 }
 

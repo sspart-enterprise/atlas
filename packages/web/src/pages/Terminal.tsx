@@ -10,7 +10,6 @@ import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
 import CircularProgress from '@mui/material/CircularProgress';
 import AddRounded from '@mui/icons-material/AddRounded';
-import TerminalRounded from '@mui/icons-material/TerminalRounded';
 import { cliIcon } from '../utils/cliIcons.js';
 import DashboardCustomizeRounded from '@mui/icons-material/DashboardCustomizeRounded';
 import Tooltip from '@mui/material/Tooltip';
@@ -19,6 +18,7 @@ import type { ICliSession, CliSessionStatus } from '@atlas/shared';
 import { useCliSessions } from '../hooks/useCliSessions.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useSetPageTitle } from '../components/shell/index.js';
+import { EmptyState } from '../components/EmptyState.js';
 import { useToast } from '../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { StartSessionDialog } from '../components/StartSessionDialog.js';
@@ -194,7 +194,7 @@ export function Terminal() {
                         <CircularProgress />
                     </Box>
                 ) : sessions.length === 0 ? (
-                    <EmptyState onStart={() => setDialogOpen(true)} />
+                    <NoSessions onStart={() => setDialogOpen(true)} />
                 ) : filtered.length === 0 ? (
                     <Box
                         sx={{
@@ -246,34 +246,19 @@ export function Terminal() {
     );
 }
 
-function EmptyState({ onStart }: { onStart: () => void }) {
+function NoSessions({ onStart }: { onStart: () => void }) {
     return (
-        <Card
-            sx={{
-                p: 6,
-                textAlign: 'center',
-                background: ATLAS_PALETTE.surfaceRaised,
-                border: `1px dashed ${ATLAS_PALETTE.slate12}`,
-            }}
-        >
-            <TerminalRounded sx={{ fontSize: 56, color: ATLAS_PALETTE.green, mb: 2 }} />
-            <Typography variant="h6">No sessions yet</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 3 }}>
-                Start one to spin up a Claude Code, GitHub Copilot, Codex or Gemini session in a fresh worktree.
-            </Typography>
-            <Button
-                variant="contained"
-                startIcon={<AddRounded />}
-                onClick={onStart}
-                sx={{
-                    textTransform: 'none',
-                    background: ATLAS_PALETTE.green,
-                    '&:hover': { background: ATLAS_PALETTE.greenDark },
-                }}
-            >
-                Start Session
-            </Button>
-        </Card>
+        <EmptyState
+            icon="terminal"
+            variant="dashed"
+            title="No sessions yet"
+            description="Start your AI CLI in a fresh worktree on your runner."
+            actions={
+                <Button variant="contained" startIcon={<AddRounded />} onClick={onStart} sx={{ textTransform: 'none' }}>
+                    New session
+                </Button>
+            }
+        />
     );
 }
 

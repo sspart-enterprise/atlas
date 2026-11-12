@@ -6,6 +6,9 @@ import { api } from '../api/api.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 import type { IToolCatalogGroup } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
+import { Link as RouterLink } from 'react-router-dom';
+import Button from '@mui/material/Button';
+import { EmptyState } from '../components/EmptyState.js';
 
 const GROUP_LABELS: Record<string, string> = {
     AGENTS: 'Agents',
@@ -180,18 +183,17 @@ export function McpTools() {
             )}
 
             {!isLoading && !isError && groups.length === 0 && (
-                <Box
-                    sx={{
-                        border: `1px dashed ${ATLAS_PALETTE.slate10}`,
-                        borderRadius: '8px',
-                        p: 6,
-                        textAlign: 'center',
-                        color: ATLAS_PALETTE.slate60,
-                        fontSize: 13,
-                    }}
-                >
-                    No MCP tools registered.
-                </Box>
+                <EmptyState
+                    icon="api"
+                    variant="dashed"
+                    title="No MCP tools registered"
+                    description="Agents call Atlas through these tools. They appear once the MCP server is running."
+                    actions={
+                        <Button variant="outlined" component={RouterLink} to="/about">
+                            About
+                        </Button>
+                    }
+                />
             )}
         </Box>
     );

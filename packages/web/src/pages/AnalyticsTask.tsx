@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import { Breadcrumb } from '../components/Breadcrumb.js';
+import { PAGE_TITLE_SX } from '../components/PageHeader.js';
+import { PageTitleIcon } from '../components/PageTitleIcon.js';
 import Skeleton from '@mui/material/Skeleton';
 import Pagination from '@mui/material/Pagination';
 import Select from '@mui/material/Select';
@@ -114,55 +117,19 @@ export function AnalyticsTask() {
 
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
+            <Breadcrumb
+                items={[
+                    { label: 'Analytics', to: '/analytics' },
+                    { label: data.task.project_name || data.task.project_id || 'Project', to: `/analytics/project/${data.task.project_id}` },
+                    { label: data.task.id, mono: true },
+                ]}
+            />
+            <Typography variant="h1" sx={{ ...PAGE_TITLE_SX, mb: 3 }}>
+                <PageTitleIcon name="analytics" />
+                {data.task.title}
+            </Typography>
             <Hero
-                breadcrumb={
-                    <>
-                        <Box
-                            component={RouterLink}
-                            to="/analytics"
-                            sx={{
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                color: ATLAS_PALETTE.slate60,
-                                textDecoration: 'none',
-                                letterSpacing: '0.04em',
-                                '&:hover': { color: ATLAS_PALETTE.slate },
-                            }}
-                        >
-                            Analytics
-                        </Box>
-                        <Typography
-                            sx={{ fontFamily: MONO, fontSize: 11, color: ATLAS_PALETTE.slate40 }}
-                        >
-                            /
-                        </Typography>
-                        <Box
-                            component={RouterLink}
-                            to={`/analytics/project/${data.task.project_id}`}
-                            sx={{
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                color: ATLAS_PALETTE.slate60,
-                                textDecoration: 'none',
-                                letterSpacing: '0.04em',
-                                '&:hover': { color: ATLAS_PALETTE.slate },
-                            }}
-                        >
-                            {data.task.project_name || data.task.project_id || 'Project'}
-                        </Box>
-                        <Typography
-                            sx={{ fontFamily: MONO, fontSize: 11, color: ATLAS_PALETTE.slate40 }}
-                        >
-                            /
-                        </Typography>
-                        <Typography
-                            sx={{ fontFamily: MONO, fontSize: 11, color: ATLAS_PALETTE.slate80 }}
-                        >
-                            {data.task.id}
-                        </Typography>
-                    </>
-                }
-                title={data.task.title}
+                breadcrumb={null}
                 sub={`${data.descendant_count.toLocaleString()} child item${data.descendant_count === 1 ? '' : 's'} • ${data.totals.run_count.toLocaleString()} completed runs`}
             >
                 <MetricMarquee

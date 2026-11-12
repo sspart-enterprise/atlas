@@ -7,7 +7,7 @@ List every Task across all projects (ADR 0015: a Task is the top-level item; its
 
 ## States
 - **Loading**: skeleton rows (`Tasks.tsx:216`)
-- **No projects**: `projects.length === 0` → empty state linking to `/projects` ("Create a project first, then add tasks.", `Tasks.tsx:249`)
+- **No projects**: `projects.length === 0` → `EmptyState` "No projects yet" / "Tasks belong to a project. Admins add projects; members join one." with one action: org admins **New project** (lazy `NewProjectModal`), members **Projects** → `/projects`
 - **Empty filter result**: `TaskTable` shows "No tasks match this view." (`TaskTable.tsx:459`)
 - **Populated**: `TaskTable` (`Tasks.tsx:297`) or `WorkItemKanban` (`Tasks.tsx:259`)
 

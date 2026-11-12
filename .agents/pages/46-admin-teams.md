@@ -8,7 +8,7 @@ Org admins give people access to a group of projects at once. A team has people,
 ## States
 - **Loading** — spinner until `GET /auth/me` and `GET /admin/teams` resolve
 - **Member** — Not found page (the sidenav Admin entry is hidden from members; `AdminOnly` guards the URL)
-- **Empty** — "No teams yet."
+- **Empty** — `EmptyState` "No teams yet" / "A team shares its projects with its members, and can follow an IdP group." with **New team**
 - **Loaded** — one card per team, by name
 
 ## UI elements

@@ -14,7 +14,7 @@ All-time cost for one project, broken down by item kind (`task` / `sub_task`) an
 
 ## UI elements
 
-**Header** — project name + all-time totals (cost, tokens, `N tasks`, run and terminal-session counts). Drawn in `_chrome.tsx` `Hero`, a plain white card with a `slate10` border like every other card (it was an always-dark gradient, then a tinted band); its four `MetricMarquee`s share one indigo left rule (`brandBlue`). `AnalyticsTask` uses the same Hero.
+**Header** — `Breadcrumb` `Analytics › <project>` and the project name as the page `h1` (`PAGE_TITLE_SX`, `analytics` glyph), then all-time totals (cost, tokens, `N tasks`, run and terminal-session counts). Drawn in `_chrome.tsx` `Hero`, a plain white card with a `slate10` border like every other card (it was an always-dark gradient, then a tinted band); its four `MetricMarquee`s share one indigo left rule (`brandBlue`). `AnalyticsTask` uses the same Hero.
 
 **By kind** — pie over `data.byKind`, filtered to `total_cost_usd > 0` so zero-cost kinds don't render a 0° slice (`:106`).
 

@@ -52,7 +52,7 @@ Design one workflow on a ReactFlow canvas (`@xyflow/react`, lazy chunk), list it
 **`RunWorkflowDialog`** — **Ready task** select over the project's `ready` Tasks (`tree.tasks` from `useIssues({projectId})`), Tasks already queued for this workflow first ("(queued here)"); empty copy "No ready tasks in this project. Move a task to Ready to run it here." **Start run** → `POST /api/workflows/:id/runs {item_id}` → run view. API 400/404/409 messages show inline.
 
 **Runs tab** (`WorkflowRunsTab.tsx`)
-- Table: Item (Task / sub-task title + mono id, or "Project run"), Status chip (`WORKFLOW_RUN_STATUS_PALETTE`), Started (relative, absolute tooltip), Duration, Pull request link. Row click → `/workflows/:id/runs/:runId`. Empty: "No runs yet…".
+- Table: Item (Task / sub-task title + mono id, or "Project run"), Status chip (`WORKFLOW_RUN_STATUS_PALETTE`), Started (relative, absolute tooltip), Duration, Pull request link. Row click → `/workflows/:id/runs/:runId`. Empty: dashed `EmptyState` "No runs yet" / "Runs appear when a Task is submitted to this workflow." with **New Task** → `/tasks/new?workflow=<id>`.
 
 **Evals tab** (`WorkflowEvalsTab.tsx`) — ADR 0023 phase 3 / ATL-173
 - Fixtures pointed at this workflow: the same primitive the agent Tests tab runs through one agent, run through the whole chain instead. Verdict, cost and the failure histogram come from the same batch aggregate.

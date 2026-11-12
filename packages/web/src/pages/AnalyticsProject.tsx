@@ -3,6 +3,9 @@ import { Link as RouterLink, useParams } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import { Breadcrumb } from '../components/Breadcrumb.js';
+import { PAGE_TITLE_SX } from '../components/PageHeader.js';
+import { PageTitleIcon } from '../components/PageTitleIcon.js';
 import Skeleton from '@mui/material/Skeleton';
 import Pagination from '@mui/material/Pagination';
 import Select from '@mui/material/Select';
@@ -137,36 +140,13 @@ export function AnalyticsProject() {
 
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
+            <Breadcrumb items={[{ label: 'Analytics', to: '/analytics' }, { label: data.project.name }]} />
+            <Typography variant="h1" sx={{ ...PAGE_TITLE_SX, mb: 3 }}>
+                <PageTitleIcon name="analytics" />
+                {data.project.name}
+            </Typography>
             <Hero
-                breadcrumb={
-                    <>
-                        <Box
-                            component={RouterLink}
-                            to="/analytics"
-                            sx={{
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                color: ATLAS_PALETTE.slate60,
-                                textDecoration: 'none',
-                                letterSpacing: '0.04em',
-                                '&:hover': { color: ATLAS_PALETTE.slate },
-                            }}
-                        >
-                            Analytics
-                        </Box>
-                        <Typography
-                            sx={{ fontFamily: MONO, fontSize: 11, color: ATLAS_PALETTE.slate40 }}
-                        >
-                            /
-                        </Typography>
-                        <Typography
-                            sx={{ fontFamily: MONO, fontSize: 11, color: ATLAS_PALETTE.slate80 }}
-                        >
-                            {data.project.name}
-                        </Typography>
-                    </>
-                }
-                title={data.project.name}
+                breadcrumb={null}
                 sub={`${data.task_count.toLocaleString()} task${data.task_count === 1 ? '' : 's'} • ${data.totals.run_count.toLocaleString()} agentic run${data.totals.run_count === 1 ? '' : 's'} • ${sessionCount.toLocaleString()} terminal session${sessionCount === 1 ? '' : 's'}`}
             >
                 <MetricMarquee
