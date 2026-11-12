@@ -230,10 +230,16 @@ export function detectCliResultLine(line: string):
         return null;
     }
     if (!obj || typeof obj !== 'object') return null;
-    const r = obj as { type?: unknown; subtype?: unknown; exitCode?: unknown };
+    const r = obj as { type?: unknown; subtype?: unknown; exitCode?: unknown; status?: unknown };
     if (r.type !== 'result') return null;
     if (r.subtype === 'success' || r.subtype === 'error') {
         return { subtype: r.subtype };
+    }
+    // Gemini says `status`, not `subtype` (read from CLI 0.68.0's source; the
+    // runner's `resultLine` reads the same field). Without it a Gemini run
+    // that lingers after success would be killed and reported as exit 1.
+    if (r.status === 'success' || r.status === 'error') {
+        return { subtype: r.status };
     }
     // Copilot path: `exitCode: 0` → success, anything else → error.
     if (typeof r.exitCode === 'number') {
@@ -810,6 +816,35 @@ export function agentRunEnv(
     };
 }
 
+// The machine's system settings file, which the dialect's settings-path env
+// var would otherwise replace (Gemini CLI 0.68.0's default paths).
+function systemSettingsPath(env: string): string {
+    const inherited = process.env[env]?.trim();
+    if (inherited) return inherited;
+    if (process.platform === 'darwin') return '/Library/Application Support/GeminiCli/settings.json';
+    if (process.platform === 'win32') return 'C:\\ProgramData\\gemini-cli\\settings.json';
+    return '/etc/gemini-cli/settings.json';
+}
+
+// Twin of the runner's `writeMcpFile` merge: a dialect whose MCP file replaces
+// the machine's system settings gets that file merged in, so an enforced
+// policy (auth type, telemetry, MCP allowlist) is not bypassed by an Atlas run.
+function mcpFileContent(spec: ICliDialectSpec, runToken: string): string {
+    const json = spec.mcpFile.json(ATLAS_MCP_URL, runToken);
+    if (!spec.mcpFile.env) return json;
+    try {
+        const base: unknown = JSON.parse(readFileSync(systemSettingsPath(spec.mcpFile.env), 'utf8'));
+        if (!base || typeof base !== 'object' || Array.isArray(base)) return json;
+        const b = base as { mcpServers?: unknown };
+        const servers = b.mcpServers && typeof b.mcpServers === 'object' ? b.mcpServers : {};
+        const own = JSON.parse(json) as { mcpServers: Record<string, unknown> };
+        return JSON.stringify({ ...b, mcpServers: { ...servers, ...own.mcpServers } });
+    } catch {
+        // ponytail: an unreadable file, or one with comments (Gemini strips them, JSON.parse does not), is skipped; ADR 0047 records it.
+        return json;
+    }
+}
+
 function spawnCli(opts: SpawnCliOptions): void {
     const {
         agent,
@@ -831,7 +866,9 @@ function spawnCli(opts: SpawnCliOptions): void {
     const mcpDir = mkdtempSync(join(tmpdir(), `atlas-mcp-${runId}-`));
     const mcpConfigFile = join(mcpDir, 'mcp-config.json');
     const mcpConfigJson = atlasMcpConfigJson(ATLAS_MCP_URL, runToken);
-    writeFileSync(mcpConfigFile, mcpConfigJson, { encoding: 'utf8', mode: 0o600 });
+    const spec = CLI_DIALECTS[CLI_DIALECT[agent.cli]];
+    writeFileSync(mcpConfigFile, mcpFileContent(spec, runToken), { encoding: 'utf8', mode: 0o600 });
+    const mcpEnv: Record<string, string> = spec.mcpFile.env ? { [spec.mcpFile.env]: mcpConfigFile } : {};
     // One helper for both the exit and the error handler below, so they can
     // never drift on which dirs get removed.
     const cleanupGitDirs = (): void => {
@@ -846,7 +883,6 @@ function spawnCli(opts: SpawnCliOptions): void {
     // The CLI reads the staged `.atlas/` files and the slash-command body; the
     // assembled `prompt` is kept only for `agent_runs.prompt_snapshot`.
     void prompt;
-    const spec = CLI_DIALECTS[CLI_DIALECT[agent.cli]];
     const bin = spec.binary.name;
     const model = normalizeModelForCli(agent.model, agent.cli);
     const { args, stdin } = spec.agentRun({
@@ -874,7 +910,7 @@ function spawnCli(opts: SpawnCliOptions): void {
     // inherit the exact same GCM-silencing env shape. Drift between
     // the spawn env and the orchestrator's would re-open the same
     // class of leak we just closed.
-    const childEnv = { ...agentRunEnv(agent.cli, model, gitConfigPath ?? null, ghToken ?? null), ATLAS_RUN_TOKEN: runToken };
+    const childEnv = { ...agentRunEnv(agent.cli, model, gitConfigPath ?? null, ghToken ?? null), ATLAS_RUN_TOKEN: runToken, ...mcpEnv };
 
     let child: ReturnType<typeof nodeSpawn>;
     try {

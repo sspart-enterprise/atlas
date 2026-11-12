@@ -229,6 +229,11 @@ const copilot: ICliDialectSpec = {
     },
 };
 
+/** For CLIs with no non-interactive slash command: the prompt points at the already-staged command file. */
+function pointerPrompt(slug: string): string {
+    return `Follow the instructions in .claude/commands/atlas-${slug}.md exactly. Read .atlas/constitution.md, .atlas/current-task.md and .atlas/outcome.md first, then complete the work.`;
+}
+
 // `-c` values are TOML or a literal string; none here holds a space or a quote,
 // so Windows' `codex.cmd` shim passes them through cmd.exe unchanged. The run
 // token travels as an env var name, never a value: argv is visible to every
@@ -273,7 +278,7 @@ const codex: ICliDialectSpec = {
                 '-',
             ],
             // Codex has no non-interactive slash command, so the prompt points at the already-staged command file.
-            stdin: `Follow the instructions in .claude/commands/atlas-${input.slug}.md exactly. Read .atlas/constitution.md, .atlas/current-task.md and .atlas/outcome.md first, then complete the work.`,
+            stdin: pointerPrompt(input.slug),
         };
     },
     terminal(input) {
@@ -291,16 +296,54 @@ const codex: ICliDialectSpec = {
     },
 };
 
-// TEMP wave-10 task 9: argv and the settings file land with the dialect.
+// Flag spellings, `${VAR}` expansion and the settings-path env var are read
+// from @google/gemini-cli 0.68.0's source (ADR 0047).
+// ponytail: not yet run against a logged-in CLI; pilot P11 checks each flag live.
 const gemini: ICliDialectSpec = {
     binary: { env: 'ATLAS_GEMINI_BINARY', name: 'gemini' },
+    // `--allowed-mcp-server-names atlas` does the isolating; there is no list to deny.
     userMcpConfig: null,
-    mcpFile: { json: atlasMcpConfigJson, env: null },
-    agentRun() {
-        throw new Error('gemini: not implemented');
+    mcpFile: {
+        // A literal `${ATLAS_RUN_TOKEN}`, not a template: Gemini expands it from
+        // the child's env (every executor exports ATLAS_RUN_TOKEN), so the token
+        // is in neither this file nor argv.
+        json: (url) =>
+            JSON.stringify({ mcpServers: { atlas: { httpUrl: url, headers: { Authorization: 'Bearer ${ATLAS_RUN_TOKEN}' } } } }),
+        // System settings override every other settings file, so the user's own
+        // `atlas` entry cannot shadow the run's. The executor merges the
+        // machine's system file in, so its enforced policy still applies.
+        env: 'GEMINI_CLI_SYSTEM_SETTINGS_PATH',
     },
-    terminal() {
-        throw new Error('gemini: not implemented');
+    agentRun(input) {
+        return {
+            args: [
+                // `-p` is headless mode; Gemini has no non-interactive slash command either.
+                '-p',
+                pointerPrompt(input.slug),
+                '-m',
+                input.model,
+                // Parity with Claude's Bash and Copilot's --allow-all-tools; no
+                // --sandbox, for the same reason Codex runs danger-full-access.
+                '--approval-mode',
+                'yolo',
+                // One JSON event per line (init, message, tool_use, tool_result,
+                // error, result with token stats), parsed back into a trace.
+                '--output-format',
+                'stream-json',
+                // A headless run in a folder never trusted exits 55, and an
+                // untrusted folder also drops yolo and every MCP server.
+                '--skip-trust',
+                // Claude's --strict-mcp-config: an item run sees the Atlas server
+                // and no extension. Runs with no item keep the user's servers.
+                ...(input.itemAttached ? ['--allowed-mcp-server-names', 'atlas', '--extensions', 'none'] : []),
+            ],
+            stdin: null,
+        };
+    },
+    terminal(input) {
+        // Effort is never passed: Gemini has no per-run reasoning flag.
+        // `--session-id` names a new session (G9), so resume finds this one, not the folder's last.
+        return [input.resume ? '--resume' : '--session-id', input.cliSessionId, '-m', input.model];
     },
 };
 
