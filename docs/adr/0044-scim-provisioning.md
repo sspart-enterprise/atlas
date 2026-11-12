@@ -12,9 +12,9 @@ With SSO alone, a person who leaves the company keeps their Atlas sessions, runn
 ### Token model
 
 - A SCIM token is `atsc_` plus 32 random bytes (base64url). **Only its sha256 is stored** (`scim_tokens.token_hash`); the secret is **shown once**, at creation, and cannot be read again. Several may be active, so rotation is: create a new one, paste it into the IdP, revoke the old one. There is no rotate endpoint. Revocation takes effect on the next request.
-- It is a new principal kind, `scim`, resolved before runner, session and run tokens. **Its scope is confined by the matched route:** every route rule other than `scim` answers 403 `A SCIM token only opens /api/scim/v2`, and every other principal on a SCIM route gets 403. It has no Origin check (it is a bearer), it can never act as a user (`actingUserId` throws), and an audit row it causes has `user_id` null and `via: 'scim', scim_token_id` in its detail.
+- It is a new principal kind, `scim`, resolved before runner, session and run tokens. **Its scope is confined by the matched route:** every route rule other than `scim` answers 403 `A SCIM token only opens /api/scim/v2`, and every other principal on a SCIM route gets 403. Public routes (`PUBLIC_ROUTES`: health, setup status, auth config, the login and SSO flows, the runner download and device code) skip the route rules, so a SCIM token reaches them exactly as a request with no token does; they ignore the principal. It has no Origin check (it is a bearer), it can never act as a user (`actingUserId` throws), and an audit row it causes has `user_id` null and `via: 'scim', scim_token_id` in its detail.
 - Admin routes `GET/POST /api/admin/scim-tokens` and `DELETE /api/admin/scim-tokens/:id` (org admin only) manage tokens; creation and revocation are audited by label.
-- `last_used_at` is written at most once a minute per token (the UPDATE repeats the age check, so racing replicas write once). It is therefore accurate to about a minute, not to the request.
+- `last_used_at` is written only when the token passes the `scim` rule (a refused probe of another route is not a use), and at most once a minute per token (the UPDATE repeats the age check, so racing replicas write once). It is therefore accurate to about a minute, not to the request.
 
 ### Endpoints (`/api/scim/v2`, content type `application/scim+json`)
 
@@ -22,7 +22,7 @@ With SSO alone, a person who leaves the company keeps their Atlas sessions, runn
 
 ### Users
 
-- `userName` is stored as given (`users.scim_user_name`, unique on `lower()`). Atlas's email is the primary `emails` value, else the first, else `userName`, lower-cased, and must contain `@`. A JIT-created person (no `scim_user_name` yet) is found by `userName eq <email>`, so the IdP links instead of duplicating. A create whose `userName` equals an unlinked person's email is refused with 409 `uniqueness`: linking goes through find then PUT/PATCH.
+- `userName` is stored as given (`users.scim_user_name`, unique on `lower()`). Atlas's email is the primary `emails` value, else the first, else `userName`, lower-cased, and must contain `@`. A JIT-created person (no `scim_user_name` yet) is found by `userName eq <email>`, so the IdP links instead of duplicating. A create whose primary email matches a person with no `scim_user_name` and no password (someone created by SSO sign-in) adopts that person instead of refusing, since Entra's default `userName` is the UPN, not the email: under the `org_settings` lock it sets `scim_user_name` and `scim_external_id`, applies the create's display name and `active`, audits `user.update { linked: 'scim' }` and answers 201 with that person. Any other clash (a linked person, a password account, or a `userName` equal to another unlinked person's email) is 409 `uniqueness`.
 - **PATCH operations accepted** (names and `value` case-insensitive; this covers Okta and Entra): `replace` and `add` with a path (`active`, `userName`, `externalId`, `displayName`, `name.givenName`, `name.familyName`, `name.formatted`, `emails` and `emails[type eq "work"].value`), `replace` with **no path and an object value** (Okta: `{ "active": false }`), `active` given as the string `"False"`/`"True"` (Entra), and `remove` of `externalId`. Any other path or attribute (`title`, `preferredLanguage`, `addresses[...]`, the enterprise `department` and `manager`) is **ignored and answered 200**: Entra's cycle stalls on a 400. Anything unknown is simply not stored. A change is audited only if something changed (Okta re-PUTs on every sync).
 - Role is never set by SCIM: a created person is a `member`. The admin group of the SSO settings still decides admin at sign-in.
 - **Password accounts are invisible to SCIM.** A user with a `password_hash` (break-glass) is a 404 on every read and write, is not listed, cannot be linked, and a create with that email is 409.
@@ -38,9 +38,11 @@ One path (`adminUpdateUser`, also used by Admin -> Users), all in the same reque
 2. **Terminals are PAUSED, not stopped.** The PTY is killed, sockets closed, the row set to `paused`, the worktree kept. Stop would commit, push and open a PR as the departing person, with their credentials; paused keeps the checkout so a reactivated person can resume. Runner-pinned PTYs get the pause job over the bus; other replicas get `terminal.end` and check the rows (an unauthenticated bus message cannot end an active person's terminal).
 3. **Runners** are revoked (`revoked_at`) and disconnected over the bus; the runner CLI exits on `refused`.
 4. **SSE streams** close (scope refresh on every replica).
-5. **Run and terminal tokens** are refused by `loadSubject` ("The run's user is not active") on their next call.
+5. **Run and terminal tokens** are refused on their next call to any non-public route: authz loads the run's user (`loadSubject`, 403 "The run's user is not active") before applying any route rule, not only for the rules that need a subject. A terminal token also dies with its paused session.
 6. The seat is freed.
 7. **In-flight agent runs finish.** Cancelling mid-write risks half-applied changes, and runs are org work. Their token can no longer reach Atlas.
+
+The side effects (1–4 and the audit) run after the status commits and each runs even when another throws; the first error is then returned (a 500), so the IdP retries. A deactivation of a person who is already deactivated runs them all again (each is idempotent), so that retry, or a second click on Admin → Users, heals whatever failed.
 
 ### Groups
 

@@ -11,7 +11,7 @@ Atlas signed people in with OIDC only. Shops whose IdP admins want SAML 2.0 (Okt
 
 ### Library
 
-`@node-saml/node-saml` **5.2.0**, pinned exactly (versions up to 5.0.1 have signature-bypass advisories, fixed in 5.1.0), with `@xmldom/xmldom` 0.8.15 as a direct dependency for the metadata parser and the XML pre-check, and `xml-crypto` 6.4.0 as a dev dependency for test fixtures. Atlas sets these options explicitly:
+`@node-saml/node-saml` **5.2.0**, pinned exactly (versions up to 5.0.1 have signature-bypass advisories, fixed in 5.1.0), with `@xmldom/xmldom` 0.8.15 as a direct dependency for the metadata parser and the XML pre-check, and `xml-crypto` 6.4.0 as a dev dependency for test fixtures (added in the test phase, not yet in `package.json`). Atlas sets these options explicitly:
 
 | Option | Library default | Atlas | Why |
 |---|---|---|---|
@@ -48,8 +48,8 @@ The library is not enough on its own. Before it runs, `assertSafeSamlXml` checks
 8. **No `email_verified` in SAML.** The configured IdP vouches for the address. The allowed-domain rule still applies, and the admin group and allowed domains are shared with OIDC.
 9. **One protocol at a time** (`sso_protocol`). OIDC and SAML settings are both kept when switching. The inactive protocol's routes answer `/login?error=sso_failed`. People linked by OIDC are linked by email on their first SAML sign-in and keep their role, teams and Tasks.
 10. **Local-password accounts.** A SAML sign-in never links to, or signs in, an account that has a password (`sso_failed`): break-glass accounts stay separate. OIDC behaves as before.
-11. **Failures.** The URL carries only the code `sso_failed`; the reason goes to the server log as `[saml] login failed: ...` (no assertion), and `auth.login_failed { method: 'saml' }` is audited.
-12. **Rate limits: none new (decision 21).** There is no limit on `/api/auth/saml/*`. The ACS body is capped at 256 KB and writes nothing before the signature verifies; `/start` writes one `saml_requests` row per call, pruned after 10 minutes. Under a flood, an unauthenticated caller can cause `saml_requests` writes and one RSA verification per POST. The only limiter in the code base is in memory, which ADR 0041 forbids for new code. `ponytail:` a per-IP `/start` throttle if a flood ever shows.
+11. **Failures.** The URL carries only the code `sso_failed`; the reason goes to the server log as `[saml] login failed: ...` (no assertion), and `auth.login_failed { method: 'saml' }` is audited for every failure, including an unexpected error or a first-login race (retry signs in), but not while SAML is not the active, configured protocol (decision 12).
+12. **Rate limits: none new (decision 21).** There is no limit on `/api/auth/saml/*`. The ACS body is capped at 256 KB. While SAML is not the active, configured protocol it writes nothing (that check runs first); once it is, every failed POST appends one `auth.login_failed` row, before or after the signature check, as local login does; `/start` writes one `saml_requests` row per call, pruned after 10 minutes. Under a flood, an unauthenticated caller can cause `saml_requests` writes and one RSA verification per POST. The only limiter in the code base is in memory, which ADR 0041 forbids for new code. `ponytail:` a per-IP `/start` throttle if a flood ever shows.
 
 ### The flow
 
@@ -70,7 +70,7 @@ Encrypted assertions (refused), signed AuthnRequests, single logout, metadata UR
 
 ## Consequences and known limits
 
-- **IdP-initiated login CSRF.** With the switch on, an unsolicited response has no request to bind it to, so a response posted from a foreign page signs the browser in as whoever the response names (login CSRF). It needs a valid signed response for that person, so it is not forgeable, but it can be replayed once within its window by a party that holds one. **Off is safer.** It is off by default and only needed for the Okta or Microsoft app tile. The guide says so; the Admin switch copy (`Lets people start from the Okta or Microsoft app tile. Off: sign-in must start at Atlas.`) is left as it is.
+- **IdP-initiated login CSRF.** With the switch on, an unsolicited response has no request to bind it to, so a response posted from a foreign page signs the browser in as whoever the response names (login CSRF). It needs a valid signed response for that person, so it is not forgeable, but it can be replayed once within its window by a party that holds one. **Off is safer.** It is off by default and only needed for the Okta or Microsoft app tile. The guide says so, and so does the Admin switch's helper text (`... Off: sign-in must start at Atlas. Off is safer.`).
 - **A NameID change orphans the account link.** If the IdP changes a person's persistent NameID, sign-in fails with `sso_failed` until an admin clears their link. Unique Identifier `user.objectid` on Entra (not a mutable UPN) avoids it.
 - **Recipient and Destination must equal the ACS exactly**, as strings: scheme, host, port, no trailing slash. The IdP's Reply URL must match `ATLAS_PUBLIC_URL`. **Destination is checked only when present;** an unsigned Response's Destination is attacker controlled anyway, so the Recipient inside the signed assertion is the real check.
 - **The ACS skips the Origin check.** It is a cross-site form POST from the IdP, so an Origin test would refuse every real login. It is safe because the response must carry a valid signature from a stored certificate, a request ID consumed once and bound to the browser by the `SameSite=None` flow cookie, and nothing in it is a redirect target.

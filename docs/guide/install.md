@@ -183,7 +183,7 @@ They behave as in OIDC (§4, Groups): at each sign-in a person joins the teams w
 
 ### Certificate rotation
 
-Add the new signing certificate in the IdP, then paste the IdP's new metadata into **Admin → SSO**. Atlas keeps both certificates until the next paste, so sign-in works throughout; paste the metadata once more after the IdP drops the old one.
+Atlas trusts exactly the certificates in the last pasted metadata: a paste replaces the stored certificates, it never merges with them. To rotate without a gap, paste metadata that lists both the old and the new certificate, which Okta and Entra ID publish while a rotation is in progress, then paste again after the IdP drops the old one. If your IdP's metadata only ever lists the active certificate, paste it right after you activate the new one; sign-in fails between the two steps.
 
 ### IdP-initiated sign-in (app tile)
 
@@ -216,7 +216,9 @@ SCIM 2.0 lets the IdP create, update and deactivate people and push groups as te
 
 - A created person is a **member** and takes a licence seat at once, before their first sign-in (a create with no free seat fails with 409). Role changes stay in Atlas (the admin group).
 - **A group pushed from the IdP becomes a team** whose IdP group is the group's Object ID (Entra) or name (Okta). Pushing adds members; it never changes a role. Members who are not yet provisioned, or who are break-glass accounts, are skipped. Removing a group from the push unmaps the team (**IdP group** cleared) but keeps the team, its projects and people.
-- **Deactivating a person** (unassign, or `active: false`) in the same request: signs them out, pauses their terminals (kept on disk, not stopped, so nothing is pushed in their name), revokes their runners, refuses their run and terminal tokens, closes their live streams and frees their seat. Agent runs they had already started finish. Reactivating is manual: **Admin → Users**.
+- **Deactivating a person** (unassign, or `active: false`) in the same request: signs them out, pauses their terminals (kept on disk, not stopped, so nothing is pushed in their name), revokes their runners, refuses their run and terminal tokens, closes their live streams and frees their seat. Agent runs they had already started finish. If a step fails, Atlas answers with an error so the IdP retries, and the retry finishes it.
+- **Reactivating** (assign again, or `active: true`) works from the IdP, and from **Admin → Users**. Either way it needs a free seat (409 without one).
+- **A person who already signed in by SSO** is linked, not duplicated, when the IdP first pushes them: Atlas matches the pushed primary email to an account with no SCIM link and no password. This covers Entra, whose `userName` is the UPN rather than the email.
 - Every SCIM change is in **Admin → Audit log** as System, with `via: scim`.
 
 Known limits:
