@@ -26,7 +26,8 @@ const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const MASK_MIN = 8;
 /** A shorter value is still masked from this length when its key names a secret (F12). */
 const SECRET_KEY_MASK_MIN = 4;
-const SECRET_KEY_RE = /TOKEN|SECRET|PASS|KEY|AUTH|CRED|PIN|PWD|PAT/i;
+// Whole underscore-separated segments only, so PATH, CLASSPATH, NODE_PATH, BYPASS or KEYBOARD never match (review M7).
+const SECRET_KEY_RE = /(?:^|_)(?:TOKENS?|SECRETS?|PASS|PASSWORD|PASSWD|PASSPHRASE|KEYS?|APIKEY|AUTH|CREDS?|CREDENTIALS?|PIN|PWD|PAT)(?:_|$)/i;
 
 /**
  * Values are literal: no `$VAR` expansion (a PATH entry must be absolute) and no inline `# comment`.
@@ -113,28 +114,35 @@ function maskRaw(text: string): string {
     return out;
 }
 
-function maskJsonStrings(v: unknown): unknown {
-    if (typeof v === 'string') return maskRaw(v);
-    if (Array.isArray(v)) return v.map(maskJsonStrings);
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, maskJsonStrings(x)]));
-    return v;
+// A JSON string token in raw text. On a line that parses as JSON, quotes outside strings never occur.
+const JSON_STRING_RE = /"(?:[^"\\]|\\.)*"/g;
+
+/** One string token, masked in place; re-encoded only if the in-place cut would break its escapes. */
+function maskToken(tok: string): string {
+    const inner = tok.slice(1, -1);
+    const m = maskRaw(inner);
+    if (m === inner) return tok;
+    try {
+        JSON.parse(`"${m}"`);
+        return `"${m}"`;
+    } catch {
+        return JSON.stringify(maskRaw(JSON.parse(tok) as string));
+    }
 }
 
 /**
  * One line: a JSON line (stream-json, JSONL transcripts, which the server parses) is masked inside
- * its string values only, so `false` or `3600` in the structure is never rewritten (review I3).
- * ponytail: a value printed as a bare JSON number or literal stays visible, and a rewritten line
- * loses integer precision past 2^53; ADR 0049 records both.
+ * its string tokens only, in the raw text, so the line stays byte-for-byte the same apart from the
+ * masked substrings: whitespace, number spelling and `false`/`null` are never touched (review M1).
+ * ponytail: a value printed as a bare JSON number or literal stays visible; ADR 0049 records it.
  */
 function maskLine(line: string): string {
     if (!maskForms.some((v) => line.includes(v))) return line;
     const t = line.trimStart();
     if (t.startsWith('{') || t.startsWith('[')) {
         try {
-            const cr = line.endsWith('\r') ? '\r' : '';
-            const parsed: unknown = JSON.parse(line);
-            const out = JSON.stringify(maskJsonStrings(parsed)) + cr;
-            return out === JSON.stringify(parsed) + cr ? line : out;
+            JSON.parse(line);
+            return line.replace(JSON_STRING_RE, maskToken);
         } catch {
             /* not JSON: masked as text */
         }
