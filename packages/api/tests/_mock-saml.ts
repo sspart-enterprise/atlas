@@ -12,15 +12,15 @@ import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { SignedXml } from 'xml-crypto';
 
-export const PROTOCOL_NS = 'urn:oasis:names:tc:SAML:2.0:protocol';
-export const ASSERTION_NS = 'urn:oasis:names:tc:SAML:2.0:assertion';
+const PROTOCOL_NS = 'urn:oasis:names:tc:SAML:2.0:protocol';
+const ASSERTION_NS = 'urn:oasis:names:tc:SAML:2.0:assertion';
 const MD_NS = 'urn:oasis:names:tc:SAML:2.0:metadata';
 const DS_NS = 'http://www.w3.org/2000/09/xmldsig#';
 export const REDIRECT_BINDING = 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect';
 export const POST_BINDING = 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST';
-export const PERSISTENT = 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent';
+const PERSISTENT = 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent';
 export const TRANSIENT = 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient';
-export const BEARER = 'urn:oasis:names:tc:SAML:2.0:cm:bearer';
+const BEARER = 'urn:oasis:names:tc:SAML:2.0:cm:bearer';
 
 export const ALG = {
     rsaSha256: 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256',
@@ -37,7 +37,7 @@ export const ALG = {
 
 /** The ACS and SP entity of the test app (ATLAS_PUBLIC_URL http://localhost:4000). */
 export const SP_ACS = 'http://localhost:4000/api/auth/saml/acs';
-export const SP_ENTITY = 'http://localhost:4000/api/auth/saml/metadata';
+const SP_ENTITY = 'http://localhost:4000/api/auth/saml/metadata';
 
 export interface IKeyPair {
     keyPem: string;
@@ -74,7 +74,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 let seq = 0;
 const nextId = (p: string) => `_${p}${++seq}${Math.random().toString(16).slice(2, 10)}`;
 
-export interface IConfirmation {
+interface IConfirmation {
     method?: string;
     recipient?: string;
     notOnOrAfter?: number;
