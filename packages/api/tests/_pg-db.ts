@@ -254,6 +254,8 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             oidc_issuer=NULL, oidc_client_id=NULL, oidc_client_secret_enc=NULL,
             oidc_allowed_domains='{}', oidc_admin_group=NULL, local_login_enabled=true,
             oidc_groups_scope=DEFAULT, oidc_groups_claim=DEFAULT,
+            sso_protocol=DEFAULT, saml_idp_entity_id=NULL, saml_idp_sso_url=NULL, saml_idp_certs=DEFAULT,
+            saml_email_attribute=NULL, saml_name_attribute=NULL, saml_groups_attribute=NULL, saml_idp_initiated=DEFAULT,
             vapid_public_key=NULL, vapid_private_key_enc=NULL,
             smtp_host=NULL, smtp_port=DEFAULT, smtp_security=DEFAULT, smtp_username=NULL, smtp_password_enc=NULL, smtp_from=NULL,
             guardrails_published_at=NULL
