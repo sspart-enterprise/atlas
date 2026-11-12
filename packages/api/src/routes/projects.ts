@@ -303,7 +303,7 @@ export async function projectsRoutes(app: FastifyInstance) {
             return { error: { ok: false, checks, error_kind: 'credential_missing' } };
         }
         // A Bearer header (Bitbucket Data Center) has no URL-userinfo form: lsRemote writes it for the plain URL.
-        const header = gitAuthHeader(cred.host, cred.username, token);
+        const header = gitAuthHeader(cred.host, cred.username, token, cred.label);
         checks.ls_remote_ok = header.startsWith('AUTHORIZATION: basic ')
             ? await lsRemote(injectToken(body.repo_url, cred.username, token))
             : await lsRemote(body.repo_url, header);

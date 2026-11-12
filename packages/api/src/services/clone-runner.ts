@@ -55,8 +55,11 @@ export async function startClone(input: StartCloneInput, onCloned?: OnCloned): P
     // A Bearer header (Bitbucket Data Center) has no URL-userinfo form: git would
     // send userinfo as basic. That token goes in buildGitAuth's host-scoped
     // extraheader config instead; every basic token rides in the URL as before.
-    const auth = gitAuthHeader(cred.host, cred.username, token).startsWith('AUTHORIZATION: basic ') ? null : await buildGitAuth(input.credential_id, input.repo_url);
-    const authedUrl = auth ? input.repo_url : injectToken(input.repo_url, cred.username, token);
+    const bearer = !gitAuthHeader(cred.host, cred.username, token, cred.label).startsWith('AUTHORIZATION: basic ');
+    const auth = bearer ? await buildGitAuth(input.credential_id, input.repo_url) : null;
+    // The row went away in between: stop, never fall back to the token in the URL.
+    if (bearer && !auth) throw new Error(`Credential ${input.credential_id} not found`);
+    const authedUrl = bearer ? input.repo_url : injectToken(input.repo_url, cred.username, token);
     const cleanup = () => cleanupGitConfig(auth?.configDir ?? null);
 
     // Mirrors the pattern in reclone-runner.ts:101 — scrub the token from

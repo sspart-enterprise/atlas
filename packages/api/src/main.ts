@@ -82,7 +82,7 @@ async function main(): Promise<void> {
     await bootStep('ATLAS_GITHUB_HOST check', async () => {
         githubHost();
     });
-    await bootStep('ATLAS_GITLAB_HOST check', async () => assertGitHostsConfig());
+    await bootStep('ATLAS_GITLAB_HOST / ATLAS_BITBUCKET_DC_HOST check', async () => assertGitHostsConfig());
     // Migrations, seed and catalog syncs run on one replica at a time: a
     // second replica booting beside the first waits here, then finds the
     // work done.

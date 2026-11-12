@@ -315,6 +315,15 @@ describe('startClone', () => {
         expect(existsSync(configPath)).toBe(false);
     });
 
+    it('a Bearer token whose git config cannot be built stops the clone; it never falls back into the URL', async () => {
+        const dc = { id: 'cred-1', host: 'bitbucket_dc', kind: 'pat', username: 'x-access-token', label: 'DC' };
+        // The row vanishes between startClone's read and buildGitAuth's.
+        vi.mocked(credentialsService.get).mockResolvedValueOnce(dc as never).mockResolvedValueOnce(null as never);
+        vi.mocked(credentialsService.getToken).mockResolvedValue('MDM3-test');
+        await expect(startClone({ ...INPUT, repo_url: 'https://bitbucket.example.com/scm/proj/api.git' })).rejects.toThrow('Credential cred-1 not found');
+        expect(mocks.spawn).not.toHaveBeenCalled();
+    });
+
     it('child error event broadcasts clone_error', async () => {
         vi.mocked(credentialsService.get).mockResolvedValue(FAKE_CRED as never);
         vi.mocked(credentialsService.getToken).mockResolvedValue(FAKE_TOKEN);

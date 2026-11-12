@@ -8,6 +8,7 @@ import {
 } from '../services/credentials.js';
 import { refreshCredential } from '../services/github-app-tokens.js';
 import { ApiError } from '../utils/errors.js';
+import { assertTokenClean, bitbucketDcHost } from '../services/git-providers/provider-id.js';
 
 export async function credentialsRoutes(app: FastifyInstance) {
     app.get('/api/credentials', async (_req, reply) => {
@@ -51,6 +52,11 @@ export async function credentialsRoutes(app: FastifyInstance) {
 
     app.post('/api/credentials', async (req, reply) => {
         const body = CreateCredentialSchema.parse(req.body);
+        if (body.kind === 'pat') assertTokenClean(body.label, body.token);
+        // Its token could go nowhere: git auth refuses a Data Center credential with no host.
+        if (body.host === 'bitbucket_dc' && !bitbucketDcHost()) {
+            throw new ApiError('validation_error', 'Bitbucket Data Center is not configured on this server: set ATLAS_BITBUCKET_DC_HOST and restart, then add the credential.', 400);
+        }
         try {
             const cred =
                 body.kind === 'pat'
@@ -90,9 +96,10 @@ export async function credentialsRoutes(app: FastifyInstance) {
 
     app.patch('/api/credentials/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
-        if (!(await credentialsService.get(id)))
-            throw new ApiError('not_found', 'Credential not found', 404);
+        const existing = await credentialsService.get(id);
+        if (!existing) throw new ApiError('not_found', 'Credential not found', 404);
         const body = UpdateCredentialSchema.parse(req.body);
+        if (body.token !== undefined) assertTokenClean(body.label ?? existing.label, body.token);
         try {
             const updated = await credentialsService.update(id, body);
             // Field names only: a rotated token must not reach the log.

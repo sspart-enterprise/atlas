@@ -34,8 +34,18 @@ export function gitlabHost(): string {
     return envHost('ATLAS_GITLAB_HOST', 'gitlab.com', 'gitlab.example.com');
 }
 
-/** The `http.extraheader` value git sends to `host`'s repos: Bearer for Bitbucket Data Center, basic for every other host. */
-export function gitAuthHeader(host: GitProviderId, username: string, token: string): string {
+/** 400 unless `token` is free of control characters: a Bearer token is written raw on a git config
+ *  line, so a newline in it would add config of its own (e.g. `core.fsmonitor`, a command). Names `label`, never the token. */
+export function assertTokenClean(label: string, token: string): void {
+    if (/[\x00-\x1f\x7f]/.test(token)) {
+        throw new ApiError('validation_error', `The token of credential "${label}" contains a control character (such as a newline); paste it again without one.`, 400);
+    }
+}
+
+/** The `http.extraheader` value git sends to `host`'s repos: Bearer for Bitbucket Data Center, basic for every other host.
+ *  Throws (assertTokenClean) on a token with a control character; `label` names the credential in that error. */
+export function gitAuthHeader(host: GitProviderId, username: string, token: string, label = 'this credential'): string {
+    assertTokenClean(label, token);
     return host === 'bitbucket_dc'
         ? `AUTHORIZATION: Bearer ${token}`
         : `AUTHORIZATION: basic ${Buffer.from(`${username}:${token}`, 'utf8').toString('base64')}`;
@@ -59,7 +69,12 @@ const OWNED_HOSTS: [GitProviderId, () => string | null][] = [
     ['bitbucket_dc', bitbucketDcHost],
 ];
 
-/** The host `id` owns; null for a provider that owns none (generic). */
+/** Whether `id` is a provider that owns a host (all but generic), configured or not. */
+export function ownsHost(id: GitProviderId): boolean {
+    return OWNED_HOSTS.some(([owner]) => owner === id);
+}
+
+/** The host `id` owns; null for a provider that owns none (generic) or whose host is unset (Data Center). */
 export function ownedHost(id: GitProviderId): string | null {
     return OWNED_HOSTS.find(([owner]) => owner === id)?.[1]() ?? null;
 }

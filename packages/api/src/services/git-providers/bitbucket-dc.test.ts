@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { bitbucketDc, bitbucketDcApiBase, bitbucketDcHost, bitbucketDcPrRead } from './bitbucket-dc.js';
 import { assertGitHostsConfig } from './gitlab.js';
 import { prProviderFor, providerFor, prUrlShapes } from './index.js';
-import { ownerOf } from './provider-id.js';
+import { gitAuthHeader, ownerOf } from './provider-id.js';
 import { credentialsService } from '../credentials.js';
 import { buildGitAuth, cleanupGitConfig } from '../git-credentials.js';
 import { closeTestDb, truncateAll } from '../../../tests/_pg-db.js';
@@ -126,6 +126,8 @@ describe('git-providers/bitbucket-dc', () => {
             'https://bitbucket.example.com/users/jdoe/repos/tools',
             'http://bitbucket.example.com/scm/proj/api.git',
             'https://other.example.com/scm/proj/api.git',
+            'https://bitbucket.example.com/scm/proj/api.git?x=1',
+            'https://bitbucket.example.com/scm/proj/api.git#y',
             'not a url',
         ])
             expect(() => bitbucketDc.assertRepoUrl(bad), bad).toThrow('Use an https:// repository URL: https://bitbucket.example.com/scm/<project>/<repo>.git');
@@ -199,6 +201,19 @@ describe('git-providers/bitbucket-dc', () => {
             );
         });
 
+        it('g2) with the DC host unset, git auth with no repo URL is refused, never an unscoped [http] header', async () => {
+            vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', '');
+            await expect(buildGitAuth(credentialId)).rejects.toThrow(
+                'DC is a Bitbucket Data Center credential, but its host is not configured (ATLAS_BITBUCKET_DC_HOST), so its token has nowhere to go.',
+            );
+        });
+
+        it('g3) a stored token with a newline is refused by git auth, naming the credential', async () => {
+            const bad = await credentialsService.create({ label: 'DC-nl', host: 'bitbucket_dc', kind: 'pat', username: 'x', token: 'MDM3-x\n[core]\n\tfsmonitor = touch /tmp/pwn', scope: '', expires_at: null });
+            const err = await buildGitAuth(bad.id).catch((e: Error) => e);
+            expect((err as Error).message).toBe('The token of credential "DC-nl" contains a control character (such as a newline); paste it again without one.');
+        });
+
         it('g) git auth for a DC credential is a Bearer extraheader', async () => {
             const auth = await buildGitAuth(credentialId);
             try {
@@ -240,6 +255,21 @@ describe('git-providers/bitbucket-dc', () => {
         // Pure: every documented state, and null for any other.
         expect(bitbucketDcPrRead({ state: 'MERGED' }, [{ state: 'FAILED' }])).toEqual({ state: 'merged', headSha: null, ci: null });
         for (const state of [undefined, 'SUPERSEDED', 'toString', 1]) expect(bitbucketDcPrRead({ state }, [{ state: 'FAILED' }])).toBeNull();
+    });
+
+    it('j) a token with a control character never reaches a git header; the error names the credential, not the token', () => {
+        for (const host of ['bitbucket_dc', 'github'] as const)
+            for (const bad of ['tok\nen-x', 'tok\ren', 'tok\u0000', 'tok\u007f', 'tok\ten']) {
+                let message = '';
+                try {
+                    gitAuthHeader(host, 'u', bad, 'DC prod');
+                } catch (err) {
+                    message = (err as Error).message;
+                }
+                expect(message).toBe('The token of credential "DC prod" contains a control character (such as a newline); paste it again without one.');
+            }
+        expect(() => gitAuthHeader('bitbucket_dc', 'u', 'x\n[core]')).toThrow('The token of credential "this credential" contains a control character');
+        expect(gitAuthHeader('bitbucket_dc', 'u', 'MDM3-ok~', 'DC')).toBe('AUTHORIZATION: Bearer MDM3-ok~');
     });
 
     it("h) the DC host may not equal another provider's host", () => {

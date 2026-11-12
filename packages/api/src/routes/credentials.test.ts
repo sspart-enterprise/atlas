@@ -119,6 +119,36 @@ describe('POST /api/credentials', () => {
     });
 });
 
+describe('credential tokens and hosts the server cannot use', () => {
+    const CONTROL = 'The token of credential "My GitHub Token" contains a control character (such as a newline); paste it again without one.';
+
+    it('refuses a token with a control character on create and on update, naming the credential', async () => {
+        for (const token of ['ghp_1234567890\nabc', 'ghp_1234567890\u007f', 'ghp_1234567890\tabc']) {
+            const res = await app.inject({ method: 'POST', url: '/api/credentials', payload: { ...VALID_CREDENTIAL, token } });
+            expect(res.statusCode).toBe(400);
+            expect(JSON.parse(res.body).error).toBe(CONTROL);
+            expect(res.body).not.toContain('1234567890');
+        }
+        const created = JSON.parse((await app.inject({ method: 'POST', url: '/api/credentials', payload: VALID_CREDENTIAL })).body);
+        const patch = await app.inject({ method: 'PATCH', url: `/api/credentials/${created.id}`, payload: { token: 'ghp_rotated\r\nx' } });
+        expect(patch.statusCode).toBe(400);
+        expect(JSON.parse(patch.body).error).toBe(CONTROL);
+        const renamed = await app.inject({ method: 'PATCH', url: `/api/credentials/${created.id}`, payload: { label: 'Renamed', token: 'ghp_rotated\nx' } });
+        expect(JSON.parse(renamed.body).error).toBe('The token of credential "Renamed" contains a control character (such as a newline); paste it again without one.');
+    });
+
+    it('refuses a Bitbucket Data Center credential while ATLAS_BITBUCKET_DC_HOST is unset', async () => {
+        const payload = { ...VALID_CREDENTIAL, label: 'DC', host: 'bitbucket_dc' };
+        vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', '');
+        const res = await app.inject({ method: 'POST', url: '/api/credentials', payload });
+        expect(res.statusCode).toBe(400);
+        expect(JSON.parse(res.body).error).toBe('Bitbucket Data Center is not configured on this server: set ATLAS_BITBUCKET_DC_HOST and restart, then add the credential.');
+        vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', 'bitbucket.example.com');
+        expect((await app.inject({ method: 'POST', url: '/api/credentials', payload })).statusCode).toBe(201);
+        vi.unstubAllEnvs();
+    });
+});
+
 describe('GET /api/credentials/:id', () => {
     it('returns 200 for an existing credential', async () => {
         const created = await app.inject({

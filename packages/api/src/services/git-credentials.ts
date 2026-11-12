@@ -1,8 +1,9 @@
 import { writeFileSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
+import { GIT_PROVIDER_LABELS } from '@atlas/shared';
 import { credentialsService } from './credentials.js';
-import { CredentialMismatchError, gitAuthHeader, ownedHost, urlHost } from './git-providers/provider-id.js';
+import { CredentialMismatchError, gitAuthHeader, ownedHost, ownsHost, urlHost } from './git-providers/provider-id.js';
 
 // Per-call git auth helpers.
 //
@@ -131,9 +132,17 @@ export async function buildGitAuth(
                 : gitUrl
                   ? urlHost(gitUrl)
                   : ownedHost(enriched.host);
+        // A provider that owns a host but has none configured (Data Center
+        // with ATLAS_BITBUCKET_DC_HOST unset): an unscoped [http] header would
+        // send its token to every host git contacts, so refuse instead.
+        if (!host && enriched.host !== 'github' && ownsHost(enriched.host)) {
+            throw new CredentialMismatchError(
+                `${enriched.label} is a ${GIT_PROVIDER_LABELS[enriched.host]} credential, but its host is not configured (ATLAS_BITBUCKET_DC_HOST), so its token has nowhere to go.`,
+            );
+        }
         const lines: string[] = [
             ...(host ? [`[http "https://${host}/"]`, '\tfollowRedirects = false'] : ['[http]']),
-            `\textraheader = ${gitAuthHeader(enriched.host, enriched.username, token)}`,
+            `\textraheader = ${gitAuthHeader(enriched.host, enriched.username, token, enriched.label)}`,
             '[credential]',
             '\thelper =',
         ];

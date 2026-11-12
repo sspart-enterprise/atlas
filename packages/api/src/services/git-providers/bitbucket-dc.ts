@@ -114,7 +114,7 @@ export const bitbucketDc: GitProvider = {
             u = null;
         }
         // Only the /scm/ form: the repo URL is what the server clones, and git cannot clone a browse page.
-        if (u?.protocol !== 'https:' || u.username || u.password || !parseRepo(url)?.scm) {
+        if (u?.protocol !== 'https:' || u.username || u.password || u.search || u.hash || !parseRepo(url)?.scm) {
             throw new ApiError('validation_error', `Use an https:// repository URL: https://${bitbucketDcHost()}/scm/<project>/<repo>.git`, 400);
         }
     },
