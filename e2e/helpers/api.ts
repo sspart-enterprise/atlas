@@ -5,6 +5,8 @@ import { expect, type APIRequestContext } from '@playwright/test';
 export const API = 'http://127.0.0.1:6001';
 /** The e2e web origin (global-setup.ts E2E_ORIGIN; the API's ATLAS_PUBLIC_URL). */
 export const E2E_ORIGIN_URL = 'http://127.0.0.1:6010';
+/** The e2e API's ATLAS_LINEAR_API_URL (global-setup.ts) is http://127.0.0.1:6090/graphql. */
+export const FAKE_LINEAR_API_PORT = 6090;
 // Mirrors global-setup.ts: the port the e2e API's Telegram calls go to.
 export const FAKE_TELEGRAM_PORT = 6091;
 /** The e2e API's ATLAS_GITHUB_API_BASE (global-setup.ts) points here. */

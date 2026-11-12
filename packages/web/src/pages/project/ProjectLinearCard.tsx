@@ -97,6 +97,7 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
 
     return (
         <Box
+            data-testid="project-linear-card"
             sx={{
                 background: ATLAS_PALETTE.white,
                 border: `1px solid ${ATLAS_PALETTE.slate10}`,

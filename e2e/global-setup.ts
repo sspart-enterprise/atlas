@@ -50,8 +50,10 @@ const FAKE_GITLAB_API_PORT = 6093;
 // fake Bitbucket Cloud (REST 2.0) and Data Center (REST 1.0) APIs here.
 const FAKE_BITBUCKET_API_PORT = 6095;
 const FAKE_BITBUCKET_DC_API_PORT = 6096;
-// Reserved for the other fakes (e2e/helpers/api.ts): 6097 SAML IdP, 6098 log
-// webhook receiver, 6099 syslog receiver, 6090 Linear GraphQL.
+// linear-bridge.spec.ts runs a fake Linear GraphQL API here.
+const FAKE_LINEAR_API_PORT = 6090;
+// The other fakes listen in the specs (e2e/helpers/api.ts): 6097 SAML IdP,
+// 6098 log webhook receiver, 6099 syslog receiver.
 const LOG_DIR = join(REPO_ROOT, 'e2e-logs');
 const PID_FILE = join(LOG_DIR, 'pids.json');
 // flows/push-delivery.spec.ts runs a local HTTPS push service: web-push only
@@ -322,6 +324,8 @@ export function startApi(
                 ATLAS_BITBUCKET_API_BASE: `http://127.0.0.1:${FAKE_BITBUCKET_API_PORT}`,
                 ATLAS_BITBUCKET_DC_HOST: 'bitbucket.e2e.test',
                 ATLAS_BITBUCKET_DC_API_BASE: `http://127.0.0.1:${FAKE_BITBUCKET_DC_API_PORT}`,
+                // Linear GraphQL: same guard (services/linear-api.ts); linear-bridge.spec.ts listens there.
+                ATLAS_LINEAR_API_URL: `http://127.0.0.1:${FAKE_LINEAR_API_PORT}/graphql`,
                 ...(existsSync(join(PUSH_TLS_DIR, 'cert.pem')) ? { NODE_EXTRA_CA_CERTS: join(PUSH_TLS_DIR, 'cert.pem') } : {}),
                 // Add repo specs clone / connect github.com/atlas-e2e/* from
                 // local bare repos (helpers/fake-github.ts).
