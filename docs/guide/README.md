@@ -44,6 +44,11 @@ and the whole page — taken from real agent runs against a small sample project
 > **[Installing Atlas Enterprise](install.md)** (Docker Compose, first boot setup token, SSO,
 > licence, connecting runners, upgrades and backups). The steps below run Atlas from a source
 > checkout for development. Running a customer pilot? Follow the **[pilot checklist](pilot-checklist.md)**.
+>
+> **Evaluating Atlas?** [Evaluate in 15 minutes](install.md#evaluate-in-15-minutes) goes from the trial
+> stack to a real runner to your first PR, and [How Atlas compares](comparison.md) sets it beside
+> Factory, the GitHub Copilot coding agent and Claude Code on the web. The full contributor setup is in
+> [Develop Atlas](development.md).
 
 Atlas is a pnpm monorepo. The quickest start is the one-command bootstrap, which installs whatever is
 missing (Git, Node.js ≥ 20, pnpm ≥ 9, Docker, and optionally the Claude Code, GitHub and Copilot CLIs),
@@ -214,6 +219,9 @@ first: the test runs the saved script.
 **Required tools.** The card at the top of the tab lists toolchains (`java`, `go`, `docker`, …) a runner
 must report before this project's Tasks go to it. Under it, each of your runners reads `has all` or
 `missing <tool>`; the runner's page (**My runners** → its name) shows what it found and has **Re-check**.
+Machine-only values a script needs (`JAVA_HOME`, a proxy, a private registry token) go in the runner's
+env file, not in project secrets: see [Connecting runners](install.md#6-connecting-runners). Its values
+never leave the machine, and **Test on my runner** masks them in the output.
 
 **Script steps — in the workflow, not here.** Verification is a step in the workflow: you add a **Script**
 step, type its command (`npm run build`, `npm test`, …), and Atlas runs it in every repo of the Task with

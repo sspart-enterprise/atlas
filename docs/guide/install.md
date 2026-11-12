@@ -10,6 +10,44 @@ backups. The everyday app is described in the [user guide](README.md).
 
 ---
 
+## Evaluate in 15 minutes
+
+Three steps on one machine with Docker, Node.js 22 or newer and one AI CLI you already use (`claude`,
+`codex`, `copilot` or `gemini`). Each step says what you should see before you go on.
+
+**1. Trial stack (5 minutes).** From a checkout of this repository:
+
+```bash
+docker compose -f deploy/docker-compose.trial.yml up --build
+```
+
+Open the `http://localhost:8080/setup#token=…` link the log prints and create your account
+([`trial.md`](trial.md) has the details). *You should see* the Dashboard, the **Trial** badge in the
+top bar, and `TRY-1` running to **Done** with simulated agents.
+
+**2. A real runner (5 minutes).** The trial cannot run real agents or runner jobs, so swap it for a
+real server on the same port. Stop the trial (`docker compose -f deploy/docker-compose.trial.yml down -v`),
+then follow [§2](#2-install-the-server) with `ATLAS_PUBLIC_URL=http://localhost:8080` and no ingress,
+and create your account with the setup token the log prints ([§3](#3-first-boot-the-setup-token)).
+Then install a runner on the same machine, with the commands **My runners** shows:
+
+```sh
+npm i -g --allow-scripts=node-pty,esbuild http://localhost:8080/runner/atlas-runner.tgz
+atlas-runner configure --url http://localhost:8080 --name laptop --workspace ~/atlas-work
+atlas-runner run --name laptop
+```
+
+Open the link `configure` prints and approve it. If your AI CLI is not signed in yet, sign in now
+(`claude auth login`, `codex login`, `copilot` then `/login`, or run `gemini` once). *You should see* the
+runner **Online** on **My runners**; its page (click its name) lists your CLI with a tick and the
+toolchains it found.
+
+**3. First PR (5 minutes).** Follow the **Get started** checklist on the Dashboard: add your repository
+as a project, then **New Task** with the **Quick change** workflow (it is preselected from the
+checklist), then submit. *You should see* the Task go from Queued to In review with a pull request
+(or a pushed branch on a host without pull requests) linked on the Task, and the checklist card hide
+itself once every step is done.
+
 ## 1. What you need
 
 Only want to look around first? [`trial.md`](trial.md) starts a throwaway demo with one command.
@@ -306,6 +344,12 @@ atlas-runner run --name laptop
   `dotnet`, `docker`, `make`). To report more, start it with `ATLAS_RUNNER_TOOLS`, a
   comma-separated list of lowercase names, e.g. `ATLAS_RUNNER_TOOLS=terraform,kubectl atlas-runner run --name laptop`.
   A project can require tools; its Tasks wait for a runner that has them.
+- **The runner's page** (**My runners** → its name, `/runners/<id>`; the owner and org admins) shows
+  its OS and architecture, runner version, workspace, each AI CLI with its version and login state,
+  the toolchains, labels and slots, the env-file key names (never values), its checkouts and recent
+  runs. **Re-check** probes again after you install a tool or edit the env file. The owner edits the
+  labels of a personal runner there; labels are a routing hint, not a security boundary (ADR 0049).
+  Login state reads **Login not checked** until the per-CLI checks land (see the pilot checklist, P12).
 
 ### Shared runners (always-on)
 
