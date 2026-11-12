@@ -64,6 +64,51 @@ describe('My runners', () => {
         await waitFor(() => expect(revoked).toBe('r-1'));
     });
 
+    // W11 Task 14: with zero runners the empty state replaces the "No runner online" alert.
+    it('My runners with none: the empty state copies the install commands and scrolls to them', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+        const scroll = vi.fn();
+        Element.prototype.scrollIntoView = scroll;
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/runners`, () => HttpResponse.json([])),
+        );
+        renderWithProviders(<Runners />, { initialEntries: ['/runners'] });
+        expect(await screen.findByText('No runners yet')).toBeInTheDocument();
+        expect(screen.getByText('A runner does the work on your machine, with your own git, CLI logins and toolchains.')).toBeInTheDocument();
+        expect(screen.queryByText(/No runner online/)).toBeNull();
+        await userEvent.click(screen.getByRole('button', { name: 'Copy install commands' }));
+        expect(writeText).toHaveBeenCalledWith(expect.stringContaining('atlas-runner configure --url'));
+        expect(scroll).toHaveBeenCalled();
+    });
+
+    it('All runners with none: Add a shared runner scrolls to it; the text names the install guide, no link', async () => {
+        const scroll = vi.fn();
+        Element.prototype.scrollIntoView = scroll;
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ id: 'u-admin', org_role: 'admin' }))),
+            http.get(`${BASE}/admin/runners`, () => HttpResponse.json([])),
+            http.get(`${BASE}/runners`, () => HttpResponse.json([])),
+        );
+        renderWithProviders(<Runners scope="all" />, { initialEntries: ['/admin/runners'] });
+        expect(await screen.findByText('No runners connected')).toBeInTheDocument();
+        expect(screen.getByText(/docs\/guide\/install\.md, section 6/)).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /install\.md/ })).toBeNull();
+        await userEvent.click(screen.getByRole('button', { name: 'Add a shared runner' }));
+        expect(scroll).toHaveBeenCalled();
+    });
+
+    it('the runner name links to its page', async () => {
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
+            http.get(`${BASE}/runners`, () => HttpResponse.json([runner({})])),
+        );
+        renderWithProviders(<Runners />, { initialEntries: ['/runners'] });
+        const row = await screen.findByTestId('runner-row-laptop');
+        expect(within(row).getByRole('link', { name: 'laptop' })).toHaveAttribute('href', '/runners/r-1');
+    });
+
     it('says no runner is online when none is', async () => {
         server.use(
             http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),

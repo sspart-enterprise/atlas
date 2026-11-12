@@ -24,7 +24,10 @@ function makeRun(overrides: Partial<IWorkflowRunSummary> = {}): IWorkflowRunSumm
     return { ...makeRunDetail(), ...overrides } as IWorkflowRunSummary;
 }
 
-function mount(runs: IWorkflowRunSummary[] | null, opts: { status?: number } = {}) {
+function mount(
+    runs: IWorkflowRunSummary[] | null,
+    opts: { status?: number; inputKind?: 'item' | 'none' | 'sub_task'; canRun?: boolean } = {}
+) {
     server.use(
         http.get(`${BASE}/workflows/${WF}/runs`, () =>
             opts.status
@@ -33,13 +36,53 @@ function mount(runs: IWorkflowRunSummary[] | null, opts: { status?: number } = {
         )
     );
     navigate.mockClear();
-    return renderWithProviders(<WorkflowRunsTab workflowId={WF} />);
+    return renderWithProviders(
+        <WorkflowRunsTab
+            workflowId={WF}
+            {...(opts.inputKind ? { inputKind: opts.inputKind } : {})}
+            {...(opts.canRun !== undefined ? { canRun: opts.canRun } : {})}
+        />
+    );
 }
 
 describe('WorkflowRunsTab', () => {
     it('shows the empty state when the workflow has never run', async () => {
         mount([]);
         expect(await screen.findByText(/No runs yet/i)).toBeInTheDocument();
+    });
+
+    // W11 review M8: the empty state offers only what fits the workflow's input kind.
+    it('item: New Task links to /tasks/new?workflow=<id>; with canRun the copy mentions Run now', async () => {
+        mount([], { inputKind: 'item', canRun: true });
+        expect(await screen.findByRole('link', { name: 'New Task' })).toHaveAttribute(
+            'href',
+            `/tasks/new?workflow=${encodeURIComponent(WF)}`
+        );
+        expect(screen.getByText('Runs appear when a Task is submitted to this workflow. Use Run now, or create a Task for it.')).toBeInTheDocument();
+    });
+
+    it('item without canRun: no Run now sentence', async () => {
+        mount([], { inputKind: 'item' });
+        expect(await screen.findByText('Runs appear when a Task is submitted to this workflow.')).toBeInTheDocument();
+    });
+
+    it('none: no button; the Run now copy depends on canRun', async () => {
+        mount([], { inputKind: 'none', canRun: true });
+        expect(
+            await screen.findByText('Use Run now at the top of this page to start one, or give the workflow a schedule.')
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'New Task' })).toBeNull();
+    });
+
+    it('none without canRun: says when runs appear', async () => {
+        mount([], { inputKind: 'none' });
+        expect(await screen.findByText('Runs appear when this workflow is run or its schedule fires.')).toBeInTheDocument();
+    });
+
+    it('sub_task: no button', async () => {
+        mount([], { inputKind: 'sub_task' });
+        expect(await screen.findByText("Runs appear when a Task's workflow starts this one for a sub-task.")).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'New Task' })).toBeNull();
     });
 
     it('surfaces a load failure instead of rendering an empty table', async () => {

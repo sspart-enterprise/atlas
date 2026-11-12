@@ -73,6 +73,16 @@ describe('Terminal — empty state', () => {
         expect(screen.getAllByRole('button', { name: /start session/i }).length).toBeGreaterThan(0);
     });
 
+    // W11 Task 14: the empty state's one action is New session.
+    it('the empty state describes sessions and its New session opens the dialog', async () => {
+        server.use(http.get(`${BASE}/cli-models`, () => HttpResponse.json([])));
+        renderWithProviders(<Terminal />);
+        expect(await screen.findByText('No sessions yet')).toBeInTheDocument();
+        expect(screen.getByText('Start your AI CLI in a fresh worktree on your runner.')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'New session' }));
+        await screen.findByText(/start a terminal session/i);
+    });
+
     it('opens StartSessionDialog when empty state button is clicked', async () => {
         server.use(http.get(`${BASE}/cli-models`, () => HttpResponse.json([])));
         renderWithProviders(<Terminal />);

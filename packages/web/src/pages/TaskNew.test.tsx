@@ -838,6 +838,16 @@ describe('TaskNew — workflow select (migration 022)', () => {
         await waitFor(() => expect(select).toHaveTextContent('Quick change'));
     });
 
+    // W11 Task 13: the Get started checklist links to /tasks/new?workflow=<quick id>.
+    it('?workflow=<id> preselects that workflow and the project it belongs to', async () => {
+        server.use(...handlers('wf-global', () => {}));
+        renderWithProviders(<TaskNew />, { initialEntries: ['/tasks/new?workflow=wf-quick'] });
+        const project = await screen.findByRole('combobox', { name: 'Project' });
+        await waitFor(() => expect(project).toHaveTextContent('Atlas'));
+        const select = await screen.findByRole('combobox', { name: 'Workflow' });
+        await waitFor(() => expect(select).toHaveTextContent('Quick change'));
+    });
+
     it('submits with workflow_id and skips the separate ready transition', async () => {
         let body: Record<string, unknown> = {};
         let transitioned = false;

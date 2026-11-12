@@ -128,6 +128,15 @@ describe('TerminalStandalone', () => {
         expect(await screen.findByText('Open a standalone terminal')).toBeInTheDocument();
     });
 
+    // W11 Task 14: the empty state's one action is New terminal.
+    it('the empty state New terminal opens the create dialog', async () => {
+        server.use(stubSessions([]));
+        renderWithProviders(<TerminalStandalone />);
+        expect(await screen.findByText('Open your AI CLI in any folder on your runner, outside a project.')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'New terminal' }));
+        expect(await screen.findByText('Open a standalone terminal')).toBeInTheDocument();
+    });
+
     it('falls back to the raw id when the credential is no longer in the list', async () => {
         server.use(stubSessions([makeStandaloneSession({ credential_id: 'cred-deleted' })]));
         renderWithProviders(<TerminalStandalone />);

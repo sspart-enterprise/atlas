@@ -34,6 +34,39 @@ describe('ApiErrorAlert', () => {
         }
     );
 
+    // W11 Task 12: a server hint (ADR 0049) wins over the per-kind copy.
+    it('details.hint wins: message as title, fix, command and the link as the CTA', () => {
+        const err = new AtlasApiError('No runner', 'conflict', 409, {
+            hint: {
+                kind: 'runner_offline',
+                message: 'Your runner alice-laptop is offline',
+                fix: 'Start it on that machine.',
+                command: 'atlas-runner run',
+                link: { label: 'My runners', href: '/runners' },
+            },
+        });
+        const { getByRole } = renderWithProviders(<ApiErrorAlert error={err} contextLabel="Could not start" />);
+        const alert = getByRole('alert');
+        expect(alert).toHaveTextContent('Could not start — Your runner alice-laptop is offline');
+        expect(alert).toHaveTextContent('Start it on that machine.atlas-runner run');
+        expect(getByRole('link', { name: 'My runners' })).toHaveAttribute('href', '/runners');
+    });
+
+    it('a hint with no command or link shows just the fix', () => {
+        const err = new AtlasApiError('x', 'conflict', 409, {
+            hint: { kind: 'setup_failed', message: 'Setup failed', fix: 'Fix the script.', command: null, link: null },
+        });
+        const { getByRole, queryByRole } = renderWithProviders(<ApiErrorAlert error={err} />);
+        expect(getByRole('alert')).toHaveTextContent('Setup failedFix the script.');
+        expect(queryByRole('link')).toBeNull();
+    });
+
+    it('the credentials CTA goes to /admin/credentials', () => {
+        const err = new AtlasApiError('missing', 'credentials_missing', 400);
+        const { getByRole } = renderWithProviders(<ApiErrorAlert error={err} />);
+        expect(getByRole('link')).toHaveAttribute('href', '/admin/credentials');
+    });
+
     it('falls back to String(error) for non-AtlasApiError throws', () => {
         const { getByRole } = renderWithProviders(
             <ApiErrorAlert error={new Error('network down')} />
