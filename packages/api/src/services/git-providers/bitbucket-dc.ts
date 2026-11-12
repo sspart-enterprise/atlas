@@ -78,6 +78,7 @@ export interface DcPr {
     version?: unknown;
     state?: unknown;
     fromRef?: { latestCommit?: unknown };
+    reviewers?: { user?: { name?: unknown } }[];
     links?: { self?: { href?: unknown }[] };
 }
 
@@ -160,10 +161,12 @@ export const bitbucketDc: GitProvider = {
                     const url = selfHref(pr);
                     if (typeof pr?.id !== 'number' || !url) return null;
                     const prApi = `${api}/pull-requests/${pr.id}`;
+                    // The PUT replaces the reviewer list when it is omitted, which also drops approvals: send them back.
+                    const reviewers = (Array.isArray(pr.reviewers) ? pr.reviewers : []).flatMap((r) => (typeof r.user?.name === 'string' ? [{ user: { name: r.user.name } }] : []));
                     return {
                         url,
                         // `version` guards against a concurrent edit: a stale one is refused (409) and the description goes in as a comment.
-                        update: async (t) => (await bbRequest(base, 'PUT', prApi, t, { version: pr.version, title, description: body })).ok,
+                        update: async (t) => (await bbRequest(base, 'PUT', prApi, t, { version: pr.version, title, description: body, reviewers })).ok,
                         comment: async (t) => {
                             // Best-effort: the PR exists either way.
                             await bbRequest(base, 'POST', `${prApi}/comments`, t, { text: body });

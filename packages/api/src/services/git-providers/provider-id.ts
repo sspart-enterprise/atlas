@@ -109,6 +109,11 @@ export function assertCredentialFitsUrl(cred: { label: string; host: GitProvider
     const repo = providerIdFor(gitUrl);
     if (cred.host === repo) return;
     const want = GIT_PROVIDER_LABELS[repo];
+    if (cred.host === 'bitbucket_dc' && repo === 'generic') {
+        throw new CredentialMismatchError(
+            `${cred.label} is a ${GIT_PROVIDER_LABELS[cred.host]} credential; ${urlHost(gitUrl) ?? gitUrl} is a Generic git repo. ATLAS_BITBUCKET_DC_HOST must be set again for Bitbucket Data Center repos.`,
+        );
+    }
     throw new CredentialMismatchError(
         `${cred.label} is a ${GIT_PROVIDER_LABELS[cred.host]} credential; ${urlHost(gitUrl) ?? gitUrl} is a ${want} repo. Pick a ${want} credential.`,
     );
