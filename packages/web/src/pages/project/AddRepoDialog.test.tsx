@@ -86,7 +86,7 @@ describe('AddRepoDialog', () => {
         await screen.findByText(/My PAT/);
         expect(
             await screen.findByText(
-                'HTTPS. ghe.example.com and gitlab.com get pull requests; any other host is push only.'
+                'HTTPS. ghe.example.com, gitlab.com, bitbucket.org get pull requests; any other host is push only.'
             )
         ).toBeInTheDocument();
         expect(url()).toHaveAttribute('placeholder', 'https://ghe.example.com/acme/orion-web.git');
@@ -114,7 +114,7 @@ describe('AddRepoDialog', () => {
             })
         );
         renderDialog();
-        await screen.findByText(/gitlab\.example\.com get pull requests/);
+        await screen.findByText(/gitlab\.example\.com, bitbucket\.org get pull requests/);
         fireEvent.change(url(), { target: { value: 'https://gitlab.example.com/grp/sub/proj.git' } });
         expect(name()).toHaveValue('proj');
         expect(screen.getByText('GitLab')).toBeInTheDocument();
@@ -138,6 +138,64 @@ describe('AddRepoDialog', () => {
         ).toBeInTheDocument();
         expect(screen.queryByRole('combobox', { name: 'Git credential' })).toBeNull();
         expect(cloneButton()).toBeDisabled();
+    });
+
+    // W6b Task 5 (53df7133) deferred cases e, f, g.
+    it('e) a bitbucket.org URL lists only Bitbucket Cloud credentials and names the provider', async () => {
+        server.use(
+            http.get(`${BASE}/credentials`, () =>
+                HttpResponse.json([
+                    CREDENTIAL,
+                    { ...CREDENTIAL, id: 'cred-bb', label: 'BB app', host: 'bitbucket' },
+                    { ...CREDENTIAL, id: 'cred-dc', label: 'DC bot', host: 'bitbucket_dc' },
+                    { ...CREDENTIAL, id: 'cred-gen', label: 'Gen', host: 'generic' },
+                ])
+            )
+        );
+        renderDialog();
+        await screen.findByText(/My PAT/);
+        fireEvent.change(url(), { target: { value: 'https://bitbucket.org/ws/repo.git' } });
+        expect(await screen.findByText('Bitbucket Cloud')).toBeInTheDocument();
+        fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Git credential' }));
+        expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+            expect.stringContaining('BB app'),
+        ]);
+        fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+        await waitFor(() => expect(cloneButton()).toBeEnabled());
+    });
+
+    it('f) a bitbucket.org URL with no Cloud credential disables submit and says what to add', async () => {
+        renderDialog();
+        await screen.findByText(/My PAT/);
+        fireEvent.change(url(), { target: { value: 'https://bitbucket.org/ws/repo.git' } });
+        expect(
+            await screen.findByText('Add a Bitbucket Cloud credential in Admin → Service credentials first.')
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('combobox', { name: 'Git credential' })).toBeNull();
+        expect(cloneButton()).toBeDisabled();
+    });
+
+    it('g) a URL with userinfo names only the user part and never the password', async () => {
+        renderDialog();
+        await screen.findByText(/My PAT/);
+        fireEvent.change(url(), { target: { value: ['https://alice', 's3cret@bitbucket.org/ws/repo.git'].join(':') } });
+        const hint = screen.getByText('Remove "alice@" from the URL: Atlas signs in with the credential.');
+        expect(hint).toBeInTheDocument();
+        expect(document.body).not.toHaveTextContent('s3cret');
+    });
+
+    it('with a Data Center host, the helper names it after "and"', async () => {
+        server.use(
+            http.get(`${BASE}/settings`, () =>
+                HttpResponse.json(makeOrgSettings({ bitbucket_dc_host: 'bitbucket.corp.example' }))
+            )
+        );
+        renderDialog();
+        expect(
+            await screen.findByText(
+                'HTTPS. github.com, gitlab.com, bitbucket.org and bitbucket.corp.example get pull requests; any other host is push only.'
+            )
+        ).toBeInTheDocument();
     });
 
     it('flags an invalid name and keeps submit disabled', async () => {
@@ -399,7 +457,9 @@ describe('AddRepoDialog — before settings answer', () => {
         );
         renderDialog();
         await screen.findByText(/My PAT/);
-        expect(screen.getByText('HTTPS.')).toBeInTheDocument();
+        expect(
+            screen.getByText('HTTPS. github.com, bitbucket.org get pull requests; any other host is push only.')
+        ).toBeInTheDocument();
         fireEvent.change(url(), { target: { value: 'https://gitlab.com/acme/web.git' } });
         expect(name()).toHaveValue('web');
         expect(screen.queryByText('Generic git: push only (no pull requests)')).toBeNull();

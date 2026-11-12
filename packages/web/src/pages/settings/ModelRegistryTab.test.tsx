@@ -186,8 +186,36 @@ describe('ModelRegistryTab', () => {
             expect(screen.getByText('GitHub Copilot CLI')).toBeInTheDocument();
             expect(screen.getByText('Ollama')).toBeInTheDocument();
             expect(screen.getByText('OpenAI Codex CLI')).toBeInTheDocument();
+            expect(screen.getByText('Gemini CLI')).toBeInTheDocument();
         });
-        expect(AGENT_CLIS).toHaveLength(4);
+        // W10 (beb45d1e, 64404f24): gemini is the fifth CLI.
+        expect(AGENT_CLIS).toHaveLength(5);
+    });
+
+    it('W10 T12: the Gemini CLI card lists the two seeded Gemini models', async () => {
+        const gem = (id: string, model_name: string, note: string, sort_order: number) => ({
+            id,
+            cli: 'gemini',
+            model_name,
+            note,
+            sort_order,
+            created_at: '2026-01-01T00:00:00.000Z',
+            updated_at: '2026-01-01T00:00:00.000Z',
+        });
+        server.use(
+            http.get('http://localhost:3000/api/cli-models', () =>
+                HttpResponse.json([
+                    ...SEED_MODELS,
+                    gem('seed-gemini-pro', 'gemini-2.5-pro', 'The default for Gemini agents.', 1),
+                    gem('seed-gemini-flash', 'gemini-3.5-flash', 'Faster and cheaper.', 2),
+                ])
+            )
+        );
+        renderWithProviders(<ModelRegistryTab />);
+        expect(await screen.findByText('gemini-2.5-pro')).toBeInTheDocument();
+        expect(screen.getByText('gemini-3.5-flash')).toBeInTheDocument();
+        expect(screen.getByText('cli · gemini')).toBeInTheDocument();
+        expect(screen.getByText('The default for Gemini agents.')).toBeInTheDocument();
     });
 
     it('renders model note when model has a note field', async () => {

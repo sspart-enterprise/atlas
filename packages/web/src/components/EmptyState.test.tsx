@@ -27,4 +27,12 @@ describe('EmptyState', () => {
         );
         expect(screen.getByText('Empty')).toBeInTheDocument();
     });
+
+    // W11 Task 14: a string icon renders the Material Symbol span, hidden from screen readers.
+    it('a string icon renders an aria-hidden Material Symbol span', () => {
+        const { container } = renderWithProviders(<EmptyState icon="history" title="No runs yet" />);
+        const span = container.querySelector('.material-symbols-rounded');
+        expect(span).toHaveTextContent('history');
+        expect(span).toHaveAttribute('aria-hidden', 'true');
+    });
 });

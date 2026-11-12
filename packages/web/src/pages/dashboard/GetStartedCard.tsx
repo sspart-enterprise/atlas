@@ -9,7 +9,7 @@ import type { IOnboardingStatus, OnboardingStepId } from '@atlas/shared';
 import { RunnerInstallCommands } from '../../components/RunnerInstallCommands.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useOnboarding } from '../../hooks/useOnboarding.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { ATLAS_PALETTE, TYPOGRAPHY, VISUALLY_HIDDEN } from '../../theme/tokens.js';
 import { getStartedHidden, setGetStartedHidden } from '../../utils/getStarted.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 
@@ -120,12 +120,14 @@ function StepRow({ done, copy }: { done: boolean; copy: StepCopy }) {
         <Box component="li" sx={{ display: 'flex', gap: 1.5, py: 1.5, borderTop: `1px solid ${ATLAS_PALETTE.slate10}` }}>
             <Box
                 component="span"
-                role="img"
-                aria-label={done ? 'Done' : 'Not done yet'}
+                aria-hidden="true"
                 className="material-symbols-rounded"
                 sx={{ fontSize: 20, color: done ? ATLAS_PALETTE.successFg : ATLAS_PALETTE.slate40, flexShrink: 0, mt: 0.25 }}
             >
                 {done ? 'check_circle' : 'radio_button_unchecked'}
+            </Box>
+            <Box component="span" sx={VISUALLY_HIDDEN}>
+                {done ? 'Done' : 'Not done yet'}
             </Box>
             <Box sx={{ minWidth: 0, flex: 1 }}>
                 <Typography component="h3" sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>

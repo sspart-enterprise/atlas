@@ -48,6 +48,19 @@ describe('Login', () => {
         expect(screen.queryByLabelText(/email/i)).toBeNull();
     });
 
+    it('points the SSO button at the SAML start when SAML is the active protocol', async () => {
+        renderLogin({ oidc_enabled: false, saml_enabled: true, local_login_enabled: false });
+        const sso = await screen.findByRole('link', { name: 'Sign in with SSO' });
+        expect(sso).toHaveAttribute('href', '/api/auth/saml/start');
+        expect(screen.queryByLabelText(/email/i)).toBeNull();
+    });
+
+    it('an unknown error code shows no alert', async () => {
+        renderLogin({}, '/login?error=whatever');
+        expect(await screen.findByRole('heading', { name: /Acme/ })).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('offers SSO first and the password form second, divided by "or", when both are on', async () => {
         renderLogin({ oidc_enabled: true, local_login_enabled: true });
         expect(await screen.findByRole('link', { name: 'Sign in with SSO' })).toBeInTheDocument();
@@ -57,11 +70,18 @@ describe('Login', () => {
         expect(screen.getByRole('button', { name: /sign in/i })).toHaveClass('MuiButton-outlined');
     });
 
+    // W11 Task 12 (756de288): login errors carry the fix-it copy; W7 Task 6 added sso_failed.
+    const SSO_FIX =
+        'Single sign-on failed. Try again. If it keeps failing, your Atlas admin can sign in with the break-glass account and check Admin → SSO; the server log line starting [oidc] or [saml] has the reason.';
     it.each([
-        ['domain_not_allowed', "Your email domain isn't allowed to sign in to this Atlas."],
+        [
+            'domain_not_allowed',
+            "Your email domain isn't allowed to sign in to this Atlas. Ask your Atlas admin to add it under Admin → SSO → Allowed domains.",
+        ],
         ['deactivated', 'Your account is deactivated. Contact your Atlas admin.'],
-        ['oidc_failed', 'Single sign-on failed. Try again or contact your Atlas admin.'],
-        ['no_seat', 'No seat available, contact your Atlas admin.'],
+        ['oidc_failed', SSO_FIX],
+        ['sso_failed', SSO_FIX],
+        ['no_seat', 'No seat available. Your Atlas admin can free one in Admin → Users or add seats in Admin → Licence.'],
     ])('renders the %s error copy', async (code, copy) => {
         renderLogin({}, `/login?error=${code}`);
         expect(await screen.findByText(copy)).toBeInTheDocument();

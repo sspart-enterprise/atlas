@@ -86,9 +86,20 @@ describe('MembersTab', () => {
         const admin = makeUser({ id: 'u-admin', org_role: 'admin' });
         // Org admins are never listed as candidates, so nobody is left to add.
         mount(admin, [], [admin]);
-        expect(await screen.findByText('No members yet.')).toBeInTheDocument();
+        // W11 Task 14 (c0f2c579): EmptyState; Add member moves focus to the Person picker.
+        expect(await screen.findByText('No members yet')).toBeInTheDocument();
+        expect(screen.getByText('Add people or a team to share this project.')).toBeInTheDocument();
+        // The header form has its own Add member; the empty state's is the last one.
+        await userEvent.click(screen.getAllByRole('button', { name: 'Add member' }).at(-1)!);
+        expect(screen.getByLabelText('Person')).toHaveFocus();
         await userEvent.click(screen.getByLabelText('Person'));
         expect(await screen.findByRole('option', { name: 'Everyone is already a member' })).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('with no members, a non-admin gets the empty state with no action', async () => {
+        mount(bob, [], [bob]);
+        expect(await screen.findByText('No members yet')).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryAllByRole('button', { name: 'Add member' })).toHaveLength(0));
     });
 
     it('is read-only for a viewer: no add, no role picker, no remove', async () => {

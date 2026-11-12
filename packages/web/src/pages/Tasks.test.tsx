@@ -5,7 +5,8 @@ import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { Tasks } from './Tasks.js';
-import { makeProject, makeTaskListItem, makeAgent } from '../test-utils/factories.js';
+import { makeProject, makeTaskListItem, makeAgent, makeUser } from '../test-utils/factories.js';
+import { Route, Routes } from 'react-router-dom';
 import { makeWorkflow } from '../test-utils/workflowFixtures.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -152,17 +153,39 @@ describe('Tasks page', () => {
         fireEvent.click(btn);
     });
 
-    it('shows the empty-projects state and lets the user navigate to projects', async () => {
+    // W11 Task 14 (c0f2c579): one action — admins create a project, members go to Projects.
+    function emptyProjects(role: 'admin' | 'member') {
         server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ org_role: role }))),
             ...defaultHandlers,
             http.get(`${BASE}/tasks`, () => HttpResponse.json([])),
             http.get(`${BASE}/tasks/stats`, () =>
                 HttpResponse.json({ total: 0, awaiting_pickup: 0 })
             )
         );
-        renderWithProviders(<Tasks />, { initialEntries: ['/tasks'] });
-        const goBtn = await screen.findByRole('button', { name: /Go to Projects/i });
-        fireEvent.click(goBtn);
+        renderWithProviders(
+            <Routes>
+                <Route path="/tasks" element={<Tasks />} />
+                <Route path="/projects" element={<div>projects page</div>} />
+            </Routes>,
+            { initialEntries: ['/tasks'] }
+        );
+    }
+
+    it('with no projects, an admin gets New project, which opens the modal', async () => {
+        emptyProjects('admin');
+        expect(await screen.findByText('No projects yet')).toBeInTheDocument();
+        expect(
+            screen.getByText('Tasks belong to a project. Admins add projects; members join one.')
+        ).toBeInTheDocument();
+        fireEvent.click(await screen.findByRole('button', { name: 'New project' }));
+        expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('with no projects, a member gets a Projects button that goes to /projects', async () => {
+        emptyProjects('member');
+        fireEvent.click(await screen.findByRole('button', { name: 'Projects' }));
+        expect(await screen.findByText('projects page')).toBeInTheDocument();
     });
 
     it('toggles view mode (table / kanban)', async () => {

@@ -336,6 +336,49 @@ describe('ProjectReposCard', () => {
         expect(screen.queryByRole('option', { name: /My PAT/ })).toBeNull();
     });
 
+    // W6b Task 5 (53df7133) deferred: EditRepoDialog warns about a credential of another provider.
+    it('Edit warns when a Bitbucket Cloud repo still uses a Generic git credential, and offers none', async () => {
+        const bb = makeProjectRepo({
+            id: 'r-bb',
+            name: 'bb',
+            provider: 'bitbucket',
+            git_url: 'https://bitbucket.org/ws/bb.git',
+            credential_id: 'cred-gen',
+        });
+        mockRepos([bb]);
+        server.use(
+            http.get(`${BASE}/credentials`, () =>
+                HttpResponse.json([
+                    { ...CREDENTIAL, id: 'cred-gen', label: 'Old gen', host: 'generic' },
+                    { ...CREDENTIAL, id: 'cred-bb', label: 'BB app', host: 'bitbucket' },
+                ])
+            )
+        );
+        renderCard();
+        await clickRowAction('bb', 'Edit');
+        const dialog = within(await screen.findByRole('dialog'));
+        expect(
+            await dialog.findByText(
+                'Old gen is a Generic git credential, but this is a Bitbucket Cloud repo. Pushes and pull requests stop until you pick a Bitbucket Cloud credential.'
+            )
+        ).toBeTruthy();
+        const combo = dialog.getByRole('combobox');
+        expect(combo).not.toHaveTextContent('Old gen');
+        fireEvent.mouseDown(combo);
+        expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+            expect.stringContaining('BB app'),
+        ]);
+    });
+
+    it('Edit shows no provider warning when the credential matches the repo', async () => {
+        mockRepos([API]);
+        renderCard();
+        await clickRowAction('api', 'Edit');
+        const dialog = within(await screen.findByRole('dialog'));
+        expect(await dialog.findByRole('combobox')).toHaveTextContent('My PAT');
+        expect(dialog.queryByText(/Pushes and pull requests stop/)).toBeNull();
+    });
+
     describe('generic git (push only)', () => {
         const GEN = makeProjectRepo({ id: 'r-gen', name: 'gen', provider: 'generic', git_url: 'https://git.example.com/acme/gen.git' });
         const TEMPLATE = 'https://git.example.com/{owner}/{repo}/src/branch/{branch}';

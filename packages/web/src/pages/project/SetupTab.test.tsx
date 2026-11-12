@@ -166,6 +166,38 @@ describe('SetupTab — dialog', () => {
         expect(within(dialog).getByLabelText('Bash setup script')).toHaveValue('orig');
     });
 
+    // W11 Task 11 + final fix: the test runs the saved script, so unsaved edits disable it,
+    // with the reason as visible text tied by aria-describedby (no title).
+    it('Test on my runner is disabled while the scripts are dirty, and mounts the test dialog only while open', async () => {
+        server.use(
+            mockRepos([repo({ setup_sh_body: 'orig' })]),
+            http.get(`${BASE}/projects/${PROJECT_ID}`, () => HttpResponse.json({ id: PROJECT_ID, required_tools: [] })),
+            http.get(`${BASE}/runners`, () => HttpResponse.json([]))
+        );
+        renderWithProviders(<SetupTab projectId={PROJECT_ID} />);
+        const dialog = await openRepo('atlas');
+        const test = within(dialog).getByRole('button', { name: 'Test on my runner' });
+        expect(test).toBeEnabled();
+        expect(test).not.toHaveAttribute('aria-describedby');
+        expect(screen.queryByRole('dialog', { name: /Test atlas setup on my runner/ })).toBeNull();
+
+        fireEvent.change(within(dialog).getByLabelText('Bash setup script'), { target: { value: 'changed' } });
+        expect(test).toBeDisabled();
+        expect(test).not.toHaveAttribute('title');
+        const why = document.getElementById(test.getAttribute('aria-describedby')!);
+        expect(why).toHaveTextContent('Save first: the test runs the saved script.');
+        expect(why).toBeVisible();
+
+        fireEvent.change(within(dialog).getByLabelText('Bash setup script'), { target: { value: 'orig' } });
+        expect(test).toBeEnabled();
+        fireEvent.click(test);
+        const testDialog = await screen.findByRole('dialog', { name: 'Test atlas setup on my runner' });
+        fireEvent.click(within(testDialog).getByRole('button', { name: 'Close' }));
+        await waitFor(() =>
+            expect(screen.queryByRole('dialog', { name: 'Test atlas setup on my runner' })).toBeNull()
+        );
+    });
+
     it('closing a clean dialog does not ask', async () => {
         server.use(mockRepos([repo()]));
         renderWithProviders(<SetupTab projectId={PROJECT_ID} />);

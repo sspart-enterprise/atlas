@@ -71,9 +71,14 @@ describe('McpTools page', () => {
 
         renderWithProviders(<McpTools />, { initialEntries: ['/agents/mcp-tools'] });
 
+        // W11 Task 14 (c0f2c579): EmptyState with an About action.
         await waitFor(() => {
-            expect(screen.getByText('No MCP tools registered.')).toBeInTheDocument();
+            expect(screen.getByText('No MCP tools registered')).toBeInTheDocument();
         });
+        expect(
+            screen.getByText('Agents call Atlas through these tools. They appear once the MCP server is running.')
+        ).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'About' })).toHaveAttribute('href', '/about');
     });
 
     it('renders an error message when the catalog request fails', async () => {

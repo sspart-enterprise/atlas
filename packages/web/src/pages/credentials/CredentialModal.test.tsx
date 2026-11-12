@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
+import { makeOrgSettings } from '../../test-utils/factories.js';
 import { CredentialModal } from './CredentialModal.js';
 import type { ICredential } from '@atlas/shared';
 
@@ -861,7 +862,7 @@ describe('CredentialModal — reveal, guards and failures', () => {
 // ─── Git providers ───────────────────────────────────────────────────────────
 
 describe('CredentialModal — git providers', () => {
-    async function openFormWithHost(host: 'GitLab' | 'Generic git') {
+    async function openFormWithHost(host: 'GitLab' | 'Generic git' | 'Bitbucket Cloud') {
         let body: Record<string, unknown> | null = null;
         server.use(
             http.post(`${BASE}/credentials`, async ({ request }) => {
@@ -908,6 +909,41 @@ describe('CredentialModal — git providers', () => {
         await userEvent.type(username, 'ci-bot');
         await userEvent.click(screen.getByRole('button', { name: /Verify & save|Save credential/i }));
         await waitFor(() => expect(sent()).toMatchObject({ host: 'generic', kind: 'pat', username: 'ci-bot' }));
+    });
+
+    // W6b Task 5 (53df7133) deferred case d.
+    it('d) picking Bitbucket Cloud posts host bitbucket with no username', { timeout: 30_000 }, async () => {
+        const sent = await openFormWithHost('Bitbucket Cloud');
+        expect(screen.getByLabelText(/^Access token/)).toHaveAttribute('placeholder', 'ATCTT…');
+        expect(screen.queryByLabelText(/^Username/)).toBeNull();
+        await userEvent.type(screen.getByLabelText(/^Label/), 'bb-bot');
+        await userEvent.type(screen.getByLabelText(/^Access token/), 'ATCTT1234567890');
+        await userEvent.click(screen.getByRole('button', { name: /Verify & save|Save credential/i }));
+        await waitFor(() =>
+            expect(sent()).toMatchObject({ host: 'bitbucket', kind: 'pat', token: 'ATCTT1234567890' })
+        );
+        expect(sent()).not.toHaveProperty('username');
+    });
+
+    it('d) offers Bitbucket Data Center only once a DC host is set', async () => {
+        renderWithProviders(<CredentialModal open mode={{ kind: 'add' }} onClose={vi.fn()} />);
+        await userEvent.click(screen.getByRole('button', { name: /Continue/i }));
+        await userEvent.click(await screen.findByRole('combobox', { name: 'Host' }));
+        expect(await screen.findByRole('option', { name: 'Bitbucket Cloud' })).toBeInTheDocument();
+        expect(screen.queryByRole('option', { name: 'Bitbucket Data Center' })).toBeNull();
+    });
+
+    it('d) with a DC host set, Bitbucket Data Center is offered and asks for an HTTP access token', async () => {
+        server.use(
+            http.get(`${BASE}/settings`, () =>
+                HttpResponse.json(makeOrgSettings({ bitbucket_dc_host: 'bitbucket.corp.example' }))
+            )
+        );
+        renderWithProviders(<CredentialModal open mode={{ kind: 'add' }} onClose={vi.fn()} />);
+        await userEvent.click(screen.getByRole('button', { name: /Continue/i }));
+        await userEvent.click(await screen.findByRole('combobox', { name: 'Host' }));
+        await userEvent.click(await screen.findByRole('option', { name: 'Bitbucket Data Center' }));
+        expect(screen.getByLabelText(/^HTTP access token/)).toBeInTheDocument();
     });
 
     it('locks the Host in edit mode to the credential’s own provider', async () => {

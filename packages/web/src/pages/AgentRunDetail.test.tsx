@@ -558,6 +558,35 @@ describe('AgentRunDetail page', () => {
         expect(screen.getByText('Cost').nextSibling).toHaveTextContent('—');
     });
 
+    // W10 Task 12: a Gemini run's reply is the assistant deltas after the last tool event,
+    // and its cost is the API's dollar estimate (gemini-model-pricing).
+    it('shows the final answer of a Gemini run and its estimated cost', async () => {
+        const GEMINI_OUTPUT = [
+            '{"type":"init","session_id":"s1","model":"gemini-2.5-pro"}',
+            '{"type":"message","role":"assistant","content":"Let me look.","delta":true}',
+            '{"type":"tool_use","tool_name":"run_shell_command","tool_id":"t1","parameters":{"command":"ls"}}',
+            '{"type":"tool_result","tool_id":"t1","status":"success","output":"README.md"}',
+            'not json',
+            '{"type":"message","role":"user","content":"ignored"}',
+            '{"type":"message","role":"assistant","content":"There is one file: ","delta":true}',
+            '{"type":"message","role":"assistant","content":"README.md.","delta":true}',
+            '{"type":"result","status":"success","stats":{"input_tokens":120,"output_tokens":30}}',
+        ].join('\n');
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent({ cli: 'gemini' }))),
+            http.get(`${BASE}/run/${RUN_ID}`, () =>
+                HttpResponse.json(
+                    makeRun({ output_text: GEMINI_OUTPUT, total_cost_usd: 0.0123, input_tokens: 120, output_tokens: 30 })
+                )
+            )
+        );
+        renderPage();
+        expect((await screen.findAllByText('There is one file: README.md.')).length).toBeGreaterThan(0);
+        expect(screen.queryByText(/Let me look\.There is one file/)).toBeNull();
+        expect(screen.getByText('Cost').nextSibling).toHaveTextContent('$0.01');
+    });
+
     it('renders run with null issue_id (freedom mode)', async () => {
         server.use(
             ...defaultHandlers,

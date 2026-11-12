@@ -390,6 +390,28 @@ describe('WorkflowRunDetail', () => {
             expect(screen.getByText(/Resume it when you are ready\./)).toBeInTheDocument();
         });
 
+        // W11 Task 12: the park hint shows under the reason.
+        it('shows the park hint under the park reason', async () => {
+            mount(
+                makeRunDetail({
+                    status: 'waiting_for_owner',
+                    park_reason: 'The pre-receive hook refused the push',
+                    park_hint: {
+                        kind: 'setup_failed',
+                        message: 'The server hook said: branch names must start with feature/',
+                        fix: 'Rename the branch and resume.',
+                        command: null,
+                        link: null,
+                    },
+                    item_id: null,
+                })
+            );
+            const reason = await screen.findByText('The pre-receive hook refused the push');
+            const hint = screen.getByTestId('fix-hint');
+            expect(hint).toHaveTextContent('Fix: Rename the branch and resume.');
+            expect(reason.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        });
+
         it('links the item from a parked banner when the item is in the tree', async () => {
             mount(makeRunDetail({ status: 'waiting_for_owner' }), [], [{ id: 'ATL-7' }]);
             expect(await screen.findByRole('link', { name: 'open ATL-7' })).toHaveAttribute(

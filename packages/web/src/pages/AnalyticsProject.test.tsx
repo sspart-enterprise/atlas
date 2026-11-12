@@ -119,6 +119,11 @@ describe('AnalyticsProject page', () => {
         expect(screen.getByText('Task B')).toBeInTheDocument();
         // "View all 25 tasks" button shows when remaining > 0.
         expect(screen.getByRole('button', { name: /View all 25 tasks/i })).toBeInTheDocument();
+        // W11 Task 14: one h1 with the project name, under an Analytics breadcrumb.
+        const h1s = screen.getAllByRole('heading', { level: 1 });
+        expect(h1s).toHaveLength(1);
+        expect(h1s[0]).toHaveTextContent(populatedProject.project.name);
+        expect(screen.getByRole('link', { name: 'Analytics' })).toHaveAttribute('href', '/analytics');
     });
 
     it('flips into showAll mode when the "View all" button is clicked', async () => {

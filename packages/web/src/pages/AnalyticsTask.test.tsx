@@ -151,6 +151,11 @@ describe('AnalyticsTask page', () => {
         });
         // Hero title
         expect(screen.getByText('Task One')).toBeInTheDocument();
+        // W11 Task 14: one h1 with the Task title, under Analytics › project › id.
+        const h1s = screen.getAllByRole('heading', { level: 1 });
+        expect(h1s).toHaveLength(1);
+        expect(h1s[0]).toHaveTextContent('Task One');
+        expect(screen.getByRole('link', { name: 'Analytics' })).toHaveAttribute('href', '/analytics');
     });
 
     it('filters by type when a kind card is clicked', async () => {

@@ -97,9 +97,42 @@ describe('Queue page', () => {
             { ...busy, owners_without_runner: ['u-bob'], runner_wait_reasons: { 'u-bob': 'missing CLI copilot' } },
             http.get(`${BASE}/users`, () => HttpResponse.json([{ id: 'u-bob', display_name: 'Bob', email: 'b@x.io', accent_color: '#000000', org_role: 'member', status: 'active', has_password: false, has_sso: true, last_login_at: null, created_at: '' }])),
         );
-        const alert = await screen.findByText(/Waiting for a runner for Bob: missing CLI copilot\./);
+        // W11 Task 12 (9f6fd34e / 756de288): the reason line ends without a period; a fix hint follows.
+        const line = await screen.findByText(/Waiting for a runner for Bob: missing CLI copilot/);
+        const alert = line.closest('[role="alert"]')!;
         expect(alert).toHaveTextContent('Their queued Tasks start when one of their runners, or a shared runner the project allows, is online and free');
+        expect(alert).not.toHaveTextContent(/your runner/i);
         expect(screen.getByRole('link', { name: 'My runners' })).toHaveAttribute('href', '/runners');
+    });
+
+    const HINT = (message: string, href: string | null = null) => ({
+        kind: 'tool_missing' as const,
+        message,
+        fix: `Fix for ${message}`,
+        command: null,
+        link: href ? { label: 'Open', href } : null,
+    });
+
+    it('W11 T12: shows the owner hint, a queued Task hint and a waiting run park_hint as sent', async () => {
+        const queue: IWorkflowQueue = {
+            ...busy,
+            workflows: [
+                {
+                    ...busy.workflows[0]!,
+                    waiting: [{ ...busy.workflows[0]!.waiting[0]!, park_hint: HINT('Runner has no java') }],
+                },
+            ],
+            owners_without_runner: ['u-bob'],
+            runner_wait_hints: { 'u-bob': HINT("Bob's runner is offline") },
+            task_wait_hints: { 'ATL-3': HINT('The org budget is spent', '/admin/budgets') },
+        };
+        setup(queue);
+        expect(await screen.findByText("Bob's runner is offline")).toBeInTheDocument();
+        expect(screen.getByText("Fix for Bob's runner is offline")).toBeInTheDocument();
+        const card = within(await screen.findByRole('region', { name: 'Development' }));
+        expect(card.getByText('Runner has no java')).toBeInTheDocument();
+        expect(card.getByText('The org budget is spent')).toBeInTheDocument();
+        expect(card.getAllByTestId('fix-hint')).toHaveLength(2);
     });
 
     it('shows the counter strip and points me at workflows when there are none', async () => {

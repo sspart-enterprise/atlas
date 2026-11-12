@@ -49,8 +49,12 @@ describe('AdminTeams', () => {
             }),
         );
         mount([]);
-        expect(await screen.findByText('No teams yet.')).toBeInTheDocument();
-        await userEvent.click(screen.getByRole('button', { name: 'New team' }));
+        // W11 Task 14 (c0f2c579): EmptyState with its own New team action.
+        expect(await screen.findByText('No teams yet')).toBeInTheDocument();
+        expect(screen.getByText('A team shares its projects with its members, and can follow an IdP group.')).toBeInTheDocument();
+        const news = screen.getAllByRole('button', { name: 'New team' });
+        expect(news).toHaveLength(2);
+        await userEvent.click(news[1]!);
         await userEvent.type(screen.getByLabelText(/Team name/), 'Platform');
         await userEvent.click(screen.getByRole('button', { name: 'Create team' }));
         await waitFor(() => expect(sent).toEqual([{ name: 'Platform', idp_group: null }]));
@@ -69,7 +73,7 @@ describe('AdminTeams', () => {
         );
         mount([]);
         server.use(http.get(`${BASE}/admin/teams`, () => HttpResponse.json(teams)));
-        await userEvent.click(await screen.findByRole('button', { name: 'New team' }));
+        await userEvent.click((await screen.findAllByRole('button', { name: 'New team' }))[0]!);
         await userEvent.type(screen.getByLabelText(/Team name/), 'Platform');
         expect(screen.getByText(/the group's Object ID/)).toBeInTheDocument();
         await userEvent.type(screen.getByLabelText(/IdP group/), 'engineering');
