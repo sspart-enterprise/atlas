@@ -1,4 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as TerminalRelayModule from './terminal-relay.js';
+import type * as RunnersModule from './runners.js';
+import type * as SseStreamsModule from './sse-streams.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { adminUpdateUser, countUsers, createUser, findUserByEmail, findUserById, toPublicUser } from './users.js';
 import { pauseTerminalsOf } from './terminal-relay.js';
@@ -7,15 +10,15 @@ import { refreshStreamScopes } from './sse-streams.js';
 
 // Deactivation side effects (Wave 7 F15, final fix M3), spied so their order and failures can be checked.
 vi.mock('./terminal-relay.js', async (orig) => {
-    const actual = await orig<typeof import('./terminal-relay.js')>();
+    const actual = await orig<typeof TerminalRelayModule>();
     return { ...actual, pauseTerminalsOf: vi.fn(actual.pauseTerminalsOf) };
 });
 vi.mock('./runners.js', async (orig) => {
-    const actual = await orig<typeof import('./runners.js')>();
+    const actual = await orig<typeof RunnersModule>();
     return { ...actual, revokeRunnersOf: vi.fn(actual.revokeRunnersOf) };
 });
 vi.mock('./sse-streams.js', async (orig) => {
-    const actual = await orig<typeof import('./sse-streams.js')>();
+    const actual = await orig<typeof SseStreamsModule>();
     return { ...actual, refreshStreamScopes: vi.fn(actual.refreshStreamScopes) };
 });
 

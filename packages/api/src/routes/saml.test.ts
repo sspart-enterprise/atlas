@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as SsoProvisionModule from '../services/sso-provision.js';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { sql } from 'kysely';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
@@ -15,7 +16,7 @@ vi.mock('../services/license-key.js', async () => ({
 // M1: a failure that is not an SsoLoginError (a bug, a DB error) must still be audited.
 const boom = vi.hoisted(() => ({ next: null as Error | null }));
 vi.mock('../services/sso-provision.js', async (orig) => {
-    const actual = await orig<typeof import('../services/sso-provision.js')>();
+    const actual = await orig<typeof SsoProvisionModule>();
     return {
         ...actual,
         provisionSsoUser: async (...args: Parameters<typeof actual.provisionSsoUser>) => {

@@ -1,6 +1,7 @@
 // Terminal relay: browser viewers of a runner-pinned session, the
 // runner on a fake socket.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as CliSessionHostModule from './cli-session-host.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { connectFake, makeRunner, until, type FakeSocket } from '../../tests/_fake-runner.js';
 import { createTestUser } from '../../tests/_auth.js';
@@ -15,7 +16,7 @@ import { attachViewer, closeAllViewers, pauseTerminalsOf, registerTerminalBus } 
 
 // F15: deactivation kills the person's in-process PTYs through pauseSession; spied, never a real PTY here.
 vi.mock('./cli-session-host.js', async (orig) => {
-    const actual = await orig<typeof import('./cli-session-host.js')>();
+    const actual = await orig<typeof CliSessionHostModule>();
     return { ...actual, pauseSession: vi.fn() };
 });
 

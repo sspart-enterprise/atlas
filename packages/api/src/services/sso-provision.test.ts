@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as UsersModule from './users.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { testLicense } from '../../tests/_license.js';
 import { installLicense, loadLicense } from './license.js';
@@ -14,7 +15,7 @@ vi.mock('./license-key.js', async () => ({
 // fixed in 7d58ed0c and the M1 23505 mapping).
 const hook = vi.hoisted(() => ({ afterEmailRead: null as null | ((row: unknown) => Promise<void>) }));
 vi.mock('./users.js', async (orig) => {
-    const actual = await orig<typeof import('./users.js')>();
+    const actual = await orig<typeof UsersModule>();
     return {
         ...actual,
         findUserByEmail: async (...args: Parameters<typeof actual.findUserByEmail>) => {
