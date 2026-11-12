@@ -1,14 +1,25 @@
-import type { ILinearConnection, ILinearSource, ILinearSyncResult, ILinearTeam } from '@atlas/shared';
+import type { ILinearConnection, ILinearSource, ILinearSyncResult, ILinearTeam, IssueStatus } from '@atlas/shared';
+import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { externalLinks } from './external-links.js';
 import { sendExternalForEach } from './external-notifications.js';
-import { composeImported, errMsg, ownerEligible, summarize } from './issue-bridge.js';
-import { type LnComment, type LnIssue, listComments, listIssues, listTeams as lnListTeams, viewer } from './linear-api.js';
+import { ISSUE_POLL_MINUTES, composeImported, emptyResult, errMsg, ownerEligible, stopsPass, summarize } from './issue-bridge.js';
+import {
+    type LnComment,
+    type LnIssue,
+    firstCompletedState,
+    listComments,
+    listIssues,
+    listTeams as lnListTeams,
+    moveIssue,
+    postComment,
+    viewer,
+} from './linear-api.js';
 import { notificationsService } from './notifications.js';
 import { projectReposService } from './project-repos.js';
 import { tasksService } from './tasks.js';
-import { assertTaskWorkflow } from './tracker-common.js';
+import { type TrackerBridge, assertTaskWorkflow, milestoneLine, taskPullRequests, trackerLock } from './tracker-common.js';
 import { open, seal } from './user-preferences.js';
 import { workflowsService } from './workflows.js';
 
@@ -404,4 +415,164 @@ async function syncSource(source: ILinearSource, result: ILinearSyncResult): Pro
     }
 }
 
-export const linearSync = { connection, setKey, clearKey, listTeams, listSources, createSource, updateSource, deleteSource, syncSource };
+// ── Push: Atlas → Linear ─────────────────────────────────────────────────────
+
+/** Add a note to one source, once: the next pull's summary replaces it. */
+async function noteOnSource(sourceId: number | null, note: string): Promise<void> {
+    if (sourceId === null) return;
+    await db
+        .updateTable('linear_sources')
+        .set({ last_sync_message: sql<string>`left(concat_ws(' ', last_sync_message, ${note}::text), 2000)` })
+        .where('id', '=', sourceId)
+        .where(sql<boolean>`position(${note}::text in coalesce(last_sync_message, '')) = 0`)
+        .execute();
+}
+
+async function headline(taskId: string, status: Exclude<IssueStatus, 'draft'>, workflowId: string | null, prUrl: string | null): Promise<string> {
+    const wf = status === 'ready' && workflowId ? await workflowsService.get(workflowId) : null;
+    const line = milestoneLine(status, wf?.name ?? null);
+    if (status !== 'in_review' && status !== 'done') return line;
+    // Every PR of the Task: a Linear workspace is private, so no own-repo filter (Decision 8).
+    const prs = (await taskPullRequests(taskId, prUrl)).map((p) => (p.pr_state ? `${p.url} (${p.pr_state})` : p.url));
+    return prs.length === 0 ? line : `${line} Pull request${prs.length > 1 ? 's' : ''}: ${prs.join(', ')}`;
+}
+
+/** Milestone comments for every Task whose status moved since the last post; move the issue to done at done. */
+async function push(projectId: string | null, result: ILinearSyncResult): Promise<void> {
+    const key = await orgKey();
+    if (!key) return;
+    const rows = await db
+        .selectFrom('linear_issues as g')
+        .innerJoin('items as i', 'i.id', 'g.item_id')
+        .leftJoin('linear_sources as s', 's.id', 'g.source_id')
+        .select([
+            'g.id',
+            'g.linear_id',
+            'g.identifier',
+            'g.source_id',
+            'g.posted_comment_ids',
+            'g.done_synced_at',
+            's.team_id',
+            's.team_name',
+            'i.id as task_id',
+            'i.status',
+            'i.pr_url',
+            'i.workflow_id',
+        ])
+        .where((eb) => eb('i.status', 'is distinct from', eb.ref('g.pushed_status')))
+        // Finished issues stay quiet, unless their Task was reopened in Atlas.
+        .where((eb) => eb.or([eb('g.done_synced_at', 'is', null), eb('i.status', '!=', 'done')]))
+        .$if(projectId !== null, (q) => q.where('i.project_id', '=', projectId as string))
+        .orderBy('g.id')
+        .execute();
+    const doneStates = new Map<string, string | null>();
+    for (const r of rows) {
+        const status = r.status as IssueStatus;
+        // Atlas writes when it acts (Jira's G-013): a draft posts nothing.
+        if (status === 'draft') {
+            await db.updateTable('linear_issues').set({ pushed_status: 'draft' }).where('id', '=', r.id).execute();
+            continue;
+        }
+        try {
+            const reopened = r.done_synced_at !== null ? 'reopened, ' : '';
+            const body = `**Atlas ${r.task_id}**: ${reopened}${await headline(r.task_id, status, r.workflow_id, r.pr_url)}`;
+            const commentId = await postComment(key, r.linear_id, body);
+            result.comments_posted++;
+            await db
+                .updateTable('linear_issues')
+                .set({
+                    posted_comment_ids: JSON.stringify([...r.posted_comment_ids, commentId]),
+                    pushed_status: status,
+                    done_synced_at: status === 'done' ? new Date().toISOString() : null,
+                })
+                .where('id', '=', r.id)
+                .execute();
+        } catch (err) {
+            await noteOnSource(r.source_id, `Could not comment on ${r.identifier}: ${errMsg(err)}`);
+            if (stopsPass(err)) break;
+            continue;
+        }
+        // ponytail: the source's team names the done state; an issue moved to another team (or orphaned) is not moved. Store the issue's team if that matters.
+        if (status !== 'done' || !r.team_id) continue;
+        // done_synced_at is set, so a failed move is reported, not retried
+        // (retrying would re-post the final comment every tick).
+        try {
+            if (!doneStates.has(r.team_id)) doneStates.set(r.team_id, await firstCompletedState(key, r.team_id));
+            const stateId = doneStates.get(r.team_id);
+            if (!stateId) {
+                await noteOnSource(r.source_id, `No completed state in ${r.team_name ?? r.team_id}`);
+                continue;
+            }
+            await moveIssue(key, r.linear_id, stateId);
+            // Set before the next pull sees it, so the move is not followed back as a new transition.
+            await db.updateTable('linear_issues').set({ state_type: 'completed' }).where('id', '=', r.id).execute();
+        } catch (err) {
+            await noteOnSource(r.source_id, `Could not move ${r.identifier} to done: ${errMsg(err)}`);
+            if (stopsPass(err)) break;
+        }
+    }
+}
+
+// ── Orchestration ────────────────────────────────────────────────────────────
+
+const lock = trackerLock('atlas:trackers:linear');
+
+/** The scheduler's minute tick: pull the sources that are due, then push. Never throws. */
+async function tick(now: Date = new Date()): Promise<void> {
+    try {
+        await lock.tick(async () => {
+            const due = (await sourceQuery().execute())
+                .map(toSource)
+                .filter((s) => !s.last_sync_at || now.getTime() - Date.parse(s.last_sync_at) >= ISSUE_POLL_MINUTES * 60_000);
+            const result = emptyResult();
+            for (const source of due) {
+                try {
+                    await syncSource(source, result);
+                } catch (err) {
+                    // Recorded on that source; only a rate limit ends the pull loop.
+                    if (err instanceof ApiError && err.kind === 'rate_limited') break;
+                }
+            }
+            await push(null, result);
+        });
+    } catch {
+        // Errors are recorded on the sources; the scheduler must keep going.
+    }
+}
+
+/** A project's "Sync now": pull every source now, then push that project's Tasks. */
+async function syncProject(projectId: string): Promise<ILinearSyncResult> {
+    return lock.exclusive(async () => {
+        // Read under the lock: a tick that just ran has updated each source's last sync.
+        const sources = await listSources(projectId);
+        if (sources.length === 0) throw new ApiError('validation_error', 'Add a Linear source on this project first', 400);
+        const result = emptyResult();
+        let failure: unknown = null;
+        let synced = 0;
+        for (const source of sources) {
+            try {
+                await syncSource(source, result);
+                synced++;
+            } catch (err) {
+                failure ??= err;
+                if (err instanceof ApiError && err.kind === 'rate_limited') break;
+            }
+        }
+        await push(projectId, result);
+        if (synced === 0) throw failure;
+        return result;
+    });
+}
+
+export const linearSync = {
+    connection,
+    setKey,
+    clearKey,
+    listTeams,
+    listSources,
+    createSource,
+    updateSource,
+    deleteSource,
+    syncProject,
+    tick,
+} satisfies TrackerBridge & Record<string, unknown>;

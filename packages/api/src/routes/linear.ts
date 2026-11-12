@@ -74,4 +74,10 @@ export async function linearRoutes(app: FastifyInstance) {
         }
         return reply.status(204).send();
     });
+
+    app.post('/api/projects/:projectId/linear-sync', async (req, reply) => {
+        const { projectId } = req.params as { projectId: string };
+        if (!(await projectExists(projectId, reply))) return;
+        return reply.send(await linearSync.syncProject(projectId));
+    });
 }

@@ -1,6 +1,7 @@
 import type { IssueStatus } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
+import { tryWithAdvisoryLock, withAdvisoryLock } from './cluster-lock.js';
 import { workflowsService } from './workflows.js';
 
 // What the issue-tracker bridges (Jira, GitHub Issues) genuinely share. Each
@@ -60,4 +61,38 @@ export async function assertTaskWorkflow(projectId: string, workflowId: string):
     if (!wf) throw bad('Workflow not found');
     if (wf.input_kind !== 'item') throw bad(`${wf.name} does not take Tasks`);
     if (wf.project_id && wf.project_id !== projectId) throw bad(`${wf.name} belongs to a different project`);
+}
+
+/**
+ * One pass at a time per replica, and across replicas through the advisory
+ * lock: an import has no transaction, so two overlapping passes (tick + "Sync
+ * now") could each import the same issue. One per bridge (Jira keeps its own).
+ */
+export function trackerLock(key: string) {
+    let running: Promise<unknown> | null = null;
+
+    async function exclusive<T>(fn: () => Promise<T>, lock: (fn: () => Promise<T>) => Promise<T> = (f) => withAdvisoryLock(key, f)): Promise<T> {
+        while (running) await running.catch(() => undefined);
+        const p = lock(fn);
+        running = p;
+        try {
+            return await p;
+        } finally {
+            running = null;
+        }
+    }
+
+    return {
+        /** Waits for a pass here or on another replica, then runs `fn`. */
+        exclusive: <T>(fn: () => Promise<T>): Promise<T> => exclusive(fn),
+        // The minute tick skips a pass another replica holds (a long "Sync now")
+        // rather than wait: waiting would stall the rest of that minute's jobs.
+        /** Returns at once when a pass runs here or on another replica. */
+        async tick(fn: () => Promise<void>): Promise<void> {
+            if (running) return;
+            await exclusive(fn, async (f) => {
+                await tryWithAdvisoryLock(key, f);
+            });
+        },
+    };
 }

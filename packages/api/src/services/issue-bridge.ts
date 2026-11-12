@@ -2,7 +2,6 @@ import type { IGithubIssueSource, IGithubIssuesSyncResult, IssueStatus } from '@
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
-import { tryWithAdvisoryLock, withAdvisoryLock } from './cluster-lock.js';
 import { credentialsService } from './credentials.js';
 import { externalLinks } from './external-links.js';
 import { sendExternalForEach } from './external-notifications.js';
@@ -10,7 +9,7 @@ import { CredentialMismatchError } from './git-providers/provider-id.js';
 import { notificationsService } from './notifications.js';
 import { projectReposService } from './project-repos.js';
 import { assertOwnerEligible, tasksService } from './tasks.js';
-import { assertTaskWorkflow, milestoneLine, quoteUntrusted, taskPullRequests } from './tracker-common.js';
+import { assertTaskWorkflow, milestoneLine, quoteUntrusted, taskPullRequests, trackerLock } from './tracker-common.js';
 import { workflowsService } from './workflows.js';
 
 // The git-host issue bridges (GitHub Issues, ADR 0039; GitLab Issues, ADR 0042).
@@ -527,36 +526,12 @@ export function createIssueBridge<I>(spec: IssueBridgeSpec<I>) {
 
     // ── Orchestration ────────────────────────────────────────────────────────
 
-    // One pass at a time per replica and bridge, and the advisory lock across
-    // replicas: the import has no transaction, so two overlapping passes (tick +
-    // "Sync now") could each import the same issue.
-    let running: Promise<unknown> | null = null;
-
-    async function exclusive<T>(
-        fn: () => Promise<T>,
-        lock: (fn: () => Promise<T>) => Promise<T> = (f) => withAdvisoryLock(LOCK_KEY, f),
-    ): Promise<T> {
-        while (running) await running.catch(() => undefined);
-        const p = lock(fn);
-        running = p;
-        try {
-            return await p;
-        } finally {
-            running = null;
-        }
-    }
-
-    // The minute tick skips a pass another replica holds (a long "Sync now") rather
-    // than wait: waiting would stall the rest of that minute's jobs.
-    const tickLock = async (f: () => Promise<void>): Promise<void> => {
-        await tryWithAdvisoryLock(LOCK_KEY, f);
-    };
+    const lock = trackerLock(LOCK_KEY);
 
     /** The scheduler's minute tick: pull the sources that are due, then push. Never throws. */
     async function tick(now: Date = new Date()): Promise<void> {
-        if (running) return;
         try {
-            await exclusive(async () => {
+            await lock.tick(async () => {
                 const due = (await sourceQuery().execute())
                     .map(toSource)
                     .filter((s) => !s.last_sync_at || now.getTime() - Date.parse(s.last_sync_at) >= ISSUE_POLL_MINUTES * 60_000);
@@ -570,7 +545,7 @@ export function createIssueBridge<I>(spec: IssueBridgeSpec<I>) {
                     }
                 }
                 await push(null, result);
-            }, tickLock);
+            });
         } catch {
             // Errors are recorded on the sources; the scheduler must keep going.
         }
@@ -578,7 +553,7 @@ export function createIssueBridge<I>(spec: IssueBridgeSpec<I>) {
 
     /** A project's "Sync now": pull every source now, then push that project's Tasks. */
     async function syncProject(projectId: string): Promise<IGithubIssuesSyncResult> {
-        return exclusive(async () => {
+        return lock.exclusive(async () => {
             // Read under the lock: a tick that just ran has updated each source's last sync.
             const sources = await listSources(projectId);
             if (sources.length === 0) throw new ApiError('validation_error', `Add a ${host} Issues source on this project first`, 400);
