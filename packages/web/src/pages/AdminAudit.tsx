@@ -18,6 +18,7 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useAdminUsers, useAuditLog } from '../hooks/useTeam.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { AdminLogStreaming } from './AdminLogStreaming.js';
 import { NotFound } from './NotFound.js';
 
 const ACTIONS: AuditAction[] = [
@@ -179,6 +180,7 @@ export function AdminAudit() {
                     </Box>
                 }
             />
+            <AdminLogStreaming />
             {isLoading || !data ? (
                 <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
                     <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />

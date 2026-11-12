@@ -37,6 +37,11 @@ import type {
     IEmailSettings,
     IOrgSettings,
     IScimToken,
+    ILogSink,
+    ILogSinkDeadLetter,
+    ILogSinkTestResult,
+    CreateLogSinkInput,
+    UpdateLogSinkInput,
     IScimTokenCreated,
     IUser,
     IUserPreferences,
@@ -536,6 +541,16 @@ export const api = {
             list: () => get<IScimToken[]>('/admin/scim-tokens'),
             create: (label: string) => post<IScimTokenCreated>('/admin/scim-tokens', { label }),
             revoke: (id: string) => del(`/admin/scim-tokens/${encodeURIComponent(id)}`),
+        },
+        logSinks: {
+            list: () => get<ILogSink[]>('/admin/log-sinks'),
+            create: (d: CreateLogSinkInput) => post<ILogSink>('/admin/log-sinks', d),
+            update: (id: string, d: UpdateLogSinkInput) => patch<ILogSink>(`/admin/log-sinks/${encodeURIComponent(id)}`, d),
+            remove: (id: string) => del(`/admin/log-sinks/${encodeURIComponent(id)}`),
+            test: (id: string) => post<ILogSinkTestResult>(`/admin/log-sinks/${encodeURIComponent(id)}/test`, {}),
+            deadLetters: (id: string) => get<ILogSinkDeadLetter[]>(`/admin/log-sinks/${encodeURIComponent(id)}/dead-letters`),
+            actOnDeadLetters: (id: string, action: 'retry' | 'discard') =>
+                post<{ count: number }>(`/admin/log-sinks/${encodeURIComponent(id)}/dead-letters`, { action }),
         },
         email: {
             get: () => get<IEmailSettings>('/admin/email'),
