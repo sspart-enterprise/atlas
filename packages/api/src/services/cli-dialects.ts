@@ -4,6 +4,7 @@ import path from 'node:path';
 import { CLI_DIALECT, type AgentCli, type CliDialect } from '@atlas/shared';
 import { parseClaudeCostFromOutput, type CostFields } from './claude-cost-parser.js';
 import { parseCopilotCostFromOutput } from './copilot-cost-parser.js';
+import { extractGeminiFinalText, extractGeminiTranscript, geminiSearchText, parseGeminiCost, parseGeminiTrace } from './gemini-output-parser.js';
 import {
     codexSearchText,
     extractCodexFinalText,
@@ -84,10 +85,6 @@ export function claudeRecordedCwd(absPath: string): string {
     }
 }
 
-function geminiNotImplemented(): never {
-    throw new Error('gemini: not implemented');
-}
-
 export const API_DIALECTS: Record<CliDialect, IApiDialect> = {
     claude: {
         parseCost: parseClaudeCostFromOutput,
@@ -134,16 +131,18 @@ export const API_DIALECTS: Record<CliDialect, IApiDialect> = {
         parseSessionUsage: (content) => parseCodexRolloutUsage(content),
         searchText: codexSearchText,
     },
-    // TEMP wave-10 task 10: the Gemini parsers land with gemini-output-parser.ts.
     gemini: {
-        parseCost: geminiNotImplemented,
-        parseTrace: geminiNotImplemented,
-        extractTranscript: geminiNotImplemented,
-        finalText: geminiNotImplemented,
+        parseCost: parseGeminiCost,
+        parseTrace: parseGeminiTrace,
+        extractTranscript: extractGeminiTranscript,
+        finalText: extractGeminiFinalText,
         stagesHomeAgentFile: false,
-        sessionTranscriptPath: geminiNotImplemented,
-        parseSessionUsage: geminiNotImplemented,
-        searchText: geminiNotImplemented,
+        // Gemini files a session under a per-project id from its own
+        // registry, so the chat file is found on a runner or not at all.
+        sessionTranscriptPath: () => ({ path: null, skipReason: 'gemini transcripts are read on a runner' }),
+        // Terminal transcripts are not read yet (TRANSCRIPT_FILES.gemini is empty), so no usage either; pilot P11.
+        parseSessionUsage: () => null,
+        searchText: geminiSearchText,
     },
 };
 
