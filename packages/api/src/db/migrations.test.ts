@@ -748,3 +748,55 @@ describe('025_gitlab_issues', () => {
         }
     }, 120_000);
 });
+
+describe('027_saml / 028_scim (Wave 7)', () => {
+    it('sso_protocol defaults to oidc and is checked; scim_user_name is unique on lower(); both round-trip down and up', async () => {
+        const base = new URL(process.env['DATABASE_URL'] as string);
+        const name = `${base.pathname.slice(1)}_m027_${randomBytes(4).toString('hex')}`;
+        const adminUrl = new URL(base);
+        adminUrl.pathname = '/postgres';
+        const admin = new pg.Client({ connectionString: adminUrl.toString() });
+        await admin.connect();
+        await admin.query(`CREATE DATABASE "${name}"`);
+        const url = new URL(base);
+        url.pathname = `/${name}`;
+        const knex = Knex({
+            client: 'pg',
+            connection: url.toString(),
+            migrations: {
+                directory: path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations'),
+                extension: 'ts',
+                loadExtensions: ['.ts'],
+                tableName: '_knex_migrations',
+            },
+            pool: { min: 0, max: 1 },
+        });
+        const columns = async (table: string) =>
+            (await knex.raw(`SELECT column_name FROM information_schema.columns WHERE table_name = ? ORDER BY column_name`, [table])).rows.map((r: { column_name: string }) => r.column_name);
+        const tableExists = async (t: string) => (await knex.raw(`SELECT to_regclass(?) AS r`, [t])).rows[0].r !== null;
+        try {
+            await knex.migrate.latest();
+            expect((await knex.raw(`SELECT sso_protocol, saml_idp_certs, saml_idp_initiated FROM org_settings WHERE id = 1`)).rows[0]).toEqual({ sso_protocol: 'oidc', saml_idp_certs: [], saml_idp_initiated: false });
+            await expect(knex.raw(`UPDATE org_settings SET sso_protocol = 'ldap'`)).rejects.toThrow(/sso_protocol_check/);
+            await knex.raw(`INSERT INTO users (id, email, display_name, org_role, scim_user_name) VALUES ('u1', 'a@x.io', 'A', 'member', 'Ada@X.io')`);
+            await expect(knex.raw(`INSERT INTO users (id, email, display_name, org_role, scim_user_name) VALUES ('u2', 'b@x.io', 'B', 'member', 'ada@x.IO')`)).rejects.toThrow(/users_scim_user_name_key/);
+
+            await knex.migrate.down({ name: '028_scim.ts' });
+            expect(await tableExists('scim_tokens')).toBe(false);
+            expect(await columns('users')).not.toContain('scim_user_name');
+            await knex.migrate.down({ name: '027_saml.ts' });
+            expect(await tableExists('saml_requests')).toBe(false);
+            expect(await tableExists('saml_assertion_ids')).toBe(false);
+            expect(await columns('org_settings')).not.toContain('sso_protocol');
+            expect(await columns('users')).not.toContain('saml_subject');
+            await knex.migrate.latest();
+            expect(await tableExists('scim_tokens')).toBe(true);
+            expect(await tableExists('saml_requests')).toBe(true);
+            expect(await columns('users')).toEqual(expect.arrayContaining(['saml_subject', 'scim_user_name', 'scim_external_id']));
+        } finally {
+            await knex.destroy();
+            await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+            await admin.end();
+        }
+    }, 120_000);
+});
