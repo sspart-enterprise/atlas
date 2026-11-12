@@ -1,5 +1,5 @@
 import { requireProjectRole, viewerOf, visibleProjectIds } from '../services/authz.js';
-import { runForViewer } from '../services/failure-hints.js';
+import { runsForViewer as hintsForViewer } from '../services/failure-hint-context.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { IWorkflowRunDetail, IWorkflowRunSummary } from '@atlas/shared';
 import { auditFrom } from '../services/audit.js';
@@ -100,15 +100,14 @@ const WorkflowTestBodySchema = z
     })
     .strict();
 
-/** F17: park hints without `/admin` links for a viewer who is not an org admin. */
+/** F16/F17: park hints as this viewer may read them (`runsForViewer`). */
 async function runsForViewer<T extends IWorkflowRunSummary>(req: FastifyRequest, runs: T[]): Promise<T[]> {
-    const { orgAdmin } = await viewerOf(req);
-    return runs.map((r) => runForViewer(r, orgAdmin));
+    return hintsForViewer(runs, await viewerOf(req));
 }
 
 async function runForViewerOrNull(req: FastifyRequest, id: string): Promise<IWorkflowRunDetail | null> {
     const run = await workflowsService.getRun(id);
-    return run && runForViewer(run, (await viewerOf(req)).orgAdmin);
+    return run && (await hintsForViewer([run], await viewerOf(req)))[0]!;
 }
 
 export async function workflowsRoutes(app: FastifyInstance) {
@@ -265,7 +264,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         const run = await workflowsService.getRun(id);
         if (!run) throw new ApiError('not_found', 'Workflow run not found', 404);
-        return reply.send(runForViewer(run, (await viewerOf(req)).orgAdmin));
+        return reply.send((await hintsForViewer([run], await viewerOf(req)))[0]);
     });
 
     // The gate verdicts for a run. Gate nodes spawn no agent, so they have no

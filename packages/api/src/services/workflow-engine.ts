@@ -36,7 +36,7 @@ import { sql, type RawBuilder } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
 import { dispatchOrder } from './dispatch-order.js';
-import { failureHint } from './failure-hints.js';
+import { failureHint, hintForOthers } from './failure-hints.js';
 import { loadHintContext } from './failure-hint-context.js';
 import { itemScope, projectScope } from './sse-streams.js';
 import { eventsLog } from './events-log.js';
@@ -982,21 +982,27 @@ function parkFailed(run: RunRow, nodeId: string | null, reason: string, kind: Wo
  * The fix for a failed park (ADR 0049), worked out with the Task owner's org role: the reason
  * first, then the step's output. Never blocks the park.
  */
-async function parkHint(run: RunRow, reason: string, evidence: string | undefined, repoId: string | null): Promise<IFailureHint | null> {
+async function parkHint(run: RunRow, reason: string, evidence: string | undefined, repoId: string | null): Promise<{ hint: IFailureHint; ownerName: string | null } | null> {
     try {
         const item = run.item_id ? await db.selectFrom('items').select('owner_user_id').where('id', '=', run.item_id).executeTakeFirst() : undefined;
         const owner = item?.owner_user_id ?? run.started_by_user_id;
-        const role = owner ? (await db.selectFrom('users').select('org_role').where('id', '=', owner).executeTakeFirst())?.org_role : null;
+        const user = owner ? await db.selectFrom('users').select(['org_role', 'display_name']).where('id', '=', owner).executeTakeFirst() : undefined;
         // A multi-repo delivery failure names its repo: its host and credential, not the first repo's.
-        const ctx = await loadHintContext({ viewerOrgAdmin: role === 'admin', ownerUserId: owner, runId: run.id, repoId });
-        return failureHint(reason, ctx) ?? (evidence ? failureHint(evidence, ctx) : null);
+        const ctx = await loadHintContext({ viewerOrgAdmin: user?.org_role === 'admin', ownerUserId: owner, runId: run.id, repoId });
+        const hint = failureHint(reason, ctx) ?? (evidence ? failureHint(evidence, ctx) : null);
+        return hint && { hint, ownerName: owner ? (user?.display_name ?? 'The owner') : null };
     } catch {
         return null;
     }
 }
 
-/** The park comment's fix lines. `/admin` links stay out: every project viewer reads the comment (F17). */
-function hintMarkdown(h: IFailureHint): string {
+/**
+ * The park comment's fix lines. Every project viewer reads the comment, so `/admin` links stay out
+ * (F17) and so do the owner's runner name, link and command (F16, review M3): the owner reads those
+ * on the run page.
+ */
+function hintMarkdown(full: IFailureHint, ownerName: string | null): string {
+    const h = hintForOthers(full, ownerName);
     let md = `\n\n**Fix:** ${h.fix}`;
     if (h.command) md += `\n\n\`\`\`\n${h.command}\n\`\`\``;
     if (h.link && !h.link.href.startsWith('/admin')) md += `\n\n[${h.link.label}](${h.link.href})`;
@@ -1014,7 +1020,8 @@ async function park(
     repoId: string | null = null,
 ): Promise<void> {
     // Questions, reviews and loop limits carry no hint.
-    const hint = failed ? await parkHint(run, reason, evidence, repoId) : null;
+    const parked = failed ? await parkHint(run, reason, evidence, repoId) : null;
+    const hint = parked?.hint ?? null;
     await db
         .updateTable('workflow_runs')
         .set({
@@ -1047,7 +1054,7 @@ async function park(
                     agent_id: null,
                     issue_type: item?.type as IssueType,
                     issue_id: run.item_id,
-                    body: `**${name}** is waiting for you: ${reason}${hint ? hintMarkdown(hint) : ''}\n\nReply here to continue the workflow.`,
+                    body: `**${name}** is waiting for you: ${reason}${parked ? hintMarkdown(parked.hint, parked.ownerName) : ''}\n\nReply here to continue the workflow.`,
                 });
             } catch {
                 /* the item status + notification already carry the signal */

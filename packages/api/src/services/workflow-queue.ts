@@ -6,13 +6,12 @@ import type { IFailureHint, ITask, IWorkflow, IWorkflowQueue, IWorkflowRunSummar
 import { db } from '../db/kysely-client.js';
 import { budgetBlock, budgetSubjectFor } from './budgets.js';
 import { dispatchOrder } from './dispatch-order.js';
-import { failureHint, type IHintContext } from './failure-hints.js';
-import { loadHintContext } from './failure-hint-context.js';
+import { failureHint, hintForOthers, type IHintContext } from './failure-hints.js';
+import { loadHintContext, runsForViewer } from './failure-hint-context.js';
 import { rowToTask } from './items.js';
 import { executionMode, RUNNER_WAIT, runnerFit } from './runner-exec.js';
 import { dispatchBlockers } from './workflow-engine.js';
 import { asRunSummary, workflowsService } from './workflows.js';
-import { runForViewer } from './failure-hints.js';
 
 const LIVE = ['running', 'waiting_for_owner'] as const;
 const LOGIN_WAITS = new Set<string>([RUNNER_WAIT.gh, RUNNER_WAIT.glab]);
@@ -119,10 +118,10 @@ async function waitHints(
         }
         return ctx;
     };
+    // F16 everywhere (review M6): the generic copy follows the hint's kind.
     const forViewer = (h: IFailureHint | null, owner: string | null): IFailureHint | null => {
-        if (!h || h.kind === 'budget_blocked' || viewer.orgAdmin || (owner !== null && owner === viewer.id)) return h;
-        const message = owner ? `Waiting for ${names.get(owner) ?? 'the owner'}'s runner` : 'Waiting for a shared runner';
-        return { kind: h.kind, message, fix: owner ? 'They need to start it.' : 'An org admin needs to start one.', command: null, link: null };
+        if (!h || viewer.orgAdmin || (owner !== null && owner === viewer.id)) return h;
+        return hintForOthers(h, owner ? (names.get(owner) ?? 'The owner') : null);
     };
     const owners: Record<string, IFailureHint> = {};
     const out: Record<string, IFailureHint> = {};
@@ -203,7 +202,7 @@ export const workflowQueueService = {
         const ids = workflows.map((w) => w.id);
 
         const [runs, taskRows] = await Promise.all([
-            liveRuns(ids, visible).then((rs) => rs.map((r) => runForViewer(r, viewer?.orgAdmin ?? false))),
+            liveRuns(ids, visible).then((rs) => runsForViewer(rs, viewer ?? { id: null, orgAdmin: false })),
             waitingTasks(projectId, visible).selectAll('i').$call(dispatchOrder).execute(),
         ]);
         const tasks = taskRows.map((r) => rowToTask(r as never));
@@ -240,13 +239,13 @@ export const workflowQueueService = {
      * waiting Task: on a large backlog `get()` is hundreds of KB of Tasks the
      * panel only counts.
      */
-    async dashboardSummary(visible: readonly string[] | null = null): Promise<IDashboardPipelines> {
+    async dashboardSummary(visible: readonly string[] | null = null, viewer: { id: string | null; orgAdmin: boolean } = { id: null, orgAdmin: false }): Promise<IDashboardPipelines> {
         const workflows = (await workflowsService.list(undefined, visible)).filter(
             (w) => w.input_kind !== 'sub_task'
         );
         const byId = new Map(workflows.map((w) => [w.id, w]));
         const [runs, counts] = await Promise.all([
-            liveRuns(workflows.map((w) => w.id), visible),
+            liveRuns(workflows.map((w) => w.id), visible).then((rs) => runsForViewer(rs, viewer)),
             waitingTasks(undefined, visible)
                 .select(['i.workflow_id', 'i.status'])
                 .select(({ fn }) => fn.countAll<string>().as('n'))

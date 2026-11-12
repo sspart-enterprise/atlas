@@ -35,8 +35,12 @@ export interface IHintContext {
     credential: { id: string; name: string } | null;
     /** `providerFor(repo.git_url).id`. */
     provider: GitProviderId | null;
+    /** The repo's host name (`github.example.com`), for a `gh -h` command. */
+    host?: string | null;
     projectId: string | null;
     workflowId: string | null;
+    /** A Task with no owner: only shared runners can take it, so there is no "your runner" (review M6). */
+    ownerless?: boolean;
 }
 
 type HintCli = 'claude' | 'codex' | 'copilot' | 'gemini' | 'gh' | 'glab';
@@ -105,10 +109,15 @@ function parts(ctx: IHintContext) {
     const generic = !ctx.provider || ctx.provider === 'generic';
     return {
         runner,
-        /** "Runner <r>", or "Your runner" when none is known (an ownerless Task). */
-        subject: runner ? `Runner ${runner.name}` : 'Your runner',
+        /** "Runner <r>"; "Your runner" when none is known; "Shared runners" for an ownerless Task. */
+        subject: runner ? `Runner ${runner.name}` : ctx.ownerless ? 'Shared runners' : 'Your runner',
+        has: !runner && ctx.ownerless ? 'have' : 'has',
         on: runner?.name ?? 'the runner',
-        open: runner ? { label: `Open ${runner.name}`, href: `/runners/${runner.id}` } : { label: 'My runners', href: '/runners' },
+        open: runner
+            ? { label: `Open ${runner.name}`, href: `/runners/${runner.id}` }
+            : ctx.ownerless
+              ? { label: 'Runners', href: '/admin/runners' }
+              : { label: 'My runners', href: '/runners' },
         /** `<Host>` at the start of a sentence, and mid-sentence. */
         Host: generic ? 'Your git host' : GIT_PROVIDER_LABELS[ctx.provider as GitProviderId],
         host: generic ? 'your git host' : GIT_PROVIDER_LABELS[ctx.provider as GitProviderId],
@@ -157,7 +166,7 @@ const RULES: Rule[] = [
         const raw = (m[1] ?? m[2]) as HintCli | 'ollama';
         const cli: HintCli = raw === 'ollama' ? 'claude' : raw;
         const p = parts(ctx);
-        return hint('cli_missing', `${p.subject} has no ${CLI_NAME[cli]}`, "Install it on that machine, then press Re-check on the runner's page.", CLI_FIX_COMMANDS[cli].install, p.open);
+        return hint('cli_missing', `${p.subject} ${p.has} no ${CLI_NAME[cli]}`, "Install it on that machine, then press Re-check on the runner's page.", CLI_FIX_COMMANDS[cli].install, p.open);
     },
     (t, ctx) => (t === RUNNER_WAIT.gh ? cliLoginHint('gh', ctx) : t === RUNNER_WAIT.glab ? cliLoginHint('glab', ctx) : null),
     (t, ctx) => {
@@ -166,11 +175,11 @@ const RULES: Rule[] = [
         const p = parts(ctx);
         const tool = m[1] as string;
         const envFile = p.runner?.capabilities?.env_file ? ` (${p.runner.capabilities.env_file})` : '';
-        return hint('tool_missing', `${p.subject} has no ${tool}`, `Install ${tool} there, or put its folder on PATH in the runner's env file${envFile}, then press Re-check.`, null, p.open);
+        return hint('tool_missing', `${p.subject} ${p.has} no ${tool}`, `Install ${tool} there, or put its folder on PATH in the runner's env file${envFile}, then press Re-check.`, null, p.open);
     },
     (t, ctx) => {
         const m = t.match(/^no runner labelled (.+)/);
-        return m ? hint('runner_labels', `No runner of yours has the label ${m[1]}`, "Add the label on your runner's page, or remove it from the workflow.", null, parts(ctx).open) : null;
+        return m ? hint('runner_labels', `${ctx.ownerless ? 'No shared runner' : 'No runner of yours'} has the label ${m[1]}`, "Add the label on your runner's page, or remove it from the workflow.", null, parts(ctx).open) : null;
     },
     // budgets.ts `budgetBlock`: the reason as given (first line only).
     (t, ctx) => {
@@ -201,8 +210,8 @@ const RULES: Rule[] = [
         if (ctx.credential) {
             return hint('credential_sso', message, `On ${p.host}, open the token's settings, choose Configure SSO and authorise your organisation. Then reply to continue.`, null, ctx.viewerOrgAdmin ? ADMIN_CREDENTIALS : null);
         }
-        // ponytail: SSO is GitHub's wording, so github.com; a GitHub Enterprise Server host needs its own -h.
-        return hint('credential_sso', message, `On ${p.on}, run the command below and approve the SSO prompt.`, 'gh auth refresh -h github.com');
+        // SSO is GitHub's wording: the repo's own host, so a GitHub Enterprise Server repo gets its -h.
+        return hint('credential_sso', message, `On ${p.on}, run the command below and approve the SSO prompt.`, `gh auth refresh -h ${ctx.host ?? 'github.com'}`);
     },
     // git-credentials.ts logs `[github-app-tokens] <verb> <url> -> <status>` when minting fails.
     (t, ctx) => {
@@ -297,4 +306,39 @@ export function runForViewer<T extends { park_hint: IFailureHint | null; childre
         park_hint: strip(run.park_hint),
         ...(run.children ? { children: run.children.map((c) => ({ ...c, park_hint: strip(c.park_hint) })) } : {}),
     };
+}
+
+const RUNNER_SUBJECT = /^(Runner \S+|Your runner|Shared runners)/;
+
+/**
+ * F16 on every surface (reviews M3, M6): what a viewer who is neither the Task owner nor an org
+ * admin reads in place of a hint that names the owner's runner, its link or a command for it.
+ * `who` is the owner's display name, null for an ownerless Task. Other hints come back as they are.
+ */
+export function hintForOthers(h: IFailureHint, who: string | null): IFailureHint {
+    const they = who ? 'They need to' : 'An org admin needs to';
+    const theirs = who ? `${who}'s runner` : 'A shared runner';
+    const generic = (message: string, fix: string, link: IFailureHint['link'] = null): IFailureHint => ({ kind: h.kind, message, fix, command: null, link });
+    switch (h.kind) {
+        case 'runner_none':
+            return generic(who ? `${who} has no runner yet` : 'No shared runner is set up', `${they} add one.`);
+        case 'runner_offline':
+            return generic(who ? `Waiting for ${who}'s runner` : 'Waiting for a shared runner', `${they} start it.`);
+        case 'cli_missing':
+            return generic(h.message.replace(RUNNER_SUBJECT, theirs).replace(/ have no /, ' has no '), `${they} install it on that machine.`);
+        case 'tool_missing':
+            return generic(h.message.replace(RUNNER_SUBJECT, theirs).replace(/ have no /, ' has no '), `${they} install it on that machine or put it on PATH in the runner's env file.`);
+        case 'cli_not_logged_in':
+            return generic(h.message.replace(RUNNER_SUBJECT, theirs), `${they} log in on that machine.`);
+        case 'runner_labels':
+            return generic(h.message.replace(/^No runner of yours/, who ? `No runner of ${who}'s` : 'No shared runner'), `${they} add the label on a runner, or remove it from the workflow.`);
+        case 'setup_failed':
+            return generic(h.message.replace(/ failed on .*$/, ` failed on ${who ? `${who}'s runner` : 'a shared runner'}`), h.fix, h.link);
+        case 'credential_sso':
+        case 'credential_rejected':
+            // Only the no-credential variants name the runner ("On <runner>, …").
+            return h.fix.startsWith('On ') ? generic(h.message, `${they} sign in to the git host again on that runner.`) : h;
+        default:
+            return h;
+    }
 }
