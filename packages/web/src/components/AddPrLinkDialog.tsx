@@ -10,7 +10,12 @@ import type { IssueType } from '@atlas/shared';
 import { useCreateIssueExternalLink } from '../hooks/useIssueExternalLinks.js';
 import { useToast } from '../hooks/useToast.js';
 import { useSettings } from '../hooks/useSettings.js';
-import { githubPrUrlRe, gitlabMrUrlRe } from '../utils/githubUrls.js';
+import {
+    bitbucketDcPrUrlRe,
+    bitbucketPrUrlRe,
+    githubPrUrlRe,
+    gitlabMrUrlRe,
+} from '../utils/githubUrls.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 
 interface Props {
@@ -29,6 +34,7 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
     const host = settings?.github_host ?? 'github.com';
     // Empty until settings load: matches no MR URL rather than guessing a host.
     const gitlabHost = settings?.gitlab_host ?? '';
+    const dcHost = settings?.bitbucket_dc_host ?? '';
 
     function handleClose() {
         if (createLink.isPending) return;
@@ -40,13 +46,24 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
     async function handleSubmit() {
         const trimmed = url.trim();
         // Same check the server runs; doing it here shows the error before the round-trip.
-        if (!githubPrUrlRe(host).test(trimmed) && !(gitlabHost && gitlabMrUrlRe(gitlabHost).test(trimmed))) {
-            // Until settings answer there is no GitLab host to name, so no `https:///`.
-            setError(
-                gitlabHost
-                    ? `Enter a pull request URL — https://${host}/<owner>/<repo>/pull/<number> or https://${gitlabHost}/<group>/<project>/-/merge_requests/<number>`
-                    : `Enter a pull request URL — https://${host}/<owner>/<repo>/pull/<number>`
-            );
+        if (
+            !githubPrUrlRe(host).test(trimmed) &&
+            !(gitlabHost && gitlabMrUrlRe(gitlabHost).test(trimmed)) &&
+            !bitbucketPrUrlRe().test(trimmed) &&
+            !(dcHost && bitbucketDcPrUrlRe(dcHost).test(trimmed))
+        ) {
+            // Shapes mirror the server's urlShape(); a host unknown until settings answer is left out.
+            const shapes = [
+                `https://${host}/<owner>/<repo>/pull/<number>`,
+                ...(gitlabHost
+                    ? [`https://${gitlabHost}/<group>/<project>/-/merge_requests/<number>`]
+                    : []),
+                'https://bitbucket.org/<workspace>/<repo>/pull-requests/<number>',
+                ...(dcHost
+                    ? [`https://${dcHost}/projects/<KEY>/repos/<repo>/pull-requests/<number>`]
+                    : []),
+            ];
+            setError(`Enter a pull request URL — ${shapes.join(' or ')}`);
             return;
         }
         setError(null);
@@ -78,7 +95,7 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
                     <Box>
                         <Typography sx={{ fontSize: 16, fontWeight: 600 }}>Add PR link</Typography>
                         <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
-                            Attach a GitHub pull request or a GitLab merge request to this item.
+                            Attach a pull request or merge request from a configured git host.
                         </Typography>
                     </Box>
                     <IconButton

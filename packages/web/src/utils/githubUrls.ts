@@ -20,6 +20,19 @@ export function gitlabMrUrlRe(host: string): RegExp {
     );
 }
 
+/** A pull request on Bitbucket Cloud (bitbucket.org). */
+export function bitbucketPrUrlRe(): RegExp {
+    return /^https?:\/\/bitbucket\.org\/[^/?#\s]+\/[^/?#\s]+\/pull-requests\/\d+(?:[/?#].*)?$/i;
+}
+
+/** A pull request on the configured Bitbucket Data Center host (`bitbucket_dc_host`), project or personal. */
+export function bitbucketDcPrUrlRe(host: string): RegExp {
+    return new RegExp(
+        `^https?:\\/\\/${esc(host)}\\/(?:projects|users)\\/[^/?#\\s]+\\/repos\\/[^/?#\\s]+\\/pull-requests\\/\\d+(?:[/?#].*)?$`,
+        'i'
+    );
+}
+
 /** Any https repo URL: no userinfo, at least `<owner>/<repo>`. The provider's own path rules stay on the server. */
 export const repoUrlRe = /^https:\/\/[^/@?#\s]+(?:\/[^/?#\s]+){2,}\/?$/i;
 

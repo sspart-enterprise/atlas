@@ -207,7 +207,7 @@ export const ITEM_TOOLS: ToolRegistration[] = [
             '',
             "- `action: 'remove_link'` → delete an item-link row by numeric id. Required: `link_id` (number). Get link ids from `get_item` → `related_links[].id`. Optional: `agent_id` (string — credit the unlink event).",
             '',
-            "- `action: 'add_external_link'` → attach an off-platform URL. Required: `link_kind` ('pull_request'), `url` (a pull request on your GitHub host, `https://<host>/<owner>/<repo>/pull/<number>`, or a merge request on your GitLab host, `https://<host>/<group>/<project>/-/merge_requests/<number>`). Optional: `title`, `agent_id` (string — forwarded as the acting agent). Idempotent on (item, url).",
+            "- `action: 'add_external_link'` → attach an off-platform URL. Required: `link_kind` ('pull_request'), `url` (a pull request or merge request on one of your git hosts: GitHub `https://<host>/<owner>/<repo>/pull/<number>`, GitLab `https://<host>/<group>/<project>/-/merge_requests/<number>`, Bitbucket Cloud `https://bitbucket.org/<workspace>/<repo>/pull-requests/<number>`, Bitbucket Data Center `https://<host>/projects/<KEY>/repos/<repo>/pull-requests/<number>`). Optional: `title`, `agent_id` (string — forwarded as the acting agent). Idempotent on (item, url).",
             '',
             "- `action: 'remove_external_link'` → delete an external-link row. Required: `link_id` (number). Get from `get_item` → `external_links[].id`.",
             '',
