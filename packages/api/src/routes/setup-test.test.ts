@@ -10,7 +10,7 @@ vi.mock('../routes/events.js', () => ({
 }));
 
 import { addMember, buildTestApp, createTestUser, runAs, TEST_ORIGIN } from '../../tests/_auth.js';
-import { FakeSocket, connectFake, makeRunner, until } from '../../tests/_fake-runner.js';
+import { connectFake, makeRunner, until, type FakeSocket } from '../../tests/_fake-runner.js';
 import { insertAgent, insertProject, insertProjectRepo } from '../../tests/_items.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { projectEnvFileService } from '../services/project-env-file.js';
