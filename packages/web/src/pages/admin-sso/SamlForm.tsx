@@ -172,7 +172,7 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
                     label="Allow IdP-initiated sign-in"
                 />
                 <FormHelperText id="saml-idp-initiated-help">
-                    Lets people start from the Okta or Microsoft app tile. Off: sign-in must start at Atlas.
+                    Lets people start from the Okta or Microsoft app tile. Off: sign-in must start at Atlas. Off is safer.
                 </FormHelperText>
             </FormControl>
             {save.error && <Alert severity="error">{save.error.message}</Alert>}
