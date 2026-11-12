@@ -2,6 +2,7 @@ import Knex from 'knex';
 import { buildApp } from './server.js';
 import { runSeed } from './db/seed.js';
 import { startAgentSchedulerPoller } from './services/agent-schedule-registry.js';
+import { startLogSinkDrain, stopLogSinkDrain } from './services/log-sink-drain.js';
 import { backfillTranscriptSearch } from './services/transcript-search.js';
 import { syncToolCatalog } from './services/tool-catalog-sync.js';
 import { syncAgentDefaults } from './services/agent-defaults-sync.js';
@@ -181,6 +182,8 @@ async function main(): Promise<void> {
     // workflow reconcile sweep and workflow dispatch. A scheduled workflow
     // whose fire passed while the server was off starts on the first tick.
     startAgentSchedulerPoller();
+    // Every 5 s, on every replica: each sink drains under its own advisory lock (ADR 0045).
+    startLogSinkDrain();
     // Transcripts finished before migration 022 get their search rows in the
     // background: parsing megabytes per row would hold up boot.
     void (async () => {
@@ -234,6 +237,8 @@ async function main(): Promise<void> {
         // the replica row, the bus, the MCP host. Anything that still
         // broadcasts runs before stopReplica and stopBus.
         setReplicaState('draining');
+        // First: no new batch starts. One in flight is not awaited; its rows stay queued until accepted (F10).
+        stopLogSinkDrain();
         // A step that hangs (a dead database, a stuck socket) must not keep the process up.
         setTimeout(() => {
             server.log.error(`[api] shutdown did not finish in ${SHUTDOWN_FORCE_EXIT_MS / 1000} s; exiting`);

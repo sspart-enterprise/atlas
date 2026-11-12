@@ -60,6 +60,7 @@ import { scimRoutes } from './routes/scim.js';
 import { licenseRoutes } from './routes/license.js';
 import { aboutRoutes } from './routes/about.js';
 import { usersRoutes } from './routes/users.js';
+import { logSinksRoutes } from './routes/log-sinks.js';
 import { teamsRoutes } from './routes/teams.js';
 import { budgetsRoutes } from './routes/budgets.js';
 import { runnersRoutes } from './routes/runners.js';
@@ -408,6 +409,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     await server.register(licenseRoutes);
     await server.register(aboutRoutes);
     await server.register(usersRoutes);
+    await server.register(logSinksRoutes);
     await server.register(teamsRoutes);
     await server.register(budgetsRoutes);
     await server.register(runnersRoutes);

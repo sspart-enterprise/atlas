@@ -91,7 +91,7 @@ export async function listAuditPage(opts: IAuditFilter & { limit: number; before
     return { entries, next_before: rows.length > opts.limit && last ? last.id : null };
 }
 
-function toAuditEntry(r: Selectable<AuditLogTable>): IAuditEntry {
+export function toAuditEntry(r: Selectable<AuditLogTable>): IAuditEntry {
     const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v));
     return {
         id: String(r.id),
@@ -106,8 +106,8 @@ function toAuditEntry(r: Selectable<AuditLogTable>): IAuditEntry {
     };
 }
 
-/** The one builder of an `IAuditEvent` (export now, log streaming later). */
-function toAuditEvent(e: IAuditEntry, email: string | null): IAuditEvent {
+/** The one builder of an `IAuditEvent`, shared by the export and the log-sink drain (F20). */
+export function toAuditEvent(e: IAuditEntry, email: string | null): IAuditEvent {
     return { ...e, user_email: email };
 }
 
