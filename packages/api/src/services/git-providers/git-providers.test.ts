@@ -6,6 +6,7 @@ vi.mock('../worktree-orchestrator.js', () => ({ openPullRequest: m.openPullReque
 import { prProviderFor, providerFor, prUrlShapes, urlHost } from './index.js';
 import { github } from './github.js';
 import { testApiBase } from './host-env.js';
+import { assertCredentialFitsUrl } from './provider-id.js';
 
 describe('git-providers', () => {
     afterEach(() => {
@@ -59,5 +60,13 @@ describe('git-providers', () => {
         expect(() => testApiBase('ATLAS_GITHUB_API_BASE', 'http://127.0.0.1:6092')).toThrow(
             'ATLAS_GITHUB_API_BASE is a test-only override: it needs ATLAS_E2E=1 (not NODE_ENV=production) and a loopback URL such as http://127.0.0.1:6092',
         );
+    });
+    it('g) a null URL has no host; a credential on a host-less repo is named by the URL as written', () => {
+        expect(urlHost(null)).toBeNull();
+        expect(providerFor(null).id).toBe('github');
+        expect(() => assertCredentialFitsUrl({ label: 'GL', host: 'gitlab' }, '/srv/clones/web')).toThrow(
+            'GL is a GitLab credential; /srv/clones/web is a GitHub repo. Pick a GitHub credential.',
+        );
+        expect(() => assertCredentialFitsUrl({ label: 'GH', host: 'github' }, '/srv/clones/web')).not.toThrow();
     });
 });

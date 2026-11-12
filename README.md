@@ -110,6 +110,7 @@ Optional (only matters once you start spawning real agent runs):
 
 - **Claude Code CLI** (`claude`) — for live agent runs with `ATLAS_AI_ENABLED=true`
 - **GitHub CLI** (`gh`) — only needed if you use GitHub PAT credentials and want the CLI's helpers
+- **GitLab CLI** (`glab`) — only needed on a runner that opens merge requests for GitLab repos without a server credential (ADR 0042)
 - **Ollama** (`ollama`) — for the free, local `ollama` CLI option (see below)
 - **Codex** (`codex`) — OpenAI's Codex CLI, optional (see below)
 

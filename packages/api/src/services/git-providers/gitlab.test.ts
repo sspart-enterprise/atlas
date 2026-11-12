@@ -234,6 +234,17 @@ describe('git-providers/gitlab', () => {
                 'project credential missing not found or token unreadable — re-attach it in Project Settings',
             );
         });
+
+        it('e4) a credential of another provider, a URL with no project path, and a 409 with no open MR each fail clearly', async () => {
+            expect((await gitlab.pr?.open({ ...openInput(credentialId), gitUrl: 'https://github.com/acme/api' }))?.error).toBe(
+                'GL is a GitLab credential; github.com is a GitHub repo. Pick a GitHub credential.',
+            );
+            expect((await gitlab.pr?.open({ ...openInput(credentialId), gitUrl: 'https://gitlab.com/acme' }))?.error).toBe(
+                'https://gitlab.com/acme is not a project on gitlab.com',
+            );
+            stubFetch([409, { error: 'conflict' }], [200, []]);
+            expect((await gitlab.pr?.open(openInput(credentialId)))?.error).toBe('GitLab refused the merge request (409): {"error":"conflict"}');
+        });
     });
 
     it('f) gitlabPrRead maps every pipeline status and lists failed jobs that may not fail', () => {
@@ -257,6 +268,14 @@ describe('git-providers/gitlab', () => {
         // An undocumented or missing state is a failed lookup, so it can never drive CI follow-through.
         for (const state of [undefined, null, 'reopened', 'OPENED', 'toString', 1])
             expect(gitlabPrRead({ state, sha: 's', head_pipeline: { status: 'failed' } }, [{ name: 'test' }])).toBeNull();
+    });
+
+    it('f4) a failed job with no name, stage or reason still counts, as "job"', async () => {
+        expect(gitlabPrRead({ state: 'opened', sha: 's', head_pipeline: { status: 'failed' } }, [{ name: '  ', stage: 7 }])?.ci).toEqual({
+            state: 'failure',
+            failing: [{ name: 'job', detail: null }],
+        });
+        expect(await gitlab.pr?.readViaRunner('r1', 'https://gitlab.com/acme/api/pull/5')).toBeNull();
     });
 
     it('f2) read fetches the MR, and the failed jobs only for a failed pipeline, at the API base', async () => {

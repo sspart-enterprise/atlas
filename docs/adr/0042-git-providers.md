@@ -1,0 +1,111 @@
+# 0042. Git Providers
+
+**Date:** 2026-11-12
+**Status:** Accepted. Relates to [ADR 0036](0036-secret-scoping-and-idp-groups.md) (one GitHub host, `credentials.host` names a provider) and [ADR 0039](0039-github-issues-bridge.md) (the GitHub Issues bridge).
+
+## Context
+
+Atlas spoke to one git host: GitHub (github.com or one GitHub Enterprise Server, ADR 0036). Shops on GitLab, or on another git server, could not use it at all. Wave 6 of the Enterprise II campaign asked for GitLab as a first-class host (merge requests, pipelines, issues) and for every other https git host to work at least as far as a pushed branch.
+
+GitHub knowledge was spread over routes, the workflow engine, terminals, the PR-state sync and the runner. Adding a second host by branching on host strings at each of those places would have made every future host (Wave 6b adds Bitbucket) another pass over the same files.
+
+## Decision
+
+### One record per host
+
+`packages/api/src/services/git-providers/` holds the `GitProvider` interface (`index.ts`) and one record per provider: `github.ts`, `gitlab.ts`, `generic.ts`. Callers ask `providerFor(gitUrl)` (a repo) or `prProviderFor(url)` (a PR/MR link) and branch on the record (`provider.pr === null` means push only), never on a host string or on `provider.id`. The two exceptions: `runnerFit` reads `provider.pr.cli`, and the credential gate reads `provider.id`. Nothing about the provider is stored on a repo: `IProjectRepo.provider` is derived on every read.
+
+`GitProvider`:
+
+- `id: GitProviderId` (`github | gitlab | generic`), `label`.
+- `claims(host)`: true for a host this provider owns. Generic owns none.
+- `assertRepoUrl(url)`: a 400 unless this provider accepts the URL as a repo URL.
+- `repoSlug(gitUrl)`: the lower-cased repo path, or null.
+- `pr: PullRequests | null`: null means the host has no pull-request support in Atlas.
+
+`PullRequests`:
+
+- `noun` (`pull request` / `merge request`), `urlShape()` (for 400 messages), `parseUrl(url) → PrRef | null` (`slug` lower-cased as a map key, `path` in the host's case for API paths, `number`).
+- `title(url)`: best-effort title at link time (GitLab: always `null`, there is no CLI on the server; delivery keeps the title it opened with).
+- `read(url, token)`: PR state, head SHA and CI with a server credential. `readViaRunner(runnerId, url)`: the same through a runner's own CLI login. Both return `PrRead | null`.
+- `open(input)`: opens on the server (local mode, or runner mode when `serverOpensWithCredential` and the repo has a credential).
+- `runnerWire`: spread into the runner frames (`{}` for GitHub, `{ provider: 'gitlab' }`), so every GitHub frame is byte-identical to protocol 3's.
+- `cli: 'gh' | 'glab'`: the CLI a runner must be logged into to open this host's PRs itself.
+- `serverOpensWithCredential`: GitHub `false` (runner mode always uses the runner's `gh`, as before), GitLab `true`.
+
+### The single host rule
+
+`providerIdFor(gitUrl)` (`provider-id.ts`) takes the URL's host (`https`, `http`, `ssh`, `git@host:`; lower-cased; default ports dropped) and looks it up in `OWNED_HOSTS`: `githubHost()` (`ATLAS_GITHUB_HOST`, default `github.com`) → GitHub, `gitlabHost()` (`ATLAS_GITLAB_HOST`, default `gitlab.com`) → GitLab, any other host → generic. A URL with **no** host (`''`, a local path, `file://`) is GitHub, which is what those repos were before providers (the test project and the e2e fixtures use `''`). Every record's `claims` asks the same table (`ownerOf`), so `providerFor` and `claims` cannot disagree. The table lives apart from the records so modules in the runner-RPC import graph (`project-repos`, `runner-exec`) can resolve a provider without loading the records.
+
+A boot step (`ATLAS_GITLAB_HOST check`) stops the server when `ATLAS_GITLAB_HOST` is not a bare hostname (a port is allowed) or equals `ATLAS_GITHUB_HOST`. `GET /api/settings` reports `gitlab_host` beside `github_host`; the web app classifies URLs with the same rule.
+
+### The records
+
+- **GitHub** wraps the functions that already existed (`github-host.ts`, `external-links.ts`'s PR readers, `openPullRequest`). Behaviour is unchanged; no GitHub test was edited except the ones the plan named.
+- **GitLab** is REST v4 on the server (`https://<host>/api/v4`, `PRIVATE-TOKEN`) and `glab` on runners.
+  - Repo URLs: https on the GitLab host, no userinfo, a project path of two or more segments (nested groups), optional `.git` / trailing `/`; `/-/` inside a repo URL is refused. MR URLs: `https://<host>/<group…>/<project>/-/merge_requests/<iid>`, with any tail (`/diffs`, `?tab=pipelines`).
+  - Open: `POST /projects/:id/merge_requests`; a 409 (the branch already has an MR: a continued run or a multi-repo sibling pass) finds the open MR and updates its title and description. On the runner: `glab mr create`, and on "already exists" `glab mr update` + `glab mr view --output json`.
+  - Read: the MR's state (`opened`/`locked` → open, `merged`, `closed`; anything else is a failed lookup) and its `head_pipeline`: `success` → success; `failed`, `canceled` → failure; `created`, `waiting_for_resource`, `preparing`, `pending`, `running`, `scheduled` → pending; `manual`, `skipped` or no pipeline → no CI seen. Failing checks are the failed pipeline's jobs without `allow_failure` (`name`, `<stage>: <failure_reason>`); jobs are read only when the pipeline failed. One pure fold (`gitlabPrRead`) serves the REST and the runner path.
+  - Token: a personal, project or group access token (kind `pat`), scopes `api` + `write_repository`, Developer role; git username `oauth2`; fingerprint shown as `glpat_…`.
+- **Generic** (`pr: null`): any https URL with two or more path segments on a host no provider owns (Gitea, Forgejo, Azure Repos, a plain git server). Clone, commit and push only.
+
+### Credentials and the provider gate
+
+`credentials.host` (CHECK widened to `github | gitlab | generic`, migration 024; a `github_app` stays GitHub only) is the credential's provider. A repo's credential must be of the repo's provider (`assertCredentialFitsUrl`):
+
+- on create and on a credential change (`projectReposService`), a 400: `<label> is a <Provider> credential; <host> is a <Provider> repo. Pick a <Provider> credential.`;
+- at **every run-time use**: `credentialsService.getToken(id, gitUrl)` refuses before it decrypts or mints, so a pair stored before the gate, or a host env changed since, never sends a token to the wrong host. Every credentialed git step passes the repo URL (`ensureWorktree`, push, `syncWorktreeWithBase`, `commitPending`, cleanup's `fetch --prune`, clone and reclone, the repo status route, the GitHub PR open, the issue bridges, the PR-state sync's credential lending). A mismatch is a configuration error, never retried as "auth unavailable".
+
+`GH_TOKEN` / `GITHUB_TOKEN` are set only from a GitHub credential (`GitAuth.ghToken`; for a multi-repo run, the first GitHub repo's). A GitLab or generic token never reaches `gh`. The PR-state sync lends a project's fallback credential only from a repo of the PR's own provider.
+
+### Token scoping
+
+- A server-held token goes only to its provider's API base (`githubApiBase()` / `gitlabApiBase()`), never to a host read from a repo or PR URL. The loopback test override (`ATLAS_GITLAB_API_BASE`, as `ATLAS_GITHUB_API_BASE`) is honoured only in a test run, never with `NODE_ENV=production`, and only for a loopback URL without userinfo; otherwise every call for that provider throws.
+- Git: a GitLab or generic credential with a repo URL writes its `AUTHORIZATION` header under `[http "https://<host[:port]>/"] extraheader`. Git matches that key on scheme, host and port exactly, so the token is not sent over plain http, to another host, or to a submodule on another host. GitHub's block stays `[http]`, byte-identical to before.
+- Redirects: git hands the header to libcurl, which (since 7.58) does not send a custom `Authorization` header to a different host when it follows a redirect. That libcurl behaviour, not an Atlas setting, is what keeps a git redirect from leaking the token. The REST clients refuse redirects outright: the GitLab client (`glSend`, used by MRs and GitLab Issues) sets `redirect: 'manual'` and fails on any 3xx, so `PRIVATE-TOKEN` (a custom header `fetch` would forward) never follows one.
+
+### Runners: glab and protocol 4
+
+- The runner probes `glab` (installed, `glab auth status`) beside `gh`. `runnerFit` asks, for a Task that raises PRs and pushes code, for the `pr.cli` of each of its repos, skipping push-only repos and GitLab repos that have a server credential (the server opens those). So `glab` is required only for a GitLab repo without a credential. The wait reason is `GitLab CLI not logged in`.
+- Every `glab` call that could carry a token is pinned: the runner compares the target host with `glab config get host` (glab's own resolution: `GITLAB_HOST`, then its config, then its default) and refuses any other host before glab runs. `glab mr create/update/view` take `--repo <the repo URL>` so glab talks to the host just checked, not whatever the checkout's remote says. The MR read is `glab api --hostname=<host> …` with the host as **one** argv token, so a host starting with `-` cannot be read as a flag. No token is ever in argv; the runner never handles a GitLab token. `GLAB_NO_PROMPT=true`.
+- `RUNNER_PROTOCOL_VERSION` 3 → 4: `IRunnerCapabilities` gains `glab` and `logged_in.glab`; the `openPr` git op and the `gh.prView` local RPC gain an optional `provider: 'gitlab'` (absent = GitHub). The handshake needs an exact match, so every runner reinstalls.
+- The shared-runner image pins `glab` (`GLAB_VERSION`, checksum-verified at build); `docker-drill.sh runner` checks the version.
+
+### Generic git: push only
+
+- Delivery pushes the branch and ends there. With no PR, the Task goes to `in_review` and the owner is notified (`needs_you`, "Branch pushed: <branch>"). There is no merge detection, so **the owner marks the Task done**.
+- The run receipt (the would-be PR description) is posted once as a system comment on the Task, after a delivery with no failure (a parked delivery re-runs on resume and would post it twice).
+- The Task's **Branch pushed** row shows the branch with a sentence that the host has no pull requests in Atlas; it links only when the repo has a branch link template. Repos show a `Generic git: push only` chip; a terminal's Stop dialog hides the "open a pull request" option.
+- **`branch_url_template`** (`project_repos`, generic repos' Edit dialog): https, contains `{branch}`, at most 500 characters (schema); only `{owner}`, `{repo}` and `{branch}`, and none in the host (server). `branchUrl` fills placeholders only in the path after the template's literal `https://host[:port]`, encodes the branch one segment at a time, refuses empty, `.` and `..` segments, and drops any result that is not https on the template's own origin. A `branch` external link is written only when there is a URL; `items.pr_url` is never set.
+
+### GitLab Issues
+
+GitLab Issues is a second issue tracker on the same rules as ADR 0039 (labelled issues become Tasks owned by the source creator, polled every 5 minutes with the repo's credential, milestone comments, closed at Task done). The GitHub bridge's engine moved into `services/issue-bridge.ts` (`createIssueBridge(spec)`); `github-issues-sync.ts` and `gitlab-issues-sync.ts` are specs on it, with their own tables (`gitlab_issue_sources`, `gitlab_issues`, migration 025), link kind `gitlab_issue`, event `gitlab.sync_failed` and advisory lock `atlas:trackers:gitlab-issues`. GitLab differences: an author is trusted at project `access_level ≥ 20` (Reporter, the lowest role that can label); `system` notes are never imported; the labels `None` and `Any`, and commas, are refused (GitLab reads them as wildcards or lists), and the reader also skips an issue that does not carry every source label. The Trackers tab shows the card twice (`tracker` prop).
+
+### Where this differs from the campaign spec
+
+- **No `credentials.provider` column; the existing `host` is widened.** The spec said the credential "gets a `provider` column". ADR 0036 had already made `host` a provider name, and a second column could disagree with it. The wire field stays `host`. If a later wave wants the name `provider`, that is a rename migration with a small blast radius.
+- **The runner's MR read is `glab api`, not `glab mr view --output json`.** `glab api` returns the same JSON the REST path gets, so one pure function folds both. `glab mr view` is still used after "already exists" on open.
+- **The git username lives on the credential, not on the provider record.** The spec put it on the provider. A generic credential needs a username its owner chooses; the schema defaults it to `oauth2` for GitLab and `x-access-token` otherwise.
+
+### Out of scope
+
+A host per credential; two GitLab hosts; GitLab under a relative URL root (`https://example.com/gitlab`); SSH remotes; PR APIs for Gitea, Forgejo and Azure Repos; GitLab MR approvals and draft MRs.
+
+## Consequences
+
+- A repo's provider changes only when `ATLAS_GITHUB_HOST` / `ATLAS_GITLAB_HOST` or its URL changes. Changing a host env later turns its existing repos into generic ones; their stored credentials then fail the run-time gate with the mismatch message until re-picked.
+- One GitLab host per install (gitlab.com or one self-managed host), as with GitHub.
+- GitLab in runner mode needs either a server credential on the repo (the server opens and reads MRs over REST) or `glab auth login --hostname <host>` on every runner that takes its Tasks. A self-managed host also needs `GITLAB_HOST=<host>` on those runners, or the host pin refuses it.
+- Every runner must be reinstalled for protocol 4.
+- Generic Tasks never reach `done` on their own.
+- Wave 6b adds Bitbucket (`bitbucket`, `bitbucket_dc`) by adding records and an `OWNED_HOSTS` entry, and amends this ADR.
+
+Known limits:
+
+- **A standalone terminal gets an unscoped token.** A terminal on a folder (no repo) has no URL to scope a GitLab or generic credential to, so it writes the `[http]` extraheader, as a GitHub credential always has.
+- **GitLab under a sub-path is not supported** (`ATLAS_GITLAB_HOST` is a bare host; neither the API base nor the URL rules take a path).
+- **Self-managed GitLab on a custom port:** set `ATLAS_GITLAB_HOST=gitlab.example.com:8443`, and on each runner `GITLAB_HOST` must resolve to the same `host:port` (glab's configured host is compared with the repo URL's host including the port); `:443` is dropped on both sides.
+- **500 issues per source per sync** (5 pages of 100), as GitHub; the source says so and asks for narrower labels.
+- **No PR APIs for Gitea, Forgejo or Azure Repos**: they are generic, push only.
+- **SSH remotes are not supported**: there is no SSH credential. `git@` and `ssh://` URLs are refused on add.

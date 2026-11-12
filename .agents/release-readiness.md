@@ -43,7 +43,7 @@ A test that passes only on a clean machine is a failing test: U5 must pass with 
 |---|---|---|---|
 | E1 | Full suite, every project (chromium, mobile, iPad) | `pnpm e2e` | 0 failed, 0 flaky; the only skips are environment-gated (`E2E_LIVE`, `PERF`, `FORENSIC`, `GUIDE`, `FUNCTIONAL`, `STATE_TRANSITIONS`, visual off Linux, Windows-only) |
 | E2 | No data-dependent skips | `grep -rn "test.skip(\|test.fixme(" e2e` | every hit is an environment gate, none says "no seeded …" |
-| E3 | Real runner process | `pnpm -F @atlas/api test:runner-e2e` | the real `atlas-runner` CLI runs a Delivery Task, terminal and merge end to end (the PR body carries the run receipt; a runner is sent only the secrets its setup script references); and (`two-replicas.e2e.ts`, same command) two API replicas behind one front share SSE, the minute tick and a runner, and a Task survives killing the replica that drove it |
+| E3 | Real runner process | `pnpm -F @atlas/api test:runner-e2e` | the real `atlas-runner` CLI runs a Delivery Task, terminal and merge end to end, and a GitLab Task through the runner's `glab` (the PR body carries the run receipt; a runner is sent only the secrets its setup script references); and (`two-replicas.e2e.ts`, same command) two API replicas behind one front share SSE, the minute tick and a runner, and a Task survives killing the replica that drove it |
 | E4 | On-prem lifecycle | `scripts/docker-drill.sh` | clean install, upgrade over the same volumes (applies every new migration), backup → destroy → restore, restart, two replicas behind Caddy (`deploy/docker-compose.ha.yml`: both serve, one setup token, killing one keeps the session and writes working, its row is claimed, a graceful stop returns no non-200), container hygiene, the trial stack, and the shared-runner image (`runner`: builds `deploy/runner`, every pinned CLI (incl. `glab`) and `gh` answer `--version`) |
 
 ## 5. Product promise — golden path G1–G15
@@ -60,6 +60,8 @@ Each feature in the release has its own row, proven both by tests and once by ha
 |---|---|---|
 | Per-project branch prefix | `BranchPrefixCard.test.tsx`, `projects.test.ts` (save / refuse), `cli-sessions.test.ts` + `workflow-engine.integration.test.ts` (`acme/terminal/…`, `acme/wf/ATL-2`), regex tests in shared / api / mcp, `e2e/flows/branch-prefix.spec.ts` (browser: save on Setup → a real `acme/terminal/<id>` branch in the repo) | set a project's prefix on Setup, start a terminal and a workflow run, see `<prefix>/…` branches |
 | OpenAI Codex CLI (ADR 0038) | `packages/shared/src/cli/dialects.test.ts` (Codex argv), `codex-output-parser.test.ts` (hand-written fixtures, unverified against a live run), `runner-exec.test.ts` (missing CLI codex), `packages/runner/src/terminal.test.ts` (Codex PTY + rollout lookup), `tests/runner-e2e/runner-process.e2e.ts` Codex cases (fake `codex`) | on a runner with a real `codex login` (`@openai/codex@0.167.1`): a `quick` Task whose Coder agent is Codex ends in a PR; its run page shows tokens, cost `—` and a readable timeline; record the Codex version in ADR 0038. Check against that run: login still works with `--ignore-user-config`; one `turn.completed` per run and `input_tokens` includes the cached part; `command_execution` / `file_change` / `mcp_tool_call` item nesting and statuses, and whether `changes[].path` is absolute; the pointer prompt makes Codex read the staged command file; `gpt-5.3-codex` and `gpt-5.4` are served; `codex` not logged in errors and parks (does not hang) and its exit code; a Codex terminal's rollout is under `sessions/YYYY/MM/DD/rollout-*.jsonl` with `session_meta.payload.cwd` first and `event_msg` `token_count` lines, and its transcript and tokens appear on the history page; on Windows, `codex.cmd` takes the `-c key=value` arguments; Codex's `shell_environment_policy` default does not strip `GH_TOKEN` / `ATLAS_RUN_TOKEN` from the agent's shell commands (`gh` and `curl $ATLAS_API_URL` with the token work from inside a run); whether a failed turn prints an `error` event before `turn.failed` |
+| GitLab merge requests (ADR 0042) | `git-providers/gitlab.test.ts`, `git-providers/git-providers.test.ts`, `runner-process.e2e.ts` (glab case), `gitlab-issues-api.test.ts`, `gitlab-issues-sync.test.ts`, `routes/gitlab-issues.test.ts`, `e2e/flows/gitlab-delivery.spec.ts`, `e2e/flows/gitlab-issues-bridge.spec.ts` | on a real GitLab project with the pinned `glab`: a Task opens an MR (once with a server credential, once through `glab`), a red pipeline is followed (failed job names, CI follow-through), and merging moves the Task to done |
+| Generic git, push only (ADR 0042) | `git-providers.test.ts` (generic), `project-repos.test.ts` (branch link template), `workflow-engine.integration.test.ts` (generic delivery), `git-credentials.test.ts` (host-scoped extraheader), `routes/projects.test.ts` case h, `e2e/flows/generic-git-delivery.spec.ts` | on a Gitea or Azure Repos repo: a Task pushes its branch, shows **Branch pushed** with the template's link, and posts the receipt as a comment |
 | Guard-rails Discard rolls back | `Guardrails.test.tsx` "Discard rolls edits, adds and deletes back…", `e2e/flows/guardrails-global.spec.ts` | edit, delete, add, Discard: the rules are as before |
 
 ## 7. Hygiene
@@ -76,11 +78,26 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 
 - A real corporate IdP (group claims, conditional access) — mocked by `_mock-oidc.ts`.
 - Corporate proxies between runner and server; GitHub Enterprise Server.
+- Real GitLab (gitlab.com and self-managed) and a real `glab`; a real generic git host (Gitea, Azure Repos) — mocked by the fake GitLab API (port 6093), `fake-glab.cjs` and a local bare origin.
 - Real Claude / Copilot / Codex CLIs and their billing (every test uses fakes on purpose; Codex's event and rollout formats are also unverified against a live run, see section 6).
 - Windows PowerShell 5.1 setup scripts, and `scripts/bootstrap.ps1`.
 - Load: many runners and concurrent Tasks against one server.
 
 ## Last run
+
+2026-11-12, end of Wave 6a (git providers), branch `feat/wave-6a-git-providers` at `9866a4fe` plus the Task 9 commit (macOS 15, arm64). E1 ran only the specs this wave added or changed, and E4 was not re-run (the Task 5 `docker-drill.sh runner` step passed with `glab` 1.130.0).
+
+| # | Result |
+|---|---|
+| S1–S3 | typecheck (5 packages + e2e), lint (0 errors), knip — all OK |
+| U1 shared | 325 / 325 pass, 100% |
+| U2 mcp | 171 / 171 pass, 100% |
+| U3 web | 5185 / 5185 pass — 98.30 stmts · 96.41 branches · 97.56 funcs · 98.88 lines |
+| U4 runner | 114 / 114 pass — 99.13 · 95.29 · 97.51 · 99.69 (macOS only) |
+| U5 api | 5178 pass, 16 skipped, 0 failed — 98.22 · 95.63 · 97.27 · 98.92. The first run was 95.53 branches, under the 95.6 floor; Task 9 added `gitlab.test.ts` e4/f4 and `git-providers.test.ts` g (wave code's untested branches) |
+| B1–B2 | build OK; bundle budget OK |
+| E1 (wave specs) | `gitlab-delivery` 1/1, `generic-git-delivery` 1/1, `gitlab-issues-bridge` 1/1, `github-issues-bridge` 1/1, `project-repos-github` 15/15, `credentials-crud` 6/6 — serial, one spec per run |
+| E3 | runner e2e 25 / 25 (GitLab `glab` case included) |
 
 2026-11-12, end of the Enterprise-Ready campaign (Waves 0–5a), branch `feat/wave-5a-multi-replica` at `291478d0` (macOS 15, arm64, Node 24). Every gate green after `dc31956c` (two e2e specs now stop the runs they park).
 

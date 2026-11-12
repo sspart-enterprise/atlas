@@ -125,7 +125,9 @@ Atlas needs a git credential before it can clone anything.
 
 Two kinds work today (**SSH key** is listed but marked *coming soon*):
 
-- **Personal Access Token** — simplest. Label, host, username, token, optional repo scope.
+- **Personal Access Token** — simplest. Label, host (**GitHub**, **GitLab** or **Generic git** for any
+  other https git host), username, token, optional repo scope. A repo only takes a credential of its own
+  host's provider (ADR 0042).
 - **GitHub App** — commits are authored by the App's bot identity. Point Atlas at a folder containing the
   App's `app-config.json` and its `.pem`; Atlas reads the app id and slug from the file. You also name the
   **installation owner** (the user or organisation the App is installed on) so Atlas can find the
@@ -168,8 +170,10 @@ first try, median time to PR, and Tasks that needed you.
 ![Project — Repos tab](images/doc-09-project-repos.png)
 
 Creating a project clones nothing — a project is a container, not a checkout (ADR 0017 / 0018). Repos are
-added from the **Repos** tab with **Add repo**, either cloned fresh from a GitHub URL or connected from a
-folder already on disk.
+added from the **Repos** tab with **Add repo**, either cloned fresh from an https URL or connected from a
+folder already on disk. A GitHub or GitLab repo gets pull (merge) requests; a repo on any other host is
+**push only**: its Tasks end at **Branch pushed** with the run receipt as a comment, and you open the pull
+request on the host and mark the Task done ([install guide](install.md#other-git-hosts-push-only)).
 
 **There is no primary repo.** Every repo is an ordinary row with its own clone, credential, default
 branch and setup scripts. A Task then picks which repos it changes,
@@ -413,7 +417,7 @@ claims sub-tasks by **label**: the `test` step takes sub-tasks labelled `qa`, th
 generated title is a convenience — it is the label that routes. An open sub-task no step claims parks the
 run at End rather than being skipped.
 
-**One Task = one branch = one pull request per repo it changed.** A Task spanning two repos produces two
+**One Task = one branch = one pull request (a merge request on GitLab) per repo it changed.** A Task spanning two repos produces two
 PRs from the same branch name, cross-linked to each other.
 
 Status moves through `draft → ready → in_progress → in_review → done`, with `waiting_for_info` as the
@@ -428,7 +432,7 @@ first: restarting re-runs the whole graph from step 1, puts the item back to In 
 run branch to the latest default branch, so uncommitted work in that worktree is discarded.
 
 Removing a PR link from the **Pull Requests** list also asks first. It only stops Atlas tracking that PR —
-the pull request itself stays open on GitHub; nothing is closed, merged or deleted there.
+the pull request itself stays open on the git host; nothing is closed, merged or deleted there.
 
 ---
 
@@ -630,7 +634,7 @@ is a **Script** step in the workflow, where you type the command and Atlas runs 
 The org-level settings sit in the **Admin** hub (`/admin`), one sidenav entry that only org admins see.
 It lists its sections beside the page (a tab row above it on a phone), among them:
 
-- **Service credentials** (`/admin/credentials`) — the PATs and GitHub Apps projects clone and push with.
+- **Service credentials** (`/admin/credentials`) — the PATs (GitHub, GitLab, generic git) and GitHub Apps projects clone and push with.
 - **Shared secrets** (`/admin/secrets`) — global `${variable.KEY}` values (see [§6](#6-setup-scripts-verify-commands-and-secrets)).
 
 ![Admin — Model registry](images/doc-52-settings-models.png)

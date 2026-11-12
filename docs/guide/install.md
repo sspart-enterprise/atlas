@@ -2,7 +2,7 @@
 
 Atlas Enterprise is one server per organisation: a Docker image with the API and the web app on one
 origin, plus Postgres. The AI agents and git never run on the server. Each person runs
-**`atlas-runner`** on their own machine, and it runs their Tasks with their own git, `gh` and
+**`atlas-runner`** on their own machine, and it runs their Tasks with their own git, `gh` (or `glab` for GitLab) and
 Claude Code / Copilot logins.
 
 This guide covers the server (install, first boot, SSO, licence), connecting runners, and upgrades and
@@ -20,7 +20,8 @@ Only want to look around first? [`trial.md`](trial.md) starts a throwaway demo w
 - Outbound HTTPS from the server to your identity provider (for SSO) and, for online licences, to the
   License Portal.
 - On each developer machine: Node.js 22 or newer, git, and the AI CLIs they use (`claude`, `copilot`,
-  or Ollama), already logged in. `gh` logged in if workflows open pull requests.
+  or Ollama), already logged in. `gh` logged in if workflows open pull requests on GitHub; `glab` logged in for GitLab repos that have no
+  server credential (see [GitLab](#gitlab)).
 - If you point `DATABASE_URL` at your own Postgres instead of the bundled one: connect directly or
   through a **session**-mode pooler. Transaction pooling (PgBouncer `pool_mode=transaction`) breaks
   `LISTEN/NOTIFY` and the advisory locks Atlas holds while it dispatches work and runs migrations,
@@ -45,6 +46,7 @@ Fill in `deploy/.env`:
 | `ATLAS_HTTP_PORT` | The host port your ingress forwards to (default 8080). |
 | `ATLAS_TRUST_PROXY` | `true`, or your proxies' addresses / CIDRs, so the audit log and login throttling see real client addresses. |
 | `ATLAS_GITHUB_HOST` | Optional. `github.com` (default), or the hostname of one GitHub Enterprise Server, for example `github.example.com`. See [GitHub Enterprise Server](#github-enterprise-server). |
+| `ATLAS_GITLAB_HOST` | Optional. `gitlab.com` (default), or the hostname of one self-managed GitLab, for example `gitlab.example.com`. Must differ from `ATLAS_GITHUB_HOST`. See [GitLab](#gitlab). |
 | `ATLAS_LICENSE`, `ATLAS_LICENSE_PORTAL_URL` | Optional. See [Licence](#5-licence). |
 
 > **Keep `ATLAS_MASTER_KEY` with your database backups.** Without it, a restored database cannot
@@ -243,13 +245,16 @@ To run Codex agents on the container, log it in once with
 (`/home/node/.codex`). A Codex login on a shared runner is spent by every project that uses the runner
 and is not capped by budgets (ADR 0034); tokens are visible in Analytics.
 `gh` is installed unpinned from GitHub's apt repository, so a rebuild picks up its latest release.
+`glab` is pinned (`GLAB_VERSION` in the Dockerfile, checksum-verified at build); change it with
+`--build-arg GLAB_VERSION=<version>`. For a self-managed GitLab, pass `-e GITLAB_HOST=gitlab.example.com`
+to the container.
 
-**systemd.** Create a user `atlas`; install Node 22, git, `gh` and the AI CLIs for it (Claude Code; Codex if your agents use it), and log in as
+**systemd.** Create a user `atlas`; install Node 22, git, `gh` (and `glab` for GitLab) and the AI CLIs for it (Claude Code; Codex if your agents use it), and log in as
 that user (a bot account). Run the three commands above once over SSH as `atlas` and approve the code as
 shared. Then copy `deploy/runner/atlas-runner@.service` to `/etc/systemd/system/` and run
 `systemctl enable --now atlas-runner@build-01`. The unit's `PATH` includes `/home/atlas/.npm-global/bin`;
 if your npm prefix differs, edit that line or override it with `systemctl edit atlas-runner@build-01`.
-Put runner environment (`GH_TOKEN`, `ANTHROPIC_API_KEY`) in `/etc/atlas-runner/build-01.env`, owned by root with mode 600 (systemd reads it as root). A revoked
+Put runner environment (`GH_TOKEN`, `GITLAB_HOST` for a self-managed GitLab, `ANTHROPIC_API_KEY`) in `/etc/atlas-runner/build-01.env`, owned by root with mode 600 (systemd reads it as root). A revoked
 runner exits at once; the unit stops retrying after 5 starts in 5 minutes.
 
 Set **labels** and **Tasks at once** (1 to 32) per runner on Admin → Runners; a workflow's required
@@ -263,13 +268,54 @@ Atlas talks to one GitHub host: `github.com`, or one GitHub Enterprise Server (G
 - Set `ATLAS_GITHUB_HOST=github.example.com` in `deploy/.env` **before first boot**. A bare hostname
   only (a port is allowed: `github.example.com:8443`); anything else stops the server at boot with
   `ATLAS_GITHUB_HOST must be a bare hostname`. Atlas reads the API at `https://<host>/api/v3`.
-- One install uses one host. Repo URLs and PR links on any other host are refused, so changing the
-  host later leaves existing repos and PR links pointing at the old one.
+- One install uses one GitHub host. A repo URL on any other host (github.com included, on a GHES
+  install) is a GitLab repo when it is on `ATLAS_GITLAB_HOST`, and otherwise a push-only generic one
+  (see [Other git hosts](#other-git-hosts-push-only)); a GitHub credential is refused on it. Changing the
+  host later turns existing repos into generic ones and leaves PR links pointing at the old host.
 - Create the service credentials (personal access token, GitHub App) on that host.
 - Each runner user runs `gh auth login --hostname github.example.com`, and `gh auth status` must be
   clean for every host it lists. The runner's "gh logged in" check passes for any host `gh` knows,
   so someone logged in to github.com only finds out when their first PR fails.
 - GHES needs runners: `ATLAS_EXECUTION=local` (single-machine development) supports github.com only.
+
+### GitLab
+
+Atlas talks to one GitLab host: `gitlab.com`, or one self-managed GitLab. A Task on a GitLab repo ends
+in a merge request whose state and pipeline Atlas follows, like a GitHub PR (ADR 0042).
+
+- Set `ATLAS_GITLAB_HOST=gitlab.example.com` in `deploy/.env` **before first boot** (default
+  `gitlab.com`). A bare hostname only (a port is allowed: `gitlab.example.com:8443`), and it must
+  differ from `ATLAS_GITHUB_HOST`; otherwise the server stops at boot (`ATLAS_GITLAB_HOST check
+  failed`). Atlas reads the API at `https://<host>/api/v4`. GitLab installed under a sub-path
+  (`https://example.com/gitlab`) is not supported.
+- Create a personal, project or group access token with the scopes `api` and `write_repository`, for
+  a user with at least the Developer role on the projects. Add it under **Admin → Service
+  credentials** with host **GitLab** (its git username is `oauth2`). Attach it to GitLab repos only:
+  a credential of another provider is refused on a GitLab repo, and the reverse.
+- Add repos by their https URL, nested groups included: `https://gitlab.example.com/acme/platform/api.git`.
+- With the credential on the repo, the server opens and reads merge requests itself. A GitLab repo
+  without a server credential, in runner mode, uses each runner's own `glab`: every runner user runs
+  `glab auth login --hostname <host>`. For a self-managed host also set `GITLAB_HOST=<host>` (with
+  `:<port>` on a custom port) in the runner's environment: the runner refuses to point `glab` at a
+  host other than the one `glab config get host` reports. A runner that is not logged in leaves the
+  Task queued with "GitLab CLI not logged in".
+- GitLab Issues can feed Tasks like GitHub Issues: the project's **Trackers** tab, **GitLab Issues**.
+  Only labels set by Reporters and above count, and the labels `None` and `Any` are refused.
+
+### Other git hosts (push only)
+
+Any other https git host (Gitea, Forgejo, Azure Repos, Bitbucket today, a plain git server) works up
+to a pushed branch. Atlas has no pull-request support there: a Task ends at **Branch pushed** in
+review, its run receipt is posted as a comment on the Task, and the owner opens the pull request on
+the host and marks the Task done.
+
+- Add the repo by its https URL (at least `<host>/<owner>/<repo>`). `git@…` and `ssh://` remotes are
+  not supported.
+- Add a **Generic git** service credential: a token, or a username and password, that the host accepts
+  over HTTPS. The token is sent only to the repo's own host.
+- Optionally set a **Branch link** on the repo (Repos tab → Edit), so the Task links to the pushed
+  branch: an https URL on the host with `{branch}`, and optionally `{owner}` and `{repo}`, for example
+  `https://git.example.com/{owner}/{repo}/src/branch/{branch}`.
 
 ## 7. Upgrades
 
@@ -286,7 +332,7 @@ upgrade, backup/restore and restarts on a throwaway stack if you want to try a r
 runners so their runner matches the server. When a release raises the runner protocol, an old runner
 is refused until it is reinstalled ("Update your runner: this server speaks runner protocol …"), so
 every runner, personal and shared, must be upgraded before it takes work again. The release that adds
-Codex raises it to 3 (ADR 0038).
+Codex raises it to 3 (ADR 0038); the release that adds GitLab raises it to 4 (ADR 0042).
 
 ## 7a. Running two replicas
 
@@ -381,7 +427,7 @@ their clones and worktrees on their own machines.
 | Every save fails with "Cross-origin request rejected" | `ATLAS_PUBLIC_URL` does not match the address in the browser (scheme, host and port must match). |
 | SSO returns to the login page with an error | Check the redirect URI, the allowed domains, and that the IdP sends a verified email. The server log has the reason. |
 | "No seat available" at sign-in | The licence is full: deactivate someone in Admin → Users or raise the seat count. |
-| Tasks stay queued and `/queue` says why (no runner online / runner busy / missing CLI / GitHub CLI not logged in) | Fix what it names on the Task owner's laptop, then restart `atlas-runner` so it re-probes its CLIs. |
+| Tasks stay queued and `/queue` says why (no runner online / runner busy / missing CLI / GitHub CLI not logged in / GitLab CLI not logged in) | Fix what it names on the Task owner's laptop, then restart `atlas-runner` so it re-probes its CLIs. |
 | A Task waits with "no runner labelled <x>" | Add the label to a runner on Admin → Runners, or remove it from the workflow's Start step. |
 | The runner says "update your runner" | Re-run the `npm i -g …` line from My runners. |
 | The balancer marks a replica down, or `GET /api/ready` answers 503 | `{"status":"starting"}`: still booting (a second replica waits for the first one's migrations). `"draining"`: shutting down. `"unavailable"`: it lost its database or bus connection; check Postgres and the pooler mode. |

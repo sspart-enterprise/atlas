@@ -24,9 +24,17 @@ Fill in **Pass when** as you go. If a step fails, send us what its last column a
 | Do | Pass when | If it fails, send us |
 |---|---|---|
 | Set `ATLAS_GITHUB_HOST=<host>` (bare hostname, no `https://`) in the server's environment before first boot and restart. On each runner machine run `gh auth login --hostname <host>`. | The server boots (a bad value stops it at boot: `[boot] ATLAS_GITHUB_HOST check failed, refusing to start` with `ATLAS_GITHUB_HOST must be a bare hostname`). `gh auth status` is clean for every host it lists. | The boot error, and `gh auth status` output with tokens removed. |
-| Create a service credential (PAT or GitHub App) on that host, then add a repo by its GHES URL. | The repo is accepted and clones. A `https://github.com/...` or look-alike host URL is refused with `Only https://<host> URLs are supported` (a PR link on another host: `pull_request URL must be a pull or merge request URL: https://<host>/<owner>/<repo>/pull/<number> or https://gitlab.com/<group>/<project>/-/merge_requests/<number>`). | The exact error text. |
+| Create a service credential (PAT or GitHub App) on that host, then add a repo by its GHES URL. | The repo is accepted and clones. A `https://github.com/...` or look-alike host URL is a Generic git repo, so the GHES credential is refused on it: `<label> is a GitHub credential; github.com is a Generic git repo. Pick a Generic git credential.` (a PR link on another host: `pull_request URL must be a pull or merge request URL: https://<host>/<owner>/<repo>/pull/<number> or https://<gitlab host>/<group>/<project>/-/merge_requests/<number>`). | The exact error text. |
 | Run a Task on that repo. | It ends with a PR on GHES and the link on the Task. Merging it moves the Task to `done` within one scheduler tick. A red check on the PR is shown. | The exact `gh` error text if PR creation fails. This step proves that `gh` takes the host from the checkout's remote, so no `GH_HOST` is needed. |
 | Repeat once with the service credential on the repo and once without it. | Both reach `done` (without a credential, PR state is read through the runner). | Which variant failed and the error. |
+
+## P3b GitLab or another git host (skip on GitHub only)
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| Set `ATLAS_GITLAB_HOST` (bare hostname; skip for gitlab.com), add a GitLab credential under **Admin → Service credentials** and a repo (nested group if you use them). | The repo clones. A GitHub credential is refused on it with `<label> is a GitHub credential; <host> is a GitLab repo. Pick a GitLab credential.` | The exact error. |
+| Run a Task on it, once with the credential on the repo (merge request over REST) and once in runner mode without it (the runner's `glab`; set `GITLAB_HOST` on the runner for self-managed). | A merge request with the run receipt in its description; a red pipeline shows its failed job names on the Task and starts the CI follow-through; merging moves the Task to `done` within one scheduler tick. | The `glab` version and its error text, or the server log's GitLab status line. |
+| On any other git host: add a repo with a **Generic git** credential and a branch link template, run a Task. | The branch is on the host; the Task is in review with **Branch pushed** and the link; its comments hold the run receipt. | The host product and version, and the push error. |
 
 ## P4 Secrets
 

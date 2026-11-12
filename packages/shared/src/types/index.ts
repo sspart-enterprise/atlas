@@ -1141,7 +1141,7 @@ export type ExternalLinkKind = 'pull_request' | 'jira_issue' | 'github_issue' | 
 // Kinds a caller may add by hand (UI, MCP). Tracker links come only from the bridges.
 export const EXTERNAL_LINK_KINDS: ExternalLinkKind[] = ['pull_request'];
 
-/** GitHub PR lifecycle as last observed by the API (null = not yet checked or lookup failed). */
+/** PR or MR lifecycle on the git host, as last observed by the API (null = not yet checked or lookup failed). */
 export type ExternalPrState = 'open' | 'merged' | 'closed';
 
 /**
@@ -1151,7 +1151,7 @@ export type ExternalPrState = 'open' | 'merged' | 'closed';
  */
 export type ExternalCiState = 'pending' | 'success' | 'failure';
 
-/** One failing CI check: its name and the short title/description GitHub gave it. */
+/** One failing CI check: its name and the short title/description the git host gave it. */
 export interface IExternalCiCheck {
     name: string;
     detail: string | null;
@@ -1168,7 +1168,7 @@ export interface IItemExternalLink {
     created_at: string;
     /** When set, points at the agent_runs row that opened the link. */
     created_by_run_id: string | null;
-    /** Pull-request links only: last observed GitHub state; null when unknown. */
+    /** Pull-request links only: last observed state on the git host; null when unknown. */
     pr_state?: ExternalPrState | null;
     /** Pull-request links only: CI on the PR's head commit; null when no CI was observed. */
     ci_state?: ExternalCiState | null;
