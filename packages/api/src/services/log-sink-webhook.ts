@@ -21,7 +21,7 @@ function signBody(secret: string, body: string, t: number): string {
 }
 
 /** Every certificate in the pinned CA PEM, each parsed by X509Certificate; throws when any block (or anything else in the text) is not one (F27). */
-function caCerts(pem: string): string[] {
+export function caCerts(pem: string): string[] {
     const blocks = pem.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? [];
     if (blocks.length === 0 || blocks.length !== (pem.match(/-----BEGIN /g) ?? []).length) {
         throw new Error('the CA certificate must be PEM CERTIFICATE blocks only');
