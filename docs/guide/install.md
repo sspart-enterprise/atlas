@@ -292,6 +292,18 @@ atlas-runner run --name laptop
   script with its `${variable.KEY}` placeholders filled in. The only secret values a runner ever
   holds are the ones those scripts use; other org and project secrets stay on the server, which
   masks every secret value in the output a runner sends back before it is stored or shown.
+- **Machine-only variables** go in the runner's env file, `~/.atlas-runner/<name>/env`
+  (`configure` creates it empty at mode 0600): `KEY=VALUE` per line, for example `JAVA_HOME`,
+  `HTTPS_PROXY` or a private registry token. Every job the runner starts gets them, git pushes
+  included; Atlas's own variables win over a key of the same name. The values never leave the
+  machine: the server receives only the key names, and the runner masks any value of 8 or more
+  characters (4 or more when the key looks like a secret) as `***` in everything it reports. The
+  runner will not start while the file is readable by other users (`chmod 600` it). Edit the file,
+  then press **Re-check** on the runner's page; no restart needed (ADR 0049).
+- The runner reports the toolchains it finds (`node`, `pnpm`, `npm`, `python3`, `java`, `go`,
+  `dotnet`, `docker`, `make`). To report more, start it with `ATLAS_RUNNER_TOOLS`, a
+  comma-separated list of lowercase names, e.g. `ATLAS_RUNNER_TOOLS=terraform,kubectl atlas-runner run --name laptop`.
+  A project can require tools; its Tasks wait for a runner that has them.
 
 ### Shared runners (always-on)
 

@@ -21,7 +21,7 @@ import {
 import { runAgent } from './agent-run.js';
 import { runCommand } from './command.js';
 import { runnerDir } from './config.js';
-import { maskEnvText, maskEnvValues, maskJobResult, readEnvFile, setEnvFile } from './env-file.js';
+import { envFile, maskEnvText, maskEnvValues, maskJobResult, readEnvFile, setEnvFile } from './env-file.js';
 import { gitOp, prepareCheckout } from './git.js';
 import { startMcpProxy, type IMcpProxy } from './mcp-proxy.js';
 import { probeCapabilities } from './probe.js';
@@ -95,10 +95,20 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
     const log = opts.log ?? ((line: string) => process.stdout.write(`${line}\n`));
     const aiEnabled = opts.aiEnabled ?? process.env['ATLAS_AI_ENABLED'] !== 'false';
     // Before probing, so a PATH or JAVA_HOME set there counts; a file others can read refuses to start.
-    const envFile = readEnvFile(join(opts.stateDir ?? runnerDir(opts.name), 'env'));
-    for (const w of envFile.warnings) log(`[runner] ${w}`);
-    setEnvFile(envFile);
-    const capabilities = opts.capabilities ?? (await probeCapabilities(aiEnabled));
+    const envPath = join(opts.stateDir ?? runnerDir(opts.name), 'env');
+    const loadEnv = () => {
+        const f = readEnvFile(envPath);
+        for (const w of f.warnings) log(`[runner] ${w}`);
+        setEnvFile(f);
+    };
+    loadEnv();
+    const probe = async () => {
+        if (!opts.capabilities) return probeCapabilities(aiEnabled);
+        const f = envFile();
+        return { ...opts.capabilities, env_keys: f.keys, env_file: f.path, probed_at: new Date().toISOString() };
+    };
+    // Sent in every hello; a `probe` from the server replaces it.
+    let capabilities = await probe();
     const resultsDir = join(opts.stateDir ?? runnerDir(opts.name), 'results');
     mkdirSync(resultsDir, { recursive: true });
     mkdirSync(opts.workspace, { recursive: true });
@@ -201,6 +211,19 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         }
     };
 
+    // The Runner page's Re-check: re-read the env file, probe again, report. A file that became
+    // readable by others keeps the env the runner already has.
+    const reprobe = async () => {
+        try {
+            loadEnv();
+        } catch (err) {
+            log(`[runner] ${(err as Error).message}`);
+        }
+        capabilities = await probe();
+        send({ type: 'capabilities', capabilities });
+        log(`[runner] re-checked: ${Object.keys(capabilities.tools).length} tools, ${capabilities.env_keys.length} env keys`);
+    };
+
     const startJob = (jobId: string, type: RunnerJobType, payload: unknown) => {
         // Idempotent: a resent start for a job already running or already answered changes nothing.
         if (jobs.has(jobId)) return;
@@ -245,6 +268,7 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         else if (msg.type === 'pty.detach') terminals.detach(msg.session_id, msg.viewer);
         else if (msg.type === 'pty.input') terminals.input(msg.session_id, msg.data);
         else if (msg.type === 'ack') rmSync(resultFile(msg.job_id), { force: true });
+        else if (msg.type === 'probe') void reprobe();
         else if (msg.type === 'refused') {
             if (msg.reason === 'already_connected') {
                 log(`[runner] ${msg.message} retrying in ${backoff / 1000} s`);
