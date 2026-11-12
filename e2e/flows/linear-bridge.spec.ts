@@ -165,26 +165,31 @@ test('connect → add source → Sync now imports ENG-1 → the run ends Done �
     await expect(page.getByText('Keep the output to one line.').first()).toBeVisible();
     await expect(page.locator(`a[href="${ISSUE_URL}"]`).first()).toContainText('ENG-1');
 
+    // The work's PR, linked by hand (no PR is opened in e2e), goes into the done comment.
+    const pr = 'https://github.com/atlas-e2e/lin/pull/7';
+    await apiPost(request, `/api/issues/task/${task.id}/external-links`, { link_kind: 'pull_request', url: pr, title: 'Add a --version flag' });
+
+    // From here the scheduler's minute tick may push too (it pushes every tick), so the
+    // calls are read from the run's start, and Sync now settles whatever is left.
+    calls = [];
     const run = await request.post(`${API}/api/workflows/${wf.id}/runs`, { data: { item_id: task.id } });
     expect(run.status(), await run.text()).toBeLessThan(300);
     await expect
         .poll(async () => (await apiGet<{ status: string }>(request, `/api/tasks/${task.id}`)).status, { timeout: 60_000, intervals: [1_000] })
         .toBe('done');
-    // The work's PR, linked by hand (no PR is opened in e2e), goes into the done comment.
-    const pr = 'https://github.com/atlas-e2e/lin/pull/7';
-    await apiPost(request, `/api/issues/task/${task.id}/external-links`, { link_kind: 'pull_request', url: pr, title: 'Add a --version flag' });
 
-    calls = [];
     await goto(page, `/projects/${project.id}?tab=jira`);
     await card.getByRole('button', { name: 'Sync now' }).click();
-    await expect(page.getByText(/Imported 0 .*1 comment\(s\) out\./)).toBeVisible();
+    await expect(page.getByText(/Imported 0 .*comment\(s\) out\./)).toBeVisible();
     const pushed = calls.filter((c) => c.operationName !== 'AtlasIssues' && c.operationName !== 'AtlasComments');
-    expect(pushed.map((c) => c.operationName)).toEqual(['AtlasCommentCreate', 'AtlasCompletedStates', 'AtlasIssueUpdate']);
-    const body = JSON.stringify(pushed[0]?.variables);
+    // One done comment (an in-progress milestone may precede it if a tick saw that status), then the move.
+    const done = pushed.findIndex((c) => c.operationName === 'AtlasCommentCreate' && JSON.stringify(c.variables).includes('done.'));
+    expect(done, JSON.stringify(pushed.map((c) => c.operationName))).toBeGreaterThanOrEqual(0);
+    expect(pushed.slice(done).map((c) => c.operationName)).toEqual(['AtlasCommentCreate', 'AtlasCompletedStates', 'AtlasIssueUpdate']);
+    const body = JSON.stringify(pushed[done]?.variables);
     expect(body).toContain(`**Atlas ${task.id}**`);
-    expect(body).toContain('done.');
     expect(body).toContain(`Pull request: ${pr}`);
-    expect(pushed[2]?.variables).toEqual({ id: issue.id, input: { stateId: 'st-done' } });
+    expect(pushed.filter((c) => c.operationName === 'AtlasIssueUpdate').map((c) => c.variables)).toEqual([{ id: issue.id, input: { stateId: 'st-done' } }]);
 
     // Idempotent: another sync neither re-comments nor moves it again.
     calls = [];
