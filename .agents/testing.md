@@ -196,6 +196,11 @@ debugging a red spec:**
   honours the override only with `ATLAS_E2E=1` or `NODE_ENV=test`, never under
   `NODE_ENV=production`, and only for a loopback URL; set anywhere else it stops
   every GitHub call (unit: `github-host.test.ts` e).
+- **Linear GraphQL from a spec (test phase, pending).** The same guard covers
+  `ATLAS_LINEAR_API_URL=http://127.0.0.1:6090/graphql` (`linearApiUrl()` in
+  `services/linear-api.ts`; port 6090 is reserved for `FAKE_LINEAR_API_PORT`). The fake
+  (a `node:http` server answering by `operationName`, checking the key in `Authorization`)
+  and `e2e/flows/linear-bridge.spec.ts` (prefix `LIN`) are not built yet.
 - **GitLab REST from a spec.** The same guard covers `ATLAS_GITLAB_API_BASE=http://127.0.0.1:6093`
   (`FAKE_GITLAB_API_PORT`; `git-providers/host-env.ts`, unit: `gitlab.test.ts` a2).
   `gitlab-delivery.spec.ts` (prefix `GLD`) listens there: a Task on a `raises_pr`

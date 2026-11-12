@@ -43,7 +43,7 @@ interface GqlError {
 }
 
 /** One GraphQL call. Never follows a redirect (fetch would resend the body to whatever Location names). Every thrown message is key-free and ≤300 chars. */
-export async function linearRequest<T>(
+async function linearRequest<T>(
     key: string,
     operationName: string,
     query: string,

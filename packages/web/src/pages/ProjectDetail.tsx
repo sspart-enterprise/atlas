@@ -52,6 +52,7 @@ const ProjectGithubIssuesCard = lazyNamed(
     () => import('./project/ProjectGithubIssuesCard.js'),
     'ProjectGithubIssuesCard'
 );
+const ProjectLinearCard = lazyNamed(() => import('./project/ProjectLinearCard.js'), 'ProjectLinearCard');
 const BranchPrefixCard = lazyNamed(() => import('./project/BranchPrefixCard.js'), 'BranchPrefixCard');
 const ProjectBudgetCard = lazyNamed(() => import('./project/ProjectBudgetCard.js'), 'ProjectBudgetCard');
 const ProjectEnvSecretsModal = lazyNamed(
@@ -477,6 +478,7 @@ export function ProjectDetail() {
                                 {repos.some((r) => r.provider === 'gitlab') && (
                                     <ProjectGithubIssuesCard project={project} tracker="gitlab" />
                                 )}
+                                <ProjectLinearCard project={project} />
                                 <ProjectJiraCard project={project} />
                                 <JiraStatusMapCard key={project.id} project={project} />
                             </>

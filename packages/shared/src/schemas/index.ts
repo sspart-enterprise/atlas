@@ -1016,10 +1016,10 @@ export const UpdateGithubIssueSourceSchema = z
     .strict();
 
 /** PUT /api/linear/connection — the org's Linear personal API key. */
-export const SetLinearConnectionSchema = z.object({ api_key: z.string().trim().min(1).max(200) }).strict();
+export const SetLinearConnectionSchema = /* @__PURE__ */ z.object({ api_key: z.string().trim().min(1).max(200) }).strict();
 
 /** POST Linear source — one team + the labels an issue must all carry + repos. */
-export const CreateLinearSourceSchema = z
+export const CreateLinearSourceSchema = /* @__PURE__ */ z
     .object({
         team_id: z.string().min(1).max(100),
         labels: TRACKER_LABELS,
@@ -1029,7 +1029,7 @@ export const CreateLinearSourceSchema = z
     .strict();
 
 /** PATCH Linear source. The team is fixed; written out for the same reason as UpdateJiraSourceSchema. */
-export const UpdateLinearSourceSchema = z
+export const UpdateLinearSourceSchema = /* @__PURE__ */ z
     .object({
         labels: TRACKER_LABELS,
         workflow_id: z.string().min(1).nullable(),
