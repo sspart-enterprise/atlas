@@ -16,7 +16,7 @@ const MAX_RESPONSE_BYTES = 1024;
 const REJECTED_STATUSES = new Set([400, 413, 422]);
 
 /** `t=<unix>,v1=<hex HMAC-SHA256(secret, t + "." + body)>`, the X-Atlas-Signature value. */
-function signBody(secret: string, body: string, t: number): string {
+export function signBody(secret: string, body: string, t: number): string {
     return `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
 }
 
