@@ -14,7 +14,7 @@ Org admins give people access to a group of projects at once. A team has people,
 ## UI elements
 - **New team** — header button → `TeamNameDialog` (create)
 - **Team card** (`data-testid="team-<name>"`):
-  - Name, and under it `Synced from IdP group <idp_group>` (`data-testid="team-idp-group"`) when set + **Edit** (→ `TeamNameDialog`, edit) + **Delete** (→ `ConfirmActionModal` "Delete <name>?" / "Its people lose the access this team gave them. Its projects stay, with no team." / **Delete team**)
+  - Name, and under it `Synced from IdP group <idp_group>` (`data-testid="team-idp-group"`) when set (a group pushed by SCIM appears as a team the same way) + **Edit** (→ `TeamNameDialog`, edit) + **Delete** (→ `ConfirmActionModal` "Delete <name>?" / "Its people lose the access this team gave them. Its projects stay, with no team." / **Delete team**)
   - **People** table (`aria-label="<name> people"`): name + email · **Team role** select (`aria-label="Team role for <name>"`) → `PUT /admin/teams/:id/members/:userId` · **Remove** → `DELETE …/members/:userId`. "No one on this team yet." when empty
   - Add row: **Person** select (active people not on the team, from `GET /admin/users`; "Everyone is already on this team" when none) · **Role** (Admin / Member / Viewer, default Member) · **Add to team** → `PUT /admin/teams/:id/members/:userId`
   - **Projects**: one chip per project, a link to `/projects/:id?tab=members`. "No projects yet. Pick this team on a project's Members tab." when empty

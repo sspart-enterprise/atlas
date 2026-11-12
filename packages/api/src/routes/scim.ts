@@ -1,14 +1,23 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
-import { ScimPatchSchema, ScimUserSchema } from '@atlas/shared';
+import { ScimGroupSchema, ScimPatchSchema, ScimUserSchema } from '@atlas/shared';
 import { publicOrigin } from '../services/principal.js';
 import {
+    createScimGroup,
     createScimUser,
     deactivateScimUser,
+    findScimTeam,
     findScimUser,
+    groupChangeFromPatch,
+    groupChangeFromResource,
+    listScimGroups,
     listScimUsers,
     ScimError,
+    scimMembersOf,
+    toScimGroup,
     toScimUser,
+    unlinkScimGroup,
+    updateScimGroup,
     updateScimUser,
     userChangeFromPatch,
     userChangeFromResource,
@@ -193,6 +202,61 @@ export async function scimRoutes(app: FastifyInstance): Promise<void> {
 
     app.delete('/Users/:id', async (req, reply) => {
         await deactivateScimUser(req, (req.params as { id: string }).id);
+        return reply.status(204).send();
+    });
+
+    groupRoutes(app);
+}
+
+async function groupOut(id: string, withMembers = true): Promise<Record<string, unknown>> {
+    const team = await findScimTeam(id);
+    return toScimGroup(team, withMembers ? ((await scimMembersOf([id])).get(id) ?? []) : null);
+}
+
+const noMembers = (v: string | undefined) => (v ?? '').split(',').some((a) => a.trim().toLowerCase() === 'members');
+
+function groupRoutes(app: FastifyInstance): void {
+    app.get('/Groups', async (req, reply) => {
+        const q = req.query as Record<string, string | undefined>;
+        const startIndex = Math.max(1, intParam(q['startIndex'], 1));
+        const count = Math.min(200, Math.max(0, intParam(q['count'], 100)));
+        const { total, rows } = await listScimGroups(q['filter'], startIndex, count);
+        const members = noMembers(q['excludedAttributes']) ? null : await scimMembersOf(rows.map((r) => r.id));
+        return send(reply, 200, {
+            schemas: [LIST_SCHEMA],
+            totalResults: total,
+            startIndex,
+            itemsPerPage: rows.length,
+            Resources: rows.map((r) => toScimGroup(r, members ? (members.get(r.id) ?? []) : null)),
+        });
+    });
+
+    app.get('/Groups/:id', async (req, reply) => {
+        const q = req.query as Record<string, string | undefined>;
+        return send(reply, 200, await groupOut((req.params as { id: string }).id, !noMembers(q['excludedAttributes'])));
+    });
+
+    app.post('/Groups', async (req, reply) => {
+        const team = await createScimGroup(req, groupChangeFromResource(ScimGroupSchema.parse(req.body)));
+        const group = await groupOut(team.id);
+        reply.header('location', (group['meta'] as { location: string }).location);
+        return send(reply, 201, group);
+    });
+
+    app.put('/Groups/:id', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        await updateScimGroup(req, id, groupChangeFromResource(ScimGroupSchema.parse(req.body)));
+        return send(reply, 200, await groupOut(id));
+    });
+
+    app.patch('/Groups/:id', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        await updateScimGroup(req, id, groupChangeFromPatch(ScimPatchSchema.parse(req.body).Operations));
+        return send(reply, 200, await groupOut(id));
+    });
+
+    app.delete('/Groups/:id', async (req, reply) => {
+        await unlinkScimGroup(req, (req.params as { id: string }).id);
         return reply.status(204).send();
     });
 }

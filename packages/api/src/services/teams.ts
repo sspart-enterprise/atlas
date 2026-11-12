@@ -5,6 +5,7 @@ import type { ITeam, ITeamDetail, ProjectRole } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import type { DB } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
+import { appLog } from './app-log.js';
 import { auditFrom, writeAudit } from './audit.js';
 import { refreshStreamScopes } from './sse-streams.js';
 
@@ -188,5 +189,64 @@ export const teamsService = {
         if (!gone) throw new ApiError('not_found', 'Not a member of this team', 404);
         await auditFrom(req, 'team.member.remove', { type: 'team', id: teamId }, { user_id: userId, role: gone.role });
         await refreshStreamScopes(userId);
+    },
+
+    /**
+     * SCIM Groups: add people as `member` (an existing member's role stays).
+     * Only password-less accounts: a break-glass account is never touched
+     * (decision 13, F11). Ids that are neither added nor already members are
+     * logged once at warn (decision 17).
+     */
+    async addIdpMembers(req: FastifyRequest, teamId: string, userIds: readonly string[]): Promise<void> {
+        const ids = [...new Set(userIds)];
+        if (ids.length === 0) return;
+        const team = await teamOr404(teamId);
+        const added = await db
+            .insertInto('team_members')
+            .columns(['team_id', 'user_id', 'role'])
+            .expression((eb) =>
+                eb
+                    .selectFrom('users')
+                    .select([eb.val(teamId).as('team_id'), 'id', eb.val('member').as('role')])
+                    .where('id', 'in', ids)
+                    .where('password_hash', 'is', null),
+            )
+            .onConflict((oc) => oc.columns(['team_id', 'user_id']).doNothing())
+            .returning('user_id')
+            .execute();
+        for (const a of added) {
+            await auditFrom(req, 'team.member.add', { type: 'team', id: teamId }, { user_id: a.user_id, role: 'member', group: team.idp_group });
+            await refreshStreamScopes(a.user_id);
+        }
+        const done = new Set(added.map((a) => a.user_id));
+        const rest = ids.filter((i) => !done.has(i));
+        if (rest.length > 0) {
+            const known = await db
+                .selectFrom('team_members')
+                .select('user_id')
+                .where('team_id', '=', teamId)
+                .where('user_id', 'in', rest)
+                .execute();
+            const skipped = rest.filter((i) => !known.some((k) => k.user_id === i));
+            if (skipped.length > 0) appLog().warn(`[scim] group ${teamId}: skipped ${skipped.length} id(s) that are not SCIM-visible users`);
+        }
+    },
+
+    /** SCIM Groups: remove people (password-less accounts only, F11), keeping their role in the audit row. */
+    async removeIdpMembers(req: FastifyRequest, teamId: string, userIds: readonly string[]): Promise<void> {
+        const ids = [...new Set(userIds)];
+        if (ids.length === 0) return;
+        const team = await teamOr404(teamId);
+        const removed = await db
+            .deleteFrom('team_members')
+            .where('team_id', '=', teamId)
+            .where('user_id', 'in', ids)
+            .where('user_id', 'in', (eb) => eb.selectFrom('users').select('id').where('password_hash', 'is', null))
+            .returning(['user_id', 'role'])
+            .execute();
+        for (const r of removed) {
+            await auditFrom(req, 'team.member.remove', { type: 'team', id: teamId }, { user_id: r.user_id, role: r.role, group: team.idp_group });
+            await refreshStreamScopes(r.user_id);
+        }
     },
 };
