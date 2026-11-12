@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import type { WorkflowInputKind } from '@atlas/shared';
 import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
 import Table from '@mui/material/Table';
@@ -30,26 +32,31 @@ const MONO_SX = {
     color: ATLAS_PALETTE.slate70,
 } as const;
 
-export function WorkflowRunsTab({ workflowId }: { workflowId: string }) {
+/** The empty state offers only what fits the workflow's kind (review M8). */
+function emptyCopy(workflowId: string, inputKind: WorkflowInputKind, canRun: boolean): { description: string; action: ReactNode } {
+    if (inputKind === 'sub_task') return { description: "Runs appear when a Task's workflow starts this one for a sub-task.", action: null };
+    if (inputKind === 'none') {
+        return { description: canRun ? 'Use Run now at the top of this page to start one, or give the workflow a schedule.' : 'Runs appear when this workflow is run or its schedule fires.', action: null };
+    }
+    return {
+        description: canRun ? 'Runs appear when a Task is submitted to this workflow. Use Run now, or create a Task for it.' : 'Runs appear when a Task is submitted to this workflow.',
+        action: (
+            <Button variant="outlined" component={RouterLink} to={`/tasks/new?workflow=${encodeURIComponent(workflowId)}`}>
+                New Task
+            </Button>
+        ),
+    };
+}
+
+export function WorkflowRunsTab({ workflowId, inputKind = 'item', canRun = false }: { workflowId: string; inputKind?: WorkflowInputKind; canRun?: boolean }) {
     const navigate = useNavigate();
     const { data: runs, isLoading, error } = useWorkflowRuns(workflowId);
 
     if (error) return <Alert severity="error">Couldn&apos;t load runs: {error.message}</Alert>;
     if (isLoading) return <Skeleton variant="rounded" height={160} />;
     if (!runs || runs.length === 0) {
-        return (
-            <EmptyState
-                icon="history"
-                variant="dashed"
-                title="No runs yet"
-                description="Runs appear when a Task is submitted to this workflow."
-                actions={
-                    <Button variant="outlined" component={RouterLink} to={`/tasks/new?workflow=${encodeURIComponent(workflowId)}`}>
-                        New Task
-                    </Button>
-                }
-            />
-        );
+        const { description, action } = emptyCopy(workflowId, inputKind, canRun);
+        return <EmptyState icon="history" variant="dashed" title="No runs yet" description={description} actions={action} />;
     }
 
     return (

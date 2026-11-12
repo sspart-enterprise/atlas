@@ -337,15 +337,22 @@ function SetupScriptsDialog({
                 ) : (
                     <>
                         {/* The test runs the saved script, so it waits for unsaved edits to be saved. */}
-                        <Button
-                            variant="outlined"
-                            onClick={() => setTesting(true)}
-                            disabled={dirty}
-                            title={dirty ? 'Save first: the test runs the saved script.' : undefined}
-                            sx={{ textTransform: 'none', mr: 'auto' }}
-                        >
-                            Test on my runner
-                        </Button>
+                        <Box sx={{ mr: 'auto', display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                            <Button
+                                variant="outlined"
+                                onClick={() => setTesting(true)}
+                                disabled={dirty}
+                                aria-describedby={dirty ? 'setup-test-save-first' : undefined}
+                                sx={{ textTransform: 'none' }}
+                            >
+                                Test on my runner
+                            </Button>
+                            {dirty && (
+                                <Typography id="setup-test-save-first" sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                                    Save first: the test runs the saved script.
+                                </Typography>
+                            )}
+                        </Box>
                         <Button onClick={requestClose} sx={{ textTransform: 'none' }}>
                             Cancel
                         </Button>

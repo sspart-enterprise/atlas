@@ -143,8 +143,8 @@ function StepRow({ done, copy }: { done: boolean; copy: StepCopy }) {
 /** The Dashboard's Get started checklist (Wave 11): every step worked out by the server from data. */
 export function GetStartedCard() {
     const me = useCurrentUser();
-    const { data } = useOnboarding();
     const [hidden, setHidden] = useState(() => (me ? getStartedHidden(me.id) : false));
+    const { data } = useOnboarding(!hidden);
     const [newProjectOpen, setNewProjectOpen] = useState(false);
     if (!me || !data || hidden || data.steps.every((s) => s.done)) return null;
 

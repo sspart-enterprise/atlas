@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
@@ -19,10 +19,13 @@ const NewProjectModal = lazyNamed(
 
 interface IDashboardEmptyStateProps {
     ownerFirstName: string;
+    /** The Get started card, placed after the page's h1. */
+    getStarted?: ReactNode;
 }
 
 export function DashboardEmptyState({
     ownerFirstName: _ownerFirstName,
+    getStarted,
 }: IDashboardEmptyStateProps) {
     const navigate = useNavigate();
     const [newProjectOpen, setNewProjectOpen] = useState(false);
@@ -80,6 +83,7 @@ export function DashboardEmptyState({
                 }
                 supplemental={
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        {getStarted && <Box sx={{ textAlign: 'left' }}>{getStarted}</Box>}
                         {noCredentials && (
                             <Alert
                                 icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}

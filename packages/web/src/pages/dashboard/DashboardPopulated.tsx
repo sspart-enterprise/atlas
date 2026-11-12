@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useAgents } from '../../hooks/useAgents.js';
@@ -12,9 +13,11 @@ import { costTotals } from './costTotals.js';
 
 interface IDashboardPopulatedProps {
     data: DashboardResponse;
+    /** The Get started card, placed after the greeting's h1. */
+    getStarted?: ReactNode;
 }
 
-export function DashboardPopulated({ data }: IDashboardPopulatedProps) {
+export function DashboardPopulated({ data, getStarted }: IDashboardPopulatedProps) {
     const currentUser = useCurrentUser();
     const { data: agents = [] } = useAgents();
 
@@ -32,6 +35,7 @@ export function DashboardPopulated({ data }: IDashboardPopulatedProps) {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <GreetingBlock ownerFirstName={ownerFirstName} awaitingCount={awaitingCount} />
+            {getStarted}
             <FleetStrip
                 agents={agents.filter((a) => a.status === 'active')}
                 liveCount={liveCount}

@@ -33,29 +33,26 @@ export function Dashboard() {
         );
     }
 
+    // Rendered by each variant after its h1, so the card's h2 never comes first (review M9).
+    const getStarted = (
+        <Suspense fallback={null}>
+            <GetStartedCard />
+        </Suspense>
+    );
+
     if ((data.kpis?.projectCount ?? 0) === 0) {
         const fullName = currentUser?.display_name?.trim() ?? '';
         const ownerFirstName = fullName.split(/\s+/)[0] || 'there';
         return (
-            <>
-                <Box sx={{ px: { xs: 3, md: 8 }, pt: 4 }}>
-                    <Suspense fallback={null}>
-                        <GetStartedCard />
-                    </Suspense>
-                </Box>
-                <Suspense fallback={<BrandedFallback />}>
-                    <DashboardEmptyState ownerFirstName={ownerFirstName} />
-                </Suspense>
-            </>
+            <Suspense fallback={<BrandedFallback />}>
+                <DashboardEmptyState ownerFirstName={ownerFirstName} getStarted={getStarted} />
+            </Suspense>
         );
     }
 
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
-            <Suspense fallback={null}>
-                <GetStartedCard />
-            </Suspense>
-            <DashboardPopulated data={data} />
+            <DashboardPopulated data={data} getStarted={getStarted} />
         </Box>
     );
 }

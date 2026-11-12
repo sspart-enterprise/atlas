@@ -376,7 +376,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
             </Box>
 
             {tab === 'runs' ? (
-                <WorkflowRunsTab workflowId={baseline.id} />
+                <WorkflowRunsTab workflowId={baseline.id} inputKind={baseline.input_kind} canRun={canWrite} />
             ) : tab === 'evals' ? (
                 <WorkflowEvalsTab workflowId={baseline.id} />
             ) : (
