@@ -18,8 +18,8 @@ import { sleep } from '../runner-e2e/_replicas.js';
 import { startCluster, type ICluster } from './cluster.js';
 import { startApiDriver, startFanout, startSseClients, startTaskDriver, startTerminals } from './drivers.js';
 import { readLoadParams, type ILoadParams } from './params.js';
-import { startSampler, type ISampler } from './sampler.js';
-import { Book, baselineDrift, evaluate, verdict, type IThresholdResult } from './stats.js';
+import { dbEnd, heapSlopeMbPerH, startSampler, type ISampler } from './sampler.js';
+import { Book, baselineDrift, evaluate, rssVerdict, verdict, type IThresholdResult } from './stats.js';
 import { THRESHOLDS } from './thresholds.js';
 
 const p = readLoadParams(process.env);
@@ -105,12 +105,46 @@ async function runScenario(params: ILoadParams, count: 1 | 2, opts: { kill?: { a
         await watch(sampler, sleep(params.durationMin * 60_000));
         await watch(sampler, Promise.all([api.stop(), fanout.stop()]));
         await watch(sampler, tasks.stop());
+        // S2 / T7, first half: after the drain, the job and output registries are empty and the bus
+        // queue reaches 0 within 5 s.
+        const readAll = () => watch(sampler, Promise.all(c.replicas.map((_r, i) => sampler.read(i))));
+        let end = await readAll();
+        for (const deadline = Date.now() + 5000; end.some((e) => e.bus.queue > 0) && Date.now() < deadline; end = await readAll()) await sleep(500);
         await watch(sampler, Promise.all([sse?.stop(), terms?.stop()]));
-        // One read per replica after the drain: the bus queue must be empty (T7).
-        const end = await watch(sampler, Promise.all(c.replicas.map((_r, i) => sampler.read(i))));
+        // S2, second half: once the clients close, the SSE streams and terminal viewers reach 0 (≤ 30 s).
+        let closed = await readAll();
+        for (const deadline = Date.now() + 30_000; closed.some((e) => e.sse_streams > 0 || e.terminal_viewers > 0) && Date.now() < deadline; closed = await readAll()) await sleep(1000);
+        const db_end = await dbEnd();
         await sampler.stop();
 
         const replicas = sampler.replicas().map((r, i) => ({ ...r, bus_queue_end: end[i]?.bus.queue ?? r.bus_queue_end }));
+        const soak = {
+            // S1 only in a soak: 5-minute RSS medians after warm-up, each ≤ 1.10 × the first (times in ms: F16).
+            ...(params.soak
+                ? {
+                      rss: c.replicas.map((_r, i) => {
+                          const v = rssVerdict(
+                              sampler.samples.filter((x) => x.replica === i).map((x) => ({ t: x.t, rss: x.rss })),
+                              steadyStart,
+                              params.warmupMin * 60_000,
+                              5 * 60_000,
+                              0.1,
+                          );
+                          return { replica: i, pass: v.pass, baseline: v.baseline, worst: v.worst, ratio: v.baseline ? Math.round((v.worst / v.baseline) * 1000) / 1000 : null, windows: v.windows.length };
+                      }),
+                  }
+                : {}),
+            leaks: c.replicas.map((_r, i) => ({
+                replica: i,
+                pending_jobs: end[i]?.pending_jobs ?? -1,
+                run_output_entries: end[i]?.run_output_entries ?? -1,
+                bus_queue: end[i]?.bus.queue ?? -1,
+                sse_streams: closed[i]?.sse_streams ?? -1,
+                terminal_viewers: closed[i]?.terminal_viewers ?? -1,
+            })),
+            db_end,
+            heap_slope_mb_per_h: c.replicas.map((_r, i) => heapSlopeMbPerH(sampler.samples, i, book.from)),
+        };
         // A latency with no samples is absent (its thresholds read null), not a vacuous 0.
         const hist = (name: string) => (book.hist(name).count > 0 ? { [name]: book.hist(name).summary() } : {});
         const metrics = {
@@ -139,6 +173,7 @@ async function runScenario(params: ILoadParams, count: 1 | 2, opts: { kill?: { a
             replicas,
             cluster: sampler.cluster(),
             harness: sampler.harness(),
+            soak,
         };
         const thresholds = evaluate(metrics, THRESHOLDS);
         const notes = [
@@ -214,6 +249,11 @@ describe('load', () => {
                 expect(r.metrics.runs_completed).toBe(r.created);
                 expect(r.metrics.runner_reconnects).toBe(0);
                 for (const n of r.replicaLines) expect(n).toBeGreaterThanOrEqual(1);
+                // Soak checks run in every scenario; S1 (RSS) only in a soak.
+                expect(r.metrics['soak']).toBeDefined();
+                const of = (id: string) => r.thresholds.filter((t) => t.id === id);
+                for (const id of ['S2', 'S3', 'S4']) expect(of(id).every((t) => t.pass !== null)).toBe(true);
+                expect(of('S1').every((t) => (p.soak ? t.pass !== null : t.pass === null))).toBe(true);
                 expect(r.metrics.sse_lost).toBe(0);
                 expect(r.metrics.notify_lost).toBe(0);
                 expect(r.metrics.term_lost).toBe(0);

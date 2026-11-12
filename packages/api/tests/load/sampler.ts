@@ -293,3 +293,37 @@ export function startSampler(c: ICluster, p: ILoadParams, dir: string, book: Boo
         auditRowsPerS: () => (audit.first && audit.last && audit.last.t > audit.first.t ? Math.round(((audit.last.n - audit.first.n) * 1000 * 10) / (audit.last.t - audit.first.t)) / 10 : 0),
     };
 }
+
+/** S3: rows the run should have left terminal. Read after the drain and after terminals stop. */
+export async function dbEnd(): Promise<{ runner_jobs_open: number; cli_sessions_open: number; runs_stuck: number; agent_runs_open: number }> {
+    const r = await sql<{ runner_jobs_open: string; cli_sessions_open: string; runs_stuck: string; agent_runs_open: string }>`
+        SELECT
+            (SELECT count(*) FROM runner_jobs WHERE status IN ('queued', 'sent', 'running')) AS runner_jobs_open,
+            (SELECT count(*) FROM cli_sessions WHERE status IN ('active', 'paused')) AS cli_sessions_open,
+            (SELECT count(*) FROM workflow_runs WHERE status = 'running') AS runs_stuck,
+            (SELECT count(*) FROM agent_runs WHERE status IN ('queued', 'in_progress')) AS agent_runs_open`.execute(testDb);
+    const row = r.rows[0];
+    return {
+        runner_jobs_open: Number(row?.runner_jobs_open ?? 0),
+        cli_sessions_open: Number(row?.cli_sessions_open ?? 0),
+        runs_stuck: Number(row?.runs_stuck ?? 0),
+        agent_runs_open: Number(row?.agent_runs_open ?? 0),
+    };
+}
+
+/** Least-squares slope of one replica's heap after `from`, in MB per hour (recorded, no threshold). */
+export function heapSlopeMbPerH(samples: readonly IReplicaSample[], replica: number, from: number): number {
+    const pts = samples.filter((s) => s.replica === replica && s.t >= from);
+    if (pts.length < 2) return 0;
+    const xs = pts.map((s) => s.t / 3_600_000);
+    const ys = pts.map((s) => s.heap / 2 ** 20);
+    const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const my = ys.reduce((a, b) => a + b, 0) / ys.length;
+    let num = 0;
+    let den = 0;
+    for (let i = 0; i < xs.length; i++) {
+        num += ((xs[i] as number) - mx) * ((ys[i] as number) - my);
+        den += ((xs[i] as number) - mx) ** 2;
+    }
+    return den ? Math.round((num / den) * 100) / 100 : 0;
+}
