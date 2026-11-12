@@ -47,6 +47,7 @@ const AdminLayout = lazyNamed(() => import('./pages/AdminLayout.js'), 'AdminLayo
 const About = lazyNamed(() => import('./pages/About.js'), 'About');
 const Runners = lazyNamed(() => import('./pages/Runners.js'), 'Runners');
 const RunnerConnect = lazyNamed(() => import('./pages/RunnerConnect.js'), 'RunnerConnect');
+const RunnerDetail = lazyNamed(() => import('./pages/RunnerDetail.js'), 'RunnerDetail');
 const Projects = lazyNamed(() => import('./pages/Projects.js'), 'Projects');
 const ProjectDetail = lazyNamed(() => import('./pages/ProjectDetail.js'), 'ProjectDetail');
 const Tasks = lazyNamed(() => import('./pages/Tasks.js'), 'Tasks');
@@ -559,6 +560,14 @@ export function App() {
                             element={
                                 <Wrap name="RunnerConnect">
                                     <RunnerConnect />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/runners/:id"
+                            element={
+                                <Wrap name="RunnerDetail">
+                                    <RunnerDetail />
                                 </Wrap>
                             }
                         />

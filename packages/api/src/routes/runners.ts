@@ -17,6 +17,7 @@ import {
     updateRunner,
 } from '../services/runners.js';
 import { ApiError } from '../utils/errors.js';
+import { CLI_FIX_COMMANDS } from '../services/failure-hints.js';
 import { runnerFs } from '../services/runner-local.js';
 import { runnerTarball } from '../services/runner-package.js';
 import { ATLAS_VERSION } from '../config.js';
@@ -85,9 +86,10 @@ export async function runnersRoutes(app: FastifyInstance) {
     });
 
     // The Runner page. Checkouts and runs only from projects the viewer can see.
+    // `cli_commands`: the install and login line per CLI (F3: one table, on the server).
     app.get('/api/runners/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
-        return reply.send(await getRunnerDetail(id, await visibleProjectIds(req)));
+        return reply.send({ ...(await getRunnerDetail(id, await visibleProjectIds(req))), cli_commands: CLI_FIX_COMMANDS });
     });
 
     // A person's own personal runner: labels only. An org admin edits any runner through /api/admin/runners.

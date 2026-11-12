@@ -8,6 +8,7 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
+import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
@@ -17,8 +18,10 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { Link as RouterLink } from 'react-router-dom';
 import type { IRunner } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
+import { RunnerInstallCommands } from '../components/RunnerInstallCommands.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useRevokeRunner, useRunners, useUpdateRunner } from '../hooks/useRunners.js';
@@ -93,7 +96,9 @@ function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
                 <TableCell sx={{ fontSize: 13 }}>{r.user_id === null ? <Chip size="small" label="Shared" color="primary" /> : r.user_display_name}</TableCell>
             )}
             <TableCell>
-                <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{r.name}</Typography>
+                <Link component={RouterLink} to={`/runners/${r.id}`} underline="hover" sx={{ fontSize: 13, fontWeight: 500 }}>
+                    {r.name}
+                </Link>
                 <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{r.hostname ?? '—'}</Typography>
                 {r.labels.length > 0 && (
                     <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', mt: 0.5 }}>
@@ -157,13 +162,6 @@ function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
 }
 
 function AddRunner() {
-    const origin = window.location.origin;
-    const lines = [
-        // npm 11 skips install scripts unless allowed; node-pty and esbuild need theirs.
-        `npm i -g --allow-scripts=node-pty,esbuild ${origin}/runner/atlas-runner.tgz`,
-        `atlas-runner configure --url ${origin} --name laptop --workspace <folder for clones and worktrees>`,
-        'atlas-runner run --name laptop',
-    ];
     return (
         <Paper variant="outlined" sx={{ p: 2.5, mb: 3 }}>
             <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 1 }}>Add runner</Typography>
@@ -171,12 +169,7 @@ function AddRunner() {
                 A runner runs your Tasks on your machine with your own git, GitHub and AI CLI logins. Configure it once, then
                 start it whenever you want Atlas to work for you. Each name is one runner. Needs Node 22 or newer.
             </Typography>
-            <Box
-                component="pre"
-                sx={{ m: 0, p: 1.5, bgcolor: 'action.hover', borderRadius: 1, fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12, overflowX: 'auto' }}
-            >
-                {lines.join('\n')}
-            </Box>
+            <RunnerInstallCommands />
             <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
                 Configure prints a code: open the link it shows and approve it while signed in here. Agent steps run your real AI CLIs;
                 start it with <Box component="code">ATLAS_AI_ENABLED=false</Box> only for a simulated dry run.

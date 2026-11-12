@@ -42,7 +42,7 @@ export interface IHintContext {
 type HintCli = 'claude' | 'codex' | 'copilot' | 'gemini' | 'gh' | 'glab';
 
 /** Install and login commands per CLI (F3: kept on the server; the runner page and hints carry them). */
-const CLI_FIX_COMMANDS: Record<HintCli, { install: string | null; login: string }> = {
+export const CLI_FIX_COMMANDS: Record<HintCli, { install: string | null; login: string }> = {
     // `claude auth login` checked against Claude Code's own `claude auth --help`.
     claude: { install: 'npm i -g @anthropic-ai/claude-code', login: 'claude auth login' },
     codex: { install: 'npm i -g @openai/codex', login: 'codex login' },

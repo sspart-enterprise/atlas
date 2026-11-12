@@ -1,0 +1,19 @@
+import type { IRunner, IRunnerDetail } from '@atlas/shared';
+import { request } from './api.js';
+
+// The runner page's calls live here, imported only by lazy modules, not in api.ts's
+// shared chunk: every route's first visit pays for that one (bundle budget, F20).
+
+/** Install and login line per CLI, from the server's table (F3: no web copy). */
+export type CliFixCommands = Record<'claude' | 'codex' | 'copilot' | 'gemini' | 'gh' | 'glab', { install: string | null; login: string }>;
+export type RunnerDetail = IRunnerDetail & { cli_commands: CliFixCommands };
+
+const send = <T>(method: string, path: string, body?: unknown) =>
+    request<T>(path, body === undefined ? { method } : { method, body: JSON.stringify(body) });
+
+export const runnerEnvApi = {
+    get: (id: string) => request<RunnerDetail>(`/runners/${encodeURIComponent(id)}`),
+    /** The owner's own personal runner: labels only. */
+    updateLabels: (id: string, labels: string[]) => send<IRunner>('PATCH', `/runners/${encodeURIComponent(id)}`, { labels }),
+    probe: (id: string) => send<{ ok: true }>('POST', `/runners/${encodeURIComponent(id)}/probe`, {}),
+};
