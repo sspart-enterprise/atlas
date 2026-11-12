@@ -30,8 +30,8 @@ export interface BridgeIssue {
     url: string;
     state: 'open' | 'closed';
     labels: string[];
-    /** The author may send work: their edits refresh the Task until work starts. */
-    trusted: boolean;
+    /** The author may send work: their edits refresh the Task until work starts. Asked on import only (it may cost a host call). */
+    trusted(): Promise<boolean>;
 }
 
 /** One source's pass on a host. Built per pass, so a host may cache lookups (GitLab's member roles) for that pass only. */
@@ -44,6 +44,8 @@ export interface IssueReader<I> {
 
 export interface IssueBridgeSpec<I> {
     host: 'GitHub' | 'GitLab';
+    /** What the host calls a PR, capitalised for the start of a note's list. */
+    prNoun: 'Pull request' | 'Merge request';
     /** Names the tables, link kind, notification type, outward key and lock. */
     kind: 'github' | 'gitlab';
     /** The issue table's two key columns (019 / 025). */
@@ -261,6 +263,7 @@ export function createIssueBridge<I>(spec: IssueBridgeSpec<I>) {
         const { source, repoName } = c;
         // Fetched before anything is written, so a failure leaves nothing half-made.
         const description = await c.reader.describe(issue, []);
+        const trusted = await v.trusted();
         const title = taskTitle(c, v);
         const task = await tasksService.create({
             owner_user_id: source.owner_user_id,
@@ -281,7 +284,7 @@ export function createIssueBridge<I>(spec: IssueBridgeSpec<I>) {
                 repo_id: source.repo_id,
                 url: v.url,
                 state: v.state,
-                author_trusted: v.trusted,
+                author_trusted: trusted,
                 synced_title: title,
                 synced_description: description,
             })
@@ -446,7 +449,7 @@ export function createIssueBridge<I>(spec: IssueBridgeSpec<I>) {
         const prs = (await taskPullRequests(taskId, prUrl))
             .filter((p) => p.url.toLowerCase().startsWith(own))
             .map((p) => (p.pr_state ? `${p.url} (${p.pr_state})` : p.url));
-        return prs.length === 0 ? line : `${line} Pull request${prs.length > 1 ? 's' : ''}: ${prs.join(', ')}`;
+        return prs.length === 0 ? line : `${line} ${spec.prNoun}${prs.length > 1 ? 's' : ''}: ${prs.join(', ')}`;
     }
 
     /** Milestone comments for every Task whose status moved since the last post; close the issue at done. */

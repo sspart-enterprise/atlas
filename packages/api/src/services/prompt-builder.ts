@@ -248,21 +248,24 @@ work to another agent yourself. Report your result with the
 trail credits the AI for the work. Stage with \`git add\` (no
 \`--no-verify\`, no skipped hooks).
 
-**Do NOT run \`git push\`, \`gh pr create\`, \`gh pr edit\`, or any
-other remote-mutating git/gh command — via Bash or anywhere else.**
+**Do NOT run \`git push\`, \`gh pr create\` or \`gh pr edit\` (GitHub),
+\`glab mr create\` or \`glab mr update\` (GitLab), or any other
+remote-mutating git/gh/glab command — via Bash or anywhere else.**
 The workflow owns those:
 
 - When the workflow run reaches its End step it pushes the branch
-  and, if the workflow is configured to, opens one pull request
-  against the project's default branch. The PR is linked on the
-  item automatically; you do not need to mention it in a comment.
-- It uses the API server's stored GitHub credential (HTTPS
+  and, if the workflow is configured to, opens one pull request (a
+  merge request on GitLab) against the project's default branch. On a
+  git host with no pull requests in Atlas it stops at the push. The
+  PR or MR is linked on the item automatically; you do not need to
+  mention it in a comment.
+- It uses the API server's stored git credential (HTTPS
   \`http.extraheader\`) — no token is exposed to your shell.
 
 Local reads are fine: \`git status\`, \`git diff\`, \`git log\`,
-\`gh pr view\` (read-only). Anything that mutates origin is the
-orchestrator's job. If you find yourself reaching for \`git push\`,
-stop and finish committing instead.
+\`gh pr view\` or \`glab mr view\` (read-only). Anything that mutates
+origin is the orchestrator's job. If you find yourself reaching for
+\`git push\`, stop and finish committing instead.
 
 ## Replying on the ticket
 

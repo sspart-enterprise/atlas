@@ -1045,6 +1045,16 @@ describe('workflow engine — generic git delivers to "branch pushed"', () => {
         expect(comment?.body).toContain('- repo: `atlas/wf/ATL-2`\n');
     });
 
+    it('a resume after the cleanup threw posts the branch receipt once', async () => {
+        git.cleanupWorktreeAfterPush.mockRejectedValueOnce(new Error('EBUSY: worktree locked'));
+        const runId = await runToEnd();
+        expect((await runOf(runId)).status).not.toBe('completed');
+        await resumeWorkflowRun(runId);
+        expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+        const receipts = (await commentsService.list('task', 'ATL-2')).filter((c) => c.body.includes('**Branch pushed**'));
+        expect(receipts).toHaveLength(1);
+    });
+
     it('a push-only workflow on a generic repo is done, with no branch comment', async () => {
         await testDb.updateTable('workflows').set({ raises_pr: false }).where('id', '=', 'wf-dev').execute();
         await runToEnd();

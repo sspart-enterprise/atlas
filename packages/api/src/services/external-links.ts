@@ -11,6 +11,7 @@ import { callRunner, isRunnerOnline } from './runner-rpc.js';
 import { executionMode, userRunner } from './runner-exec.js';
 import { githubApiBase, parseGithubPrUrl } from './github-host.js';
 import { prProviderFor, providerFor, type PrRead } from './git-providers/index.js';
+import { projectReposService } from './project-repos.js';
 import type { ExternalLinkKind, ExternalPrState, IExternalCiCheck, IItemExternalLink, ILocalRpcResult } from '@atlas/shared';
 
 const execFileP = promisify(execFile);
@@ -314,18 +315,27 @@ async function syncPrStates(itemId: string, onlyStale: boolean): Promise<void> {
         }
     }
     // One PR per repo (ADR 0017): the Task closes once the last of them merges.
+    // A pushed branch (a generic repo, ADR 0042) has no merge Atlas can see,
+    // so it counts as unmerged: the Owner marks that Task done.
     if (newlyMerged && item.type === 'task') {
         const unmerged = await db
             .selectFrom('item_external_links')
             .select('id')
             .where('item_id', '=', itemId)
-            .where('link_kind', '=', 'pull_request')
+            .where('link_kind', 'in', ['pull_request', 'branch'])
             .where((eb) => eb.or([eb('pr_state', 'is', null), eb('pr_state', '!=', 'merged')]))
             .executeTakeFirst();
-        if (!unmerged) await closeMergedTask(itemId);
+        if (!unmerged && !(await worksOnPushOnlyRepo(itemId))) await closeMergedTask(itemId);
     }
     // counts_changed is what the item detail + list queries already refetch on.
     if (changed) broadcastSSE({ type: 'counts_changed', issueType: item.type, issueId: itemId }, itemScope(itemId));
+}
+
+/** True when one of the Task's repos has no PRs in Atlas, so its merge is never seen (and its branch may carry no link). */
+async function worksOnPushOnlyRepo(taskId: string): Promise<boolean> {
+    const task = await db.selectFrom('items').select(['project_id', 'repo_ids']).where('id', '=', taskId).executeTakeFirstOrThrow();
+    const repos = await projectReposService.forTask(task);
+    return repos.some((r) => providerFor(r.git_url).pr === null);
 }
 
 /**

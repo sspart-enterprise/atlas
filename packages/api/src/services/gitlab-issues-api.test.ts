@@ -72,7 +72,10 @@ describe('gitlab-issues-api', () => {
 
     it('refuses a redirect instead of following it with the token', async () => {
         const m = stub(() => new Response('', { status: 302, headers: { location: 'https://evil.example/x' } }));
-        await expect(listNotes(TOKEN, 'acme/api', 1)).rejects.toMatchObject({ kind: 'upstream_unavailable' });
+        const err = await listNotes(TOKEN, 'acme/api', 1).catch((e: unknown) => e);
+        expect(err).toMatchObject({ kind: 'upstream_unavailable' });
+        // GitLab answers a moved or renamed project's old path with a redirect.
+        expect((err as Error).message).toContain('moved or renamed');
         expect(m).toHaveBeenCalledTimes(1);
         expect(m.mock.calls[0]![1]!.redirect).toBe('manual');
     });

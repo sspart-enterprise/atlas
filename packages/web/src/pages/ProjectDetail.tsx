@@ -473,7 +473,10 @@ export function ProjectDetail() {
                         {currentTab === 'jira' && (
                             <>
                                 <ProjectGithubIssuesCard project={project} />
-                                <ProjectGithubIssuesCard project={project} tracker="gitlab" />
+                                {/* Its sources need a GitLab repo (they cascade with it), so with none the card is noise. */}
+                                {repos.some((r) => r.provider === 'gitlab') && (
+                                    <ProjectGithubIssuesCard project={project} tracker="gitlab" />
+                                )}
                                 <ProjectJiraCard project={project} />
                                 <JiraStatusMapCard key={project.id} project={project} />
                             </>

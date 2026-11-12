@@ -817,4 +817,27 @@ describe('ProjectDetail page', () => {
         // the invalidated queries refetch.
         expect(document.body).toBeTruthy();
     });
+
+    it('shows the GitLab Issues card on the Trackers tab only when the project has a GitLab repo', async () => {
+        let repos = [makeProjectRepo({ id: 'r1' })];
+        registerProjectMocks(
+            undefined,
+            http.get('http://localhost:3000/api/projects/p1/repos', () => HttpResponse.json(repos)),
+            http.get('http://localhost:3000/api/projects/p1/github-issue-sources', () => HttpResponse.json([])),
+            http.get('http://localhost:3000/api/projects/p1/gitlab-issue-sources', () => HttpResponse.json([]))
+        );
+        const route = (
+            <Routes>
+                <Route path="/projects/:id" element={<ProjectDetail />} />
+            </Routes>
+        );
+        const view = renderWithProviders(route, { initialEntries: ['/projects/p1?tab=jira'] });
+        expect(await screen.findByText('No GitHub Issues sources yet.')).toBeInTheDocument();
+        expect(screen.queryByText('GitLab Issues')).toBeNull();
+        view.unmount();
+
+        repos = [makeProjectRepo({ id: 'r1' }), makeProjectRepo({ id: 'r2', provider: 'gitlab', git_url: 'https://gitlab.com/acme/web.git' })];
+        renderWithProviders(route, { initialEntries: ['/projects/p1?tab=jira'] });
+        expect(await screen.findByText('No GitLab Issues sources yet.')).toBeInTheDocument();
+    });
 });

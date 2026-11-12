@@ -46,7 +46,7 @@ export async function glSend(method: string, path: string, token: string, body?:
     });
     if (r.status >= 300 && r.status < 400) {
         await r.text().catch(() => '');
-        throw new Error(`the GitLab API at ${new URL(gitlabApiBase()).host} answered ${r.status}: redirect refused`);
+        throw new Error(`the GitLab API at ${new URL(gitlabApiBase()).host} answered ${r.status}: redirect refused. A moved or renamed project redirects there: point the repo URL at its new path`);
     }
     return r;
 }

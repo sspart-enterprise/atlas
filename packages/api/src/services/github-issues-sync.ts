@@ -27,6 +27,7 @@ export function composeIssueDescription(issue: GhIssue, comments: GhComment[], r
 
 export const githubIssuesSync = createIssueBridge<GhIssue>({
     host: 'GitHub',
+    prNoun: 'Pull request',
     kind: 'github',
     keys: { repo: 'github_repo', n: 'number' },
     slug: githubRepoSlug,
@@ -45,7 +46,7 @@ export const githubIssuesSync = createIssueBridge<GhIssue>({
                       url: issue.html_url,
                       state: issue.state,
                       labels: issue.labels.map((l) => l.name),
-                      trusted: trusted(issue.author_association),
+                      trusted: () => Promise.resolve(trusted(issue.author_association)),
                   },
         // Comments the bridge did not post itself. Fetched only when the issue has any.
         async describe(issue, posted) {

@@ -210,7 +210,7 @@ describe('git-providers/gitlab', () => {
                     opened: false,
                     url: null,
                     alreadyExists: false,
-                    error: `GitLab request failed: the GitLab API at 127.0.0.1:${apiPort} answered 307: redirect refused`,
+                    error: `GitLab request failed: the GitLab API at 127.0.0.1:${apiPort} answered 307: redirect refused. A moved or renamed project redirects there: point the repo URL at its new path`,
                 });
                 expect(await gitlab.pr?.read('https://gitlab.com/acme/api/-/merge_requests/5', 'glpat-test')).toBeNull();
                 expect(seen).toEqual([]);

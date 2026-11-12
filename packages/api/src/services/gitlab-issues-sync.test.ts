@@ -219,6 +219,15 @@ describe('gitlabIssuesSync', () => {
         expect((await glRow()).state).toBe('closed');
     });
 
+    it("looks up the author's role only to import: an imported issue's next poll asks GitLab for no member", async () => {
+        issues = [issue(12)];
+        await sync();
+        expect(memberCalls).toBe(1);
+        issues = [issue(12, { title: 'Renamed' })];
+        await sync();
+        expect(memberCalls).toBe(1);
+    });
+
     it('an issue missing a source label is not imported', async () => {
         issues = [issue(12, { labels: ['cli'] })];
         expect((await sync()).imported).toBe(0);
@@ -243,7 +252,7 @@ describe('gitlabIssuesSync', () => {
             ])
             .execute();
         await gitlabIssuesSync.tick();
-        expect(posted[1]).toEqual({ iid: 12, body: `**Atlas ${task.id}**: done. Pull request: ${mr} (merged)` });
+        expect(posted[1]).toEqual({ iid: 12, body: `**Atlas ${task.id}**: done. Merge request: ${mr} (merged)` });
         expect(closed).toEqual([{ iid: 12, body: { state_event: 'close' } }]);
         expect(await glRow()).toMatchObject({ state: 'closed', pushed_status: 'done', posted_comment_ids: [1001, 1002] });
 
@@ -293,6 +302,20 @@ describe('gitlabIssuesSync', () => {
             await gitlabIssuesSync.tick();
             expect(posted).toHaveLength(0);
             await other.query(`select pg_advisory_unlock(hashtext('atlas:trackers:gitlab-issues'))`);
+            await gitlabIssuesSync.tick();
+            expect(posted).toHaveLength(1);
+        } finally {
+            await other.end();
+        }
+    });
+
+    it("GitHub's tracker lock does not hold up the GitLab tick: the two bridges lock independently", async () => {
+        issues = [issue(12)];
+        await sync();
+        const other = new pg.Client({ connectionString: process.env['DATABASE_URL'] });
+        await other.connect();
+        try {
+            await other.query(`select pg_advisory_lock(hashtext('atlas:trackers:github-issues'))`);
             await gitlabIssuesSync.tick();
             expect(posted).toHaveLength(1);
         } finally {

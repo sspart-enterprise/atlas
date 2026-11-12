@@ -22,6 +22,7 @@ function checkLabels(labels: string[]): void {
 
 export const gitlabIssuesSync = createIssueBridge<GlIssue>({
     host: 'GitLab',
+    prNoun: 'Merge request',
     kind: 'gitlab',
     keys: { repo: 'gitlab_project', n: 'iid' },
     // F20: the GitLab tracker reads GitLab repos only, whatever slug another provider would give.
@@ -52,7 +53,7 @@ export const gitlabIssuesSync = createIssueBridge<GlIssue>({
                     url: issue.web_url,
                     state: issue.state === 'opened' ? 'open' : 'closed',
                     labels: issue.labels,
-                    trusted: await isTrusted(issue.author),
+                    trusted: () => isTrusted(issue.author),
                 };
             },
             async describe(issue, posted) {

@@ -1480,13 +1480,17 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
     // a delivery that succeeded: a parked one re-runs on resume and posts then.
     if (item && result.branches.length && !result.failure) {
         const lines = result.branches.map((b) => `- ${b.repo}: \`${b.branch}\`${b.url ? ` — ${b.url}` : ''}`).join('\n');
+        const head = `**Branch pushed** (this git host has no pull-request support in Atlas):\n\n${lines}\n\n`;
         try {
-            await commentsService.create({
+            // A resume after a later step threw (cleanup) delivers again; this
+            // run's receipt is already on the Task, so it is not posted twice.
+            const posted = (await commentsService.list('task', item.id)).some((c) => c.body.startsWith(head) && c.created_at >= run.started_at);
+            if (!posted) await commentsService.create({
                 author: 'agent',
                 agent_id: null,
                 issue_type: 'task',
                 issue_id: item.id,
-                body: `**Branch pushed** (this git host has no pull-request support in Atlas):\n\n${lines}\n\n${body}`,
+                body: `${head}${body}`,
                 system: true,
             });
         } catch (err) {

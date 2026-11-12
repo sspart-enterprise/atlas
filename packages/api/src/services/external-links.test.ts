@@ -554,6 +554,29 @@ describe('PR state refresh', () => {
             expect(await statusOf('ATL-EPIC')).toBe('done');
         });
 
+        it('a pushed branch on a generic repo keeps a multi-repo Task open after its PR merges (ADR 0042)', async () => {
+            await externalLinks.create({ itemId: 'ATL-EPIC', url: 'https://git.example.com/acme/api/src/branch/atlas/x', linkKind: 'branch' });
+            await externalLinks.refreshPrStates('ATL-EPIC');
+            expect(await statusOf('ATL-EPIC')).toBe('in_review');
+        });
+
+        it('a Task that also works on a generic repo stays in review when its PRs merge, even with no branch link', async () => {
+            await testDb
+                .insertInto('project_repos')
+                .values({ id: 'repo-gen', project_id: 'p1', name: 'api', git_url: 'https://git.example.com/acme/api.git', git_path: '/tmp/api', credential_id: null })
+                .execute();
+            const firstRepo = (await testDb.selectFrom('project_repos').select('id').where('project_id', '=', 'p1').where('id', '!=', 'repo-gen').executeTakeFirstOrThrow()).id;
+            await testDb.updateTable('items').set({ repo_ids: JSON.stringify([firstRepo, 'repo-gen']) } as never).where('id', '=', 'ATL-EPIC').execute();
+            await externalLinks.refreshPrStates('ATL-EPIC');
+            expect(await statusOf('ATL-EPIC')).toBe('in_review');
+
+            // Only GitHub repos: the merge closes it as before.
+            await testDb.updateTable('items').set({ repo_ids: JSON.stringify([firstRepo]) } as never).where('id', '=', 'ATL-EPIC').execute();
+            await testDb.updateTable('item_external_links').set({ pr_state: null }).where('item_id', '=', 'ATL-EPIC').execute();
+            await externalLinks.refreshPrStates('ATL-EPIC');
+            expect(await statusOf('ATL-EPIC')).toBe('done');
+        });
+
         it("checks each PR with the credential of the repo it belongs to", async () => {
             await testDb
                 .insertInto('credentials')

@@ -128,6 +128,16 @@ describe('buildConstitutionMarkdown', () => {
         expect(out).not.toContain('submit_review');
     });
 
+    // ADR 0042: on a GitLab runner logged into glab, an agent opening its
+    // own MR would duplicate the one delivery opens.
+    it('forbids opening a PR or MR by hand on every provider, and names no single host', () => {
+        const out = buildConstitutionMarkdown([]);
+        for (const cmd of ['`git push`', '`gh pr create`', '`gh pr edit`', '`glab mr create`', '`glab mr update`']) expect(out).toContain(cmd);
+        expect(out).toContain('merge request');
+        expect(out).toContain('stored git credential');
+        expect(out).not.toContain('stored GitHub credential');
+    });
+
     // Workstream #5 — strengthen the no-sub-agents clause with the failure
     // mode the Owner actually observed (sub-agents not closing cleanly,
     // burning tokens, orphaning work outside orchestrator visibility).
