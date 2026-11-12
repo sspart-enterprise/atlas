@@ -131,7 +131,7 @@ test.describe('/notifications — every event type', () => {
         await expect(logRow(page, 'External-only reminder fire')).toContainText('⚠ Forbidden: bot was blocked');
         await page.getByRole('tab', { name: 'In-App Feed' }).click();
         await expect(page).toHaveURL(/tab=in-app/);
-        await expect(page.getByText('Nothing here yet.')).toBeVisible();
+        await expect(page.getByText('Nothing here', { exact: true })).toBeVisible();
         await expect(badge(page)).not.toContainText(/\d/);
     });
 });
@@ -328,7 +328,7 @@ test.describe('/notifications — In-App Feed', () => {
         await page.reload();
         await expect(page.getByRole('alert')).toHaveCount(0);
         await pills.getByRole('button', { name: /^Needs You/ }).click();
-        await expect(page.getByText('Nothing here yet.')).toBeVisible();
+        await expect(page.getByText('Nothing here', { exact: true })).toBeVisible();
         sql(`DELETE FROM notifications`);
         insertNotifications([{ event_type: 'jira_sync', message: 'Only one', kind: 'needs_you' }]);
         await page.reload();
@@ -433,7 +433,7 @@ test.describe('/notifications — live', () => {
 
     test('a workflow park arrives over SSE with the badge; the reply that moves the item on drops it', async ({ page, request }) => {
         await goto(page, '/notifications?tab=in-app');
-        await expect(page.getByText('Nothing here yet.')).toBeVisible();
+        await expect(page.getByText('Nothing here', { exact: true })).toBeVisible();
         await expect(badge(page)).not.toContainText(/\d/);
 
         const stamp = Date.now();

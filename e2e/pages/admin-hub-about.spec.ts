@@ -15,7 +15,7 @@ test.describe('Admin hub and About', () => {
 
         await page.getByRole('tab', { name: 'Teams' }).click();
         await expect(page).toHaveURL(/\/admin\/teams$/);
-        await expect(page.getByRole('button', { name: 'New team' })).toBeVisible();
+        await expect(page.getByTestId('page-header-actions').getByRole('button', { name: 'New team' })).toBeVisible();
         await expect(page.getByTestId('nav-item-admin')).toHaveAttribute('aria-current', 'page');
     });
 

@@ -106,6 +106,8 @@ test.afterAll(async ({ request }) => {
     if (ids.published) await request.delete(`${API}/api/marketplace/workflows/${ids.published}`);
     if (ids.workflow) {
         const items = sql(`SELECT item_id FROM workflow_runs WHERE workflow_id = '${ids.workflow}'`).map((r) => r[0]);
+        // Their agent runs too: analytics-base-seed.spec.ts, next in the run, wants none left.
+        sql(`DELETE FROM agent_runs WHERE workflow_run_id IN (SELECT id FROM workflow_runs WHERE workflow_id = '${ids.workflow}')`);
         sql(`DELETE FROM workflow_runs WHERE workflow_id = '${ids.workflow}'`);
         await request.delete(`${API}/api/workflows/${ids.workflow}`);
         for (const id of items) await request.delete(`${API}/api/tasks/${id}`);

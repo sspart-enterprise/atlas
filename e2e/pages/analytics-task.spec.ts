@@ -7,7 +7,8 @@ import { goto } from '../helpers/nav.js';
 test.describe('/analytics/task/:taskId', () => {
     test('renders the Task title', async ({ page }) => {
         await goto(page, '/analytics/task/ETM-1');
-        await expect(page.getByText('E2E linked task', { exact: true }).first()).toBeVisible();
+        // The title is the page's h1 since c0f2c579 (W11 Task 14), after a decorative icon.
+        await expect(page.getByRole('heading', { level: 1, name: 'E2E linked task' })).toBeVisible();
     });
 
     test('child-items table section is present in the DOM', async ({ page }) => {

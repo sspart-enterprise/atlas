@@ -38,7 +38,7 @@ test.describe('Teams: access to a group of projects', () => {
 
             // Admin → Teams: create the team and add Tia as a viewer.
             await goto(page, '/admin/teams');
-            await page.getByRole('button', { name: 'New team' }).click();
+            await page.getByTestId('page-header-actions').getByRole('button', { name: 'New team' }).click();
             await page.getByLabel('Team name', { exact: false }).fill(teamName);
             await page.getByRole('button', { name: 'Create team' }).click();
             const card = page.getByTestId(`team-${teamName}`);
@@ -101,7 +101,7 @@ test.describe('Teams: access to a group of projects', () => {
         const group = `engineering-${stamp}`;
         try {
             await goto(page, '/admin/teams');
-            await page.getByRole('button', { name: 'New team' }).click();
+            await page.getByTestId('page-header-actions').getByRole('button', { name: 'New team' }).click();
             await page.getByLabel('Team name', { exact: false }).fill(teamName);
             await page.getByLabel('IdP group').fill(group);
             await page.getByRole('button', { name: 'Create team' }).click();

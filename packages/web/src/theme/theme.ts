@@ -203,6 +203,13 @@ export function createAtlasTheme(mode: ThemeMode): Theme {
                 },
             },
 
+            // MUI's unselected toggle text (action.active, 54% black) is under 4.5:1 on paper.
+            MuiToggleButton: {
+                styleOverrides: {
+                    root: { '&:not(.Mui-selected)': { color: raw.slate60 } },
+                },
+            },
+
             MuiTooltip: {
                 styleOverrides: {
                     tooltip: {

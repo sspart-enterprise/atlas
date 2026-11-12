@@ -416,14 +416,15 @@ async function ensureMany(request: APIRequestContext): Promise<string> {
 }
 
 test.describe('/tasks', () => {
-    test('no projects at all: "No projects yet" / "Create a project first, then add tasks." / Go to Projects', async ({ page }) => {
+    // Empty-state copy and action from c0f2c579 (W11 Task 14): an admin gets New project, which opens the modal.
+    test('no projects at all: "No projects yet", why, and New project for an admin', async ({ page }) => {
         await page.route(/\/api\/projects$/, (r) => (r.request().method() === 'GET' ? r.fulfill({ json: [] }) : r.continue()));
         await goto(page, '/tasks');
         await expect(page.getByText('No projects yet')).toBeVisible();
-        await expect(page.getByText('Create a project first, then add tasks.')).toBeVisible();
+        await expect(page.getByText('Tasks belong to a project. Admins add projects; members join one.')).toBeVisible();
         await expect(page.getByRole('button', { name: 'New task' }).first()).toBeDisabled();
-        await page.getByRole('button', { name: 'Go to Projects' }).click();
-        await expect(page).toHaveURL(/\/projects$/);
+        await page.getByRole('button', { name: 'New project', exact: true }).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
     });
 
     test('65 Tasks on "all" rows: the table virtualises, and scrolling reaches the last one', async ({ page, request }) => {

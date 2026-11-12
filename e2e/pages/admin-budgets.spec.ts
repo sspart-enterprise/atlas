@@ -40,7 +40,7 @@ test.describe('Admin → Budgets', () => {
 
         await goto(page, '/admin/budgets');
         await expect(page.getByRole('heading', { name: 'Budgets' })).toBeVisible();
-        await page.getByRole('button', { name: 'Add budget' }).click();
+        await page.getByTestId('page-header-actions').getByRole('button', { name: 'Add budget' }).click();
         const dialog = page.getByRole('dialog', { name: 'Add budget' });
         await dialog.getByRole('spinbutton', { name: 'Monthly budget (USD)' }).fill('0.01');
         await dialog.getByRole('button', { name: 'Save' }).click();
@@ -59,6 +59,8 @@ test.describe('Admin → Budgets', () => {
         await goto(page, '/admin/budgets');
         await page.getByRole('table', { name: 'Budgets' }).getByRole('row', { name: /Organisation/ }).getByRole('button', { name: 'Remove' }).click();
         await expect(page.getByText('Budget removed')).toBeVisible();
-        await expect(page.getByText('No budgets yet. Spend is not capped.')).toBeVisible();
+        // Empty state from c0f2c579 (W11 Task 14).
+        await expect(page.getByText('No budgets yet', { exact: true })).toBeVisible();
+        await expect(page.getByText(/^Spend is not capped\./)).toBeVisible();
     });
 });

@@ -61,6 +61,8 @@ async function tabThrough(page: Page, max: number): Promise<string[]> {
 async function cleanup(request: APIRequestContext) {
     for (const [id] of sql(`SELECT id FROM projects WHERE issue_key_prefix = 'KBQ'`)) {
         for (const [wf] of sql(`SELECT id FROM workflows WHERE project_id = '${id}'`)) {
+            // Their agent runs too: analytics-base-seed.spec.ts, next in the run, wants none left.
+            sql(`DELETE FROM agent_runs WHERE workflow_run_id IN (SELECT id FROM workflow_runs WHERE workflow_id = '${wf}')`);
             sql(`DELETE FROM workflow_runs WHERE workflow_id = '${wf}'`);
             await request.delete(`${API}/api/workflows/${wf}`);
         }

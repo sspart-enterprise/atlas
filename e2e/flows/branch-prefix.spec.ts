@@ -32,7 +32,8 @@ test.afterAll(async ({ request }) => cleanup(request));
 test('the Setup tab saves a branch prefix and a new terminal branch uses it', async ({ page, request }) => {
     await goto(page, `/projects/${projectId}?tab=setup`);
     const field = page.getByRole('textbox', { name: 'Branch prefix' });
-    const save = page.getByRole('button', { name: 'Save', exact: true });
+    // The Setup tab has two Save buttons since 31754ed0 (Required tools): take the one after the field.
+    const save = field.locator('xpath=following::button[normalize-space()="Save"][1]');
     await expect(field).toHaveValue('atlas');
     await expect(page.getByText('atlas/wf/BPX-12')).toBeVisible();
     await expect(save).toBeDisabled();
