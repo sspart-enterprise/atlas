@@ -246,3 +246,14 @@ describe('agent run writes', () => {
         await expect(custom('POST /api/run/:id/stop').custom(req, user(bob))).resolves.toBeUndefined();
     });
 });
+
+// Wave 11: project settings and the setup test are a person's, never an agent's (review M10, F8).
+describe('Wave 11 run-token refusals', () => {
+    it.each([
+        ['PATCH /api/projects/:id', 'A run token cannot change project settings'],
+        ['POST /api/projects/:id/repos/:repoId/setup-test', 'A run token cannot reveal a secret'],
+    ])('%s refuses a run token and lets a person through', async (key, message) => {
+        await expect(check(key)(rq({}), 'admin', run())).rejects.toMatchObject({ status: 403, message });
+        await expect(check(key)(rq({}), 'admin', user(alice))).resolves.toBeUndefined();
+    });
+});
