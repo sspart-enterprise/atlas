@@ -298,7 +298,9 @@ atlas-runner run --name laptop
   included; Atlas's own variables win over a key of the same name. The values never leave the
   machine: the server receives only the key names, and the runner masks any value of 8 or more
   characters (4 or more when the key looks like a secret) as `***` in everything it reports. The
-  runner will not start while the file is readable by other users (`chmod 600` it). Edit the file,
+  runner will not start while the file is readable by other users (`chmod 600` it). Values are
+  literal: no `$VAR` expansion (write a `PATH` as the full list of absolute folders), and no
+  `# comment` after a value. Edit the file,
   then press **Re-check** on the runner's page; no restart needed (ADR 0049).
 - The runner reports the toolchains it finds (`node`, `pnpm`, `npm`, `python3`, `java`, `go`,
   `dotnet`, `docker`, `make`). To report more, start it with `ATLAS_RUNNER_TOOLS`, a

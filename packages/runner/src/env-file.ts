@@ -15,6 +15,7 @@ export interface IEnvFile {
 export const ENV_FILE_HEADER = [
     '# Environment for every job this runner starts: KEY=VALUE, one per line.',
     '# Values stay on this machine. Atlas receives only the key names.',
+    '# Values are literal: no $VAR expansion (use absolute paths), no comment after a value.',
     '# JAVA_HOME=/usr/lib/jvm/temurin-21',
     '# HTTPS_PROXY=http://proxy.example.com:3128',
     '',
