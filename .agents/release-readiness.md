@@ -46,7 +46,7 @@ A test that passes only on a clean machine is a failing test: U5 must pass with 
 | E3 | Real runner process | `pnpm -F @atlas/api test:runner-e2e` | the real `atlas-runner` CLI runs a Delivery Task, terminal and merge end to end, a Bitbucket Task in runner mode (runner pushes, server opens the PR) (pending test phase), and a GitLab Task through the runner's `glab` (the PR body carries the run receipt; a runner is sent only the secrets its setup script references); and (`two-replicas.e2e.ts`, same command) two API replicas behind one front share SSE, the minute tick and a runner, and a Task survives killing the replica that drove it |
 | E4 | On-prem lifecycle | `scripts/docker-drill.sh` | clean install, upgrade over the same volumes (applies every new migration), backup → destroy → restore, restart, two replicas behind Caddy (`deploy/docker-compose.ha.yml`: both serve, one setup token, killing one keeps the session and writes working, its row is claimed, a graceful stop returns no non-200), container hygiene, the trial stack, and the shared-runner image (`runner`: builds `deploy/runner`, every pinned CLI (incl. `glab`) and `gh` answer `--version`) |
 
-## 5. Product promise — golden path G1–G15
+## 5. Product promise — golden path G1–G16
 
 Every step of the golden path in `functional-checklist.md` names a test above; the
 golden path passes when all of those tests pass in sections 2 and 4. G1 (Docker install)
@@ -64,6 +64,8 @@ Each feature in the release has its own row, proven both by tests and once by ha
 | Bitbucket Cloud and Data Center pull requests (ADR 0042 amendment) | the tests in functional-checklist G9c | by hand: a real `bitbucket.org` repo with an access token and a real Data Center (8.x or later) with an HTTP access token, one PR merged and one failed build followed on each; see the pilot checklist (P3b): DC Bearer over git HTTPS, DC `/rest/build-status/1.0/commits/{sha}`, DC `~user` personal keys lower-case, Cloud short-hash to full SHA resolution, Cloud access-token push over git |
 | Generic git, push only (ADR 0042) | `git-providers.test.ts` (generic), `project-repos.test.ts` (branch link template), `workflow-engine.integration.test.ts` (generic delivery), `git-credentials.test.ts` (host-scoped extraheader), `routes/projects.test.ts` case h, `e2e/flows/generic-git-delivery.spec.ts` | on a Gitea or Azure Repos repo: a Task pushes its branch, shows **Branch pushed** with the template's link, and posts the receipt as a comment |
 | Guard-rails Discard rolls back | `Guardrails.test.tsx` "Discard rolls edits, adds and deletes back…", `e2e/flows/guardrails-global.spec.ts` | edit, delete, add, Discard: the rules are as before |
+| SAML 2.0 SSO (ADR 0043) | test phase (pending): `routes/saml.test.ts` (XSW1–8, comment injection, unsigned assertion, two assertions, foreign key and stripped KeyInfo, expiry and skew, audience, issuer, Destination and Recipient, replay across two app instances, SHA-1, InResponseTo, IdP-initiated with a foreign RelayState, rotation), `services/saml-cache.test.ts`, `services/saml-metadata.test.ts`, `AdminSso.test.tsx`, `e2e/flows/saml-login.spec.ts` | with a real Okta and a real Entra ID tenant: configure from their metadata, sign in from Atlas and from the app tile (switch on), confirm the team mapping, rotate the certificate |
+| SCIM 2.0 (ADR 0044) | test phase (pending): `routes/scim.test.ts` (Okta and Entra request shapes), `services/scim.test.ts`, `e2e/flows/scim-deprovision.spec.ts` | Okta "Test API credentials" and Entra "Test connection" pass; assign, update, unassign a person and push a group from each; unassigning signs them out within one request |
 
 ## 7. Hygiene
 
@@ -82,6 +84,7 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 - Real GitLab (gitlab.com and self-managed) and a real `glab`; a real generic git host (Gitea, Azure Repos) — mocked by the fake GitLab API (port 6093), `fake-glab.cjs` and a local bare origin.
 - Real Bitbucket Cloud and Bitbucket Data Center (fakes on ports 6095 and 6096); the pilot checklist rows are in P3b.
 - Real Claude / Copilot / Codex CLIs and their billing (every test uses fakes on purpose; Codex's event and rollout formats are also unverified against a live run, see section 6).
+- A real SAML IdP and SCIM client (Okta, Entra ID) — mocked by `_mock-saml.ts` and `_scim-requests.ts` (pending test phase).
 - Windows PowerShell 5.1 setup scripts, and `scripts/bootstrap.ps1`.
 - Load: many runners and concurrent Tasks against one server.
 

@@ -146,6 +146,85 @@ send rather than receiving the password in clear. Certificates are always verifi
 server uses a private CA, mount its certificate and set `NODE_EXTRA_CA_CERTS=/path/to/ca.pem` on the
 server container. The server needs outbound access to the mail server.
 
+## 4a. Single sign-on (SAML 2.0)
+
+Atlas also signs people in with SAML 2.0 (Okta, Entra ID, any SAML IdP). One protocol is active at a time: choose **SAML 2.0** on **Admin → SSO**. The OIDC settings are kept, so you can switch back. People who signed in by OIDC are linked by email on their first SAML sign-in and keep their role, teams and Tasks. The allowed email domains and the admin group are shared with OIDC.
+
+What to give the IdP (shown with copy buttons on **Admin → SSO**; replace `atlas.acme.com` with your `ATLAS_PUBLIC_URL`):
+
+| Field | Value |
+|---|---|
+| Entity ID (Audience) | `https://atlas.acme.com/api/auth/saml/metadata` |
+| ACS URL (Reply URL, Single sign-on URL) | `https://atlas.acme.com/api/auth/saml/acs` |
+| SP metadata | the Entity ID URL above serves it as XML, for IdPs that import it |
+
+The ACS URL is compared as an exact string: scheme, host and port must equal `ATLAS_PUBLIC_URL`, with no trailing slash. Atlas never fetches your IdP's metadata URL: download the metadata and paste it (or upload the file) into **Admin → SSO**. Metadata with XML comments is refused: delete them first.
+
+**Attributes** Atlas reads: `email`, `displayName` and `groups`. Entra's long claim names work too. If the Name ID is an email address Atlas uses it when no email attribute is sent. A **Transient** Name ID is refused: use **Persistent** or **EmailAddress**.
+
+### Okta
+
+1. **Applications → Create App Integration → SAML 2.0.**
+2. **Single sign-on URL** = the ACS URL. **Audience URI (SP Entity ID)** = the Entity ID. Name ID format **Persistent** or **EmailAddress**, not Transient.
+3. Attribute statements: `email` = `user.email`, `displayName` = `user.displayName`. Group attribute statement: name `groups`, with a filter that matches the groups you want sent (for example the Atlas groups).
+4. After saving, open **Sign On**, copy the **Metadata URL**, open it in a browser, save the XML to a file, and paste it into **Admin → SSO**. Assign people or groups to the app.
+
+### Entra ID
+
+1. **Enterprise applications → New application → Create your own**, then **Single sign-on → SAML**.
+2. **Identifier (Entity ID)** = the Entity ID. **Reply URL (ACS)** = the ACS URL.
+3. Attributes and claims: `email` = `user.mail`, `displayName` = `user.displayname`. **Unique User Identifier** = `user.objectid` is recommended: a UPN that changes would otherwise orphan the person's link.
+4. Add a groups claim, **Groups assigned to the application**. Group values are Object IDs, not names: put the Object ID in **Admin group** and in a team's **IdP group**. (Groups assigned to the application avoids the "overage" case, where more than 200 groups arrive as a link that Atlas reads as groups unknown.)
+5. Download **Federation Metadata XML** and paste it into **Admin → SSO**.
+
+### Groups and teams
+
+They behave as in OIDC (§4, Groups): at each sign-in a person joins the teams whose **IdP group** they are in and leaves those they are not in. If the assertion carries no groups attribute, teams and role are left alone.
+
+### Certificate rotation
+
+Add the new signing certificate in the IdP, then paste the IdP's new metadata into **Admin → SSO**. Atlas keeps both certificates until the next paste, so sign-in works throughout; paste the metadata once more after the IdP drops the old one.
+
+### IdP-initiated sign-in (app tile)
+
+**Allow IdP-initiated sign-in** lets people start from the Okta or Microsoft app tile. **Off is safer, and it is off by default:** with it on, a signed response posted from a foreign page can sign a browser in (login CSRF), because there is no Atlas request to bind it to. Turn it on only if people need the tile. Sign-in from Atlas works either way.
+
+Known limit: if the IdP changes a person's Name ID, sign-in fails with "sso_failed" until an admin clears their link.
+
+## 4b. SCIM provisioning
+
+SCIM 2.0 lets the IdP create, update and deactivate people and push groups as teams. It works with OIDC or SAML sign-in. It never sees, changes or links an account with a local password (the break-glass admin).
+
+1. **Admin → SSO → SCIM tokens → New token.** Label it (for example `Okta`). Copy the secret from the dialog: **it is shown once**. Only its hash is stored.
+2. **Base URL** (shown on the same card): `https://atlas.acme.com/api/scim/v2`.
+3. Rotation: create a new token, paste it into the IdP, revoke the old one. A revoked token fails at its next request.
+
+### Okta
+
+**Provisioning → Integration → Configure API integration** (the app must have SCIM 2.0 enabled), then:
+
+- SCIM connector base URL = the base URL. Unique identifier field for users = `userName`.
+- Supported provisioning actions: **Push New Users**, **Push Profile Updates**, **Push Groups**.
+- Authentication mode: **HTTP Header**, Authorization = `Bearer <token>`. Use **Test API Credentials**.
+- **To App**: enable **Create Users**, **Update User Attributes**, **Deactivate Users**. Push groups from **Push Groups**.
+
+### Entra ID
+
+**Provisioning → Automatic.** **Tenant URL** = the base URL, **Secret Token** = the token, **Test Connection**. The default attribute mappings work: Atlas stores `userName`, `externalId`, `displayName`, the name parts and the primary email, and ignores the rest (title, addresses, manager and so on) without error. Add the groups mapping if you want groups: it uses the group's Object ID as `externalId`, the same value the SAML groups claim carries.
+
+### What it does
+
+- A created person is a **member** and takes a licence seat at once, before their first sign-in (a create with no free seat fails with 409). Role changes stay in Atlas (the admin group).
+- **A group pushed from the IdP becomes a team** whose IdP group is the group's Object ID (Entra) or name (Okta). Pushing adds members; it never changes a role. Members who are not yet provisioned, or who are break-glass accounts, are skipped. Removing a group from the push unmaps the team (**IdP group** cleared) but keeps the team, its projects and people.
+- **Deactivating a person** (unassign, or `active: false`) in the same request: signs them out, pauses their terminals (kept on disk, not stopped, so nothing is pushed in their name), revokes their runners, refuses their run and terminal tokens, closes their live streams and frees their seat. Agent runs they had already started finish. Reactivating is manual: **Admin → Users**.
+- Every SCIM change is in **Admin → Audit log** as System, with `via: scim`.
+
+Known limits:
+
+- SCIM **does not check the allowed email domains** when it creates a person (SSO sign-in does). Anyone you assign in the IdP gets an account and a seat; scope your IdP assignments accordingly.
+- After a group is **removed** (DELETE), its team keeps its name, so pushing the same group again answers 409 until an admin sets **IdP group** on that team in **Admin → Teams**.
+- There is no throttle on failed SCIM tokens; the token carries 256 bits.
+
 ## 5. Licence
 
 The licence sets the number of seats (active people) and the expiry date. Without one, Atlas lets
