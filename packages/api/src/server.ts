@@ -55,6 +55,7 @@ import { ApiError, asErrorBody } from './utils/errors.js';
 import { publicOrigin, registerPrincipalHook } from './services/principal.js';
 import { registerAuthz } from './services/authz.js';
 import { authRoutes } from './routes/auth.js';
+import { samlRoutes } from './routes/saml.js';
 import { licenseRoutes } from './routes/license.js';
 import { aboutRoutes } from './routes/about.js';
 import { usersRoutes } from './routes/users.js';
@@ -400,6 +401,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
 
     registerWorkflowItemLock(server);
     await server.register(authRoutes);
+    await server.register(samlRoutes);
     await server.register(licenseRoutes);
     await server.register(aboutRoutes);
     await server.register(usersRoutes);

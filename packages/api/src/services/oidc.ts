@@ -39,6 +39,7 @@ async function orgOidc() {
     return db
         .selectFrom('org_settings')
         .select([
+            'sso_protocol',
             'oidc_issuer',
             'oidc_client_id',
             'oidc_client_secret_enc',
@@ -53,6 +54,8 @@ async function orgOidc() {
 
 async function getOidcConfig(): Promise<client.Configuration> {
     const o = await orgOidc();
+    // Decision 9: one protocol at a time. Both /start and the callback come through here.
+    if (o.sso_protocol === 'saml') throw new SsoLoginError('sso_failed', 'SAML is the active single sign-on protocol');
     if (!o.oidc_issuer || !o.oidc_client_id || !o.oidc_client_secret_enc) {
         throw new SsoLoginError('oidc_failed', 'single sign-on is not configured');
     }

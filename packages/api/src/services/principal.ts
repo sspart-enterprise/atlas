@@ -36,6 +36,9 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
     'POST /api/auth/login',
     'GET /api/auth/oidc/start',
     'GET /api/auth/oidc/callback',
+    'GET /api/auth/saml/start',
+    'POST /api/auth/saml/acs',
+    'GET /api/auth/saml/metadata',
     // `atlas-runner configure`: no account on that machine yet.
     'POST /api/runners/device-code',
     // `npm i -g <server>/runner/atlas-runner.tgz`.
@@ -43,8 +46,17 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
     'POST /api/runners/device-code/token',
 ]);
 
-/** Public writes a non-browser client makes: no cookie is involved, so no Origin to check. */
-const ORIGINLESS_ROUTES: ReadonlySet<string> = new Set(['POST /api/runners/device-code', 'POST /api/runners/device-code/token']);
+/**
+ * Public writes with no Origin of ours to check: a non-browser client's (no
+ * cookie involved), and the SAML ACS, which the IdP's page POSTs from its own
+ * origin; the ACS's own checks (signature, request ID bound to the browser by
+ * the flow cookie) stand in for the Origin check.
+ */
+const ORIGINLESS_ROUTES: ReadonlySet<string> = new Set([
+    'POST /api/runners/device-code',
+    'POST /api/runners/device-code/token',
+    'POST /api/auth/saml/acs',
+]);
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
