@@ -2,22 +2,35 @@ import type * as ChildProcess from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The CLIs on this machine are faked: which ones exist is the input under test.
-const h = vi.hoisted(() => ({ present: new Set<string>(), ghLoggedIn: true, glabLoggedIn: true, calls: [] as Array<{ bin: string; shell: boolean }> }));
+const h = vi.hoisted(() => ({
+    present: new Set<string>(),
+    ghLoggedIn: true,
+    glabLoggedIn: true,
+    calls: [] as Array<{ bin: string; shell: boolean; args: string[] }>,
+    /** A tool found only when the spawn's PATH carries this folder (the env file's PATH). */
+    onEnvPath: new Map<string, string>(),
+    /** A tool that prints its version on stderr (`java -version`). */
+    stderrOnly: new Set<string>(),
+    /** A tool whose version line is this text. */
+    custom: new Map<string, string>(),
+}));
 vi.mock('node:child_process', async (importOriginal) => {
     const real = await importOriginal<typeof ChildProcess>();
     const { promisify } = await import('node:util');
     const execFile = Object.assign(() => undefined, {
-        [promisify.custom]: async (file: string, fileArgs: string[], opts: { shell: boolean }) => {
+        [promisify.custom]: async (file: string, fileArgs: string[], opts: { shell: boolean; env?: NodeJS.ProcessEnv }) => {
             // Shell + an args array is deprecated (DEP0190): a shell call gets one command line and no args.
             if (opts.shell && fileArgs.length) throw new Error('shell with an args array');
             const [bin = '', ...args] = opts.shell ? file.split(' ') : [file, ...fileArgs];
-            h.calls.push({ bin, shell: opts.shell });
-            if (!h.present.has(bin)) throw new Error(`${bin}: not found`);
+            h.calls.push({ bin, shell: opts.shell, args });
+            const dir = h.onEnvPath.get(bin);
+            if (!h.present.has(bin) && !(dir && opts.env?.['PATH']?.split(':').includes(dir))) throw new Error(`${bin}: not found`);
             if (args[0] === 'auth') {
                 if (!(bin === 'glab' ? h.glabLoggedIn : h.ghLoggedIn)) throw new Error('not logged in');
                 return { stdout: '', stderr: '' };
             }
-            return { stdout: `${bin} version 1.2.3\r\nsecond line\n`, stderr: '' };
+            const text = h.custom.get(bin) ?? `${bin} version 1.2.3\r\nsecond line\n`;
+            return h.stderrOnly.has(bin) ? { stdout: '\n', stderr: text } : { stdout: text, stderr: '' };
         },
     });
     return { ...real, execFile };
@@ -30,7 +43,13 @@ afterEach(() => {
     process.env = { ...saved };
     Object.defineProperty(process, 'platform', { value: realPlatform });
     h.calls.length = 0;
+    h.onEnvPath.clear();
+    h.stderrOnly.clear();
+    h.custom.clear();
 });
+
+/** The keys every probe reports beyond the CLIs (W10 gemini, W11 toolchains, logins and env). */
+const noLogins = { claude: null, codex: null, copilot: null, gemini: null };
 
 describe('probeCapabilities', () => {
     it('reports every CLI it finds, their first version line and the gh login', async () => {
@@ -44,9 +63,16 @@ describe('probeCapabilities', () => {
             copilot: true,
             ollama: true,
             codex: false,
+            gemini: false,
             versions: { git: 'git version 1.2.3', gh: 'gh version 1.2.3', claude: 'claude version 1.2.3', copilot: 'copilot version 1.2.3' },
-            logged_in: { gh: true, glab: null },
+            // W11 (7c3a2ddd): logins of the AI CLIs are null until pilot P12 fills LOGIN_CHECKS.
+            logged_in: { gh: true, glab: null, ...noLogins },
             simulated: false,
+            arch: process.arch,
+            tools: {},
+            env_keys: [],
+            env_file: '',
+            probed_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
         });
         expect(h.calls.every((c) => c.shell === (realPlatform === 'win32'))).toBe(true);
     });
@@ -66,7 +92,7 @@ describe('probeCapabilities', () => {
         h.glabLoggedIn = false;
         expect(await probeCapabilities(true)).toMatchObject({ gh: true, glab: true, logged_in: { gh: true, glab: false }, versions: { glab: 'glab version 1.2.3' } });
         h.glabLoggedIn = true;
-        expect((await probeCapabilities(true)).logged_in).toEqual({ gh: true, glab: true });
+        expect((await probeCapabilities(true)).logged_in).toEqual({ gh: true, glab: true, ...noLogins });
     });
 
     it('probes the CLI binaries the runner is configured to spawn', async () => {
@@ -84,6 +110,68 @@ describe('probeCapabilities', () => {
         expect(caps.versions['codex']).toBe('/opt/codex/bin/codex version 1.2.3');
         expect(caps.claude).toBe(false);
         expect(h.calls.some((c) => c.bin === 'codex')).toBe(false);
+    });
+});
+
+describe('probeCapabilities: toolchains and env (W11 Task 3)', () => {
+    const emptyFile = { path: '', env: {}, keys: [], warnings: [] };
+
+    it('reports the nine tools it finds with their version line; java and go use their own flag', async () => {
+        h.present = new Set(['node', 'pnpm', 'make', 'java', 'go']);
+        h.stderrOnly.add('java');
+        h.custom.set('java', 'openjdk version "21.0.2" 2024-01-16\nOpenJDK Runtime');
+        const caps = await probeCapabilities(true, emptyFile);
+        expect(caps.tools).toEqual({
+            node: 'node version 1.2.3',
+            pnpm: 'pnpm version 1.2.3',
+            make: 'make version 1.2.3',
+            java: 'openjdk version "21.0.2" 2024-01-16',
+            go: 'go version 1.2.3',
+        });
+        expect(h.calls.find((c) => c.bin === 'java')?.args).toEqual(['-version']);
+        expect(h.calls.find((c) => c.bin === 'go')?.args).toEqual(['version']);
+        expect(h.calls.find((c) => c.bin === 'node')?.args).toEqual(['--version']);
+    });
+
+    it('ATLAS_RUNNER_TOOLS adds valid names only, once each', async () => {
+        process.env['ATLAS_RUNNER_TOOLS'] = 'terraform, Bad Name ,kubectl,node,';
+        h.present = new Set(['terraform', 'kubectl']);
+        const caps = await probeCapabilities(true, emptyFile);
+        expect(caps.tools).toEqual({ terraform: 'terraform version 1.2.3', kubectl: 'kubectl version 1.2.3' });
+        expect(h.calls.filter((c) => c.bin === 'node')).toHaveLength(1);
+        expect(h.calls.some((c) => c.bin === 'Bad' || c.bin === 'Bad Name')).toBe(false);
+    });
+
+    it('a tool only on the env-file PATH is found; arch, env keys, env file and probe time are reported', async () => {
+        h.present = new Set();
+        h.onEnvPath.set('mvn', '/opt/maven/bin');
+        process.env['ATLAS_RUNNER_TOOLS'] = 'mvn';
+        const file = { path: '/home/u/.atlas-runner/laptop/env', env: { PATH: '/opt/maven/bin:/usr/bin', JAVA_HOME: '/opt/jdk' }, keys: ['JAVA_HOME', 'PATH'], warnings: [] };
+        const caps = await probeCapabilities(true, file);
+        expect(caps).toMatchObject({ arch: process.arch, tools: { mvn: 'mvn version 1.2.3' }, env_keys: ['JAVA_HOME', 'PATH'], env_file: '/home/u/.atlas-runner/laptop/env' });
+        expect(Date.parse(caps.probed_at)).toBeGreaterThan(Date.now() - 60_000);
+        // Without the env file the same tool is not found.
+        expect((await probeCapabilities(true, emptyFile)).tools).toEqual({});
+    });
+
+    it('caps a version line at 200 characters; a tool that prints nothing counts as found with an empty line', async () => {
+        h.present = new Set(['make', 'docker']);
+        h.custom.set('make', 'x'.repeat(500));
+        h.custom.set('docker', '');
+        const caps = await probeCapabilities(true, emptyFile);
+        expect(caps.tools['make']).toBe('x'.repeat(200));
+        // Present with '' (not absent): dispatch reads presence with Object.hasOwn (review M4).
+        expect(Object.hasOwn(caps.tools, 'docker')).toBe(true);
+        expect(caps.tools['docker']).toBe('');
+    });
+
+    it('reports gemini when its binary answers --version (W10 Task 8)', async () => {
+        process.env['ATLAS_GEMINI_BINARY'] = '/opt/gemini';
+        h.present = new Set(['/opt/gemini']);
+        const caps = await probeCapabilities(true, emptyFile);
+        expect(caps.gemini).toBe(true);
+        expect(caps.versions['gemini']).toBe('/opt/gemini version 1.2.3');
+        expect(caps.logged_in.gemini).toBeNull();
     });
 });
 

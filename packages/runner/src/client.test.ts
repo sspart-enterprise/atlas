@@ -174,14 +174,16 @@ function base(url: string, extra: Partial<Parameters<typeof startRunner>[0]> = {
 describe('runner client', () => {
     it('says hello with its token and capabilities, goes online on welcome and heartbeats', async () => {
         const srv = await wsServer();
-        const { opts, lines } = base(srv.url);
+        const { opts, lines, stateDir } = base(srv.url);
         const runner = await startRunner(opts);
         try {
             const peer = await srv.next();
             expect(peer.url).toBe('/api/runners/connect');
             expect(peer.headers['authorization']).toBe('Bearer atrn_tok');
             const hello = await until(() => peer.messages.find((m) => m.type === 'hello'));
-            expect(hello).toMatchObject({ version: RUNNER_VERSION, protocol: RUNNER_PROTOCOL_VERSION, capabilities: CAPS, live_jobs: [], live_sessions: [] });
+            // W11 (9a877062): the probe stamps the env file path, its keys and the probe time on the given capabilities.
+            const caps = { ...CAPS, env_keys: [], env_file: join(stateDir, 'env'), probed_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) };
+            expect(hello).toMatchObject({ version: RUNNER_VERSION, protocol: RUNNER_PROTOCOL_VERSION, capabilities: caps, live_jobs: [], live_sessions: [] });
             // A message type this runner does not know is ignored.
             peer.sendRaw(JSON.stringify({ type: 'mystery' }));
             peer.send({ type: 'welcome', runner_id: 'r-1', name: 'laptop' });
@@ -197,9 +199,10 @@ describe('runner client', () => {
             // A reconnect scheduled after stop does nothing.
             runner.disconnect(1);
             await new Promise((r) => setTimeout(r, 100));
-            expect(srv.peers).toHaveLength(2);
             srv.server.close();
         }
+        // Outside `finally`, so a failure above is reported as itself, not as a peer count.
+        expect(srv.peers).toHaveLength(2);
     });
 
     it('runs jobs, ignores junk frames, keeps each result on disk until the server acks it', async () => {

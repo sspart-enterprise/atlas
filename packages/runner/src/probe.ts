@@ -27,10 +27,10 @@ export function shellSpawn(bin: string, args: readonly string[]): { file: string
 const VERSION_LINE_MAX = 200;
 
 /** The first non-empty line of `<bin> <args>` (stdout, else stderr: `java -version`), or null when it fails. */
-async function version(bin: string, args: string[] = ['--version'], env?: NodeJS.ProcessEnv): Promise<string | null> {
+async function version(bin: string, args: string[] = ['--version'], env: NodeJS.ProcessEnv): Promise<string | null> {
     try {
         const s = shellSpawn(bin, args);
-        const { stdout, stderr } = await exec(s.file, s.args, { timeout: 15_000, windowsHide: true, shell: s.shell, ...(env ? { env } : {}) });
+        const { stdout, stderr } = await exec(s.file, s.args, { timeout: 15_000, windowsHide: true, shell: s.shell, env });
         const first = (text: string) => text.split(/\r?\n/).map((l) => l.trim()).find(Boolean);
         // Capped: an ATLAS_RUNNER_TOOLS wrapper could print anything (F13).
         return (first(stdout.toString()) ?? first(stderr.toString()) ?? '').slice(0, VERSION_LINE_MAX);
