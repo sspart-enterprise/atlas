@@ -99,7 +99,7 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
 - **Disconnect** (confirm dialog "Disconnect Jira?") → `DELETE /api/me/jira`: forgets your site, email and token and stops syncing your sources; imported Tasks, your sources, the poll interval and extra fields stay.
 
 ## Tab 4 — Help & About (`HelpAboutTab`)
-**About Atlas** — the server version from `useAbout()` (`GET /api/about`; was a hard-coded `1.0.0`) with a **Release info** link to [`/about`](48-about.md), plus the repository and docs links. **Report a bug** — one **Open GitHub Issues** button to `https://github.com/sspartorg/atlas/issues` (new tab). The `ATLAS_FEEDBACK_URL` override went with the Environment tab (no fetch, nothing to configure).
+**About Atlas** — the server version from `useAbout()` (`GET /api/about`; was a hard-coded `1.0.0`) with a **Release info** link to [`/about`](48-about.md), plus the repository and docs links, and **Show the Get started checklist** (signed in) which clears this browser's `atlas.getStarted.dismissed.<userId>` key and goes to the Dashboard. **Report a bug** — one **Open GitHub Issues** button to `https://github.com/sspartorg/atlas/issues` (new tab). The `ATLAS_FEEDBACK_URL` override went with the Environment tab (no fetch, nothing to configure).
 
 ## Why these affordances exist
 - **Preferences vs org settings** — Notification channels, quiet hours and how you look are yours; org settings change the install for everyone, so only org admins change them.

@@ -4,9 +4,11 @@ import Button from '@mui/material/Button';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { useAbout } from '../../hooks/useAbout.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
+import { setGetStartedHidden } from '../../utils/getStarted.js';
 import { SettingsSection } from './SettingsSection.js';
 
 export const FEEDBACK_URL = 'https://github.com/sspartorg/atlas/issues';
@@ -44,6 +46,8 @@ export function ExternalLink({ href, children }: { href: string; children: React
 
 export function HelpAboutTab() {
     const { data: about } = useAbout();
+    const me = useCurrentUser();
+    const navigate = useNavigate();
     return (
         <Box>
             <SettingsSection
@@ -110,6 +114,18 @@ export function HelpAboutTab() {
                     >
                         Open docs
                     </Button>
+                    {me && (
+                        <Button
+                            variant="outlined"
+                            onClick={() => {
+                                setGetStartedHidden(me.id, false);
+                                navigate('/');
+                            }}
+                            sx={{ textTransform: 'none' }}
+                        >
+                            Show the Get started checklist
+                        </Button>
+                    )}
                 </Box>
             </SettingsSection>
 

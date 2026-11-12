@@ -9,10 +9,21 @@ The post-onboarding home. Shows a greeting with fleet figures, the Running now p
 - **Loading**: `isPending || data === undefined` → renders `<BrandedFallback />` inside a 60vh flex box (Dashboard.tsx:14-20)
 - **Empty**: `(data.kpis?.projectCount ?? 0) === 0` → `DashboardEmptyState` (Dashboard.tsx:22-26)
 - **Populated**: `DashboardPopulated` (Dashboard.tsx:28-32)
+- **Get started** (Wave 11): a lazy `GetStartedCard` (`Suspense`, `null` fallback) above both branches; it renders nothing while loading, when every step is done, or when hidden in this browser
 
 ## UI elements
+**Get started card (`pages/dashboard/GetStartedCard.tsx`)** — from `useOnboarding()` (`GET /api/onboarding`, polled every 15 s until every step is done; every step is worked out by the server from data). Heading `Get started` (`h2`), subtitle "Atlas runs AI CLIs on machines you control, with your own logins and toolchains.", counter `<n> of <total> done` (mono), and a close `IconButton` (`aria-label="Hide the Get started checklist"`) that stores `localStorage['atlas.getStarted.dismissed.<userId>'] = '1'` (per browser; every access in try/catch, so storage that throws still renders the card; Settings → Help & About **Show the Get started checklist** clears it). Each step is a row: a tick (`role="img"`, `aria-label` "Done" / "Not done yet"), title (`h3`), body, and its one action while not done:
+- `runner` — Install a runner on your machine · `RunnerInstallCommands` (this origin) + **Approve a connection** → `/runners/connect`
+- `cli` — Log in to an AI CLI on that runner · **Check <runner_name>** → `/runners/<runner_id>` (else **My runners** → `/runners`); with `runner_simulated` the extra line about `ATLAS_AI_ENABLED=false`
+- `project` — admin: Add your first project · **New project** (lazy `NewProjectModal`); member: Join a project · **Projects** → `/projects`
+- `first_pr` — Run your first Task to a pull request · **New Task** → `/tasks/new?workflow=<quick_workflow_id>`; with no Quick change: admin **Add Quick change** → `/agents/marketplace/workflows/quick`, member **New Task** → `/tasks/new`
+- Org admins only, under the overline "Your organisation": `sso` (**Admin → SSO** → `/admin/sso`), `license` (**Admin → Licence** → `/admin/license`), `git_credential` (**Service credentials** → `/admin/credentials`)
+
+Members see four steps, org admins seven (the server sends only those).
+
 **Empty state (`pages/dashboard/DashboardEmptyState.tsx`)**
-- **Add your first project** card with **New Project** button → opens `NewProjectModal`. Copy promises GitHub URLs only — the API accepts `https://github.com/…` only.
+- Description: "Point Atlas at a repository on GitHub, GitLab, Bitbucket or any HTTPS git host. The clone and every Task run on your runner, with your own git and CLI logins."
+- **Add your first project** card ("Paste the repository URL. Pick a saved credential, or let your runner's own git login do it.") with **New Project** button → opens `NewProjectModal`.
 - **Credentials Alert** → "Add a Personal Access Token or GitHub App in **Admin → Service credentials**"; click navigates to `/admin/credentials`. (SSH keys are not supported.)
 - **Agents Alert** — rendered only when `useAgents()` has loaded and returns zero agents: "No agents yet? Install them from **Agents → Marketplace**"; click navigates to `/agents/marketplace`.
 
@@ -43,6 +54,7 @@ The panels are read-only listings; clicking a row navigates to `/tasks/:id` or `
 ## Hooks used
 - `useSettings()` — owner name + accent (`Dashboard.tsx:11`)
 - `useAgents()` — empty state only (Marketplace hint).
+- `useOnboarding()` — the Get started card (`hooks/useOnboarding.ts`; the call lives there, not in `api.ts`, F20); `useCurrentUser()` for the role and the per-user storage key.
 - `useActiveRuns()` — working/idle state for the agent room and fleet strip (`['runs','active']`: `GET /api/run?status=queued,in_progress`, SSE-invalidated under `['runs']`).
 - `useAgentSummaries()` — the agent list without prompts (`['agents','summary']`: `GET /api/agents?view=summary`).
 - `useDashboard()` — KPI + awaiting + queue payload (`Dashboard.tsx:12`); staleTime 10s. Refreshed via SSE `counts_changed` / `run_queued` / `run_completed` events (no polling). Drives the empty/populated branch via `data.kpis?.projectCount`.
@@ -50,6 +62,7 @@ The panels are read-only listings; clicking a row navigates to `/tasks/:id` or `
 (`DashboardEmptyState` is presentational; `DashboardPopulated` reads `useSettings` + `useAgents`, and `AgentRoom` and `FleetStrip` read `useActiveRuns`.)
 
 ## API endpoints touched
+- `GET /api/onboarding` — the Get started card (Wave 11).
 - `GET /api/dashboard` — the composite endpoint backing `useDashboard()` (KPIs, awaiting, queue, and `pipelines` for Running now in one payload — `pipelines` comes from `workflowQueueService.dashboardSummary()`, which counts waiting Tasks instead of sending them, so a large backlog doesn't bloat the home page; `kpis.todaysPass` is still sent but the dashboard no longer renders it). Route handler: `packages/api/src/routes/counts.ts:14`. (Note: historical docs called this `/api/counts/dashboard`; the actual path is `/api/dashboard`.)
 
 ## Permissions / guards

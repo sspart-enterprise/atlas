@@ -55,9 +55,9 @@ export function DashboardEmptyState({
                 title="No projects yet."
                 description={
                     <>
-                        Point Atlas at a GitHub URL and we&apos;ll clone it into your workspace
-                        folder in the background — no shell, no commands, no leaked tokens. Your
-                        stored credential will be decrypted in-memory just for the clone.
+                        Point Atlas at a repository on GitHub, GitLab, Bitbucket or any HTTPS git
+                        host. The clone and every Task run on your runner, with your own git and CLI
+                        logins.
                     </>
                 }
                 primaryAction={
@@ -66,8 +66,8 @@ export function DashboardEmptyState({
                         title="Add your first project"
                         description={
                             <>
-                                Paste a GitHub repository URL. Pick a saved credential. We&apos;ll
-                                do the rest.
+                                Paste the repository URL. Pick a saved credential, or let your
+                                runner&apos;s own git login do it.
                             </>
                         }
                         cta={{

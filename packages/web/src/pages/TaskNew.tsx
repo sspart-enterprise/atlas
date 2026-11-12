@@ -73,10 +73,14 @@ export function TaskNew() {
     // `?project=` takes an id or a name. Derived rather than seeded into state:
     // on a fresh load the projects arrive after the first render, and a value
     // copied into useState then stayed '' for good.
+    // `?workflow=<id>` (the Get started checklist's Quick change) preselects that workflow and,
+    // without `?project=`, the project it belongs to.
+    const workflowParam = params.get('workflow');
+    const workflowParamProject = workflows.find((w) => w.id === workflowParam)?.project_id ?? '';
     const defaultProjectId = defaultProjectName
         ? (projects.find((p) => p.id === defaultProjectName || p.name === defaultProjectName)?.id ??
           '')
-        : '';
+        : (projects.find((p) => p.id === workflowParamProject)?.id ?? '');
 
     const activeAgents = useMemo(() => agents.filter((w) => w.status === 'active'), [agents]);
 
@@ -98,7 +102,7 @@ export function TaskNew() {
     // null = untouched: the project's default workflow (migration 022), when
     // it is still one of the options. Applied here and only here — the server
     // never falls back to it, so Jira imports keep their source's workflow.
-    const [workflowChoice, setWorkflowChoice] = useState<string | null>(null);
+    const [workflowChoice, setWorkflowChoice] = useState<string | null>(workflowParam);
     const projectDefault = projects.find((p) => p.id === projectId)?.default_workflow_id;
     const workflowId =
         workflowChoice ?? taskWorkflows.find((w) => w.id === projectDefault)?.id ?? '';

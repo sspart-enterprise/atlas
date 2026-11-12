@@ -14,6 +14,8 @@ const DashboardEmptyState = lazyNamed(
     () => import('./dashboard/DashboardEmptyState.js'),
     'DashboardEmptyState'
 );
+// The Get started checklist: lazy, so a finished or hidden one costs the first visit only its loader.
+const GetStartedCard = lazyNamed(() => import('./dashboard/GetStartedCard.js'), 'GetStartedCard');
 
 export function Dashboard() {
     useSetPageTitle('Atlas', 'AI Agent Orchestration');
@@ -35,14 +37,24 @@ export function Dashboard() {
         const fullName = currentUser?.display_name?.trim() ?? '';
         const ownerFirstName = fullName.split(/\s+/)[0] || 'there';
         return (
-            <Suspense fallback={<BrandedFallback />}>
-                <DashboardEmptyState ownerFirstName={ownerFirstName} />
-            </Suspense>
+            <>
+                <Box sx={{ px: { xs: 3, md: 8 }, pt: 4 }}>
+                    <Suspense fallback={null}>
+                        <GetStartedCard />
+                    </Suspense>
+                </Box>
+                <Suspense fallback={<BrandedFallback />}>
+                    <DashboardEmptyState ownerFirstName={ownerFirstName} />
+                </Suspense>
+            </>
         );
     }
 
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
+            <Suspense fallback={null}>
+                <GetStartedCard />
+            </Suspense>
             <DashboardPopulated data={data} />
         </Box>
     );
