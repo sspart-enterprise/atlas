@@ -12,6 +12,7 @@ import { rowToTask } from './items.js';
 import { executionMode, RUNNER_WAIT, runnerFit } from './runner-exec.js';
 import { dispatchBlockers } from './workflow-engine.js';
 import { asRunSummary, workflowsService } from './workflows.js';
+import { runForViewer } from './failure-hints.js';
 
 const LIVE = ['running', 'waiting_for_owner'] as const;
 const LOGIN_WAITS = new Set<string>([RUNNER_WAIT.gh, RUNNER_WAIT.glab]);
@@ -202,7 +203,7 @@ export const workflowQueueService = {
         const ids = workflows.map((w) => w.id);
 
         const [runs, taskRows] = await Promise.all([
-            liveRuns(ids, visible),
+            liveRuns(ids, visible).then((rs) => rs.map((r) => runForViewer(r, viewer?.orgAdmin ?? false))),
             waitingTasks(projectId, visible).selectAll('i').$call(dispatchOrder).execute(),
         ]);
         const tasks = taskRows.map((r) => rowToTask(r as never));

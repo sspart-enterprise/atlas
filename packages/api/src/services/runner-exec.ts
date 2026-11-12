@@ -224,7 +224,8 @@ export async function runnerFit(
         const labels = workflow.runner_labels.filter((l) => !r.labels.includes(l));
         if (labels.length > 0) return RUNNER_WAIT.labels(nowhere.length > 0 ? nowhere : labels);
         // Before the simulated shortcut: setup scripts and Script steps run for real even with AI off.
-        const tool = requiredTools.find((t) => !caps.tools[t]);
+        // Own keys only: `constructor` is a valid tool name, and a tool that printed no version ('') is still present.
+        const tool = requiredTools.find((t) => !Object.hasOwn(caps.tools, t));
         if (tool) return RUNNER_WAIT.tool(tool);
         if (caps.simulated) return null;
         const cli = dialects.find((d) => !caps[d]);

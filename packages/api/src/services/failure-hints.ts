@@ -284,3 +284,17 @@ export function failureHint(text: string, ctx: IHintContext): IFailureHint | nul
     }
     return null;
 }
+
+/**
+ * F17 at response time: a stored park hint is worked out with the Task owner's role, so it can carry
+ * an `/admin` link. A viewer who is not an org admin gets it without that link (the web hides it too).
+ */
+export function runForViewer<T extends { park_hint: IFailureHint | null; children?: Array<{ park_hint: IFailureHint | null }> }>(run: T, orgAdmin: boolean): T {
+    if (orgAdmin) return run;
+    const strip = (h: IFailureHint | null): IFailureHint | null => (h?.link?.href.startsWith('/admin') ? { ...h, link: null } : h);
+    return {
+        ...run,
+        park_hint: strip(run.park_hint),
+        ...(run.children ? { children: run.children.map((c) => ({ ...c, park_hint: strip(c.park_hint) })) } : {}),
+    };
+}

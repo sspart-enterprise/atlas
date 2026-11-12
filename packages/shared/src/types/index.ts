@@ -934,6 +934,7 @@ export type AuditAction =
     | 'runner.revoke'
     | 'runner.update'
     | 'project.shared_runners'
+    | 'project.required_tools'
     | 'agent.create'
     | 'agent.delete'
     | 'agent.prompt_update'

@@ -974,20 +974,21 @@ export async function retryStep(runId: string, nodeId: string, crashedStepId: st
 
 /** A park caused by something breaking (not a question or a review): it goes
  *  outward as `workflow.failed`, with its own toggle. */
-function parkFailed(run: RunRow, nodeId: string | null, reason: string, kind: WorkflowParkKind, evidence?: string): Promise<void> {
-    return park(run, nodeId, reason, kind, false, true, evidence);
+function parkFailed(run: RunRow, nodeId: string | null, reason: string, kind: WorkflowParkKind, evidence?: string, repoId?: string | null): Promise<void> {
+    return park(run, nodeId, reason, kind, false, true, evidence, repoId);
 }
 
 /**
  * The fix for a failed park (ADR 0049), worked out with the Task owner's org role: the reason
  * first, then the step's output. Never blocks the park.
  */
-async function parkHint(run: RunRow, reason: string, evidence: string | undefined): Promise<IFailureHint | null> {
+async function parkHint(run: RunRow, reason: string, evidence: string | undefined, repoId: string | null): Promise<IFailureHint | null> {
     try {
         const item = run.item_id ? await db.selectFrom('items').select('owner_user_id').where('id', '=', run.item_id).executeTakeFirst() : undefined;
         const owner = item?.owner_user_id ?? run.started_by_user_id;
         const role = owner ? (await db.selectFrom('users').select('org_role').where('id', '=', owner).executeTakeFirst())?.org_role : null;
-        const ctx = await loadHintContext({ viewerOrgAdmin: role === 'admin', ownerUserId: owner, runId: run.id });
+        // A multi-repo delivery failure names its repo: its host and credential, not the first repo's.
+        const ctx = await loadHintContext({ viewerOrgAdmin: role === 'admin', ownerUserId: owner, runId: run.id, repoId });
         return failureHint(reason, ctx) ?? (evidence ? failureHint(evidence, ctx) : null);
     } catch {
         return null;
@@ -1010,9 +1011,10 @@ async function park(
     stepPostedReason = false,
     failed = false,
     evidence?: string,
+    repoId: string | null = null,
 ): Promise<void> {
     // Questions, reviews and loop limits carry no hint.
-    const hint = failed ? await parkHint(run, reason, evidence) : null;
+    const hint = failed ? await parkHint(run, reason, evidence, repoId) : null;
     await db
         .updateTable('workflow_runs')
         .set({
@@ -1280,6 +1282,8 @@ interface DeliveryResult {
     branches: { repo: string; branch: string; url: string | null }[];
     /** Set when a delivery step the workflow asked for did not happen. */
     failure: string | null;
+    /** The repo `failure` is about, so its hint reads that repo's host and credential. */
+    failureRepoId: string | null;
     log: string[];
 }
 
@@ -1394,7 +1398,7 @@ function deliveryOps(run: RunRow): DeliveryOps {
 async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<DeliveryResult> {
     const ops = deliveryOps(run);
     const log: string[] = [];
-    const result: DeliveryResult = { pushed: false, prUrl: null, prUrls: [], branches: [], failure: null, log };
+    const result: DeliveryResult = { pushed: false, prUrl: null, prUrls: [], branches: [], failure: null, failureRepoId: null, log };
     const workflow = await loadWorkflow(run.workflow_id);
     if (!workflow || !run.worktree_path || !run.branch || !run.project_id) return result;
     const project = await db.selectFrom('projects').select(['id', 'name']).where('id', '=', run.project_id).executeTakeFirst();
@@ -1417,6 +1421,10 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
     // skips the repos it did not change (their PR would be empty).
     for (const { repo, path } of repos) {
         const tag = workspace ? `${repo.name}: ` : '';
+        const fail = (why: string) => {
+            result.failure ??= why;
+            result.failureRepoId ??= repo.id;
+        };
         const base = repo.default_branch?.trim() ? repo.default_branch : 'main';
         let pushOk = !workflow.push_code;
         if (workflow.push_code) {
@@ -1427,7 +1435,7 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
             if (unfinished) {
                 const why = `The merge in the run's checkout (${await ops.where(path)}) is not finished: ${unfinished}. Resolve and commit it, or run \`git merge --abort\``;
                 log.push(tag + why);
-                result.failure ??= tag + why;
+                fail(tag + why);
                 continue;
             }
             const committed = await ops.commitPending(repo, path);
@@ -1442,7 +1450,7 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
                         ? `${branch} conflicts with ${base} (${fileList(sync.conflicts)}). In the run's checkout (${await ops.where(path)}) run \`git merge origin/${base}\`, fix the conflicts and commit`
                         : `Could not merge ${base} into ${branch}: ${sync.detail || 'unknown error'}`;
                     log.push(tag + why);
-                    result.failure ??= tag + why;
+                    fail(tag + why);
                     continue;
                 }
                 if (sync.merged) log.push(`${tag}merged ${base}`);
@@ -1461,7 +1469,7 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
             pushOk = push.pushed || push.alreadyUpToDate;
             if (push.pushed) result.pushed = true;
             log.push(pushOk ? `${tag}pushed ${target}` : `${tag}push failed: ${push.error ?? 'unknown'}`);
-            if (!pushOk) result.failure ??= `${tag}Push failed: ${push.error ?? 'unknown error'}`;
+            if (!pushOk) fail(`${tag}Push failed: ${push.error ?? 'unknown error'}`);
             if (workspace) await db.updateTable('workflow_runs').set({ updated_at: new Date().toISOString() }).where('id', '=', run.id).execute();
         }
 
@@ -1505,7 +1513,7 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
                 }
             } else {
                 log.push(`${tag}pr failed: ${pr.error ?? 'unknown'}`);
-                result.failure ??= `${tag}Pull request failed: ${pr.error ?? 'unknown error'}`;
+                fail(`${tag}Pull request failed: ${pr.error ?? 'unknown error'}`);
             }
         }
     }
@@ -1578,7 +1586,7 @@ async function finishRun(run: RunRow, endNode: IWorkflowNode): Promise<void> {
     if (delivery.failure) {
         // Parked at End: fixing the cause (e.g. the project credential) and
         // resuming re-runs delivery against the kept worktree.
-        await parkFailed(run, endNode.id, `${delivery.failure}. Resume the run to retry delivery.`, 'delivery_failed');
+        await parkFailed(run, endNode.id, `${delivery.failure}. Resume the run to retry delivery.`, 'delivery_failed', undefined, delivery.failureRepoId);
         return;
     }
 

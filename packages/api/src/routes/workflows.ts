@@ -1,5 +1,7 @@
-import { requireProjectRole, visibleProjectIds } from '../services/authz.js';
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import { requireProjectRole, viewerOf, visibleProjectIds } from '../services/authz.js';
+import { runForViewer } from '../services/failure-hints.js';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { IWorkflowRunDetail, IWorkflowRunSummary } from '@atlas/shared';
 import { auditFrom } from '../services/audit.js';
 import { z } from 'zod';
 import {
@@ -97,6 +99,17 @@ const WorkflowTestBodySchema = z
         expectations: z.record(z.string(), z.unknown()).optional(),
     })
     .strict();
+
+/** F17: park hints without `/admin` links for a viewer who is not an org admin. */
+async function runsForViewer<T extends IWorkflowRunSummary>(req: FastifyRequest, runs: T[]): Promise<T[]> {
+    const { orgAdmin } = await viewerOf(req);
+    return runs.map((r) => runForViewer(r, orgAdmin));
+}
+
+async function runForViewerOrNull(req: FastifyRequest, id: string): Promise<IWorkflowRunDetail | null> {
+    const run = await workflowsService.getRun(id);
+    return run && runForViewer(run, (await viewerOf(req)).orgAdmin);
+}
 
 export async function workflowsRoutes(app: FastifyInstance) {
     app.get('/api/workflows', async (req, reply) => {
@@ -230,7 +243,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
 
     app.get('/api/workflows/:id/runs', async (req, reply) => {
         const { id } = req.params as { id: string };
-        return reply.send(await workflowsService.listRuns(id));
+        return reply.send(await runsForViewer(req, await workflowsService.listRuns(id)));
     });
 
     app.post('/api/workflows/:id/runs', async (req, reply) => {
@@ -252,7 +265,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         const run = await workflowsService.getRun(id);
         if (!run) throw new ApiError('not_found', 'Workflow run not found', 404);
-        return reply.send(run);
+        return reply.send(runForViewer(run, (await viewerOf(req)).orgAdmin));
     });
 
     // The gate verdicts for a run. Gate nodes spawn no agent, so they have no
@@ -293,7 +306,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
         if (!(await workflowsService.getRun(id))) throw new ApiError('not_found', 'Workflow run not found', 404);
         await cancelWorkflowRun(id);
         await auditFrom(req, 'workflow.stop', { type: 'workflow_run', id });
-        return reply.send(await workflowsService.getRun(id));
+        return reply.send(await runForViewerOrNull(req, id));
     });
 
     // ── Workflow evals (ADR 0023 phase 3, ATL-173) ────────────────────────
@@ -363,12 +376,12 @@ export async function workflowsRoutes(app: FastifyInstance) {
         } catch (err) {
             mapStartError(err);
         }
-        return reply.send(await workflowsService.getRun(id));
+        return reply.send(await runForViewerOrNull(req, id));
     });
 
     app.get('/api/items/:id/workflow-runs', async (req, reply) => {
         const { id } = req.params as { id: string };
-        return reply.send(await workflowsService.listRunsForItem(id));
+        return reply.send(await runsForViewer(req, await workflowsService.listRunsForItem(id)));
     });
 
     app.put('/api/items/:id/workflow', async (req, reply) => {

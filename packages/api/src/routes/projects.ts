@@ -437,6 +437,8 @@ export async function projectsRoutes(app: FastifyInstance) {
         }
         // Dropping a required tool can start a Task that was waiting for a runner with it.
         if (body.required_tools !== undefined && JSON.stringify(body.required_tools) !== JSON.stringify(before.required_tools)) {
+            // Audited: a new requirement can hold every Task of the project (review M10).
+            await auditFrom(req, 'project.required_tools', { type: 'project', id }, { from: before.required_tools, to: project.required_tools });
             void kickWorkflowDispatch('project_updated');
         }
         return reply.send(project);

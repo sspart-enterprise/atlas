@@ -289,6 +289,9 @@ const noRunToken = refuseRun('A run token cannot reveal a secret');
  */
 const noRunWrite = refuseRun('A run token cannot change secrets, setup scripts, SSO or teams');
 
+/** Project settings (required tools, workflow, team): a person's change, never an agent's. */
+const noRunProjectWrite = refuseRun('A run token cannot change project settings');
+
 /** A webhook URL's query string can carry a credential, so a run token neither reads nor changes log sinks. */
 const noRunLogSink = refuseRun('A run token cannot read or change log sinks');
 
@@ -536,7 +539,8 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/projects/:id': viewer(P),
     'GET /api/projects/:id/health': viewer(P),
     // `shared_runners` in the body also needs an org admin (checked in the route).
-    'PATCH /api/projects/:id': admin(P),
+    // Never a run token: required_tools can hold every Task of the project, and an agent has no business here (review M10).
+    'PATCH /api/projects/:id': { ...admin(P), check: noRunProjectWrite },
     'DELETE /api/projects/:id': admin(P),
     'POST /api/projects/:id/delete': admin(P),
     'POST /api/projects/:id/generate-ai-scaffold': admin(P),
