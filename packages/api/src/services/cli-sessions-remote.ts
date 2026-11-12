@@ -220,7 +220,7 @@ async function loadRow(id: string): Promise<Record<string, unknown>> {
 }
 
 /** Pause: kill the runner's PTY. An offline runner's PTY is out of reach; the row is paused either way. */
-export async function pauseOnRunner(session: ICliSession & { runner_id: string }): Promise<void> {
+export async function pauseOnRunner(session: Pick<ICliSession, 'id'> & { runner_id: string }): Promise<void> {
     if (!isRunnerOnline(session.runner_id)) return;
     await callRunner(session.runner_id, 'terminal', { action: 'pause', session_id: session.id } satisfies ITerminalJobPayload, { cliSessionId: session.id }).catch(() => undefined);
 }

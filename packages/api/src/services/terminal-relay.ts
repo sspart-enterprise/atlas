@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { ITerminalJobPayload, RunnerToServer } from '@atlas/shared';
+import type { RunnerToServer } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
 import { cliSessionScope } from './sse-streams.js';
 import { notifyTerminalWaiting, pauseSession, type WebSocketLike } from './cli-session-host.js';
+import { pauseOnRunner } from './cli-sessions-remote.js';
 import { replicaId } from './replica.js';
 import { busBroadcast, onBus } from './replica-bus.js';
-import { callRunner, isRunnerOnline, sendToRunner, terminalHooks } from './runner-rpc.js';
+import { isRunnerOnline, sendToRunner, terminalHooks } from './runner-rpc.js';
 
 // Terminal relay: a runner-pinned session's PTY lives on the
 // user's machine. The browser's WebSocket ends here; each one is a viewer the
@@ -128,6 +129,10 @@ terminalHooks.drop = (runnerId) => {
 terminalHooks.hello = async (runnerId, liveSessions) => {
     const rows = await db.selectFrom('cli_sessions').select('id').where('runner_id', '=', runnerId).where('status', '=', 'active').execute();
     await markPaused(rows.map((r) => r.id).filter((id) => !liveSessions.includes(id)));
+    // And the reverse: a PTY the runner still runs whose row is no longer active (paused, stopped or
+    // deleted while the runner was offline, e.g. its owner deactivated) is stopped now.
+    const active = new Set(rows.map((r) => r.id));
+    for (const id of liveSessions) if (!active.has(id)) void pauseOnRunner({ id, runner_id: runnerId });
 };
 
 const ENDED = '\r\n[atlas-terminal] this account was deactivated\r\n';
@@ -157,12 +162,8 @@ export async function pauseTerminalsOf(userId: string): Promise<void> {
     if (rows.length === 0) return;
     const ids = rows.map((r) => r.id);
     // Not awaited: the runner's answer can take its job timeout, and the row is paused either way.
-    // ponytail: an offline runner's PTY runs on until the runner's next hello pauses it (hello.live_sessions).
-    for (const r of rows) {
-        if (!r.runner_id) continue;
-        const payload: ITerminalJobPayload = { action: 'pause', session_id: r.id };
-        void callRunner(r.runner_id, 'terminal', payload, { cliSessionId: r.id }).catch(() => undefined);
-    }
+    // An offline runner is out of reach now: its hello stops the PTY when it reconnects (below).
+    for (const r of rows) if (r.runner_id) void pauseOnRunner({ id: r.id, runner_id: r.runner_id });
     endLocal(ids);
     busBroadcast({ t: 'terminal.end', sessionIds: ids });
     await markPaused(ids);

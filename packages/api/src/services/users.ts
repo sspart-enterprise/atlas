@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
-import { sql, type Kysely, type Selectable, type Transaction } from 'kysely';
+import { sql, type Kysely, type Selectable, type Transaction, type Updateable } from 'kysely';
 import type { IUser, OrgRole } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import type { DB, UsersTable } from '../db/types.js';
@@ -154,6 +154,8 @@ export async function adminUpdateUser(
     actor: UserRow | null,
     id: string,
     patch: { org_role?: OrgRole | undefined; status?: 'active' | 'deactivated' | undefined; manager_id?: string | null | undefined },
+    /** Other columns written in the same UPDATE (SCIM's profile), so a refused status change leaves them untouched too. */
+    columns: Updateable<UsersTable> = {},
 ): Promise<UserRow> {
     const { before, row } = await db.transaction().execute(async (trx) => {
         await sql`SELECT id FROM org_settings WHERE id = 1 FOR UPDATE`.execute(trx);
@@ -176,6 +178,7 @@ export async function adminUpdateUser(
         const next = await trx
             .updateTable('users')
             .set({
+                ...columns,
                 ...(patch.org_role ? { org_role: patch.org_role } : {}),
                 ...(patch.status ? { status: patch.status } : {}),
                 ...(patch.manager_id !== undefined ? { manager_id: patch.manager_id } : {}),
@@ -193,7 +196,7 @@ export async function adminUpdateUser(
         const { pauseTerminalsOf } = await import('./terminal-relay.js');
         await pauseTerminalsOf(id);
         const { revokeRunnersOf } = await import('./runners.js');
-        await revokeRunnersOf(id, actor?.id ?? null);
+        await revokeRunnersOf(id, req);
     }
     await refreshStreamScopes(id);
     const detail: Record<string, unknown> = {};

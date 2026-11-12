@@ -1,9 +1,9 @@
 import type { FastifyRequest } from 'fastify';
-import { sql, type Updateable } from 'kysely';
+import { sql, type Kysely, type Transaction, type Updateable } from 'kysely';
 import { z } from 'zod';
 import { ScimBoolSchema, ScimUserSchema, type ITeam, type ScimGroupSchema, type ScimPatchOp } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
-import type { UsersTable } from '../db/types.js';
+import type { DB, UsersTable } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
 import { auditFrom } from './audit.js';
 import { seatAvailable } from './license.js';
@@ -196,6 +196,22 @@ function uniqueConflict(err: unknown): never {
     throw err;
 }
 
+/**
+ * M5: a `userName` equal to the email of someone not yet linked (no
+ * `scim_user_name`) would make `userName eq` match two people, since that
+ * person is found by email (decision 14). The IdP links them by PUT/PATCH instead.
+ */
+async function assertUserNameFree(userName: string, ex: Kysely<DB> | Transaction<DB>, self?: string): Promise<void> {
+    const clash = await ex
+        .selectFrom('users')
+        .select('id')
+        .where('scim_user_name', 'is', null)
+        .where('email', '=', userName.trim().toLowerCase())
+        .$if(self !== undefined, (qb) => qb.where('id', '!=', self ?? ''))
+        .executeTakeFirst();
+    if (clash) throw new ScimError('conflict', 'A user with that userName already exists', 409, 'uniqueness');
+}
+
 const NO_SEAT = 'No seat available: deactivate someone or add seats to the licence';
 
 /**
@@ -213,6 +229,7 @@ export async function createScimUser(req: FastifyRequest, change: IScimUserChang
             if (await findUserByEmail(email, trx)) {
                 throw new ScimError('conflict', 'A user with that email already exists', 409, 'uniqueness');
             }
+            await assertUserNameFree(userName, trx);
             if (!(await seatAvailable(trx))) throw new ApiError('conflict', NO_SEAT, 409);
             return createUser(
                 {
@@ -250,11 +267,17 @@ export async function updateScimUser(
     const name = displayNameOf(change);
     if (name !== undefined) next.display_name = name;
     if (change.userName !== undefined) next.scim_user_name = change.userName;
+    if (next.scim_user_name && next.scim_user_name !== row.scim_user_name) await assertUserNameFree(next.scim_user_name, db, id);
     if (change.externalId !== undefined) next.scim_external_id = change.externalId;
     // Okta re-sends the whole profile on every sync: write and audit only what moved.
     for (const k of Object.keys(next) as Array<keyof typeof next>) if (next[k] === row[k as keyof UserRow]) delete next[k];
     const changed = Object.keys(next).sort();
-    if (changed.length > 0) {
+    const status = change.active === undefined ? undefined : change.active ? 'active' : 'deactivated';
+    if (status !== undefined && status !== row.status) {
+        // One UPDATE: a 409 on the status (no seat, last active admin) leaves the profile as it was.
+        row = await adminUpdateUser(req, null, id, { status }, next).catch(uniqueConflict);
+        if (changed.length > 0) await auditFrom(req, 'user.update', { type: 'user', id }, { changed });
+    } else if (changed.length > 0) {
         const updated = await db
             .updateTable('users')
             .set(next)
@@ -266,10 +289,6 @@ export async function updateScimUser(
         if (!updated) throw new ApiError('not_found', 'User not found', 404);
         row = updated;
         await auditFrom(req, 'user.update', { type: 'user', id }, { changed });
-    }
-    if (change.active !== undefined) {
-        const status = change.active ? 'active' : 'deactivated';
-        if (status !== row.status) row = await adminUpdateUser(req, null, id, { status });
     }
     return row;
 }

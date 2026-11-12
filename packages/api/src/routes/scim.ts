@@ -261,7 +261,11 @@ function groupRoutes(app: FastifyInstance): void {
     });
 }
 
+const INT_MAX = 2 ** 31 - 1;
+
+/** Clamped to a Postgres integer, so `startIndex=1e30` pages past the end instead of failing the query (a 500). */
 function intParam(v: string | undefined, fallback: number): number {
     const n = Number(v);
-    return v === undefined || v === '' || !Number.isFinite(n) ? fallback : Math.trunc(n);
+    if (v === undefined || v === '' || !Number.isFinite(n)) return fallback;
+    return Math.min(INT_MAX, Math.max(-INT_MAX, Math.trunc(n)));
 }

@@ -1,8 +1,9 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
+import type { FastifyRequest } from 'fastify';
 import type { IRunner, IRunnerConnectRequest, IRunnerDeviceCode, IRunnerDeviceToken, IRunnerJob, UpdateRunnerInput } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
-import { writeAudit } from './audit.js';
+import { auditFrom, writeAudit } from './audit.js';
 import { decrypt, encrypt } from './crypto.js';
 import { publicOrigin } from './principal.js';
 
@@ -267,7 +268,8 @@ export async function updateRunner(id: string, patch: UpdateRunnerInput, actorUs
 }
 
 /** Revoke: the token stops working and a live connection is closed (My runners → Revoke). */
-export async function revokeRunner(id: string, actorUserId: string | null, ip: string | null): Promise<boolean> {
+/** With `req`, audited as that request's principal (a SCIM deactivation is marked `via: 'scim'`). */
+export async function revokeRunner(id: string, actorUserId: string | null, ip: string | null, req?: FastifyRequest): Promise<boolean> {
     const updated = await db
         .updateTable('runners')
         .set({ revoked_at: new Date().toISOString(), status: 'offline' })
@@ -277,12 +279,13 @@ export async function revokeRunner(id: string, actorUserId: string | null, ip: s
     if (Number(updated.numUpdatedRows ?? 0) === 0) return false;
     const { disconnectRunner } = await import('./runner-rpc.js');
     disconnectRunner(id, 'revoked');
-    await writeAudit({ user_id: actorUserId, action: 'runner.revoke', target_type: 'runner', target_id: id, ip });
+    if (req) await auditFrom(req, 'runner.revoke', { type: 'runner', id });
+    else await writeAudit({ user_id: actorUserId, action: 'runner.revoke', target_type: 'runner', target_id: id, ip });
     return true;
 }
 
 /** Deactivating a user revokes their runners. */
-export async function revokeRunnersOf(userId: string, actorUserId: string | null): Promise<void> {
+export async function revokeRunnersOf(userId: string, req: FastifyRequest): Promise<void> {
     const rows = await db.selectFrom('runners').select('id').where('user_id', '=', userId).where('revoked_at', 'is', null).execute();
-    for (const r of rows) await revokeRunner(r.id, actorUserId, null);
+    for (const r of rows) await revokeRunner(r.id, null, null, req);
 }
