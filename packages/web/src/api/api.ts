@@ -286,7 +286,7 @@ export type UpdateOrgSettingsInput = Partial<
 >;
 
 /** PUT /admin/sso body — mirrors `UpdateSsoSchema`; omit `client_secret` to keep the saved one. */
-export interface IUpdateOidcSso {
+interface IUpdateOidcSso {
     protocol?: 'oidc';
     issuer: string;
     client_id: string;
@@ -299,7 +299,7 @@ export interface IUpdateOidcSso {
 }
 
 /** PUT /admin/sso body for SAML; omit `idp_metadata_xml` to keep the stored IdP. */
-export interface IUpdateSamlSso {
+interface IUpdateSamlSso {
     protocol: 'saml';
     idp_metadata_xml?: string;
     allowed_domains: string[];
