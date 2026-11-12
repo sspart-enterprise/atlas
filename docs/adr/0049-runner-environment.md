@@ -1,11 +1,27 @@
 # 0049. Runner Environment
 
 **Date:** 2026-11-12
-**Status:** Draft (Wave 11, Tasks 1–6). Finished in Task 17. Raises the runner protocol to 6 (every runner must be reinstalled). Relates to 0035 (shared runners) and 0041 (replicas).
+**Status:** Accepted (Wave 11). Raises the runner protocol to 6 (every runner must be reinstalled). Relates to 0035 (shared runners) and 0041 (more than one API replica). The AI CLI login checks stay pending until pilot P12.
 
 ## Context
 
 A runner runs jobs with the machine's own logins and tools, but Atlas could not say what a machine had beyond the AI CLIs, `git`, `gh` and `glab`. A project that builds with Java or .NET was dispatched to any runner and failed in its setup script. Machine-only settings (`JAVA_HOME`, `HTTPS_PROXY`, a private registry token) had to live in the user's shell profile, which a runner started by systemd or a login item may not read.
+
+This is Atlas's selling point (`docs/superpowers/specs/2026-11-11-enterprise-ii-campaign.md`, Context): the AI CLIs run on runners the customer controls, with the customer's own logins. Real development needs machine setup (toolchains, SDKs, a VPN, licensed tools, local services) that a shared cloud environment cannot change safely; a runner the customer owns can. Wave 11 item 2 makes that visible and usable: a page per runner showing what the machine has, toolchain probing and required tools, a per-runner env file whose values stay on the machine, owner-edited labels, and a way to test a setup script on your own runner.
+
+## Decisions in brief
+
+Numbered as in the Wave 11 plan (D9, D10 and D12 are the failure hints and Get started, outside this ADR).
+
+- **D1.** **Probe at start and on Re-check, never on a timer.** A machine's tools change when someone installs one, not on a schedule; `probed_at` shows freshness, and no idle runner does background work.
+- **D2.** **Protocol 5 → 6, once.** The `hello` fields (`arch`, `tools`, `env_keys`, `env_file`, `probed_at`), the `probe` and `capabilities` messages and the `setupTest` repo op all change the wire. An older runner cannot answer `probe` or run a setup test, so it is refused with the existing "Update your runner" message rather than half-working.
+- **D3.** **Old stored rows are normalized, not migrated.** `normalizeCapabilities` fills the new fields as empty wherever a row is read, because an offline runner's row predates the bump until it reconnects.
+- **D4.** **AI CLI login state is `null` ("Login not checked") until verified.** Finding out must never log a user out or spend tokens; the run-time hint still catches a logged-out CLI from its own output.
+- **D5.** **Toolchains by `--version`, with the env file merged.** A `PATH` or `JAVA_HOME` set only in the env file must count, and a non-zero exit (the macOS stubs) must read as not found.
+- **D6.** **Required tools gate dispatch before the simulated shortcut.** Setup scripts and Script steps run for real even with AI off, so a Task must not go to a machine that cannot build it.
+- **D7.** **One env file per runner, literal values, 0600, below Atlas's own variables.** Machine-only values belong to the machine; literal values avoid surprising expansion; Atlas's variables must always win so a file cannot redirect a run's token or API.
+- **D8.** **Env values never reach the server.** Only key names and the path are sent, and every text field the runner reports is masked in one place, because the server stores and shows that text to other people.
+- **D11.** **Setup test on the caller's own runner, nothing stored.** It answers "will my script work on my machine" without a Task, and its output is streamed to the caller only and rebuilt from re-masked lines.
 
 ## Decision
 
@@ -37,7 +53,7 @@ A runner runs jobs with the machine's own logins and tools, but Atlas could not 
   - Paths are masked too: a `JAVA_HOME` in a log line reads `***`. A per-key opt-out is the upgrade.
   - Structural result keys are never masked (`path`, `base_sha`, `cwd`, `paths`, branch names, PR `url`, `stdout_b64`, `json`): the server reads them back, and masking them breaks runs. A value equal to one of those is sent as is there.
   - PTY bytes are not masked. They cross the API in memory to the session owner's browser only and are never stored; the stored transcript is a `job.result` text field and is masked.
-- Streams are split per line, decoded as UTF-8 per stream, so a value never straddles two messages. A line past 64 KB (stderr, setup output) is flushed early after masking and keeps the last *longest value − 1* characters back. Agent stdout stays whole-line, uncapped: the server parses each stream-json line. `redact` also masks every 8+ char line of a multi-line project secret (a PEM), since streamed output is masked line by line.
+- Streams are split per line, decoded as UTF-8 per stream, so a value never straddles two messages. A line past 64 KB (stderr, setup output) is flushed early after masking and keeps the last *longest value − 1* characters back. Agent stdout gets **no forced flush**: it stays whole-line and uncapped, because cutting a stream-json line in two breaks the server's parsing of cost and outcome; masking still applies to the whole line. `redact` also masks every 8+ char line of a multi-line project secret (a PEM), since streamed output is masked line by line.
 
 ### Probing
 
@@ -75,5 +91,10 @@ Labels are a **routing hint, not a trust boundary**. The owner of a personal run
 ## Consequences
 
 - Protocol 6: every runner must be reinstalled.
+- **Masked paths are the ceiling.** A machine path in the env file (`JAVA_HOME`) reads `***` in logs and run reports. Over-masking is accepted (`ponytail:` in `env-file.ts`); a per-key opt-out is the upgrade.
+- **No periodic probe.** A tool installed while the runner is up is not seen until someone presses Re-check or the runner restarts.
+- **Login state is `null` for the four AI CLIs** until P12 verifies a status command for each; the page shows "Login not checked" and the Get started checklist counts `null` as done.
+- **Labels are a routing hint, not a trust boundary** (above): they steer only the owner's own Tasks.
+- **The env file is literal.** `$VAR` is not expanded, so `PATH=$PATH:/opt/x` sets the literal text; write the whole absolute list.
 - A machine's toolchains, key names and probe time are visible to the runner's owner and org admins on the Runner page.
 - Over-masking is accepted in text; JSON lines are masked inside strings only. Under-masking is limited to the structural keys, short values and the exemptions above.

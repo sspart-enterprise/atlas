@@ -121,4 +121,17 @@ Atlas's Gemini support was read from the `@google/gemini-cli@0.68.0` package sou
 
 The OpenCode CLI spike (Wave 10 Task 13) is deferred, because `opencode` is not installed here. OpenCode support (Task 14) follows only if that spike passes.
 
-The pilot is done when P1–P11 pass, or each failure has an issue with what was sent. P10 and P11 apply only if you use Linear or Gemini.
+## P12 Your own runner machine and CLI logins
+
+Atlas cannot yet tell whether Claude Code, Codex, Copilot or Gemini is logged in: the runner page shows **Login not checked** for all four, because no status command has been verified to answer without a prompt and without logging anyone out (ADR 0049). Use a test account for the logged-out rows, never your own working login.
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| On the customer's own runner machine, put its toolchain and proxy in the env file (`~/.atlas-runner/<name>/env`, mode 600: for example `JAVA_HOME`, `HTTPS_PROXY`, a private registry token), press **Re-check** on its page, then run one Task end to end on it. | The page lists the toolchain with its version and the env-file **key names** only. The Task's setup script, build and push go through the proxy and end in a PR. No value from the env file appears anywhere in Atlas: run page, Queue, notifications, Admin → Audit log; values of 8 or more characters show as `***`. | The runner log lines that mention the env file (they name keys, never values), and the step that failed. |
+| For each AI CLI you use, run its candidate status command logged in and logged out: `claude auth status`, `codex login status`, `copilot auth status`, `gemini auth status`. | Each exits 0 logged in and non-zero logged out, prints no prompt and makes no model call. Record the exit codes and the CLI version: they fill the table in ADR 0049, and a command that passes is switched on in the next release. | The command, its exit code and output (no tokens), and `<cli> --version`, on each OS you run (macOS, Linux, Windows). |
+| Log one CLI out on a test runner, then queue a Task that uses it. | The Task parks, and the hint names the runner and the login command Atlas shows for that CLI: `claude auth login`, `codex login`, `copilot` then `/login`, or `gemini` (run it once and pick a sign-in method). The same command is on the runner's page. | The park message and the CLI's own error text. |
+| Copilot: run `copilot`, then type `/login`, as the user the runner runs as. | The login completes and a Copilot Task runs. If your Copilot version logs in some other way, the hint's `copilot then /login` is wrong. | `copilot --version` and the login steps that worked. |
+| GitHub Enterprise Server (skip on github.com): trigger a GitHub SSO authorization failure (a PAT not yet authorized for your SSO organization) and read the hint. | The hint's command uses your host: `gh auth refresh -h <your GHES host>`. Known: the hint currently always says `-h github.com`; on GHES run it with your own host and tell us. | The hint text and your GHES hostname. |
+| `gh` and `glab` on the runner page. | Each reads logged in or not as `gh auth status` / `glab auth status` does, for every host you use (`gh auth login --hostname <host>` for GHES). | `gh auth status` and `glab auth status` output with tokens removed. |
+
+The pilot is done when P1–P12 pass, or each failure has an issue with what was sent. P10 and P11 apply only if you use Linear or Gemini.

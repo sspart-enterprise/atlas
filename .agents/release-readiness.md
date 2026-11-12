@@ -46,7 +46,7 @@ A test that passes only on a clean machine is a failing test: U5 must pass with 
 | E3 | Real runner process | `pnpm -F @atlas/api test:runner-e2e` | the real `atlas-runner` CLI runs a Delivery Task, terminal and merge end to end, a Bitbucket Task in runner mode (runner pushes, server opens the PR) (pending test phase), and a GitLab Task through the runner's `glab` (the PR body carries the run receipt; a runner is sent only the secrets its setup script references); and (`two-replicas.e2e.ts`, same command) two API replicas behind one front share SSE, the minute tick and a runner, and a Task survives killing the replica that drove it |
 | E4 | On-prem lifecycle | `scripts/docker-drill.sh` | clean install, upgrade over the same volumes (applies every new migration), backup → destroy → restore, restart, two replicas behind Caddy (`deploy/docker-compose.ha.yml`: both serve, one setup token, killing one keeps the session and writes working, its row is claimed, a graceful stop returns no non-200), container hygiene, the trial stack, and the shared-runner image (`runner`: builds `deploy/runner`, every pinned CLI (incl. `glab`) and `gh` answer `--version`) |
 
-## 5. Product promise — golden path G1–G16
+## 5. Product promise — golden path G1–G19
 
 Every step of the golden path in `functional-checklist.md` names a test above; the
 golden path passes when all of those tests pass in sections 2 and 4. G1 (Docker install)
@@ -72,6 +72,11 @@ Each feature in the release has its own row, proven both by tests and once by ha
 | Linear bridge (ADR 0046) | test phase (pending): `linear-api.test.ts`, `linear-sync.test.ts`, `routes/linear.test.ts`, `ProjectLinearCard.test.tsx`, `e2e/flows/linear-bridge.spec.ts` against the fake Linear API (port 6090); functional-checklist G18 | on a real Linear workspace with a narrowly scoped key: one labelled issue becomes a Task, gets its milestone comments and lands in the team's completed state; the rest is pilot P10 |
 | Gemini CLI (ADR 0047) | test phase (pending): `dialects.test.ts` (Gemini argv), `gemini-output-parser.test.ts`, `gemini-model-pricing.test.ts`, `runner-exec.test.ts`, `runner-process.e2e.ts` Gemini cases a–c with a fake `gemini`; functional-checklist G8c | on a runner with a real Gemini login (`@google/gemini-cli@0.68.0`): a `quick` Task whose Coder runs on Gemini ends in a PR, and its run page shows tokens, a list-price cost and a readable timeline; the rest is pilot P11 |
 | OpenCode CLI | deferred: the Wave 10 spike (Task 13) needs an `opencode` CLI and a provider login, neither available here; OpenCode support (Task 14) follows only if the spike passes. ADR 0048 stays reserved | — |
+| Runner environment (ADR 0049) | test phase (pending): `env-file.test.ts`, `probe.test.ts`, `runners.test.ts`, `runner-exec.test.ts` (missing tool), `runner-process.e2e.ts` (env value never stored; missing tool), `runner-detail.spec.ts` | a real machine's page shows its real CLIs, logins and JDK; an env-file `HTTPS_PROXY` reaches a push |
+| Test setup on my runner | test phase (pending): `setup-test.test.ts`, `repo-op.test.ts`, `setup-test.spec.ts` | a real script's output streams in, and a secret shows `***` |
+| Fix-it hints | test phase (pending): `failure-hints.test.ts` (real fixtures), `fix-hints.spec.ts` | log out of `claude` on a runner and confirm the park names the runner and `claude auth login` (on a test account, never your own login; pilot P12) |
+| Get started checklist | test phase (pending): `onboarding.test.ts`, `GetStartedCard.test.tsx`, `get-started.spec.ts`; functional-checklist G19 | the 15-minute path |
+| Accessibility: every route | test phase (pending): `every-route.spec.ts`, `admin-queue-keyboard.spec.ts` (the Wave 11 fixes were a static review, F23) | one VoiceOver pass over the checklist and the runner page |
 
 ## 7. Hygiene
 
@@ -83,7 +88,7 @@ Each feature in the release has its own row, proven both by tests and once by ha
 
 ## The last 5% — not provable in-house
 
-The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot-checklist.md) (P1–P11).
+The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot-checklist.md) (P1–P12).
 
 - A real corporate IdP (group claims, conditional access) — mocked by `_mock-oidc.ts`.
 - Corporate proxies between runner and server; GitHub Enterprise Server.
@@ -94,6 +99,8 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 - A real SAML IdP and SCIM client (Okta, Entra ID) — mocked by `_mock-saml.ts` and `_scim-requests.ts` (pending test phase).
 - Windows PowerShell 5.1 setup scripts, and `scripts/bootstrap.ps1`.
 - Load: many runners and concurrent Tasks against one server.
+- Real CLI login checks on each OS (Task 3's spike covers one machine, and was deferred to pilot P12): `LOGIN_CHECKS` ships empty, so the four AI CLIs read "Login not checked".
+- A customer's own runner machine with its toolchain and proxy in the env file (pilot P12).
 
 ## Last run
 
