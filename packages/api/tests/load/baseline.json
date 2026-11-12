@@ -1,0 +1,178 @@
+{
+  "machine": {
+    "os": "darwin 24.5.0",
+    "arch": "arm64",
+    "cpus": 14,
+    "mem_gb": 24,
+    "node": "v24.21.0",
+    "pg_version": "16.14 (Debian 16.14-1.pgdg12+1)",
+    "max_connections": 100
+  },
+  "recorded_at": "2026-11-12T18:30:48.946Z",
+  "git_sha": "08982e83d7e9c8a1526aa6a664aee23447690365",
+  "params": {
+    "tasks": 50,
+    "sse": 100,
+    "terminals": 10,
+    "agentMs": 2000,
+    "lines": 20,
+    "jobMs": 50,
+    "keysPerSec": 5,
+    "apiRps": 20,
+    "fanoutMs": 1000,
+    "burst": 50,
+    "durationMin": 5,
+    "warmupMin": 1,
+    "sampleMs": 2000
+  },
+  "1r": {
+    "runs_per_min": 582.9,
+    "runs_completed": 2932,
+    "dispatch_ms": {
+      "count": 2334,
+      "p50": 71.1,
+      "p95": 213.1,
+      "p99": 249.9,
+      "max": 270.1
+    },
+    "api_ms": {
+      "count": 4794,
+      "p50": 5.1,
+      "p95": 25.2,
+      "p99": 34.3,
+      "max": 55
+    },
+    "sse_same_ms": {
+      "count": 9468000,
+      "p50": 1,
+      "p95": 3.1,
+      "p99": 6.1,
+      "max": 41
+    },
+    "term_same_ms": {
+      "count": 12260,
+      "p50": 1,
+      "p95": 6.1,
+      "p99": 9.1,
+      "max": 22
+    },
+    "sse_lost": 0,
+    "notify_lost": 0,
+    "term_lost": 0,
+    "runs_failed": 0,
+    "replicas": [
+      {
+        "conns_max": 13,
+        "db_waiting_p95": 0,
+        "db_waiting_max": 3,
+        "locks_waiting_max": 0,
+        "bus_queue_max": 0,
+        "notifies_per_s_mean": 0,
+        "notifies_per_s_max": 0,
+        "rss_start": 558448640,
+        "rss_end": 683606016,
+        "rss_max": 708952064,
+        "el_p99_max_ms": 15.79,
+        "el_max_ms": 44.34
+      }
+    ],
+    "cluster": {
+      "pg_conns_max": 16,
+      "conns_over_max": 0.16,
+      "notify_queue_usage_max": 0,
+      "max_connections": 100
+    },
+    "harness": {
+      "el_p99_ms": 12.07
+    }
+  },
+  "2r": {
+    "runs_per_min": 587.2,
+    "runs_completed": 2950,
+    "dispatch_ms": {
+      "count": 2351,
+      "p50": 72.5,
+      "p95": 213.1,
+      "p99": 235.4,
+      "max": 274
+    },
+    "api_ms": {
+      "count": 4795,
+      "p50": 4.1,
+      "p95": 24.2,
+      "p99": 32.3,
+      "max": 47
+    },
+    "sse_same_ms": {
+      "count": 2391300,
+      "p50": 1,
+      "p95": 2,
+      "p99": 4.1,
+      "max": 41
+    },
+    "sse_cross_ms": {
+      "count": 7129200,
+      "p50": 2,
+      "p95": 6.1,
+      "p99": 13.2,
+      "max": 79
+    },
+    "term_same_ms": {
+      "count": 6130,
+      "p50": 1,
+      "p95": 4.1,
+      "p99": 6.1,
+      "max": 12
+    },
+    "term_cross_ms": {
+      "count": 6130,
+      "p50": 3.1,
+      "p95": 11.1,
+      "p99": 18.1,
+      "max": 77
+    },
+    "sse_lost": 0,
+    "notify_lost": 0,
+    "term_lost": 0,
+    "runs_failed": 0,
+    "replicas": [
+      {
+        "conns_max": 13,
+        "db_waiting_p95": 0,
+        "db_waiting_max": 0,
+        "locks_waiting_max": 0,
+        "bus_queue_max": 15,
+        "notifies_per_s_mean": 496.4,
+        "notifies_per_s_max": 757.2,
+        "rss_start": 602783744,
+        "rss_end": 631996416,
+        "rss_max": 631996416,
+        "el_p99_max_ms": 15,
+        "el_max_ms": 33.69
+      },
+      {
+        "conns_max": 12,
+        "db_waiting_p95": 0,
+        "db_waiting_max": 0,
+        "locks_waiting_max": 0,
+        "bus_queue_max": 4,
+        "notifies_per_s_mean": 486.3,
+        "notifies_per_s_max": 738.8,
+        "rss_start": 544784384,
+        "rss_end": 600440832,
+        "rss_max": 602062848,
+        "el_p99_max_ms": 15.25,
+        "el_max_ms": 50.76
+      }
+    ],
+    "cluster": {
+      "pg_conns_max": 28,
+      "conns_over_max": 0.28,
+      "notify_queue_usage_max": 9.5367431640625e-07,
+      "max_connections": 100
+    },
+    "harness": {
+      "el_p99_ms": 12.05
+    }
+  }
+}
