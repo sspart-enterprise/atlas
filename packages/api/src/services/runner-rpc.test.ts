@@ -94,10 +94,29 @@ describe('hello', () => {
         expect(isRunnerOnline(runner.id)).toBe(false);
     });
 
+    // Protocol 5 (Gemini, W10 64404f24) then 6 (runner env, W11 49da01be): the message names the server's version.
     it('refuses a protocol 3 runner (before GitLab) with the update message', async () => {
+        expect(RUNNER_PROTOCOL_VERSION).toBe(6);
         const sock = await connect(runner, { protocol: 3 });
-        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('Update your runner: this server speaks runner protocol 4, yours speaks 3.') });
+        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('Update your runner: this server speaks runner protocol 6, yours speaks 3.') });
         expect(isRunnerOnline(runner.id)).toBe(false);
+    });
+
+    it('refuses a protocol 5 runner (before the runner env file) and stores nothing it sent', async () => {
+        const sock = await connect(runner, { protocol: 5, capabilities: { ...CAPS, claude: true } });
+        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('this server speaks runner protocol 6, yours speaks 5') });
+        expect(sock.closed).toEqual({ code: RUNNER_CLOSE.refused, reason: 'version' });
+        expect(isRunnerOnline(runner.id)).toBe(false);
+        expect((await testDb.selectFrom('runners').select('capabilities').where('id', '=', runner.id).executeTakeFirstOrThrow()).capabilities).toBeNull();
+    });
+
+    it('stores and serves normalized capabilities when a hello leaves Wave 11 fields out', async () => {
+        const { arch: _a, tools: _t, env_keys: _k, env_file: _f, probed_at: _p, ...old } = CAPS;
+        await connect(runner, { capabilities: { ...old, claude: true, logged_in: { gh: true } } });
+        const want = { ...CAPS, claude: true, arch: '', logged_in: { gh: true, glab: null, claude: null, codex: null, copilot: null, gemini: null } };
+        expect(runnerInfo(runner.id)?.capabilities).toEqual(want);
+        const row = await testDb.selectFrom('runners').select('capabilities').where('id', '=', runner.id).executeTakeFirstOrThrow();
+        expect(row.capabilities).toEqual(want);
     });
 
     it('refuses a second process using the same runner', async () => {
@@ -471,6 +490,41 @@ describe('across replicas: presence', () => {
         expect(onlineRunnerIds()).toContain(runner.id);
         expect(runnerInfo(runner.id)).toEqual({ os: 'win32', capabilities: caps });
         expect(takeRunnersOnlinePeak()).toBe(1);
+    });
+    it('e2) a mirrored row an older runner wrote reads with every Wave 11 field filled', async () => {
+        await setRunner(runner.id, { status: 'online', connected_replica: peer.id, os: 'linux', capabilities: { claude: true, logged_in: { gh: false } } });
+        await peer.broadcast({ t: 'runners.changed' });
+        await until(() => isRunnerOnline(runner.id), 'mirror');
+        expect(runnerInfo(runner.id)?.capabilities).toMatchObject({ claude: true, tools: {}, env_keys: [], arch: '', env_file: '', probed_at: '', logged_in: { gh: false, claude: null, gemini: null } });
+    });
+    it('e3) a capabilities frame (Re-check) updates the connection and the row, and tells the other replicas', async () => {
+        await helloAs(sock, runner, { instance: 'i1' });
+        peer.received.length = 0;
+        sock.receive({ type: 'capabilities', capabilities: { ...CAPS, tools: { java: '21.0.1' }, probed_at: '2026-11-12T10:00:00Z' } });
+        await until(() => peer.received.some((m) => m.t === 'runners.changed'), 'runners.changed');
+        expect(runnerInfo(runner.id)?.capabilities.tools).toEqual({ java: '21.0.1' });
+        expect((await runnerRow(runner.id)).capabilities).toMatchObject({ tools: { java: '21.0.1' }, probed_at: '2026-11-12T10:00:00Z' });
+    });
+    it('e4) a capabilities frame leaves the row alone once another replica holds the runner; junk is ignored', async () => {
+        await helloAs(sock, runner, { instance: 'i1' });
+        await setRunner(runner.id, { connected_replica: peer.id });
+        peer.received.length = 0;
+        sock.receive({ type: 'capabilities', capabilities: { ...CAPS, tools: { make: '4.4' } } });
+        await until(() => peer.received.some((m) => m.t === 'runners.changed'), 'runners.changed');
+        expect(runnerInfo(runner.id)?.capabilities.tools).toEqual({ make: '4.4' });
+        expect((await runnerRow(runner.id)).capabilities).toMatchObject({ tools: {} });
+        peer.received.length = 0;
+        sock.receive({ type: 'capabilities', capabilities: 'nope' });
+        await settle();
+        expect(runnerInfo(runner.id)?.capabilities.tools).toEqual({ make: '4.4' });
+        expect(peer.received.some((m) => m.t === 'runners.changed')).toBe(false);
+    });
+    it('e5) a capabilities frame on a replaced socket is ignored', async () => {
+        const old = await helloAs(sock, runner, { instance: 'i1' });
+        await connect(runner, { instance: 'i1' });
+        old.receive({ type: 'capabilities', capabilities: { ...CAPS, tools: { stale: '1' } } });
+        await settle();
+        expect(runnerInfo(runner.id)?.capabilities.tools).toEqual({});
     });
     it('f) an old socket closing here does not mark offline a runner another replica now holds', async () => {
         await helloAs(sock, runner, { instance: 'i1' });

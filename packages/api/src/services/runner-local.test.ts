@@ -108,6 +108,8 @@ describe('runnerCliAvailability', () => {
             { cli: 'copilot', binary: 'copilot', available: false, version: null },
             { cli: 'ollama', binary: 'claude', available: true, version: '2.0.1' },
             { cli: 'codex', binary: 'codex', available: false, version: null },
+            // W10 (64404f24): gemini is the fifth CLI.
+            { cli: 'gemini', binary: 'gemini', available: false, version: null },
         ]);
     });
 
