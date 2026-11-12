@@ -101,7 +101,9 @@ export function AdminAudit() {
         () => ({ ...(action ? { action } : {}), ...dayRange(fromDay, toDay) }),
         [action, fromDay, toDay],
     );
-    const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useAuditLog(filter);
+    // `min`/`max` are only hints and a date can be typed past them; the API would answer 400 (M6).
+    const badRange = fromDay !== '' && toDay !== '' && toDay < fromDay;
+    const { data, isLoading, error, hasNextPage, fetchNextPage, isFetchingNextPage } = useAuditLog(filter, !badRange);
     const entries = data?.pages.flatMap((p) => p.entries) ?? [];
     const { data: users } = useAdminUsers();
     const nameOf = (id: string | null) => (id ? (users?.find((u) => u.id === id)?.display_name ?? id) : 'System');
@@ -144,10 +146,13 @@ export function AdminAudit() {
                             label="To"
                             value={toDay}
                             onChange={(e) => setToDay(e.target.value)}
+                            error={badRange}
+                            helperText={badRange ? 'To is before From' : undefined}
                             slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: fromDay || undefined } }}
                         />
                         <Button
                             variant="outlined"
+                            disabled={badRange}
                             aria-haspopup="menu"
                             aria-expanded={menuAnchor ? true : undefined}
                             onClick={(e) => setMenuAnchor(e.currentTarget)}
@@ -181,7 +186,15 @@ export function AdminAudit() {
                 }
             />
             <AdminLogStreaming />
-            {isLoading || !data ? (
+            {badRange ? (
+                <Typography role="alert" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                    Pick a To date on or after the From date.
+                </Typography>
+            ) : error ? (
+                <Typography role="alert" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                    {error.message}
+                </Typography>
+            ) : isLoading || !data ? (
                 <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
                     <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
                 </Box>

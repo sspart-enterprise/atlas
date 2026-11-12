@@ -61,7 +61,8 @@ const target = (s: ILogSink) => (s.kind === 'webhook' ? (s.url ?? '') : `${s.hos
 /** `datetime-local` has no zone: read it as the admin's local time. */
 const localToIso = (v: string) => new Date(v).toISOString();
 
-function SinkDialog({ sink, onClose }: { sink: ILogSink | null; onClose: () => void }) {
+/** `turnOn`: opened from a disabled sink's "Turn on", so saving turns it on (with an optional backfill). */
+function SinkDialog({ sink, turnOn = false, onClose }: { sink: ILogSink | null; turnOn?: boolean; onClose: () => void }) {
     const create = useCreateLogSink();
     const update = useUpdateLogSink();
     const toast = useToast();
@@ -75,6 +76,8 @@ function SinkDialog({ sink, onClose }: { sink: ILogSink | null; onClose: () => v
     const [from, setFrom] = useState<'now' | 'date'>('now');
     const [when, setWhen] = useState('');
     const mutation = sink ? update : create;
+    // A backfill needs the sink on (the API refuses one on a sink that stays off), so a date turns an off sink on.
+    const enabling = sink !== null && !sink.enabled && (turnOn || from === 'date');
 
     const valid =
         name.trim() !== '' &&
@@ -98,7 +101,7 @@ function SinkDialog({ sink, onClose }: { sink: ILogSink | null; onClose: () => v
                 kind === 'webhook'
                     ? { ...common, url: url.trim(), ...(secret ? { secret } : {}) }
                     : { ...common, host: host.trim(), port: Number(port) };
-            update.mutate({ id: sink.id, data }, done);
+            update.mutate({ id: sink.id, data: enabling ? { ...data, enabled: true } : data }, done);
         } else {
             const data: CreateLogSinkInput =
                 kind === 'webhook'
@@ -110,7 +113,7 @@ function SinkDialog({ sink, onClose }: { sink: ILogSink | null; onClose: () => v
 
     return (
         <Dialog open onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="sink-dialog-title">
-            <DialogTitle id="sink-dialog-title">{sink ? 'Edit sink' : 'Add sink'}</DialogTitle>
+            <DialogTitle id="sink-dialog-title">{turnOn ? 'Turn on sink' : sink ? 'Edit sink' : 'Add sink'}</DialogTitle>
             <DialogContent>
                 <Stack spacing={2} sx={{ pt: 1 }}>
                     <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -198,6 +201,13 @@ function SinkDialog({ sink, onClose }: { sink: ILogSink | null; onClose: () => v
                                 slotProps={{ inputLabel: { shrink: true } }}
                             />
                         )}
+                        {sink && !sink.enabled && (
+                            <Typography variant="caption" color="text.secondary">
+                                {turnOn
+                                    ? 'Pick a date to also send the events from while it was off.'
+                                    : 'This sink is off. Picking a date turns it on and sends the events from that date.'}
+                            </Typography>
+                        )}
                     </FormControl>
                     {mutation.error && <Alert severity="error">{mutation.error.message}</Alert>}
                 </Stack>
@@ -205,7 +215,7 @@ function SinkDialog({ sink, onClose }: { sink: ILogSink | null; onClose: () => v
             <DialogActions>
                 <Button onClick={onClose}>Cancel</Button>
                 <Button variant="contained" onClick={save} disabled={!valid || mutation.isPending}>
-                    Save
+                    {enabling ? 'Turn on' : 'Save'}
                 </Button>
             </DialogActions>
         </Dialog>
@@ -282,6 +292,7 @@ export function AdminLogStreaming() {
     const remove = useDeleteLogSink();
     const test = useTestLogSink();
     const [editing, setEditing] = useState<ILogSink | 'new' | null>(null);
+    const [turningOn, setTurningOn] = useState(false);
     const [deleting, setDeleting] = useState<ILogSink | null>(null);
     const [deadFor, setDeadFor] = useState<string | null>(null);
     const deadSink = sinks.find((s) => s.id === deadFor) ?? null;
@@ -305,7 +316,10 @@ export function AdminLogStreaming() {
                 </Box>
                 <Button
                     variant="contained"
-                    onClick={() => setEditing('new')}
+                    onClick={() => {
+                        setTurningOn(false);
+                        setEditing('new');
+                    }}
                     disabled={sinks.length >= MAX_SINKS}
                     sx={{ flexShrink: 0 }}
                 >
@@ -359,14 +373,26 @@ export function AdminLogStreaming() {
                                         <Button size="small" startIcon={<Icon name="send" />} onClick={() => sendTest(s)} disabled={test.isPending}>
                                             Send test event
                                         </Button>
-                                        <Button size="small" onClick={() => setEditing(s)} aria-label={`Edit ${s.name}`}>
+                                        <Button
+                                            size="small"
+                                            onClick={() => {
+                                                setTurningOn(false);
+                                                setEditing(s);
+                                            }}
+                                            aria-label={`Edit ${s.name}`}
+                                        >
                                             Edit
                                         </Button>
                                         <Button
                                             size="small"
                                             disabled={update.isPending}
                                             aria-label={`${s.enabled ? 'Turn off' : 'Turn on'} ${s.name}`}
-                                            onClick={() => update.mutate({ id: s.id, data: { enabled: !s.enabled } })}
+                                            // Turning on offers a backfill for the off period (ADR 0045 decision 10).
+                                            onClick={() => {
+                                                if (s.enabled) return update.mutate({ id: s.id, data: { enabled: false } });
+                                                setTurningOn(true);
+                                                setEditing(s);
+                                            }}
                                         >
                                             {s.enabled ? 'Turn off' : 'Turn on'}
                                         </Button>
@@ -381,7 +407,9 @@ export function AdminLogStreaming() {
                 </Table>
             )}
             {update.error && <Alert severity="error" sx={{ mt: 2 }}>{update.error.message}</Alert>}
-            {editing && <SinkDialog sink={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+            {editing && (
+                <SinkDialog sink={editing === 'new' ? null : editing} turnOn={turningOn} onClose={() => setEditing(null)} />
+            )}
             {deadSink && <DeadLettersDialog sink={deadSink} onClose={() => setDeadFor(null)} />}
             <ConfirmActionModal
                 open={deleting !== null}
