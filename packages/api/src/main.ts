@@ -21,7 +21,7 @@ import { refreshLive, replicaHooks, setReplicaState, startReplica, stopReplica }
 import { busBroadcast, onBus, startBus, stopBus } from './services/replica-bus.js';
 import { closeAllStreams, registerSseBus } from './services/sse-streams.js';
 import { closeRunnerSockets, registerRunnerBus } from './services/runner-rpc.js';
-import { closeAllViewers } from './services/terminal-relay.js';
+import { closeAllViewers, registerTerminalBus } from './services/terminal-relay.js';
 import { registerStaticWeb } from './plugins/static-web.js';
 
 const isDev = process.env['NODE_ENV'] !== 'production';
@@ -126,6 +126,7 @@ async function main(): Promise<void> {
         });
     });
     registerSseBus();
+    registerTerminalBus();
     registerLicenseBus();
     await bootStep('replica bus', startBus);
     busBroadcast({ t: 'replica.joined' });

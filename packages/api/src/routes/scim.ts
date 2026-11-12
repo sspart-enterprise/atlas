@@ -1,6 +1,18 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
+import { ScimPatchSchema, ScimUserSchema } from '@atlas/shared';
 import { publicOrigin } from '../services/principal.js';
+import {
+    createScimUser,
+    deactivateScimUser,
+    findScimUser,
+    listScimUsers,
+    ScimError,
+    toScimUser,
+    updateScimUser,
+    userChangeFromPatch,
+    userChangeFromResource,
+} from '../services/scim.js';
 import { ApiError } from '../utils/errors.js';
 
 // SCIM 2.0 (RFC 7643 / 7644), registered under the prefix `/api/scim/v2` so
@@ -81,7 +93,7 @@ export async function scimRoutes(app: FastifyInstance): Promise<void> {
 
     app.setErrorHandler((err, req, reply) => {
         if (err instanceof ZodError) return scimError(reply, 400, err.issues.map((i) => i.message).join('; '), 'invalidValue');
-        if (err instanceof ApiError) return scimError(reply, err.status, err.message, err.status === 409 ? 'uniqueness' : undefined);
+        if (err instanceof ApiError) return scimError(reply, err.status, err.message, err instanceof ScimError ? err.scimType : undefined);
         // Fastify's own (body parse, payload too large): a client error with its status.
         const status = (err as { statusCode?: number }).statusCode;
         if (status && status >= 400 && status < 500) return scimError(reply, status, (err as Error).message);
@@ -145,4 +157,47 @@ export async function scimRoutes(app: FastifyInstance): Promise<void> {
             ),
         );
     });
+
+    // Users. Paging is 1-based (RFC 7644 §3.4.2.4); `count` is capped at 200, as ServiceProviderConfig says.
+    app.get('/Users', async (req, reply) => {
+        const q = req.query as Record<string, string | undefined>;
+        const startIndex = Math.max(1, intParam(q['startIndex'], 1));
+        const count = Math.min(200, Math.max(0, intParam(q['count'], 100)));
+        const { total, rows } = await listScimUsers(q['filter'], startIndex, count);
+        return send(reply, 200, {
+            schemas: [LIST_SCHEMA],
+            totalResults: total,
+            startIndex,
+            itemsPerPage: rows.length,
+            Resources: rows.map(toScimUser),
+        });
+    });
+
+    app.get('/Users/:id', async (req, reply) => send(reply, 200, toScimUser(await findScimUser((req.params as { id: string }).id))));
+
+    app.post('/Users', async (req, reply) => {
+        const user = toScimUser(await createScimUser(req, userChangeFromResource(ScimUserSchema.parse(req.body))));
+        reply.header('location', (user['meta'] as { location: string }).location);
+        return send(reply, 201, user);
+    });
+
+    app.put('/Users/:id', async (req, reply) => {
+        const change = userChangeFromResource(ScimUserSchema.parse(req.body));
+        return send(reply, 200, toScimUser(await updateScimUser(req, (req.params as { id: string }).id, change, 'put')));
+    });
+
+    app.patch('/Users/:id', async (req, reply) => {
+        const change = userChangeFromPatch(ScimPatchSchema.parse(req.body).Operations);
+        return send(reply, 200, toScimUser(await updateScimUser(req, (req.params as { id: string }).id, change, 'patch')));
+    });
+
+    app.delete('/Users/:id', async (req, reply) => {
+        await deactivateScimUser(req, (req.params as { id: string }).id);
+        return reply.status(204).send();
+    });
+}
+
+function intParam(v: string | undefined, fallback: number): number {
+    const n = Number(v);
+    return v === undefined || v === '' || !Number.isFinite(n) ? fallback : Math.trunc(n);
 }

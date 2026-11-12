@@ -324,6 +324,12 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/scim/v2/ServiceProviderConfig': 'scim',
     'GET /api/scim/v2/ResourceTypes': 'scim',
     'GET /api/scim/v2/Schemas': 'scim',
+    'GET /api/scim/v2/Users': 'scim',
+    'GET /api/scim/v2/Users/:id': 'scim',
+    'POST /api/scim/v2/Users': 'scim',
+    'PUT /api/scim/v2/Users/:id': 'scim',
+    'PATCH /api/scim/v2/Users/:id': 'scim',
+    'DELETE /api/scim/v2/Users/:id': 'scim',
     'GET /api/admin/email': 'org_admin',
     'PUT /api/admin/email': orgAdminUser(noRunWrite),
     // Sends mail with the stored password: a person's click, never an agent's.

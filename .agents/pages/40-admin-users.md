@@ -29,7 +29,8 @@ Org admins manage who can sign in to this install ("Users & seats"): list everyo
 
 ## Edge cases / quirks
 - With an SSO admin group configured, an SSO account's org role is re-read from the group claim at each sign-in, overriding the role set here; without one (or for a local account) this page decides.
-- Deactivating someone ends their sessions and open live-update streams immediately.
+- Deactivating someone ends their access immediately, on every API replica: their sessions, open live-update streams, live terminals (paused, sockets closed) and runners (revoked); their run and terminal tokens stop working.
+- With SCIM provisioning on, the identity provider may deactivate someone (they show Deactivated here, like any other). Reactivating them by hand here is allowed (it needs a seat), but the IdP may deactivate them again at its next sync. People with a local password (break-glass accounts) are never touched by SCIM.
 
 ## Connectivity
 - **Pages**: [Admin → License](39-admin-license.md) (seat count), [Admin → Teams](46-admin-teams.md) (give people a role on a group of projects), [Admin → Audit log](41-admin-audit.md), Project Detail → Members ([03-project-detail.md](03-project-detail.md)).

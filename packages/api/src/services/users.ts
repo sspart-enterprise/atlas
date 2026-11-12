@@ -56,6 +56,8 @@ export async function createUser(
         password_hash?: string | null;
         oidc_subject?: string | null;
         saml_subject?: string | null;
+        scim_user_name?: string | null;
+        scim_external_id?: string | null;
     },
     ex: Executor = db,
 ): Promise<UserRow> {
@@ -69,6 +71,8 @@ export async function createUser(
             password_hash: input.password_hash ?? null,
             oidc_subject: input.oidc_subject ?? null,
             saml_subject: input.saml_subject ?? null,
+            scim_user_name: input.scim_user_name ?? null,
+            scim_external_id: input.scim_external_id ?? null,
         })
         .returningAll()
         .executeTakeFirstOrThrow();
@@ -138,14 +142,16 @@ async function assertManagerFits(trx: Executor, userId: string, managerId: strin
 }
 
 /**
- * Role change and (de)activation. Deactivating ends the person's sessions and
- * open streams and frees their seat; their history and Tasks stay.
- * Reactivating takes a seat again. The last active admin cannot be demoted or
- * deactivated, so the install never locks itself out.
+ * Role change and (de)activation. Deactivating ends the person's access at
+ * once, on every replica: sessions, open terminals, runners and open streams
+ * (their run and terminal tokens are refused by `loadSubject`), and frees
+ * their seat; their history and Tasks stay. Reactivating takes a seat again.
+ * The last active admin cannot be demoted or deactivated, so the install never
+ * locks itself out. `actor` is null for SCIM, which acts for no one.
  */
 export async function adminUpdateUser(
     req: FastifyRequest,
-    actor: UserRow,
+    actor: UserRow | null,
     id: string,
     patch: { org_role?: OrgRole | undefined; status?: 'active' | 'deactivated' | undefined; manager_id?: string | null | undefined },
 ): Promise<UserRow> {
@@ -160,7 +166,7 @@ export async function adminUpdateUser(
         if (losesAdmin && (await activeAdminCount(trx)) <= 1) {
             throw new ApiError('conflict', 'This is the last active org admin', 409);
         }
-        if (patch.status === 'deactivated' && id === actor.id) {
+        if (patch.status === 'deactivated' && id === actor?.id) {
             throw new ApiError('conflict', 'You cannot deactivate yourself', 409);
         }
         if (patch.status === 'active' && prior.status !== 'active' && !(await seatAvailable(trx))) {
@@ -181,9 +187,13 @@ export async function adminUpdateUser(
     });
     if (row.status === 'deactivated' && before.status !== 'deactivated') {
         await deleteUserSessions(id);
-        // Deactivating a user also revokes their runners.
+        // Terminals before runners: a PTY on the person's own runner is stopped
+        // while that runner can still be reached. Dynamic imports: both modules
+        // sit on the runner-rpc import cycle.
+        const { pauseTerminalsOf } = await import('./terminal-relay.js');
+        await pauseTerminalsOf(id);
         const { revokeRunnersOf } = await import('./runners.js');
-        await revokeRunnersOf(id, actor.id);
+        await revokeRunnersOf(id, actor?.id ?? null);
     }
     await refreshStreamScopes(id);
     const detail: Record<string, unknown> = {};

@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { RunnerToServer } from '@atlas/shared';
+import type { ITerminalJobPayload, RunnerToServer } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
 import { cliSessionScope } from './sse-streams.js';
-import { notifyTerminalWaiting, type WebSocketLike } from './cli-session-host.js';
+import { notifyTerminalWaiting, pauseSession, type WebSocketLike } from './cli-session-host.js';
 import { replicaId } from './replica.js';
-import { isRunnerOnline, sendToRunner, terminalHooks } from './runner-rpc.js';
+import { busBroadcast, onBus } from './replica-bus.js';
+import { callRunner, isRunnerOnline, sendToRunner, terminalHooks } from './runner-rpc.js';
 
 // Terminal relay: a runner-pinned session's PTY lives on the
 // user's machine. The browser's WebSocket ends here; each one is a viewer the
@@ -129,3 +130,57 @@ terminalHooks.hello = async (runnerId, liveSessions) => {
     await markPaused(rows.map((r) => r.id).filter((id) => !liveSessions.includes(id)));
 };
 
+const ENDED = '\r\n[atlas-terminal] this account was deactivated\r\n';
+
+/** This replica's share of ending terminals: its in-process PTYs (and their sockets) and its relay viewers. */
+function endLocal(sessionIds: readonly string[]): void {
+    for (const id of sessionIds) pauseSession(id);
+    for (const [id, v] of viewers) {
+        if (!sessionIds.includes(v.sessionId)) continue;
+        sendToRunner(v.runnerId, { type: 'pty.detach', session_id: v.sessionId, viewer: id });
+        closeViewer(id, ENDED);
+    }
+}
+
+/**
+ * Deactivation (F15): the person's live terminals stop now, on every replica.
+ * Each row becomes paused, as after a restart: the PTY and every socket on it
+ * end, and the checkout stays for an owner who is reactivated.
+ */
+export async function pauseTerminalsOf(userId: string): Promise<void> {
+    const rows = await db
+        .selectFrom('cli_sessions')
+        .select(['id', 'runner_id'])
+        .where('user_id', '=', userId)
+        .where('status', '=', 'active')
+        .execute();
+    if (rows.length === 0) return;
+    const ids = rows.map((r) => r.id);
+    // Not awaited: the runner's answer can take its job timeout, and the row is paused either way.
+    // ponytail: an offline runner's PTY runs on until the runner's next hello pauses it (hello.live_sessions).
+    for (const r of rows) {
+        if (!r.runner_id) continue;
+        const payload: ITerminalJobPayload = { action: 'pause', session_id: r.id };
+        void callRunner(r.runner_id, 'terminal', payload, { cliSessionId: r.id }).catch(() => undefined);
+    }
+    endLocal(ids);
+    busBroadcast({ t: 'terminal.end', sessionIds: ids });
+    await markPaused(ids);
+}
+
+/** Called once from main.ts (not at module load: replica-bus → replica → … → runner-rpc is an import cycle). */
+export function registerTerminalBus(): void {
+    // The sender is unauthenticated, so the rows decide: only an inactive owner's sessions are ended.
+    onBus('terminal.end', async (m) => {
+        const asked = Array.isArray(m['sessionIds']) ? (m['sessionIds'] as unknown[]).map(String) : [];
+        if (asked.length === 0) return;
+        const rows = await db
+            .selectFrom('cli_sessions')
+            .innerJoin('users', 'users.id', 'cli_sessions.user_id')
+            .select('cli_sessions.id')
+            .where('cli_sessions.id', 'in', asked)
+            .where('users.status', '!=', 'active')
+            .execute();
+        endLocal(rows.map((r) => r.id));
+    });
+}
