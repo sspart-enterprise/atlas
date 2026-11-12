@@ -39,14 +39,17 @@ atlas-runner run --name laptop
 
 Open the link `configure` prints and approve it. If your AI CLI is not signed in yet, sign in now
 (`claude auth login`, `codex login`, `copilot` then `/login`, or run `gemini` once). *You should see* the
-runner **Online** on **My runners**; its page (click its name) lists your CLI with a tick and the
-toolchains it found.
+runner **Online** on **My runners**; its page (click its name) lists your CLI with its version (the
+Login column reads "Login not checked" for the AI CLIs) and the toolchains it found.
 
 **3. First PR (5 minutes).** Follow the **Get started** checklist on the Dashboard: add your repository
-as a project, then **New Task** with the **Quick change** workflow (it is preselected from the
-checklist), then submit. *You should see* the Task go from Queued to In review with a pull request
-(or a pushed branch on a host without pull requests) linked on the Task, and the checklist card hide
-itself once every step is done.
+as a project. A new server has no **Quick change** workflow yet: the checklist's **Add Quick change**
+installs it from the Marketplace. Then the checklist's **New Task** opens a Task with Quick change
+selected; write a one-line goal and submit. *You should see* the Task go from Queued to In review with
+a pull request (or a pushed branch on a host without pull requests) linked on the Task, and the
+checklist's first four steps ticked. As the org admin you also see the organisation steps (single
+sign-on, licence, a git credential); the card hides itself only when those are done too, or when you
+hide it.
 
 ## 1. What you need
 
