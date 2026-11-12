@@ -196,11 +196,15 @@ debugging a red spec:**
   honours the override only with `ATLAS_E2E=1` or `NODE_ENV=test`, never under
   `NODE_ENV=production`, and only for a loopback URL; set anywhere else it stops
   every GitHub call (unit: `github-host.test.ts` e).
-- **Linear GraphQL from a spec (test phase, pending).** The same guard covers
+- **Linear GraphQL from a spec.** The same guard covers
   `ATLAS_LINEAR_API_URL=http://127.0.0.1:6090/graphql` (`linearApiUrl()` in
-  `services/linear-api.ts`; port 6090 is reserved for `FAKE_LINEAR_API_PORT`). The fake
-  (a `node:http` server answering by `operationName`, checking the key in `Authorization`)
-  and `e2e/flows/linear-bridge.spec.ts` (prefix `LIN`) are not built yet.
+  `services/linear-api.ts`; `FAKE_LINEAR_API_PORT`). `linear-bridge.spec.ts` (prefix `LIN`)
+  runs a `node:http` fake answering by `operationName` and checking the key in
+  `Authorization`: an org admin connects on the Trackers tab, adds a source, **Sync now**
+  imports `[ENG-1] …` with its member comment and a Related link; after the run ends Done
+  (and a PR link is added by hand) the next sync posts one comment with `done.` and
+  `Pull request: …`, then `AtlasCompletedStates` and one `AtlasIssueUpdate` to the
+  lowest-position completed state.
 - **GitLab REST from a spec.** The same guard covers `ATLAS_GITLAB_API_BASE=http://127.0.0.1:6093`
   (`FAKE_GITLAB_API_PORT`; `git-providers/host-env.ts`, unit: `gitlab.test.ts` a2).
   `gitlab-delivery.spec.ts` (prefix `GLD`) listens there: a Task on a `raises_pr`
@@ -213,6 +217,44 @@ debugging a red spec:**
   second card, **Sync now** imports `[<repo>#1] …` with the Developer's note (not
   the system note) and a `gitlab_issue` link, and after the Task is Done the next
   sync posts one note containing `done.` and one `PUT …/issues/1` `{state_event: 'close'}`.
+- **Bitbucket from a spec.** `ATLAS_BITBUCKET_API_BASE=http://127.0.0.1:6095` (Cloud,
+  `FAKE_BITBUCKET_API_PORT`), `ATLAS_BITBUCKET_DC_HOST=bitbucket.e2e.test` and
+  `ATLAS_BITBUCKET_DC_API_BASE=http://127.0.0.1:6096` (Data Center, `FAKE_BITBUCKET_DC_API_PORT`),
+  same guard. `bitbucket-delivery.spec.ts` (prefixes `BBC`, `BBD`): the Cloud credential is
+  added on the Credentials page, the DC one over the API; a `raises_pr` Task opens one PR
+  with `Authorization: Bearer <token>` and the run receipt, a `FAILED` build status shows
+  **CI failed** naming the build, and `MERGED` closes the Task. Clones come from local
+  fixtures, so `bitbucket.e2e.test` never resolves.
+- **SAML and SCIM from a spec.** `e2e/helpers/fake-saml-idp.ts` listens on 6097
+  (`FAKE_SAML_IDP_PORT`) and signs a response for each AuthnRequest with
+  `packages/api/tests/_mock-saml.ts`; `user` on the handle is who the next sign-in asserts.
+  `saml-login.spec.ts` configures SAML on Admin → SSO from its metadata and signs a
+  signed-out browser in through **Sign in with SSO** into the mapped team.
+  `e2e/helpers/scim-client.ts` sends the `packages/api/tests/_scim-requests.ts` bodies
+  (Okta, Entra) with a SCIM token from a cookie-less request context;
+  `scim-deprovision.spec.ts` deactivates a signed-in person (Entra `"False"`, Okta no-path
+  replace): signed out at once, runner revoked, audited `via: scim`. The e2e install is
+  unlicensed (one seat, the admin's), so both specs create their people beforehand with no
+  password (`ssoPerson` in `e2e/helpers/sso.ts`, as an earlier SSO sign-in leaves them):
+  SAML links them by email and SCIM adopts or finds them; a brand-new person cannot take a
+  seat here. `resetSso()` puts OIDC and SAML back (admin-sso.spec.ts runs it after each test).
+  The SAML session cookie is `Secure`: read `/api/auth/me` from the page (`fetch`), not
+  `ctx.request`, which does not send it over http.
+- **Log streaming from a spec.** `log-streaming.spec.ts` uses
+  `packages/api/tests/_log-receivers.ts`: a signed HTTPS webhook on 6098
+  (`FAKE_LOG_WEBHOOK_PORT`) and an RFC 5425 syslog receiver on 6099 (`FAKE_LOG_SYSLOG_PORT`),
+  both trusting a throwaway CA pasted into the sink (ATLAS_E2E=1 lets the outbound guard
+  reach loopback). It covers Send test event, a signed real event, Failing while the
+  receiver is down and catching up, Turn on with a date backfilling the off period, and a
+  dead letter (five 400s, the backoff skipped with SQL) retried from the dialog. The drain
+  runs every 5 s; the fake records refused requests too.
+- **A runner from a spec.** `e2e/helpers/fake-runner.ts` registers by device code
+  (`registerRunner`, approved over the API as the request's user) and connects over
+  `/api/runners/connect` with `RUNNER_PROTOCOL_VERSION` and the capabilities given
+  (`caps({...})`); it answers `probe` with `runner.capabilities` and a `repo.op setupTest`
+  job with `runner.setupTest` (progress lines, then the verdict), and refuses anything
+  else. Used by runner-detail, setup-test, get-started, the a11y sweep and the keyboard
+  spec; delete or revoke the runner in `afterAll` (an online runner ticks Get started).
 - **Generic git from a spec.** No fake server: `generic-git-delivery.spec.ts`
   (prefix `GGD`) inserts a `gitFixture` clone with `git_url https://git.e2e.test/acme/ggd.git`
   (a host no provider owns) and a generic credential (the push needs one; over the
@@ -226,6 +268,19 @@ debugging a red spec:**
   `in_progress`: `reminders-full.spec.ts` inserts a live run, mints its token
   with the API's own `mintRunToken` under `E2E_MASTER_KEY`, calls
   `crud_reminder` over JSON-RPC, and deletes the run afterwards.
+
+- **Accessibility specs.** `e2e/a11y/every-route.spec.ts` opens every `<Route path>` in
+  `App.tsx` (a test fails when one is missing from `ROUTES`; redirects are listed in
+  `REDIRECTS`) in light and dark mode and fails on any serious or critical axe violation
+  (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) or a page without exactly one `h1`.
+  `/login` and `/setup` open signed out. A third-party node may be excluded only by
+  selector, with the library and its upstream issue in a comment; colour contrast is never
+  excluded. `admin-queue-keyboard.spec.ts`, `settings-keyboard.spec.ts` and the others in
+  `e2e/a11y/` drive pages by keyboard and check a visible focus ring. Run them alone:
+  `pnpm exec playwright test e2e/a11y --project=chromium` (~4 min for the sweep).
+- **Fake service ports** (one per spec, never shared): 6090 Linear, 6091 Telegram, 6092
+  GitHub, 6093 GitLab, 6094 web push, 6095 Bitbucket Cloud, 6096 Bitbucket DC, 6097 SAML
+  IdP, 6098 log webhook, 6099 syslog. The constants live in `e2e/helpers/api.ts`.
 
 `pnpm e2e` runs the greenfield Playwright suite at the repo root. The setup owns a dedicated `atlas_e2e` Postgres DB + isolated api on :6001 + web on :6000, so it never collides with `pnpm dev` (4000/4001) or `pnpm prod` (5000/5001). Layout, spec catalogue, and the backfill list live in `docs/regression-2026-05.md`.
 
