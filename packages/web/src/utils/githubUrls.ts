@@ -43,8 +43,13 @@ function urlHost(url: string): string | null {
  * The server's Decision 1 rule: the URL's host picks the provider. No host
  * ('', a local path) is GitHub, as legacy repos were; any other host is generic.
  */
-export function gitProviderOf(url: string, hosts: Pick<IOrgSettings, 'github_host' | 'gitlab_host'>): GitProviderId {
+export function gitProviderOf(
+    url: string,
+    hosts: Pick<IOrgSettings, 'github_host' | 'gitlab_host'> & Partial<Pick<IOrgSettings, 'bitbucket_dc_host'>>,
+): GitProviderId {
     const host = urlHost(url);
     if (host === null || host === hosts.github_host.toLowerCase()) return 'github';
-    return host === hosts.gitlab_host.toLowerCase() ? 'gitlab' : 'generic';
+    if (host === hosts.gitlab_host.toLowerCase()) return 'gitlab';
+    if (host === 'bitbucket.org') return 'bitbucket';
+    return hosts.bitbucket_dc_host && host === hosts.bitbucket_dc_host.toLowerCase() ? 'bitbucket_dc' : 'generic';
 }

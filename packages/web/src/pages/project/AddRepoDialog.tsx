@@ -66,6 +66,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const hostsKnown = !settingsQuery.isPending;
     const host = settings?.github_host ?? 'github.com';
     const gitlabHost = settings?.gitlab_host ?? '';
+    const dcHost = settings?.bitbucket_dc_host ?? null;
     const cloneRepo = useCloneProjectRepo(projectId);
     const connectRepo = useConnectProjectRepo(projectId);
 
@@ -81,7 +82,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const job = useCloneJob(cloneId);
 
     const trimmedUrl = repoUrl.trim();
-    const provider = gitProviderOf(trimmedUrl, { github_host: host, gitlab_host: gitlabHost });
+    const provider = gitProviderOf(trimmedUrl, { github_host: host, gitlab_host: gitlabHost, bitbucket_dc_host: dcHost });
     // GitHub keeps its exact <owner>/<repo> shape; the other providers' path rules live on the server.
     const shapeValid = (provider === 'github' ? githubRepoUrlRe(host) : repoUrlRe).test(trimmedUrl);
     // The provider (caption, credential list, submit) waits for the hosts; the name does not.
@@ -91,6 +92,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const name = nameChoice ?? (shapeValid ? slugFromUrl(trimmedUrl) : '');
     const credentialId =
         offered.find((c) => c.id === credentialChoice)?.id ?? offered[0]?.id ?? '';
+    const userinfo = /^https:\/\/([^/@?#\s]+)@/i.exec(trimmedUrl)?.[1];
     const cloning = cloneId !== null && job.status === 'cloning';
     const busy = cloning || cloneRepo.isPending || connectRepo.isPending;
     const nameInvalid = name !== '' && !NAME_RE.test(name);
@@ -260,11 +262,12 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             value={repoUrl}
                             onChange={(e) => setRepoUrl(e.target.value)}
                             placeholder={`https://${host}/acme/orion-web.git`}
+                            error={userinfo !== undefined}
                             helperText={
-                                mode === 'clone' && gitlabHost
-                                    ? `HTTPS. ${host} and ${gitlabHost} get pull requests; any other host is push only.`
+                                userinfo !== undefined
+                                    ? `Remove "${userinfo}@" from the URL: Atlas signs in with the credential.`
                                     : mode === 'clone'
-                                    ? 'HTTPS.'
+                                    ? `HTTPS. ${[host, gitlabHost, 'bitbucket.org', dcHost].filter(Boolean).join(', ')} get pull requests; any other host is push only.`
                                     : "We verify this matches the folder's remote."
                             }
                             sx={{ mb: urlValid ? 1 : 3 }}

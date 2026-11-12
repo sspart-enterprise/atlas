@@ -305,6 +305,11 @@ function EditRepoDialog({
     const githubHost = useSettings().data?.github_host ?? 'github.com';
     const [branch, setBranch] = useState(repo.default_branch);
     const [credentialId, setCredentialId] = useState(repo.credential_id ?? '');
+    // F4: the server refuses a credential of another provider, so say what to do.
+    const mismatched = credentials.find((c) => c.id === repo.credential_id);
+    const mismatch = mismatched !== undefined && mismatched.host !== repo.provider ? mismatched : null;
+    // A mismatched current credential is not in the list; show none rather than an unknown id.
+    const shownCredentialId = mismatch && credentialId === repo.credential_id ? '' : credentialId;
     const [limit, setLimit] = useState(String(repo.max_concurrent_tasks));
     const [template, setTemplate] = useState(repo.branch_url_template ?? '');
     const templateValue = template.trim() || null;
@@ -347,10 +352,17 @@ function EditRepoDialog({
                     sx={{ mt: 1 }}
                 />
                 <Box sx={{ mt: 2 }}>
+                    {mismatch && (
+                        <Alert severity="warning" sx={{ mb: 2 }}>
+                            {mismatch.label} is a {GIT_PROVIDER_LABELS[mismatch.host]} credential, but this is a{' '}
+                            {GIT_PROVIDER_LABELS[repo.provider]} repo. Pushes and pull requests stop until you pick a{' '}
+                            {GIT_PROVIDER_LABELS[repo.provider]} credential.
+                        </Alert>
+                    )}
                     <CredentialSelect
                         // The server refuses a credential of another provider.
                         credentials={credentials.filter((c) => c.host === repo.provider)}
-                        value={credentialId}
+                        value={shownCredentialId}
                         onChange={setCredentialId}
                         onManage={() => {
                             onClose();

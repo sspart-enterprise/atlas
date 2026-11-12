@@ -110,3 +110,5 @@ All three **Edit guard-rails** affordances (header badge, actions menu, right-ra
 ## Coming soon on this page
 - Edit repo URL, Change default branch, Notification routing, Archive — see [coming-soon.md](../coming-soon.md).
 - Bulk edit / assign — see [coming-soon.md](../coming-soon.md).
+
+**Add/Edit repo, Bitbucket (Wave 6b).** `gitProviderOf(url, {github_host, gitlab_host, bitbucket_dc_host})`: `bitbucket.org` → `bitbucket`, the DC host (when set) → `bitbucket_dc`. The AddRepoDialog clone helper becomes `HTTPS. <github_host>, <gitlab_host>, bitbucket.org[, <bitbucket_dc_host>] get pull requests; any other host is push only.` A URL with userinfo shows `Remove "<user>@" from the URL: Atlas signs in with the credential.` EditRepoDialog warns when the repo's current credential is of another provider (e.g. a Generic credential on a bitbucket.org repo): pushes and pull requests stop until a matching credential is picked; the select then shows none. No new server rule: the repo schemas already require a credential.

@@ -77,3 +77,5 @@ Manage encrypted git credentials. Personal Access Tokens (PAT) and GitHub App cr
 
 ## Coming soon on this page
 - Verify now, Check expiries — see [coming-soon.md](../coming-soon.md).
+
+**Bitbucket (Wave 6b, ADR 0042 amendment).** The add-mode Host select also offers `Bitbucket Cloud` and, only while `bitbucket_dc_host` is set (hidden, not greyed), `Bitbucket Data Center`. Neither has a Username field. Cloud: token label `Access token`, placeholder `ATCTT…`, helper "A repository, project or workspace access token with the repository:write and pullrequest:write scopes. App passwords no longer work." Data Center: label `HTTP access token`, helper "An HTTP access token from <bitbucket_dc_host> (personal, project or repository) with Repository write permission." The saved view's Host row reads `bitbucket.org` / the DC host. A 6a-era `bitbucket.org` repo on a Generic credential stops pushing until a Bitbucket Cloud token is attached on the Repos tab.
