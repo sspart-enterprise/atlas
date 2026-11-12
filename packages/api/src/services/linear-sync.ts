@@ -1,10 +1,16 @@
-import type { ILinearConnection, ILinearSource, ILinearTeam } from '@atlas/shared';
+import type { ILinearConnection, ILinearSource, ILinearSyncResult, ILinearTeam } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
-import { listTeams as lnListTeams, viewer } from './linear-api.js';
+import { externalLinks } from './external-links.js';
+import { sendExternalForEach } from './external-notifications.js';
+import { composeImported, errMsg, ownerEligible, summarize } from './issue-bridge.js';
+import { type LnComment, type LnIssue, listComments, listIssues, listTeams as lnListTeams, viewer } from './linear-api.js';
+import { notificationsService } from './notifications.js';
 import { projectReposService } from './project-repos.js';
+import { tasksService } from './tasks.js';
 import { assertTaskWorkflow } from './tracker-common.js';
 import { open, seal } from './user-preferences.js';
+import { workflowsService } from './workflows.js';
 
 // Linear bridge (Wave 10, ADR 0046). Not on the issue-bridge engine (F1): one
 // org key instead of a repo credential, a team + repos instead of one repo, a
@@ -13,6 +19,10 @@ import { open, seal } from './user-preferences.js';
 
 const MAX_SOURCES_PER_PROJECT = 20;
 const NOT_CONNECTED = 'An org admin has to connect Linear first';
+const EVENT_TYPE = 'linear_sync';
+const FAILURE_KEY = 'linear.sync_failed';
+/** State types that end an issue: never imported, and followed to Draft once. */
+const FINISHED = ['completed', 'canceled'];
 
 // ── The org's key ────────────────────────────────────────────────────────────
 
@@ -178,4 +188,220 @@ async function deleteSource(projectId: string, id: number): Promise<boolean> {
     return res.numDeletedRows > 0n;
 }
 
-export const linearSync = { connection, setKey, clearKey, listTeams, listSources, createSource, updateSource, deleteSource };
+// ── Pull: Linear → Atlas ─────────────────────────────────────────────────────
+
+type IssueRow = NonNullable<Awaited<ReturnType<typeof loadIssueRow>>>;
+
+function loadIssueRow(linearId: string) {
+    return db.selectFrom('linear_issues').selectAll().where('linear_id', '=', linearId).executeTakeFirst();
+}
+
+interface Ctx {
+    source: ILinearSource;
+    key: string;
+    result: ILinearSyncResult;
+}
+
+// A guest or an integration (creator null) is not trusted: the label approved the text as it was.
+const trustedUser = (u: { guest: boolean } | null) => u !== null && !u.guest;
+const taskTitle = (issue: LnIssue) => `[${issue.identifier}] ${issue.title}`.slice(0, 500);
+
+/** The Task description: the issue and its members' comments, minus the ones Atlas posted. Every piece of Linear text is quoted. */
+function describe(c: Ctx, issue: LnIssue, comments: LnComment[], posted: readonly string[]): string {
+    const mine = new Set(posted);
+    return composeImported({
+        host: 'Linear',
+        ref: issue.identifier,
+        url: issue.url,
+        repoName: '',
+        scope: { label: 'Team', value: c.source.team_name },
+        author: issue.creator?.name ?? null,
+        labels: issue.labels.nodes.map((l) => l.name),
+        body: issue.description,
+        comments: comments
+            .filter((x) => trustedUser(x.user) && !mine.has(x.id))
+            .map((x) => ({ author: x.user?.name ?? null, created_at: x.createdAt, body: x.body })),
+    });
+}
+
+async function importIssue(c: Ctx, issue: LnIssue): Promise<void> {
+    const { source } = c;
+    // Fetched before anything is written, so a failure leaves nothing half-made.
+    const description = describe(c, issue, await listComments(c.key, issue.id), []);
+    const title = taskTitle(issue);
+    const labels = issue.labels.nodes.map((l) => l.name);
+    const task = await tasksService.create({
+        owner_user_id: source.owner_user_id,
+        project_id: source.project_id,
+        title,
+        description,
+        priority: 'normal',
+        labels: labels.filter((l) => l.length <= 40).slice(0, 20),
+        repo_ids: source.repo_ids,
+    });
+    await db
+        .insertInto('linear_issues')
+        .values({
+            linear_id: issue.id,
+            identifier: issue.identifier,
+            item_id: task.id,
+            source_id: source.id,
+            url: issue.url,
+            state_type: issue.state.type,
+            author_trusted: trustedUser(issue.creator),
+            synced_title: title,
+            synced_description: description,
+        })
+        .execute();
+    await externalLinks.create({ itemId: task.id, linkKind: 'linear_issue', url: issue.url, title: issue.title, externalRef: issue.identifier });
+    c.result.imported++;
+
+    let queuedOn: string | null = null;
+    if (source.workflow_id) {
+        try {
+            await workflowsService.setItemWorkflow(task.id, source.workflow_id);
+            queuedOn = (await workflowsService.get(source.workflow_id))?.name ?? null;
+        } catch {
+            /* the source went stale (workflow deleted/changed): fall through to "pick one" */
+        }
+    }
+    if (queuedOn) c.result.queued++;
+    else c.result.needs_workflow++;
+    const ref = issue.identifier;
+    await notificationsService.create({
+        event_type: EVENT_TYPE,
+        message: queuedOn ? `${ref} imported as ${task.id} and queued on ${queuedOn}` : `${ref} imported as ${task.id}: pick a workflow for it`,
+        kind: queuedOn ? 'update' : 'needs_you',
+        issue_type: 'task',
+        issue_id: task.id,
+        project_id: source.project_id,
+        agent_id: null,
+    });
+}
+
+/** The issue moved team (new identifier, same UUID): keep the row and the Task's link current. */
+async function followIdentity(row: IssueRow, issue: LnIssue, itemId: string): Promise<void> {
+    if (row.identifier === issue.identifier && row.url === issue.url) return;
+    await db.updateTable('linear_issues').set({ identifier: issue.identifier, url: issue.url }).where('id', '=', row.id).execute();
+    await db
+        .updateTable('item_external_links')
+        .set({ external_ref: issue.identifier, url: issue.url })
+        .where('item_id', '=', itemId)
+        .where('link_kind', '=', 'linear_issue')
+        .execute();
+}
+
+/** Linear finished it before work started: the Task goes back to Draft. Any other state change is stored only. */
+async function followState(row: IssueRow, issue: LnIssue, itemId: string): Promise<void> {
+    const type = issue.state.type;
+    if (row.state_type === type) return;
+    await db.updateTable('linear_issues').set({ state_type: type }).where('id', '=', row.id).execute();
+    if (FINISHED.includes(row.state_type) || !FINISHED.includes(type) || row.done_synced_at !== null) return;
+    const task = await tasksService.get(itemId);
+    if (!task || (task.status !== 'ready' && task.status !== 'draft')) return;
+    if (task.status === 'ready') await tasksService.transition(task.id, 'draft', true, null, `Linear: ${type}`);
+    await notificationsService.create({
+        event_type: EVENT_TYPE,
+        message: `${issue.identifier} was ${type} in Linear: ${task.id} moved to Draft`,
+        kind: 'update',
+        issue_type: 'task',
+        issue_id: task.id,
+        project_id: task.project_id,
+        agent_id: null,
+    });
+}
+
+/** The text snapshot follows Linear until work starts, unless edited in Atlas. */
+async function refreshIssue(c: Ctx, row: IssueRow, issue: LnIssue, itemId: string): Promise<void> {
+    if (!row.author_trusted) return;
+    const task = await tasksService.get(itemId);
+    if (!task || (task.status !== 'draft' && task.status !== 'ready')) return;
+    const title = taskTitle(issue);
+    const description = describe(c, issue, await listComments(c.key, issue.id), row.posted_comment_ids);
+    const patch = {
+        ...(task.title === row.synced_title && task.title !== title ? { title } : {}),
+        ...(task.description === row.synced_description && task.description !== description ? { description } : {}),
+    };
+    if (Object.keys(patch).length > 0) {
+        await tasksService.update(task.id, patch);
+        c.result.updated++;
+    }
+    if (title !== row.synced_title || description !== row.synced_description) {
+        await db.updateTable('linear_issues').set({ synced_title: title, synced_description: description }).where('id', '=', row.id).execute();
+    }
+}
+
+/** One source's pull. Returns notes for the sync message; throws when Linear fails. */
+async function pullSource(source: ILinearSource, result: ILinearSyncResult): Promise<string[]> {
+    const owner = source.owner_user_id
+        ? await db.selectFrom('users').select('status').where('id', '=', source.owner_user_id).executeTakeFirst()
+        : undefined;
+    if (owner?.status !== 'active') return ['Source skipped: its owner is no longer active.'];
+    // Its Tasks would run on the owner's runner: someone who lost the project must not get new ones.
+    if (!(await ownerEligible(source))) return ['Source skipped: its owner can no longer own Tasks in this project.'];
+    const key = await orgKey();
+    if (!key) return ['Source skipped: Linear is not connected.'];
+    const c: Ctx = { source, key, result };
+    const since = source.last_sync_ok && source.last_sync_at ? new Date(Date.parse(source.last_sync_at) - 2 * 60_000).toISOString() : null;
+    const { issues, capped } = await listIssues(key, { teamId: source.team_id, labels: source.labels, since });
+    for (const issue of issues) {
+        const row = await loadIssueRow(issue.id);
+        if (!row) {
+            // Decision 4: triage is not yet accepted work; finished work is not new work.
+            if (issue.state.type !== 'triage' && !FINISHED.includes(issue.state.type)) await importIssue(c, issue);
+            continue;
+        }
+        // Task deleted in Atlas: never again.
+        if (row.item_id === null) continue;
+        // Moved to another team: whichever source lists it now keeps the link current.
+        await followIdentity(row, issue, row.item_id);
+        // Another source's import: the first source keeps it.
+        if (row.source_id !== null && row.source_id !== source.id) continue;
+        // Its source was deleted (F29): the first source that sees it claims it.
+        if (row.source_id === null) await db.updateTable('linear_issues').set({ source_id: source.id }).where('id', '=', row.id).execute();
+        await followState(row, issue, row.item_id);
+        await refreshIssue(c, row, issue, row.item_id);
+    }
+    return capped ? ['Read the 250 most recently updated issues only; narrow the labels.'] : [];
+}
+
+async function recordSync(source: ILinearSource, ok: boolean, message: string, startedAt: Date): Promise<void> {
+    const text = message.slice(0, 2_000);
+    await db
+        .updateTable('linear_sources')
+        // The pass's start is the watermark: an issue updated during a long pass is listed again next time.
+        .set({ last_sync_at: startedAt.toISOString(), last_sync_ok: ok, last_sync_message: text })
+        .where('id', '=', source.id)
+        .execute();
+    // Notify on a NEW failure only: the same failure every poll would spam.
+    if (ok || (source.last_sync_ok === false && source.last_sync_message === text)) return;
+    const ownerCanAct = await ownerEligible(source);
+    const n = await notificationsService.create({
+        event_type: EVENT_TYPE,
+        message: `Linear sync failed for ${source.team_name}: ${text}`,
+        event_key: FAILURE_KEY,
+        kind: 'needs_you',
+        agent_id: null,
+        link_url: `/projects/${source.project_id}?tab=jira`,
+        // An owner who left (or lost the project) can't act on it: the project's admins can.
+        ...(ownerCanAct ? { user_id: source.owner_user_id } : { project_id: source.project_id }),
+    });
+    await sendExternalForEach(n, FAILURE_KEY).catch(() => {
+        /* outward delivery is best-effort; the row and the log carry it */
+    });
+}
+
+/** Pull one source and record the outcome on it. Rethrows a Linear failure (a rate limit ends the caller's pass). */
+async function syncSource(source: ILinearSource, result: ILinearSyncResult): Promise<void> {
+    const startedAt = new Date();
+    try {
+        const notes = await pullSource(source, result);
+        const skipped = notes.some((n) => n.startsWith('Source skipped'));
+        await recordSync(source, !skipped, skipped ? notes.join(' ') : [summarize(result), ...notes].join(' '), startedAt);
+    } catch (err) {
+        await recordSync(source, false, errMsg(err), startedAt);
+        throw err;
+    }
+}
+
+export const linearSync = { connection, setKey, clearKey, listTeams, listSources, createSource, updateSource, deleteSource, syncSource };
