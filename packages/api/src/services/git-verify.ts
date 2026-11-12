@@ -72,20 +72,27 @@ function extractAuthFromUrl(rawUrl: string): { cleanUrl: string; authB64: string
             u.password = '';
             return { cleanUrl: u.toString(), authB64, origin: u.origin };
         }
+        return { cleanUrl: rawUrl, authB64: null, origin: u.origin };
     } catch {
         /* not a URL — fall through */
     }
     return { cleanUrl: rawUrl, authB64: null, origin: '' };
 }
 
-export async function lsRemote(authedUrl: string): Promise<boolean> {
+/** `header`: an `http.extraheader` value for a plain URL, for a token with no
+ *  URL-userinfo form (Bitbucket Data Center's Bearer, from `gitAuthHeader`). */
+export async function lsRemote(authedUrl: string, header?: string): Promise<boolean> {
     // If the URL embedded basic auth, move it into a 0o600 GIT_CONFIG_GLOBAL
     // tmpfile so the token isn't visible on the argv (which every local user
     // can read via `ps -eo args` / `wmic process get commandline`).
     // Plain URLs pass through unchanged.
     const { cleanUrl, authB64, origin } = extractAuthFromUrl(authedUrl);
     let gitConfigPath: string | null = null;
-    if (authB64) {
+    if (header) {
+        gitConfigPath = join(tmpdir(), `atlas-git-${randomUUID()}.config`);
+        // The caller knows the provider, so redirects are refused as every other provider-scoped token's are (ADR 0042).
+        writeFileSync(gitConfigPath, `[http "${origin}/"]\n\tfollowRedirects = false\n\textraheader = ${header}\n[credential]\n\thelper =\n`, { mode: 0o600 });
+    } else if (authB64) {
         gitConfigPath = join(tmpdir(), `atlas-git-${randomUUID()}.config`);
         writeFileSync(
             gitConfigPath,

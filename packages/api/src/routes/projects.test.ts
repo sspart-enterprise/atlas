@@ -1226,6 +1226,30 @@ describe('project repos (ADR 0018)', () => {
             expect(JSON.parse(res.body).error_kind).toBe('auth_failed');
         });
 
+        it('verifies a Data Center repo with a Bearer header on a plain URL, never the token in the URL', async () => {
+            vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', 'bitbucket.example.com');
+            const dcUrl = 'https://bitbucket.example.com/scm/proj/api.git';
+            await testDb
+                .insertInto('credentials')
+                .values({ id: 'cred-dc', label: 'DC', host: 'bitbucket_dc', kind: 'pat', username: 'x-access-token', token_encrypted: 'enc', token_fingerprint: 'dc', scope: '', expires_at: null })
+                .execute();
+            const { credentialsService: mockCreds } = await import('../services/credentials.js');
+            (mockCreds.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 'cred-dc', username: 'x-access-token', label: 'DC', host: 'bitbucket_dc', kind: 'pat' });
+            (mockCreds.getToken as ReturnType<typeof vi.fn>).mockResolvedValueOnce('MDM3-test');
+            const { lsRemote, readFolderOrigin } = await import('../services/git-verify.js');
+            (readFolderOrigin as ReturnType<typeof vi.fn>).mockResolvedValueOnce(dcUrl);
+            const { injectToken } = await import('../services/clone-runner.js');
+            const res = await app.inject({
+                method: 'POST',
+                url: '/api/projects/p1/repos',
+                payload: { mode: 'connect', name: 'api', folder_path: '/ws/api', repo_url: dcUrl, credential_id: 'cred-dc' },
+            });
+            vi.unstubAllEnvs();
+            expect(res.statusCode).toBe(201);
+            expect(lsRemote).toHaveBeenLastCalledWith(dcUrl, 'AUTHORIZATION: Bearer MDM3-test');
+            expect(injectToken).not.toHaveBeenCalledWith(dcUrl, expect.anything(), expect.anything());
+        });
+
         it('falls back to "main" when readHead returns null', async () => {
             const { readHead } = await import('../services/git-verify.js');
             (readHead as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);

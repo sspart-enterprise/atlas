@@ -7,7 +7,7 @@ import { callRunner } from '../runner-rpc.js';
 import type { OpenPullRequestResult } from '../worktree-orchestrator.js';
 import { testApiBase } from './host-env.js';
 import type { GitProvider, PrRead, PrRef } from './index.js';
-import { BITBUCKET_CLOUD_HOST, CredentialMismatchError, gitlabHost, ownerOf, urlHost } from './provider-id.js';
+import { BITBUCKET_CLOUD_HOST, bitbucketDcHost, CredentialMismatchError, gitlabHost, ownerOf, urlHost } from './provider-id.js';
 
 // GitLab (gitlab.com or one self-managed host per install, ATLAS_GITLAB_HOST)
 // over REST v4. A token is only ever sent to gitlabApiBase(): every path below
@@ -20,7 +20,7 @@ export function gitlabApiBase(): string {
     return testApiBase('ATLAS_GITLAB_API_BASE', 'http://127.0.0.1:6093') ?? `https://${gitlabHost()}/api/v4`;
 }
 
-/** Boot: gitlabHost() parses, and the GitHub, GitLab and Bitbucket Cloud hosts all differ. */
+/** Boot: gitlabHost() and bitbucketDcHost() parse, and the GitHub, GitLab, Bitbucket Cloud and Data Center hosts all differ. */
 export function assertGitHostsConfig(): void {
     const host = gitlabHost();
     if (host === githubHost()) throw new Error(`ATLAS_GITLAB_HOST and ATLAS_GITHUB_HOST name the same host (${host})`);
@@ -29,6 +29,14 @@ export function assertGitHostsConfig(): void {
         ['ATLAS_GITLAB_HOST', host],
     ] as const) {
         if (h === BITBUCKET_CLOUD_HOST) throw new Error(`${name} and Bitbucket Cloud name the same host (${h})`);
+    }
+    const dc = bitbucketDcHost();
+    for (const [other, h] of [
+        ['ATLAS_GITHUB_HOST', githubHost()],
+        ['ATLAS_GITLAB_HOST', host],
+        ['Bitbucket Cloud', BITBUCKET_CLOUD_HOST],
+    ] as const) {
+        if (dc === h) throw new Error(`ATLAS_BITBUCKET_DC_HOST and ${other} name the same host (${h})`);
     }
 }
 

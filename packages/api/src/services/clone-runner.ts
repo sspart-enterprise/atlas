@@ -6,6 +6,8 @@ import { projectsService } from './projects.js';
 import { broadcastSSE } from '../routes/events.js';
 import { type SseScope } from './sse-streams.js';
 import { gitInvokeEnv } from './git-env.js';
+import { buildGitAuth, cleanupGitConfig } from './git-credentials.js';
+import { gitAuthHeader } from './git-providers/provider-id.js';
 import type { SSEEvent } from '@atlas/shared';
 
 const execFileP = promisify(execFile);
@@ -50,7 +52,12 @@ export async function startClone(input: StartCloneInput, onCloned?: OnCloned): P
 
     const cloneId = input.clone_id ?? randomUUID();
     const token = await credentialsService.getToken(input.credential_id, input.repo_url);
-    const authedUrl = injectToken(input.repo_url, cred.username, token);
+    // A Bearer header (Bitbucket Data Center) has no URL-userinfo form: git would
+    // send userinfo as basic. That token goes in buildGitAuth's host-scoped
+    // extraheader config instead; every basic token rides in the URL as before.
+    const auth = gitAuthHeader(cred.host, cred.username, token).startsWith('AUTHORIZATION: basic ') ? null : await buildGitAuth(input.credential_id, input.repo_url);
+    const authedUrl = auth ? input.repo_url : injectToken(input.repo_url, cred.username, token);
+    const cleanup = () => cleanupGitConfig(auth?.configDir ?? null);
 
     // Mirrors the pattern in reclone-runner.ts:101 — scrub the token from
     // every string that git may echo back to the SSE stream (progress lines,
@@ -83,11 +90,12 @@ export async function startClone(input: StartCloneInput, onCloned?: OnCloned): P
         ],
         {
             // Auth lives in `authedUrl` (basic), so `gitInvokeEnv(null)` is
-            // right — silencers only. The previous partial env omitted
+            // right — silencers only; a Bearer token's config is the one
+            // exception (above). The previous partial env omitted
             // `GIT_CONFIG_NOSYSTEM`, which on Windows could let
             // `/etc/gitconfig`'s `credential.helper = manager` race the
             // URL-embedded auth and pop a GCM modal during clone.
-            env: gitInvokeEnv(null),
+            env: gitInvokeEnv(auth?.configPath ?? null),
             windowsHide: true,
         },
     );
@@ -107,6 +115,7 @@ export async function startClone(input: StartCloneInput, onCloned?: OnCloned): P
     child.stderr.on('data', (b: Buffer) => emit(b.toString(), 'stderr'));
 
     child.on('close', async (code) => {
+        cleanup();
         if (code === 0) {
             try {
                 await execFileP(
@@ -169,6 +178,7 @@ export async function startClone(input: StartCloneInput, onCloned?: OnCloned): P
     });
 
     child.on('error', (err) => {
+        cleanup();
         broadcastSSE({ type: 'clone_error', cloneId, status: 'error', errorDetail: redact(err.message) }, input.scope);
     });
 

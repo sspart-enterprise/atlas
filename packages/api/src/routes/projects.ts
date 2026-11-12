@@ -21,6 +21,7 @@ import { startReclone } from '../services/reclone-runner.js';
 import { getProjectGitStatus } from '../services/git-status.js';
 import { credentialsService } from '../services/credentials.js';
 import { providerFor } from '../services/git-providers/index.js';
+import { gitAuthHeader } from '../services/git-providers/provider-id.js';
 import { projectEnvFileService, UnknownEnvKeyError, type EnvSaveRow } from '../services/project-env-file.js';
 import {
     folderExists,
@@ -301,8 +302,11 @@ export async function projectsRoutes(app: FastifyInstance) {
         } catch {
             return { error: { ok: false, checks, error_kind: 'credential_missing' } };
         }
-        const authedUrl = injectToken(body.repo_url, cred.username, token);
-        checks.ls_remote_ok = await lsRemote(authedUrl);
+        // A Bearer header (Bitbucket Data Center) has no URL-userinfo form: lsRemote writes it for the plain URL.
+        const header = gitAuthHeader(cred.host, cred.username, token);
+        checks.ls_remote_ok = header.startsWith('AUTHORIZATION: basic ')
+            ? await lsRemote(injectToken(body.repo_url, cred.username, token))
+            : await lsRemote(body.repo_url, header);
         if (!checks.ls_remote_ok) return { error: { ok: false, checks, error_kind: 'auth_failed' } };
 
         return { checks, head: await readHead(body.folder_path) };

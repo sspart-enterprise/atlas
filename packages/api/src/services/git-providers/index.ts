@@ -2,10 +2,11 @@ import type { GitProviderId, ExternalPrState } from '@atlas/shared';
 import type { CiResult } from '../ci-routing.js';
 import type { openPullRequest, OpenPullRequestResult } from '../worktree-orchestrator.js';
 import { bitbucket } from './bitbucket.js';
+import { bitbucketDc } from './bitbucket-dc.js';
 import { generic } from './generic.js';
 import { github } from './github.js';
 import { gitlab } from './gitlab.js';
-import { providerIdFor, urlHost } from './provider-id.js';
+import { ownedHost, providerIdFor, urlHost } from './provider-id.js';
 
 // Every "how do I talk to this git host" decision goes through one record,
 // chosen from the URL's host. Nothing about the provider is stored on a repo.
@@ -62,9 +63,9 @@ export interface GitProvider {
     pr: PullRequests | null;
 }
 
-// bitbucket_dc maps to generic until its record lands (Task 4): OWNED_HOSTS has
-// no Data Center entry yet, so providerIdFor never returns it.
-const PROVIDERS: Record<GitProviderId, GitProvider> = { github, gitlab, bitbucket, bitbucket_dc: generic, generic };
+// Data Center is listed always; with ATLAS_BITBUCKET_DC_HOST unset it owns no
+// host, so providerIdFor never returns it and its parseUrl matches nothing.
+const PROVIDERS: Record<GitProviderId, GitProvider> = { github, gitlab, bitbucket, bitbucket_dc: bitbucketDc, generic };
 
 export { urlHost };
 
@@ -82,7 +83,7 @@ export function prProviderFor(url: string): { provider: GitProvider & { pr: Pull
     return null;
 }
 
-/** Every provider's URL shape, for the comments route's 400. */
+/** Every provider's URL shape, for the comments route's 400. A provider that owns no host (Data Center unset) has none. */
 export function prUrlShapes(): string {
-    return Object.values(PROVIDERS).flatMap((p) => (p.pr ? [p.pr.urlShape()] : [])).join(' or ');
+    return Object.values(PROVIDERS).flatMap((p) => (p.pr && ownedHost(p.id) ? [p.pr.urlShape()] : [])).join(' or ');
 }

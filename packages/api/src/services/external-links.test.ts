@@ -1061,3 +1061,81 @@ describe('Bitbucket Cloud pull requests', () => {
         expect(status.status).toBe('done');
     });
 });
+
+describe('Bitbucket Data Center beside GitHub and Bitbucket Cloud', () => {
+    const ghPr = 'https://github.com/foo/bar/pull/12';
+    const bbPr = 'https://bitbucket.org/acme/api/pull-requests/3';
+    const dcPr = 'https://bitbucket.example.com/projects/PROJ/repos/api/pull-requests/5';
+    const sha = 'abc123def4567890abc123def4567890abc123de';
+    type Init = { headers: Record<string, string> };
+    let fetchMock: ReturnType<typeof vi.fn>;
+
+    beforeEach(async () => {
+        vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', 'bitbucket.example.com');
+        const cred = (id: string, host: 'github' | 'bitbucket' | 'bitbucket_dc') => ({
+            id,
+            label: id,
+            host,
+            kind: 'pat' as const,
+            username: 'u',
+            token_encrypted: 'enc',
+            token_fingerprint: id,
+            scope: '',
+            expires_at: null,
+        });
+        await testDb.insertInto('credentials').values([cred('cred-gh', 'github'), cred('cred-bb', 'bitbucket'), cred('cred-dc', 'bitbucket_dc')]).execute();
+        await testDb.updateTable('project_repos').set({ credential_id: 'cred-gh', git_url: 'https://github.com/foo/bar.git' }).where('id', '=', 'p1').execute();
+        await testDb
+            .insertInto('project_repos')
+            .values([
+                { id: 'repo-bb', project_id: 'p1', name: 'bb', git_url: 'https://bitbucket.org/acme/api.git', git_path: '/tmp/bb', credential_id: 'cred-bb', position: 1 },
+                { id: 'repo-dc', project_id: 'p1', name: 'dc', git_url: 'https://bitbucket.example.com/scm/proj/api.git', git_path: '/tmp/dc', credential_id: 'cred-dc', position: 2 },
+            ])
+            .execute();
+        const tokens: Record<string, string> = { 'cred-gh': 'ghp_gh', 'cred-bb': 'ATCTT3-bb', 'cred-dc': 'MDM3-dc' };
+        vi.spyOn(credentialsService, 'getToken').mockImplementation(async (id: string) => tokens[id] ?? '');
+        fetchMock = vi.fn(async (u: string) => {
+            const body = u.includes('/rest/build-status/1.0/')
+                ? { values: [{ state: 'FAILED', name: 'unit' }] }
+                : u.includes('/rest/api/1.0/')
+                  ? { state: 'OPEN', fromRef: { latestCommit: sha } }
+                  : u.includes('api.bitbucket.org')
+                    ? { state: 'MERGED', source: { commit: { hash: 'abc123def456' } } }
+                    : u.includes('/pulls/')
+                      ? { state: 'open', merged_at: null, head: { sha: 'h1' } }
+                      : { check_runs: [], statuses: [] };
+            return new Response(JSON.stringify(body), { status: 200 });
+        });
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllEnvs();
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it('i) a project with GitHub, Bitbucket Cloud and DC repos reads each PR with its own credential; no DC token reaches api.bitbucket.org', async () => {
+        for (const url of [ghPr, bbPr, dcPr]) await externalLinks.create({ itemId: 'ATL-EPIC', url, linkKind: 'pull_request' });
+        const links = await externalLinks.refreshPrStates('ATL-EPIC');
+        expect(links.map((l) => [l.url, l.pr_state, l.ci_state])).toEqual(
+            expect.arrayContaining([
+                [ghPr, 'open', null],
+                [bbPr, 'merged', null],
+                [dcPr, 'open', 'failure'],
+            ]),
+        );
+        const calls = fetchMock.mock.calls.map(([u, init]) => ({ url: String(u), auth: (init as Init).headers['Authorization'] }));
+        const dcCalls = calls.filter((c) => c.url.startsWith('https://bitbucket.example.com/'));
+        expect(dcCalls.map((c) => c.url)).toEqual([
+            'https://bitbucket.example.com/rest/api/1.0/projects/PROJ/repos/api/pull-requests/5',
+            `https://bitbucket.example.com/rest/build-status/1.0/commits/${sha}?limit=100`,
+        ]);
+        expect(dcCalls.every((c) => c.auth === 'Bearer MDM3-dc')).toBe(true);
+        const cloud = calls.filter((c) => c.url.includes('api.bitbucket.org'));
+        expect(cloud.length).toBeGreaterThan(0);
+        expect(cloud.every((c) => c.auth === 'Bearer ATCTT3-bb')).toBe(true);
+        expect(calls.filter((c) => c.url.includes('api.github.com')).every((c) => c.auth === 'Bearer ghp_gh')).toBe(true);
+        expect(calls.some((c) => !c.url.startsWith('https://bitbucket.example.com/') && c.auth?.includes('MDM3-dc'))).toBe(false);
+    });
+});

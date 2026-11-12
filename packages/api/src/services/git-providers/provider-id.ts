@@ -50,11 +50,13 @@ export function bitbucketDcHost(): string | null {
 }
 
 // The one host rule: each record's `claims` asks this table, so `providerFor`
-// and `claims` cannot disagree. A provider absent here (generic) owns no host.
-const OWNED_HOSTS: [GitProviderId, () => string][] = [
+// and `claims` cannot disagree. A provider absent here (generic) owns no host,
+// nor does Data Center while ATLAS_BITBUCKET_DC_HOST is unset (its entry reads null).
+const OWNED_HOSTS: [GitProviderId, () => string | null][] = [
     ['github', githubHost],
     ['gitlab', gitlabHost],
     ['bitbucket', () => BITBUCKET_CLOUD_HOST],
+    ['bitbucket_dc', bitbucketDcHost],
 ];
 
 /** The host `id` owns; null for a provider that owns none (generic). */
@@ -64,7 +66,8 @@ export function ownedHost(id: GitProviderId): string | null {
 
 /** The provider that owns `host` (lower-cased `host[:port]`); null for any other host. */
 export function ownerOf(host: string | null): GitProviderId | null {
-    return OWNED_HOSTS.find(([, owned]) => owned() === host)?.[0] ?? null;
+    // An unset host (null) owns nothing, so a null `host` never matches it.
+    return host === null ? null : (OWNED_HOSTS.find(([, owned]) => owned() === host)?.[0] ?? null);
 }
 
 export function providerIdFor(gitUrl: string | null): GitProviderId {

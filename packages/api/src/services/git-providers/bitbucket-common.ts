@@ -31,9 +31,10 @@ export function bitbucketCi(statuses: BbStatus[]): CiResult | null {
 
 export type BbResult<T> = { ok: true; status: number; body: T } | { ok: false; status: number; message: string };
 
-/** Cloud's error text (`{ error: { message } }`), else the raw body. */
+/** Cloud's error text (`{ error: { message } }`), Data Center's (`{ errors: [{ message }] }`), else the raw body. */
 function errorText(json: unknown, text: string): string {
-    const m = (json as { error?: { message?: unknown } } | null)?.error?.message;
+    const j = json as { error?: { message?: unknown }; errors?: { message?: unknown }[] } | null;
+    const m = j?.error?.message ?? (Array.isArray(j?.errors) ? j.errors[0]?.message : undefined);
     return typeof m === 'string' ? m : text;
 }
 

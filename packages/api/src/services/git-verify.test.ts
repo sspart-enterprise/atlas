@@ -318,6 +318,23 @@ describe('lsRemote', () => {
         expect(fileGone(configPath as unknown as string)).toBe(true);
     });
 
+    // Bitbucket Data Center: a Bearer header has no URL-userinfo form, so the
+    // caller hands the header itself; it is scoped to the repo's host with redirects refused.
+    it('writes a given auth header for a plain URL, scoped to its host with redirects refused', async () => {
+        const { gitInvokeEnv } = await import('./git-env.js');
+        let configBody = '';
+        execFileMock.mockImplementationOnce(() => {
+            const p = (gitInvokeEnv as unknown as { mock: { calls: [string | null][] } }).mock.calls.at(-1)?.[0];
+            if (p) configBody = readFileSync(p, 'utf-8');
+            return ok('');
+        });
+        expect(await lsRemote('https://bitbucket.example.com/scm/proj/api.git', 'AUTHORIZATION: Bearer MDM3-test')).toBe(true);
+        expect(configBody).toBe('[http "https://bitbucket.example.com/"]\n\tfollowRedirects = false\n\textraheader = AUTHORIZATION: Bearer MDM3-test\n[credential]\n\thelper =\n');
+        const [[, args]] = execFileMock.mock.calls as [[string, string[]]];
+        expect(args).toContain('https://bitbucket.example.com/scm/proj/api.git');
+        expect(args.join(' ')).not.toContain('MDM3-test');
+    });
+
     it('still cleans up the auth config file when ls-remote fails', async () => {
         const { gitInvokeEnv } = await import('./git-env.js');
         const url = `https://u:${['ghp', 'alsonotreal'].join('_')}@github.com/org/repo.git`;

@@ -35,6 +35,8 @@ x-atlas: &atlas
     ATLAS_TRUST_PROXY: ${ATLAS_TRUST_PROXY:-true}
     ATLAS_GITHUB_HOST: ${ATLAS_GITHUB_HOST:-github.com}
     ATLAS_GITLAB_HOST: ${ATLAS_GITLAB_HOST:-gitlab.com}
+    # unset = no Bitbucket Data Center
+    ATLAS_BITBUCKET_DC_HOST: ${ATLAS_BITBUCKET_DC_HOST:-}
     ATLAS_LOG_LEVEL: ${ATLAS_LOG_LEVEL:-info}
     ATLAS_LOG_FILE: "off"
     ATLAS_AI_ENABLED: "true"

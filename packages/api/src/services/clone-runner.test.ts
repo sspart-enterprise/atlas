@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
@@ -290,6 +291,28 @@ describe('startClone', () => {
 
         expect(errorEvt).toBeDefined();
         expect(errorEvt!.errorDetail).toContain('git exited with code 1');
+    });
+
+    it('a Bearer (Data Center) token is never in the URL: it goes in a host-scoped extraheader config, removed after the clone', async () => {
+        const { gitInvokeEnv } = await import('./git-env.js');
+        vi.mocked(credentialsService.get).mockResolvedValue({ id: 'cred-1', host: 'bitbucket_dc', kind: 'pat', username: 'x-access-token' } as never);
+        vi.mocked(credentialsService.getToken).mockResolvedValue('MDM3-test');
+        const child = makeChild();
+        mocks.spawn.mockReturnValue(child);
+        const repoUrl = 'https://bitbucket.example.com/scm/proj/api.git';
+
+        await startClone({ ...INPUT, repo_url: repoUrl });
+
+        const [, args, opts] = mocks.spawn.mock.calls[0] as [string, string[], unknown];
+        expect(args).toContain(repoUrl);
+        expect(args.join(' ')).not.toContain('MDM3-test');
+        expect(vi.mocked(gitInvokeEnv).mock.results.at(-1)?.value).toBe((opts as { env: unknown }).env);
+        const configPath = vi.mocked(gitInvokeEnv).mock.calls.at(-1)?.[0] as string;
+        const config = readFileSync(configPath, 'utf8');
+        expect(config).toContain('[http "https://bitbucket.example.com/"]\n\tfollowRedirects = false\n\textraheader = AUTHORIZATION: Bearer MDM3-test\n');
+
+        child.emitError(new Error('spawn ENOENT'));
+        expect(existsSync(configPath)).toBe(false);
     });
 
     it('child error event broadcasts clone_error', async () => {
