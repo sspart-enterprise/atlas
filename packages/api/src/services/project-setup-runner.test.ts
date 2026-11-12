@@ -453,6 +453,15 @@ describe('setupScriptFor', () => {
         expect(await setupScriptFor(projectId, 'no-such-repo', false)).toEqual({ ok: false, kind: 'spawn_failed', output: 'repo not found' });
     });
 
+    it("F7: refuses another project's repo, so its script is never substituted with this project's secrets", async () => {
+        const mine = await insertProject('echo mine');
+        await testDb.updateTable('projects').set({ issue_key_prefix: 'MNE' }).where('id', '=', mine).execute();
+        const theirs = await insertProject('echo "${variable.TOKEN}"');
+        await projectEnvFileService.dbUpsert(mine, [{ key: 'TOKEN', value: 'mine-secret-123' }]);
+        expect(await setupScriptFor(mine, theirs, false)).toEqual({ ok: false, kind: 'spawn_failed', output: 'repo not found' });
+        expect(await setupScriptFor(mine, mine, false)).toMatchObject({ ok: true, script: 'echo mine' });
+    });
+
     it("picks the blob for the runner's OS, not this machine's", async () => {
         const projectId = await insertProject(null);
         await testDb
