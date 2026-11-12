@@ -101,7 +101,7 @@ A host per credential; two GitLab hosts; GitLab under a relative URL root (`http
 - GitLab in runner mode needs either a server credential on the repo (the server opens and reads MRs over REST) or `glab auth login --hostname <host>` on every runner that takes its Tasks. A self-managed host also needs `GITLAB_HOST=<host>` on those runners, or the host pin refuses it.
 - Every runner must be reinstalled for protocol 4.
 - Generic Tasks never reach `done` on their own.
-- Wave 6b adds Bitbucket (`bitbucket`, `bitbucket_dc`) by adding records and an `OWNED_HOSTS` entry, and amends this ADR.
+- Wave 6b adds Bitbucket (`bitbucket`, `bitbucket_dc`) by adding records and an `OWNED_HOSTS` entry; see the amendment below.
 
 Known limits:
 
@@ -111,3 +111,26 @@ Known limits:
 - **500 issues per source per sync** (5 pages of 100), as GitHub; the source says so and asks for narrower labels.
 - **No PR APIs for Gitea, Forgejo or Azure Repos**: they are generic, push only.
 - **SSH remotes are not supported**: there is no SSH credential. `git@` and `ssh://` URLs are refused on add.
+
+## Amendment: Bitbucket Cloud and Data Center (Wave 6b, 2026-11-12)
+
+### Context
+
+Wave 6b of the campaign spec adds Bitbucket. Neither edition has a CLI, so the server opens and reads every Bitbucket PR over REST with the repo's credential (the `opensOnServer` path GitLab already has for repos with a credential).
+
+### Decision
+
+- **Interface changes, nothing else.** Three changes absorb both editions, and no caller branches on a Bitbucket id: a record may have `cli: null`, `opensOnServer(prs, repo)` replaces the inline "server opens" test at its three call sites (and the runner's `prLogins` skips such a repo), and `gitAuthHeader(host, username, token)` in `provider-id.ts` chooses the git HTTP header (Bearer for `bitbucket_dc`, basic for every other host). This meets the spec's condition that Data Center's Bearer git auth and the missing CLIs are absorbed by the interface. `OWNED_HOSTS` gains `bitbucket.org` and, only while set, `ATLAS_BITBUCKET_DC_HOST`. `credentials.host` widens to five values (migration 026).
+- **Bitbucket Cloud** (`bitbucket`, host `bitbucket.org`, API `api.bitbucket.org/2.0`): a repository, project or workspace access token sent as `Authorization: Bearer`. Git HTTPS uses the same token with the basic header and the credential's username. REST uses `redirect: 'manual'` and treats a 3xx as a failure, so the token never follows a redirect. While a PR is open the reader resolves the full 40-character commit SHA (`GET .../commit/{hash}`) and reads commit statuses on that SHA (statuses on the short hash are not read); if that lookup fails CI is null. A branch name goes into the BBQL query with `"` and `\` backslash-escaped. An unknown PR state reads as null, never as CI to act on.
+- **Bitbucket Data Center** (`bitbucket_dc`): one host per install from `ATLAS_BITBUCKET_DC_HOST` (bare host, optional port, no context path), REST 1.0 (`/rest/api/1.0`, build status at `/rest/build-status/1.0/commits/{sha}`), HTTP access token as Bearer for REST and for git HTTPS (`AUTHORIZATION: Bearer` via `gitAuthHeader`). The git config is scoped to `[http "https://<host>/"]` with `followRedirects = false`, also for a standalone terminal with no repo URL. A repo is added by its `/scm/<KEY>/<repo>` clone URL (`/scm/~user/<repo>` for a personal repo, lower-case); browse and `/projects/...` URLs are refused because git cannot clone them. A DC credential is refused while the host is unset (its token has nowhere to go), and DC URLs are then generic.
+- **Tokens with a control character are refused for every provider** (400 naming the credential, never the token), because a Bearer token is written raw into a git config line.
+- **First clone and add-repo check.** For `bitbucket_dc` the first clone (`clone-runner.ts`) and the add-repo `ls-remote` send the token as the Bearer extraheader and never in the URL userinfo. GitHub, GitLab and generic behave as before.
+- **Upgrade effects** (provider is derived per read from the URL): a 6a-era `bitbucket.org` repo becomes a Bitbucket Cloud repo, so a Generic credential on it is refused by the provider gate and its pushes and PRs stop until a Bitbucket Cloud access token is attached on the Repos tab; it also now closes the Task on a merged PR (rule M1), stops recording "Branch pushed" links, and leaves any `branch_url_template` stored but unused.
+
+### Consequences
+
+- A Bitbucket repo always needs a server credential; the server opens and reads its PRs.
+- In runner mode the runner still pushes with its own git credentials for the host; Atlas never sends the server token to a runner. The runner protocol is unchanged (4).
+- One Data Center host per install, no context path. With `ATLAS_BITBUCKET_DC_HOST` unset, DC URLs are generic.
+- Bitbucket Cloud user API tokens are not supported: app passwords were retired on 2026-06-09, and Cloud API access here uses repository, project or workspace access tokens. A workspace that cannot issue those cannot connect.
+- Unverified against live servers (pilot checklist P3b): DC Bearer over git HTTPS, DC build-status path, DC `~user` personal keys in lower-case, Cloud short-hash to full-SHA resolution, Cloud access-token push over git.

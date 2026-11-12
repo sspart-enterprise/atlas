@@ -28,12 +28,14 @@ Fill in **Pass when** as you go. If a step fails, send us what its last column a
 | Run a Task on that repo. | It ends with a PR on GHES and the link on the Task. Merging it moves the Task to `done` within one scheduler tick. A red check on the PR is shown. | The exact `gh` error text if PR creation fails. This step proves that `gh` takes the host from the checkout's remote, so no `GH_HOST` is needed. |
 | Repeat once with the service credential on the repo and once without it. | Both reach `done` (without a credential, PR state is read through the runner). | Which variant failed and the error. |
 
-## P3b GitLab or another git host (skip on GitHub only)
+## P3b GitLab, Bitbucket or another git host (skip on GitHub only)
 
 | Do | Pass when | If it fails, send us |
 |---|---|---|
 | Set `ATLAS_GITLAB_HOST` (bare hostname; skip for gitlab.com), add a GitLab credential under **Admin → Service credentials** and a repo (nested group if you use them). | The repo clones. A GitHub credential is refused on it with `<label> is a GitHub credential; <host> is a GitLab repo. Pick a GitLab credential.` | The exact error. |
 | Run a Task on it, once with the credential on the repo (merge request over REST) and once in runner mode without it (the runner's `glab`; set `GITLAB_HOST` on the runner for self-managed). | A merge request with the run receipt in its description; a red pipeline shows its failed job names on the Task and starts the CI follow-through; merging moves the Task to `done` within one scheduler tick. | The `glab` version and its error text, or the server log's GitLab status line. |
+| Bitbucket Cloud: add a repository access token (`repository:write`, `pullrequest:write`) and a repo; run a Task in local and in runner mode. | A PR with the run receipt; a failed build status names its key; merging moves the Task to `done` within one scheduler tick; a continued run updates the same PR. The first PR read resolves the 40-character commit SHA so statuses show. Pushing with the access token works over git. | The server log's Bitbucket status line and the error text. |
+| Bitbucket Data Center: set `ATLAS_BITBUCKET_DC_HOST`, add an HTTP access token and a `/scm/` repo; run the same. | As Cloud, plus the server clone and push work with the Bearer token over git HTTPS, build status comes from `/rest/build-status/1.0/commits/{sha}`, and a personal repo (`/scm/~user/repo`, user lower-case) clones. | The DC version, and the push or REST error. |
 | On any other git host: add a repo with a **Generic git** credential and a branch link template, run a Task. | The branch is on the host; the Task is in review with **Branch pushed** and the link; its comments hold the run receipt. | The host product and version, and the push error. |
 
 ## P4 Secrets

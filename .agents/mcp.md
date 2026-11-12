@@ -145,7 +145,9 @@ Every mutation is one `update_item` call with an `action` discriminator:
   `tested_by` graph edits (optional `agent_id` credits the link event).
 - `action: 'add_external_link' / 'remove_external_link'` for off-platform
   refs: a pull request on the install's GitHub host (`https://<host>/<owner>/<repo>/pull/<number>`)
-  or a merge request on its GitLab host (`https://<host>/<group>/<project>/-/merge_requests/<number>`);
+  a merge request on its GitLab host (`https://<host>/<group>/<project>/-/merge_requests/<number>`),
+  a Bitbucket Cloud PR (`https://bitbucket.org/<workspace>/<repo>/pull-requests/<n>`) or a Data Center PR
+  (`https://<host>/projects/<KEY>/repos/<repo>/pull-requests/<n>`, or `/users/<user>/repos/...`);
   the MCP package can't read the settings, so the tool text is generic. `get_item`'s
   `external_links` are described as "off-platform refs (e.g. PR and MR URLs)".
 - `delete_item` for outright removal (deleting a Task drops its sub-tasks).

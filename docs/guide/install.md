@@ -47,6 +47,7 @@ Fill in `deploy/.env`:
 | `ATLAS_TRUST_PROXY` | `true`, or your proxies' addresses / CIDRs, so the audit log and login throttling see real client addresses. |
 | `ATLAS_GITHUB_HOST` | Optional. `github.com` (default), or the hostname of one GitHub Enterprise Server, for example `github.example.com`. See [GitHub Enterprise Server](#github-enterprise-server). |
 | `ATLAS_GITLAB_HOST` | Optional. `gitlab.com` (default), or the hostname of one self-managed GitLab, for example `gitlab.example.com`. Must differ from `ATLAS_GITHUB_HOST`. See [GitLab](#gitlab). |
+| `ATLAS_BITBUCKET_DC_HOST` | Optional. The hostname of one Bitbucket Data Center, for example `bitbucket.example.com` (no context path). Must differ from the GitHub and GitLab hosts. Unset: Data Center URLs are generic. Bitbucket Cloud needs no setting. See [Bitbucket](#bitbucket). |
 | `ATLAS_LICENSE`, `ATLAS_LICENSE_PORTAL_URL` | Optional. See [Licence](#5-licence). |
 
 > **Keep `ATLAS_MASTER_KEY` with your database backups.** Without it, a restored database cannot
@@ -307,9 +308,19 @@ in a merge request whose state and pipeline Atlas follows, like a GitHub PR (ADR
 - GitLab Issues can feed Tasks like GitHub Issues: the project's **Trackers** tab, **GitLab Issues**.
   Only labels set by Reporters and above count, and the labels `None` and `Any` are refused.
 
+### Bitbucket
+
+Atlas supports Bitbucket Cloud (`bitbucket.org`) and one Bitbucket Data Center. A Task on a Bitbucket repo ends in a pull request the server opens and follows (state and build status), like GitHub (ADR 0042). There is no Bitbucket CLI, so every Bitbucket repo needs a server credential.
+
+- **Cloud:** create a repository, project or workspace **access token** with the scopes `repository:write` and `pullrequest:write`. Add it under **Admin → Service credentials** with host **Bitbucket Cloud** and attach it to the repo. App passwords were retired on 2026-06-09, and a user API token alone does not work: a workspace that cannot issue access tokens cannot connect.
+- **Data Center:** set `ATLAS_BITBUCKET_DC_HOST=bitbucket.example.com` in `deploy/.env` **before first boot** (a bare host, optional port; it must differ from `ATLAS_GITHUB_HOST` and `ATLAS_GITLAB_HOST`). Create an **HTTP access token** with Repository write, and add it with host **Bitbucket Data Center**. Atlas sends it as a Bearer token over the REST API and over git HTTPS, scoped to that host; until the host is set the credential is refused. Add repos by their `/scm/` clone URL (`https://bitbucket.example.com/scm/KEY/repo.git`; a personal repo is `/scm/~user/repo.git`, user lower-case). Browse URLs are refused. Use Data Center 8.x or later.
+- A credential of another provider is refused on a Bitbucket repo, and the reverse. A token containing a control character (such as a pasted newline) is refused.
+- **Runner mode:** the runner still clones and pushes with its user's own git credentials for the host (a credential helper); Atlas never sends the server token to a runner. Only the PR moves to the server.
+- **Upgrading** from a release where `bitbucket.org` repos were push only: those repos on a Generic credential stop pushing and opening PRs, with the mismatch message, until you attach a Bitbucket Cloud access token on the **Repos** tab. They now also close the Task when the PR merges, no longer record "Branch pushed" links, and ignore any branch link template.
+
 ### Other git hosts (push only)
 
-Any other https git host (Gitea, Forgejo, Azure Repos, Bitbucket today, a plain git server) works up
+Any other https git host (Gitea, Forgejo, Azure Repos, a plain git server) works up
 to a pushed branch. Atlas has no pull-request support there: a Task ends at **Branch pushed** in
 review, its run receipt is posted as a comment on the Task, and the owner opens the pull request on
 the host and marks the Task done.
