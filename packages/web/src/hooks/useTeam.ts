@@ -69,12 +69,12 @@ export function useUpdateUser() {
 }
 
 /** Newest first; `fetchNextPage` asks for the entries before the oldest one shown. */
-export function useAuditLog(action: string | undefined) {
+export function useAuditLog(f: { action?: string; from?: string; to?: string }) {
     return useInfiniteQuery({
-        queryKey: ['admin', 'audit', action ?? ''],
+        queryKey: ['admin', 'audit', f.action ?? '', f.from ?? '', f.to ?? ''],
         queryFn: ({ pageParam }) =>
             api.admin.audit({
-                ...(action ? { action } : {}),
+                ...f,
                 ...(pageParam ? { before: pageParam } : {}),
             }),
         initialPageParam: null as string | null,

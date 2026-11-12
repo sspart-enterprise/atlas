@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
+import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -68,14 +69,38 @@ const ACTIONS: AuditAction[] = [
     'status.override',
     'budget.update',
     'email.update',
+    'audit.export',
+    'log_sink.create',
+    'log_sink.update',
+    'log_sink.delete',
+    'log_sink.test',
 ];
+
+/** Local-day bounds as instants: `to` is the midnight after `toDay`, so the last day is included whole. */
+function dayRange(fromDay: string, toDay: string): { from?: string; to?: string } {
+    const out: { from?: string; to?: string } = {};
+    if (fromDay) out.from = new Date(`${fromDay}T00:00:00`).toISOString();
+    if (toDay) {
+        const d = new Date(`${toDay}T00:00:00`);
+        d.setDate(d.getDate() + 1);
+        out.to = d.toISOString();
+    }
+    return out;
+}
 
 /** Admin → Audit log: append-only, newest first, 50 at a time. */
 export function AdminAudit() {
     useSetPageTitle('Audit log');
     const me = useCurrentUser();
     const [action, setAction] = useState('');
-    const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useAuditLog(action || undefined);
+    const [fromDay, setFromDay] = useState('');
+    const [toDay, setToDay] = useState('');
+    const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+    const filter = useMemo(
+        () => ({ ...(action ? { action } : {}), ...dayRange(fromDay, toDay) }),
+        [action, fromDay, toDay],
+    );
+    const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useAuditLog(filter);
     const entries = data?.pages.flatMap((p) => p.entries) ?? [];
     const { data: users } = useAdminUsers();
     const nameOf = (id: string | null) => (id ? (users?.find((u) => u.id === id)?.display_name ?? id) : 'System');
@@ -104,19 +129,53 @@ export function AdminAudit() {
                                 </MenuItem>
                             ))}
                         </TextField>
+                        <TextField
+                            type="date"
+                            size="small"
+                            label="From"
+                            value={fromDay}
+                            onChange={(e) => setFromDay(e.target.value)}
+                            slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: toDay || undefined } }}
+                        />
+                        <TextField
+                            type="date"
+                            size="small"
+                            label="To"
+                            value={toDay}
+                            onChange={(e) => setToDay(e.target.value)}
+                            slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: fromDay || undefined } }}
+                        />
                         <Button
                             variant="outlined"
-                            component="a"
-                            href={api.admin.auditCsvUrl(action || undefined)}
-                            download
+                            aria-haspopup="menu"
+                            aria-expanded={menuAnchor ? true : undefined}
+                            onClick={(e) => setMenuAnchor(e.currentTarget)}
                             startIcon={
                                 <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 18 }}>
                                     download
                                 </Box>
                             }
                         >
-                            Export CSV
+                            Download
                         </Button>
+                        <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+                            <MenuItem
+                                component="a"
+                                href={api.admin.auditExportUrl('csv', filter)}
+                                download
+                                onClick={() => setMenuAnchor(null)}
+                            >
+                                CSV
+                            </MenuItem>
+                            <MenuItem
+                                component="a"
+                                href={api.admin.auditExportUrl('json', filter)}
+                                download
+                                onClick={() => setMenuAnchor(null)}
+                            >
+                                JSON (NDJSON)
+                            </MenuItem>
+                        </Menu>
                     </Box>
                 }
             />

@@ -16,7 +16,7 @@ export const ICONS = [
     'cached', 'cadence', 'call_merge', 'campaign', 'cards', 'category', 'change_circle',
     'check', 'check_box', 'check_circle', 'checklist', 'chevron_right', 'circle',
     'cleaning_services', 'close', 'cloud', 'cloud_off', 'code', 'comment', 'content_copy',
-    'create', 'css', 'dashboard', 'dashboard_customize', 'delete', 'description',
+    'create', 'css', 'csv', 'dashboard', 'dashboard_customize', 'delete', 'description',
     'developer_board', 'dns', 'docs', 'done', 'download', 'draft', 'drag_indicator', 'edit',
     'edit_note', 'email', 'enterprise', 'error', 'event', 'expand_more', 'fact_check', 'filter',
     'filter_alt_off', 'flag', 'flaky', 'folder', 'folder_open', 'fork_right', 'front_hand',
@@ -34,7 +34,7 @@ export const ICONS = [
     'storefront', 'support_agent', 'swap_horiz', 'switch', 'sync', 'sync_alt', 'sync_disabled',
     'tab', 'table', 'target', 'task', 'task_alt', 'terminal', 'timeline', 'tips_and_updates',
     'title', 'today', 'token', 'travel_explore', 'tune', 'undo', 'update', 'upgrade', 'upload',
-    'uppercase', 'verified', 'visibility', 'visibility_off', 'warning', 'width', 'window',
+    'uppercase', 'verified', 'visibility', 'visibility_off', 'warning', 'webhook', 'width', 'window',
     'workflow',
 ] as const;
 

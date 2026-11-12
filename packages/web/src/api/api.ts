@@ -514,17 +514,21 @@ export const api = {
             post<IUser>('/admin/users', data),
         updateUser: (id: string, data: { org_role?: OrgRole; status?: UserStatus; manager_id?: string | null }) =>
             patch<IUser>(`/admin/users/${encodeURIComponent(id)}`, data),
-        audit: (opts: { before?: string; action?: string } = {}) => {
+        audit: (opts: { before?: string; action?: string; from?: string; to?: string } = {}) => {
             const qs = new URLSearchParams();
             if (opts.before) qs.set('before', opts.before);
             if (opts.action) qs.set('action', opts.action);
+            if (opts.from) qs.set('from', opts.from);
+            if (opts.to) qs.set('to', opts.to);
             const s = qs.toString();
             return get<IAuditPage>(`/admin/audit${s ? `?${s}` : ''}`);
         },
-        auditCsvUrl: (action?: string) => {
-            // A string, not { format }: icons.test.ts reads the bare word csv as an icon name.
-            const qs = new URLSearchParams('format=csv');
-            if (action) qs.set('action', action);
+        auditExportUrl: (format: 'csv' | 'json', f: { action?: string; from?: string; to?: string }) => {
+            // A string, not { format }: icons.test.ts reads a bare word as an icon name.
+            const qs = new URLSearchParams(`format=${format}`);
+            if (f.action) qs.set('action', f.action);
+            if (f.from) qs.set('from', f.from);
+            if (f.to) qs.set('to', f.to);
             return apiUrl(`/admin/audit?${qs}`);
         },
         updateSso: (data: UpdateSsoInput) => put<IOrgSettings>('/admin/sso', data),
