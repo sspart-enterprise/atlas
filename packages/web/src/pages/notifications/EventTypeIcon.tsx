@@ -40,6 +40,7 @@ const EVENT_META: Record<string, IconMeta> = {
     'terminal.waiting_for_input': { icon: 'terminal', label: 'Terminal Waiting', ...warn },
     reclone_failed: { icon: 'cloud_off', label: 'Pull Failed', ...bad },
     project_delete_failed: { icon: 'delete', label: 'Project Delete Failed', ...bad },
+    pr_open_failed: { icon: 'error', label: 'PR Not Opened', ...bad },
 };
 
 export function getEventMeta(eventType: string): IconMeta {

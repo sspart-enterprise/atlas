@@ -100,6 +100,7 @@ import {
     createSessionOnRunner,
     createStandaloneOnRunner,
     killOnRunner,
+    notifyPrOpenFailed,
     pauseOnRunner,
     resumeOnRunner,
     stopOnRunner,
@@ -1242,6 +1243,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                     gitUrl: stopRepo.git_url,
                 });
                 finalizePrUrl = prResult.url;
+                if (!finalizePrUrl) await notifyPrOpenFailed(requireUser(req).id, stopRepo.name, prs.noun, prResult.error);
 
                 // Record the PR as an item_external_links row so every PR
                 // ever opened against the item is listed in the UI (the old

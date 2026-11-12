@@ -21,6 +21,7 @@ import { mintSessionToken } from './run-token.js';
 import { ingestTranscript } from './cli-transcript-ingest.js';
 import { projectReposService } from './project-repos.js';
 import { externalLinks } from './external-links.js';
+import { notificationsService } from './notifications.js';
 import { prProviderFor, providerFor } from './git-providers/index.js';
 import { withRemoteGit, type RemoteGit } from './worktree-diff.js';
 
@@ -359,25 +360,26 @@ export async function stopOnRunner(
         // A host with no pull-request support in Atlas stops at the push.
         const prs = providerFor(repo.git_url).pr;
         if (prs && body.open_pull_request && (push.pushed || push.already_up_to_date)) {
-            const pr = await callRunner<IGitOpResult>(
-                session.runner_id,
-                'git.op',
-                {
-                    ...ref,
-                    repo_id: repo.id,
-                    op: 'openPr',
-                    base,
-                    title: `Terminal: ${session.title}`,
-                    body:
-                        `Created from Atlas Terminal session \`${session.id}\`.\n\n` +
-                        (session.item_id ? `Linked item: \`${session.item_id}\`\n\n` : '') +
-                        (body.commit_message ? `Commit message:\n\n> ${body.commit_message}\n\n` : '') +
-                        `Branch: \`${branch}\``,
-                    ...prs.runnerWire,
-                },
-                { cliSessionId: session.id, timeoutMs: 5 * 60_000 },
-            );
+            const title = `Terminal: ${session.title}`;
+            const prBody =
+                `Created from Atlas Terminal session \`${session.id}\`.\n\n` +
+                (session.item_id ? `Linked item: \`${session.item_id}\`\n\n` : '') +
+                (body.commit_message ? `Commit message:\n\n> ${body.commit_message}\n\n` : '') +
+                `Branch: \`${branch}\``;
+            // Same rule as workflow delivery: a provider that opens with the
+            // server credential does so here too, so the runner needs no CLI
+            // login for it (runnerFit does not ask for one).
+            const pr =
+                prs.serverOpensWithCredential && repo.credential_id
+                    ? await prs.open({ worktreePath: session.worktree_path ?? '', branch, base, title, body: prBody, credentialId: repo.credential_id, projectId: repo.id, gitUrl: repo.git_url })
+                    : await callRunner<IGitOpResult>(
+                          session.runner_id,
+                          'git.op',
+                          { ...ref, repo_id: repo.id, op: 'openPr', base, title, body: prBody, ...prs.runnerWire },
+                          { cliSessionId: session.id, timeoutMs: 5 * 60_000 },
+                      ).then((r) => ({ url: r.url ?? null, error: r.message }));
             url = pr.url ?? null;
+            if (!url) await notifyPrOpenFailed(await sessionOwner(session.id), repo.name, prs.noun, pr.error);
             if (session.item_id && url) {
                 await externalLinks
                     .create({ itemId: session.item_id, url, linkKind: 'pull_request', title: null, externalRef: prProviderFor(url)?.ref.number ?? null, createdByRunId: null })
@@ -389,4 +391,20 @@ export async function stopOnRunner(
     cleanup(session.runner_id, ref, repo.id);
     if (transcript) await ingestTranscript(session.id, { content: transcript }).catch((err: unknown) => req.log.warn({ err, sessionId: session.id }, 'transcript ingest failed on session close'));
     return respond(pushed, committed, url);
+}
+
+async function sessionOwner(sessionId: string): Promise<string | null> {
+    const r = await db.selectFrom('cli_sessions').select('user_id').where('id', '=', sessionId).executeTakeFirstOrThrow();
+    return r.user_id;
+}
+
+/** Stop said "open a PR" and none came back: say why, or the Stop just looks like it forgot. */
+export async function notifyPrOpenFailed(userId: string | null, repoName: string, noun: string, error: string | null | undefined): Promise<void> {
+    await notificationsService
+        .create({
+            event_type: 'pr_open_failed',
+            user_id: userId,
+            message: `Could not open a ${noun} for "${repoName}": ${error?.trim() || 'no reason given'}. The branch was pushed; open it by hand.`,
+        })
+        .catch(() => undefined);
 }

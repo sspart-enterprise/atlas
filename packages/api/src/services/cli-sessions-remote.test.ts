@@ -23,6 +23,7 @@ import {
     type IRemoteCreate,
 } from './cli-sessions-remote.js';
 import { runWorktreeGit } from './worktree-diff.js';
+import { providerFor } from './git-providers/index.js';
 
 interface IFakeReply {
     code: number;
@@ -515,6 +516,44 @@ describe('stopOnRunner', () => {
         handlers['git.op:push'] = () => ({ pushed: false });
         await stop('s2', { files_to_stage: [], open_pull_request: true });
         expect(ofType('git.op:openPr')).toHaveLength(0);
+    });
+
+    it('opens a credentialed GitLab repo\'s MR on the server, like delivery, and tells the user when opening fails', async () => {
+        await testDb
+            .insertInto('credentials')
+            .values({ id: 'gl-cred', label: 'GL', host: 'gitlab', kind: 'pat', username: 'oauth2', token_encrypted: 'enc', token_fingerprint: 'fp', scope: 'api', expires_at: null } as never)
+            .execute();
+        await testDb.updateTable('project_repos').set({ git_url: 'https://gitlab.com/acme/web.git', credential_id: 'gl-cred' }).execute();
+        const gitlabPrs = providerFor('https://gitlab.com/acme/web.git').pr!;
+        const open = vi.spyOn(gitlabPrs, 'open').mockResolvedValue({ opened: true, url: 'https://gitlab.com/acme/web/-/merge_requests/3', alreadyExists: false });
+        try {
+            await row('s1');
+            handlers['git.op:exec'] = () => ({ code: 0, stdout_b64: Buffer.from('1\n').toString('base64'), stderr: '' });
+            const reply = await stop('s1', { files_to_stage: [], open_pull_request: true });
+            expect(reply.body).toMatchObject({ pushed: true, finalize_pr_url: 'https://gitlab.com/acme/web/-/merge_requests/3' });
+            expect(open).toHaveBeenCalledWith(expect.objectContaining({ branch: 'atlas/term/row', base: 'main', credentialId: 'gl-cred', gitUrl: 'https://gitlab.com/acme/web.git' }));
+            // The runner's glab is never asked.
+            expect(ofType('git.op:openPr')).toHaveLength(0);
+
+            open.mockResolvedValueOnce({ opened: false, url: null, alreadyExists: false, error: 'GitLab said 403 Forbidden' });
+            await row('s2', { worktree_branch: 'atlas/term/two' });
+            const failed = await stop('s2', { files_to_stage: [], open_pull_request: true });
+            expect(failed.body).toMatchObject({ pushed: true, finalize_pr_url: null });
+            const notes = await testDb.selectFrom('notifications').select(['message', 'user_id']).where('event_type', '=', 'pr_open_failed').execute();
+            expect(notes).toEqual([{ user_id: userId, message: expect.stringContaining('Could not open a merge request for "') }]);
+            expect(notes[0]!.message).toContain('GitLab said 403 Forbidden');
+        } finally {
+            open.mockRestore();
+        }
+    });
+
+    it('tells the user when the runner\'s CLI could not open the PR', async () => {
+        await row('s1');
+        handlers['git.op:exec'] = () => ({ code: 0, stdout_b64: Buffer.from('1\n').toString('base64'), stderr: '' });
+        handlers['git.op:openPr'] = () => ({ message: 'gh: not logged in' });
+        await stop('s1', { files_to_stage: [], open_pull_request: true });
+        const notes = await testDb.selectFrom('notifications').select('message').where('event_type', '=', 'pr_open_failed').execute();
+        expect(notes.map((n) => n.message)).toEqual([expect.stringContaining('gh: not logged in')]);
     });
 
     it('answers 500 when add or commit fails', async () => {

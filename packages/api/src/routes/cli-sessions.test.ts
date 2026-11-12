@@ -678,6 +678,16 @@ describe('lifecycle: pause / resume / preflight-stop / stop', () => {
         );
     });
 
+    it('stop tells the user why no PR came back when opening fails', async () => {
+        vi.mocked(mockOpenPullRequest).mockResolvedValueOnce({ opened: false, url: null, alreadyExists: false, error: 'gh: auth required' });
+        const session = await createSession();
+        const res = await app.inject({ method: 'POST', url: `/api/cli/sessions/${session.id}/stop`, payload: { files_to_stage: [] } });
+        expect(res.json().finalize_pr_url).toBeNull();
+        const notes = await testDb.selectFrom('notifications').select('message').where('event_type', '=', 'pr_open_failed').execute();
+        expect(notes.map((n) => n.message)).toEqual([expect.stringContaining('Could not open a pull request for "')]);
+        expect(notes[0]!.message).toContain('gh: auth required');
+    });
+
     // ── diff endpoints ─────────────────────────────────────────────────────
 
     it('GET /diff returns the service payload with exactly the contract keys', async () => {
