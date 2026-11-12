@@ -133,7 +133,7 @@ function assertSafeSamlXml(xml: string): { inResponseTo: string | null; assertio
         if (n.nodeType === 7 && n.nodeName === 'xml' && n === doc.firstChild) continue;
         if ([4, 5, 6, 7, 8, 10].includes(n.nodeType)) throw fail(`the response contains a forbidden XML node (type ${n.nodeType})`);
         if (n.nodeType === 3 && n.parentNode === doc && (n.nodeValue ?? '').trim() !== '') throw fail('the response has text outside its root');
-        stack.push(...Array.from(n.childNodes));
+        stack.push(...Array.from(n.childNodes ?? []));
     }
     const root = doc.documentElement;
     if (!root || root.namespaceURI !== PROTOCOL_NS || root.localName !== 'Response') throw fail('the root is not a SAML protocol Response');
