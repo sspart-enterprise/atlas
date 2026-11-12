@@ -12,7 +12,7 @@ import type {
 import { db } from '../db/kysely-client.js';
 import type { DB, LogSinksTable } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
-import { iso } from './agent-scorecard.js';
+import { iso } from '../utils/iso.js';
 import { writeAudit } from './audit.js';
 import { withAdvisoryLock } from './cluster-lock.js';
 import { decrypt, encrypt } from './crypto.js';

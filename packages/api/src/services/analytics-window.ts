@@ -1,7 +1,7 @@
 import { sql } from 'kysely';
 import type { AnalyticsWindow, IAnalyticsPeriod, IAnalyticsTrend } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
-import { iso } from './agent-scorecard.js';
+import { iso } from '../utils/iso.js';
 
 // Allow `Area/Location` style IANA names plus UTC. Anything else falls back to UTC.
 const TZ_RE = /^[A-Za-z_+\-/]{1,64}$/;

@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
+import { iso } from '../utils/iso.js';
 import { decideRunRouting } from './agent-runner-outcome-routing.js';
 import type { IRunOutcome } from '@atlas/shared';
 
@@ -57,20 +58,6 @@ function emptyScore(agent_id: string): AgentScore {
         cache_read_tokens: 0, cache_creation_tokens: 0, wall_clock_s: 0,
         models: {}, efforts: {},
     };
-}
-
-/**
- * Normalise a timestamp column to an ISO string.
- *
- * The Kysely column types declare `string`, but node-postgres parses
- * `timestamptz` into a `Date` before Kysely ever sees it — so these values
- * arrive as Dates at runtime and string operations on them throw. Everything
- * below sorts and compares timestamps, so they are normalised once, here.
- */
-export function iso(value: unknown): string | null {
-    if (value === null || value === undefined) return null;
-    if (value instanceof Date) return value.toISOString();
-    return String(value);
 }
 
 export function seconds(from: string | null, to: string | null): number {

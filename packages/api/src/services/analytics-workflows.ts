@@ -8,7 +8,8 @@ import {
     type WorkflowParkKind,
 } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
-import { fleetPerformance, iso } from './agent-scorecard.js';
+import { iso } from '../utils/iso.js';
+import { fleetPerformance } from './agent-scorecard.js';
 import { notTestRun, ratio, resolveWindow, trendOf, windowBuckets } from './analytics-window.js';
 
 // Workflow analytics: how the runs went, per workflow, plus each agent's row.

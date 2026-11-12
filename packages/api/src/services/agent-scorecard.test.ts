@@ -2,7 +2,8 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 
-import { agentPerformance, fleetPerformance, iso, runPrs, scoreAgents, seconds } from './agent-scorecard.js';
+import { iso } from '../utils/iso.js';
+import { agentPerformance, fleetPerformance, runPrs, scoreAgents, seconds } from './agent-scorecard.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
 
