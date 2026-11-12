@@ -4,7 +4,7 @@ import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { externalLinks } from './external-links.js';
 import { sendExternalForEach } from './external-notifications.js';
-import { ISSUE_POLL_MINUTES, composeImported, emptyResult, errMsg, ownerEligible, stopsPass, summarize } from './issue-bridge.js';
+import { ISSUE_POLL_MINUTES, composeImported, emptyResult, errMsg, ownerEligible, sameFailure, stopsPass, summarize } from './issue-bridge.js';
 import {
     type LnComment,
     type LnIssue,
@@ -34,6 +34,10 @@ const EVENT_TYPE = 'linear_sync';
 const FAILURE_KEY = 'linear.sync_failed';
 /** State types that end an issue: never imported, and followed to Draft once. */
 const FINISHED = ['completed', 'canceled'];
+const NOT_CONNECTED_SKIP = 'Source skipped: Linear is not connected.';
+const CAPPED_NOTE = 'Read 250 issues only (the page cap); narrow the labels.';
+/** A comment Linear keeps refusing is given up after this many passes (M3); a deleted issue is given up at once. */
+const MAX_PUSH_TRIES = 5;
 
 // ── The org's key ────────────────────────────────────────────────────────────
 
@@ -204,7 +208,13 @@ async function deleteSource(projectId: string, id: number): Promise<boolean> {
 type IssueRow = NonNullable<Awaited<ReturnType<typeof loadIssueRow>>>;
 
 function loadIssueRow(linearId: string) {
-    return db.selectFrom('linear_issues').selectAll().where('linear_id', '=', linearId).executeTakeFirst();
+    return db
+        .selectFrom('linear_issues as l')
+        .leftJoin('items as i', 'i.id', 'l.item_id')
+        .selectAll('l')
+        .select('i.project_id as item_project_id')
+        .where('l.linear_id', '=', linearId)
+        .executeTakeFirst();
 }
 
 interface Ctx {
@@ -351,9 +361,11 @@ async function pullSource(source: ILinearSource, result: ILinearSyncResult): Pro
     // Its Tasks would run on the owner's runner: someone who lost the project must not get new ones.
     if (!(await ownerEligible(source))) return ['Source skipped: its owner can no longer own Tasks in this project.'];
     const key = await orgKey();
-    if (!key) return ['Source skipped: Linear is not connected.'];
+    if (!key) return [NOT_CONNECTED_SKIP];
     const c: Ctx = { source, key, result };
-    const since = source.last_sync_ok && source.last_sync_at ? new Date(Date.parse(source.last_sync_at) - 2 * 60_000).toISOString() : null;
+    // The last complete pass's start, not the last attempt's: an issue finished in Linear during an outage is still listed (M4).
+    const mark = await db.selectFrom('linear_sources').select('watermark').where('id', '=', source.id).executeTakeFirst();
+    const since = mark?.watermark ? new Date(new Date(mark.watermark).getTime() - 2 * 60_000).toISOString() : null;
     const { issues, capped } = await listIssues(key, { teamId: source.team_id, labels: source.labels, since });
     for (const issue of issues) {
         const row = await loadIssueRow(issue.id);
@@ -368,24 +380,42 @@ async function pullSource(source: ILinearSource, result: ILinearSyncResult): Pro
         await followIdentity(row, issue, row.item_id);
         // Another source's import: the first source keeps it.
         if (row.source_id !== null && row.source_id !== source.id) continue;
-        // Its source was deleted (F29): the first source that sees it claims it.
-        if (row.source_id === null) await db.updateTable('linear_issues').set({ source_id: source.id }).where('id', '=', row.id).execute();
+        // Its source was deleted (F29): the first source in the Task's project that sees it claims it.
+        if (row.source_id === null) {
+            if (row.item_project_id !== source.project_id) continue;
+            await db.updateTable('linear_issues').set({ source_id: source.id }).where('id', '=', row.id).execute();
+        }
         await followState(row, issue, row.item_id);
         await refreshIssue(c, row, issue, row.item_id);
     }
-    return capped ? ['Read the 250 most recently updated issues only; narrow the labels.'] : [];
+    return capped ? [CAPPED_NOTE] : [];
 }
 
-async function recordSync(source: ILinearSource, ok: boolean, message: string, startedAt: Date): Promise<void> {
+/**
+ * `advance`: the pass read everything since the watermark, so it moves to the pass's start (an issue updated during
+ * a long pass is listed again next time). A failed, skipped or capped pass leaves it (M4, M6).
+ * `quiet`: a deliberate Disconnect is shown on the source but notifies nobody (M5).
+ */
+async function recordSync(
+    source: ILinearSource,
+    ok: boolean,
+    message: string,
+    startedAt: Date,
+    opts: { advance?: boolean; quiet?: boolean } = {},
+): Promise<void> {
     const text = message.slice(0, 2_000);
     await db
         .updateTable('linear_sources')
-        // The pass's start is the watermark: an issue updated during a long pass is listed again next time.
-        .set({ last_sync_at: startedAt.toISOString(), last_sync_ok: ok, last_sync_message: text })
+        .set({
+            last_sync_at: startedAt.toISOString(),
+            last_sync_ok: ok,
+            last_sync_message: text,
+            ...(ok && opts.advance ? { watermark: startedAt.toISOString() } : {}),
+        })
         .where('id', '=', source.id)
         .execute();
     // Notify on a NEW failure only: the same failure every poll would spam.
-    if (ok || (source.last_sync_ok === false && source.last_sync_message === text)) return;
+    if (ok || opts.quiet || sameFailure(source, text)) return;
     const ownerCanAct = await ownerEligible(source);
     const n = await notificationsService.create({
         event_type: EVENT_TYPE,
@@ -408,7 +438,10 @@ async function syncSource(source: ILinearSource, result: ILinearSyncResult): Pro
     try {
         const notes = await pullSource(source, result);
         const skipped = notes.some((n) => n.startsWith('Source skipped'));
-        await recordSync(source, !skipped, skipped ? notes.join(' ') : [summarize(result), ...notes].join(' '), startedAt);
+        await recordSync(source, !skipped, skipped ? notes.join(' ') : [summarize(result), ...notes].join(' '), startedAt, {
+            advance: !notes.includes(CAPPED_NOTE),
+            quiet: notes.includes(NOT_CONNECTED_SKIP),
+        });
     } catch (err) {
         await recordSync(source, false, errMsg(err), startedAt);
         throw err;
@@ -452,6 +485,7 @@ async function push(projectId: string | null, result: ILinearSyncResult): Promis
             'g.source_id',
             'g.posted_comment_ids',
             'g.done_synced_at',
+            'g.push_failures',
             's.team_id',
             's.team_name',
             'i.id as task_id',
@@ -484,11 +518,25 @@ async function push(projectId: string | null, result: ILinearSyncResult): Promis
                     posted_comment_ids: JSON.stringify([...r.posted_comment_ids, commentId]),
                     pushed_status: status,
                     done_synced_at: status === 'done' ? new Date().toISOString() : null,
+                    push_failures: 0,
                 })
                 .where('id', '=', r.id)
                 .execute();
         } catch (err) {
-            await noteOnSource(r.source_id, `Could not comment on ${r.identifier}: ${errMsg(err)}`);
+            // Linear refused this row (not an outage, a bad key or a rate limit): a deleted issue is given up
+            // at once, any other refusal after MAX_PUSH_TRIES passes. Giving up marks this status as pushed,
+            // so the Task's next status change tries once more.
+            const gone = err instanceof ApiError && err.kind === 'not_found';
+            const refused = gone || (err instanceof ApiError && err.kind === 'validation_error');
+            const giveUp = gone || (refused && r.push_failures + 1 >= MAX_PUSH_TRIES);
+            if (refused) {
+                await db
+                    .updateTable('linear_issues')
+                    .set(giveUp ? { pushed_status: status, push_failures: 0 } : { push_failures: r.push_failures + 1 })
+                    .where('id', '=', r.id)
+                    .execute();
+            }
+            await noteOnSource(r.source_id, `Could not comment on ${r.identifier}: ${errMsg(err)}${giveUp ? ' (gave up on this update)' : ''}`);
             if (stopsPass(err)) break;
             continue;
         }

@@ -27,6 +27,8 @@ export async function up(knex: Knex): Promise<void> {
             last_sync_at timestamptz,
             last_sync_ok boolean,
             last_sync_message text,
+            -- The start of the last pass that read everything since the one before; failed, skipped and capped passes leave it.
+            watermark timestamptz,
             created_at timestamptz NOT NULL DEFAULT now()
         )
     `);
@@ -45,6 +47,8 @@ export async function up(knex: Knex): Promise<void> {
             posted_comment_ids jsonb NOT NULL DEFAULT '[]'::jsonb,
             pushed_status text,
             done_synced_at timestamptz,
+            -- Passes in a row Linear refused this row's comment; capped in linear-sync.ts.
+            push_failures integer NOT NULL DEFAULT 0,
             created_at timestamptz NOT NULL DEFAULT now()
         )
     `);

@@ -80,7 +80,10 @@ async function linearRequest<T>(
         const code = first.extensions?.code;
         if (code === 'RATELIMITED') throw new ApiError('rate_limited', 'Linear rate limit reached; the next sync retries', 502);
         if (code === 'AUTHENTICATION_ERROR' || code === 'FORBIDDEN') throw new ApiError('credentials_invalid', 'Linear refused the API key', 400);
-        throw new ApiError('validation_error', clean(`Linear: ${typeof first.message === 'string' ? first.message : 'request refused'}`), 400);
+        const message = clean(`Linear: ${typeof first.message === 'string' ? first.message : 'request refused'}`);
+        // ponytail: a deleted issue is assumed to answer "Entity not found" (or code NOT_FOUND); confirm in pilot P10.
+        if (code === 'NOT_FOUND' || /not found/i.test(message)) throw new ApiError('not_found', message, 404);
+        throw new ApiError('validation_error', message, 400);
     }
     if (!res.ok || !body?.data) throw new ApiError('validation_error', `Linear answered ${res.status} without data`, 400);
     return body.data;
@@ -96,16 +99,26 @@ export async function viewer(key: string): Promise<{ key_owner_name: string; wor
     return { key_owner_name: d.viewer.name, workspace_name: d.viewer.organization.name };
 }
 
+const TEAMS_MAX_PAGES = 10; // ponytail: 1,000 teams; raise it if a workspace has more
+
 export async function listTeams(key: string): Promise<ILinearTeam[]> {
-    const d = await linearRequest<{ teams: { nodes: ILinearTeam[] } }>(
-        key,
-        'AtlasTeams',
-        'query AtlasTeams { teams(first: 100) { nodes { id key name } } }',
-        {},
-    );
-    return d.teams.nodes;
+    const teams: ILinearTeam[] = [];
+    let after: string | null = null;
+    for (let page = 0; page < TEAMS_MAX_PAGES; page++) {
+        const d: { teams: { nodes: ILinearTeam[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } = await linearRequest(
+            key,
+            'AtlasTeams',
+            'query AtlasTeams($after: String) { teams(first: 100, after: $after) { nodes { id key name } pageInfo { hasNextPage endCursor } } }',
+            { after },
+        );
+        teams.push(...d.teams.nodes);
+        if (!d.teams.pageInfo.hasNextPage || !d.teams.pageInfo.endCursor) break;
+        after = d.teams.pageInfo.endCursor;
+    }
+    return teams;
 }
 
+// ponytail: orderBy updatedAt is assumed newest first; the direction is unverified (pilot P10). A capped pass keeps the watermark either way.
 const ISSUES_QUERY = `query AtlasIssues($filter: IssueFilter, $first: Int!, $after: String) {
   issues(filter: $filter, first: $first, after: $after, orderBy: updatedAt) {
     nodes {

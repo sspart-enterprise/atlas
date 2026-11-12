@@ -697,6 +697,7 @@ export interface LinearSourcesTable {
     last_sync_at: TSD;
     last_sync_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
     last_sync_message: StrN;
+    watermark: TSD;
     created_at: CreatedAt;
 }
 
@@ -716,6 +717,7 @@ export interface LinearIssuesTable {
     posted_comment_ids: ColumnType<string[], string | undefined, string>;
     pushed_status: StrN;
     done_synced_at: TSD;
+    push_failures: Generated<number>;
     created_at: CreatedAt;
 }
 
