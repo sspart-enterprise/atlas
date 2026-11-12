@@ -137,7 +137,7 @@ A08 â€” `POST /api/agents` and `PATCH /api/agents/:id` accept an optional `
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/issues/tree?project_id=…` | Leaves out `done` items older than 7 days (`updated_at`); the archive is never listed here — `/api/search` reaches it. `IIssueTreeResponse`: `tree` (Tasks with their sub-tasks nested as `children`; nodes carry `task_id` / `task_title`), `tasks` (raw `ITask[]`), and an inline `projects` dictionary (`services/issue-tree.ts`). **2026-10-14 (ADR 0031):** the `agents` dictionary was removed — every agent with its full prompt, ~156 KB per project page, read by nothing; screens use `GET /api/agents?view=summary`. Consumers: Project Detail, `RunWorkflowDialog`, the workflow run view's item link. |
+| GET | `/api/issues/tree?project_id=…` | Open Tasks plus at most the 500 most recently done in the last 7 days (`DONE_LIST_CAP`, the same cap as `GET /api/tasks`; 2026-11-13), and those Tasks' sub-tasks that are open or done in the last 7 days (`updated_at`); the archive is never listed here — `/api/search` reaches it. `IIssueTreeResponse`: `tree` (Tasks with their sub-tasks nested as `children`; nodes carry `task_id` / `task_title`), `tasks` (raw `ITask[]`), and an inline `projects` dictionary (`services/issue-tree.ts`). **2026-10-14 (ADR 0031):** the `agents` dictionary was removed — every agent with its full prompt, ~156 KB per project page, read by nothing; screens use `GET /api/agents?view=summary`. Consumers: Project Detail, `RunWorkflowDialog`, the workflow run view's item link. |
 
 ### Theme 09 â€” agents route validation extensions
 

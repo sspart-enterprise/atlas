@@ -2,6 +2,7 @@ import { scopeProjects } from './authz.js';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { rowToSubTask, rowToTask } from './items.js';
+import { DONE_LIST_CAP } from './tasks.js';
 import type {
     IIssueTreeNode,
     IIssueTreeResponse,
@@ -14,6 +15,8 @@ interface BuildOpts {
     projectId?: string | undefined;
     /** From `visibleProjectIds`; null = every project. */
     visible?: readonly string[] | null;
+    /** Done Tasks listed at most (most recently done first); see `DONE_LIST_CAP`. */
+    doneCap?: number;
 }
 
 function projectFromRow(r: Record<string, unknown>): IProject {
@@ -38,18 +41,34 @@ function projectFromRow(r: Record<string, unknown>): IProject {
 }
 
 export async function buildIssueTree(opts: BuildOpts = {}): Promise<IIssueTreeResponse> {
-    const { projectId, visible = null } = opts;
+    const { projectId, visible = null, doneCap = DONE_LIST_CAP } = opts;
 
-    // 1. Pull every item for the scope in one query.
-    let itemsQ = db.selectFrom('items_live').selectAll();
-    if (projectId) itemsQ = itemsQ.where('project_id', '=', projectId);
-    itemsQ = scopeProjects(itemsQ, 'project_id', visible);
-    // Archive filter: hide items closed (status=done) more than 7 days ago.
-    // The archive is never listed here; `/api/search` reaches it.
-    itemsQ = itemsQ.where(
-        sql<boolean>`(status <> 'done' OR updated_at >= NOW() - INTERVAL '7 days')`,
-    );
-    const allItems = await itemsQ.orderBy('updated_at', 'desc').execute();
+    // 1. Pull every item for the scope in one query: open Tasks plus the most
+    // recent `doneCap` done in the last 7 days (the same cap as `GET /api/tasks`,
+    // so Project Detail does not grow with throughput), and those Tasks'
+    // sub-tasks that are open or done in the last 7 days. The archive is never
+    // listed here; `/api/search` reaches it.
+    const ids = () => {
+        const q = db.selectFrom('items_live').select('id');
+        return scopeProjects(projectId ? q.where('project_id', '=', projectId) : q, 'project_id', visible);
+    };
+    const recentWindow = sql<boolean>`updated_at >= NOW() - INTERVAL '7 days'`;
+    const recentDone = ids()
+        .where('type', '=', 'task')
+        .where('status', '=', 'done')
+        .where(recentWindow)
+        .orderBy('updated_at', 'desc')
+        .limit(doneCap);
+    const keptTasks = ids()
+        .where('type', '=', 'task')
+        .where((eb) => eb.or([eb('status', '<>', 'done'), eb('id', 'in', recentDone)]));
+    const allItems = await db
+        .selectFrom('items_live')
+        .selectAll()
+        .where((eb) => eb.or([eb('status', '<>', 'done'), recentWindow]))
+        .where((eb) => eb.or([eb('id', 'in', keptTasks), eb('parent_id', 'in', keptTasks)]))
+        .orderBy('updated_at', 'desc')
+        .execute();
 
     const tasks: ITask[] = [];
     const subTasks: ISubTask[] = [];

@@ -4,6 +4,7 @@ import { sql } from 'kysely';
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 
 import { buildIssueTree } from './issue-tree.js';
+import { DONE_LIST_CAP } from './tasks.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { seedFullTree, insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 
@@ -66,6 +67,39 @@ describe('buildIssueTree', () => {
         const filtered = await buildIssueTree();
         expect(filtered.tree).toEqual([]);
         expect(filtered.tasks).toEqual([]);
+    });
+
+    it('caps done Tasks to the most recently done, with their sub-tasks, inside the project and visibility scope', async () => {
+        expect(DONE_LIST_CAP).toBe(500);
+        await insertProject('p1', 'ATL');
+        await insertProject('p2', 'BBB');
+        await insertAgent();
+        // d0..d2 in p1 and d3 in p2 done 4..1 hours ago (d3 most recent); each has a sub-task.
+        await sql`
+            ALTER TABLE items DISABLE TRIGGER items_set_updated_at;
+            INSERT INTO items (id, type, project_id, title, status, priority, updated_at, created_at) VALUES
+                ('open', 'task', 'p1', 'open', 'draft', 'normal', NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
+                ('d0', 'task', 'p1', 'd0', 'done', 'normal', NOW() - INTERVAL '4 hours', NOW()),
+                ('d1', 'task', 'p1', 'd1', 'done', 'normal', NOW() - INTERVAL '3 hours', NOW()),
+                ('d2', 'task', 'p1', 'd2', 'done', 'normal', NOW() - INTERVAL '2 hours', NOW()),
+                ('d3', 'task', 'p2', 'd3', 'done', 'normal', NOW() - INTERVAL '1 hour', NOW());
+            INSERT INTO items (id, type, project_id, parent_id, title, status, priority) VALUES
+                ('s-open', 'sub_task', 'p1', 'open', 's', 'done', 'normal'),
+                ('s0', 'sub_task', 'p1', 'd0', 's', 'done', 'normal'),
+                ('s2', 'sub_task', 'p1', 'd2', 's', 'draft', 'normal'),
+                ('s3', 'sub_task', 'p2', 'd3', 's', 'done', 'normal');
+            ALTER TABLE items ENABLE TRIGGER items_set_updated_at;
+        `.execute(testDb);
+        const tree = async (o: Parameters<typeof buildIssueTree>[0]) => {
+            const r = await buildIssueTree(o);
+            expect(r.tasks.map((t) => t.id).sort()).toEqual(r.tree.map((n) => n.id).sort());
+            return Object.fromEntries(r.tree.map((n) => [n.id, n.children.map((c) => c.id)]));
+        };
+
+        expect(await tree({})).toEqual({ open: ['s-open'], d0: ['s0'], d1: [], d2: ['s2'], d3: ['s3'] });
+        expect(await tree({ doneCap: 2 })).toEqual({ open: ['s-open'], d2: ['s2'], d3: ['s3'] });
+        expect(await tree({ projectId: 'p1', doneCap: 2 })).toEqual({ open: ['s-open'], d1: [], d2: ['s2'] });
+        expect(await tree({ visible: ['p1'], doneCap: 1 })).toEqual({ open: ['s-open'], d2: ['s2'] });
     });
 
     it('top level sorted by updated_at desc', async () => {
