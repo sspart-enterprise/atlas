@@ -12,6 +12,7 @@ export const SIMULATED_CAPS: IRunnerCapabilities = {
     copilot: false,
     ollama: false,
     codex: false,
+    gemini: false,
     gh: false,
     glab: false,
     git: true,

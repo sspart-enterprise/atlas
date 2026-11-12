@@ -281,6 +281,8 @@ const SUBAGENT_INGEST: Record<CliKind, (args: SubagentIngestArgs) => Promise<voi
     },
     // Codex records no per-sub-agent usage.
     codex: async () => {},
+    // Gemini's stats carry no per-sub-agent usage either.
+    gemini: async () => {},
 };
 
 async function writeClaudeSubagentRows(

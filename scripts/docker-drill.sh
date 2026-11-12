@@ -435,6 +435,7 @@ drill_runner() {
         case "$pkg" in
             @anthropic-ai/claude-code@*) bin=claude ;;
             @openai/codex@*) bin=codex ;;
+            @google/gemini-cli@*) bin=gemini ;;
             @github/copilot@*) bin=copilot ;;
             *) fail "unknown CLI package $pkg"; continue ;;
         esac

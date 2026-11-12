@@ -3,6 +3,7 @@ import TerminalRounded from '@mui/icons-material/TerminalRounded';
 import SmartToyRounded from '@mui/icons-material/SmartToyRounded';
 import MemoryRounded from '@mui/icons-material/MemoryRounded';
 import CodeRounded from '@mui/icons-material/CodeRounded';
+import AutoAwesomeRounded from '@mui/icons-material/AutoAwesomeRounded';
 import type { AgentCli } from '@atlas/shared';
 
 // Per-CLI icon, kept apart from `cliPresentation.ts` so label-only consumers
@@ -10,14 +11,15 @@ import type { AgentCli } from '@atlas/shared';
 // components into their chunk. Import this ONLY where an icon is rendered.
 //
 // None of these are official marks — MUI ships no Claude, Copilot, Ollama or
-// Codex logo. They are deliberate stand-ins: a terminal for Claude Code, a bot
-// for Copilot, a memory chip for Ollama (it runs on your own hardware) and a
-// code glyph for Codex.
+// Codex or Gemini logo. They are deliberate stand-ins: a terminal for Claude
+// Code, a bot for Copilot, a memory chip for Ollama (it runs on your own
+// hardware), a code glyph for Codex and a sparkle for Gemini.
 const CLI_ICON: Record<AgentCli, SvgIconComponent> = {
     claude: TerminalRounded,
     copilot: SmartToyRounded,
     ollama: MemoryRounded,
     codex: CodeRounded,
+    gemini: AutoAwesomeRounded,
 };
 
 export function cliIcon(cli: AgentCli): SvgIconComponent {

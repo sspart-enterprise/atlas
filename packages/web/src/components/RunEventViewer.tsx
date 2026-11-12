@@ -36,6 +36,8 @@ export const RUN_EVENT_SOURCE: Record<CliDialect, { run: RunEventSource; pty: Ru
     claude: { run: 'agent-stream-json', pty: 'claude-pty' },
     copilot: { run: 'copilot', pty: 'copilot' },
     codex: { run: 'codex', pty: 'codex' },
+    // TEMP wave-10 task 12
+    gemini: { run: 'codex', pty: 'codex' },
 };
 
 

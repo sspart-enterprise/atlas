@@ -28,6 +28,7 @@ const FALLBACK_MODEL_BY_CLI: Record<AgentCli, string> = {
     copilot: 'gpt-5',
     ollama: 'qwen3.5',
     codex: 'gpt-5.3-codex',
+    gemini: 'gemini-3.5-flash',
 };
 
 export function normalizeModelForCli(

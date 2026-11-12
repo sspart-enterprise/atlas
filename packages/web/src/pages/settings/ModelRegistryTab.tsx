@@ -43,6 +43,11 @@ const CLI_META: Record<AgentCli, { title: string; sub: string; chip: string }> =
         sub: "OpenAI Codex. Auth comes from `codex login` on the runner's machine.",
         chip: 'cli · codex',
     },
+    gemini: {
+        title: 'Gemini CLI',
+        sub: "Google's Gemini CLI. Auth comes from `gemini` login or GEMINI_API_KEY on the runner's machine.",
+        chip: 'cli · gemini',
+    },
 };
 
 export function ModelRegistryTab() {

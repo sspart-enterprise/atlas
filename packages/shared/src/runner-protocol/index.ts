@@ -6,7 +6,7 @@
 import type { AgentCli } from '../types/index.js';
 
 /** Bumped on an incompatible change; the server refuses a runner whose major differs. */
-export const RUNNER_PROTOCOL_VERSION = 4;
+export const RUNNER_PROTOCOL_VERSION = 5;
 
 /** What a runner found on its machine (`hello`). */
 export interface IRunnerCapabilities {
@@ -14,6 +14,7 @@ export interface IRunnerCapabilities {
     copilot: boolean;
     ollama: boolean;
     codex: boolean;
+    gemini: boolean;
     gh: boolean;
     glab: boolean;
     git: boolean;

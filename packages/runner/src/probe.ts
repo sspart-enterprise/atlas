@@ -47,17 +47,18 @@ async function loggedIn(bin: 'gh' | 'glab', installed: boolean): Promise<boolean
 
 /** What this machine can run (`hello.capabilities`), so dispatch only sends what it can do. */
 export async function probeCapabilities(aiEnabled: boolean): Promise<IRunnerCapabilities> {
-    const [gitV, ghV, glabV, claudeV, copilotV, codexV] = await Promise.all([
+    const [gitV, ghV, glabV, claudeV, copilotV, codexV, geminiV] = await Promise.all([
         version('git'),
         version('gh'),
         version('glab'),
         version(cliBinary('claude')),
         version(cliBinary('copilot')),
         version(cliBinary('codex')),
+        version(cliBinary('gemini')),
     ]);
     const [ghLoggedIn, glabLoggedIn] = await Promise.all([loggedIn('gh', ghV !== null), loggedIn('glab', glabV !== null)]);
     const versions: Record<string, string> = {};
-    for (const [k, v] of Object.entries({ git: gitV, gh: ghV, glab: glabV, claude: claudeV, copilot: copilotV, codex: codexV })) if (v !== null) versions[k] = v;
+    for (const [k, v] of Object.entries({ git: gitV, gh: ghV, glab: glabV, claude: claudeV, copilot: copilotV, codex: codexV, gemini: geminiV })) if (v !== null) versions[k] = v;
     return {
         git: gitV !== null,
         gh: ghV !== null,
@@ -67,6 +68,7 @@ export async function probeCapabilities(aiEnabled: boolean): Promise<IRunnerCapa
         // Ollama runs the Claude Code binary against a local server.
         ollama: claudeV !== null,
         codex: codexV !== null,
+        gemini: geminiV !== null,
         versions,
         logged_in: { gh: ghLoggedIn, glab: glabLoggedIn },
         simulated: !aiEnabled,

@@ -49,6 +49,8 @@ export interface ICliDialectSpec {
     binary: { env: string; name: string };
     /** The user's own MCP config for this dialect, read by the executor on an item run; null when the dialect needs no such list. */
     userMcpConfig: { homeEnv: string; homeDir: string; file: string } | null;
+    /** What the executor writes into the run's 0600 MCP file, and the env var (if any) that points the CLI at it. */
+    mcpFile: { json(url: string, token: string): string; env: string | null };
     agentRun(input: ICliAgentRunInput): ICliSpawn;
     terminal(input: ICliTerminalInput): string[];
 }
@@ -95,6 +97,7 @@ const COPILOT_BUILTIN_MCP_SERVERS = ['github-mcp-server'];
 const claude: ICliDialectSpec = {
     binary: { env: 'ATLAS_CLAUDE_BINARY', name: 'claude' },
     userMcpConfig: null,
+    mcpFile: { json: atlasMcpConfigJson, env: null },
     agentRun(input) {
         return {
             args: [
@@ -162,6 +165,7 @@ const claude: ICliDialectSpec = {
 const copilot: ICliDialectSpec = {
     binary: { env: 'ATLAS_COPILOT_BINARY', name: 'copilot' },
     userMcpConfig: { homeEnv: 'COPILOT_HOME', homeDir: '.copilot', file: 'mcp-config.json' },
+    mcpFile: { json: atlasMcpConfigJson, env: null },
     agentRun(input) {
         const mcpConfig = input.mcp.configFile ? `@${input.mcp.configFile}` : input.mcp.configJson;
         // Copilot has no strict MCP config, and `--allow-all-tools` pre-approves
@@ -237,6 +241,7 @@ const codex: ICliDialectSpec = {
     binary: { env: 'ATLAS_CODEX_BINARY', name: 'codex' },
     // `--ignore-user-config` does the isolating; there is no list to deny.
     userMcpConfig: null,
+    mcpFile: { json: atlasMcpConfigJson, env: null },
     agentRun(input) {
         return {
             args: [
@@ -286,7 +291,20 @@ const codex: ICliDialectSpec = {
     },
 };
 
-export const CLI_DIALECTS: Record<CliDialect, ICliDialectSpec> = { claude, copilot, codex };
+// TEMP wave-10 task 9: argv and the settings file land with the dialect.
+const gemini: ICliDialectSpec = {
+    binary: { env: 'ATLAS_GEMINI_BINARY', name: 'gemini' },
+    userMcpConfig: null,
+    mcpFile: { json: atlasMcpConfigJson, env: null },
+    agentRun() {
+        throw new Error('gemini: not implemented');
+    },
+    terminal() {
+        throw new Error('gemini: not implemented');
+    },
+};
+
+export const CLI_DIALECTS: Record<CliDialect, ICliDialectSpec> = { claude, copilot, codex, gemini };
 
 /** `??`, not `||`: an empty override counts as set, as it always has. */
 export function cliBinaryFor(cli: AgentCli, env: Record<string, string | undefined>): string {

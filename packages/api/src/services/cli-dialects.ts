@@ -84,6 +84,10 @@ export function claudeRecordedCwd(absPath: string): string {
     }
 }
 
+function geminiNotImplemented(): never {
+    throw new Error('gemini: not implemented');
+}
+
 export const API_DIALECTS: Record<CliDialect, IApiDialect> = {
     claude: {
         parseCost: parseClaudeCostFromOutput,
@@ -129,6 +133,17 @@ export const API_DIALECTS: Record<CliDialect, IApiDialect> = {
         sessionTranscriptPath: () => ({ path: null, skipReason: 'codex transcripts are read on a runner' }),
         parseSessionUsage: (content) => parseCodexRolloutUsage(content),
         searchText: codexSearchText,
+    },
+    // TEMP wave-10 task 10: the Gemini parsers land with gemini-output-parser.ts.
+    gemini: {
+        parseCost: geminiNotImplemented,
+        parseTrace: geminiNotImplemented,
+        extractTranscript: geminiNotImplemented,
+        finalText: geminiNotImplemented,
+        stagesHomeAgentFile: false,
+        sessionTranscriptPath: geminiNotImplemented,
+        parseSessionUsage: geminiNotImplemented,
+        searchText: geminiNotImplemented,
     },
 };
 

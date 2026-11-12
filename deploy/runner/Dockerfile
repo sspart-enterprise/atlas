@@ -26,9 +26,9 @@ RUN deb="glab_${GLAB_VERSION}_linux_$(dpkg --print-architecture).deb" \
     && apt-get install -y --no-install-recommends "./$deb" \
     && rm -f "$deb" checksums.txt
 # As root, into /usr/local: outside the /home/node volume, so a rebuilt image updates them.
-# Pinned so builds do not drift; bump with --build-arg AI_CLI_PACKAGES="@anthropic-ai/claude-code@<version> @openai/codex@<version>".
+# Pinned so builds do not drift; bump with --build-arg AI_CLI_PACKAGES="@anthropic-ai/claude-code@<version> @openai/codex@<version> @google/gemini-cli@<version>".
 # gh comes from GitHub's apt repository unpinned (latest stable at build time).
-ARG AI_CLI_PACKAGES="@anthropic-ai/claude-code@2.1.322 @openai/codex@0.167.1"
+ARG AI_CLI_PACKAGES="@anthropic-ai/claude-code@2.1.322 @openai/codex@0.167.1 @google/gemini-cli@0.68.0"
 RUN npm i -g $AI_CLI_PACKAGES
 USER node
 # The runner package lands here, inside the volume, and is refreshed at every start.

@@ -101,6 +101,8 @@ const TRANSCRIPT_FILES: Record<CliDialect, (cliSessionId: string, cwd: string | 
         });
         return match ? [match.file] : [];
     },
+    // TEMP wave-10 task 11
+    gemini: () => [],
 };
 
 function mtimeOf(file: string): number {
