@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import Alert from '@mui/material/Alert';
 import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
 import Button from '@mui/material/Button';
@@ -45,6 +45,7 @@ const attr = (v: string): string | null => v.trim() || null;
 
 export function SamlForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateSso();
+    const fileInput = useRef<HTMLInputElement>(null);
     const [metadata, setMetadata] = useState('');
     const [domains, setDomains] = useState(org.oidc_allowed_domains.join(', '));
     const [adminGroup, setAdminGroup] = useState(org.oidc_admin_group ?? '');
@@ -57,6 +58,8 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
         .split(',')
         .map((d) => d.trim())
         .filter(Boolean);
+    // Bad metadata is the only SAML save failure the admin fixes in this field; the Alert below still repeats it.
+    const metadataError = !!save.error && !!metadata.trim();
     const ready = adminGroup.trim() && domainList.length > 0 && (metadata.trim() || org.saml_idp_entity_id);
 
     const upload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -98,16 +101,27 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
                     rows={8}
                     value={metadata}
                     onChange={(e) => setMetadata(e.target.value)}
+                    error={metadataError}
                     helperText={
-                        org.saml_idp_entity_id
+                        metadataError
+                            ? save.error?.message
+                            : org.saml_idp_entity_id
                             ? `Saved: ${org.saml_idp_entity_id}. Paste new metadata to replace it.`
                             : 'Paste the federation metadata XML from Okta or Entra ID.'
                     }
                 />
-                <Button component="label" variant="outlined" sx={{ alignSelf: 'flex-start' }}>
+                <Button variant="outlined" sx={{ alignSelf: 'flex-start' }} onClick={() => fileInput.current?.click()}>
                     Upload XML file
-                    <input hidden type="file" accept=".xml,application/xml,text/xml" onChange={upload} />
                 </Button>
+                <input
+                    ref={fileInput}
+                    hidden
+                    type="file"
+                    accept=".xml,application/xml,text/xml"
+                    onChange={upload}
+                    tabIndex={-1}
+                    aria-hidden
+                />
                 {org.saml_idp_certs.map((c) => (
                     <Typography key={c.sha256} variant="body2" data-testid="saml-cert">
                         Certificate {c.sha256.slice(0, 11)}… expires {new Date(c.not_after).toLocaleDateString()}

@@ -130,7 +130,13 @@ function SsoBody({ org }: { org: IOrgSettings }) {
                 <ToggleButton value="oidc">OpenID Connect</ToggleButton>
                 <ToggleButton value="saml">SAML 2.0</ToggleButton>
             </ToggleButtonGroup>
-            {protocol === 'saml' ? <SamlForm org={org} /> : <OidcForm org={org} />}
+            {/* Both stay mounted so switching the toggle keeps unsaved input. */}
+            <Box hidden={protocol !== 'saml'}>
+                <SamlForm org={org} />
+            </Box>
+            <Box hidden={protocol !== 'oidc'}>
+                <OidcForm org={org} />
+            </Box>
             <ScimTokens org={org} />
         </Stack>
     );
