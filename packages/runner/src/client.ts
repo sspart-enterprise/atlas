@@ -213,7 +213,10 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
 
     // The Runner page's Re-check: re-read the env file, probe again, report. A file that became
     // readable by others keeps the env the runner already has.
-    const reprobe = async () => {
+    // One probe in flight per runner: Re-check pressed twice (or by owner and admin) joins it (review M7).
+    let probing: Promise<void> | null = null;
+    const reprobe = (): Promise<void> => (probing ??= doReprobe().finally(() => (probing = null)));
+    const doReprobe = async () => {
         try {
             loadEnv();
         } catch (err) {

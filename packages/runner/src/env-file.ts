@@ -25,12 +25,16 @@ const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const MASK_MIN = 8;
 /** A shorter value is still masked from this length when its key names a secret (F12). */
 const SECRET_KEY_MASK_MIN = 4;
-const SECRET_KEY_RE = /TOKEN|SECRET|PASS|KEY|AUTH|CRED/i;
+const SECRET_KEY_RE = /TOKEN|SECRET|PASS|KEY|AUTH|CRED|PIN|PWD|PAT/i;
 
+/**
+ * Values are literal: no `$VAR` expansion (a PATH entry must be absolute) and no inline `# comment`.
+ * A UTF-8 BOM (Windows Notepad) is dropped.
+ */
 function parseEnvFile(text: string): { env: Record<string, string>; warnings: string[] } {
     const env: Record<string, string> = {};
     const warnings: string[] = [];
-    text.split(/\r?\n/).forEach((raw, i) => {
+    text.replace(/^\uFEFF/, '').split(/\r?\n/).forEach((raw, i) => {
         const line = raw.trim();
         if (!line || line.startsWith('#')) return;
         const body = line.startsWith('export ') ? line.slice(7).trimStart() : line;
@@ -67,13 +71,15 @@ export function readEnvFile(path: string): IEnvFile {
 }
 
 let current: IEnvFile = { path: '', env: {}, keys: [], warnings: [] };
+// Add-only for the life of the process: a job started before a Re-check still holds the old
+// values in its env, so a removed or rotated value must stay masked (review I1).
+const forms = new Set<string>();
 /** Every form a masked value can take in output, longest first. */
 let maskForms: string[] = [];
 let longestForm = 0;
 
 export function setEnvFile(f: IEnvFile): void {
     current = f;
-    const forms = new Set<string>();
     for (const [k, v] of Object.entries(f.env)) {
         if (!masked(k, v)) continue;
         // Agent lines are stream-json and transcripts JSONL, so a value with `\` or `"` shows escaped;
@@ -100,10 +106,44 @@ export function longestMaskedValue(): number {
     return longestForm;
 }
 
-export function maskEnvText(text: string): string {
+function maskRaw(text: string): string {
     let out = text;
     for (const v of maskForms) if (out.includes(v)) out = out.split(v).join('***');
     return out;
+}
+
+function maskJsonStrings(v: unknown): unknown {
+    if (typeof v === 'string') return maskRaw(v);
+    if (Array.isArray(v)) return v.map(maskJsonStrings);
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, maskJsonStrings(x)]));
+    return v;
+}
+
+/**
+ * One line: a JSON line (stream-json, JSONL transcripts, which the server parses) is masked inside
+ * its string values only, so `false` or `3600` in the structure is never rewritten (review I3).
+ * ponytail: a value printed as a bare JSON number or literal stays visible, and a rewritten line
+ * loses integer precision past 2^53; ADR 0049 records both.
+ */
+function maskLine(line: string): string {
+    if (!maskForms.some((v) => line.includes(v))) return line;
+    const t = line.trimStart();
+    if (t.startsWith('{') || t.startsWith('[')) {
+        try {
+            const cr = line.endsWith('\r') ? '\r' : '';
+            const parsed: unknown = JSON.parse(line);
+            const out = JSON.stringify(maskJsonStrings(parsed)) + cr;
+            return out === JSON.stringify(parsed) + cr ? line : out;
+        } catch {
+            /* not JSON: masked as text */
+        }
+    }
+    return maskRaw(line);
+}
+
+export function maskEnvText(text: string): string {
+    if (!maskForms.length) return text;
+    return text.includes('\n') ? text.split('\n').map(maskLine).join('\n') : maskLine(text);
 }
 
 /**

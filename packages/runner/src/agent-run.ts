@@ -78,7 +78,8 @@ export async function runSetup(cwd: string, script: string, values: readonly str
             const stream = () =>
                 lineBuffer(
                     (line) => {
-                        collected = (collected + line + '\n').slice(-SETUP_OUTPUT_MAX);
+                        // Masked before the head is cut (review I2).
+                        collected = (collected + maskEnvText(redact(line, values)) + '\n').slice(-SETUP_OUTPUT_MAX);
                         onLine?.(redact(line, values));
                     },
                     (text) => maskEnvText(redact(text, values)),

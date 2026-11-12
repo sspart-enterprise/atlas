@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import type { IPromptOneshotPayload, IPromptOneshotResult } from '@atlas/shared';
-import { withJobEnv } from './env-file.js';
+import { maskEnvText, withJobEnv } from './env-file.js';
 import { cliBinary, shellSpawn } from './probe.js';
 
 const TIMEOUT_MS = 300_000;
@@ -38,14 +38,14 @@ export function promptOneshot(p: IPromptOneshotPayload, aiEnabled: boolean, sign
         });
         let stdout = '';
         let stderr = '';
-        child.stdout.on('data', (c: Buffer) => (stdout += c.toString()));
-        child.stderr.on('data', (c: Buffer) => (stderr += c.toString()));
+        child.stdout.setEncoding('utf8').on('data', (c: string) => (stdout += c));
+        child.stderr.setEncoding('utf8').on('data', (c: string) => (stderr += c));
         child.on('error', (err) => {
             reject(new Error(`could not spawn claude: ${err.message}`));
         });
         child.on('close', (code) => {
             if (code === 0 && stdout.trim()) resolve({ simulated: false, text: stdout });
-            else reject(new Error(`claude exited ${code ?? 'without a code'}${stderr.trim() ? `: ${stderr.trim().slice(-400)}` : ''}`));
+            else reject(new Error(`claude exited ${code ?? 'without a code'}${stderr.trim() ? `: ${maskEnvText(stderr.trim()).slice(-400)}` : ''}`));
         });
         child.stdin.end(p.prompt);
     });

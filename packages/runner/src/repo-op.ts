@@ -5,7 +5,7 @@ import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { IRepoOpPayload, IRepoOpResult } from '@atlas/shared';
 import { runSetup } from './agent-run.js';
-import { withJobEnv } from './env-file.js';
+import { maskEnvText, withJobEnv } from './env-file.js';
 import { ensureClone, withRepoLock } from './git.js';
 
 const exec = promisify(execFile);
@@ -48,18 +48,19 @@ function runScript(bodySh: string, evidence: Record<string, string>): Promise<IR
             child.kill('SIGKILL');
             resolve({ kind: 'errored', reason: `the script ran past ${SCRIPT_TIMEOUT_MS / 1000}s` });
         }, SCRIPT_TIMEOUT_MS);
-        const take = (c: Buffer) => {
-            if (out.length < SCRIPT_OUTPUT_CAP) out += c.toString('utf8');
+        // Collected well past the cap and masked before it is cut (review I2).
+        const take = (c: string) => {
+            if (out.length < SCRIPT_OUTPUT_CAP * 64) out += c;
         };
-        child.stdout.on('data', take);
-        child.stderr.on('data', take);
+        child.stdout.setEncoding('utf8').on('data', take);
+        child.stderr.setEncoding('utf8').on('data', take);
         child.on('error', (err) => {
             clearTimeout(timer);
             resolve({ kind: 'errored', reason: `could not run bash (${err.message})` });
         });
         child.on('close', (code) => {
             clearTimeout(timer);
-            const output = out.trim().slice(0, SCRIPT_OUTPUT_CAP);
+            const output = maskEnvText(out).trim().slice(0, SCRIPT_OUTPUT_CAP);
             resolve(code === 0 ? { kind: 'passed' } : { kind: 'failed', output: output || `exited ${code}` });
         });
     }).finally(() => {

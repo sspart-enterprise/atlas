@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { ICommandRunPayload, ICommandRunResult } from '@atlas/shared';
-import { withJobEnv } from './env-file.js';
+import { maskEnvText, withJobEnv } from './env-file.js';
 import { checkoutLayout } from './layout.js';
 
 const exec = promisify(execFile);
@@ -52,7 +52,9 @@ export function redact(text: string, values: readonly string[]): string {
     const all = new Set<string>();
     for (const v of values) {
         if (v.length >= REDACT_MIN_LENGTH) all.add(v);
-        if (v.includes('\n')) for (const line of v.split(/\r?\n/)) if (line.trim().length >= 8) all.add(line.trim());
+        // A PEM's body lines are masked whatever their length (its last line can be `AB==`); other lines from 8 chars.
+        const min = v.includes('-----BEGIN') ? 1 : 8;
+        if (v.includes('\n')) for (const line of v.split(/\r?\n/)) if (line.trim().length >= min) all.add(line.trim());
     }
     let out = text;
     for (const v of [...all].sort((a, b) => b.length - a.length)) out = out.split(v).join('***');
@@ -91,12 +93,14 @@ type Ended =
     | { how: 'error'; message: string };
 
 /** execFile, except over-long output keeps its tail, and a timeout or cancel ends the whole tree. */
-function execCapped(bin: string, args: string[], cwd: string, timeoutMs: number, signal: AbortSignal): Promise<Ended> {
+function execCapped(bin: string, args: string[], cwd: string, timeoutMs: number, signal: AbortSignal, mask: (text: string) => string): Promise<Ended> {
     return new Promise((resolve) => {
         const child = spawn(bin, args, { cwd, env: commandEnv(), windowsHide: true, detached: process.platform !== 'win32' });
         const out = { stdout: '', stderr: '', dropped: 0 };
         const collect = (key: 'stdout' | 'stderr') => (chunk: string) => {
-            const text = out[key] + chunk;
+            let text = out[key] + chunk;
+            // Masked before the head is cut, so a secret straddling the cut is still whole (review I2).
+            if (text.length > MAX_BUFFER) text = mask(text);
             const over = Math.max(0, text.length - MAX_BUFFER);
             out.dropped += over;
             out[key] = text.slice(over);
@@ -160,7 +164,8 @@ export async function runCommand(workspace: string, payload: ICommandRunPayload,
     const bin = isWin ? 'powershell.exe' : 'bash';
     const args = isWin ? ['-NoProfile', '-NonInteractive', '-File', scriptPath] : [scriptPath];
 
-    const ended = await execCapped(bin, args, cwd, payload.timeout_ms, signal);
+    const mask = (text: string) => maskEnvText(redact(text, payload.redact));
+    const ended = await execCapped(bin, args, cwd, payload.timeout_ms, signal, mask);
     await unlink(scriptPath).catch(() => undefined);
     if (ended.how === 'timeout') return { kind: 'unavailable', reason: `the check timed out after ${payload.timeout_ms}ms` };
     if (ended.how === 'cancel') return { kind: 'unavailable', reason: 'the check was cancelled' };
@@ -177,7 +182,8 @@ export async function runCommand(workspace: string, payload: ICommandRunPayload,
         raw = `${ended.stdout}\n${ended.stderr}`.trim();
         verdict = NEEDS_REVIEW_RE.test(raw) ? 'needs_review' : 'fail';
     }
-    const masked = redact(raw, payload.redact);
+    // Env values too, before the tail cut and before the step log (`.atlas/checks`) is written (review I2, M9).
+    const masked = mask(raw);
     const log = capLog(masked, ended.dropped);
     const entry = { ...payload.log, command, verdict, exitCode, log };
     await writeStepLog(layout.workspace ?? cwd, entry).catch(() => null);
