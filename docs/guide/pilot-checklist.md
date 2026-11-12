@@ -72,7 +72,7 @@ Fill in **Pass when** as you go. If a step fails, send us what its last column a
 
 | Do | Pass when | If it fails, send us |
 |---|---|---|
-| Walk G1–G13 of `.agents/functional-checklist.md` on this install. Include G11 (set the org budget below this month's spend, then raise it), G12 (register a shared runner from the Docker image in `install.md` §6, turn shared runners on for one project, take the owner's runner offline) and G13 (the secrets in P4). | Each row's "Pass when" holds. | The row number and what you saw instead. |
+| Walk G1–G19 of `.agents/functional-checklist.md` on this install. Include G11 (set the org budget below this month's spend, then raise it), G12 (register a shared runner from the Docker image in `install.md` §6, turn shared runners on for one project, take the owner's runner offline) and G13 (the secrets in P4). Skip the git hosts (G9b, G9c), AI CLIs (G8b, G8c) and trackers (G18) you do not use; walk G15 only on a two-replica install (`install.md` §7a), G16 with P1, G17 with P9, G18 with P10, and G8c with P11. G20 (the load baseline) is ours; your load is P7. | Each row's "Pass when" holds. | The row number and what you saw instead. |
 
 ## P9 Your SIEM
 

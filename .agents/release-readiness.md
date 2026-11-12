@@ -65,19 +65,19 @@ Each feature in the release has its own row, proven both by tests and once by ha
 | Bitbucket Cloud and Data Center pull requests (ADR 0042 amendment) | the tests in functional-checklist G9c | by hand: a real `bitbucket.org` repo with an access token and a real Data Center (8.x or later) with an HTTP access token, one PR merged and one failed build followed on each; see the pilot checklist (P3b): DC Bearer over git HTTPS, DC `/rest/build-status/1.0/commits/{sha}`, DC `~user` personal keys lower-case, Cloud short-hash to full SHA resolution, Cloud access-token push over git |
 | Generic git, push only (ADR 0042) | `git-providers.test.ts` (generic), `project-repos.test.ts` (branch link template), `workflow-engine.integration.test.ts` (generic delivery), `git-credentials.test.ts` (host-scoped extraheader), `routes/projects.test.ts` case h, `e2e/flows/generic-git-delivery.spec.ts` | on a Gitea or Azure Repos repo: a Task pushes its branch, shows **Branch pushed** with the template's link, and posts the receipt as a comment |
 | Guard-rails Discard rolls back | `Guardrails.test.tsx` "Discard rolls edits, adds and deletes back…", `e2e/flows/guardrails-global.spec.ts` | edit, delete, add, Discard: the rules are as before |
-| SAML 2.0 SSO (ADR 0043) | test phase (pending): `routes/saml.test.ts` (XSW1–8, comment injection, unsigned assertion, two assertions, foreign key and stripped KeyInfo, expiry and skew, audience, issuer, Destination and Recipient, replay across two app instances, SHA-1, InResponseTo, IdP-initiated with a foreign RelayState, rotation), `services/saml-cache.test.ts`, `services/saml-metadata.test.ts`, `AdminSso.test.tsx`, `e2e/flows/saml-login.spec.ts` | with a real Okta and a real Entra ID tenant: configure from their metadata, sign in from Atlas and from the app tile (switch on), confirm the team mapping, rotate the certificate |
-| SCIM 2.0 (ADR 0044) | test phase (pending): `routes/scim.test.ts` (Okta and Entra request shapes), `services/scim.test.ts`, `e2e/flows/scim-deprovision.spec.ts` | Okta "Test API credentials" and Entra "Test connection" pass; assign, update, unassign a person and push a group from each; unassigning signs them out within one request |
-| Audit export (CSV / NDJSON, filters) | test phase (pending): `audit.test.ts`, `users.test.ts`, `AdminAudit.test.tsx`, `e2e/pages/admin-audit.spec.ts` | open the CSV in Excel: a cell `=1+1` shows as text |
-| Log streaming (ADR 0045) | test phase (pending): the G17 tests, plus the load/soak and replica-kill proofs | point a sink at the customer's real SIEM (P9) |
-| Transcript export gaps | test phase (pending): `tasks.test.ts` g–h, `TerminalHistory.test.tsx`, `e2e/flows/transcript-export.spec.ts` | export a Task that parked once: its zip has the park in `run-…-events.json` |
-| Linear bridge (ADR 0046) | test phase (pending): `linear-api.test.ts`, `linear-sync.test.ts`, `routes/linear.test.ts`, `ProjectLinearCard.test.tsx`, `e2e/flows/linear-bridge.spec.ts` against the fake Linear API (port 6090); functional-checklist G18 | on a real Linear workspace with a narrowly scoped key: one labelled issue becomes a Task, gets its milestone comments and lands in the team's completed state; the rest is pilot P10 |
-| Gemini CLI (ADR 0047) | test phase (pending): `dialects.test.ts` (Gemini argv), `gemini-output-parser.test.ts`, `gemini-model-pricing.test.ts`, `runner-exec.test.ts`, `runner-process.e2e.ts` Gemini cases a–c with a fake `gemini`; functional-checklist G8c | on a runner with a real Gemini login (`@google/gemini-cli@0.68.0`): a `quick` Task whose Coder runs on Gemini ends in a PR, and its run page shows tokens, a list-price cost and a readable timeline; the rest is pilot P11 |
+| SAML 2.0 SSO (ADR 0043) | `routes/saml.test.ts` (XSW1–8, comment injection, unsigned assertion, two assertions, foreign key and stripped KeyInfo, expiry and skew, audience, issuer, Destination and Recipient, replay across two app instances, SHA-1, InResponseTo, IdP-initiated with a foreign RelayState, rotation), `services/saml-cache.test.ts`, `services/saml-metadata.test.ts`, `AdminSso.test.tsx`, `e2e/flows/saml-login.spec.ts` | with a real Okta and a real Entra ID tenant: configure from their metadata, sign in from Atlas and from the app tile (switch on), confirm the team mapping, rotate the certificate |
+| SCIM 2.0 (ADR 0044) | `routes/scim.test.ts` (Okta and Entra request shapes), `services/scim.test.ts`, `e2e/flows/scim-deprovision.spec.ts` | Okta "Test API credentials" and Entra "Test connection" pass; assign, update, unassign a person and push a group from each; unassigning signs them out within one request |
+| Audit export (CSV / NDJSON, filters) | `audit.test.ts`, `users.test.ts`, `AdminAudit.test.tsx`, `e2e/pages/admin-audit.spec.ts` | open the CSV in Excel: a cell `=1+1` shows as text |
+| Log streaming (ADR 0045) | the G17 tests, plus the load/soak and replica-kill proofs | point a sink at the customer's real SIEM (P9) |
+| Transcript export gaps | `tasks.test.ts` g–h, `TerminalHistory.test.tsx`, `e2e/flows/transcript-export.spec.ts` | export a Task that parked once: its zip has the park in `run-…-events.json` |
+| Linear bridge (ADR 0046) | `linear-api.test.ts`, `linear-sync.test.ts`, `routes/linear.test.ts`, `ProjectLinearCard.test.tsx`, `e2e/flows/linear-bridge.spec.ts` against the fake Linear API (port 6090); functional-checklist G18 | on a real Linear workspace with a narrowly scoped key: one labelled issue becomes a Task, gets its milestone comments and lands in the team's completed state; the rest is pilot P10 |
+| Gemini CLI (ADR 0047) | `dialects.test.ts` (Gemini argv), `gemini-output-parser.test.ts` (incl. list-price cost), `runner-exec.test.ts`, `runner-process.e2e.ts` Gemini cases a–c with a fake `gemini`; functional-checklist G8c | on a runner with a real Gemini login (`@google/gemini-cli@0.68.0`): a `quick` Task whose Coder runs on Gemini ends in a PR, and its run page shows tokens, a list-price cost and a readable timeline; the rest is pilot P11 |
 | OpenCode CLI | deferred: the Wave 10 spike (Task 13) needs an `opencode` CLI and a provider login, neither available here; OpenCode support (Task 14) follows only if the spike passes. ADR 0048 stays reserved | — |
-| Runner environment (ADR 0049) | test phase (pending): `env-file.test.ts`, `probe.test.ts`, `runners.test.ts`, `runner-exec.test.ts` (missing tool), `runner-process.e2e.ts` (env value never stored; missing tool), `runner-detail.spec.ts` | a real machine's page shows its real CLIs, logins and JDK; an env-file `HTTPS_PROXY` reaches a push |
-| Test setup on my runner | test phase (pending): `setup-test.test.ts`, `repo-op.test.ts`, `setup-test.spec.ts` | a real script's output streams in, and a secret shows `***` |
-| Fix-it hints | test phase (pending): `failure-hints.test.ts` (real fixtures), `fix-hints.spec.ts` | log out of `claude` on a runner and confirm the park names the runner and `claude auth login` (on a test account, never your own login; pilot P12) |
-| Get started checklist | test phase (pending): `onboarding.test.ts`, `GetStartedCard.test.tsx`, `get-started.spec.ts`; functional-checklist G19 | the 15-minute path |
-| Accessibility: every route | test phase (pending): `every-route.spec.ts`, `admin-queue-keyboard.spec.ts` (the Wave 11 fixes were a static review, F23) | one VoiceOver pass over the checklist and the runner page |
+| Runner environment (ADR 0049) | `env-file.test.ts`, `probe.test.ts`, `runners.test.ts`, `runner-exec.test.ts` (missing tool), `runner-process.e2e.ts` (env value never stored; missing tool), `runner-detail.spec.ts` | a real machine's page shows its real CLIs, logins and JDK; an env-file `HTTPS_PROXY` reaches a push |
+| Test setup on my runner | `setup-test.test.ts`, `repo-op.test.ts`, `setup-test.spec.ts` | a real script's output streams in, and a secret shows `***` |
+| Fix-it hints | `failure-hints.test.ts` (real fixtures), `fix-hints.spec.ts` | log out of `claude` on a runner and confirm the park names the runner and `claude auth login` (on a test account, never your own login; pilot P12) |
+| Get started checklist | `onboarding.test.ts`, `GetStartedCard.test.tsx`, `get-started.spec.ts`; functional-checklist G19 | the 15-minute path |
+| Accessibility: every route | `every-route.spec.ts`, `admin-queue-keyboard.spec.ts` (the Wave 11 fixes were a static review, F23) | one VoiceOver pass over the checklist and the runner page |
 
 ## 7. Hygiene
 
@@ -175,13 +175,32 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 - Real Bitbucket Cloud and Bitbucket Data Center (fakes on ports 6095 and 6096); the pilot checklist rows are in P3b.
 - Real Claude / Copilot / Codex / Gemini CLIs and their billing (every test uses fakes on purpose; Codex's and Gemini's event formats are also unverified against a live run, see section 6 and pilot P11).
 - A real Linear workspace — the client was written from Linear's documented schema (pilot P10).
-- A real SAML IdP and SCIM client (Okta, Entra ID) — mocked by `_mock-saml.ts` and `_scim-requests.ts` (pending test phase).
+- A real SAML IdP and SCIM client (Okta, Entra ID) — mocked by `_mock-saml.ts` and `_scim-requests.ts`.
 - Windows PowerShell 5.1 setup scripts, and `scripts/bootstrap.ps1`.
 - Load: runner latency over a real WAN and corporate proxies, a managed Postgres's NOTIFY and connection limits, and the customer's real Task mix — in-house numbers are in section 8.
 - Real CLI login checks on each OS (Task 3's spike covers one machine, and was deferred to pilot P12): `LOGIN_CHECKS` ships empty, so the four AI CLIs read "Login not checked".
 - A customer's own runner machine with its toolchain and proxy in the env file (pilot P12).
 
 ## Last run
+
+2026-11-13, end of the Enterprise II campaign (Waves 6a–11 and test phase T0–T4), branch `feat/enterprise-ii-tests` at `4bc75f27` (macOS 15, arm64, Node 24). Every gate but E4 green; E4 could not run (below).
+
+| # | Result |
+|---|---|
+| S1–S3 | typecheck (5 packages + e2e), lint (0 errors; 46 warnings, all `@atlas/api` unused `eslint-disable` directives already on `main`), knip — all OK |
+| U1 shared | 351 / 351 pass, 100% |
+| U2 mcp | 171 / 171 pass, 100% |
+| U3 web | 5357 / 5357 pass — 98.36 stmts · 96.61 branches · 97.61 funcs · 98.88 lines |
+| U4 runner | 187 / 187 pass — 99.02 · 96.34 · 97.00 · 99.75 (macOS only) |
+| U5 api | 5733 pass, 16 skipped (environment-gated), 0 failed — 98.31 · 95.71 · 97.53 · 99.01 (floor 95.6 branches), on `atlas_tp0_test` with the repo `.env` present |
+| B1–B2 | build OK; bundle budget OK (initial chunk 227.1 / 230 KB gz) |
+| E1 | 1057 passed, 0 failed, 0 flaky, 378 skipped (every skip environment-gated; E2 grep clean), one serial run, 29.7 min. `analytics-full.spec.ts:118` (the tooltip flake from T2) passed |
+| E3 | `pnpm -F @atlas/api test:runner-e2e` 30 / 30 on `atlas_ha_e2e_test`: `runner-process.e2e.ts` 24 (Delivery, GitHub merge, GitLab `glab`, Bitbucket Cloud, Codex a–c, Gemini a–c, secret scoping, every job type, kill / restart / revoke) and `two-replicas.e2e.ts` 6 (case f: audit webhook survives a replica kill) |
+| E4 | **not run**: `docker-drill.sh` failed at `build HEAD` (`DeadlineExceeded` resolving `node:22-bookworm-slim`); Docker Desktop's registry proxy (`http.docker.internal:3128`) hangs every pull (`alpine` too) while the host reaches Docker Hub. Last pass: the Enterprise-Ready run below (129 checks) and the Wave 6a `runner` step. Re-run when Docker can pull |
+| E5 | load baseline PASS at `08982e83` (1 and 2 replicas); 2 h soak PASS at `c09b2434` (S1 ×1.074 / ×1.019, API p95 9 → 17 ms); section 8 |
+| Golden path | G1–G20 each name their tests; every named unit, e2e and runner-e2e test passed above. G1, G7b, G14 and the HA half of G15 are E4 (not re-run); G20 is E5 |
+
+Found and fixed in T4: `GET /api/issues/tree` (Project Detail) now lists open Tasks plus at most the 500 most recently done in 7 days, with their sub-tasks (`4bc75f27`, the `/api/tasks` cap applied here too; ledger row removed). Docs: the section 6 and golden-path rows no longer say "test phase (pending)" (each named test exists and passed); pilot P8 walks G1–G19, mapped to P1/P7/P9–P11.
 
 2026-11-12, end of Wave 6a (git providers), branch `feat/wave-6a-git-providers` at `9866a4fe` plus the Task 9 commit (macOS 15, arm64). E1 ran only the specs this wave added or changed, and E4 was not re-run (the Task 5 `docker-drill.sh runner` step passed with `glab` 1.130.0).
 
