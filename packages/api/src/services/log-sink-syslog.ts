@@ -2,7 +2,7 @@ import { isIP } from 'node:net';
 import { hostname as osHostname } from 'node:os';
 import { connect } from 'node:tls';
 import type { IAuditEvent } from '@atlas/shared';
-import { caCerts, type DeliveryResult } from './log-sink-webhook.js';
+import { caCerts, clampError, type DeliveryResult } from './log-sink-webhook.js';
 import { assertOutboundHost, guardedLookup } from './outbound-guard.js';
 import { TRANSPORT_TIMEOUT_MS } from './transports/types.js';
 
@@ -14,6 +14,12 @@ import { TRANSPORT_TIMEOUT_MS } from './transports/types.js';
 const PRI = '<110>1';
 // 32473 is the IANA example enterprise number RFC 5424 reserves for documentation.
 const SD_ID = 'atlas@32473';
+/**
+ * After every frame is flushed, how long a receiver that keeps the connection
+ * open has to object before the batch counts as delivered. At least once is
+ * accepted (F9); receivers dedupe on the event id.
+ */
+const ACCEPT_GRACE_MS = 2_000;
 
 /** A header field as RFC 5424 PRINTUSASCII (33–126), cut to `max`; `-` (NILVALUE) when nothing printable is left. */
 function headerField(value: string, max: number): string {
@@ -35,7 +41,7 @@ function syslogMessage(e: IAuditEvent, hostname: string): string {
         .join(' ');
     // JSON.stringify escapes C0 but leaves DEL and C1 raw; inside JSON strings `\uXXXX` keeps it valid JSON.
     const msg = JSON.stringify(e).replace(/\p{Cc}/gu, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
-    return `${PRI} ${headerField(e.created_at, 64)} ${headerField(hostname, 255)} atlas - ${msgId} [${SD_ID} ${params}] ${msg}`;
+    return `${PRI} ${headerField(e.created_at, 32)} ${headerField(hostname, 255)} atlas - ${msgId} [${SD_ID} ${params}] ${msg}`;
 }
 
 /** RFC 5425 framing: `MSG-LEN SP SYSLOG-MSG`, where MSG-LEN counts UTF-8 octets, not UTF-16 code units. */
@@ -54,7 +60,7 @@ export async function sendSyslog(target: { host: string; port: number; ca_pem: s
         host = assertOutboundHost(target.host);
         ca = target.ca_pem ? caCerts(target.ca_pem) : undefined;
     } catch (err) {
-        return fail((err as Error).message);
+        return fail(clampError((err as Error).message));
     }
     const hostname = osHostname();
     const payload = events.map((e) => syslogFrame(e, hostname)).join('');
@@ -62,10 +68,12 @@ export async function sendSyslog(target: { host: string; port: number; ca_pem: s
     return new Promise<DeliveryResult>((resolve) => {
         let settled = false;
         let sent = false;
+        let grace: NodeJS.Timeout | undefined;
         const finish = (r: DeliveryResult) => {
             if (!settled) {
                 settled = true;
                 clearTimeout(deadline);
+                clearTimeout(grace);
                 resolve(r);
             }
             socket.destroy();
@@ -83,11 +91,17 @@ export async function sendSyslog(target: { host: string; port: number; ca_pem: s
         );
         // One deadline for the whole attempt (connect, TLS, write, close): a socket-idle
         // timer would let a slow-reading receiver hold the sink's lock forever (F5).
-        const deadline = setTimeout(() => finish(fail(`timed out after ${TRANSPORT_TIMEOUT_MS} ms`)), TRANSPORT_TIMEOUT_MS);
+        // Once every frame is flushed, reaching it counts as delivered, like the grace.
+        const deadline = setTimeout(
+            () => finish(sent ? { ok: true } : fail(`timed out after ${TRANSPORT_TIMEOUT_MS} ms`)),
+            TRANSPORT_TIMEOUT_MS,
+        );
+        // Delivered = every frame flushed, then the receiver closes or stays quiet for the grace.
         socket.on('finish', () => {
             sent = true;
+            grace = setTimeout(() => finish({ ok: true }), ACCEPT_GRACE_MS);
         });
-        socket.on('error', (err) => finish(fail(err.message)));
+        socket.on('error', (err) => finish(fail(clampError(err.message))));
         socket.on('close', () => finish(sent ? { ok: true } : fail('the connection closed before the batch was sent')));
     });
 }

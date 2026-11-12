@@ -490,6 +490,12 @@ docker compose -f deploy/docker-compose.ha.yml --env-file deploy/.env up -d --bu
 A replica stopped with `docker compose stop` (SIGTERM) hands its runners and streams over first; the
 balancer sees `/api/ready` turn 503 and routes around it. Design and limits: ADR 0041.
 
+## 7b. Streaming the audit log
+
+Org admins add log sinks in **Admin → Audit → Log streaming**: an HTTPS webhook or an RFC 5424 syslog receiver over TLS (RFC 5425 framing, port 6514 by default). Delivery is at least once; dedupe on the event `id`. Design and limits: ADR 0045.
+
+**Syslog receivers must accept messages over 2048 octets.** RFC 5425 only requires 2048, and Atlas sends each audit event whole, so a large event can go over it. Raise the limit (rsyslog `$MaxMessageSize 64k`, syslog-ng `log-msg-size(65536)`), or large events may be truncated or dropped. A batch counts as delivered once every frame is flushed and the receiver then closes the connection or stays quiet for 2 s.
+
 ## 8. Backups and restore
 
 Everything Atlas keeps is in Postgres, plus `ATLAS_MASTER_KEY`. Back up both: store a copy of
