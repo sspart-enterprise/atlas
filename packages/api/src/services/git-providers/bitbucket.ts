@@ -10,9 +10,6 @@ import { BITBUCKET_CLOUD_HOST, ownerOf, urlHost } from './provider-id.js';
 // and reads every PR. A token is only ever sent to bitbucketApiBase(): every
 // path below is built from a workspace/repo pair, never from a user's host.
 
-// The host lives in provider-id.ts (the host rule, loaded without the records).
-export { BITBUCKET_CLOUD_HOST };
-
 export function bitbucketApiBase(): string {
     return testApiBase('ATLAS_BITBUCKET_API_BASE', 'http://127.0.0.1:6095') ?? 'https://api.bitbucket.org/2.0';
 }

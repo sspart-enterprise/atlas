@@ -138,6 +138,11 @@ const TRUNCATE_TABLES = [
     'api_replicas',
     'cluster_ticks',
     'runner_device_codes',
+    // Migrations 027/028 — SAML request IDs and replay cache (no FKs); SCIM
+    // tokens reference users (created_by), so before them.
+    'saml_requests',
+    'saml_assertion_ids',
+    'scim_tokens',
     // Last: every personal/attribution column references it.
     'users',
 ] as const;
@@ -256,7 +261,9 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             oidc_groups_scope=DEFAULT, oidc_groups_claim=DEFAULT,
             vapid_public_key=NULL, vapid_private_key_enc=NULL,
             smtp_host=NULL, smtp_port=DEFAULT, smtp_security=DEFAULT, smtp_username=NULL, smtp_password_enc=NULL, smtp_from=NULL,
-            guardrails_published_at=NULL
+            guardrails_published_at=NULL,
+            sso_protocol='oidc', saml_idp_entity_id=NULL, saml_idp_sso_url=NULL, saml_idp_certs='{}',
+            saml_email_attribute=NULL, saml_name_attribute=NULL, saml_groups_attribute=NULL, saml_idp_initiated=false
         WHERE id=1
     `.execute(db);
     // Reference data, not test data — see reseedCliModels above.

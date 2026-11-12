@@ -39,6 +39,7 @@
     },
     "ignoreBinaries": [
         "where.exe",
-        "icacls"
+        "icacls",
+        "openssl"
     ]
 }

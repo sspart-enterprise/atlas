@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { bitbucketDc, bitbucketDcApiBase, bitbucketDcHost, bitbucketDcPrRead } from './bitbucket-dc.js';
 import { assertGitHostsConfig } from './gitlab.js';
 import { prProviderFor, providerFor, prUrlShapes } from './index.js';
-import { gitAuthHeader, ownerOf } from './provider-id.js';
+import { assertCredentialFitsUrl, gitAuthHeader, ownerOf } from './provider-id.js';
 import { credentialsService } from '../credentials.js';
 import { buildGitAuth, cleanupGitConfig } from '../git-credentials.js';
 import { closeTestDb, truncateAll } from '../../../tests/_pg-db.js';
@@ -180,7 +180,12 @@ describe('git-providers/bitbucket-dc', () => {
                 ['GET', `${R}/pull-requests?state=OPEN&direction=OUTGOING&at=${encodeURIComponent('refs/heads/atlas/wf/T-1')}&limit=25`],
                 ['PUT', `${R}/pull-requests/3`],
             ]);
-            expect(JSON.parse(calls[1]?.body ?? '')).toEqual({ version: 7, title: '[T-1] x', description: 'body' });
+            // Wave 6b final fix (e3545d2a, I1): the PUT echoes the listed reviewers; none → [].
+            expect(JSON.parse(calls[1]?.body ?? '')).toEqual({ version: 7, title: '[T-1] x', description: 'body', reviewers: [] });
+            const withReviewers = { values: [{ ...open.values[0], reviewers: [{ user: { name: 'ada' }, approved: true }, { user: {} }, {}] }] };
+            stubFetch([200, withReviewers], [200, {}]);
+            await bitbucketDc.pr?.open(openInput(credentialId));
+            expect(JSON.parse(calls[1]?.body ?? '').reviewers).toEqual([{ user: { name: 'ada' } }]);
             stubFetch([200, open], [409, { errors: [{ message: 'stale version' }] }], [201, {}]);
             expect(await bitbucketDc.pr?.open(openInput(credentialId))).toEqual({ opened: false, url: PR_HREF, alreadyExists: true });
             expect([calls[2]?.method, calls[2]?.url]).toEqual(['POST', `${R}/pull-requests/3/comments`]);
@@ -270,6 +275,17 @@ describe('git-providers/bitbucket-dc', () => {
             }
         expect(() => gitAuthHeader('bitbucket_dc', 'u', 'x\n[core]')).toThrow('The token of credential "this credential" contains a control character');
         expect(gitAuthHeader('bitbucket_dc', 'u', 'MDM3-ok~', 'DC')).toBe('AUTHORIZATION: Bearer MDM3-ok~');
+    });
+
+    it('j2) a DC credential on a repo that went generic (host unset) says to set ATLAS_BITBUCKET_DC_HOST again', () => {
+        const dc = { label: 'DC prod', host: 'bitbucket_dc' as const };
+        const url = 'https://bitbucket.example.com/scm/proj/api.git';
+        expect(() => assertCredentialFitsUrl(dc, url)).not.toThrow();
+        vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', '');
+        expect(() => assertCredentialFitsUrl(dc, url)).toThrow(
+            'DC prod is a Bitbucket Data Center credential; bitbucket.example.com is a Generic git repo. ATLAS_BITBUCKET_DC_HOST must be set again for Bitbucket Data Center repos.',
+        );
+        expect(() => assertCredentialFitsUrl(dc, 'https://github.com/a/b.git')).toThrow('DC prod is a Bitbucket Data Center credential; github.com is a GitHub repo. Pick a GitHub credential.');
     });
 
     it("h) the DC host may not equal another provider's host", () => {

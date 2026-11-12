@@ -1,12 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { TEST_ORIGIN, createTestUser } from '../../tests/_auth.js';
+import { TEST_ORIGIN, createTestUser, runAs } from '../../tests/_auth.js';
 import { buildApp } from '../server.js';
 import { hashPassword } from '../services/passwords.js';
 import { createUser } from '../services/users.js';
 import { decrypt } from '../services/crypto.js';
 import { _resetLoginThrottleForTest } from '../services/auth.js';
+import { insertAgent } from '../../tests/_items.js';
+import { makeKeyPair, makeSamlIdp } from '../../tests/_mock-saml.js';
+import { samlCertInfo } from '../services/saml-metadata.js';
 
 let app: FastifyInstance;
 const PASSWORD = 'correct horse battery';
@@ -50,12 +53,18 @@ describe('GET /api/auth/config (public)', () => {
         await testDb.updateTable('org_settings').set({ org_name: 'Acme' }).execute();
         const res = await app.inject({ method: 'GET', url: '/api/auth/config' });
         expect(res.statusCode).toBe(200);
-        expect(res.json()).toEqual({ org_name: 'Acme', local_login_enabled: true, oidc_enabled: false, execution: 'local' });
+        // W7 (68d34a74): the config also says whether SAML is on.
+        expect(res.json()).toEqual({ org_name: 'Acme', local_login_enabled: true, oidc_enabled: false, saml_enabled: false, execution: 'local' });
         await testDb
             .updateTable('org_settings')
             .set({ oidc_issuer: 'https://idp', oidc_client_id: 'c', oidc_client_secret_enc: 'x' })
             .execute();
         expect((await app.inject({ method: 'GET', url: '/api/auth/config' })).json().oidc_enabled).toBe(true);
+        // SAML chosen: OIDC is off however complete it is; SAML needs entity, SSO URL and a cert.
+        await testDb.updateTable('org_settings').set({ sso_protocol: 'saml', saml_idp_entity_id: 'https://idp.test/saml', saml_idp_sso_url: 'https://idp.test/sso' }).execute();
+        expect((await app.inject({ method: 'GET', url: '/api/auth/config' })).json()).toMatchObject({ oidc_enabled: false, saml_enabled: false });
+        await testDb.updateTable('org_settings').set({ saml_idp_certs: ['pem'] }).execute();
+        expect((await app.inject({ method: 'GET', url: '/api/auth/config' })).json()).toMatchObject({ oidc_enabled: false, saml_enabled: true });
     });
 });
 
@@ -204,5 +213,115 @@ describe('break-glass login abuse controls', () => {
         expect(locked.statusCode).toBe(429);
         expect(locked.json().kind).toBe('rate_limited');
         expect(locked.headers['set-cookie']).toBeUndefined();
+    });
+});
+
+describe('PUT /api/admin/sso with SAML (Wave 7 Task 6)', () => {
+    const idp = makeSamlIdp();
+    const samlBody = { protocol: 'saml', allowed_domains: ['Example.com'], admin_group: 'atlas-admins' };
+    const oidcBody = { issuer: 'https://login.example.com', client_id: 'atlas', allowed_domains: ['example.com'], admin_group: 'atlas-admins' };
+    let put: (payload: object) => ReturnType<FastifyInstance['inject']>;
+    beforeEach(async () => {
+        const { cookie } = await createTestUser({ org_role: 'admin' });
+        put = (payload) => app.inject({ method: 'PUT', url: '/api/admin/sso', payload, headers: { cookie, origin: TEST_ORIGIN } });
+    });
+    const audits = () => testDb.selectFrom('audit_log').select('detail').where('action', '=', 'sso.update').orderBy('created_at').execute();
+    const config = async () => (await app.inject({ method: 'GET', url: '/api/auth/config' })).json();
+
+    it('a) saving SAML from metadata switches the protocol and audits it without the XML', async () => {
+        const res = await put({ ...samlBody, idp_metadata_xml: idp.oktaMetadata(), idp_initiated: true, email_attribute: 'mail', name_attribute: 'cn', groups_attribute: 'memberOf' });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({
+            sso_protocol: 'saml',
+            saml_idp_entity_id: 'https://idp.test/saml',
+            saml_idp_sso_url: 'https://idp.test/sso/redirect',
+            saml_idp_certs: [samlCertInfo(idp.certPem)],
+            saml_acs_url: 'http://localhost:4000/api/auth/saml/acs',
+            saml_idp_initiated: true,
+            saml_email_attribute: 'mail',
+            oidc_allowed_domains: ['example.com'],
+        });
+        const [a] = await audits();
+        expect(a?.detail).toMatchObject({ protocol: 'saml', idp_entity_id: 'https://idp.test/saml', metadata_changed: true, cert_sha256: [samlCertInfo(idp.certPem).sha256], idp_initiated: true, email_attribute: 'mail', name_attribute: 'cn', groups_attribute: 'memberOf' });
+        expect(JSON.stringify(a)).not.toContain('EntityDescriptor');
+        expect(await config()).toMatchObject({ saml_enabled: true, oidc_enabled: false });
+    });
+
+    it('b) the first SAML save without metadata is 409; a later one keeps the stored IdP', async () => {
+        const first = await put(samlBody);
+        expect(first.statusCode).toBe(409);
+        expect(first.json().error).toBe("Paste your identity provider's metadata XML");
+        expect((await put({ ...samlBody, idp_metadata_xml: idp.oktaMetadata() })).statusCode).toBe(200);
+        const again = await put({ ...samlBody, admin_group: 'admins-2', email_attribute: null });
+        expect(again.statusCode).toBe(200);
+        expect(again.json()).toMatchObject({ saml_idp_entity_id: 'https://idp.test/saml', oidc_admin_group: 'admins-2', saml_email_attribute: null });
+        expect((await audits())[1]?.detail).toMatchObject({ metadata_changed: false, idp_entity_id: 'https://idp.test/saml', email_attribute: null });
+        // A stored cert that no longer reads is left out of the audit, not a 500.
+        await testDb.updateTable('org_settings').set({ saml_idp_certs: ['not a pem'] }).execute();
+        expect((await put(samlBody)).statusCode).toBe(200);
+        expect((await audits())[2]?.detail).toMatchObject({ cert_sha256: [] });
+    });
+
+    it('c) bad metadata is 400 with the parser sentence', async () => {
+        const res = await put({ ...samlBody, idp_metadata_xml: 'not xml' });
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toBe('The metadata is not valid XML.');
+        expect((await put({ ...samlBody, idp_metadata_xml: '<!DOCTYPE x><x/>' })).json().error).toBe('The metadata must not contain a DOCTYPE.');
+    });
+
+    it('d) switching back to OIDC keeps the SAML fields and turns SAML off', async () => {
+        await put({ ...samlBody, idp_metadata_xml: idp.oktaMetadata() });
+        const res = await put({ ...oidcBody, client_secret: 's' });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ sso_protocol: 'oidc', saml_idp_entity_id: 'https://idp.test/saml' });
+        expect(await config()).toMatchObject({ saml_enabled: false, oidc_enabled: true });
+        // An old client with no protocol, and protocol 'oidc', both mean OIDC.
+        expect((await put({ ...oidcBody, protocol: 'oidc' })).json().sso_protocol).toBe('oidc');
+    });
+
+    it('e) local login cannot be turned off before an IdP is stored; with one it can', async () => {
+        expect((await put({ ...samlBody, local_login_enabled: false })).statusCode).toBe(409);
+        expect((await testDb.selectFrom('org_settings').select('local_login_enabled').executeTakeFirstOrThrow()).local_login_enabled).toBe(true);
+        const ok = await put({ ...samlBody, idp_metadata_xml: idp.oktaMetadata(), local_login_enabled: false });
+        expect(ok.statusCode).toBe(200);
+        expect(ok.json().local_login_enabled).toBe(false);
+    });
+
+    it('f) a run token cannot change SAML settings', async () => {
+        await insertAgent({ id: 'sso-agent' });
+        const res = await app.inject({ method: 'PUT', url: '/api/admin/sso', payload: { ...samlBody, idp_metadata_xml: idp.oktaMetadata() }, headers: { cookie: '', ...(await runAs('sso-agent')) } });
+        expect(res.statusCode).toBe(403);
+        expect((await testDb.selectFrom('org_settings').select('sso_protocol').executeTakeFirstOrThrow()).sso_protocol).toBe('oidc');
+    });
+
+    it('F14: with local login already off, each switch needs the other protocol ready', async () => {
+        // SAML stored, local login off: going to OIDC with no client secret saved is a lockout.
+        await put({ ...samlBody, idp_metadata_xml: idp.oktaMetadata(), local_login_enabled: false });
+        const toOidc = await put(oidcBody);
+        expect(toOidc.statusCode).toBe(409);
+        expect(toOidc.json().error).toBe('Configure single sign-on (including the client secret) before disabling local login');
+        expect(await config()).toMatchObject({ saml_enabled: true, local_login_enabled: false });
+        // Saving SAML again works.
+        expect((await put(samlBody)).statusCode).toBe(200);
+        // OIDC to SAML with no IdP stored, local login off: 409.
+        await truncateAll();
+        const { cookie } = await createTestUser({ org_role: 'admin' });
+        put = (payload) => app.inject({ method: 'PUT', url: '/api/admin/sso', payload, headers: { cookie, origin: TEST_ORIGIN } });
+        expect((await put({ ...oidcBody, client_secret: 's', local_login_enabled: false })).statusCode).toBe(200);
+        expect((await put(samlBody)).statusCode).toBe(409);
+        expect(await config()).toMatchObject({ oidc_enabled: true, saml_enabled: false });
+    });
+
+    it('rejects shapes the schema refuses (strict SAML body, empty domains, empty attribute)', async () => {
+        for (const bad of [
+            { ...samlBody, allowed_domains: [] },
+            { ...samlBody, issuer: 'x' },
+            { ...samlBody, email_attribute: '' },
+            { ...samlBody, idp_metadata_xml: 'x'.repeat(200_001) },
+        ])
+            expect((await put(bad)).statusCode).toBe(400);
+        // Two certs from Entra metadata are both kept.
+        const res = await put({ ...samlBody, idp_metadata_xml: idp.entraMetadata(makeKeyPair('second.idp.test').certPem) });
+        expect(res.json().saml_idp_certs).toHaveLength(2);
     });
 });

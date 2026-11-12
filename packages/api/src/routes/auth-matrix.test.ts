@@ -504,3 +504,72 @@ describe('secret and sign-in writes refuse run tokens', () => {
         expect(res.json().setup_sh_body).toBe('echo ${variable.API_KEY}');
     });
 });
+
+describe('Wave 7: SAML routes, SCIM tokens and deactivated run tokens', () => {
+    it('the three SAML routes answer without a session; the ACS takes the IdP origin', async () => {
+        const start = await app.inject({ method: 'GET', url: '/api/auth/saml/start' });
+        expect(start.statusCode).toBe(302);
+        expect(start.headers['location']).toBe('/login?error=sso_failed');
+        expect((await app.inject({ method: 'GET', url: '/api/auth/saml/metadata' })).statusCode).toBe(200);
+        const acs = await app.inject({
+            method: 'POST',
+            url: '/api/auth/saml/acs',
+            headers: { origin: 'https://idp.test', 'content-type': 'application/x-www-form-urlencoded' },
+            payload: 'SAMLResponse=eA==',
+        });
+        expect(acs.statusCode).toBe(303);
+        expect(acs.body).not.toContain('Cross-origin request rejected');
+    });
+
+    it('every SCIM route is a scim rule, and a SCIM token is refused on every other route', async () => {
+        const scimRoutes = listRoutes(app).filter((r) => r.url.startsWith('/api/scim/v2/') && r.method !== 'HEAD');
+        expect(scimRoutes.map((r) => `${r.method} ${r.url}`).sort()).toEqual(
+            Object.entries(ROUTE_RULES)
+                .filter(([, rule]) => rule === 'scim')
+                .map(([k]) => k)
+                .sort(),
+        );
+        const { createScimToken } = await import('../services/scim-tokens.js');
+        const admin = await createTestUser({ org_role: 'admin' });
+        const { secret } = await createScimToken({ principal: { kind: 'user', user: admin.user }, ip: null } as never, 'matrix');
+        const leaks: string[] = [];
+        for (const r of listRoutes(app)) {
+            if (!r.url.startsWith('/api/') || r.url.startsWith('/api/scim/') || r.method === 'HEAD' || r.method === 'OPTIONS') continue;
+            if (PUBLIC_ROUTES.has(`${r.method} ${r.url}`)) continue;
+            // The terminal stream is a WebSocket: checked by an upgrade below.
+            if (r.url === '/api/cli/sessions/:id/stream') continue;
+            const res = await app.inject({ method: r.method as 'GET', url: concrete(r.url), headers: { authorization: `Bearer ${secret}` } });
+            if (res.statusCode !== 403) leaks.push(`${r.method} ${r.url} -> ${res.statusCode}`);
+        }
+        expect(leaks).toEqual([]);
+        await testDb.insertInto('cli_sessions').values({ id: 'cs-scim', project_id: null, title: 't', status: 'active', model: 'm', cli: 'claude', user_id: admin.user.id }).execute();
+        await expect(app.injectWS('/api/cli/sessions/cs-scim/stream', { headers: { authorization: `Bearer ${secret}` } })).rejects.toThrow(/403/);
+    });
+
+    it('M4: a deactivated person’s run and terminal tokens are refused on personal and org_read routes; a run with no user is not', async () => {
+        const { mintRunToken, mintSessionToken } = await import('../services/run-token.js');
+        const { user } = await createTestUser({ org_role: 'member' });
+        await insertAgent({ id: 'agent-coder' });
+        await testDb.insertInto('agent_runs').values({ id: 'm4-run', agent_id: 'agent-coder', project_id: null, status: 'in_progress' } as never).execute();
+        await testDb.insertInto('cli_sessions').values({ id: 'm4-cs', project_id: null, title: 't', status: 'active', model: 'm', cli: 'claude', user_id: user.id }).execute();
+        const tokens = [
+            mintRunToken({ run_id: 'm4-run', agent_id: 'agent-coder', user_id: user.id, project_id: null }, 60_000),
+            mintSessionToken({ session_id: 'm4-cs', user_id: user.id, project_id: null }),
+        ];
+        const calls: [string, string, object | undefined][] = [
+            ['POST', '/api/reminders', { title: 'x' }],
+            ['GET', '/api/settings', undefined],
+            ['POST', '/api/notifications/send-external', { message: 'x' }],
+        ];
+        for (const token of tokens) expect((await app.inject({ method: 'GET', url: '/api/settings', headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(200);
+        await testDb.updateTable('users').set({ status: 'deactivated' }).where('id', '=', user.id).execute();
+        for (const token of tokens)
+            for (const [method, url, payload] of calls) {
+                const res = await app.inject({ method: method as 'GET', url, headers: { authorization: `Bearer ${token}` }, ...(payload ? { payload } : {}) });
+                expect(res.statusCode, url).toBe(403);
+                expect(res.json().error, url).toBe("The run's user is not active");
+            }
+        const { authorization } = await runAs('agent-coder');
+        expect((await app.inject({ method: 'GET', url: '/api/settings', headers: { authorization } })).statusCode).toBe(200);
+    });
+});

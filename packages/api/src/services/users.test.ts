@@ -1,6 +1,26 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { closeTestDb, truncateAll } from '../../tests/_pg-db.js';
-import { countUsers, createUser, findUserByEmail, findUserById, toPublicUser } from './users.js';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as TerminalRelayModule from './terminal-relay.js';
+import type * as RunnersModule from './runners.js';
+import type * as SseStreamsModule from './sse-streams.js';
+import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { adminUpdateUser, countUsers, createUser, findUserByEmail, findUserById, toPublicUser } from './users.js';
+import { pauseTerminalsOf } from './terminal-relay.js';
+import { revokeRunnersOf } from './runners.js';
+import { refreshStreamScopes } from './sse-streams.js';
+
+// Deactivation side effects (Wave 7 F15, final fix M3), spied so their order and failures can be checked.
+vi.mock('./terminal-relay.js', async (orig) => {
+    const actual = await orig<typeof TerminalRelayModule>();
+    return { ...actual, pauseTerminalsOf: vi.fn(actual.pauseTerminalsOf) };
+});
+vi.mock('./runners.js', async (orig) => {
+    const actual = await orig<typeof RunnersModule>();
+    return { ...actual, revokeRunnersOf: vi.fn(actual.revokeRunnersOf) };
+});
+vi.mock('./sse-streams.js', async (orig) => {
+    const actual = await orig<typeof SseStreamsModule>();
+    return { ...actual, refreshStreamScopes: vi.fn(actual.refreshStreamScopes) };
+});
 
 beforeEach(async () => {
     await truncateAll();
@@ -45,5 +65,42 @@ describe('users', () => {
                 'status',
             ].sort(),
         );
+    });
+});
+
+describe('adminUpdateUser deactivation side effects (F15, M3)', () => {
+    const req = () => ({ log: { error: vi.fn() }, principal: null, ip: null }) as never as Parameters<typeof adminUpdateUser>[0] & { log: { error: ReturnType<typeof vi.fn> } };
+    const updates = (id: string) => testDb.selectFrom('audit_log').select('detail').where('action', '=', 'user.update').where('target_id', '=', id).execute();
+
+    it('pauses terminals before revoking runners; a failed pause still revokes, refreshes and audits, then rethrows', async () => {
+        await createUser({ email: 'boss@x.io', display_name: 'Boss', org_role: 'admin' });
+        const bob = await createUser({ email: 'bob@x.io', display_name: 'Bob', org_role: 'member' });
+        vi.mocked(pauseTerminalsOf).mockClear();
+        vi.mocked(revokeRunnersOf).mockClear();
+        vi.mocked(refreshStreamScopes).mockClear();
+        vi.mocked(pauseTerminalsOf).mockRejectedValueOnce(new Error('pty gone'));
+        const r = req();
+        await expect(adminUpdateUser(r, null, bob.id, { status: 'deactivated' })).rejects.toThrow('pty gone');
+        expect((await findUserById(bob.id))?.status).toBe('deactivated');
+        expect(revokeRunnersOf).toHaveBeenCalledWith(bob.id, r);
+        expect(refreshStreamScopes).toHaveBeenCalledWith(bob.id);
+        expect(vi.mocked(pauseTerminalsOf).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(revokeRunnersOf).mock.invocationCallOrder[0]!);
+        expect(r.log.error).toHaveBeenCalledWith(expect.objectContaining({ userId: bob.id }), '[users] terminal pause failed after the user update');
+        expect(await updates(bob.id)).toEqual([{ detail: { status: { from: 'active', to: 'deactivated' } } }]);
+
+        // The retry re-runs every side effect and writes no second audit row.
+        await expect(adminUpdateUser(req(), null, bob.id, { status: 'deactivated' })).resolves.toMatchObject({ status: 'deactivated' });
+        expect(pauseTerminalsOf).toHaveBeenCalledTimes(2);
+        expect(revokeRunnersOf).toHaveBeenCalledTimes(2);
+        expect(await updates(bob.id)).toHaveLength(1);
+    });
+
+    it('a role change runs no deactivation side effect', async () => {
+        await createUser({ email: 'boss@x.io', display_name: 'Boss', org_role: 'admin' });
+        const bob = await createUser({ email: 'bob@x.io', display_name: 'Bob', org_role: 'member' });
+        vi.mocked(pauseTerminalsOf).mockClear();
+        await adminUpdateUser(req(), null, bob.id, { org_role: 'admin' });
+        expect(pauseTerminalsOf).not.toHaveBeenCalled();
+        expect(await updates(bob.id)).toEqual([{ detail: { org_role: { from: 'member', to: 'admin' } } }]);
     });
 });
