@@ -9,7 +9,7 @@ import { RunEventViewer, RUN_EVENT_SOURCE, type RunEventViewerProps } from './Ru
 
 function renderViewer(
     content: string | null,
-    source: 'agent-stream-json' | 'claude-pty' | 'copilot' | 'codex' = 'agent-stream-json',
+    source: 'agent-stream-json' | 'claude-pty' | 'copilot' | 'codex' | 'gemini' = 'agent-stream-json',
     overrides: Partial<RunEventViewerProps> = {}
 ) {
     return renderWithProviders(<RunEventViewer content={content} source={source} {...overrides} />);
@@ -740,5 +740,28 @@ describe('RunEventViewer — codex events', () => {
 
     it('maps the codex dialect', () => {
         expect(RUN_EVENT_SOURCE.codex).toEqual({ run: 'codex', pty: 'codex' });
+    });
+});
+
+// W10 Task 12: Gemini stream-json renders as a timeline.
+describe('RunEventViewer — gemini events', () => {
+    const OUT = [
+        '{"type":"init","session_id":"s1","model":"gemini-2.5-pro"}',
+        '{"type":"tool_use","tool_name":"run_shell_command","tool_id":"t1","parameters":{"command":"ls -la"}}',
+        '{"type":"tool_result","tool_id":"t1","status":"success","output":"README.md"}',
+        '{"type":"message","role":"assistant","content":"There is one file: README.md.","delta":true}',
+    ].join('\n');
+
+    it('renders a Gemini run as a timeline with the shell command and the reply', () => {
+        renderViewer(OUT, 'gemini');
+        expect(screen.getByRole('log', { name: 'Run events' })).toBeInTheDocument();
+        expect(screen.queryByRole('log', { name: 'Run output' })).toBeNull();
+        expect(screen.getAllByText(/run_shell_command/)[0]).toBeInTheDocument();
+        expect(screen.getAllByText(/There is one file: README\.md\./)[0]).toBeInTheDocument();
+        expect(screen.getAllByText(/tool_result/)[0]).toBeInTheDocument();
+    });
+
+    it('maps the gemini dialect', () => {
+        expect(RUN_EVENT_SOURCE.gemini).toEqual({ run: 'gemini', pty: 'gemini' });
     });
 });

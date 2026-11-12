@@ -95,7 +95,7 @@ describe('My runners', () => {
                     runner({
                         id: 'r-3',
                         name: 'sim',
-                        capabilities: { claude: false, copilot: true, ollama: false, codex: true, gemini: false, gh: false, glab: false, git: true, versions: {}, logged_in: { gh: false, glab: false, claude: null, codex: null, copilot: null, gemini: null }, simulated: true, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '' },
+                        capabilities: { claude: false, copilot: true, ollama: false, codex: true, gemini: true, gh: false, glab: false, git: true, versions: {}, logged_in: { gh: false, glab: false, claude: null, codex: null, copilot: null, gemini: null }, simulated: true, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '' },
                         live_jobs: [],
                     }),
                 ]),
@@ -115,6 +115,9 @@ describe('My runners', () => {
         expect(within(sim).getByText('simulated')).toBeInTheDocument();
         expect(within(sim).getByText('copilot')).toBeInTheDocument();
         expect(within(sim).getByText('codex')).toBeInTheDocument();
+        // W10 Task 12: a runner that reported gemini gets its chip.
+        expect(within(sim).getByText('gemini')).toBeInTheDocument();
+        expect(within(sim).queryByText('claude')).not.toBeInTheDocument();
         // gh not installed, so no "not logged into GitHub" nag.
         expect(within(sim).queryByText(/isn’t logged into GitHub/)).not.toBeInTheDocument();
         expect(within(sim).queryByText(/isn’t logged into GitLab/)).not.toBeInTheDocument();

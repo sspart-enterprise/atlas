@@ -569,6 +569,24 @@ describe('StartSessionDialog — model select', () => {
         expect(screen.getByText(/claude-sonnet-4/i)).toBeInTheDocument();
     });
 
+    // W10 Task 12: Gemini is a CLI choice; picking it offers only Gemini models.
+    it('offers Gemini CLI, and picking it lists only Gemini models', async () => {
+        server.use(
+            http.get(`${BASE}/cli-models`, () =>
+                HttpResponse.json([
+                    { id: 'm1', cli: 'claude', model_name: 'claude-only-model', note: null, sort_order: 1 },
+                    { id: 'g1', cli: 'gemini', model_name: 'gemini-2.5-pro', note: null, sort_order: 1 },
+                ])
+            )
+        );
+        renderDialog();
+        fireEvent.click(screen.getByRole('button', { name: 'Gemini CLI' }));
+        expect(screen.getByRole('button', { name: 'Gemini CLI' })).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.mouseDown(screen.getByLabelText(/model/i));
+        expect(await screen.findByRole('option', { name: /gemini-2\.5-pro/ })).toBeInTheDocument();
+        expect(screen.queryByText('claude-only-model')).not.toBeInTheDocument();
+    });
+
     it('filters models by selected CLI', async () => {
         server.use(
             http.get(`${BASE}/cli-models`, () =>

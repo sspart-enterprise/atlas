@@ -355,6 +355,40 @@ describe('RelatedItemsCard', () => {
         expect(screen.queryByText(/core#13/)).not.toBeInTheDocument();
     });
 
+    // W10 Task 2: Linear links come from the Linear bridge.
+    it('lists a linear_issue link under "Linear" with its identifier, and drops a javascript: one', () => {
+        server.use(...defaultHandlers);
+        const link = (id: number, url: string, ref: string): IItemExternalLink => ({
+            id,
+            item_id: 'S1',
+            link_kind: 'linear_issue',
+            url,
+            title: 'Add a --version flag',
+            external_ref: ref,
+            created_at: '2026-11-10T00:00:00.000Z',
+            created_by_run_id: null,
+        });
+        renderWithProviders(
+            <RelatedItemsCard
+                issueType="task"
+                issueId="S1"
+                relatedLinks={[]}
+                externalLinks={[
+                    link(20, 'https://linear.app/acme/issue/ENG-12/add-a-version-flag', 'ENG-12'),
+                    link(21, 'javascript:alert(1)', 'ENG-13'),
+                ]}
+                agents={[]}
+                onOpenPicker={vi.fn()}
+            />
+        );
+        expect(screen.getByText('Linear')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /^ENG-12/ })).toHaveAttribute(
+            'href',
+            'https://linear.app/acme/issue/ENG-12/add-a-version-flag'
+        );
+        expect(screen.queryByText(/ENG-13/)).not.toBeInTheDocument();
+    });
+
     describe('Pull Requests section', () => {
         function makeExtLink(over: Partial<IItemExternalLink> = {}): IItemExternalLink {
             return {
