@@ -289,6 +289,9 @@ const noRunToken = refuseRun('A run token cannot reveal a secret');
  */
 const noRunWrite = refuseRun('A run token cannot change secrets, setup scripts, SSO or teams');
 
+/** A webhook URL's query string can carry a credential, so a run token neither reads nor changes log sinks. */
+const noRunLogSink = refuseRun('A run token cannot read or change log sinks');
+
 const orgAdminUser = (check: typeof noRunToken): RouteRule => ({
     custom: async (req, s) => {
         await check(req, null, s);
@@ -350,13 +353,13 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'PATCH /api/admin/users/:id': 'org_admin',
     'GET /api/admin/audit': 'org_admin',
     // Log streaming (ADR 0045): a sink decides where the audit trail goes, so an agent never changes or fires one.
-    'GET /api/admin/log-sinks': 'org_admin',
-    'POST /api/admin/log-sinks': orgAdminUser(noRunWrite),
-    'PATCH /api/admin/log-sinks/:id': orgAdminUser(noRunWrite),
-    'DELETE /api/admin/log-sinks/:id': orgAdminUser(noRunWrite),
-    'POST /api/admin/log-sinks/:id/test': orgAdminUser(noRunWrite),
-    'GET /api/admin/log-sinks/:id/dead-letters': 'org_admin',
-    'POST /api/admin/log-sinks/:id/dead-letters': orgAdminUser(noRunWrite),
+    'GET /api/admin/log-sinks': orgAdminUser(noRunLogSink),
+    'POST /api/admin/log-sinks': orgAdminUser(noRunLogSink),
+    'PATCH /api/admin/log-sinks/:id': orgAdminUser(noRunLogSink),
+    'DELETE /api/admin/log-sinks/:id': orgAdminUser(noRunLogSink),
+    'POST /api/admin/log-sinks/:id/test': orgAdminUser(noRunLogSink),
+    'GET /api/admin/log-sinks/:id/dead-letters': orgAdminUser(noRunLogSink),
+    'POST /api/admin/log-sinks/:id/dead-letters': orgAdminUser(noRunLogSink),
     'GET /api/budgets': 'org_admin',
     'PUT /api/budgets': 'org_admin',
     // Teams (a project inherits its team's roles). Members read the names for the project Team picker.

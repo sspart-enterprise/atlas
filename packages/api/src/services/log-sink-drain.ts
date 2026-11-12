@@ -6,6 +6,7 @@ import { ApiError } from '../utils/errors.js';
 import { appLog } from './app-log.js';
 import { toAuditEntry, toAuditEvent, writeAudit } from './audit.js';
 import { tryWithAdvisoryLock } from './cluster-lock.js';
+import { sendExternalForEach } from './external-notifications.js';
 import { postWebhook, type DeliveryResult } from './log-sink-webhook.js';
 import { sendSyslog } from './log-sink-syslog.js';
 import { loadSinkTarget, MAX_OUTBOX, type Actor, type ILogSinkTarget } from './log-sinks.js';
@@ -41,13 +42,10 @@ async function deliver(t: ILogSinkTarget, events: IAuditEvent[]): Promise<Delive
 
 /** At the cap: turn the sink off once (the conditional UPDATE), audit it as the system, tell the org admins. */
 async function turnOffIfFull(id: string): Promise<void> {
-    const { n } = await db
-        .selectFrom('log_sink_outbox')
-        .select((eb) => eb.fn.countAll<string>().as('n'))
-        .where('sink_id', '=', id)
-        .executeTakeFirstOrThrow();
-    // Dead letters count too (F8); checked only after a failure, so at 1 h backoff it can overshoot (accepted).
-    if (Number(n) < MAX_OUTBOX) return;
+    // Is the MAX_OUTBOX-th row there? Stops at the cap rather than counting past it. Dead letters count too (F8);
+    // checked only after a failure, so at 1 h backoff it can overshoot (accepted).
+    const full = await sql`SELECT 1 FROM log_sink_outbox WHERE sink_id = ${id} OFFSET ${MAX_OUTBOX - 1} LIMIT 1`.execute(db);
+    if (full.rows.length === 0) return;
     const off = await db.transaction().execute(async (trx) => {
         const row = await trx
             .updateTable('log_sinks')
@@ -64,13 +62,40 @@ async function turnOffIfFull(id: string): Promise<void> {
         }
         return row;
     });
-    if (!off) return;
-    await notificationsService.create({
-        event_type: 'log_sink.disabled',
-        kind: 'system',
-        message: `Log sink "${off.name}" was turned off: 1,000,000 events were waiting. Fix the receiver, then turn it back on.`,
-        link_url: '/admin/audit',
-    });
+    if (off) await notifyTurnedOff(id, off.name);
+}
+
+const NOTIFY_TRIES = 3;
+
+/**
+ * In app and out (event_key, like budgets): the stream to the SIEM has stopped.
+ * The disable has committed and will not fire again, so a failed create is
+ * retried here and, failing that, logged as an error with the sink id. A failed
+ * outward send is already on the row (Notification Log → Retry).
+ */
+async function notifyTurnedOff(id: string, name: string): Promise<void> {
+    const message = `Log sink "${name}" was turned off: 1,000,000 events were waiting. Fix the receiver, then turn it back on.`;
+    for (let attempt = 1; ; attempt++) {
+        try {
+            const rows = await notificationsService.create({
+                event_type: 'log_sink.disabled',
+                event_key: 'log_sink.disabled',
+                kind: 'system',
+                message,
+                link_url: '/admin/audit',
+            });
+            await sendExternalForEach(rows, 'log_sink.disabled').catch((err: unknown) =>
+                appLog().warn({ err, sink_id: id }, '[log-sinks] outward notice of a turned-off sink failed; Retry is on the Notification Log'),
+            );
+            return;
+        } catch (err) {
+            if (attempt >= NOTIFY_TRIES) {
+                appLog().error({ err, sink_id: id }, '[log-sinks] sink turned off, but the org admins could not be notified');
+                return;
+            }
+            await new Promise((r) => setTimeout(r, 1_000 * attempt));
+        }
+    }
 }
 
 /** One batch. False when there is nothing due (or the sink is gone or off). */
@@ -138,7 +163,7 @@ async function drainBatch(id: string): Promise<boolean> {
 /** Drain one sink until it has nothing due or its budget is spent. The caller holds `atlas:logsink:<id>`. */
 async function drainSink(id: string): Promise<void> {
     const until = Date.now() + SINK_BUDGET_MS;
-    while (Date.now() < until && (await drainBatch(id)));
+    while (!stopped && Date.now() < until && (await drainBatch(id)));
 }
 
 /** Every enabled sink with a due head, oldest sink first, one at a time; a sink another session holds is skipped. Never throws. */
@@ -162,6 +187,7 @@ async function drainAllSinks(): Promise<void> {
         return;
     }
     for (const id of ids) {
+        if (stopped) return;
         try {
             await tryWithAdvisoryLock(`atlas:logsink:${id}`, () => drainSink(id));
         } catch (err) {
@@ -174,9 +200,12 @@ async function drainAllSinks(): Promise<void> {
 // replica's tick only loses each sink's lock race.
 let timer: NodeJS.Timeout | null = null;
 let running = false;
+// Read by the tick in flight, so shutdown stops it between batches, not only between ticks.
+let stopped = false;
 
 export function startLogSinkDrain(): void {
     stopLogSinkDrain();
+    stopped = false;
     timer = setInterval(() => {
         if (running) return;
         running = true;
@@ -187,8 +216,9 @@ export function startLogSinkDrain(): void {
     timer.unref();
 }
 
-/** Stops new ticks. An in-flight batch is not awaited: its rows stay queued until accepted (F10). */
+/** Stops new ticks and new batches. An in-flight batch is not awaited: its rows stay queued until accepted (F10). */
 export function stopLogSinkDrain(): void {
+    stopped = true;
     if (timer) clearInterval(timer);
     timer = null;
 }

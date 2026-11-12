@@ -54,6 +54,8 @@ const Icon = ({ name }: { name: string }) => (
     </Box>
 );
 
+// The API stops counting at 10,000 and returns 10,001 for "more" (SHOWN_COUNT_CAP in log-sinks.ts).
+const shownCount = (n: number) => (n > 10_000 ? '10,000+' : n.toLocaleString('en-US'));
 const target = (s: ILogSink) => (s.kind === 'webhook' ? (s.url ?? '') : `${s.host}:${s.port}`);
 
 /** `datetime-local` has no zone: read it as the admin's local time. */
@@ -343,12 +345,12 @@ export function AdminLogStreaming() {
                                     </TableCell>
                                     <TableCell sx={mono}>{relativeTime(s.last_delivered_at)}</TableCell>
                                     <TableCell sx={mono}>
-                                        {s.pending}
+                                        {shownCount(s.pending)}
                                         {s.dead > 0 && (
                                             <>
                                                 {' · '}
                                                 <Link component="button" type="button" sx={{ ...mono, verticalAlign: 'baseline' }} onClick={() => setDeadFor(s.id)}>
-                                                    {s.dead} dead
+                                                    {shownCount(s.dead)} dead
                                                 </Link>
                                             </>
                                         )}

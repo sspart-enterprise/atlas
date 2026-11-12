@@ -30,6 +30,14 @@ export const MAX_OUTBOX = 1_000_000;
 // One key for every create/update: the sink count and the backfill count are
 // checked and acted on with no other create in between (F25).
 const ADMIN_LOCK = 'atlas:logsink:admin';
+/**
+ * The list shows at most this many waiting / dead events per sink, plus one
+ * meaning "more". It is polled every 10 s, so it must not count a 1M backlog.
+ * The web page prints `10,000+` past it (AdminLogStreaming.tsx).
+ */
+const SHOWN_COUNT_CAP = 10_000;
+/** Outbox rows a sink delete removes per statement, before the sink row goes. */
+const DELETE_BATCH = 10_000;
 
 type SinkRow = Selectable<LogSinksTable>;
 
@@ -76,8 +84,8 @@ async function readSinks(ex: Transaction<DB> | typeof db, id?: string): Promise<
         .selectFrom('log_sinks as s')
         .selectAll('s')
         .select([
-            sql<string>`(SELECT count(*) FROM log_sink_outbox o WHERE o.sink_id = s.id AND o.dead_at IS NULL)`.as('pending'),
-            sql<string>`(SELECT count(*) FROM log_sink_outbox o WHERE o.sink_id = s.id AND o.dead_at IS NOT NULL)`.as('dead'),
+            sql<string>`(SELECT count(*) FROM (SELECT 1 FROM log_sink_outbox o WHERE o.sink_id = s.id AND o.dead_at IS NULL LIMIT ${SHOWN_COUNT_CAP + 1}) c)`.as('pending'),
+            sql<string>`(SELECT count(*) FROM (SELECT 1 FROM log_sink_outbox o WHERE o.sink_id = s.id AND o.dead_at IS NOT NULL LIMIT ${SHOWN_COUNT_CAP + 1}) c)`.as('dead'),
         ])
         .$if(id !== undefined, (q) => q.where('s.id', '=', id as string))
         .orderBy('s.created_at')
@@ -113,8 +121,18 @@ async function readSink(ex: Transaction<DB>, id: string): Promise<ILogSink> {
 /**
  * Queue every audit row at or after `from` (ADR 0045 decision 10), refused
  * when the sink would then hold more than the cap. Caller holds ADMIN_LOCK.
+ *
+ * `fenced` is for a sink the enqueue trigger cannot see yet (created, or
+ * turned on, in this uncommitted transaction). An audit row whose trigger runs
+ * before this commits queues nothing for it, and the backfill's snapshot misses
+ * any such row that commits after the backfill starts. So, last, this takes
+ * SHARE on audit_log: that waits out every writer already inserting and holds
+ * new ones until commit, whose triggers then see the sink. The rows committed
+ * in between were all written by transactions open at, or begun after, the
+ * moment `oldest` is read, so their `created_at` (DEFAULT now(), the writer's
+ * transaction start) is at or after `oldest`: the catch-up re-queues from there.
  */
-async function backfill(trx: Transaction<DB>, sinkId: string, from: string): Promise<void> {
+async function backfill(trx: Transaction<DB>, sinkId: string, from: string, fenced: boolean): Promise<void> {
     const counted = await sql<{ queued: string; adding: string }>`
         SELECT (SELECT count(*) FROM log_sink_outbox WHERE sink_id = ${sinkId}) AS queued,
                (SELECT count(*) FROM audit_log a WHERE a.created_at >= ${from}::timestamptz
@@ -127,8 +145,28 @@ async function backfill(trx: Transaction<DB>, sinkId: string, from: string): Pro
             400,
         );
     }
+    // Read before the backfill's snapshot. Transactions are this database's only: no other writes audit_log.
+    const oldest = fenced
+        ? (
+              await sql<{ t: string | null }>`SELECT min(xact_start)::text AS t FROM pg_stat_activity
+                  WHERE datname = current_database() AND xact_start IS NOT NULL AND pid <> pg_backend_pid()`.execute(trx)
+          ).rows[0]?.t ?? null
+        : null;
     await sql`INSERT INTO log_sink_outbox (sink_id, audit_id)
               SELECT ${sinkId}, id FROM audit_log WHERE created_at >= ${from}::timestamptz
+              ON CONFLICT DO NOTHING`.execute(trx);
+    if (!fenced) return;
+    // Audit writes wait while this is queued; a writer stuck mid-transaction must not stall them for long.
+    await sql`SET LOCAL lock_timeout = '2s'`.execute(trx);
+    try {
+        await sql`LOCK TABLE audit_log IN SHARE MODE`.execute(trx);
+    } catch (err) {
+        if ((err as { code?: string }).code === '55P03') throw new ApiError('conflict', 'The audit log is busy; try again in a moment', 409);
+        throw err;
+    }
+    // No `oldest` (no other open transaction, or none visible): from the start of the backfill, which is always enough.
+    await sql`INSERT INTO log_sink_outbox (sink_id, audit_id)
+              SELECT ${sinkId}, id FROM audit_log WHERE created_at >= greatest(${from}::timestamptz, ${oldest ?? from}::timestamptz)
               ON CONFLICT DO NOTHING`.execute(trx);
 }
 
@@ -157,7 +195,7 @@ export async function createLogSink(input: CreateLogSinkInput, actor: Actor): Pr
                 .returningAll()
                 .executeTakeFirstOrThrow();
             // A disabled sink queues nothing (decision 10); turning it on later takes the same field.
-            if (input.backfill_from && input.enabled) await backfill(trx, id, input.backfill_from);
+            if (input.backfill_from && input.enabled) await backfill(trx, id, input.backfill_from, true);
             // Read before the audit row: the trigger queues that row to this sink too.
             const sink = await readSink(trx, id);
             await audit(trx, actor, 'log_sink.create', id, auditDetail(row, input.backfill_from ? { backfill_from: input.backfill_from } : {}));
@@ -170,7 +208,10 @@ export async function updateLogSink(id: string, input: UpdateLogSinkInput, actor
     const f = input as UpdateLogSinkInput & { url?: string; secret?: string; host?: string; port?: number };
     return withAdvisoryLock(ADMIN_LOCK, () =>
         db.transaction().execute(async (trx) => {
-            const cur = await trx.selectFrom('log_sinks').selectAll().where('id', '=', id).forUpdate().executeTakeFirst();
+            // No row lock: ADMIN_LOCK already serialises edits, and FOR UPDATE would block every audit
+            // write's FK check (FOR KEY SHARE) on this sink for the whole transaction. The UPDATE below
+            // changes no key, so it takes FOR NO KEY UPDATE, which does not conflict with it.
+            const cur = await trx.selectFrom('log_sinks').selectAll().where('id', '=', id).executeTakeFirst();
             if (!cur) throw notFound();
             // The schema refuses a body mixing kinds; this refuses one of the other kind (F19). The CHECK is the backstop.
             if (cur.kind === 'webhook' && (f.host !== undefined || f.port !== undefined)) {
@@ -195,7 +236,8 @@ export async function updateLogSink(id: string, input: UpdateLogSinkInput, actor
                 .where('id', '=', id)
                 .returningAll()
                 .executeTakeFirstOrThrow();
-            if (f.backfill_from && row.enabled) await backfill(trx, id, f.backfill_from);
+            // Fenced only when this turns the sink on: an enabled sink's trigger already queues every new row.
+            if (f.backfill_from && row.enabled) await backfill(trx, id, f.backfill_from, !cur.enabled);
             const sink = await readSink(trx, id);
             await audit(
                 trx,
@@ -212,12 +254,30 @@ export async function updateLogSink(id: string, input: UpdateLogSinkInput, actor
     );
 }
 
+/**
+ * Off first, in its own commit, so new audit writes stop queueing to it; then
+ * the backlog in batches; then the row. Deleting a busy row straight away would
+ * hold FOR UPDATE through a cascade over up to 1M rows, and every audit write
+ * that read the sink as enabled would wait on it and then fail its FK check.
+ * What is left is the F24 race: a trigger that read `enabled` just before the
+ * off commit and checks its FK just after the final DELETE commits.
+ */
 export async function deleteLogSink(id: string, actor: Actor): Promise<void> {
-    await db.transaction().execute(async (trx) => {
-        // The outbox rows (live and dead) go with it (ON DELETE CASCADE).
-        const row = await trx.deleteFrom('log_sinks').where('id', '=', id).returningAll().executeTakeFirst();
-        if (!row) throw notFound();
-        await audit(trx, actor, 'log_sink.delete', id, auditDetail(row));
+    await withAdvisoryLock(ADMIN_LOCK, async () => {
+        const before = await db.selectFrom('log_sinks').selectAll().where('id', '=', id).executeTakeFirst();
+        if (!before) throw notFound();
+        await db.updateTable('log_sinks').set({ enabled: false }).where('id', '=', id).execute();
+        for (;;) {
+            const res = await sql`DELETE FROM log_sink_outbox WHERE ctid = ANY(ARRAY(
+                                      SELECT ctid FROM log_sink_outbox WHERE sink_id = ${id} LIMIT ${DELETE_BATCH}))`.execute(db);
+            if (Number(res.numAffectedRows ?? 0) === 0) break;
+        }
+        await db.transaction().execute(async (trx) => {
+            // Rows queued by writers that read `enabled` before it went off go with it (ON DELETE CASCADE).
+            const row = await trx.deleteFrom('log_sinks').where('id', '=', id).returningAll().executeTakeFirst();
+            if (!row) throw notFound();
+            await audit(trx, actor, 'log_sink.delete', id, auditDetail(before));
+        });
     });
 }
 
