@@ -82,6 +82,12 @@ async function requireOrgAdminSubject(req: FastifyRequest): Promise<ISubject> {
     return s;
 }
 
+/** Who is looking, for copy that differs per viewer (failure hints). */
+export async function viewerOf(req: FastifyRequest): Promise<{ id: string | null; orgAdmin: boolean }> {
+    const s = await subjectOf(req);
+    return { id: s.userId, orgAdmin: s.orgAdmin };
+}
+
 /** Project ids the request may read; null = every project (an org admin outside a run). */
 export async function visibleProjectIds(req: FastifyRequest): Promise<string[] | null> {
     const s = await subjectOf(req);

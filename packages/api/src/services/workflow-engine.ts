@@ -24,6 +24,7 @@ import { promisify } from 'node:util';
 import { Cron } from 'croner';
 import {
     validateWorkflowGraph,
+    type IFailureHint,
     type IRunOutcome,
     type IWorkflowGraph,
     type IWorkflowNode,
@@ -35,6 +36,8 @@ import { sql, type RawBuilder } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
 import { dispatchOrder } from './dispatch-order.js';
+import { failureHint } from './failure-hints.js';
+import { loadHintContext } from './failure-hint-context.js';
 import { itemScope, projectScope } from './sse-streams.js';
 import { eventsLog } from './events-log.js';
 import { notificationsService, plainNotice } from './notifications.js';
@@ -722,7 +725,7 @@ function openSubtasksQuery(taskId: string, graph: IWorkflowGraph, node: IWorkflo
 async function runNextSubtask(run: RunRow, node: IWorkflowNode): Promise<void> {
     await db
         .updateTable('workflow_runs')
-        .set({ current_node_id: node.id, status: 'running', parked_node_id: null, park_reason: null })
+        .set({ current_node_id: node.id, status: 'running', parked_node_id: null, park_reason: null, park_hint: null })
         .where('id', '=', run.id)
         .execute();
     run.current_node_id = node.id;
@@ -750,7 +753,7 @@ async function spawnNode(run: RunRow, node: IWorkflowNode, retryOf?: string): Pr
     }
     await db
         .updateTable('workflow_runs')
-        .set({ current_node_id: node.id, status: 'running', parked_node_id: null, park_reason: null })
+        .set({ current_node_id: node.id, status: 'running', parked_node_id: null, park_reason: null, park_hint: null })
         .where('id', '=', run.id)
         .execute();
     run.current_node_id = node.id;
@@ -851,7 +854,7 @@ export async function onStepFinished(agentRunId: string): Promise<void> {
             return;
         }
         const what = retried ? 'The agent step errored again after an automatic retry' : 'The agent step errored';
-        await parkFailed(run, step.node_id, detail ? `${what}: ${detail}` : what, 'step_error');
+        await parkFailed(run, step.node_id, detail ? `${what}: ${detail}` : what, 'step_error', row?.output_text ?? undefined);
         return;
     }
     if (step.status !== 'completed') return;
@@ -971,8 +974,32 @@ export async function retryStep(runId: string, nodeId: string, crashedStepId: st
 
 /** A park caused by something breaking (not a question or a review): it goes
  *  outward as `workflow.failed`, with its own toggle. */
-function parkFailed(run: RunRow, nodeId: string | null, reason: string, kind: WorkflowParkKind): Promise<void> {
-    return park(run, nodeId, reason, kind, false, true);
+function parkFailed(run: RunRow, nodeId: string | null, reason: string, kind: WorkflowParkKind, evidence?: string): Promise<void> {
+    return park(run, nodeId, reason, kind, false, true, evidence);
+}
+
+/**
+ * The fix for a failed park (ADR 0049), worked out with the Task owner's org role: the reason
+ * first, then the step's output. Never blocks the park.
+ */
+async function parkHint(run: RunRow, reason: string, evidence: string | undefined): Promise<IFailureHint | null> {
+    try {
+        const item = run.item_id ? await db.selectFrom('items').select('owner_user_id').where('id', '=', run.item_id).executeTakeFirst() : undefined;
+        const owner = item?.owner_user_id ?? run.started_by_user_id;
+        const role = owner ? (await db.selectFrom('users').select('org_role').where('id', '=', owner).executeTakeFirst())?.org_role : null;
+        const ctx = await loadHintContext({ viewerOrgAdmin: role === 'admin', ownerUserId: owner, runId: run.id });
+        return failureHint(reason, ctx) ?? (evidence ? failureHint(evidence, ctx) : null);
+    } catch {
+        return null;
+    }
+}
+
+/** The park comment's fix lines. `/admin` links stay out: every project viewer reads the comment (F17). */
+function hintMarkdown(h: IFailureHint): string {
+    let md = `\n\n**Fix:** ${h.fix}`;
+    if (h.command) md += `\n\n\`\`\`\n${h.command}\n\`\`\``;
+    if (h.link && !h.link.href.startsWith('/admin')) md += `\n\n[${h.link.label}](${h.link.href})`;
+    return md;
 }
 
 async function park(
@@ -982,10 +1009,19 @@ async function park(
     kind: WorkflowParkKind,
     stepPostedReason = false,
     failed = false,
+    evidence?: string,
 ): Promise<void> {
+    // Questions, reviews and loop limits carry no hint.
+    const hint = failed ? await parkHint(run, reason, evidence) : null;
     await db
         .updateTable('workflow_runs')
-        .set({ status: 'waiting_for_owner', parked_node_id: nodeId, current_node_id: nodeId, park_reason: reason.slice(0, 1000) })
+        .set({
+            status: 'waiting_for_owner',
+            parked_node_id: nodeId,
+            current_node_id: nodeId,
+            park_reason: reason.slice(0, 1000),
+            park_hint: hint ? JSON.stringify(hint) : null,
+        })
         .where('id', '=', run.id)
         .execute();
     run.status = 'waiting_for_owner';
@@ -993,6 +1029,8 @@ async function park(
     broadcastRun(run, 'waiting_for_owner', nodeId);
     const workflow = await loadWorkflow(run.workflow_id);
     const name = workflow?.name ?? 'Workflow';
+    // `… : <reason>. Fix: <fix>`; a reason that already ends in a period keeps one.
+    const fixSuffix = hint ? `${reason.endsWith('.') ? '' : '.'} Fix: ${hint.fix}` : '';
     if (run.item_id) {
         await setItemStatus(run.item_id, 'waiting_for_info', `workflow_parked: ${reason}`.slice(0, 280), { clearAssignee: true });
         // A step that asked or rejected already posted this exact reason in its
@@ -1007,7 +1045,7 @@ async function park(
                     agent_id: null,
                     issue_type: item?.type as IssueType,
                     issue_id: run.item_id,
-                    body: `**${name}** is waiting for you: ${reason}\n\nReply here to continue the workflow.`,
+                    body: `**${name}** is waiting for you: ${reason}${hint ? hintMarkdown(hint) : ''}\n\nReply here to continue the workflow.`,
                 });
             } catch {
                 /* the item status + notification already carry the signal */
@@ -1015,12 +1053,12 @@ async function park(
         }
         await notifyOwner(
             run,
-            `${name} needs you on ${run.item_id}: ${reason}`,
+            `${name} needs you on ${run.item_id}: ${reason}${fixSuffix}`,
             'needs_you',
             failed ? 'workflow.failed' : 'item.status_changed:waiting_for_info',
         );
     } else {
-        await notifyOwner(run, `${name} needs you: ${reason}`, 'needs_you', failed ? 'workflow.failed' : 'item.status_changed:waiting_for_info');
+        await notifyOwner(run, `${name} needs you: ${reason}${fixSuffix}`, 'needs_you', failed ? 'workflow.failed' : 'item.status_changed:waiting_for_info');
     }
     if (run.parent_workflow_run_id) await waitOnChild(run, run.parent_workflow_run_id, reason);
 }
@@ -1051,7 +1089,7 @@ export async function resumeWorkflowRun(runId: string): Promise<void> {
     await assertRunnerOnline(runId);
     const updated = await db
         .updateTable('workflow_runs')
-        .set({ status: 'running', park_reason: null })
+        .set({ status: 'running', park_reason: null, park_hint: null })
         .where('id', '=', runId)
         .where('status', '=', 'waiting_for_owner')
         .executeTakeFirst();
@@ -1140,7 +1178,7 @@ export async function continueResumedRun(runId: string): Promise<void> {
         // The Owner answered on the sub-task: its Task run is working again.
         const reopened = await db
             .updateTable('workflow_runs')
-            .set({ status: 'running', park_reason: null, parked_node_id: null })
+            .set({ status: 'running', park_reason: null, park_hint: null, parked_node_id: null })
             .where('id', '=', run.parent_workflow_run_id)
             .where('status', '=', 'waiting_for_owner')
             .executeTakeFirst();
@@ -1184,7 +1222,7 @@ export async function continueResumedRun(runId: string): Promise<void> {
         // Parked because a sub-task asked: resume that sub-task, not the step.
         const waiting = await db
             .updateTable('workflow_runs')
-            .set({ status: 'running', park_reason: null })
+            .set({ status: 'running', park_reason: null, park_hint: null })
             .where('parent_workflow_run_id', '=', run.id)
             .where('status', '=', 'waiting_for_owner')
             .returning(['id', 'item_id'])

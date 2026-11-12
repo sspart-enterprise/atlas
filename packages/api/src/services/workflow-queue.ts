@@ -2,10 +2,12 @@ import { scopeProjects, scopeProjectsOrNull } from './authz.js';
 // What each workflow is working on and has lined up (ADR 0015). Read-only;
 // dispatch itself lives in `workflow-engine.ts` (`tickWorkflowDispatch`).
 
-import type { ITask, IWorkflow, IWorkflowQueue, IWorkflowRunSummary } from '@atlas/shared';
+import type { IFailureHint, ITask, IWorkflow, IWorkflowQueue, IWorkflowRunSummary } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { budgetBlock, budgetSubjectFor } from './budgets.js';
 import { dispatchOrder } from './dispatch-order.js';
+import { failureHint, type IHintContext } from './failure-hints.js';
+import { loadHintContext } from './failure-hint-context.js';
 import { rowToTask } from './items.js';
 import { executionMode, RUNNER_WAIT, runnerFit } from './runner-exec.js';
 import { dispatchBlockers } from './workflow-engine.js';
@@ -90,6 +92,54 @@ async function taskWaitReasons(
     return reasons;
 }
 
+/**
+ * The fix for each wait reason, for this viewer (ADR 0049). Another owner's runner name, last-seen
+ * time and start command go only to that owner or an org admin (F16); everyone else reads that the
+ * owner's runner is awaited. A budget hint differs only by the viewer's role.
+ */
+async function waitHints(
+    byOwner: Record<string, string>,
+    byTask: Record<string, string>,
+    tasks: ITask[],
+    viewer: { id: string | null; orgAdmin: boolean },
+): Promise<{ owners: Record<string, IFailureHint>; tasks: Record<string, IFailureHint> }> {
+    const taskById = new Map(tasks.map((t) => [t.id, t]));
+    const ownerIds = [...new Set([...Object.keys(byOwner), ...Object.keys(byTask).map((id) => taskById.get(id)?.owner_user_id ?? '')])].filter(Boolean);
+    const names = new Map(
+        ownerIds.length === 0 ? [] : (await db.selectFrom('users').select(['id', 'display_name']).where('id', 'in', ownerIds).execute()).map((u) => [u.id, u.display_name]),
+    );
+    const contexts = new Map<string, Promise<IHintContext>>();
+    const contextFor = (owner: string | null, projectId: string | null, repoId: string | null) => {
+        const key = `${owner}:${projectId}:${repoId}`;
+        let ctx = contexts.get(key);
+        if (!ctx) {
+            ctx = loadHintContext({ viewerOrgAdmin: viewer.orgAdmin, ownerUserId: owner, projectId, repoId });
+            contexts.set(key, ctx);
+        }
+        return ctx;
+    };
+    const forViewer = (h: IFailureHint | null, owner: string | null): IFailureHint | null => {
+        if (!h || h.kind === 'budget_blocked' || viewer.orgAdmin || (owner !== null && owner === viewer.id)) return h;
+        const message = owner ? `Waiting for ${names.get(owner) ?? 'the owner'}'s runner` : 'Waiting for a shared runner';
+        return { kind: h.kind, message, fix: owner ? 'They need to start it.' : 'An org admin needs to start one.', command: null, link: null };
+    };
+    const owners: Record<string, IFailureHint> = {};
+    const out: Record<string, IFailureHint> = {};
+    await Promise.all([
+        ...Object.entries(byOwner).map(async ([owner, reason]) => {
+            const h = forViewer(failureHint(reason, await contextFor(owner, null, null)), owner);
+            if (h) owners[owner] = h;
+        }),
+        ...Object.entries(byTask).map(async ([id, reason]) => {
+            const task = taskById.get(id);
+            const owner = task?.owner_user_id ?? null;
+            const h = forViewer(failureHint(reason, await contextFor(owner, task?.project_id ?? null, task?.repo_ids[0] ?? null)), owner);
+            if (h) out[id] = h;
+        }),
+    ]);
+    return { owners, tasks: out };
+}
+
 /** The dashboard's slice of the queue: live runs in full, waiting Tasks only counted. */
 export interface IDashboardPipelines {
     runs: Array<IWorkflowRunSummary & { workflow_name: string }>;
@@ -143,7 +193,8 @@ function liveRuns(workflowIds: string[], visible: readonly string[] | null = nul
 }
 
 export const workflowQueueService = {
-    async get(projectId?: string, visible: readonly string[] | null = null): Promise<IWorkflowQueue> {
+    /** `viewer` fills the hint maps; without one (tests, internal callers) they are left out. */
+    async get(projectId?: string, visible: readonly string[] | null = null, viewer?: { id: string | null; orgAdmin: boolean }): Promise<IWorkflowQueue> {
         // Sub-task workflows only run inside a Task's run, so they never queue.
         const workflows = (await workflowsService.list(projectId, visible)).filter(
             (w) => w.input_kind !== 'sub_task'
@@ -165,6 +216,9 @@ export const workflowQueueService = {
             queued: tasks.filter((t) => t.workflow_id === workflow.id && t.status === 'ready'),
         }));
         const [runnerReasons, taskReasons] = await Promise.all([runnerWaitReasons(entries), taskWaitReasons(entries)]);
+        // A more specific reason (budget, dependency, busy repo) wins.
+        const taskWait = { ...runnerReasons.byTask, ...taskReasons };
+        const hints = viewer ? await waitHints(runnerReasons.byOwner, taskWait, tasks, viewer) : null;
         return {
             // A project-run (`none`) workflow never has Tasks queued; it shows
             // only while one of its runs is live, so the page lists everything
@@ -175,8 +229,8 @@ export const workflowQueueService = {
             unassigned: tasks.filter((t) => t.workflow_id === null),
             owners_without_runner: Object.keys(runnerReasons.byOwner),
             runner_wait_reasons: runnerReasons.byOwner,
-            // A more specific reason (budget, dependency, busy repo) wins.
-            task_wait_reasons: { ...runnerReasons.byTask, ...taskReasons },
+            task_wait_reasons: taskWait,
+            ...(hints && { runner_wait_hints: hints.owners, task_wait_hints: hints.tasks }),
         };
     },
 

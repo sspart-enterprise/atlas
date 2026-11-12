@@ -1,14 +1,15 @@
 import type { FastifyRequest } from 'fastify';
-import type { BudgetScope, IBudget } from '@atlas/shared';
+import type { BudgetScope, IBudget, IFailureHint } from '@atlas/shared';
 import type { ExpressionBuilder } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import type { DB } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
 import { auditFrom } from './audit.js';
+import { failureHint } from './failure-hints.js';
 import { finishedRun, finishedSession, notTestRun, resolveWindow } from './analytics-window.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { notificationsService } from './notifications.js';
-import { runSpendCols, spendWhere, type ISpendScope } from './authz.js';
+import { currentUserId, runSpendCols, spendWhere, type ISpendScope } from './authz.js';
 
 /** Who a piece of work is charged to: a user and a project (decision 4). */
 export interface IBudgetSubject {
@@ -17,8 +18,9 @@ export interface IBudgetSubject {
 }
 
 export class OverBudgetError extends ApiError {
-    constructor(reason: string) {
-        super('forbidden', `${reason}. New work starts next month, or when an admin raises the budget.`, 403);
+    /** `hint` (ADR 0049) goes out as `details.hint`. */
+    constructor(reason: string, hint?: IFailureHint | null) {
+        super('forbidden', `${reason}. New work starts next month, or when an admin raises the budget.`, 403, hint ? { hint } : undefined);
         this.name = 'OverBudgetError';
     }
 }
@@ -117,7 +119,15 @@ export async function budgetBlock(who: IBudgetSubject, now: Date = new Date()): 
 
 export async function assertWithinBudget(who: IBudgetSubject, now?: Date): Promise<void> {
     const reason = await budgetBlock(who, now);
-    if (reason) throw new OverBudgetError(reason);
+    if (!reason) return;
+    // The hint is for whoever made the request (an admin gets the Budgets link, a member the admins'
+    // names); dispatch, with nobody to read it, skips the lookups.
+    const viewer = currentUserId();
+    if (!viewer) throw new OverBudgetError(reason);
+    const role = (await db.selectFrom('users').select('org_role').where('id', '=', viewer).executeTakeFirst())?.org_role;
+    // Loaded on use: the hint context reads runners and the provider records.
+    const { loadHintContext } = await import('./failure-hint-context.js');
+    throw new OverBudgetError(reason, failureHint(reason, await loadHintContext({ viewerOrgAdmin: role === 'admin', ownerUserId: null })));
 }
 
 /** Sends the 80% and 100% alerts due now (each once per budget per month); returns how many went out. */

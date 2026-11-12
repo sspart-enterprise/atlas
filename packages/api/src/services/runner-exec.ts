@@ -4,6 +4,7 @@ import {
     type CliDialect,
     type ICheckoutPrepareResult,
     type ICommandRunResult,
+    type IFailureHint,
     type IGitOpPayload,
     type IGitOpResult,
     type IProjectRepo,
@@ -21,7 +22,7 @@ import { mergeSecrets } from './secret-substitution.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService } from './project-env-file.js';
 import { redactSecretValues, setupScriptFor } from './project-setup-runner.js';
-import { RUNNER_WAIT } from './failure-hints.js';
+import { failureHint, RUNNER_WAIT } from './failure-hints.js';
 
 // The engine's git and script steps for a run pinned to a runner.
 // Each wrapper names the run's repos and branch; the runner derives the
@@ -270,12 +271,22 @@ export async function userRunner(userId: string | null, runnerId?: string | null
     if (runnerId) {
         const row = rows.find((r) => r.id === runnerId);
         if (!row) throw new ApiError('not_found', 'Runner not found', 404);
-        if (!online.includes(row.id)) throw new ApiError('conflict', `Runner ${row.name} is offline. Start \`atlas-runner run --name ${row.name}\` on its machine.`, 409, { code: 'runner_offline' });
+        if (!online.includes(row.id)) {
+            const message = `Runner ${row.name} is offline. Start \`atlas-runner run --name ${row.name}\` on its machine.`;
+            throw new ApiError('conflict', message, 409, { code: 'runner_offline', hint: await ownRunnerHint(userId, message) });
+        }
         return row.id;
     }
     const live = rows.filter((r) => online.includes(r.id)).sort((a, b) => Number(a.live) - Number(b.live));
-    if (!live[0]) throw new ApiError('conflict', NO_RUNNER_MESSAGE, 409, { code: 'no_runner' });
+    if (!live[0]) throw new ApiError('conflict', NO_RUNNER_MESSAGE, 409, { code: 'no_runner', hint: await ownRunnerHint(userId, NO_RUNNER_MESSAGE) });
     return live[0].id;
+}
+
+/** The fix for a person's own runner being away (ADR 0049); the runner copy needs no org role. */
+async function ownRunnerHint(userId: string | null, message: string): Promise<IFailureHint | null> {
+    // Loaded on use: the hint context reads the provider records, which stay out of runner-rpc's import graph.
+    const { loadHintContext } = await import('./failure-hint-context.js');
+    return failureHint(message, await loadHintContext({ viewerOrgAdmin: false, ownerUserId: userId }));
 }
 
 /** A session or test pinned to a runner that is not connected right now. */

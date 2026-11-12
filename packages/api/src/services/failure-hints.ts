@@ -169,7 +169,7 @@ const RULES: Rule[] = [
         return hint('tool_missing', `${p.subject} has no ${tool}`, `Install ${tool} there, or put its folder on PATH in the runner's env file${envFile}, then press Re-check.`, null, p.open);
     },
     (t, ctx) => {
-        const m = t.match(/^no runner labelled (.+)$/m);
+        const m = t.match(/^no runner labelled (.+)/);
         return m ? hint('runner_labels', `No runner of yours has the label ${m[1]}`, "Add the label on your runner's page, or remove it from the workflow.", null, parts(ctx).open) : null;
     },
     // budgets.ts `budgetBlock`: the reason as given (first line only).
