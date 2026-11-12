@@ -2646,6 +2646,70 @@ describe('CS7 — GET /api/cli/sessions/:id/transcript', () => {
         expect(res.json().jsonl_content).toBe('{"type":"result"}\n');
         expect(res.json().source).toBe('claude');
     });
+
+    describe('W8 T9: ?download=1 is an audited JSONL attachment', () => {
+        const closed = (id: string, user_id: string, transcript: string | null, status: 'closed' | 'active' = 'closed') =>
+            testDb
+                .insertInto('cli_sessions')
+                .values({
+                    user_id,
+                    id,
+                    project_id: 'p1',
+                    title: 'dl',
+                    status,
+                    worktree_path: null,
+                    worktree_branch: `atlas/terminal/${id}`,
+                    claude_session_id: '77777777-2222-3333-4444-555555555555',
+                    model: 'claude-opus-4-7',
+                    initial_prompt: null,
+                    transcript_jsonl: transcript,
+                })
+                .execute();
+        const exports = () => testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail', 'user_id']).where('action', '=', 'transcript.export').execute();
+
+        it('serves the stored transcript as terminal-<id>.jsonl and writes one transcript.export row', async () => {
+            await closed('cs7-dl', TEST_USER_ID.admin, '{"type":"system"}\n{"type":"result"}\n');
+            const res = await app.inject({ method: 'GET', url: '/api/cli/sessions/cs7-dl/transcript?download=1' });
+            expect(res.statusCode).toBe(200);
+            expect(res.headers['content-type']).toBe('application/x-ndjson; charset=utf-8');
+            expect(res.headers['content-disposition']).toBe('attachment; filename="terminal-cs7-dl.jsonl"');
+            expect(res.body).toBe('{"type":"system"}\n{"type":"result"}\n');
+            expect(await exports()).toEqual([
+                { action: 'transcript.export', target_type: 'cli_session', target_id: 'cs7-dl', detail: { bytes: 36 }, user_id: TEST_USER_ID.admin },
+            ]);
+            // A plain read writes no audit row.
+            expect((await app.inject({ method: 'GET', url: '/api/cli/sessions/cs7-dl/transcript' })).statusCode).toBe(200);
+            expect(await exports()).toHaveLength(1);
+        });
+
+        it('the ingest-on-demand path serves the same content', async () => {
+            await closed('cs7-dl-lazy', TEST_USER_ID.admin, null);
+            ingestTranscriptMock.mockResolvedValueOnce({ jsonl_content: '{"type":"result"}\n', ingested_at: null, source: 'claude' });
+            const res = await app.inject({ method: 'GET', url: '/api/cli/sessions/cs7-dl-lazy/transcript?download=1' });
+            expect(res.statusCode).toBe(200);
+            expect(res.body).toBe('{"type":"result"}\n');
+            expect(await exports()).toHaveLength(1);
+        });
+
+        it('an empty ingest is 404 and audits nothing', async () => {
+            await closed('cs7-dl-empty', TEST_USER_ID.admin, null);
+            ingestTranscriptMock.mockResolvedValueOnce({ jsonl_content: '', ingested_at: null, source: 'claude' });
+            const res = await app.inject({ method: 'GET', url: '/api/cli/sessions/cs7-dl-empty/transcript?download=1' });
+            expect(res.statusCode).toBe(404);
+            expect(res.json().error).toBe('transcript unavailable');
+            expect(await exports()).toEqual([]);
+        });
+
+        it("another user's session is 404 and a live one 409, with no audit row", async () => {
+            await ensureTestSession('member');
+            await closed('cs7-dl-other', TEST_USER_ID.member, '{"type":"system"}\n');
+            expect((await app.inject({ method: 'GET', url: '/api/cli/sessions/cs7-dl-other/transcript?download=1' })).statusCode).toBe(404);
+            await closed('cs7-dl-live', TEST_USER_ID.admin, null, 'active');
+            const live = await app.inject({ method: 'GET', url: '/api/cli/sessions/cs7-dl-live/transcript?download=1' });
+            expect(live.statusCode).toBe(409);
+            expect(await exports()).toEqual([]);
+        });
+    });
 });
 
 // ── CS8: DELETE endpoint ──────────────────────────────────────────────────

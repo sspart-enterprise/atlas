@@ -464,7 +464,8 @@ describe('GET /api/tasks/:id/transcripts — audited export', () => {
         expect((await get(none, '/api/tasks/ATL-1/transcripts')).statusCode).toBe(404);
         const empty = await get(view, '/api/tasks/ATL-4/transcripts');
         expect(empty.statusCode).toBe(404);
-        expect(empty.json().error).toBe('No transcripts stored for this Task yet');
+        // W8 4526ba17: the Task export also carries run events, so the copy no longer says "transcripts".
+        expect(empty.json().error).toBe('Nothing stored for this Task yet');
         expect((await get('admin', '/api/tasks/ATL-404/transcripts')).statusCode).toBe(404);
         expect(await exports()).toEqual([]);
     });
@@ -497,6 +498,78 @@ describe('GET /api/tasks/:id/transcripts — audited export', () => {
         expect(typeof (await pending)).toBe('object');
         expect((await get(view, '/api/tasks/ATL-1/transcripts')).statusCode).toBe(200);
     });
+    describe('W8 T9: workflow runs carry their events and checks', () => {
+        const seedWorkflowRun = async (id: string, item_id: string, started_at: string) => {
+            await testDb
+                .insertInto('workflows')
+                .values({ id: 'wf-x', project_id: 'p1', name: 'Delivery', graph: JSON.stringify({ nodes: [], edges: [] }), input_kind: 'item', trigger: 'manual' } as never)
+                .onConflict((oc) => oc.column('id').doNothing())
+                .execute();
+            await testDb
+                .insertInto('workflow_runs')
+                .values({ id, workflow_id: 'wf-x', project_id: 'p1', item_id, status: 'completed', graph_snapshot: JSON.stringify({ nodes: [], edges: [] }), started_at } as never)
+                .execute();
+        };
+        const event = (id: string, run: string, created_at: string) =>
+            testDb
+                .insertInto('workflow_run_events')
+                .values({ id, workflow_run_id: run, item_id: 'ATL-1', kind: 'parked', park_kind: 'question', reason: `asked ${id}`, created_at } as never)
+                .execute();
+        const gate = (id: string, run: string, verdict: string) =>
+            testDb.insertInto('run_gate_results').values({ id, workflow_run_id: run, script_id: 'gate-hygiene', verdict } as never).execute();
+
+        it('g) the zip holds run-<id>-events.json and -checks.json per workflow run, named in the manifest', async () => {
+            await seedWorkflowRun('wr-1', 'ATL-1', '2026-01-01T00:00:00Z');
+            await seedWorkflowRun('wr-2', 'ATL-2', '2026-01-02T00:00:00Z');
+            await event('ev-1', 'wr-1', '2026-01-01T00:01:00Z');
+            await event('ev-2', 'wr-1', '2026-01-01T00:02:00Z');
+            await gate('g-1', 'wr-2', 'pass');
+            const res = await get(view, '/api/tasks/ATL-1/transcripts');
+            expect(res.statusCode).toBe(200);
+            const zip = await JSZip.loadAsync(res.rawPayload);
+            expect(Object.keys(zip.files).filter((n) => n.startsWith('run-')).sort()).toEqual([
+                'run-wr-1-checks.json',
+                'run-wr-1-events.json',
+                'run-wr-2-checks.json',
+                'run-wr-2-events.json',
+            ]);
+            const events = JSON.parse(await zip.file('run-wr-1-events.json')!.async('string')) as Array<{ id: string; kind: string; reason: string }>;
+            expect(events.map((e) => [e.id, e.kind, e.reason])).toEqual([
+                ['ev-1', 'parked', 'asked ev-1'],
+                ['ev-2', 'parked', 'asked ev-2'],
+            ]);
+            expect(JSON.parse(await zip.file('run-wr-1-checks.json')!.async('string'))).toEqual([]);
+            const checks = JSON.parse(await zip.file('run-wr-2-checks.json')!.async('string')) as Array<{ id: string; verdict: string }>;
+            expect(checks.map((c) => [c.id, c.verdict])).toEqual([['g-1', 'pass']]);
+            const manifest = JSON.parse(await zip.file('manifest.json')!.async('string'));
+            expect(manifest.workflow_runs.map((w: { run_id: string }) => w.run_id)).toEqual(['wr-1', 'wr-2']);
+            expect(manifest.workflow_runs[1]).toEqual({
+                run_id: 'wr-2',
+                item_id: 'ATL-2',
+                status: 'completed',
+                events_file: 'run-wr-2-events.json',
+                checks_file: 'run-wr-2-checks.json',
+            });
+        });
+
+        it('h) a Task with a workflow run but no transcript still exports', async () => {
+            await seedWorkflowRun('wr-4', 'ATL-4', '2026-01-01T00:00:00Z');
+            const res = await get(view, '/api/tasks/ATL-4/transcripts');
+            expect(res.statusCode).toBe(200);
+            const zip = await JSZip.loadAsync(res.rawPayload);
+            expect(Object.keys(zip.files).sort()).toEqual(['manifest.json', 'run-wr-4-checks.json', 'run-wr-4-events.json']);
+            const manifest = JSON.parse(await zip.file('manifest.json')!.async('string'));
+            expect(manifest.runs).toEqual([]);
+        });
+
+        it('the events and checks count toward the size cap', async () => {
+            await seedWorkflowRun('wr-4', 'ATL-4', '2026-01-01T00:00:00Z');
+            // `[]` + `[]` = 4 bytes with no transcript at all.
+            expect(await taskTranscriptZip('ATL-4', 3)).toBe('too_large');
+            expect(typeof (await taskTranscriptZip('ATL-4', 4))).toBe('object');
+        });
+    });
+
     it('j) only a Task exports: a Sub-task or Epic id is 404', async () => {
         const res = await get(view, '/api/tasks/ATL-2/transcripts');
         expect(res.statusCode).toBe(404);
