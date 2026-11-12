@@ -16,7 +16,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { closeTestDb, testDb } from '../_pg-db.js';
 import { sleep } from '../runner-e2e/_replicas.js';
 import { startCluster, type ICluster } from './cluster.js';
-import { startTaskDriver } from './drivers.js';
+import { startApiDriver, startFanout, startSseClients, startTaskDriver, startTerminals } from './drivers.js';
 import { readLoadParams, type ILoadParams } from './params.js';
 import { startSampler, type ISampler } from './sampler.js';
 import { Book, baselineDrift, evaluate, verdict, type IThresholdResult } from './stats.js';
@@ -28,7 +28,17 @@ const STEP_TIMEOUT = (p.warmupMin + p.durationMin + 15) * 60_000;
 
 interface IScenarioResult {
     dir: string;
-    metrics: Record<string, unknown> & { runs_completed: number; runs_failed: number; runs_per_min: number; runner_reconnects: number };
+    metrics: Record<string, unknown> & {
+        runs_completed: number;
+        runs_failed: number;
+        runs_per_min: number;
+        runner_reconnects: number;
+        sse_lost: number;
+        notify_lost: number;
+        term_lost: number;
+        api_errors: number;
+    };
+    counts: { sse_same: number; sse_cross: number; term: number };
     created: number;
     replicaLines: number[];
     thresholds: IThresholdResult[];
@@ -67,12 +77,23 @@ async function runScenario(params: ILoadParams, count: 1 | 2, opts: { kill?: { a
     const c = await startCluster(params, count, dir);
     live = c;
     let killTimer: NodeJS.Timeout | null = null;
+    /** Best-effort stops for a run that fails part way: no drain, just no timers left behind. */
+    const halt: Array<() => unknown> = [];
     try {
         const book = new Book();
         const steadyStart = Date.now();
         book.from = steadyStart + params.warmupMin * 60_000;
         const sampler = startSampler(c, params, dir, book);
+        // Streams and terminals first, so they see every run from the opening burst on.
+        halt.push(() => sampler.stop());
+        const sse = params.sse > 0 ? startSseClients(c, params, book) : null;
+        const terms = params.terminals > 0 ? startTerminals(c, params, book) : null;
+        halt.push(() => sse?.stop(), () => terms?.stop());
+        await watch(sampler, Promise.all([sse?.ready, terms?.ready]));
         const tasks = startTaskDriver(c, params, book);
+        const api = startApiDriver(c, params, book);
+        const fanout = startFanout(c, params);
+        halt.push(() => tasks.abort(), () => api.stop(), () => fanout.stop());
         const kill = opts.kill;
         if (kill) {
             killTimer = setTimeout(() => {
@@ -82,12 +103,16 @@ async function runScenario(params: ILoadParams, count: 1 | 2, opts: { kill?: { a
         }
 
         await watch(sampler, sleep(params.durationMin * 60_000));
+        await watch(sampler, Promise.all([api.stop(), fanout.stop()]));
         await watch(sampler, tasks.stop());
+        await watch(sampler, Promise.all([sse?.stop(), terms?.stop()]));
         // One read per replica after the drain: the bus queue must be empty (T7).
         const end = await watch(sampler, Promise.all(c.replicas.map((_r, i) => sampler.read(i))));
         await sampler.stop();
 
         const replicas = sampler.replicas().map((r, i) => ({ ...r, bus_queue_end: end[i]?.bus.queue ?? r.bus_queue_end }));
+        // A latency with no samples is absent (its thresholds read null), not a vacuous 0.
+        const hist = (name: string) => (book.hist(name).count > 0 ? { [name]: book.hist(name).summary() } : {});
         const metrics = {
             runs_completed: tasks.completed,
             runs_failed: tasks.failed,
@@ -96,6 +121,18 @@ async function runScenario(params: ILoadParams, count: 1 | 2, opts: { kill?: { a
             task_create_errors: tasks.createErrors,
             runs_per_min: tasks.runsPerMin(),
             dispatch_ms: book.hist('dispatch_ms').summary(),
+            ...hist('api_ms'),
+            api_errors: api.errors,
+            fanout_errors: fanout.errors,
+            ...hist('sse_same_ms'),
+            ...hist('sse_cross_ms'),
+            ...hist('sse_cross2_ms'),
+            sse_lost: sse?.lost() ?? 0,
+            sse_streams_dropped: sse?.dropped ?? 0,
+            notify_lost: sse?.notifyLost(tasks.completed) ?? 0,
+            ...hist('term_same_ms'),
+            ...hist('term_cross_ms'),
+            term_lost: terms?.lost() ?? 0,
             audit_rows_per_s: sampler.auditRowsPerS(),
             runner_reconnects: c.runners.reduce((n, r) => n + r.reconnects, 0),
             sample_errors: sampler.errors,
@@ -136,9 +173,17 @@ async function runScenario(params: ILoadParams, count: 1 | 2, opts: { kill?: { a
             ),
         );
         const replicaLines = c.replicas.map((_r, i) => sampler.samples.filter((s) => s.replica === i).length);
-        return { dir, metrics, created: tasks.created, replicaLines, thresholds };
+        const counts = { sse_same: book.hist('sse_same_ms').count, sse_cross: book.hist('sse_cross_ms').count, term: book.hist('term_same_ms').count + book.hist('term_cross_ms').count };
+        return { dir, metrics, created: tasks.created, replicaLines, thresholds, counts };
     } catch (err) {
         if (opts.kill) opts.kill.failedAt = Date.now();
+        for (const h of halt) {
+            try {
+                void Promise.resolve(h()).catch(() => undefined);
+            } catch {
+                /* best effort */
+            }
+        }
         throw err;
     } finally {
         if (killTimer) clearTimeout(killTimer);
@@ -169,6 +214,15 @@ describe('load', () => {
                 expect(r.metrics.runs_completed).toBe(r.created);
                 expect(r.metrics.runner_reconnects).toBe(0);
                 for (const n of r.replicaLines) expect(n).toBeGreaterThanOrEqual(1);
+                expect(r.metrics.sse_lost).toBe(0);
+                expect(r.metrics.notify_lost).toBe(0);
+                expect(r.metrics.term_lost).toBe(0);
+                expect(r.metrics.api_errors).toBe(0);
+                if (count === 2) {
+                    // Review Focus 5: both classes of SSE sample exist, so neither can hide the other.
+                    if (p.sse > 0) expect(r.counts.sse_same > 0 && r.counts.sse_cross > 0).toBe(true);
+                    if (p.terminals > 0) expect(r.counts.term).toBeGreaterThan(0);
+                }
             },
             STEP_TIMEOUT,
         );
