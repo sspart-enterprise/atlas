@@ -267,8 +267,6 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             vapid_public_key=NULL, vapid_private_key_enc=NULL,
             smtp_host=NULL, smtp_port=DEFAULT, smtp_security=DEFAULT, smtp_username=NULL, smtp_password_enc=NULL, smtp_from=NULL,
             guardrails_published_at=NULL,
-            sso_protocol='oidc', saml_idp_entity_id=NULL, saml_idp_sso_url=NULL, saml_idp_certs='{}',
-            saml_email_attribute=NULL, saml_name_attribute=NULL, saml_groups_attribute=NULL, saml_idp_initiated=false,
             linear_api_key_enc=NULL, linear_workspace=NULL, linear_key_owner=NULL
         WHERE id=1
     `.execute(db);
