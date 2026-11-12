@@ -141,6 +141,12 @@ describe('git-providers/bitbucket', () => {
             expect(result).toEqual({ opened: true, url: 'https://bitbucket.org/acme/api/pull-requests/3', alreadyExists: false });
         });
 
+        it('c2) a branch with a quote or backslash is escaped inside the BBQL query', async () => {
+            stubFetch([200, { values: [] }], [201, { links: { html: { href: 'https://bitbucket.org/acme/api/pull-requests/4' } } }]);
+            await bitbucket.pr?.open({ ...openInput(credentialId), branch: 'a"b\\c' });
+            expect(calls[0]?.url).toBe(`${API}/pullrequests?state=OPEN&q=${encodeURIComponent('source.branch.name="a\\"b\\\\c"')}`);
+        });
+
         it('d) an open PR on the branch is updated, not duplicated', async () => {
             stubFetch([200, { values: [{ id: 3, links: { html: { href: 'https://bitbucket.org/acme/api/pull-requests/3' } } }] }], [200, {}]);
             expect(await bitbucket.pr?.open(openInput(credentialId))).toEqual({ opened: false, url: 'https://bitbucket.org/acme/api/pull-requests/3', alreadyExists: true });
@@ -239,6 +245,12 @@ describe('git-providers/bitbucket', () => {
         // The commit lookup or the statuses read failing: no CI reading.
         stubFetch([200, open], [404, {}]);
         expect(await bitbucket.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: 'abc123def456', ci: null });
+        // A resolved hash that is not 40 hex chars, or not this commit's, is a failed lookup.
+        for (const hash of [SHA.toUpperCase(), `${SHA}0`, 'f'.repeat(40), 7]) {
+            stubFetch([200, open], [200, { hash }]);
+            expect(await bitbucket.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: 'abc123def456', ci: null });
+            expect(calls).toHaveLength(2);
+        }
         stubFetch([200, open], [200, { hash: SHA }], [500, {}]);
         expect(await bitbucket.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: SHA, ci: null });
         stubFetch([200, { state: 'MERGED', source: { commit: { hash: 'abc123def456' } } }]);

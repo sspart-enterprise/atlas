@@ -103,7 +103,8 @@ export const bitbucket: GitProvider = {
             // handled, on the full SHA (commit/{hash} resolves the short form).
             const commit = await bbRequest<{ hash?: unknown }>(base, 'GET', `${repo}/commit/${encodeURIComponent(read.headSha)}`, token);
             const sha = commit.ok ? commit.body.hash : undefined;
-            if (typeof sha !== 'string') return read;
+            // Only this commit's full SHA: anything else is a failed lookup, never CI to act on.
+            if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha) || !sha.startsWith(read.headSha)) return read;
             // ponytail: first page only (100 statuses), as fetchGithubCi; page when a repo posts more.
             const statuses = await bbRequest<{ values?: unknown }>(base, 'GET', `${repo}/commit/${encodeURIComponent(sha)}/statuses?pagelen=100`, token);
             const values = statuses.ok && Array.isArray(statuses.body.values) ? (statuses.body.values as BbStatus[]) : null;
@@ -119,7 +120,8 @@ export const bitbucket: GitProvider = {
             const { branch, title, body } = input;
             return bbOpen(input, bitbucket, {
                 async findOpen(token) {
-                    const q = encodeURIComponent(`source.branch.name="${branch}"`);
+                    // git allows `"` and `\` in a branch name; inside a BBQL string both must be backslash-escaped.
+                    const q = encodeURIComponent(`source.branch.name="${branch.replace(/["\\]/g, '\\$&')}"`);
                     const r = await bbRequest<{ values?: unknown }>(base, 'GET', `${repo}/pullrequests?state=OPEN&q=${q}`, token);
                     const pr = (r.ok && Array.isArray(r.body.values) ? r.body.values[0] : undefined) as (BbPr & { id?: unknown }) | undefined;
                     const url = pr?.links?.html?.href;
