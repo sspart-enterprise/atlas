@@ -14,13 +14,13 @@ The GitHub and GitLab bridges share one engine, `services/issue-bridge.ts`. That
 1. **An API key, not an OAuth app.** An org admin pastes a Linear personal API key. OAuth needs a registered app, a redirect and refresh tokens, and the spec asks for a key.
 2. **One key per org**, sealed with `seal()` in `org_settings.linear_api_key_enc` and never returned (only `ILinearConnection`). Saving probes `viewer` and refuses a key Linear rejects. The workspace and owner names are stored then, so a GET makes no Linear call. Setting or clearing it is audited as `org.update` with `set`/`unset` only.
 3. **A source is one team, 1–10 labels, an optional workflow and 1–20 repos.** A Linear issue names no repo, so the source does, as a Jira source does. An issue must carry every label (ignoring case). At most 20 sources per project. The label is the approval: the source's creator owns the Tasks it imports.
-4. **Import filter:** the team, all labels, and a state type that is not `triage`, `completed` or `canceled`. Later polls ask for `updatedAt > last_sync_at − 2 min` in any state, so a move to done is seen.
+4. **Import filter:** the team, all labels, and a state type that is not `triage`, `completed` or `canceled`. Later polls ask for `updatedAt > watermark − 2 min` in any state, so a move to done is seen. The watermark is the start of the last pass that read everything since the one before: a failed, skipped or capped pass leaves it, so an issue finished in Linear during an outage is still followed after recovery, and a pass that hit the 250-issue cap does not skip what it did not read.
 5. **Trust:** an author is trusted when `creator` is a non-guest user. An issue from an integration (`creator: null`) or a guest is imported once and never refreshed. Only comments by non-guest users that Atlas did not post are imported.
 6. **Text is refreshed only while the Task is `draft` or `ready`, and only if it was not edited in Atlas** (ADR 0039 decision 7).
 7. **Status mapping is two rules, not a table.** At `done`, the issue moves to the team's `completed` state with the lowest `position`. An issue moved to `completed` or `canceled` while its Task is `draft` or `ready` moves the Task to Draft and notifies. Every other change is stored and ignored. A status map like Jira's is not copied.
 8. **Milestone comments** use `milestoneLine` and list every PR of the Task at `in_review` and `done`. A Linear workspace is private, so ADR 0039's own-repo filter is not needed.
 9. **Polling every 5 minutes, no webhooks.** The server is often unreachable from the internet (ADR 0039 decision 9). If a webhook is ever added, it must verify the `Linear-Signature` HMAC and its timestamp.
-10. **Rows are keyed by Linear's issue UUID**, not by `ENG-123`. An issue moved to another team keeps its row. Its stored identifier and the Task's link are refreshed by whichever source lists it. A row whose source was deleted is claimed by the next source that sees it.
+10. **Rows are keyed by Linear's issue UUID**, not by `ENG-123`. An issue moved to another team keeps its row. Its stored identifier and the Task's link are refreshed by whichever source lists it. A row whose source was deleted is claimed by the next source **in the Task's project** that sees it; a source in another project leaves it alone.
 11. **UI:** a fourth card on the project's Trackers tab (`?tab=jira`). An org admin sets the key on that card. Everyone else sees whether a key is set and whose it is.
 12. **Test override** `ATLAS_LINEAR_API_URL`, under the shared loopback-only, test-run-only guard (`testApiBase` in `git-providers/host-env.ts`).
 
@@ -35,12 +35,20 @@ Nothing yet. The client was written from Linear's documented GraphQL schema with
 - L3: `User.guest` exists.
 - L4: `team.states` nodes carry `type` and `position`.
 - L5: the HTTP status and `extensions.code` for a bad key.
-- L6: the shape of a rate-limit error.
+- L6: the shape of a rate-limit error, and its reset header (a later wave honours it).
+- `viewer { name organization { name } }` resolves (the key probe and the card's names).
+- `issue(id:)` accepts the issue's UUID (comments are read by UUID).
+- `commentCreate(input: { issueId, body })` returns `{ success, comment { id } }`, and `issueUpdate(id, input: { stateId })` returns `{ success }`.
+- A comment on a deleted issue answers "Entity not found" (or code `NOT_FOUND`): the client maps it to `not_found`, and the push gives that comment up.
+- `issues(orderBy: updatedAt)` sorts newest first. The direction is assumed; a capped pass keeps the watermark either way, so a wrong direction costs progress, not issues.
+- `teams(first: 100, after:)` pages with `pageInfo { hasNextPage endCursor }`.
 
 ## Consequences
 
 - An issue reaches Atlas up to 5 minutes after it is labelled. **Sync now** on the card pulls at once.
-- Comments appear as the person whose key it is. If that person leaves Linear, the next pass fails with the credential message and notifies once. The upgrade path is an OAuth app with `actor=app`.
+- Comments appear as the person whose key it is. If that person leaves Linear, the next pass fails with the credential message and notifies once per failing streak: push notes appended to the source's message do not count as a new failure. Disconnecting the key on purpose shows `Source skipped: Linear is not connected.` on each source and notifies nobody. The upgrade path is an OAuth app with `actor=app`.
 - Any project admin can add a source for any team the key can see. Use a key whose owner sees only the teams Atlas should import from.
 - Each source makes one GraphQL call per poll, plus one per new or changed issue to read its comments. At `done`, a pass makes one call per team to find the completed state, plus a comment and a move per issue.
 - An issue moved to another team after import is moved to done in its source's team. If that fails, the failure is noted on the source and not retried.
+- A milestone comment Linear refuses is retried each pass up to 5 times (`linear_issues.push_failures`); a comment on a deleted issue is given up at once. Giving up marks that status as pushed, so the Task's next status change tries once more.
+- Removing a repo from the project strips it from every Linear source's repos, as for Jira sources.

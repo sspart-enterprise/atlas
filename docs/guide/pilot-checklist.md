@@ -82,4 +82,41 @@ Fill in **Pass when** as you go. If a step fails, send us what its last column a
 | Send to rsyslog or syslog-ng over TLS on port 6514, with your CA pasted into the sink. Raise the receiver's message size limit. | Events are searchable with the `atlas@32473` structured data, and a large event (a long `detail`) arrives whole. | The receiver's log, its size limit, the sink's last error. |
 | Stop the receiver for 10 minutes while changes are made in Atlas, then start it. Then, on a two-replica install (`install.md` §7a), kill the replica while the backlog drains. | Nothing is lost: every event is in the SIEM after the receiver is back (duplicates are fine and share an id), also after the replica kill. | The count of events expected against found, and the sink's pending and dead counts. |
 
-The pilot is done when P1–P9 pass or each failure has an issue with what was sent.
+## P10 Linear (skip if you do not use Linear)
+
+Atlas's Linear client was written from Linear's documented GraphQL schema, with no workspace to try it on (ADR 0046). Use a key whose owner sees only the teams Atlas should import from.
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| L1: on the project's Trackers tab, connect a Linear personal API key. | The card shows the workspace and the key owner's names (`viewer.organization`), with no `Bearer` prefix on the key. | The card's message and the API log line (no key). |
+| L5: connect a revoked or mistyped key. | It is refused with "Linear refused this API key". | The HTTP status and the error's `extensions.code`. |
+| L2: add a source for one team with a label, then **Sync now**. Add a second label the issue lacks and sync again. | The first sync imports `[ENG-n] …` with a Related link to the issue; with the extra label nothing new is imported. | The source's last sync message. |
+| L3: label an issue created by a guest, and one by a member. | Both import; only the member's issue is refreshed when its text changes in Linear. | Both identifiers and the Task descriptions. |
+| Teams: on a workspace with more than 100 teams, open **Add Linear source**. | Every team is offered. | The team count and the last team offered. |
+| Move the Task through Ready, In progress, In review and Done. | One Atlas comment per milestone on the issue (`commentCreate`). | The issue's comment history. |
+| L4: at Done. | The issue moves to the team's lowest-position completed state (`issueUpdate` with `stateId`), and the next poll moves and notifies nothing. | The team's workflow states and the source's message. |
+| Move an imported issue to another team. | The Task's link shows the new identifier; the issue is not imported again. | Both identifiers. |
+| Complete an issue in Linear while its Task is Ready. | The Task moves to Draft with one notification. | The notification list. |
+| With the key disconnected, complete an issue in Linear, then reconnect and wait a poll. | The Task still moves to Draft. Disconnecting notified nobody. | The source's message before and after. |
+| Revoke the key in Linear while a Task has an unsent milestone comment, and wait for two polls. | One "Linear sync failed" notification across both passes. | The notification list and the source's message. |
+| Delete an imported issue in Linear, then move its Task. | One "Could not comment … (gave up on this update)" note, and no further comment attempts for that status. | Linear's error text (`message`, `extensions.code`). |
+| L6: sync until Linear rate-limits the key (or ask Linear support for the limit). | The source shows "Linear rate limit reached; the next sync retries" and recovers. | The error body and the rate-limit reset headers. |
+| On a team with more than 250 matching issues, sync once. | The note "Read 250 issues only (the page cap)" appears; the 250 imported are the most recently updated (`orderBy: updatedAt` is newest first). | The updated dates of the first and last issue imported. |
+
+## P11 Gemini CLI (skip if you do not use Gemini)
+
+Atlas's Gemini support was read from the `@google/gemini-cli@0.68.0` package source and never run against a logged-in CLI (ADR 0047).
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| Log in to Gemini on a runner (`gemini` once, interactively, or `GEMINI_API_KEY`), then run one Task with the Gemini CLI. | The Task reaches a PR. | The run's stderr and `gemini --version`. |
+| Save that run's raw stream (`-o stream-json`). | Its events nest as ADR 0047 G4 lists (`init`, `message`, `tool_use`, `tool_result`, `result` with `stats.models`), the run detail shows the tools and the files written, and `git status` in the worktree is clean (no `.gemini/`). Send us the stream: it becomes the parser's fixture. | The saved stream (no secrets). |
+| Watch the Atlas MCP server's log during the run. | Its requests carry `Authorization: Bearer <token>`: the settings file's `${ATLAS_RUN_TOKEN}` was expanded. | The request headers with the token masked. |
+| Run a Task on a runner with no Gemini login. | It fails at once with exit code 41 and Gemini's "Please set an Auth method" text, without prompting. | The exit code and stderr. |
+| Run one in a folder Gemini does not trust, with Atlas's `--skip-trust` removed (or note that it is present). | With `--skip-trust` the run proceeds; without it, exit code 55. | The exit code and stderr. |
+| Open a Gemini terminal, close it, then **Resume**. | The same session resumes (`--resume <uuid>`). | The terminal's first lines. |
+| Run one Task on `gemini-2.5-pro` and one on `gemini-3.5-flash`. | The model names are the ones your login is served, and each Task's cost matches Google's price list for that period within 5%. `gemini-3.5-flash` is priced at the Gemini 3 Flash list price as a stand-in. | Both costs, the token counts, and Google's prices. |
+
+The OpenCode CLI spike (Wave 10 Task 13) is deferred, because `opencode` is not installed here. OpenCode support (Task 14) follows only if that spike passes.
+
+The pilot is done when P1–P11 pass, or each failure has an issue with what was sent. P10 and P11 apply only if you use Linear or Gemini.

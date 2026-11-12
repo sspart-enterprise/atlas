@@ -69,6 +69,9 @@ Each feature in the release has its own row, proven both by tests and once by ha
 | Audit export (CSV / NDJSON, filters) | test phase (pending): `audit.test.ts`, `users.test.ts`, `AdminAudit.test.tsx`, `e2e/pages/admin-audit.spec.ts` | open the CSV in Excel: a cell `=1+1` shows as text |
 | Log streaming (ADR 0045) | test phase (pending): the G17 tests, plus the load/soak and replica-kill proofs | point a sink at the customer's real SIEM (P9) |
 | Transcript export gaps | test phase (pending): `tasks.test.ts` g–h, `TerminalHistory.test.tsx`, `e2e/flows/transcript-export.spec.ts` | export a Task that parked once: its zip has the park in `run-…-events.json` |
+| Linear bridge (ADR 0046) | test phase (pending): `linear-api.test.ts`, `linear-sync.test.ts`, `routes/linear.test.ts`, `ProjectLinearCard.test.tsx`, `e2e/flows/linear-bridge.spec.ts` against the fake Linear API (port 6090); functional-checklist G18 | on a real Linear workspace with a narrowly scoped key: one labelled issue becomes a Task, gets its milestone comments and lands in the team's completed state; the rest is pilot P10 |
+| Gemini CLI (ADR 0047) | test phase (pending): `dialects.test.ts` (Gemini argv), `gemini-output-parser.test.ts`, `gemini-model-pricing.test.ts`, `runner-exec.test.ts`, `runner-process.e2e.ts` Gemini cases a–c with a fake `gemini`; functional-checklist G8c | on a runner with a real Gemini login (`@google/gemini-cli@0.68.0`): a `quick` Task whose Coder runs on Gemini ends in a PR, and its run page shows tokens, a list-price cost and a readable timeline; the rest is pilot P11 |
+| OpenCode CLI | deferred: the Wave 10 spike (Task 13) needs an `opencode` CLI and a provider login, neither available here; OpenCode support (Task 14) follows only if the spike passes. ADR 0048 stays reserved | — |
 
 ## 7. Hygiene
 
@@ -80,13 +83,14 @@ Each feature in the release has its own row, proven both by tests and once by ha
 
 ## The last 5% — not provable in-house
 
-The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot-checklist.md) (P1–P9).
+The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot-checklist.md) (P1–P11).
 
 - A real corporate IdP (group claims, conditional access) — mocked by `_mock-oidc.ts`.
 - Corporate proxies between runner and server; GitHub Enterprise Server.
 - Real GitLab (gitlab.com and self-managed) and a real `glab`; a real generic git host (Gitea, Azure Repos) — mocked by the fake GitLab API (port 6093), `fake-glab.cjs` and a local bare origin.
 - Real Bitbucket Cloud and Bitbucket Data Center (fakes on ports 6095 and 6096); the pilot checklist rows are in P3b.
-- Real Claude / Copilot / Codex CLIs and their billing (every test uses fakes on purpose; Codex's event and rollout formats are also unverified against a live run, see section 6).
+- Real Claude / Copilot / Codex / Gemini CLIs and their billing (every test uses fakes on purpose; Codex's and Gemini's event formats are also unverified against a live run, see section 6 and pilot P11).
+- A real Linear workspace — the client was written from Linear's documented schema (pilot P10).
 - A real SAML IdP and SCIM client (Okta, Entra ID) — mocked by `_mock-saml.ts` and `_scim-requests.ts` (pending test phase).
 - Windows PowerShell 5.1 setup scripts, and `scripts/bootstrap.ps1`.
 - Load: many runners and concurrent Tasks against one server.
