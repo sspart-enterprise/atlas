@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { ICommandRunPayload, ICommandRunResult } from '@atlas/shared';
+import { withJobEnv } from './env-file.js';
 import { checkoutLayout } from './layout.js';
 
 const exec = promisify(execFile);
@@ -43,10 +44,18 @@ export async function killTree(pid: number | undefined): Promise<void> {
     }
 }
 
-/** Every secret value long enough to be a real token becomes `***`. */
+/**
+ * Every secret value long enough to be a real token becomes `***`. A multi-line value (a PEM)
+ * is also masked line by line, since streamed output is masked one line at a time (F11).
+ */
 export function redact(text: string, values: readonly string[]): string {
+    const all = new Set<string>();
+    for (const v of values) {
+        if (v.length >= REDACT_MIN_LENGTH) all.add(v);
+        if (v.includes('\n')) for (const line of v.split(/\r?\n/)) if (line.trim().length >= 8) all.add(line.trim());
+    }
     let out = text;
-    for (const v of values) if (v.length >= REDACT_MIN_LENGTH) out = out.split(v).join('***');
+    for (const v of [...all].sort((a, b) => b.length - a.length)) out = out.split(v).join('***');
     return out;
 }
 
@@ -57,13 +66,13 @@ export function redact(text: string, values: readonly string[]): string {
  */
 function commandEnv(): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = {};
+    // The env file goes on top of the allowlist: the user put it there on purpose, and its values are masked (ADR 0049).
     for (const [key, value] of Object.entries(process.env)) {
         if (value === undefined) continue;
         if (/^(PATH|Path|HOME|USERPROFILE|SHELL|LANG|LC_ALL|TMPDIR|TEMP|TMP|TERM|USER|LOGNAME|SystemRoot|ComSpec|PATHEXT)$/.test(key)) env[key] = value;
         else if (/^(NODE_|npm_config_prefix$|VOLTA_|NVM_|ASDF_|PNPM_HOME$|COREPACK_)/.test(key)) env[key] = value;
     }
-    env['CI'] = '1';
-    return env;
+    return withJobEnv(env, { CI: '1' });
 }
 
 function tail(text: string): string {

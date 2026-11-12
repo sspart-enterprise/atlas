@@ -9,6 +9,7 @@ import type {
     IGitOpResult,
     IRunnerRepo,
 } from '@atlas/shared';
+import { withJobEnv } from './env-file.js';
 import { checkoutLayout, clonePath } from './layout.js';
 
 const exec = promisify(execFile);
@@ -17,7 +18,8 @@ const exec = promisify(execFile);
 // and commit identity. Only GIT_TERMINAL_PROMPT=0 is kept, so a missing login
 // fails fast instead of hanging a job on a prompt nobody sees.
 function gitEnv(): NodeJS.ProcessEnv {
-    return { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+    // The env file carries HTTPS_PROXY and friends into every push and clone.
+    return withJobEnv(process.env, { GIT_TERMINAL_PROMPT: '0' });
 }
 
 async function git(cwd: string, args: string[], timeoutMs = 300_000): Promise<string> {
@@ -188,7 +190,7 @@ async function openPr(path: string, branch: string, base: string, title: string,
  * else its config, else its default), whatever host the server named.
  */
 export async function assertGlabHost(host: string): Promise<void> {
-    const { stdout } = await exec('glab', ['config', 'get', 'host'], { timeout: 15_000, windowsHide: true });
+    const { stdout } = await exec('glab', ['config', 'get', 'host'], { env: gitEnv(), timeout: 15_000, windowsHide: true });
     const own = stdout.toString().trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '').toLowerCase();
     if (host.toLowerCase() !== own) throw new Error(`${host} is not the GitLab host this runner's glab uses (${own}). Set GITLAB_HOST on the runner to change it.`);
 }

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { IRepoOpPayload, IRepoOpResult } from '@atlas/shared';
+import { withJobEnv } from './env-file.js';
 import { ensureClone, withRepoLock } from './git.js';
 
 const exec = promisify(execFile);
@@ -20,7 +21,7 @@ const SCRIPT_OUTPUT_CAP = 1_000;
 const STAGED_BY_ATLAS = [':(exclude).atlas', ':(glob,exclude).claude/commands/atlas-*', ':(glob,exclude).github/prompts/atlas-*'];
 
 async function git(cwd: string, args: string[]): Promise<string> {
-    const { stdout } = await exec('git', args, { cwd, maxBuffer: 64 * 1024 * 1024, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+    const { stdout } = await exec('git', args, { cwd, maxBuffer: 64 * 1024 * 1024, windowsHide: true, env: withJobEnv(process.env, { GIT_TERMINAL_PROMPT: '0' }) });
     return stdout.toString();
 }
 
@@ -41,7 +42,7 @@ function runScript(bodySh: string, evidence: Record<string, string>): Promise<IR
     writeFileSync(join(dir, 'check.sh'), bodySh);
     return new Promise<IRepoOpResult>((resolve) => {
         let out = '';
-        const child = spawn('bash', ['check.sh'], { cwd: dir, windowsHide: true });
+        const child = spawn('bash', ['check.sh'], { cwd: dir, windowsHide: true, env: withJobEnv(process.env) });
         const timer = setTimeout(() => {
             child.kill('SIGKILL');
             resolve({ kind: 'errored', reason: `the script ran past ${SCRIPT_TIMEOUT_MS / 1000}s` });

@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import type { IPromptOneshotPayload, IPromptOneshotResult } from '@atlas/shared';
+import { withJobEnv } from './env-file.js';
 import { cliBinary, shellSpawn } from './probe.js';
 
 const TIMEOUT_MS = 300_000;
@@ -14,16 +15,16 @@ const TIMEOUT_MS = 300_000;
 export function promptOneshot(p: IPromptOneshotPayload, aiEnabled: boolean, signal: AbortSignal): Promise<IPromptOneshotResult> {
     if (!aiEnabled) return Promise.resolve({ simulated: true });
     const args = ['--print', '--model', p.model, '--output-format', p.format, ...(p.format === 'stream-json' ? ['--verbose'] : [])];
-    const env: NodeJS.ProcessEnv = {
-        ...process.env,
-        ...(p.cli === 'ollama'
+    const env = withJobEnv(
+        process.env,
+        p.cli === 'ollama'
             ? {
                   ANTHROPIC_BASE_URL: process.env['ATLAS_OLLAMA_BASE_URL'] || 'http://localhost:11434',
                   ANTHROPIC_AUTH_TOKEN: 'ollama',
                   ANTHROPIC_API_KEY: '',
               }
-            : {}),
-    };
+            : {},
+    );
     return new Promise((resolve, reject) => {
         const s = shellSpawn(cliBinary(p.cli), args);
         const child = spawn(s.file, s.args, {

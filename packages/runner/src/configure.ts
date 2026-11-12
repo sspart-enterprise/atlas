@@ -3,6 +3,7 @@ import { homedir, hostname } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import type { CliDialect, IRunnerDeviceCode, IRunnerDeviceToken } from '@atlas/shared';
 import { saveConfig, type IRunnerConfig } from './config.js';
+import { ENV_FILE_HEADER } from './env-file.js';
 import { probeCapabilities } from './probe.js';
 
 export interface IConfigureOptions {
@@ -116,6 +117,14 @@ export async function configureRunner(opts: IConfigureOptions): Promise<IRunnerC
             proxy_port: opts.proxyPort ?? 4500,
         };
         const file = saveConfig(config);
+        const envPath = join(dirname(file), 'env');
+        try {
+            // 'wx': never overwrite the user's own env file on a re-configure.
+            writeFileSync(envPath, ENV_FILE_HEADER, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+        } catch (err) {
+            if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+        }
+        log(`Machine-only variables for this runner's jobs (JAVA_HOME, HTTPS_PROXY, …): ${envPath}`);
         await registerMcp(config, opts, log);
         log(`Runner "${config.name}" is connected. Config: ${file}`);
         log('Agent steps run your real AI CLIs (set ATLAS_AI_ENABLED=false when you start it to simulate them).');

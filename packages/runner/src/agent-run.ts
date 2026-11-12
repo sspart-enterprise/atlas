@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { atlasMcpConfigJson, CLI_DIALECT, CLI_DIALECTS, type IAgentRunPayload, type IAgentRunResult, type ICliDialectSpec } from '@atlas/shared';
 import { killTree, redact } from './command.js';
+import { lineBuffer, longestMaskedValue, maskEnvText, withJobEnv } from './env-file.js';
 import { ensureGeminiAtlasServer } from './gemini-home.js';
 import { checkoutLayout } from './layout.js';
 import { cliBinary, shellSpawn } from './probe.js';
@@ -59,6 +60,7 @@ export async function runSetup(cwd: string, script: string, values: readonly str
             timeout: Number(process.env['ATLAS_SETUP_TIMEOUT_MS']) || 300_000,
             maxBuffer: 8 * 1024 * 1024,
             windowsHide: true,
+            env: withJobEnv(process.env),
         });
         return null;
     } catch (err) {
@@ -144,14 +146,13 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
         mcp: { url: `${ctx.proxyUrl}/mcp`, configJson, configFile: mcpConfig },
         userMcpServers: payload.item_attached ? userMcpServers(spec) : [],
     });
-    const env: NodeJS.ProcessEnv = {
-        ...process.env,
+    // After the process.env spread and the env file, so neither can bill a local Ollama run or redirect Atlas.
+    const env = withJobEnv(process.env, {
         GIT_TERMINAL_PROMPT: '0',
         ATLAS_API_URL: ctx.proxyUrl,
         ATLAS_RUN_TOKEN: payload.run_token,
         // Expanded by Gemini's `atlas` settings entry; the other CLIs get the URL by file or flag.
         ATLAS_MCP_URL: `${ctx.proxyUrl}/mcp`,
-        // After the process.env spread, so a shell ANTHROPIC_API_KEY cannot bill a local Ollama run.
         ...(agent.cli === 'ollama'
             ? {
                   ANTHROPIC_BASE_URL: process.env['ATLAS_OLLAMA_BASE_URL'] || 'http://localhost:11434',
@@ -161,7 +162,7 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
                   ANTHROPIC_DEFAULT_HAIKU_MODEL: agent.model,
               }
             : {}),
-    };
+    });
     const s = shellSpawn(cliBinary(agent.cli), args);
     const child = spawn(s.file, s.args, {
         cwd,
@@ -180,18 +181,28 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
             output.push(clean);
             ctx.onLine(stream, clean);
         };
+        // Per line, not per chunk: a value split across two chunks would escape the mask (F11).
+        const stderr = lineBuffer(
+            (line) => {
+                if (line.trim()) emit('stderr', `[stderr] ${line}`);
+            },
+            (text) => maskEnvText(redact(text, payload.redact)),
+            () => Math.max(longestMaskedValue(), ...payload.redact.map((v) => v.length)),
+        );
         const finish = (exit: number | null) => {
             if (done) return;
             done = true;
             if (grace) clearTimeout(grace);
+            stderr.end();
             if (buf.trim()) emit('stdout', buf);
             resolve({ exit, output: output.join('\n') });
         };
         ctx.signal.addEventListener('abort', () => {
             void killTree(child.pid).then(() => finish(null));
         });
-        child.stdout.on('data', (chunk: Buffer) => {
-            buf += chunk.toString();
+        // stdout stays whole-line with no cap: a stream-json line is parsed by the server and can be megabytes.
+        child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+            buf += chunk;
             for (let i = buf.indexOf('\n'); i !== -1; i = buf.indexOf('\n')) {
                 const line = buf.slice(0, i).replace(/\r$/, '');
                 buf = buf.slice(i + 1);
@@ -204,9 +215,7 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
                 }
             }
         });
-        child.stderr.on('data', (chunk: Buffer) => {
-            for (const line of chunk.toString().split(/\r?\n/)) if (line.trim()) emit('stderr', `[stderr] ${line}`);
-        });
+        child.stderr.setEncoding('utf8').on('data', stderr.push);
         child.on('exit', (code) => finish(code));
         child.on('error', (err) => {
             emit('stderr', `[ERROR] ${(err as NodeJS.ErrnoException).code === 'ENOENT' ? `[error-kind:cli_not_installed:{"binary":"${spec.binary.name}"}] ` : ''}${err.message}`);

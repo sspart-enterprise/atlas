@@ -24,6 +24,8 @@ src/
 │                    each start (gemini-home.ts), and outside Atlas the proxy would
 │                    answer 401
 ├── config.ts      → config file load/save (ATLAS_RUNNER_HOME moves the root)
+├── env-file.ts    → the runner's env file (~/.atlas-runner/<name>/env): parse, 0600 check, withJobEnv for every
+│                    spawn, and the masks applied to everything the runner reports (ADR 0049)
 ├── client.ts      → startRunner(): socket, hello/heartbeat/reconnect, job dispatch, result buffer
 ├── layout.ts      → where a run's clones and checkouts live (deterministic from repos + branch)
 ├── git.ts         → checkout.prepare and git.op (per-repo lock); openPr through gh, or glab for `provider: 'gitlab'`
@@ -51,6 +53,15 @@ CLI argv comes from `CLI_DIALECTS` in `@atlas/shared`; per-dialect disk paths ar
 - Every job handler must be idempotent on a resent `job.start` (`client.ts` already dedupes by id).
 - Agent steps run the real CLIs by default; only `ATLAS_AI_ENABLED=false` makes them simulated.
 - `glab` only ever talks to the GitLab host it is configured for (`glab config get host`: `GITLAB_HOST`, else its config, else its default). `assertGlabHost` refuses an MR or repo URL on any other host before glab runs, because a `GITLAB_TOKEN` in the env would go to whatever host glab is pointed at. `openPr` passes the server's repo URL as `--repo` (the host just checked), and `glab api` gets `--hostname=<host>` as one argv token. Never pass a token in argv. A self-managed GitLab needs `GITLAB_HOST` set on the runner.
+
+## The env file (ADR 0049)
+
+`~/.atlas-runner/<name>/env` (`runnerDir(name)` + `/env`; `ATLAS_RUNNER_HOME` moves it) holds machine-only variables: `JAVA_HOME`, `HTTPS_PROXY`, a private registry token. `configure` creates it empty with a header at 0600 and never overwrites it. Format: `KEY=VALUE` per line, `#` comments, optional `export `, one pair of matching quotes stripped, last key wins; a bad line is skipped with `env file line <n> ignored: <why>`. On POSIX a file others can read stops `run`: `<path> is readable by other users. Run: chmod 600 <path>`.
+
+- **Every spawn** goes through `withJobEnv(base, atlas)`: agent runs, terminals, one-shots, `command.run` (on top of its allowlist), setup scripts, every `git`/`gh`/`glab` call (`git.ts`, `repo-op.ts`, `local-rpc.ts`), the test check script and the probe. Never spawn with a bare `process.env`.
+- **Precedence**, lowest first: the runner's own env (or `command.run`'s allowlist), the env file, Atlas's own variables (`ATLAS_API_URL`, `ATLAS_RUN_TOKEN`, `ATLAS_MCP_URL`, `ATLAS_CLI_SESSION_ID`, `GIT_TERMINAL_PROMPT`, `CI`, the Ollama overrides), which always win. A setup script that exports a key wins for its job.
+- **Values never leave the machine.** Only the key names and the path go in `hello`/`capabilities`. `client.ts` `maskOutgoing` masks every value of 8+ chars (4+ when the key looks secret: `TOKEN|SECRET|PASS|KEY|AUTH|CRED`), raw, JSON-escaped and URL-encoded, as `***` in job event lines, a failed job's error, a result's text keys (`maskJobResult`: `output`, `reason`, `transcript`, `stdout`, `stderr`, `diff`, `collect_error`, `message`, `text`; never structural keys like `path`, `base_sha`, `cwd`, `url`) and the capability frames. Shorter values are logged locally by key name only. Streams are split per line (`lineBuffer`, UTF-8 decoded) so a value is never cut between two messages. PTY bytes are not masked (the owner's own screen, never stored).
+- `ATLAS_RUNNER_TOOLS` (comma-separated, read only by the runner) adds toolchains to the probe.
 
 ## Distribution
 

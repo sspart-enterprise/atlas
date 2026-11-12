@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { IFsEntry, ILocalRpcPayload, ILocalRpcResult } from '@atlas/shared';
+import { withJobEnv } from './env-file.js';
 import { assertGlabHost } from './git.js';
 import { clonePath } from './layout.js';
 
@@ -57,7 +58,7 @@ async function glabMrView(url: string): Promise<ILocalRpcResult> {
     const [host, path, iid] = [m[1]!.toLowerCase(), m[2]!, m[3]!];
     await assertGlabHost(host);
     // One argv token: a host can never be read as another flag. No shell.
-    const api = async (endpoint: string) => (await exec('glab', ['api', `--hostname=${host}`, endpoint], { timeout: 30_000, windowsHide: true })).stdout.toString();
+    const api = async (endpoint: string) => (await exec('glab', ['api', `--hostname=${host}`, endpoint], { env: withJobEnv(process.env), timeout: 30_000, windowsHide: true })).stdout.toString();
     const project = `projects/${encodeURIComponent(path)}`;
     const mr = JSON.parse(await api(`${project}/merge_requests/${iid}`)) as { head_pipeline?: { id?: unknown; status?: string } | null };
     const pipeline = mr.head_pipeline;
@@ -104,7 +105,7 @@ export async function localRpc(workspace: string, p: ILocalRpcPayload, opener: O
             if (p.provider === 'gitlab') return glabMrView(p.url);
             // A URL, never an option: argv goes to gh as is, with no shell.
             if (!/^https?:\/\//.test(p.url)) throw new Error('Not a pull request URL');
-            const { stdout } = await exec('gh', ['pr', 'view', p.url, '--json', p.fields.join(',')], { timeout: 30_000, windowsHide: true });
+            const { stdout } = await exec('gh', ['pr', 'view', p.url, '--json', p.fields.join(',')], { env: withJobEnv(process.env), timeout: 30_000, windowsHide: true });
             return { json: stdout };
         }
     }

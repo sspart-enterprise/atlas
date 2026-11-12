@@ -4,6 +4,7 @@ import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:pa
 import { spawn as ptySpawn, type IPty } from 'node-pty';
 import { atlasMcpConfigJson, CLI_DIALECT, CLI_DIALECTS, TERMINAL_COLS, TERMINAL_ROWS, type AgentCli, type CliDialect, type ITerminalJobPayload, type ITerminalJobResult, type RunnerToServer } from '@atlas/shared';
 import { runSetup, writeFiles } from './agent-run.js';
+import { withJobEnv } from './env-file.js';
 import { ensureGeminiAtlasServer, geminiSessionResumable } from './gemini-home.js';
 import { checkoutLayout } from './layout.js';
 import { cliBinary } from './probe.js';
@@ -39,7 +40,8 @@ function windowsSpawn(binary: string, args: string[]): { binary: string; args: s
 function onPath(bin: string): boolean {
     if (/[\\/]/.test(bin)) return existsSync(bin);
     const exts = process.platform === 'win32' ? ['', ...(process.env['PATHEXT'] ?? '.EXE;.CMD;.BAT').split(';')] : [''];
-    return (process.env['PATH'] ?? '').split(delimiter).some((dir) => dir && exts.some((ext) => existsSync(join(dir, bin + ext))));
+    // The env file may put the CLI's folder on PATH.
+    return (withJobEnv(process.env)['PATH'] ?? '').split(delimiter).some((dir) => dir && exts.some((ext) => existsSync(join(dir, bin + ext))));
 }
 
 function encodeClaudeProjectDir(absPath: string): string {
@@ -259,8 +261,7 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
                 cols: TERMINAL_COLS,
                 rows: TERMINAL_ROWS,
                 cwd,
-                env: {
-                    ...process.env,
+                env: withJobEnv(process.env, {
                     ...(p.cli === 'ollama'
                         ? {
                               ANTHROPIC_BASE_URL: process.env['ATLAS_OLLAMA_BASE_URL'] || 'http://localhost:11434',
@@ -276,7 +277,7 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
                     ATLAS_API_URL: ctx.proxyUrl,
                     ATLAS_RUN_TOKEN: p.session_token,
                     ATLAS_MCP_URL: `${ctx.proxyUrl}/mcp`,
-                } as Record<string, string>,
+                }) as Record<string, string>,
             });
         } catch (err) {
             ctx.revokeToken(p.session_token);

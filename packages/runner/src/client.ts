@@ -21,6 +21,7 @@ import {
 import { runAgent } from './agent-run.js';
 import { runCommand } from './command.js';
 import { runnerDir } from './config.js';
+import { maskEnvText, maskEnvValues, maskJobResult, readEnvFile, setEnvFile } from './env-file.js';
 import { gitOp, prepareCheckout } from './git.js';
 import { startMcpProxy, type IMcpProxy } from './mcp-proxy.js';
 import { probeCapabilities } from './probe.js';
@@ -70,10 +71,33 @@ interface ILiveJob {
     controller: AbortController;
 }
 
+/**
+ * Env-file values never reach the server (ADR 0049): masked in job event lines, a failed job's
+ * error, a result's text fields, and the probe text in `hello`/`capabilities`. PTY bytes are
+ * the session owner's own screen and pass as they are (F14).
+ */
+function maskOutgoing(msg: RunnerToServer): RunnerToServer {
+    switch (msg.type) {
+        case 'job.event':
+            return { ...msg, lines: maskEnvValues(msg.lines) };
+        case 'job.result':
+            return msg.ok ? { ...msg, result: maskJobResult(msg.result) } : { ...msg, error: maskEnvText(msg.error) };
+        case 'hello':
+        case 'capabilities':
+            return { ...msg, capabilities: maskEnvValues(msg.capabilities) };
+        default:
+            return msg;
+    }
+}
+
 /** `atlas-runner run`: one outbound socket per runner. */
 export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHandle> {
     const log = opts.log ?? ((line: string) => process.stdout.write(`${line}\n`));
     const aiEnabled = opts.aiEnabled ?? process.env['ATLAS_AI_ENABLED'] !== 'false';
+    // Before probing, so a PATH or JAVA_HOME set there counts; a file others can read refuses to start.
+    const envFile = readEnvFile(join(opts.stateDir ?? runnerDir(opts.name), 'env'));
+    for (const w of envFile.warnings) log(`[runner] ${w}`);
+    setEnvFile(envFile);
     const capabilities = opts.capabilities ?? (await probeCapabilities(aiEnabled));
     const resultsDir = join(opts.stateDir ?? runnerDir(opts.name), 'results');
     mkdirSync(resultsDir, { recursive: true });
@@ -113,7 +137,7 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
 
     const send = (msg: RunnerToServer): boolean => {
         if (ws?.readyState !== WebSocket.OPEN) return false;
-        ws.send(JSON.stringify(msg));
+        ws.send(JSON.stringify(maskOutgoing(msg)));
         return true;
     };
 
@@ -192,9 +216,11 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
                 (result): RunnerToServer => ({ type: 'job.result', job_id: jobId, ok: true, result }),
                 (err: unknown): RunnerToServer => ({ type: 'job.result', job_id: jobId, ok: false, error: (err as Error).message ?? String(err) }),
             )
-            .then((msg) => {
+            .then((raw) => {
                 jobs.delete(jobId);
                 if (stopped && controller.signal.aborted) return;
+                // Masked before it is kept for a resend, so a later change to the env file cannot unmask it.
+                const msg = maskOutgoing(raw);
                 writeFileSync(resultFile(jobId), JSON.stringify(msg), 'utf8');
                 send(msg);
             });
