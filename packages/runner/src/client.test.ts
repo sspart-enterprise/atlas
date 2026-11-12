@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -8,11 +8,13 @@ import type { Duplex } from 'node:stream';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { RUNNER_CLOSE, RUNNER_PROTOCOL_VERSION, type IRunnerCapabilities, type RunnerToServer, type ServerToRunner } from '@atlas/shared';
 
-const probe = vi.hoisted(() => ({ calls: [] as boolean[] }));
+const probe = vi.hoisted(() => ({ calls: [] as boolean[], gate: null as Promise<void> | null }));
 vi.mock('./probe.js', () => ({
     probeCapabilities: async (ai: boolean) => {
         probe.calls.push(ai);
-        return { git: true, gh: false, glab: false, claude: false, copilot: false, ollama: false, codex: false, gemini: false, versions: {}, logged_in: { gh: null, glab: null }, simulated: !ai };
+        // A test can hold a probe open to see a second Re-check join it.
+        if (probe.gate) await probe.gate;
+        return { git: true, gh: false, glab: false, claude: false, copilot: false, ollama: false, codex: false, gemini: false, versions: {}, logged_in: { gh: null, glab: null, claude: null, codex: null, copilot: null, gemini: null }, simulated: !ai, arch: 'x64', tools: { node: 'v22' }, env_keys: [], env_file: '', probed_at: new Date().toISOString() };
     },
 }));
 
@@ -501,6 +503,126 @@ describe('runner client', () => {
             write.mockRestore();
             delete process.env['ATLAS_AI_ENABLED'];
             delete process.env['ATLAS_RUNNER_HOME'];
+            srv.server.close();
+        }
+    });
+});
+
+describe.skipIf(process.platform === 'win32')('runner client: env file and Re-check (W11 Tasks 2–3, fix round M7)', () => {
+    const SECRET = 'client-secret-12345';
+    const writeEnv = (stateDir: string, text: string, mode = 0o600) => {
+        writeFileSync(join(stateDir, 'env'), text);
+        chmodSync(join(stateDir, 'env'), mode);
+    };
+
+    it('masks env values in hello capabilities, job events, result text, a failed job error and the result file; jobs get the env file', async () => {
+        const srv = await wsServer();
+        const { opts, stateDir, lines } = base(srv.url, { capabilities: { ...CAPS, versions: { git: `git ${SECRET}` } } });
+        writeEnv(stateDir, `SECRET_TOKEN=${SECRET}\nnot a pair\n`);
+        const runner = await startRunner(opts);
+        // Parse warnings go to the runner's log at start.
+        expect(lines).toContain('[runner] env file line 2 ignored: no "="');
+        try {
+            const peer = await srv.next();
+            const hello = await until(() => peer.messages.find((m): m is Extract<RunnerToServer, { type: 'hello' }> => m.type === 'hello'));
+            expect(hello.capabilities.versions).toEqual({ git: 'git ***' });
+            expect(hello.capabilities.env_keys).toEqual(['SECRET_TOKEN']);
+            peer.send({ type: 'welcome', runner_id: 'r-1', name: 'laptop' });
+            await runner.ready;
+
+            // The env file reaches the job, and the value comes back masked in its result text.
+            peer.send({ type: 'job.start', job_id: 'env-1', job_type: 'repo.op', payload: { op: 'testScript', body_sh: 'echo "v=$SECRET_TOKEN"; exit 1', evidence: {} } });
+            expect(await resultOf(peer, 'env-1')).toMatchObject({ ok: true, result: { kind: 'failed', output: 'v=***' } });
+            // Kept on disk for a resend already masked.
+            expect(readFileSync(join(stateDir, 'results', 'env-1.json'), 'utf8')).not.toContain(SECRET);
+
+            // A progress line and a failed job's error both carry the value: a clone of a path named after it.
+            const url = join(root, `${SECRET}-missing`);
+            peer.send({ type: 'job.start', job_id: 'env-2', job_type: 'checkout.prepare', payload: { run_id: 'r', repos: [{ id: 'nope', name: 'nope', url, default_branch: 'main' }], branch: 'b', push_upstream: false, commit_message: null } });
+            const failed = await resultOf(peer, 'env-2');
+            expect(failed.ok).toBe(false);
+            const events = peer.messages.filter((m): m is Extract<RunnerToServer, { type: 'job.event' }> => m.type === 'job.event' && m.job_id === 'env-2');
+            expect(events.some((e) => e.lines.some((l) => l.includes('cloning') && l.includes('***')))).toBe(true);
+            expect(JSON.stringify(peer.messages)).not.toContain(SECRET);
+        } finally {
+            await runner.stop();
+            srv.server.close();
+        }
+    });
+
+    it('a group-readable env file refuses start', async () => {
+        const { opts, stateDir } = base('http://127.0.0.1:1/');
+        writeEnv(stateDir, 'A=b\n', 0o640);
+        await expect(startRunner(opts)).rejects.toThrow(`${join(stateDir, 'env')} is readable by other users. Run: chmod 600 ${join(stateDir, 'env')}`);
+    });
+
+    it('on probe re-reads the env file and re-sends capabilities; a now group-readable file keeps the old env; hello carries the latest', async () => {
+        const srv = await wsServer();
+        const { opts, stateDir, lines } = base(srv.url);
+        writeEnv(stateDir, 'FIRST_KEY=first-value-1\n');
+        const runner = await startRunner(opts);
+        try {
+            const peer = await srv.next();
+            peer.send({ type: 'welcome', runner_id: 'r-1', name: 'laptop' });
+            await runner.ready;
+            const caps = (from: number) => until(() => peer.messages.slice(from).find((m): m is Extract<RunnerToServer, { type: 'capabilities' }> => m.type === 'capabilities'));
+
+            writeEnv(stateDir, 'SECOND_KEY=second-value-2\n');
+            let from = peer.messages.length;
+            peer.send({ type: 'probe' });
+            expect((await caps(from)).capabilities.env_keys).toEqual(['SECOND_KEY']);
+            expect(lines).toContain('[runner] re-checked: 0 tools, 1 env keys');
+
+            writeEnv(stateDir, 'THIRD_KEY=third-value-3\n', 0o644);
+            from = peer.messages.length;
+            peer.send({ type: 'probe' });
+            const kept = await caps(from);
+            expect(kept.capabilities.env_keys).toEqual(['SECOND_KEY']);
+            expect(lines.some((l) => l.startsWith('[runner] ') && l.includes('is readable by other users. Run: chmod 600'))).toBe(true);
+            // The old values stay masked (add-only), the new file's value was never read.
+            expect(JSON.stringify(kept)).not.toContain('second-value-2');
+
+            runner.disconnect(10);
+            const again = await srv.next();
+            const hello = await until(() => again.messages.find((m): m is Extract<RunnerToServer, { type: 'hello' }> => m.type === 'hello'));
+            expect(hello.capabilities).toEqual(kept.capabilities);
+        } finally {
+            await runner.stop();
+            srv.server.close();
+        }
+    });
+
+    it('M7) a second probe while one runs joins it: one probe, one capabilities message', async () => {
+        const srv = await wsServer();
+        // No given capabilities: the (mocked) machine probe runs.
+        const { capabilities: _given, ...opts } = base(srv.url).opts;
+        const runner = await startRunner(opts);
+        try {
+            const peer = await srv.next();
+            peer.send({ type: 'welcome', runner_id: 'r-1', name: 'laptop' });
+            await runner.ready;
+            probe.calls.length = 0;
+            let release: () => void = () => undefined;
+            probe.gate = new Promise<void>((r) => (release = r));
+            const from = peer.messages.length;
+            peer.send({ type: 'probe' });
+            await until(() => probe.calls.length === 1);
+            peer.send({ type: 'probe' });
+            await new Promise((r) => setTimeout(r, 100));
+            release();
+            probe.gate = null;
+            await until(() => peer.messages.slice(from).some((m) => m.type === 'capabilities'));
+            await new Promise((r) => setTimeout(r, 100));
+            expect(probe.calls).toHaveLength(1);
+            expect(peer.messages.slice(from).filter((m) => m.type === 'capabilities')).toHaveLength(1);
+
+            // Once it settled, the next Re-check probes again.
+            peer.send({ type: 'probe' });
+            await until(() => peer.messages.slice(from).filter((m) => m.type === 'capabilities').length === 2);
+            expect(probe.calls).toHaveLength(2);
+        } finally {
+            probe.gate = null;
+            await runner.stop();
             srv.server.close();
         }
     });

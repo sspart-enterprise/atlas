@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { IRunnerRepo } from '@atlas/shared';
+import { setEnvFile } from './env-file.js';
 import { repoOp } from './repo-op.js';
 
 const root = mkdtempSync(join(tmpdir(), 'atlas-runner-repo-op-'));
@@ -79,5 +80,66 @@ describe('repo.op testScript', () => {
         const run = repoOp(workspace, { op: 'testScript', body_sh: 'sleep 30', evidence: {} }, noLog);
         await vi.advanceTimersByTimeAsync(61_000);
         expect(await run).toEqual({ kind: 'errored', reason: 'the script ran past 60s' });
+    });
+});
+
+describe('repo.op testScript masking (W11 fix round I2)', () => {
+    afterEach(() => setEnvFile({ path: '', env: {}, keys: [], warnings: [] }));
+
+    it('an env value at the 1000-char cut is masked before the cut; a multi-byte value split across chunks still masks', async () => {
+        setEnvFile({ path: '/p/env', env: { REPO_OP_TOKEN: 'tok-✓-repo-op-1234567890' }, keys: ['REPO_OP_TOKEN'], warnings: [] });
+        // 990 chars, then the value straddles the 1000-char cut.
+        const cut = (await repoOp(workspace, { op: 'testScript', body_sh: `printf '%0990d' 0; printf 'tok-✓-repo-op-1234567890'; exit 1`, evidence: {} }, noLog)) as { output: string };
+        expect(cut.output).toBe(`${'0'.repeat(990)}***`);
+        // Printed in two writes that split ✓ (3 bytes) between them.
+        const split = (await repoOp(workspace, { op: 'testScript', body_sh: `printf 'a tok-\\xe2\\x9c'; sleep 0.1; printf '\\x93-repo-op-1234567890 b'; exit 1`, evidence: {} }, noLog)) as { output: string };
+        expect(split.output).toBe('a *** b');
+    });
+
+    it('the script env carries the env file', async () => {
+        setEnvFile({ path: '/p/env', env: { REPO_OP_FOO: 'bar' }, keys: ['REPO_OP_FOO'], warnings: [] });
+        expect(await repoOp(workspace, { op: 'testScript', body_sh: 'echo "foo=$REPO_OP_FOO"; exit 1', evidence: {} }, noLog)).toEqual({ kind: 'failed', output: 'foo=bar' });
+    });
+});
+
+describe('repo.op setupTest (W11 Task 6)', () => {
+    const repo: IRunnerRepo = { id: 'r-setup', name: 'setup', url: origin, default_branch: 'main' };
+    const run = (setup: string, id: string, redact: string[] = []) => {
+        const lines: string[] = [];
+        return repoOp(workspace, { op: 'setupTest', test_id: id, repo, setup, redact }, (l) => lines.push(l)).then((r) => ({ r, lines }));
+    };
+
+    it('runs the script in a throwaway checkout, streams masked lines, and returns no output', async () => {
+        const { r, lines } = await run('test -f README.md && echo "hello from $(basename $PWD)"; echo "pw=s3cr3t-value"', 'st/1', ['s3cr3t-value']);
+        expect(r).toEqual({ kind: 'setup', ok: true, output: '', exit_code: 0, timed_out: false });
+        expect(lines).toContain('hello from setup-st_1');
+        expect(lines).toContain('pw=***');
+        expect(lines.join('\n')).not.toContain('s3cr3t-value');
+        expect(existsSync(join(workspace, 'tests', 'setup-st_1'))).toBe(false);
+    });
+
+    it('a non-zero exit reports its code', async () => {
+        const { r } = await run('echo nope; exit 3', 'st-2');
+        expect(r).toEqual({ kind: 'setup', ok: false, output: '', exit_code: 3, timed_out: false });
+    });
+
+    it('a script past the setup timeout is stopped and says so', async () => {
+        process.env['ATLAS_SETUP_TIMEOUT_MS'] = '300';
+        const { r, lines } = await run('sleep 10', 'st-3');
+        expect(r).toEqual({ kind: 'setup', ok: false, output: '', exit_code: null, timed_out: true });
+        expect(lines).toContain('[runner] the setup script ran past 0.3s and was stopped');
+    });
+
+    it.skipIf(process.platform === 'win32')('a shell that cannot start says why', async () => {
+        // On "Windows" the script runs under powershell.exe, which is not on this machine's PATH.
+        const realPlatform = process.platform;
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        try {
+            const { r, lines } = await run('echo hi', 'st-4');
+            expect(r).toMatchObject({ kind: 'setup', ok: false, exit_code: null, timed_out: false });
+            expect(lines.some((l) => l.startsWith('[runner] could not start the setup script: ') && l.includes('ENOENT'))).toBe(true);
+        } finally {
+            Object.defineProperty(process, 'platform', { value: realPlatform });
+        }
     });
 });

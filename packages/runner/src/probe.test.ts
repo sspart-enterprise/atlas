@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
     stderrOnly: new Set<string>(),
     /** A tool whose version line is this text. */
     custom: new Map<string, string>(),
+    /** On PATH but exits non-zero, like the macOS `java` stub ("Unable to locate a Java Runtime"). */
+    stubs: new Set<string>(),
 }));
 vi.mock('node:child_process', async (importOriginal) => {
     const real = await importOriginal<typeof ChildProcess>();
@@ -23,6 +25,7 @@ vi.mock('node:child_process', async (importOriginal) => {
             if (opts.shell && fileArgs.length) throw new Error('shell with an args array');
             const [bin = '', ...args] = opts.shell ? file.split(' ') : [file, ...fileArgs];
             h.calls.push({ bin, shell: opts.shell, args });
+            if (h.stubs.has(bin)) throw Object.assign(new Error('Unable to locate a Java Runtime.'), { code: 1 });
             const dir = h.onEnvPath.get(bin);
             if (!h.present.has(bin) && !(dir && opts.env?.['PATH']?.split(':').includes(dir))) throw new Error(`${bin}: not found`);
             if (args[0] === 'auth') {
@@ -46,6 +49,7 @@ afterEach(() => {
     h.onEnvPath.clear();
     h.stderrOnly.clear();
     h.custom.clear();
+    h.stubs.clear();
 });
 
 /** The keys every probe reports beyond the CLIs (W10 gemini, W11 toolchains, logins and env). */
@@ -163,6 +167,14 @@ describe('probeCapabilities: toolchains and env (W11 Task 3)', () => {
         // Present with '' (not absent): dispatch reads presence with Object.hasOwn (review M4).
         expect(Object.hasOwn(caps.tools, 'docker')).toBe(true);
         expect(caps.tools['docker']).toBe('');
+    });
+
+    it('a tool that exits non-zero (the macOS java stub, F31) is not found', async () => {
+        h.present = new Set(['node']);
+        h.stubs.add('java');
+        const caps = await probeCapabilities(true, emptyFile);
+        expect(caps.tools).toEqual({ node: 'node version 1.2.3' });
+        expect(h.calls.some((c) => c.bin === 'java')).toBe(true);
     });
 
     it('reports gemini when its binary answers --version (W10 Task 8)', async () => {

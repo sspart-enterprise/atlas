@@ -2,10 +2,10 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as EnvFile from './env-file.js';
 
 // The mask list is module state and add-only for the life of the process, so each test gets a fresh module.
-type EnvFileModule = typeof import('./env-file.js');
-let m: EnvFileModule;
+let m: typeof EnvFile;
 beforeEach(async () => {
     vi.resetModules();
     m = await import('./env-file.js');

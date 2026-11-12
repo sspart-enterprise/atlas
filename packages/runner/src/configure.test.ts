@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { IRunnerDeviceToken } from '@atlas/shared';
+import { ENV_FILE_HEADER } from './env-file.js';
 import { configureRunner, loadConfig, runnerHome } from './index.js';
 
 // A stand-in Org server for the device-code flow.
@@ -178,4 +179,21 @@ describe('atlas-runner configure', () => {
             process.env['ATLAS_RUNNER_HOME'] = saved;
         }
     });
+
+    it('creates an empty env file with the header at 0600, and never overwrites one (W11 Task 2)', async () => {
+        const opts = (lines: string[]) => ({ url: base, name: 'env-file', workspace: root, intervalMs: 1, clis: { claude: false, copilot: false }, log: (l: string) => lines.push(l) });
+        const envPath = join(process.env['ATLAS_RUNNER_HOME'] ?? '', 'env-file', 'env');
+        const lines: string[] = [];
+        answers = [{ status: 'approved', runner_id: 'r-9', token: 't', name: 'env-file' }];
+        await configureRunner(opts(lines));
+        expect(readFileSync(envPath, 'utf8')).toBe(ENV_FILE_HEADER);
+        if (process.platform !== 'win32') expect(statSync(envPath).mode & 0o777).toBe(0o600);
+        expect(lines).toContain(`Machine-only variables for this runner's jobs (JAVA_HOME, HTTPS_PROXY, …): ${envPath}`);
+
+        writeFileSync(envPath, 'JAVA_HOME=/opt/jdk\n');
+        answers = [{ status: 'approved', runner_id: 'r-9', token: 't', name: 'env-file' }];
+        await configureRunner(opts([]));
+        expect(readFileSync(envPath, 'utf8')).toBe('JAVA_HOME=/opt/jdk\n');
+    });
 });
+

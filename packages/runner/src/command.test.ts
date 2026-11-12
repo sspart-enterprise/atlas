@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ICommandRunPayload, IRunnerCheckoutRef, IRunnerRepo } from '@atlas/shared';
 import { redact, runCommand } from './command.js';
+import { setEnvFile } from './env-file.js';
 import { prepareCheckout } from './git.js';
 
 const root = mkdtempSync(join(tmpdir(), 'atlas-runner-cmd-'));
@@ -132,4 +133,56 @@ describe('command.run logs', () => {
         expect(await run('echo hi', { branch: 'not-here' })).toEqual({ kind: 'unavailable', reason: 'the checkout is not on this runner' });
         expect(redact('abc abcd', ['abc', 'abcd'])).toBe('abc ***');
     });
+});
+
+describe('redact: multi-line secrets (W11 Task 2, M6)', () => {
+    it('masks each 8+ line of a multi-line value as well as the whole value', () => {
+        const value = 'first-line-secret\nshort\nsecond-line-secret';
+        expect(redact(`a\n${value}\nb`, [value])).toBe('a\n***\nb');
+        expect(redact('x first-line-secret y\nshort\nsecond-line-secret', [value])).toBe('x *** y\nshort\n***');
+    });
+
+    it("masks every PEM body line, the short last line too", () => {
+        const pem = '-----BEGIN PRIVATE KEY-----\r\nMIIBVQIBADANBgkqhkiG9w0BAQEF\r\nAB==\r\n-----END PRIVATE KEY-----';
+        expect(redact('line: MIIBVQIBADANBgkqhkiG9w0BAQEF\nlast: AB==', [pem])).toBe('line: ***\nlast: ***');
+    });
+});
+
+describe.skipIf(isWin)('command.run with the env file (W11 Task 2, fix round I2, M9)', () => {
+    afterEach(() => setEnvFile({ path: '', env: {}, keys: [], warnings: [] }));
+    const token = 'tok_0123456789abcdefghijklmnopqrstuvwxyz'; // 40 chars
+
+    it('env = allowlist + env file + CI=1, Atlas variables winning', async () => {
+        process.env['GH_TOKEN'] = 'runner-own-token';
+        setEnvFile({ path: '/p/env', env: { FOO: 'bar', CI: 'false' }, keys: ['CI', 'FOO'], warnings: [] });
+        const res = await run('echo "foo=$FOO ci=$CI gh=${GH_TOKEN:-none}"');
+        expect(res).toMatchObject({ kind: 'pass', output: 'foo=bar ci=1 gh=none' });
+    });
+
+    it('a token straddling the 4000-char tail cut is masked, not half shown; the step logs hold *** too', async () => {
+        setEnvFile({ path: '/p/env', env: { CMD_TOKEN: token }, keys: ['CMD_TOKEN'], warnings: [] });
+        // The token starts 20 chars before the last 4000: cut first, half of it would show.
+        const res = await run(`printf '%s' "$CMD_TOKEN"; printf 'y%.0s' $(seq 1 3980); exit 1`, { log: { step_id: 'tok', step_label: 'Tok' } });
+        if (res.kind === 'unavailable') throw new Error(res.reason);
+        expect(res.output).toHaveLength(3983);
+        expect(res.output.startsWith('***y')).toBe(true);
+        expect(res.output).not.toContain('abcdefghijklmnopqrstuvwxyz');
+        const cwd = join(workspace, 'worktrees', repo.id, 'cmd');
+        const log = readFileSync(join(cwd, '.atlas', 'checks', 'tok.log'), 'utf8');
+        expect(log).toContain('***y');
+        expect(log).not.toContain(token);
+        expect(readFileSync(res.log_path ?? '', 'utf8')).not.toContain(token);
+    });
+
+    it('a token straddling the 8 MB head drop is masked', async () => {
+        setEnvFile({ path: '/p/env', env: { CMD_TOKEN: token }, keys: ['CMD_TOKEN'], warnings: [] });
+        // 1 000 000 x + 40-char token + 8 388 598 z: a plain 8 MB (8 388 608) cut would start 30 chars into the token.
+        const res = await run(`head -c 1000000 /dev/zero | tr '\\0' x; printf '%s' "$CMD_TOKEN"; head -c 8388598 /dev/zero | tr '\\0' z; exit 1`);
+        if (res.kind === 'unavailable') throw new Error(res.reason);
+        expect(res.output.endsWith('z')).toBe(true);
+        // The kept head is past the 1 MB log, so the proof is the cut count: the token was counted as `***`
+        // (masked before the drop), 9 388 601 printed characters, not 9 388 638.
+        const log = readFileSync(res.log_path ?? '', 'utf8');
+        expect(Number(/\[… (\d+) characters cut …\]/.exec(log)?.[1])).toBe(9_388_601 - 1024 * 1024);
+    }, 60_000);
 });

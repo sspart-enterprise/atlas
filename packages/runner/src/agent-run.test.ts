@@ -35,7 +35,7 @@ vi.mock('node:child_process', async (importOriginal) => {
             // Shell + an args array is deprecated (DEP0190): a shell call gets one command line, split here quote-aware.
             if (opts.shell && fileArgs.length) throw new Error('shell with an args array');
             const [cmd = '', ...args] = opts.shell ? (file.match(/"(?:\\"|[^"])*"|\S+/g) ?? []) : [file, ...fileArgs];
-            if (!/claude|copilot|codex/.test(cmd)) return real.spawn(file, fileArgs, opts);
+            if (!/claude|copilot|codex|gemini/.test(cmd)) return real.spawn(file, fileArgs, opts);
             const c = new EE() as IFakeChild;
             h.calls.push({ cmd, args, opts, child: c });
             c.stdout = new PT();
@@ -53,6 +53,7 @@ vi.mock('node:child_process', async (importOriginal) => {
 
 const { runAgent, runSetup } = await import('./agent-run.js');
 const { prepareCheckout } = await import('./git.js');
+const { maskEnvText, setEnvFile } = await import('./env-file.js');
 
 const root = mkdtempSync(join(tmpdir(), 'atlas-runner-agent-'));
 const origin = join(root, 'origin');
@@ -334,4 +335,91 @@ describe('agent.run folders and simulation', () => {
         expect(await run).toEqual({ exit: null, output: 'Analyzing the issue context...' });
         expect(lines).toHaveLength(1);
     });
+});
+
+describe('agent.run: Gemini settings (W10 Gemini fix round)', () => {
+    const geminiHome = () => {
+        const dir = mkdtempSync(join(root, 'gemini-home-'));
+        process.env['GEMINI_CLI_HOME'] = dir;
+        return join(dir, '.gemini', 'settings.json');
+    };
+
+    it('upserts the atlas entry before spawn and passes the MCP URL and token only in the env', async () => {
+        const settings = geminiHome();
+        h.script = (c) => {
+            // The entry is there by the time the CLI starts.
+            c.stdout.write(`${JSON.stringify({ type: 'init', settings_ready: existsSync(settings) })}\n{"type":"result","status":"success"}\n`);
+            setTimeout(() => c.emit('exit', 0), 20);
+        };
+        const { ctx: context, lines } = ctx();
+        const res = await runAgent(context, payload({ agent: { id: 'g', slug: 'coder', cli: 'gemini', model: 'gemini-2.5-pro', effort: null }, run_token: 'atr_gemini_tok' }));
+        expect(res).toMatchObject({ exit: 0 });
+        expect(lines.some(([, l]) => l.includes('"settings_ready":true'))).toBe(true);
+        const call = h.calls[0];
+        expect(call?.cmd).toBe('gemini');
+        expect(call?.opts.env['ATLAS_MCP_URL']).toBe('http://127.0.0.1:4500/mcp');
+        expect(call?.opts.env['ATLAS_RUN_TOKEN']).toBe('atr_gemini_tok');
+        expect(call?.args.join(' ')).not.toContain('atr_gemini_tok');
+        const text = readFileSync(settings, 'utf8');
+        expect(text).not.toContain('atr_gemini_tok');
+        expect(JSON.parse(text)).toEqual({ mcpServers: { atlas: { url: '${ATLAS_MCP_URL}', type: 'http', headers: { Authorization: 'Bearer ${ATLAS_RUN_TOKEN}' } } } });
+    });
+
+    it('a settings file with comments fails the run with the message and spawns nothing', async () => {
+        const settings = geminiHome();
+        mkdirSync(join(settings, '..'), { recursive: true });
+        writeFileSync(settings, '{ // mine\n}');
+        const { ctx: context } = ctx();
+        await expect(runAgent(context, payload({ agent: { id: 'g', slug: 'coder', cli: 'gemini', model: 'm', effort: null } }))).rejects.toThrow(/is not plain JSON \(comments\?\)/);
+        expect(h.calls).toHaveLength(0);
+    });
+
+    it('Claude and Codex runs never touch ~/.gemini', async () => {
+        const settings = geminiHome();
+        h.script = (c) => c.emit('exit', 0);
+        const { ctx: context } = ctx();
+        await runAgent(context, payload());
+        await runAgent(context, payload({ agent: { id: 'c', slug: 'coder', cli: 'codex', model: 'm', effort: null } }));
+        expect(h.calls).toHaveLength(2);
+        expect(existsSync(join(settings, '..'))).toBe(false);
+    });
+});
+
+describe('agent.run with the env file (W11 Task 2, fix round I2)', () => {
+    afterEach(() => setEnvFile({ path: '', env: {}, keys: [], warnings: [] }));
+    const value = 'agent-env-secret-0123456789';
+
+    it("the CLI env carries the file; stderr split across chunks is emitted per line and masked, an over-long line too", async () => {
+        setEnvFile({ path: '/p/env', env: { AGENT_TOKEN: value, FOO: 'bar' }, keys: ['AGENT_TOKEN', 'FOO'], warnings: [] });
+        h.script = (c) => {
+            c.stderr.write('warn agent-env-sec');
+            setTimeout(() => {
+                c.stderr.write('ret-0123456789 end\n');
+                // One 70 000-char stderr line with the value where the 64 KB early flush lands, its newline later.
+                c.stderr.write(`${'s'.repeat(64 * 1024 - 10)}${value}${'t'.repeat(5000)}`);
+                c.stderr.write('\n');
+                c.emit('exit', 0);
+            }, 10);
+        };
+        const { ctx: context, lines } = ctx();
+        await runAgent(context, payload());
+        expect(h.calls[0]?.opts.env['FOO']).toBe('bar');
+        const err = lines.filter(([s]) => s === 'stderr').map(([, l]) => l);
+        // Whole, not cut at the chunk boundary, so the client's mask on the way out sees all of it.
+        expect(err[0]).toBe(`[stderr] warn ${value} end`);
+        expect(maskEnvText(err[0] ?? '')).toBe('[stderr] warn *** end');
+        // The long line went out in two pieces; the early flush masked it first, so no piece holds part of the value.
+        expect(err).toHaveLength(3);
+        expect(err.slice(1).some((l) => l.includes('agent-env'))).toBe(false);
+        expect(err.slice(1).join('')).toContain('s***t');
+    });
+
+    it.skipIf(isWin)('setup output over 8 MB keeps a masked tail', async () => {
+        setEnvFile({ path: '/p/env', env: { SETUP_TOKEN: value }, keys: ['SETUP_TOKEN'], warnings: [] });
+        const res = await runSetup(root, `head -c 9000000 /dev/zero | tr '\\0' x; printf ' %s' "$SETUP_TOKEN"; exit 1`, []);
+        const out = res && 'setup_failed' in res ? res.setup_failed.output : '';
+        expect(out.endsWith('x ***')).toBe(true);
+        expect(out).not.toContain(value);
+        expect(out.length).toBeLessThanOrEqual(8 * 1024 * 1024);
+    }, 60_000);
 });

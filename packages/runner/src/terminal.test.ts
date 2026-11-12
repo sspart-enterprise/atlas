@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { IRunnerCheckoutRef, ITerminalJobPayload, RunnerToServer } from '@atlas/shared';
+import { setEnvFile } from './env-file.js';
 import { prepareCheckout } from './git.js';
 import { createScreenState } from './screen-state.js';
 import { createTerminalHost, readTranscript, type ITerminalHost } from './terminal.js';
@@ -27,7 +28,7 @@ beforeAll(() => {
     writeFileSync(
         join(bin, 'fake-cli.mjs'),
         [
-            "process.stdout.write('READY ' + process.argv.slice(2).join(' ') + ' base=' + (process.env.ANTHROPIC_BASE_URL ?? '-') + ' tok=' + (process.env.ATLAS_RUN_TOKEN ?? '-') + '\\r\\n');",
+            "process.stdout.write('READY ' + process.argv.slice(2).join(' ') + ' base=' + (process.env.ANTHROPIC_BASE_URL ?? '-') + ' tok=' + (process.env.ATLAS_RUN_TOKEN ?? '-') + ' mcp=' + (process.env.ATLAS_MCP_URL ?? '-') + '\\r\\n');",
             'process.stdin.setRawMode?.(true);',
             "process.stdin.on('data', (d) => { const s = d.toString(); process.stdout.write('GOT:' + JSON.stringify(s) + '\\r\\n'); if (s.includes('q')) process.exit(7); });",
         ].join('\n'),
@@ -246,6 +247,64 @@ describe('terminal host', () => {
         await h.run({ action: 'kill', session_id: 'co-1', cli: 'claude', cli_session_id: null, cwd: null });
         await h.run({ action: 'kill', session_id: 'co-2', cli: 'claude', cli_session_id: null, cwd: null });
         expect(status('co-1', 'exited') && status('co-2', 'exited')).toBeTruthy();
+    });
+});
+
+describe.skipIf(isWin)('terminal host: Gemini (W10 Gemini fix round, W11 Task 2)', () => {
+    it('finds a CLI only on the env-file PATH, upserts settings, passes ATLAS_MCP_URL, and resumes only a session with a message', async () => {
+        const { h, seen, status } = host();
+        const gemHome = mkdtempSync(join(root, 'gem-'));
+        const envBin = join(root, 'env-bin');
+        mkdirSync(envBin, { recursive: true });
+        writeFileSync(join(envBin, 'fake-gemini'), `#!/bin/sh\nexec node "${join(bin, 'fake-cli.mjs')}" "$@"\n`, { mode: 0o755 });
+        process.env['GEMINI_CLI_HOME'] = gemHome;
+        process.env['ATLAS_GEMINI_BINARY'] = 'fake-gemini';
+        try {
+            // Not on the runner's PATH: refused.
+            await expect(h.run(start({ session_id: 'gem-0', cli: 'gemini' }))).rejects.toThrow(/gemini CLI not on PATH/);
+            setEnvFile({ path: '/p/env', env: { PATH: `${envBin}${delimiter}${process.env['PATH'] ?? ''}` }, keys: ['PATH'], warnings: [] });
+
+            await h.run(start({ session_id: 'gem-1', cli: 'gemini', model: 'gemini-2.5-pro', cli_session_id: 'abcd1234-0000-4000-8000-000000000001' }));
+            h.attach('gem-1', 'a');
+            await until(() => seen('a').includes('READY --session-id abcd1234-0000-4000-8000-000000000001 -m gemini-2.5-pro base=- tok=ats_0 mcp=http://127.0.0.1:1/mcp'));
+            expect(JSON.parse(readFileSync(join(gemHome, '.gemini', 'settings.json'), 'utf8'))).toMatchObject({ mcpServers: { atlas: { url: '${ATLAS_MCP_URL}' } } });
+
+            // Resume of a session that never got a message starts it fresh with the same id.
+            await h.run(start({ action: 'resume', session_id: 'gem-2', cli: 'gemini', model: 'm', cli_session_id: 'abcd1234-0000-4000-8000-000000000001' }));
+            h.attach('gem-2', 'b');
+            await until(() => seen('b').includes('READY --session-id abcd1234-0000-4000-8000-000000000001 -m m'));
+
+            const chats = join(gemHome, '.gemini', 'tmp', 'p1', 'chats');
+            mkdirSync(chats, { recursive: true });
+            writeFileSync(join(chats, 'session-2026-11-12-abcd1234.jsonl'), '{"sessionId":"abcd1234-0000-4000-8000-000000000001"}\n{"type":"user","content":"hi"}\n');
+            await h.run(start({ action: 'resume', session_id: 'gem-3', cli: 'gemini', model: 'm', cli_session_id: 'abcd1234-0000-4000-8000-000000000001' }));
+            h.attach('gem-3', 'c');
+            await until(() => seen('c').includes('READY --resume abcd1234-0000-4000-8000-000000000001 -m m'));
+            expect(readTranscript('gemini', 'abcd1234-0000-4000-8000-000000000001', root)).toBeNull();
+            h.killAll();
+            await until(() => status('gem-1', 'exited') && status('gem-2', 'exited') && status('gem-3', 'exited'));
+        } finally {
+            setEnvFile({ path: '', env: {}, keys: [], warnings: [] });
+            delete process.env['ATLAS_GEMINI_BINARY'];
+            delete process.env['GEMINI_CLI_HOME'];
+        }
+    });
+
+    it('a settings file with comments fails the start before any scratch folder is made', async () => {
+        const { h, allowed } = host();
+        const gemHome = mkdtempSync(join(root, 'gem-bad-'));
+        mkdirSync(join(gemHome, '.gemini'));
+        writeFileSync(join(gemHome, '.gemini', 'settings.json'), '{ // mine\n}');
+        process.env['GEMINI_CLI_HOME'] = gemHome;
+        const scratch = () => readdirSync(tmpdir()).filter((n) => n.startsWith('atlas-term-gembad01'));
+        try {
+            await expect(h.run(start({ session_id: 'gembad01', cli: 'gemini', session_token: 'ats_bad' }))).rejects.toThrow(/is not plain JSON \(comments\?\)/);
+            expect(scratch()).toEqual([]);
+            expect(allowed).not.toContain('ats_bad');
+            expect(existsSync(join(gemHome, '.gemini', 'settings.json'))).toBe(true);
+        } finally {
+            delete process.env['GEMINI_CLI_HOME'];
+        }
     });
 });
 

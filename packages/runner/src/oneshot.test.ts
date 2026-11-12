@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { IPromptOneshotPayload } from '@atlas/shared';
+import { setEnvFile } from './env-file.js';
 import { promptOneshot } from './oneshot.js';
 
 // A stand-in `claude` on PATH: echoes its argv, stdin and Ollama env as JSON,
@@ -23,6 +24,14 @@ process.stdin.on('end', () => {
     if (mode === 'fail') { process.stderr.write('bad things\\n'); process.exit(2); }
     if (mode === 'empty') process.exit(0);
     if (mode === 'hang') { setTimeout(() => undefined, 60_000); return; }
+    if (mode === 'signal') process.kill(process.pid, 'SIGKILL');
+    if (mode === 'leak') {
+        // 1000 chars, then the env value with its ✓ (3 bytes) split across two writes.
+        const b = Buffer.from('x'.repeat(1000) + ' ' + process.env.LEAK_VALUE + ' tail');
+        process.stderr.write(b.subarray(0, 1006));
+        setTimeout(() => { process.stderr.write(b.subarray(1006)); process.exit(2); }, 50);
+        return;
+    }
     process.stdout.write(JSON.stringify({ args: process.argv.slice(2), input, base: process.env.ANTHROPIC_BASE_URL ?? null }));
 });
 `,
@@ -73,5 +82,29 @@ describe('prompt.oneshot with AI on', () => {
         const run = promptOneshot(p(), true, controller.signal);
         setTimeout(() => controller.abort(), 300);
         await expect(run).rejects.toThrow(/could not spawn claude: .*abort/i);
+    });
+
+    it.skipIf(isWin)('a CLI killed by a signal says it exited without a code', async () => {
+        process.env['ATLAS_CLAUDE_BINARY'] = join(bin, 'claude');
+        process.env['FAKE_MODE'] = 'signal';
+        await expect(promptOneshot(p(), true, signal())).rejects.toThrow(/^claude exited without a code$/);
+    });
+});
+
+describe('prompt.oneshot with the env file (W11 Task 2, fix round I2)', () => {
+    afterEach(() => setEnvFile({ path: '', env: {}, keys: [], warnings: [] }));
+
+    it('the CLI gets the env file; a value in the last 400 chars of stderr is masked, decoded whole across chunks', async () => {
+        process.env['ATLAS_CLAUDE_BINARY'] = join(bin, isWin ? 'claude.cmd' : 'claude');
+        process.env['FAKE_MODE'] = 'leak';
+        setEnvFile({ path: '/p/env', env: { LEAK_VALUE: 'tok-✓-oneshot-12345' }, keys: ['LEAK_VALUE'], warnings: [] });
+        const err = await promptOneshot(p(), true, signal()).then(
+            () => null,
+            (e: Error) => e,
+        );
+        expect(err?.message.endsWith(' *** tail')).toBe(true);
+        expect(err?.message).not.toContain('oneshot-12345');
+        expect(err?.message).toMatch(/^claude exited 2: x+ \*\*\* tail$/);
+        expect(err?.message.length).toBe('claude exited 2: '.length + 400);
     });
 });
