@@ -1,0 +1,21 @@
+{
+  "data": {
+    "issues": {
+      "nodes": [
+        {
+          "id": "00000000-0000-0000-0000-000000000012",
+          "identifier": "ENG-12",
+          "title": "Add a --version flag",
+          "description": "The CLI should print its version.",
+          "url": "https://linear.app/example/issue/ENG-12/add-a-version-flag",
+          "updatedAt": "2026-03-01T10:00:00.000Z",
+          "state": { "type": "unstarted" },
+          "creator": { "id": "00000000-0000-0000-0000-0000000000a1", "name": "Pat PO", "guest": false },
+          "labels": { "nodes": [{ "name": "Atlas" }, { "name": "bug" }] },
+          "team": { "id": "00000000-0000-0000-0000-0000000000e1" }
+        }
+      ],
+      "pageInfo": { "hasNextPage": false, "endCursor": null }
+    }
+  }
+}
