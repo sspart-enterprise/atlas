@@ -4,9 +4,9 @@
 // (and its own scratch dir).
 import { spawn, type ChildProcess } from 'node:child_process';
 import { chmodSync, copyFileSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, type AddressInfo } from 'node:net';
 import { delimiter, join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { freePort, until } from './_replicas.js';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { expect } from 'vitest';
@@ -28,27 +28,7 @@ const fakeBin = join(scratch, 'bin');
 const fakeClaude = join(fakeBin, IS_WIN ? 'claude.cmd' : 'claude');
 const fakeCodex = join(fakeBin, IS_WIN ? 'codex.cmd' : 'codex');
 
-export async function until<T>(what: string, fn: () => Promise<T | null | undefined | false> | T | null | undefined | false, timeoutMs = 60_000): Promise<T> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-        const v = await fn();
-        if (v) return v;
-        if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-        await new Promise((r) => setTimeout(r, 100));
-    }
-}
-
-export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-export function freePort(): Promise<number> {
-    return new Promise((resolve) => {
-        const s = createServer();
-        s.listen(0, '127.0.0.1', () => {
-            const p = (s.address() as AddressInfo).port;
-            s.close(() => resolve(p));
-        });
-    });
-}
+export { until, sleep, freePort } from './_replicas.js';
 
 /** `claude`, `codex`, `gh` and `glab` on the runners' PATH are the fakes in this folder. */
 export function installFakeClis(): void {

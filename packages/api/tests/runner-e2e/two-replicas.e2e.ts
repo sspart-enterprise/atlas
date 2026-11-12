@@ -8,10 +8,8 @@
 // B verifies the stored licence with the real public key, so it sees it as
 // invalid: only `read_only` blocks work (`isLicenseWritable`), so B still starts runs.
 // Run: `pnpm -F @atlas/api test:runner-e2e`.
-import { spawn } from 'node:child_process';
 import { join } from 'node:path';
-import { createServer, connect, type AddressInfo, type Socket } from 'node:net';
-import { fileURLToPath } from 'node:url';
+import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ICheckoutPrepareResult, ICommandRunResult } from '@atlas/shared';
@@ -29,12 +27,12 @@ import { registerSseBus } from '../../src/services/sse-streams.js';
 import { callRunner, isRunnerOnline, registerRunnerBus, resetRunnerGateway } from '../../src/services/runner-rpc.js';
 import { runScheduledTick } from '../../src/services/agent-schedule-registry.js';
 import { cleanupRunners, cookieOf, deliveryWorkflow, freePort, installFakeClis, machine, queueTask, register, runOf, scratch, tuneFakeClaude, until, type IRegistered } from './_harness.js';
+import { front, startReplicaProcess, type IFront, type IReplicaProcess } from './_replicas.js';
 
 vi.mock('../../src/services/license-key.js', async () => ({
     LICENSE_PUBLIC_KEY_PEM: (await import('../_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
 }));
 
-const API_DIR = fileURLToPath(new URL('../..', import.meta.url));
 const savedEnv = { ...process.env };
 
 // ── replica A: this process ──────────────────────────────────────────────────
@@ -63,118 +61,6 @@ async function startA(): Promise<void> {
     aPort = (app.server.address() as AddressInfo).port;
     aUrl = `http://127.0.0.1:${aPort}`;
     setReplicaState('ready');
-}
-
-// ── replica B: a real main.ts ────────────────────────────────────────────────
-
-interface IReplicaB {
-    port: number;
-    pid: number;
-    out: () => string;
-    kill: () => void;
-    exited: Promise<void>;
-}
-
-async function startB(port: number, publicUrl: string): Promise<IReplicaB> {
-    const env: NodeJS.ProcessEnv = {
-        ...process.env,
-        DATABASE_URL: process.env['DATABASE_URL'],
-        API_PORT: String(port),
-        ATLAS_MCP_PORT: String(await freePort()),
-        ATLAS_EXECUTION: 'runner',
-        ATLAS_PUBLIC_URL: publicUrl,
-        ATLAS_MASTER_KEY: process.env['ATLAS_MASTER_KEY'],
-        ATLAS_LOG_FILE: 'off',
-    };
-    const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], { cwd: API_DIR, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-    let out = '';
-    const keep = (c: Buffer) => {
-        out = (out + c.toString()).slice(-200_000);
-    };
-    child.stdout.on('data', keep);
-    child.stderr.on('data', keep);
-    let gone = false;
-    const exited = new Promise<void>((resolve) =>
-        child.on('exit', () => {
-            gone = true;
-            resolve();
-        }),
-    );
-    try {
-        await until(
-            'replica B ready',
-            async () => {
-                if (gone) throw new Error(`replica B exited during boot:\n${out}`);
-                return (await fetch(`http://127.0.0.1:${port}/api/ready`).catch(() => null))?.status === 200;
-            },
-            120_000,
-        );
-    } catch (err) {
-        // `b` is never assigned, so afterAll cannot stop it.
-        child.kill('SIGKILL');
-        throw err;
-    }
-    // Set by spawn once the process started, which /api/ready answering proves.
-    const pid = child.pid as number;
-    return { port, pid, out: () => out, kill: () => void child.kill('SIGKILL'), exited };
-}
-
-// ── the balancer ─────────────────────────────────────────────────────────────
-
-interface IFront {
-    url: string;
-    prefer: (port: number) => void;
-    close: () => Promise<void>;
-}
-
-/** Each new connection goes to the preferred target, or to the next one that accepts. */
-function front(targets: number[]): Promise<IFront> {
-    let preferred = targets[0] as number;
-    const open = new Set<Socket>();
-    const server = createServer((down) => {
-        down.pause();
-        open.add(down);
-        down.on('close', () => open.delete(down));
-        down.on('error', () => undefined);
-        const order = [preferred, ...targets.filter((t) => t !== preferred)];
-        const attempt = (i: number): void => {
-            const target = order[i];
-            if (target === undefined) {
-                down.destroy();
-                return;
-            }
-            const up = connect(target, '127.0.0.1');
-            up.once('error', () => attempt(i + 1));
-            up.once('connect', () => {
-                up.removeAllListeners('error');
-                open.add(up);
-                up.on('error', () => down.destroy());
-                up.on('close', () => {
-                    open.delete(up);
-                    down.destroy();
-                });
-                down.on('close', () => up.destroy());
-                down.pipe(up);
-                up.pipe(down);
-            });
-        };
-        attempt(0);
-    });
-    return new Promise((resolve) =>
-        server.listen(0, '127.0.0.1', () =>
-            resolve({
-                url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-                prefer: (p) => {
-                    preferred = p;
-                },
-                close: () =>
-                    new Promise<void>((r) => {
-                        for (const s of open) s.destroy();
-                        server.close(() => r());
-                    }),
-            }),
-        ),
-    );
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -244,7 +130,7 @@ let member = { id: '', cookie: '' };
 let projectId = '';
 let workflowId = '';
 let lb: IFront;
-let b: IReplicaB;
+let b: IReplicaProcess;
 let bUrl = '';
 let runner: IRegistered;
 
@@ -284,7 +170,12 @@ beforeAll(async () => {
     // B's public URL is the front's.
     const bPort = await freePort();
     lb = await front([aPort, bPort]);
-    b = await startB(bPort, lb.url);
+    // B shares A's workspace and data dir (as before the spawn moved to _replicas.ts).
+    b = await startReplicaProcess({
+        port: bPort,
+        publicUrl: lb.url,
+        env: { ATLAS_WORKSPACE_PATH: process.env['ATLAS_WORKSPACE_PATH'], ATLAS_DATA_DIR: process.env['ATLAS_DATA_DIR'] },
+    });
     bUrl = `http://127.0.0.1:${b.port}`;
 }, 240_000);
 

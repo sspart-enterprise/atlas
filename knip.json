@@ -7,7 +7,8 @@
                 "src/db/migrations/*.ts",
                 "vitest.powershell.config.ts",
                 "tests/runner-e2e/*.e2e.ts",
-                "tests/runner-e2e/fake-claude.mjs"
+                "tests/runner-e2e/fake-claude.mjs",
+                "tests/load/_parent-watch.mjs"
             ],
             "ignore": [
                 "src/db/types.ts"
