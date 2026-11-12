@@ -293,7 +293,10 @@ in a merge request whose state and pipeline Atlas follows, like a GitHub PR (ADR
   credentials** with host **GitLab** (its git username is `oauth2`). Attach it to GitLab repos only:
   a credential of another provider is refused on a GitLab repo, and the reverse.
 - Add repos by their https URL, nested groups included: `https://gitlab.example.com/acme/platform/api.git`.
-- With the credential on the repo, the server opens and reads merge requests itself. A GitLab repo
+- With the credential on the repo, the server opens and reads merge requests itself. In runner mode
+  the runner still clones and pushes with its user's own git credentials, so every runner user needs
+  git push access to the GitLab projects (a credential helper or `glab auth login`); only the MR moves
+  to the server. A runner without it fails at the clone, before any agent time is spent. A GitLab repo
   without a server credential, in runner mode, uses each runner's own `glab`: every runner user runs
   `glab auth login --hostname <host>`. For a self-managed host also set `GITLAB_HOST=<host>` (with
   `:<port>` on a custom port) in the runner's environment: the runner refuses to point `glab` at a
@@ -312,7 +315,8 @@ the host and marks the Task done.
 - Add the repo by its https URL (at least `<host>/<owner>/<repo>`). `git@…` and `ssh://` remotes are
   not supported.
 - Add a **Generic git** service credential: a token, or a username and password, that the host accepts
-  over HTTPS. The token is sent only to the repo's own host.
+  over HTTPS. The token is sent only to the repo's own host. In runner mode the runner clones and
+  pushes with its user's own git credentials, so every runner user needs git push access to the host.
 - Optionally set a **Branch link** on the repo (Repos tab → Edit), so the Task links to the pushed
   branch: an https URL on the host with `{branch}`, and optionally `{owner}` and `{repo}`, for example
   `https://git.example.com/{owner}/{repo}/src/branch/{branch}`.

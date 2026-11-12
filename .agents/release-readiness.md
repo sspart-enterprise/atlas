@@ -97,7 +97,7 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 | U5 api | 5178 pass, 16 skipped, 0 failed — 98.22 · 95.63 · 97.27 · 98.92. The first run was 95.53 branches, under the 95.6 floor; Task 9 added `gitlab.test.ts` e4/f4 and `git-providers.test.ts` g (wave code's untested branches) |
 | B1–B2 | build OK; bundle budget OK |
 | E1 (wave specs) | `gitlab-delivery` 1/1, `generic-git-delivery` 1/1, `gitlab-issues-bridge` 1/1, `github-issues-bridge` 1/1, `project-repos-github` 15/15, `credentials-crud` 6/6 — serial, one spec per run |
-| E3 | runner e2e 25 / 25 (GitLab `glab` case included) |
+| E3 | `pnpm -F @atlas/api test:runner-e2e` 25 / 25: `runner-process.e2e.ts` 20 (the real runner CLI, GitLab `glab` case included) and `two-replicas.e2e.ts` 5. Re-run 25 / 25 after the final fix wave (mcp-proxy refuses redirects) |
 
 2026-11-12, end of the Enterprise-Ready campaign (Waves 0–5a), branch `feat/wave-5a-multi-replica` at `291478d0` (macOS 15, arm64, Node 24). Every gate green after `dc31956c` (two e2e specs now stop the runs they park).
 
