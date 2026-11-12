@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { API } from '../helpers/api.js';
+import { RUNNER_PROTOCOL_VERSION } from '../../packages/shared/src/runner-protocol/index.js';
 
 // Atlas Enterprise P3 (My runners): register a runner by device
 // code the way `atlas-runner configure` does, approve it in the browser, see
@@ -36,7 +37,7 @@ test.describe('My runners', () => {
                 JSON.stringify({
                     type: 'hello',
                     version: '0.2.0',
-                    protocol: 3, // RUNNER_PROTOCOL_VERSION
+                    protocol: RUNNER_PROTOCOL_VERSION,
                     instance: 'e2e',
                     os: 'linux',
                     hostname: 'e2e-box',
