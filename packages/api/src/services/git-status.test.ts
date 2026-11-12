@@ -34,7 +34,16 @@ vi.mock('./git-env.js', () => ({
     ),
 }));
 
+const creds = vi.hoisted(() => ({
+    get: vi.fn(),
+    getToken: vi.fn(),
+}));
+vi.mock('./credentials.js', () => ({ credentialsService: creds }));
+
+import { readFileSync, existsSync } from 'node:fs';
 import { getProjectGitStatus } from './git-status.js';
+
+const URL = 'https://gitlab.example.com/acme/web.git';
 
 // Helper: returns a sync result object for execFileMock.
 const ok = (stdout: string): { stdout: string; stderr: string } => ({ stdout, stderr: '' });
@@ -45,6 +54,8 @@ const fail = (msg = 'git error'): Promise<never> => Promise.reject(new Error(msg
 describe('getProjectGitStatus', () => {
     beforeEach(() => {
         execFileMock.mockReset();
+        creds.get.mockResolvedValue({ id: 'cred-1', host: 'gitlab', kind: 'pat', username: 'oauth2' });
+        creds.getToken.mockResolvedValue('glpat-secret');
     });
 
     it('returns correct status when authB64 is null (no fetch call)', async () => {
@@ -55,7 +66,7 @@ describe('getProjectGitStatus', () => {
             .mockReturnValueOnce(ok('3\n'))          // rev-list --count HEAD..origin/main
             .mockReturnValueOnce(ok(''));            // status --porcelain (clean)
 
-        const result = await getProjectGitStatus('/repo', 'main', null);
+        const result = await getProjectGitStatus('/repo', 'main', null, URL);
 
         expect(result).toEqual({
             localHead: 'abc1234',
@@ -70,41 +81,44 @@ describe('getProjectGitStatus', () => {
         expect(fetchCall).toBeUndefined();
     });
 
-    it('calls fetch with http.extraheader when authB64 is provided (via GIT_CONFIG_GLOBAL)', async () => {
-        // With authB64: fetch + 4 status calls = 5 total.
-        execFileMock
-            .mockReturnValueOnce(ok(''))            // fetch (success)
-            .mockReturnValueOnce(ok('aaa0001\n'))   // rev-parse HEAD
-            .mockReturnValueOnce(ok('bbb0002\n'))   // rev-parse origin/branch
-            .mockReturnValueOnce(ok('1\n'))          // rev-list
-            .mockReturnValueOnce(ok('M file.ts\n')); // status --porcelain, 1 dirty file
-
-        const result = await getProjectGitStatus('/repo', 'main', 'dXNlcjp0b2tlbg==');
-
-        expect(result).toEqual({
-            localHead: 'aaa0001',
-            remoteHead: 'bbb0002',
-            behind: 1,
-            uncommitted: 1,
+    it('fetches with the credential scoped to the repo host, via GIT_CONFIG_GLOBAL, never on argv', async () => {
+        let config = '';
+        execFileMock.mockImplementationOnce((_bin: string, _args: string[], opts: { env: Record<string, string> }) => {
+            config = readFileSync(opts.env['GIT_CONFIG_GLOBAL']!, 'utf8');
+            return ok('');
         });
+        execFileMock
+            .mockReturnValueOnce(ok('aaa0001\n'))
+            .mockReturnValueOnce(ok('bbb0002\n'))
+            .mockReturnValueOnce(ok('1\n'))
+            .mockReturnValueOnce(ok('M file.ts\n'));
 
-        // After the argv-leak fix (Batch 3): the token is NO LONGER on
-        // argv. It's written to a 0o600 tmp git config referenced via the
-        // fetch call's env `GIT_CONFIG_GLOBAL`. Assert both properties:
-        //   1. fetch argv does NOT contain any `http.extraheader=...`
-        //   2. the fetch invocation's env carries `GIT_CONFIG_GLOBAL`
-        //      pointing at a tmp path.
-        const calls = execFileMock.mock.calls as [string, string[], { env?: Record<string, string> }][];
-        const fetchCall = calls.find(([, args]) => args.includes('fetch'));
-        expect(fetchCall).toBeDefined();
-        const [, fetchArgs, fetchOpts] = fetchCall!;
-        // Regression guard: token must NEVER appear on argv again.
-        expect(fetchArgs.some((a) => a.startsWith('http.extraheader='))).toBe(false);
-        expect(fetchArgs.some((a) => typeof a === 'string' && a.includes('dXNlcjp0b2tlbg=='))).toBe(false);
-        // Auth is now injected via GIT_CONFIG_GLOBAL pointing at a
-        // atlas-git-<uuid>.config tmpfile.
-        expect(fetchOpts?.env?.['GIT_CONFIG_GLOBAL']).toBeDefined();
-        expect(fetchOpts?.env?.['GIT_CONFIG_GLOBAL']).toMatch(/atlas-git-.*\.config$/);
+        const result = await getProjectGitStatus('/repo', 'main', 'cred-1', URL);
+
+        expect(result).toEqual({ localHead: 'aaa0001', remoteHead: 'bbb0002', behind: 1, uncommitted: 1 });
+        expect(creds.getToken).toHaveBeenCalledWith('cred-1', URL);
+        const calls = execFileMock.mock.calls as [string, string[], { env: Record<string, string> }][];
+        const [, fetchArgs, fetchOpts] = calls.find(([, args]) => args.includes('fetch'))!;
+        expect(fetchArgs.join(' ')).not.toMatch(/extraheader|glpat-secret|b2F1dGgy/);
+        // A bare [http] section would send the token to whatever origin points at.
+        expect(config).toContain('[http "https://gitlab.example.com/"]');
+        expect(config).not.toMatch(/^\[http\]$/m);
+        const b64 = Buffer.from('oauth2:glpat-secret').toString('base64');
+        expect(config).toContain(`AUTHORIZATION: basic ${b64}`);
+        // Cleaned up after the call.
+        expect(existsSync(fetchOpts.env['GIT_CONFIG_GLOBAL']!)).toBe(false);
+    });
+
+    it('skips the fetch when the credential cannot be used', async () => {
+        creds.getToken.mockRejectedValueOnce(new Error('mint failed'));
+        execFileMock
+            .mockReturnValueOnce(ok('a\n'))
+            .mockReturnValueOnce(ok('b\n'))
+            .mockReturnValueOnce(ok('0\n'))
+            .mockReturnValueOnce(ok(''));
+        await expect(getProjectGitStatus('/repo', 'main', 'cred-1', URL)).resolves.toMatchObject({ localHead: 'a' });
+        const calls = execFileMock.mock.calls as [string, string[]][];
+        expect(calls.some(([, args]) => args.includes('fetch'))).toBe(false);
     });
 
     it('swallows fetch errors and continues', async () => {
@@ -117,7 +131,7 @@ describe('getProjectGitStatus', () => {
             .mockReturnValueOnce(ok(''));                      // status --porcelain
 
         await expect(
-            getProjectGitStatus('/repo', 'main', 'c29tZXRva2Vu'),
+            getProjectGitStatus('/repo', 'main', 'cred-1', URL),
         ).resolves.toMatchObject({ localHead: 'ccc0003' });
     });
 
@@ -128,7 +142,7 @@ describe('getProjectGitStatus', () => {
             .mockReturnValueOnce(ok('2\n'))          // rev-list
             .mockReturnValueOnce(ok(''));            // status --porcelain
 
-        const result = await getProjectGitStatus('/repo', 'main', null);
+        const result = await getProjectGitStatus('/repo', 'main', null, URL);
 
         expect(result.remoteHead).toBe('');
         expect(result.localHead).toBe('eee0005');
@@ -141,7 +155,7 @@ describe('getProjectGitStatus', () => {
             .mockReturnValueOnce(fail('bad rev'))    // rev-list → caught
             .mockReturnValueOnce(ok(''));             // status --porcelain
 
-        const result = await getProjectGitStatus('/repo', 'main', null);
+        const result = await getProjectGitStatus('/repo', 'main', null, URL);
 
         expect(result.behind).toBe(0);
     });
@@ -154,7 +168,7 @@ describe('getProjectGitStatus', () => {
             .mockReturnValueOnce(ok('0\n'))          // rev-list
             .mockReturnValueOnce(ok(porcelain));    // status --porcelain
 
-        const result = await getProjectGitStatus('/repo', 'main', null);
+        const result = await getProjectGitStatus('/repo', 'main', null, URL);
 
         expect(result.uncommitted).toBe(2);
     });
@@ -166,7 +180,7 @@ describe('getProjectGitStatus', () => {
             .mockReturnValueOnce(ok('\n'))           // rev-list → Number('') === NaN → 0
             .mockReturnValueOnce(ok(''));            // status --porcelain
 
-        const result = await getProjectGitStatus('/repo', 'main', null);
+        const result = await getProjectGitStatus('/repo', 'main', null, URL);
 
         expect(result.behind).toBe(0);
     });
@@ -178,7 +192,7 @@ describe('getProjectGitStatus', () => {
             .mockReturnValueOnce(ok('0\n'))
             .mockReturnValueOnce(ok('\n\n'));  // two blank lines → zero after filter
 
-        const result = await getProjectGitStatus('/repo', 'main', null);
+        const result = await getProjectGitStatus('/repo', 'main', null, URL);
 
         expect(result.uncommitted).toBe(0);
     });

@@ -1,11 +1,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { writeFileSync, unlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
 
 import { gitInvokeEnv } from './git-env.js';
+import { buildGitConfig, cleanupGitConfig } from './git-credentials.js';
 
 const exec = promisify(execFile);
 
@@ -16,39 +13,27 @@ export interface ProjectGitStatus {
     uncommitted: number;
 }
 
-// `authB64` is base64(`${username}:${token}`). When present, the remote fetch
-// uses `http.extraheader` Basic auth so it bypasses every credential helper —
-// otherwise a naked `git fetch origin` triggers the system Git Credential
-// Manager and pops up the account-selector dialog. When absent (credential
-// deleted or never attached), we skip the remote fetch entirely and report
-// local-only status; otherwise we'd still hit GCM here.
+// With a credential, the remote fetch authenticates through the same
+// per-call config file every other credentialed git step uses
+// (`buildGitConfig`): off argv, credential helpers disabled, and for a
+// GitLab or generic token scoped to `gitUrl`'s host, so a rewritten
+// `origin` or a submodule on another host never receives it. Without one
+// (none attached, deleted, unmintable or of another provider) we skip the
+// fetch and report local-only status; a naked `git fetch` would wake the
+// system credential manager.
 export async function getProjectGitStatus(
     cwd: string,
     branch: string,
-    authB64: string | null
+    credentialId: string | null,
+    gitUrl: string,
 ): Promise<ProjectGitStatus> {
-    // When authenticated fetch is required, write the Basic-auth header
-    // into a 0o600 tmp git config and point git at it via
-    // `GIT_CONFIG_GLOBAL` — same pattern as the clone runners. Previously
-    // this used `-c http.extraheader=...` on argv, exposing base64(user:
-    // token) on the process command line (visible to any local user via
-    // `ps -eo args` / `wmic process get commandline`).
-    let gitConfigPath: string | null = null;
-    if (authB64) {
-        const authHeader = `AUTHORIZATION: basic ${authB64}`;
-        gitConfigPath = join(tmpdir(), `atlas-git-${randomUUID()}.config`);
-        writeFileSync(
-            gitConfigPath,
-            `[http]\n\textraheader = ${authHeader}\n[credential]\n\thelper =\n`,
-            { mode: 0o600 },
-        );
-    }
-    // Silencers-only env for local calls; the authed fetch below uses
-    // the config-file-bound env instead.
+    const { configPath: gitConfigPath } = await buildGitConfig(credentialId, gitUrl).catch(() => ({
+        configPath: null,
+    }));
     const env = gitInvokeEnv(null);
 
     try {
-        if (authB64 && gitConfigPath) {
+        if (gitConfigPath) {
             const authedEnv = gitInvokeEnv(gitConfigPath);
             await exec(
                 'git',
@@ -74,12 +59,6 @@ export async function getProjectGitStatus(
             uncommitted: dirtyRes.stdout.split('\n').filter((l) => l.trim().length > 0).length,
         };
     } finally {
-        if (gitConfigPath) {
-            try {
-                unlinkSync(gitConfigPath);
-            } catch {
-                /* best-effort */
-            }
-        }
+        cleanupGitConfig(gitConfigPath);
     }
 }

@@ -204,21 +204,8 @@ export async function projectsRoutes(app: FastifyInstance) {
         const repo = await repoOr404(id, repoId, reply);
         if (!repo) return reply;
 
-        let authB64: string | null = null;
-        if (repo.credential_id) {
-            const cred = await credentialsService.get(repo.credential_id);
-            if (cred) {
-                try {
-                    const token = await credentialsService.getToken(repo.credential_id, repo.git_url);
-                    authB64 = Buffer.from(`${cred.username}:${token}`, 'utf8').toString('base64');
-                } catch {
-                    authB64 = null;
-                }
-            }
-        }
-
         try {
-            const s = await getProjectGitStatus(repo.git_path, repo.default_branch, authB64);
+            const s = await getProjectGitStatus(repo.git_path, repo.default_branch, repo.credential_id, repo.git_url);
             return reply.send({
                 local_head: s.localHead,
                 remote_head: s.remoteHead,

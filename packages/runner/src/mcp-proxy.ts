@@ -81,6 +81,9 @@ export async function startMcpProxy(serverUrl: string, port: number): Promise<IM
                 method: req.method ?? 'GET',
                 headers,
                 ...(body.length ? { body: new Uint8Array(body) } : {}),
+                // The agent's token rides in the forwarded headers: a redirect
+                // would carry it (and the body) to wherever Location points.
+                redirect: 'error',
             });
             res.statusCode = upstream.status;
             upstream.headers.forEach((value, key) => {

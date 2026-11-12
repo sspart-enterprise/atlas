@@ -311,6 +311,8 @@ describe('lsRemote', () => {
         expect(configPath).toBeTruthy();
         const expected = Buffer.from(`${user}:${secret}`, 'utf-8').toString('base64');
         expect(configBody).toContain(`AUTHORIZATION: basic ${expected}`);
+        // Scoped to the URL it was typed for, like every other credentialed step.
+        expect(configBody).toContain('[http "https://github.com/"]');
 
         // ...which is removed once git returns.
         expect(fileGone(configPath as unknown as string)).toBe(true);

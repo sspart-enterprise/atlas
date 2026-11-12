@@ -749,20 +749,18 @@ describe('GET /api/projects/:id/repos/:repoId/status — credential + error bran
         expect(body).toMatchObject({ local_head: expect.any(String) });
     });
 
-    it('handles getToken failure by setting authB64 = null and continuing', async () => {
+    it('hands the repo credential and URL to getProjectGitStatus, which scopes the fetch (I1)', async () => {
         await insertTestCredential();
-        const { credentialsService: mockCreds } = await import('../services/credentials.js');
-        (mockCreds.getToken as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-            new Error('token unavailable'),
-        );
         await insertProject('p-badtoken', 'BTK', {
             name: 'Bad Token',
             git_path: '/some/path',
             git_url: 'https://github.com/org/repo.git',
             credential_id: 'cred-1',
         });
+        const { getProjectGitStatus } = await import('../services/git-status.js');
         const res = await app.inject({ method: 'GET', url: '/api/projects/p-badtoken/repos/p-badtoken/status' });
         expect(res.statusCode).toBe(200);
+        expect(getProjectGitStatus).toHaveBeenLastCalledWith('/some/path', expect.any(String), 'cred-1', 'https://github.com/org/repo.git');
     });
 
     it('returns 500 when getProjectGitStatus throws', async () => {
@@ -965,22 +963,6 @@ describe('POST /api/projects/:id/delete — non-Error fallback (PROJX)', () => {
 });
 
 describe('GET /api/projects/:id/repos/:repoId/status — cred-not-found + non-Error fallback (PROJX)', () => {
-    it('skips authB64 when credential_id is set but credentialsService.get returns null (PROJX-4)', async () => {
-        // Insert the credential FK row so the FK is satisfied, then make the
-        // mock return null to exercise the `if (cred)` false arm (lines 179-186).
-        await insertTestCredential();
-        const { credentialsService: mockCreds } = await import('../services/credentials.js');
-        (mockCreds.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
-        await insertProject('p-crednull', 'PXD', {
-            name: 'Cred Null',
-            git_path: '/some/path',
-            git_url: 'https://github.com/org/repo.git',
-            credential_id: 'cred-1',
-        });
-        const res = await app.inject({ method: 'GET', url: '/api/projects/p-crednull/repos/p-crednull/status' });
-        expect(res.statusCode).toBe(200);
-    });
-
     it('returns 500 with fallback message when getProjectGitStatus throws a non-Error (PROJX-5)', async () => {
         await insertProject('p1', 'ATL');
         const { getProjectGitStatus } = await import('../services/git-status.js');

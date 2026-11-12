@@ -16,6 +16,10 @@ beforeAll(async () => {
         req.on('data', (c: Buffer) => (body += c.toString()));
         req.on('end', () => {
             seen.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers, body });
+            if (req.url === '/api/moved') {
+                res.writeHead(302, { location: '/api/landed' }).end();
+                return;
+            }
             res.statusCode = 201;
             res.setHeader('x-upstream', 'yes');
             res.setHeader('content-type', 'application/json');
@@ -71,6 +75,12 @@ describe('local MCP + API proxy', () => {
         const empty = await fetch(`${proxy.url}/mcp`, { method: 'GET', headers: { ...auth, accept: 'text/event-stream' } });
         expect([200, 400, 405, 406]).toContain(empty.status);
         await empty.body?.cancel();
+    });
+
+    it('never follows a redirect with the forwarded token: 502, and the target is not asked', async () => {
+        const res = await fetch(`${proxy.url}/api/moved`, { headers: auth });
+        expect(res.status).toBe(502);
+        expect(seen.some((r) => r.url === '/api/landed')).toBe(false);
     });
 
     it('cuts off a body over 1 MB', async () => {

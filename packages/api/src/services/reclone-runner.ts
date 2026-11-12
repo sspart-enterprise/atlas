@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { broadcastSSE } from '../routes/events.js';
 import { projectReposService } from './project-repos.js';
-import { credentialsService } from './credentials.js';
+import { buildGitAuth, cleanupGitConfig } from './git-credentials.js';
 import { CredentialMismatchError } from './git-providers/provider-id.js';
 import { gitInvokeEnv } from './git-env.js';
 import { withProjectGitLock } from './project-git-lock.js';
@@ -32,17 +32,18 @@ function runGit(
     args: string[],
     cwd: string,
     onLine: (line: string, stream: 'stdout' | 'stderr') => void,
+    gitConfigPath: string | null = null,
 ): Promise<GitSpawnResult> {
     return new Promise((resolve) => {
-        // Auth (when needed by fetch/pull) is injected inline via `-c
-        // http.extraheader=` in the args, so `gitInvokeEnv(null)` is right
-        // here — silencers only, no `GIT_CONFIG_GLOBAL`. The previous
-        // partial env omitted `GIT_CONFIG_NOSYSTEM` and `GCM_GUI_PROMPT`,
-        // which on Windows let `/etc/gitconfig`'s `credential.helper =
-        // manager` fire mid-reclone.
+        // Fetch and pull pass the `buildGitAuth` config file, so the auth
+        // header stays off argv (`ps` shows argv to every local user) and,
+        // for a GitLab or generic token, is scoped to the repo's host. The
+        // other steps need silencers only. The full silencer env matters on
+        // Windows, where `/etc/gitconfig`'s `credential.helper = manager`
+        // would otherwise fire mid-reclone.
         const child = spawn('git', args, {
             cwd,
-            env: gitInvokeEnv(null),
+            env: gitInvokeEnv(gitConfigPath),
             windowsHide: true,
         });
         let stdoutBuf = '';
@@ -77,34 +78,18 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
     const repo = await projectReposService.get(input.repoId);
     if (!repo) throw new Error(`Repo ${input.repoId} not found`);
 
-    if (!repo.credential_id) {
-        throw new Error(
-            'Original credential was deleted. Re-attach a credential in Settings -> Credentials.',
-        );
-    }
-    const credentialId = repo.credential_id;
-    const cred = await credentialsService.get(credentialId);
-    if (!cred) {
-        throw new Error(
-            'Original credential was deleted. Re-attach a credential in Settings -> Credentials.',
-        );
-    }
-    let token: string;
-    try {
-        token = await credentialsService.getToken(credentialId, repo.git_url);
-    } catch (err) {
+    const deleted = 'Original credential was deleted. Re-attach a credential in Settings -> Credentials.';
+    if (!repo.credential_id) throw new Error(deleted);
+    const auth = await buildGitAuth(repo.credential_id, repo.git_url).catch((err: unknown) => {
         if (err instanceof CredentialMismatchError) throw err;
-        throw new Error(
-            'Original credential was deleted. Re-attach a credential in Settings -> Credentials.',
-        );
-    }
-
-    const authB64 = Buffer.from(`${cred.username}:${token}`, 'utf8').toString('base64');
-    const authHeader = `AUTHORIZATION: basic ${authB64}`;
+        throw new Error(deleted);
+    });
+    if (!auth) throw new Error(deleted);
+    const { token, configPath, configDir } = auth;
     const recloneId = input.recloneId ?? randomUUID();
     broadcastSSE({ type: 'reclone_status', recloneId, status: 'pending' }, { projectId: repo.project_id });
 
-    const redact = (line: string): string => line.split(authB64).join('***').split(token).join('***');
+    const redact = (line: string): string => line.split(token).join('***');
     const emit = (line: string): void => {
         broadcastSSE({ type: 'reclone_output', recloneId, output: redact(line) }, { projectId: repo.project_id });
     };
@@ -187,7 +172,7 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
                 emit('Stashing local changes... clean, skipped');
             }
 
-            // 3. Fetch with extraheader auth
+            // 3. Fetch with the credential's config file
             emit('Fetching remote...');
             // `--` sentinel isolates positional args from option parsing so a
             // branch name / url beginning with `-` (or via a future DB
@@ -197,8 +182,6 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
                 [
                     '-c',
                     'credential.helper=',
-                    '-c',
-                    `http.extraheader=${authHeader}`,
                     'fetch',
                     '--prune',
                     '--',
@@ -210,6 +193,7 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
                     if (stream === 'stderr') collectedStderr.push(line);
                     emit(line);
                 },
+                configPath,
             );
             if (fetchRes.code !== 0) {
                 emit(`Fetch failed with exit code ${fetchRes.code}`);
@@ -230,8 +214,6 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
                 [
                     '-c',
                     'credential.helper=',
-                    '-c',
-                    `http.extraheader=${authHeader}`,
                     'pull',
                     '--ff-only',
                     '--',
@@ -243,6 +225,7 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
                     if (stream === 'stderr') collectedStderr.push(line);
                     emit(line);
                 },
+                configPath,
             );
             if (pullRes.code !== 0) {
                 emit(`Fast-forward failed with exit code ${pullRes.code}`);
@@ -280,7 +263,7 @@ export async function startReclone(input: StartRecloneInput): Promise<string> {
         } catch (err) {
             await fail(redact(err instanceof Error ? err.message : String(err)));
         }
-    });
+    }).finally(() => cleanupGitConfig(configDir));
 
     return recloneId;
 }

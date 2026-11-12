@@ -129,6 +129,31 @@ describe('buildGitAuth', () => {
         expect(header('https://git.example.com:8443/acme/api.git')).toContain('AUTHORIZATION: basic ');
         for (const other of ['https://github.com/acme/api.git', 'http://git.example.com:8443/acme/api.git', 'https://git.example.com/acme/api.git', 'https://evil.example/x'])
             expect(header(other), other).toBe('');
+        // git honours http.<url>.followRedirects per URL (http.c reads every
+        // http.* key through urlmatch), so a redirect off the repo's host is
+        // refused rather than followed with the header attached.
+        const follow = execFileSync('git', ['config', '--file', auth!.configPath, '--get-urlmatch', 'http.followRedirects', 'https://git.example.com:8443/acme/api.git'], { encoding: 'utf8' }).trim();
+        expect(follow).toBe('false');
+    });
+
+    it('scopes a GitLab token with no repo URL (a standalone terminal) to the GitLab host; generic stays unscoped', async () => {
+        vi.stubEnv('ATLAS_GITLAB_HOST', 'gitlab.example.com');
+        try {
+            svc.get.mockResolvedValueOnce({ id: 'l1', kind: 'pat', host: 'gitlab', username: 'oauth2', app_id: null, app_slug: null, human_name: null, human_email: null, human_gh_login: null });
+            svc.getToken.mockResolvedValueOnce('glpat-x');
+            const gl = await buildGitAuth('l1');
+            cleanupDirs.push(gl!.configDir);
+            expect(readFile(gl!.configPath)).toContain('[http "https://gitlab.example.com/"]');
+
+            // A generic credential has no host of its own to scope to (ADR 0042 Known limits).
+            svc.get.mockResolvedValueOnce({ id: 'g2', kind: 'pat', host: 'generic', username: 'ci', app_id: null, app_slug: null, human_name: null, human_email: null, human_gh_login: null });
+            svc.getToken.mockResolvedValueOnce('gen-x');
+            const gen = await buildGitAuth('g2');
+            cleanupDirs.push(gen!.configDir);
+            expect(readFile(gen!.configPath)).toMatch(/^\[http\]$/m);
+        } finally {
+            vi.unstubAllEnvs();
+        }
     });
 
     it('adds [user] name / email for a PAT credential carrying both human fields', async () => {

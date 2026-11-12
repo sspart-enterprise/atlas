@@ -80,6 +80,7 @@ import { credentialsService } from './credentials.js';
 import { projectReposService } from './project-repos.js';
 import { broadcastSSE } from '../routes/events.js';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { withProjectGitLock } from './project-git-lock.js';
 import { notificationsService } from './notifications.js';
 
@@ -706,6 +707,46 @@ describe('startReclone', () => {
     // -----------------------------------------------------------------------
     // Redaction: token must not appear in SSE output
     // -----------------------------------------------------------------------
+
+    it('fetches and pulls with a host-scoped config file, never the auth header on argv', async () => {
+        setupCredMocks();
+        vi.mocked(credentialsService.get).mockResolvedValue({ ...FAKE_CRED, host: 'gitlab', kind: 'pat' } as never);
+        const { gitInvokeEnv } = await import('./git-env.js');
+        const configs: string[] = [];
+        vi.mocked(gitInvokeEnv).mockImplementation((p: string | null) => {
+            if (p) configs.push(readFileSync(p, 'utf8'));
+            return {};
+        });
+        const childStatus = makeChild();
+        const childFetch = makeChild();
+        const childPull = makeChild();
+        mocks.spawn
+            .mockReturnValueOnce(childStatus)
+            .mockReturnValueOnce(childFetch)
+            .mockReturnValueOnce(childPull);
+
+        await startReclone(INPUT);
+        childStatus.emitClose(0);
+        await new Promise((r) => setTimeout(r, 5));
+        childFetch.emitClose(0);
+        await new Promise((r) => setTimeout(r, 5));
+        childPull.emitClose(0);
+        await new Promise((r) => setTimeout(r, 20));
+
+        const b64 = Buffer.from(`${FAKE_CRED.username}:${FAKE_TOKEN}`).toString('base64');
+        for (const [, args] of mocks.spawn.mock.calls as [string, string[]][]) {
+            expect(args.join(' ')).not.toMatch(/extraheader/i);
+            expect(args.join(' ')).not.toContain(b64);
+        }
+        // fetch + pull each ran under the scoped config.
+        expect(configs).toHaveLength(2);
+        for (const c of configs) {
+            expect(c).toContain('[http "https://example.com/"]');
+            expect(c).toContain(`AUTHORIZATION: basic ${b64}`);
+        }
+        expect(sseCalls().find((c) => c.type === 'reclone_completed')).toBeDefined();
+        vi.mocked(gitInvokeEnv).mockImplementation(() => ({}));
+    });
 
     it('redacts the token from SSE output lines', async () => {
         setupCredMocks();

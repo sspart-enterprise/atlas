@@ -61,7 +61,7 @@ export async function readHead(cwd: string): Promise<{ branch: string; sha: stri
  * ready for an `http.extraheader` config, or null when the URL carried no
  * credentials.
  */
-function extractAuthFromUrl(rawUrl: string): { cleanUrl: string; authB64: string | null } {
+function extractAuthFromUrl(rawUrl: string): { cleanUrl: string; authB64: string | null; origin: string } {
     try {
         const u = new URL(rawUrl);
         if (u.username || u.password) {
@@ -70,12 +70,12 @@ function extractAuthFromUrl(rawUrl: string): { cleanUrl: string; authB64: string
             const authB64 = Buffer.from(`${user}:${token}`, 'utf-8').toString('base64');
             u.username = '';
             u.password = '';
-            return { cleanUrl: u.toString(), authB64 };
+            return { cleanUrl: u.toString(), authB64, origin: u.origin };
         }
     } catch {
         /* not a URL — fall through */
     }
-    return { cleanUrl: rawUrl, authB64: null };
+    return { cleanUrl: rawUrl, authB64: null, origin: '' };
 }
 
 export async function lsRemote(authedUrl: string): Promise<boolean> {
@@ -83,13 +83,15 @@ export async function lsRemote(authedUrl: string): Promise<boolean> {
     // tmpfile so the token isn't visible on the argv (which every local user
     // can read via `ps -eo args` / `wmic process get commandline`).
     // Plain URLs pass through unchanged.
-    const { cleanUrl, authB64 } = extractAuthFromUrl(authedUrl);
+    const { cleanUrl, authB64, origin } = extractAuthFromUrl(authedUrl);
     let gitConfigPath: string | null = null;
     if (authB64) {
         gitConfigPath = join(tmpdir(), `atlas-git-${randomUUID()}.config`);
         writeFileSync(
             gitConfigPath,
-            `[http]\n\textraheader = AUTHORIZATION: basic ${authB64}\n[credential]\n\thelper =\n`,
+            // Scoped to the URL's own origin, so a redirect or another host
+            // never matches the header.
+            `[http "${origin}/"]\n\textraheader = AUTHORIZATION: basic ${authB64}\n[credential]\n\thelper =\n`,
             { mode: 0o600 },
         );
     }
