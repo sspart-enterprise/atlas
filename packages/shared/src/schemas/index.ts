@@ -222,6 +222,10 @@ export const JiraStatusMapSchema = z
         }
     });
 
+/** A toolchain name a project can require (`java`, `dotnet`, `g++`): lowercase, as `ATLAS_RUNNER_TOOLS` takes it. */
+export const RunnerToolNameSchema = z.string().regex(/^[a-z0-9][a-z0-9._+-]{0,39}$/);
+export const RequiredToolsSchema = z.array(RunnerToolNameSchema).max(20);
+
 export const UpdateProjectSchema = z
     .object({
         name: z.string().trim().min(1).max(200).optional(),
@@ -236,6 +240,7 @@ export const UpdateProjectSchema = z
         team_id: z.string().min(1).nullable().optional(),
         branch_prefix: z.string().regex(new RegExp(BRANCH_PREFIX_RE_SOURCE), 'Lowercase letters, digits, ".", "_" or "-", no slash').optional(),
         shared_runners: z.boolean().optional(),
+        required_tools: RequiredToolsSchema.optional(),
     })
     .strict();
 
@@ -1306,5 +1311,8 @@ export const UpdateRunnerSchema = z
     .object({ labels: RunnerLabelsSchema.optional(), max_parallel_jobs: z.number().int().min(1).max(32).optional() })
     .strict();
 export type UpdateRunnerInput = z.infer<typeof UpdateRunnerSchema>;
+
+/** `POST /api/projects/:id/repos/:repoId/setup-test`: absent `runner_id` picks the caller's runner. */
+export const SetupTestSchema = z.object({ runner_id: z.string().min(1).optional() }).strict();
 
 export * from './scim.js';

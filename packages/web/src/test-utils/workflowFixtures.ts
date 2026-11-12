@@ -83,6 +83,7 @@ export function makeRunDetail(overrides: Partial<IWorkflowRunDetail> = {}): IWor
         current_node_id: 'review',
         parked_node_id: null,
         park_reason: null,
+        park_hint: null,
         loop_count: 0,
         branch: 'atlas/wf/ATL-7',
         worktree_path: null,

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AgentCli, AgentEffort, ITask, RunOutcomeKind, RunStatus, SchedulePreset } from '../types/index.js';
+import type { AgentCli, AgentEffort, IFailureHint, ITask, RunOutcomeKind, RunStatus, SchedulePreset } from '../types/index.js';
 import { RunnerLabelsSchema, SchedulePresetSchema } from '../schemas/index.js';
 
 // `script` runs a command the Owner typed on the step, in every repo the Task
@@ -122,6 +122,8 @@ export interface IWorkflowRun {
     parked_node_id: string | null;
     /** Why the run is waiting for the Owner; null unless `waiting_for_owner`. */
     park_reason: string | null;
+    /** The fix for a failed park, computed once when it parked; null when none applies. */
+    park_hint: IFailureHint | null;
     loop_count: number;
     branch: string | null;
     worktree_path: string | null;
@@ -313,6 +315,10 @@ export interface IWorkflowQueue {
      * its runner reason here (only a shared runner can take it).
      */
     task_wait_reasons?: Record<string, string>;
+    /** The fix for each `runner_wait_reasons` entry, same keys, computed for the viewer. */
+    runner_wait_hints?: Record<string, IFailureHint>;
+    /** The fix for each `task_wait_reasons` entry, same keys. */
+    task_wait_hints?: Record<string, IFailureHint>;
 }
 
 /** POST /api/workflows/import — a bundle unpacked into one project. */

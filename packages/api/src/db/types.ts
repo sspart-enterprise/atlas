@@ -12,6 +12,7 @@ import type {
     WorkflowTrigger,
     WorkflowParkKind,
     IRunnerCapabilities,
+    IFailureHint,
     RunnerJobStatus,
     RunnerJobType,
     RunnerStatus,
@@ -415,6 +416,8 @@ export interface ProjectsTable {
     branch_prefix: ColumnType<string, string | undefined, string>;
     // Migration 014 — org admins let this project's work use shared runners.
     shared_runners: ColumnType<boolean, boolean | undefined, boolean>;
+    // Migration 033 (ADR 0049): toolchains a runner must report for dispatch.
+    required_tools: ColumnType<string[], string[] | undefined, string[]>;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
@@ -1010,6 +1013,8 @@ export interface WorkflowRunsTable {
     current_node_id: StrN;
     parked_node_id: StrN;
     park_reason: StrN;
+    // Migration 033 (ADR 0049): the fix for a failed park.
+    park_hint: ColumnType<IFailureHint | null, string | null | undefined, string | null>;
     loop_count: Int;
     // Migration 040 — End sending the run back for a late sub-task.
     gate_rounds: Int;

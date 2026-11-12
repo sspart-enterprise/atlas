@@ -70,7 +70,12 @@ export async function probeCapabilities(aiEnabled: boolean): Promise<IRunnerCapa
         codex: codexV !== null,
         gemini: geminiV !== null,
         versions,
-        logged_in: { gh: ghLoggedIn, glab: glabLoggedIn },
+        logged_in: { gh: ghLoggedIn, glab: glabLoggedIn, claude: null, codex: null, copilot: null, gemini: null },
         simulated: !aiEnabled,
+        arch: process.arch,
+        tools: {},
+        env_keys: [],
+        env_file: '',
+        probed_at: new Date().toISOString(),
     };
 }

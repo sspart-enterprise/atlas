@@ -105,5 +105,7 @@ export async function repoOp(workspace: string, p: IRepoOpPayload, log: (line: s
         }
         case 'testScript':
             return runScript(p.body_sh, p.evidence);
+        case 'setupTest':
+            throw new Error('setupTest is not supported by this runner yet');
     }
 }

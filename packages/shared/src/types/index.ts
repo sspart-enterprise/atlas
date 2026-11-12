@@ -330,6 +330,8 @@ export interface IProject {
     branch_prefix: string;
     /** Org admins let this project's work run on shared runners. */
     shared_runners: boolean;
+    /** Toolchains a runner must report before dispatch sends this project's Tasks to it. */
+    required_tools: string[];
 }
 
 /** Jira status names (case-insensitive) per Atlas status. */
@@ -2514,4 +2516,46 @@ export interface IAnalyticsSpendInsight {
         /** A model's spend in the run trees it worked in, over those trees' PRs and shipped Tasks. */
         by_model: Array<IAnalyticsCostEfficiencyRow & { model: string | null; cli: string | null }>;
     };
+}
+
+/** What failed and the one fix that clears it (failure hints, ADR 0049). */
+export type FailureHintKind =
+    | 'runner_offline'
+    | 'runner_none'
+    | 'cli_missing'
+    | 'cli_not_logged_in'
+    | 'tool_missing'
+    | 'runner_labels'
+    | 'credential_rejected'
+    | 'credential_sso'
+    | 'github_app'
+    | 'push_protected'
+    | 'push_forbidden'
+    | 'push_hook'
+    | 'push_behind'
+    | 'setup_failed'
+    | 'budget_blocked';
+
+export interface IFailureHint {
+    kind: FailureHintKind;
+    message: string;
+    fix: string;
+    command: string | null;
+    link: { label: string; href: string } | null;
+}
+
+export type OnboardingStepId = 'runner' | 'cli' | 'project' | 'first_pr' | 'sso' | 'license' | 'git_credential';
+
+export interface IOnboardingStep {
+    id: OnboardingStepId;
+    done: boolean;
+}
+
+/** `GET /api/onboarding`: the Get started checklist, computed from data on every read. */
+export interface IOnboardingStatus {
+    steps: IOnboardingStep[];
+    runner_id: string | null;
+    runner_name: string | null;
+    runner_simulated: boolean;
+    quick_workflow_id: string | null;
 }

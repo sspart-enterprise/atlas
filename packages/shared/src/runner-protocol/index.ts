@@ -4,9 +4,13 @@
 // forgotten on the other.
 
 import type { AgentCli } from '../types/index.js';
+import type { WorkflowRunStatus } from '../workflows/index.js';
 
 /** Bumped on an incompatible change; the server refuses a runner whose major differs. */
-export const RUNNER_PROTOCOL_VERSION = 5;
+export const RUNNER_PROTOCOL_VERSION = 6;
+
+/** Toolchains every runner probes (`<tool> --version`); `ATLAS_RUNNER_TOOLS` adds more on the machine. */
+export const RUNNER_PROBED_TOOLS = ['node', 'pnpm', 'npm', 'python3', 'java', 'go', 'dotnet', 'docker', 'make'] as const;
 
 /** What a runner found on its machine (`hello`). */
 export interface IRunnerCapabilities {
@@ -19,9 +23,27 @@ export interface IRunnerCapabilities {
     glab: boolean;
     git: boolean;
     versions: Record<string, string>;
-    logged_in: { gh: boolean | null; glab: boolean | null };
+    /** null: not checked (no safe login check for that CLI, or the CLI is missing). */
+    logged_in: {
+        gh: boolean | null;
+        glab: boolean | null;
+        claude: boolean | null;
+        codex: boolean | null;
+        copilot: boolean | null;
+        gemini: boolean | null;
+    };
     /** ATLAS_AI_ENABLED is off on the runner: agent steps are simulated, so any CLI will do. */
     simulated: boolean;
+    /** `process.arch`. */
+    arch: string;
+    /** Each toolchain found → the first line of its version output. */
+    tools: Record<string, string>;
+    /** Names in the runner's env file, sorted. Values never leave the machine. */
+    env_keys: string[];
+    /** Absolute path of the runner's env file. */
+    env_file: string;
+    /** When the runner last probed (ISO); '' for a row stored by an older runner. */
+    probed_at: string;
 }
 
 export type RunnerStatus = 'online' | 'offline';
@@ -47,6 +69,34 @@ export interface IRunner {
     created_at: string;
     /** Jobs sent and not finished. */
     live_jobs: IRunnerJob[];
+}
+
+/** One of the runner's clones (`GET /api/runners/:id`). */
+export interface IRunnerCheckoutInfo {
+    repo_id: string;
+    repo_name: string;
+    project_id: string;
+    project_name: string;
+    path: string;
+    clone_status: 'cloning' | 'ready' | 'failed';
+    last_fetch_at: string | null;
+}
+
+export interface IRunnerRecentRun {
+    id: string;
+    workflow_id: string;
+    workflow_name: string;
+    item_id: string | null;
+    item_title: string | null;
+    status: WorkflowRunStatus;
+    started_at: string;
+    finished_at: string | null;
+}
+
+/** `GET /api/runners/:id`: the runner page. Checkouts and runs only from projects the viewer can see. */
+export interface IRunnerDetail extends IRunner {
+    checkouts: IRunnerCheckoutInfo[];
+    recent_runs: IRunnerRecentRun[];
 }
 
 export type RunnerJobType =
@@ -277,14 +327,18 @@ export type ILocalRpcResult =
 export type IRepoOpPayload =
     | { op: 'testOpen'; repo: IRunnerRepo; run_id: string }
     | { op: 'testCollect'; path: string; base_sha: string }
-    | { op: 'testScript'; body_sh: string; evidence: Record<string, string> };
+    | { op: 'testScript'; body_sh: string; evidence: Record<string, string> }
+    /** "Test setup on my runner": run `setup` in a detached worktree; `redact` masks substituted values. */
+    | { op: 'setupTest'; test_id: string; repo: IRunnerRepo; setup: string; redact: string[] };
 
 export type IRepoOpResult =
     | { path: string; base_sha: string }
     | { base_sha: string; files_changed?: string[]; diff?: string; diff_truncated?: boolean; collect_error?: string }
     | { kind: 'passed' }
     | { kind: 'failed'; output: string }
-    | { kind: 'errored'; reason: string };
+    | { kind: 'errored'; reason: string }
+    /** setupTest: the output was streamed as job events; `output` stays empty so nothing is stored twice. */
+    | { kind: 'setup'; ok: boolean; output: string; exit_code: number | null; timed_out: boolean };
 
 // ── Messages ─────────────────────────────────────────────────────────────────
 
@@ -303,6 +357,8 @@ export type RunnerToServer =
           live_sessions: string[];
       }
     | { type: 'heartbeat'; live_jobs: string[]; live_sessions: string[] }
+    /** Answer to `probe`: the runner re-read its env file and probed again. */
+    | { type: 'capabilities'; capabilities: IRunnerCapabilities }
     | { type: 'job.event'; job_id: string; stream: 'stdout' | 'stderr' | 'progress'; lines: string[] }
     | { type: 'job.result'; job_id: string; ok: true; result: unknown }
     | { type: 'job.result'; job_id: string; ok: false; error: string }
@@ -322,7 +378,9 @@ export type ServerToRunner =
     | { type: 'pty.attach'; session_id: string; viewer: string }
     | { type: 'pty.detach'; session_id: string; viewer: string }
     /** What the user typed (or a control envelope), UTF-8. */
-    | { type: 'pty.input'; session_id: string; data: string };
+    | { type: 'pty.input'; session_id: string; data: string }
+    /** Re-read the env file, probe again and answer with `capabilities`. */
+    | { type: 'probe' };
 
 /** WebSocket close codes the runner acts on (4000–4999 is the application range). */
 export const RUNNER_CLOSE = { refused: 4400, replaced: 4409 } as const;

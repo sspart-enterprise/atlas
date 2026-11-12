@@ -17,8 +17,13 @@ export const SIMULATED_CAPS: IRunnerCapabilities = {
     glab: false,
     git: true,
     versions: {},
-    logged_in: { gh: null, glab: null },
+    logged_in: { gh: null, glab: null, claude: null, codex: null, copilot: null, gemini: null },
     simulated: true,
+    arch: 'x64',
+    tools: {},
+    env_keys: [],
+    env_file: '',
+    probed_at: '',
 };
 
 type StartMsg = Extract<ServerToRunner, { type: 'job.start' }>;
