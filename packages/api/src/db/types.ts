@@ -653,10 +653,20 @@ export interface GithubIssuesTable {
     created_at: CreatedAt;
 }
 
+// Migration 025 — GitLab Issues bridge: 019's tables keyed by
+// (gitlab_project, iid). The sources table is GitHub's column for column.
+export type GitlabIssueSourcesTable = GithubIssueSourcesTable;
+
+export interface GitlabIssuesTable extends Omit<GithubIssuesTable, 'github_repo' | 'number'> {
+    /** The project path ("group[/subgroup]/name"), lowercased. */
+    gitlab_project: string;
+    iid: number;
+}
+
 export interface ItemExternalLinksTable {
     id: Generated<number>;
     item_id: string;
-    link_kind: 'pull_request' | 'jira_issue' | 'github_issue' | 'branch';
+    link_kind: 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue';
     url: string;
     title: StrN;
     external_ref: StrN;
@@ -1128,6 +1138,8 @@ export interface DB {
     jira_issues: JiraIssuesTable;
     github_issue_sources: GithubIssueSourcesTable;
     github_issues: GithubIssuesTable;
+    gitlab_issue_sources: GitlabIssueSourcesTable;
+    gitlab_issues: GitlabIssuesTable;
     jira_attachments: JiraAttachmentsTable;
     agent_runs: AgentRunsTable;
     comments: CommentsTable;

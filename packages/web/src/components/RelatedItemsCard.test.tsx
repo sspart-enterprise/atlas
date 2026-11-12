@@ -322,6 +322,39 @@ describe('RelatedItemsCard', () => {
         );
     });
 
+    it('lists a gitlab_issue link under "GitLab issue", and never renders a non-http one', () => {
+        server.use(...defaultHandlers);
+        const link = (id: number, url: string): IItemExternalLink => ({
+            id,
+            item_id: 'S1',
+            link_kind: 'gitlab_issue',
+            url,
+            title: 'Add a --version flag',
+            external_ref: `core#${id}`,
+            created_at: '2026-11-10T00:00:00.000Z',
+            created_by_run_id: null,
+        });
+        renderWithProviders(
+            <RelatedItemsCard
+                issueType="task"
+                issueId="S1"
+                relatedLinks={[]}
+                externalLinks={[
+                    link(12, 'https://gitlab.com/acme/core/-/issues/12'),
+                    link(13, 'javascript:alert(1)'),
+                ]}
+                agents={[]}
+                onOpenPicker={vi.fn()}
+            />
+        );
+        expect(screen.getByText('GitLab issue')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /^core#12/ })).toHaveAttribute(
+            'href',
+            'https://gitlab.com/acme/core/-/issues/12'
+        );
+        expect(screen.queryByText(/core#13/)).not.toBeInTheDocument();
+    });
+
     describe('Pull Requests section', () => {
         function makeExtLink(over: Partial<IItemExternalLink> = {}): IItemExternalLink {
             return {

@@ -34,6 +34,7 @@ const EVENT_META: Record<string, IconMeta> = {
     reminder: { icon: 'alarm', label: 'Reminder', ...warn },
     jira_sync: { icon: 'sync_alt', label: 'Jira', ...info },
     github_sync: { icon: 'sync_alt', label: 'GitHub Issues', ...info },
+    gitlab_sync: { icon: 'sync_alt', label: 'GitLab Issues', ...info },
     // MCP sendExternalNotification: a message Claude sent on the Owner's behalf (log only).
     mcp_external: { icon: 'send', label: 'Sent by Claude', ...info },
     'terminal.waiting_for_input': { icon: 'terminal', label: 'Terminal Waiting', ...warn },

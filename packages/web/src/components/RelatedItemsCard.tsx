@@ -111,13 +111,14 @@ export function RelatedItemsCard({
     const extLinks = allExtLinks.filter(
         (l) => l.link_kind === 'pull_request' && /^https:\/\//i.test(l.url)
     );
-    // Tracker links, written only by the Jira / GitHub Issues bridges. The Jira
-    // site URL is validated server-side (https, or http on loopback only), so
-    // both keep the http(s) guard (the GitHub host itself is https-only).
+    // Tracker links, written only by the Jira / GitHub Issues / GitLab Issues
+    // bridges. The Jira site URL is validated server-side (https, or http on
+    // loopback only), so all keep the http(s) guard.
     const trackerSections = (
         [
             ['Jira', 'jira_issue'],
             ['GitHub issue', 'github_issue'],
+            ['GitLab issue', 'gitlab_issue'],
         ] as const
     )
         .map(([label, kind]) => ({

@@ -27,8 +27,8 @@ export function assertGitHostsConfig(): void {
 }
 
 /** One REST v4 call at gitlabApiBase(). Throws on a network error, the 10 s timeout or any redirect; other statuses are returned.
- *  Kept generic (any method, raw Response) so the GitLab Issues client maps statuses on top of it (F14). */
-async function glSend(method: string, path: string, token: string, body?: unknown): Promise<Response> {
+ *  Generic (any method, raw Response) so the GitLab Issues client maps statuses on top of it. */
+export async function glSend(method: string, path: string, token: string, body?: unknown): Promise<Response> {
     const r = await fetch(`${gitlabApiBase()}${path}`, {
         method,
         // Never followed: fetch strips only Authorization on a cross-origin

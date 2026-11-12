@@ -96,6 +96,9 @@ const TRUNCATE_TABLES = [
     // Migration 019 — GitHub Issues bridge.
     'github_issues',
     'github_issue_sources',
+    // Migration 025 — GitLab Issues bridge.
+    'gitlab_issues',
+    'gitlab_issue_sources',
     'items',
     // Migration 043 — a project's extra repos (ADR 0017).
     'project_repos',

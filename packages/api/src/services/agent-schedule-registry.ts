@@ -5,6 +5,7 @@ import { flushDeferredExternal } from './external-notifications.js';
 import { refreshExpiring as refreshExpiringAppTokens } from './github-app-tokens.js';
 import { externalLinks } from './external-links.js';
 import { githubIssuesSync } from './github-issues-sync.js';
+import { gitlabIssuesSync } from './gitlab-issues-sync.js';
 import { jiraSync } from './jira-sync.js';
 import { checkBudgetAlerts } from './budgets.js';
 import { checkInIfDue } from './license.js';
@@ -83,7 +84,7 @@ export async function tickAgentScheduler(): Promise<void> {
 
     // Before dispatch, so a Task a tracker bridge just queued starts this tick.
     await runJob('trackers', async () => {
-        for (const t of [jiraSync, githubIssuesSync] satisfies TrackerBridge[]) {
+        for (const t of [jiraSync, githubIssuesSync, gitlabIssuesSync] satisfies TrackerBridge[]) {
             try {
                 await t.tick(now);
             } catch {

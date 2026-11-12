@@ -473,6 +473,7 @@ export function ProjectDetail() {
                         {currentTab === 'jira' && (
                             <>
                                 <ProjectGithubIssuesCard project={project} />
+                                <ProjectGithubIssuesCard project={project} tracker="gitlab" />
                                 <ProjectJiraCard project={project} />
                                 <JiraStatusMapCard key={project.id} project={project} />
                             </>

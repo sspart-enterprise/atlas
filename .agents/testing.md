@@ -197,6 +197,11 @@ debugging a red spec:**
   failed pipeline shows **CI failed** naming the job, and once CI follow-through's
   fix run settles back to `in_review` the merged MR closes the Task. The e2e
   GitLab host is the default `gitlab.com`, so repo rows use `https://gitlab.com/…`.
+  `gitlab-issues-bridge.spec.ts` (prefix `GLI`) also listens there (and answers
+  `members/all/:id` with `access_level: 30`): a source added on the Trackers tab's
+  second card, **Sync now** imports `[<repo>#1] …` with the Developer's note (not
+  the system note) and a `gitlab_issue` link, and after the Task is Done the next
+  sync posts one note containing `done.` and one `PUT …/issues/1` `{state_event: 'close'}`.
 - **Generic git from a spec.** No fake server: `generic-git-delivery.spec.ts`
   (prefix `GGD`) inserts a `gitFixture` clone with `git_url https://git.e2e.test/acme/ggd.git`
   (a host no provider owns) and a generic credential (the push needs one; over the

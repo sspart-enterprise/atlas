@@ -379,6 +379,19 @@ export interface FsListResponse {
     entries: FsEntry[];
 }
 
+// GitHub Issues (019) and GitLab Issues (025) sources: the same routes and bodies under each host's path.
+const issueSourcesApi = (kind: 'github' | 'gitlab') => ({
+    list: (projectId: string) =>
+        get<IGithubIssueSource[]>(`/projects/${projectId}/${kind}-issue-sources`),
+    create: (projectId: string, data: GithubIssueSourceInput) =>
+        post<IGithubIssueSource>(`/projects/${projectId}/${kind}-issue-sources`, data),
+    update: (projectId: string, id: number, data: Partial<Omit<GithubIssueSourceInput, 'repo_id'>>) =>
+        patch<IGithubIssueSource>(`/projects/${projectId}/${kind}-issue-sources/${id}`, data),
+    remove: (projectId: string, id: number) => del(`/projects/${projectId}/${kind}-issue-sources/${id}`),
+    sync: (projectId: string) =>
+        post<IGithubIssuesSyncResult>(`/projects/${projectId}/${kind}-issues-sync`, {}),
+});
+
 export const api = {
     health: () => get<{ status: string }>('/health'),
 
@@ -442,18 +455,8 @@ export const api = {
         disconnect: () => request<IJiraConfig>('/me/jira', { method: 'DELETE' }),
     },
     // Migration 010 — sources are a project's query+workflow+repos combos.
-    githubIssues: {
-        list: (projectId: string) =>
-            get<IGithubIssueSource[]>(`/projects/${projectId}/github-issue-sources`),
-        create: (projectId: string, data: GithubIssueSourceInput) =>
-            post<IGithubIssueSource>(`/projects/${projectId}/github-issue-sources`, data),
-        update: (projectId: string, id: number, data: Partial<Omit<GithubIssueSourceInput, 'repo_id'>>) =>
-            patch<IGithubIssueSource>(`/projects/${projectId}/github-issue-sources/${id}`, data),
-        remove: (projectId: string, id: number) =>
-            del(`/projects/${projectId}/github-issue-sources/${id}`),
-        sync: (projectId: string) =>
-            post<IGithubIssuesSyncResult>(`/projects/${projectId}/github-issues-sync`, {}),
-    },
+    githubIssues: issueSourcesApi('github'),
+    gitlabIssues: issueSourcesApi('gitlab'),
 
     jiraSources: {
         list: (projectId: string) => get<IJiraSource[]>(`/projects/${projectId}/jira-sources`),

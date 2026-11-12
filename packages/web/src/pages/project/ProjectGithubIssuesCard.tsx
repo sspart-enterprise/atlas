@@ -17,13 +17,8 @@ import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import EditRounded from '@mui/icons-material/EditRounded';
 import SyncRounded from '@mui/icons-material/SyncRounded';
 import type { IGithubIssueSource, IProject } from '@atlas/shared';
-import {
-    useCreateGithubIssueSource,
-    useDeleteGithubIssueSource,
-    useGithubIssueSources,
-    useSyncGithubIssues,
-    useUpdateGithubIssueSource,
-} from '../../hooks/useGithubIssues.js';
+import { githubIssueHooks } from '../../hooks/useGithubIssues.js';
+import { gitlabIssueHooks } from '../../hooks/useGitlabIssues.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
@@ -35,15 +30,34 @@ import { RowActionMenu } from '../../components/RowActionMenu.js';
 const MONO = '"JetBrains Mono", monospace';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
-/** A project's GitHub Issues sources: one repo + labels + optional workflow per row. */
-export function ProjectGithubIssuesCard({ project }: { project: IProject }) {
+type Tracker = 'github' | 'gitlab';
+
+const TRACKERS = {
+    github: {
+        hooks: githubIssueHooks,
+        host: 'GitHub',
+        title: 'GitHub Issues',
+        labelHelp: 'An issue must carry all of these. Only people who can label issues can send work to Atlas.',
+    },
+    gitlab: {
+        hooks: gitlabIssueHooks,
+        host: 'GitLab',
+        title: 'GitLab Issues',
+        labelHelp:
+            'An issue must carry all of these. Only Reporters and above can label issues, so the label is the approval.',
+    },
+} as const;
+
+/** A project's GitHub (or GitLab) Issues sources: one repo + labels + optional workflow per row. */
+export function ProjectGithubIssuesCard({ project, tracker = 'github' }: { project: IProject; tracker?: Tracker }) {
     const projectId = project.id;
+    const { hooks, title } = TRACKERS[tracker];
     const { canAdmin } = useProjectRole(projectId);
-    const { data: sources, isLoading, error } = useGithubIssueSources(projectId);
+    const { data: sources, isLoading, error } = hooks.useSources(projectId);
     const { data: repos = [] } = useProjectRepos(projectId);
     const { data: workflows = [] } = useWorkflows();
-    const remove = useDeleteGithubIssueSource(projectId);
-    const sync = useSyncGithubIssues(projectId);
+    const remove = hooks.useDelete(projectId);
+    const sync = hooks.useSync(projectId);
     const toast = useToast();
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<IGithubIssueSource | null>(null);
@@ -88,7 +102,7 @@ export function ProjectGithubIssuesCard({ project }: { project: IProject }) {
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 3, flexWrap: 'wrap' }}>
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
                     <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
-                        GitHub Issues
+                        {title}
                     </Typography>
                     <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
                         Open issues that carry every label of a source become Tasks. Atlas comments
@@ -124,14 +138,14 @@ export function ProjectGithubIssuesCard({ project }: { project: IProject }) {
             {error && <Alert severity="error">{errText(error, 'Could not load the sources')}</Alert>}
             {sources?.length === 0 && (
                 <Typography sx={{ py: 4, textAlign: 'center', fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                    No GitHub Issues sources yet.
+                    No {title} sources yet.
                 </Typography>
             )}
 
             {sources?.map((s) => (
                 <Box
                     key={s.id}
-                    data-testid={`github-issue-source-${s.id}`}
+                    data-testid={`${tracker}-issue-source-${s.id}`}
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
@@ -178,6 +192,7 @@ export function ProjectGithubIssuesCard({ project }: { project: IProject }) {
 
             {(adding || editing) && (
                 <SourceDialog
+                    tracker={tracker}
                     projectId={projectId}
                     source={editing}
                     onClose={() => {
@@ -201,21 +216,24 @@ export function ProjectGithubIssuesCard({ project }: { project: IProject }) {
 }
 
 function SourceDialog({
+    tracker,
     projectId,
     source,
     onClose,
 }: {
+    tracker: Tracker;
     projectId: string;
     source: IGithubIssueSource | null;
     onClose: () => void;
 }) {
     const { data: allRepos = [] } = useProjectRepos(projectId);
     const { data: workflows = [] } = useWorkflows();
-    const create = useCreateGithubIssueSource(projectId);
-    const update = useUpdateGithubIssueSource(projectId);
+    const { hooks, host, title, labelHelp } = TRACKERS[tracker];
+    const create = hooks.useCreate(projectId);
+    const update = hooks.useUpdate(projectId);
     const toast = useToast();
-    // Only a repo with a server credential can be polled.
-    const repos = allRepos.filter((r) => r.credential_id);
+    // Only a repo on this host with a server credential can be polled.
+    const repos = allRepos.filter((r) => r.credential_id && r.provider === tracker);
     const [repoId, setRepoId] = useState(source?.repo_id ?? '');
     const [labels, setLabels] = useState<string[]>(source?.labels ?? []);
     const [workflowId, setWorkflowId] = useState(source?.workflow_id ?? '');
@@ -246,12 +264,12 @@ function SourceDialog({
     return (
         <Dialog open onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>
-                {source ? 'Edit GitHub Issues source' : 'Add GitHub Issues source'}
+                {source ? `Edit ${title} source` : `Add ${title} source`}
             </DialogTitle>
             <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4, pt: '8px !important' }}>
                 {noRepo ? (
                     <Typography sx={{ fontSize: 14 }}>
-                        Attach a GitHub credential to a repo on the Repos tab first.
+                        Attach a {host} credential to a repo on the Repos tab first.
                     </Typography>
                 ) : (
                     <>
@@ -290,7 +308,7 @@ function SourceDialog({
                                     helperText={
                                         tooLong.length > 0
                                             ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
-                                            : 'An issue must carry all of these. Only people who can label issues can send work to Atlas.'
+                                            : labelHelp
                                     }
                                 />
                             )}

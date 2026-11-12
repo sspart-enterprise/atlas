@@ -646,3 +646,59 @@ describe('024_git_providers', () => {
         }
     }, 120_000);
 });
+
+describe('025_gitlab_issues', () => {
+    it('025 allows gitlab_issue links and the two tables; down removes them', async () => {
+        const base = new URL(process.env['DATABASE_URL'] as string);
+        const name = `${base.pathname.slice(1)}_m025_${randomBytes(4).toString('hex')}`;
+        const adminUrl = new URL(base);
+        adminUrl.pathname = '/postgres';
+        const admin = new pg.Client({ connectionString: adminUrl.toString() });
+        await admin.connect();
+        await admin.query(`CREATE DATABASE "${name}"`);
+        const url = new URL(base);
+        url.pathname = `/${name}`;
+        const knex = Knex({
+            client: 'pg',
+            connection: url.toString(),
+            migrations: {
+                directory: path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations'),
+                extension: 'ts',
+                loadExtensions: ['.ts'],
+                tableName: '_knex_migrations',
+            },
+            pool: { min: 0, max: 1 },
+        });
+        const linkKindCheck = async (): Promise<string> =>
+            (await knex.raw(`SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'item_external_links_link_kind_check'`)).rows[0].def;
+        const tables = async (): Promise<string[]> =>
+            (await knex.raw(`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename LIKE 'gitlab_issue%'`)).rows
+                .map((r: { tablename: string }) => r.tablename)
+                .sort();
+        const link = (kind: string) => knex.raw(`INSERT INTO item_external_links (item_id, link_kind, url) VALUES ('i1', ?, ?)`, [kind, `https://x.test/${kind}`]);
+        try {
+            await knex.migrate.latest();
+            await knex.raw(`INSERT INTO projects (id, name, issue_key_prefix) VALUES ('p1', 'P', 'PPP')`);
+            await knex.raw(`INSERT INTO items (id, project_id, type, title) VALUES ('i1', 'p1', 'task', 't')`);
+            expect(await linkKindCheck()).toContain("'gitlab_issue'");
+            expect(await tables()).toEqual(['gitlab_issue_sources', 'gitlab_issues']);
+            await link('gitlab_issue');
+            await link('branch');
+            await knex.raw(`INSERT INTO gitlab_issues (gitlab_project, iid, url, state, author_trusted, synced_title, synced_description) VALUES ('acme/core', 1, 'u', 'open', true, 't', 'd')`);
+            await expect(
+                knex.raw(`INSERT INTO gitlab_issues (gitlab_project, iid, url, state, author_trusted, synced_title, synced_description) VALUES ('acme/core', 1, 'u', 'open', true, 't', 'd')`),
+            ).rejects.toThrow(/gitlab_issues_gitlab_project_iid_key/);
+
+            await knex.migrate.down({ name: '025_gitlab_issues.ts' });
+            expect(await linkKindCheck()).not.toContain('gitlab_issue');
+            expect(await linkKindCheck()).toContain("'branch'");
+            expect(await tables()).toEqual([]);
+            const kinds = (await knex.raw(`SELECT link_kind FROM item_external_links`)).rows.map((r: { link_kind: string }) => r.link_kind);
+            expect(kinds).toEqual(['branch']);
+        } finally {
+            await knex.destroy();
+            await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+            await admin.end();
+        }
+    }, 120_000);
+});

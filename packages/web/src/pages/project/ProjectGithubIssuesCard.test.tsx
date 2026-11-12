@@ -138,4 +138,45 @@ describe('ProjectGithubIssuesCard', () => {
             await screen.findByText('Imported 2 (1 queued, 1 need a workflow), refreshed 3, 4 comment(s) out.')
         ).toBeInTheDocument();
     });
+
+    it('g) tracker="gitlab" lists GitLab sources with the GitLab copy', async () => {
+        let gitlabPosted: unknown = null;
+        server.use(
+            http.get(`${BASE}/projects/p1/gitlab-issue-sources`, () => HttpResponse.json([])),
+            http.get(`${BASE}/projects/p1/repos`, () =>
+                HttpResponse.json([
+                    makeProjectRepo({ id: 'r-gh', project_id: 'p1', name: 'ghrepo', credential_id: 'c1' }),
+                    makeProjectRepo({ id: 'r-gl', project_id: 'p1', name: 'glrepo', credential_id: 'c2', provider: 'gitlab' }),
+                ])
+            ),
+            http.get(`${BASE}/workflows`, () => HttpResponse.json([])),
+            http.post(`${BASE}/projects/p1/gitlab-issue-sources`, async ({ request }) => {
+                gitlabPosted = await request.json();
+                return HttpResponse.json({ ...SOURCE, repo_id: 'r-gl' }, { status: 201 });
+            })
+        );
+        renderWithProviders(<ProjectGithubIssuesCard project={PROJECT} tracker="gitlab" />);
+        expect(await screen.findByText('GitLab Issues')).toBeInTheDocument();
+        expect(await screen.findByText('No GitLab Issues sources yet.')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Add source' }));
+        expect(await screen.findByText('Add GitLab Issues source')).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                'An issue must carry all of these. Only Reporters and above can label issues, so the label is the approval.'
+            )
+        ).toBeInTheDocument();
+        // Only the GitLab repo can be a GitLab source.
+        expect(screen.getByLabelText(/Repo/)).toHaveTextContent('glrepo');
+        await userEvent.type(screen.getByLabelText(/Labels/), 'atlas{Enter}');
+        await userEvent.click(screen.getAllByRole('button', { name: 'Add source' }).at(-1)!);
+        await waitFor(() => expect(gitlabPosted).toEqual({ repo_id: 'r-gl', labels: ['atlas'], workflow_id: null }));
+    });
+
+    it('g2) tracker="gitlab" with no credentialed GitLab repo shows the GitLab Repos-tab sentence', async () => {
+        mock([]);
+        server.use(http.get(`${BASE}/projects/p1/gitlab-issue-sources`, () => HttpResponse.json([])));
+        renderWithProviders(<ProjectGithubIssuesCard project={PROJECT} tracker="gitlab" />);
+        await userEvent.click(await screen.findByRole('button', { name: 'Add source' }));
+        expect(await screen.findByText('Attach a GitLab credential to a repo on the Repos tab first.')).toBeInTheDocument();
+    });
 });
