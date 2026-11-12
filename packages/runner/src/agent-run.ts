@@ -1,16 +1,13 @@
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { promisify } from 'node:util';
 import { atlasMcpConfigJson, CLI_DIALECT, CLI_DIALECTS, type IAgentRunPayload, type IAgentRunResult, type ICliDialectSpec } from '@atlas/shared';
 import { killTree, redact } from './command.js';
 import { lineBuffer, longestMaskedValue, maskEnvText, withJobEnv } from './env-file.js';
 import { ensureGeminiAtlasServer } from './gemini-home.js';
 import { checkoutLayout } from './layout.js';
 import { cliBinary, shellSpawn } from './probe.js';
-
-const exec = promisify(execFile);
 
 export interface IAgentRunContext {
     workspace: string;
@@ -49,26 +46,64 @@ export function writeFiles(root: string, files: Record<string, string>): string[
     return written;
 }
 
-export async function runSetup(cwd: string, script: string, values: readonly string[]): Promise<IAgentRunResult | null> {
+/** Collected setup output past this drops its head, as execFile's maxBuffer used to bound it. */
+const SETUP_OUTPUT_MAX = 8 * 1024 * 1024;
+
+/**
+ * A repo's setup script (secrets already substituted) in `cwd`; null when it passed. Each output line,
+ * masked with `values`, also goes to `onLine` as it is printed ("Test setup on my runner").
+ */
+export async function runSetup(cwd: string, script: string, values: readonly string[], onLine?: (line: string) => void): Promise<IAgentRunResult | null> {
     const isWin = process.platform === 'win32';
     const file = join(tmpdir(), `atlas-setup-${process.pid}-${Date.now()}.${isWin ? 'ps1' : 'sh'}`);
     // Secrets are inlined in the script: it never touches the checkout and is deleted at once.
     writeFileSync(file, script, { encoding: 'utf8', mode: 0o600 });
+    const timeoutMs = Number(process.env['ATLAS_SETUP_TIMEOUT_MS']) || 300_000;
+    let collected = '';
     try {
-        await exec(isWin ? 'powershell.exe' : 'bash', isWin ? ['-NoProfile', '-NonInteractive', '-File', file] : [file], {
-            cwd,
-            timeout: Number(process.env['ATLAS_SETUP_TIMEOUT_MS']) || 300_000,
-            maxBuffer: 8 * 1024 * 1024,
-            windowsHide: true,
-            env: withJobEnv(process.env),
+        const ended = await new Promise<{ code: number | null; timedOut: boolean; error: string | null }>((resolve) => {
+            const child = spawn(isWin ? 'powershell.exe' : 'bash', isWin ? ['-NoProfile', '-NonInteractive', '-File', file] : [file], {
+                cwd,
+                env: withJobEnv(process.env),
+                windowsHide: true,
+                // Its own process group, so a timeout ends everything the script started.
+                detached: !isWin,
+            });
+            let timedOut = false;
+            const timer = setTimeout(() => {
+                timedOut = true;
+                void killTree(child.pid);
+            }, timeoutMs);
+            // Per stream and per line, so a value cut between two chunks is still masked (F11).
+            const stream = () =>
+                lineBuffer(
+                    (line) => {
+                        collected = (collected + line + '\n').slice(-SETUP_OUTPUT_MAX);
+                        onLine?.(redact(line, values));
+                    },
+                    (text) => maskEnvText(redact(text, values)),
+                    () => Math.max(longestMaskedValue(), ...values.map((v) => v.length)),
+                );
+            const out = stream();
+            const err = stream();
+            child.stdout.setEncoding('utf8').on('data', out.push);
+            child.stderr.setEncoding('utf8').on('data', err.push);
+            child.on('error', (e) => {
+                clearTimeout(timer);
+                resolve({ code: null, timedOut: false, error: e.message });
+            });
+            child.on('close', (code) => {
+                clearTimeout(timer);
+                out.end();
+                err.end();
+                resolve({ code, timedOut, error: null });
+            });
         });
-        return null;
-    } catch (err) {
-        const e = err as { code?: number | string; killed?: boolean; stdout?: string; stderr?: string; message?: string };
-        const output = redact(`${e.stdout ?? ''}\n${e.stderr ?? ''}`.trim() || (e.message ?? ''), values);
-        if (e.killed) return { setup_failed: { kind: 'timeout', output } };
-        if (typeof e.code === 'number') return { setup_failed: { kind: 'nonzero', output, exit_code: e.code } };
-        return { setup_failed: { kind: 'spawn_failed', output } };
+        if (ended.code === 0 && !ended.timedOut) return null;
+        const output = redact(collected.trim() || (ended.error ?? ''), values);
+        if (ended.timedOut) return { setup_failed: { kind: 'timeout', output } };
+        if (ended.error !== null) return { setup_failed: { kind: 'spawn_failed', output } };
+        return { setup_failed: { kind: 'nonzero', output, ...(ended.code !== null ? { exit_code: ended.code } : {}) } };
     } finally {
         rmSync(file, { force: true });
     }

@@ -78,7 +78,8 @@ export async function setupScriptFor(
 > {
     const project = await db.selectFrom('projects').select(['id']).where('id', '=', projectId).executeTakeFirst();
     if (!project) return { ok: false, kind: 'spawn_failed', output: 'project not found' };
-    const repo = await db.selectFrom('project_repos').selectAll().where('id', '=', repoId).executeTakeFirst();
+    // The repo must be this project's: another project's script would be substituted with this project's secrets (F7).
+    const repo = await db.selectFrom('project_repos').selectAll().where('id', '=', repoId).where('project_id', '=', projectId).executeTakeFirst();
     if (!repo) return { ok: false, kind: 'spawn_failed', output: 'repo not found' };
     const blob = windows ? repo.setup_ps1_body : repo.setup_sh_body;
     if (!blob || blob.trim() === '') return { ok: true, script: null, secrets: new Map(), referenced: [] };

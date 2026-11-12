@@ -8,11 +8,12 @@ import { ApiError } from '../utils/errors.js';
 import { actingUserId, requireOrgAdmin, requireUser } from '../services/principal.js';
 import { executionMode } from '../services/runner-exec.js';
 import { revealOnRunner } from '../services/runner-local.js';
+import { startSetupTest } from '../services/setup-test.js';
 import { keepVisible, visibleProjectIds } from '../services/authz.js';
 import { projectsService, PrefixCollisionError } from '../services/projects.js';
 import { projectReposService } from '../services/project-repos.js';
 import { projectHealth } from '../services/agent-scorecard.js';
-import { GenerateAiScaffoldSchema, IssueKeyPrefixSchema } from '@atlas/shared';
+import { GenerateAiScaffoldSchema, IssueKeyPrefixSchema, SetupTestSchema } from '@atlas/shared';
 import type { IProjectRepo } from '@atlas/shared';
 import { serverWorkspacePath } from '../config.js';
 import { startClone, injectToken } from '../services/clone-runner.js';
@@ -131,6 +132,13 @@ export async function projectsRoutes(app: FastifyInstance) {
         }
         return repo;
     }
+
+    // "Test setup on my runner": 202 at once, then the output over `dry_run_*` SSE to the caller only.
+    app.post('/api/projects/:id/repos/:repoId/setup-test', async (req, reply) => {
+        const { id, repoId } = req.params as { id: string; repoId: string };
+        const body = SetupTestSchema.parse(req.body ?? {});
+        return reply.status(202).send(await startSetupTest(requireUser(req), id, repoId, body.runner_id));
+    });
 
     app.post('/api/projects/:id/repos/:repoId/reveal', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };

@@ -222,11 +222,14 @@ export const JiraStatusMapSchema = z
         }
     });
 
-/** A toolchain name a project can require (`java`, `dotnet`, `g++`): lowercase, as `ATLAS_RUNNER_TOOLS` takes it. */
-export const RunnerToolNameSchema = z.string().regex(/^[a-z0-9][a-z0-9._+-]{0,39}$/);
-export const RequiredToolsSchema = z.array(RunnerToolNameSchema).max(20);
+/**
+ * A toolchain name a project can require (`java`, `dotnet`, `g++`): lowercase, as `ATLAS_RUNNER_TOOLS` takes it.
+ * `@__PURE__` on the new schemas: the web bundle keeps any top-level call it cannot prove pure.
+ */
+export const RunnerToolNameSchema = /* @__PURE__ */ z.string().regex(/^[a-z0-9][a-z0-9._+-]{0,39}$/);
+export const RequiredToolsSchema = /* @__PURE__ */ z.array(RunnerToolNameSchema).max(20);
 
-export const UpdateProjectSchema = z
+export const UpdateProjectSchema = /* @__PURE__ */ z
     .object({
         name: z.string().trim().min(1).max(200).optional(),
         description: z.string().optional(),
@@ -1313,6 +1316,6 @@ export const UpdateRunnerSchema = z
 export type UpdateRunnerInput = z.infer<typeof UpdateRunnerSchema>;
 
 /** `POST /api/projects/:id/repos/:repoId/setup-test`: absent `runner_id` picks the caller's runner. */
-export const SetupTestSchema = z.object({ runner_id: z.string().min(1).optional() }).strict();
+export const SetupTestSchema = /* @__PURE__ */ z.object({ runner_id: z.string().min(1).optional() }).strict();
 
 export * from './scim.js';

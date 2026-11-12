@@ -21,6 +21,7 @@ import { mergeSecrets } from './secret-substitution.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService } from './project-env-file.js';
 import { redactSecretValues, setupScriptFor } from './project-setup-runner.js';
+import { RUNNER_WAIT } from './failure-hints.js';
 
 // The engine's git and script steps for a run pinned to a runner.
 // Each wrapper names the run's repos and branch; the runner derives the
@@ -146,8 +147,6 @@ export async function runnerCommand(
     });
     return 'output' in result ? { ...result, output: redactSecretValues(result.output, mask) } : { ...result, reason: redactSecretValues(result.reason, mask) };
 }
-
-import { RUNNER_WAIT } from './failure-hints.js';
 
 export { RUNNER_WAIT };
 

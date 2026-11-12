@@ -37,7 +37,7 @@ src/
 ├── screen-state.ts→ headless xterm mirror for the attach snapshot
 ├── oneshot.ts     → `prompt.oneshot` (memory regeneration, test judge); simulated when AI is off
 ├── local-rpc.ts   → `local.rpc`: fs.list/stat/join/home (folder picker), reveal, gh.prView (gh, or `glab api` for GitLab)
-├── repo-op.ts     → `repo.op`: agent-test workspace open/collect, test check script
+├── repo-op.ts     → `repo.op`: agent-test workspace open/collect, test check script, setupTest (a setup script in a throwaway worktree, streamed)
 └── probe.ts       → capabilities reported in hello
 ```
 

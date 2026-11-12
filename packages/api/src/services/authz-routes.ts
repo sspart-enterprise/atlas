@@ -549,6 +549,8 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'PATCH /api/projects/:id/repos/:repoId': { ...admin(P), check: noRunWrite },
     'DELETE /api/projects/:id/repos/:repoId': admin(P),
     'POST /api/projects/:id/repos/:repoId/reveal': member(P),
+    // Runs a secret-substituted script on the caller's own runner: never for an agent's run token (F8).
+    'POST /api/projects/:id/repos/:repoId/setup-test': { ...member(P), check: noRunToken },
     'POST /api/projects/:id/repos/:repoId/reclone': admin(P),
     'GET /api/projects/:id/repos/:repoId/status': viewer(P),
     'GET /api/projects/:id/repos/:repoId/head': viewer(P),

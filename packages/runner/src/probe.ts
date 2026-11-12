@@ -57,7 +57,7 @@ async function loggedIn(bin: string, args: readonly string[] | undefined, instal
  * ponytail: empty until pilot P12 verifies each candidate (`claude auth status`, `codex login status`,
  * …) logged in and out on real machines; never log out a user's CLI to find out.
  */
-export const LOGIN_CHECKS: Partial<Record<'claude' | 'codex' | 'copilot' | 'gemini', string[]>> = {};
+const LOGIN_CHECKS: Partial<Record<'claude' | 'codex' | 'copilot' | 'gemini', string[]>> = {};
 
 /** `<tool> --version`, except where the tool spells it otherwise. */
 const TOOL_VERSION_ARGS: Record<string, string[]> = { java: ['-version'], go: ['version'] };

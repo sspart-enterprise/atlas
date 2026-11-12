@@ -27,7 +27,7 @@ const MASK_MIN = 8;
 const SECRET_KEY_MASK_MIN = 4;
 const SECRET_KEY_RE = /TOKEN|SECRET|PASS|KEY|AUTH|CRED/i;
 
-export function parseEnvFile(text: string): { env: Record<string, string>; warnings: string[] } {
+function parseEnvFile(text: string): { env: Record<string, string>; warnings: string[] } {
     const env: Record<string, string> = {};
     const warnings: string[] = [];
     text.split(/\r?\n/).forEach((raw, i) => {
@@ -88,11 +88,6 @@ export function setEnvFile(f: IEnvFile): void {
 
 export function envFile(): IEnvFile {
     return current;
-}
-
-/** The current env file's variables, for a job's environment. */
-export function jobEnv(): Record<string, string> {
-    return { ...current.env };
 }
 
 /** Precedence, lowest first: `base` (the runner's own env, or command.run's allowlist), the env file, Atlas's own variables. */

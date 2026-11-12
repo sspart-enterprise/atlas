@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { IRepoOpPayload, IRepoOpResult } from '@atlas/shared';
+import { runSetup } from './agent-run.js';
 import { withJobEnv } from './env-file.js';
 import { ensureClone, withRepoLock } from './git.js';
 
@@ -106,7 +107,34 @@ export async function repoOp(workspace: string, p: IRepoOpPayload, log: (line: s
         }
         case 'testScript':
             return runScript(p.body_sh, p.evidence);
-        case 'setupTest':
-            throw new Error('setupTest is not supported by this runner yet');
+        case 'setupTest': {
+            // "Test setup on my runner": the script in a throwaway detached checkout of this runner's clone,
+            // each line streamed as it prints. The output is not repeated in the result (F15).
+            const path = join(workspace, 'tests', `setup-${p.test_id.replace(/[^A-Za-z0-9_-]/g, '_')}`);
+            const clone = await withRepoLock(p.repo.id, async () => {
+                const c = await ensureClone(workspace, p.repo, log);
+                const base = await resolveBase(c, p.repo.default_branch);
+                mkdirSync(dirname(path), { recursive: true });
+                await git(c, ['worktree', 'add', '--detach', path, base]);
+                return c;
+            });
+            try {
+                const failed = await runSetup(path, p.setup, p.redact, log);
+                const f = failed && 'setup_failed' in failed ? failed.setup_failed : null;
+                // The streamed lines are all the caller sees, so say why it stopped when the script never did.
+                if (f?.kind === 'spawn_failed') log(`[runner] could not start the setup script: ${f.output}`);
+                if (f?.kind === 'timeout') log(`[runner] the setup script ran past ${(Number(process.env['ATLAS_SETUP_TIMEOUT_MS']) || 300_000) / 1000}s and was stopped`);
+                return {
+                    kind: 'setup',
+                    ok: !f,
+                    output: '',
+                    exit_code: f ? (f.exit_code ?? null) : 0,
+                    timed_out: f?.kind === 'timeout',
+                };
+            } finally {
+                rmSync(path, { recursive: true, force: true });
+                await withRepoLock(p.repo.id, () => git(clone, ['worktree', 'prune'])).catch(() => undefined);
+            }
+        }
     }
 }
