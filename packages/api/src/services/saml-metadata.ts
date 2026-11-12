@@ -32,8 +32,12 @@ export function parseIdpMetadata(xml: string): { entity_id: string; sso_url: str
     } catch {
         throw bad('The metadata is not valid XML.');
     }
+    // xmldom returns no root (and reports nothing) for some non-XML input.
+    if (!doc?.documentElement) throw bad('The metadata is not valid XML.');
     // Federation metadata may wrap several descriptors in EntitiesDescriptor; take the one that is an IdP.
-    const idp = children(doc.documentElement, MD, 'IDPSSODescriptor')[0] ?? (doc.documentElement.localName === 'IDPSSODescriptor' ? doc.documentElement : undefined);
+    const idps = children(doc.documentElement, MD, 'IDPSSODescriptor');
+    if (idps.length > 1) throw bad('The metadata describes more than one identity provider; paste the metadata of one.');
+    const idp = idps[0] ?? (doc.documentElement.localName === 'IDPSSODescriptor' ? doc.documentElement : undefined);
     if (!idp) throw bad('The metadata has no identity provider (IDPSSODescriptor).');
     let ed: Element | null = idp.parentNode as Element | null;
     while (ed && !(ed.namespaceURI === MD && ed.localName === 'EntityDescriptor')) ed = ed.parentNode as Element | null;
@@ -53,6 +57,7 @@ export function parseIdpMetadata(xml: string): { entity_id: string; sso_url: str
     }
     const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
     if (!(u.protocol === 'https:' || (u.protocol === 'http:' && loopback))) throw bad('The SingleSignOnService URL must be https.');
+    if (u.username || u.password) throw bad('The SingleSignOnService URL must not contain a user name or password.');
 
     const certs: string[] = [];
     for (const kd of direct('KeyDescriptor')) {

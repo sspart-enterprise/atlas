@@ -26,7 +26,14 @@ export async function getOrgSettings(): Promise<IOrgSettings> {
         sso_protocol: row.sso_protocol,
         saml_idp_entity_id: row.saml_idp_entity_id,
         saml_idp_sso_url: row.saml_idp_sso_url,
-        saml_idp_certs: row.saml_idp_certs.map(samlCertInfo),
+        // An unreadable stored cert is left out rather than failing the whole settings read.
+        saml_idp_certs: row.saml_idp_certs.flatMap((pem) => {
+            try {
+                return [samlCertInfo(pem)];
+            } catch {
+                return [];
+            }
+        }),
         saml_email_attribute: row.saml_email_attribute,
         saml_name_attribute: row.saml_name_attribute,
         saml_groups_attribute: row.saml_groups_attribute,
