@@ -2,7 +2,7 @@ import { writeFileSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
 import { credentialsService } from './credentials.js';
-import { CredentialMismatchError, gitAuthHeader, gitlabHost, urlHost } from './git-providers/provider-id.js';
+import { CredentialMismatchError, gitAuthHeader, ownedHost, urlHost } from './git-providers/provider-id.js';
 
 // Per-call git auth helpers.
 //
@@ -123,16 +123,14 @@ export async function buildGitAuth(
         // (git's default `followRedirects=initial` follows the first
         // request's redirect), so redirects are refused for that host.
         // GitHub's stays as it always was. With no repo URL (a standalone
-        // terminal) a GitLab token still has its one host; a generic token
+        // terminal) a GitLab or Bitbucket token still has its one host; a generic token
         // has none to scope to (ADR 0042 Known limits).
         const host =
             enriched.host === 'github'
                 ? null
                 : gitUrl
                   ? urlHost(gitUrl)
-                  : enriched.host === 'gitlab'
-                    ? gitlabHost()
-                    : null;
+                  : ownedHost(enriched.host);
         const lines: string[] = [
             ...(host ? [`[http "https://${host}/"]`, '\tfollowRedirects = false'] : ['[http]']),
             `\textraheader = ${gitAuthHeader(enriched.host, enriched.username, token)}`,

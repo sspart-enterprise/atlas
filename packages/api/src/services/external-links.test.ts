@@ -1006,3 +1006,58 @@ describe('GitLab merge requests beside GitHub pull requests', () => {
         expect(status.status).toBe('done');
     });
 });
+
+describe('Bitbucket Cloud pull requests', () => {
+    const bbPr = 'https://bitbucket.org/acme/api/pull-requests/3';
+    const fullSha = 'abc123def4567890abc123def4567890abc123de';
+    type Init = { headers: Record<string, string> };
+    let fetchMock: ReturnType<typeof vi.fn>;
+    let prState: string;
+
+    beforeEach(async () => {
+        await testDb
+            .insertInto('credentials')
+            .values({ id: 'cred-bb', label: 'BB', host: 'bitbucket', kind: 'pat', username: 'x-token-auth', token_encrypted: 'enc', token_fingerprint: 'bb', scope: '', expires_at: null })
+            .execute();
+        await testDb.updateTable('project_repos').set({ credential_id: 'cred-bb', git_url: 'https://bitbucket.org/acme/api.git' }).where('id', '=', 'p1').execute();
+        vi.spyOn(credentialsService, 'getToken').mockResolvedValue('ATCTT3-bb');
+        prState = 'OPEN';
+        fetchMock = vi.fn(async (u: string) => {
+            const body = u.endsWith('/statuses?pagelen=100')
+                ? { values: [{ state: 'FAILED', key: 'unit', description: 'exit 1' }] }
+                : u.includes('/commit/')
+                  ? { hash: fullSha }
+                  : { state: prState, source: { commit: { hash: 'abc123def456' } } };
+            return new Response(JSON.stringify(body), { status: 200 });
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        await testDb.updateTable('items').set({ status: 'in_review' }).where('id', 'in', ['ATL-EPIC', 'ATL-1', 'ATL-2']).execute();
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it("j) a Bitbucket PR is read with its repo's Bearer token; a failed build routes to CI follow-through; MERGED closes the Task", async () => {
+        await externalLinks.create({ itemId: 'ATL-EPIC', url: bbPr, linkKind: 'pull_request' });
+        const [link] = await externalLinks.refreshPrStates('ATL-EPIC');
+        expect([link?.pr_state, link?.ci_state]).toEqual(['open', 'failure']);
+        expect(link?.ci_failing_checks).toEqual([{ name: 'unit', detail: 'exit 1' }]);
+        const calls = fetchMock.mock.calls.map(([u, init]) => ({ url: String(u), ...(init as Init) }));
+        expect(calls.map((c) => c.url)).toEqual([
+            'https://api.bitbucket.org/2.0/repositories/acme/api/pullrequests/3',
+            'https://api.bitbucket.org/2.0/repositories/acme/api/commit/abc123def456',
+            `https://api.bitbucket.org/2.0/repositories/acme/api/commit/${fullSha}/statuses?pagelen=100`,
+        ]);
+        expect(calls.every((c) => c.headers['Authorization'] === 'Bearer ATCTT3-bb')).toBe(true);
+        // Follow-through claimed the full commit: the red build reached ci-follow-through.
+        const row = await testDb.selectFrom('item_external_links').select(['ci_head_sha', 'ci_handled_sha']).executeTakeFirstOrThrow();
+        expect(row).toEqual({ ci_head_sha: fullSha, ci_handled_sha: fullSha });
+
+        prState = 'MERGED';
+        expect((await externalLinks.refreshPrStates('ATL-EPIC'))[0]?.pr_state).toBe('merged');
+        const status = await testDb.selectFrom('items').select('status').where('id', '=', 'ATL-EPIC').executeTakeFirstOrThrow();
+        expect(status.status).toBe('done');
+    });
+});

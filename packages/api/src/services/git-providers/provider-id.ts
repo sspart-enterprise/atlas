@@ -54,7 +54,13 @@ export function bitbucketDcHost(): string | null {
 const OWNED_HOSTS: [GitProviderId, () => string][] = [
     ['github', githubHost],
     ['gitlab', gitlabHost],
+    ['bitbucket', () => BITBUCKET_CLOUD_HOST],
 ];
+
+/** The host `id` owns; null for a provider that owns none (generic). */
+export function ownedHost(id: GitProviderId): string | null {
+    return OWNED_HOSTS.find(([owner]) => owner === id)?.[1]() ?? null;
+}
 
 /** The provider that owns `host` (lower-cased `host[:port]`); null for any other host. */
 export function ownerOf(host: string | null): GitProviderId | null {

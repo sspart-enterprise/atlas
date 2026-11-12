@@ -1,6 +1,7 @@
 import type { GitProviderId, ExternalPrState } from '@atlas/shared';
 import type { CiResult } from '../ci-routing.js';
 import type { openPullRequest, OpenPullRequestResult } from '../worktree-orchestrator.js';
+import { bitbucket } from './bitbucket.js';
 import { generic } from './generic.js';
 import { github } from './github.js';
 import { gitlab } from './gitlab.js';
@@ -61,9 +62,9 @@ export interface GitProvider {
     pr: PullRequests | null;
 }
 
-// bitbucket and bitbucket_dc map to generic until their records land (Tasks 3, 4):
-// OWNED_HOSTS has no Bitbucket entry yet, so providerIdFor never returns them.
-const PROVIDERS: Record<GitProviderId, GitProvider> = { github, gitlab, bitbucket: generic, bitbucket_dc: generic, generic };
+// bitbucket_dc maps to generic until its record lands (Task 4): OWNED_HOSTS has
+// no Data Center entry yet, so providerIdFor never returns it.
+const PROVIDERS: Record<GitProviderId, GitProvider> = { github, gitlab, bitbucket, bitbucket_dc: generic, generic };
 
 export { urlHost };
 

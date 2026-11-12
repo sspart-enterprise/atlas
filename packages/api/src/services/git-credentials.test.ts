@@ -146,6 +146,12 @@ describe('buildGitAuth', () => {
             cleanupDirs.push(gl!.configDir);
             expect(readFile(gl!.configPath)).toContain('[http "https://gitlab.example.com/"]');
 
+            svc.get.mockResolvedValueOnce({ id: 'b1', kind: 'pat', host: 'bitbucket', username: 'x-token-auth', app_id: null, app_slug: null, human_name: null, human_email: null, human_gh_login: null });
+            svc.getToken.mockResolvedValueOnce('ATCTT3-x');
+            const bb = await buildGitAuth('b1');
+            cleanupDirs.push(bb!.configDir);
+            expect(readFile(bb!.configPath)).toContain('[http "https://bitbucket.org/"]\n\tfollowRedirects = false\n');
+
             // A generic credential has no host of its own to scope to (ADR 0042 Known limits).
             svc.get.mockResolvedValueOnce({ id: 'g2', kind: 'pat', host: 'generic', username: 'ci', app_id: null, app_slug: null, human_name: null, human_email: null, human_gh_login: null });
             svc.getToken.mockResolvedValueOnce('gen-x');
