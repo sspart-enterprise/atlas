@@ -2,7 +2,8 @@
 // through tsx exactly as `npm i -g …tgz` installs it) as a child process,
 // registered through its own device-code flow, against this API listening on
 // loopback in runner mode. AI is ON in the runner; `claude` on its PATH is
-// tests/runner-e2e/fake-claude.mjs, `codex` is tests/runner-e2e/fake-codex.mjs
+// tests/runner-e2e/fake-claude.mjs, `codex` is tests/runner-e2e/fake-codex.mjs,
+// `gemini` is tests/runner-e2e/fake-gemini.mjs,
 // `gh` is tests/runner-e2e/fake-gh.cjs and `glab` fake-glab.cjs. Nothing in the gateway, the engine or the
 // runner is mocked; the in-process twin is src/services/runner-integration.test.ts.
 //
@@ -12,6 +13,7 @@
 // cases registered. Run: `pnpm -F @atlas/api test:runner-e2e`.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer, Socket, type AddressInfo, type Server } from 'node:net';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -236,6 +238,7 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         expect(row?.capabilities.simulated).toBe(false);
         expect(row?.capabilities.versions['claude']).toContain('fake-claude e2e');
         expect(row?.capabilities.versions['codex']).toBe('codex-cli 9.9.9 (fake-codex e2e)');
+        expect(row?.capabilities.versions['gemini']).toBe('0.68.0 (fake-gemini e2e)');
         // configure registered the runner's local proxy as the `atlas` MCP server for the claude it found.
         const claudeJson = JSON.parse(readFileSync(join(m.home, '.claude.json'), 'utf8')) as { mcpServers: Record<string, { url: string }> };
         expect(claudeJson.mcpServers['atlas']?.url).toBe(`http://127.0.0.1:${m.proxyPort}/mcp`);
@@ -355,6 +358,86 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         }
     });
 
+    it('a Bitbucket Cloud Task in runner mode: the runner only pushes; the server opens the PR with the repo’s credential and its merge closes the Task', async () => {
+        const bbUrl = 'https://bitbucket.org/atlas-e2e-fake/repo.git';
+        const prUrl = 'https://bitbucket.org/atlas-e2e-fake/repo/pull-requests/1';
+        const bbToken = 'ATCTTrunnere2eFAKEbbc0001';
+        const api = '/repositories/atlas-e2e-fake/repo';
+        let state = 'OPEN';
+        const calls: Array<{ method: string; path: string; auth: string | undefined; body: Record<string, unknown> | null }> = [];
+        const fake = createHttpServer((req, res) => {
+            let raw = '';
+            req.on('data', (c: Buffer) => (raw += c.toString()));
+            req.on('end', () => {
+                const call = { method: req.method ?? 'GET', path: (req.url ?? '/').split('?')[0] as string, auth: req.headers.authorization, body: raw ? (JSON.parse(raw) as Record<string, unknown>) : null };
+                calls.push(call);
+                const answer = ((): [number, unknown] => {
+                    if (call.auth !== `Bearer ${bbToken}`) return [401, { error: { message: 'Unauthorized' } }];
+                    if (call.method === 'GET' && call.path === `${api}/pullrequests`) return [200, { values: [] }];
+                    if (call.method === 'POST' && call.path === `${api}/pullrequests`) return [201, { id: 1, links: { html: { href: prUrl } } }];
+                    if (call.method === 'GET' && call.path === `${api}/pullrequests/1`) return [200, { id: 1, state, source: { commit: { hash: 'abc123def456' } } }];
+                    if (call.method === 'GET' && call.path === `${api}/commit/abc123def456`) return [200, { hash: 'abc123def4560718293a4b5c6d7e8f9012345678' }];
+                    if (call.method === 'GET' && call.path.endsWith('/statuses')) return [200, { values: [] }];
+                    return [404, { error: { message: `unexpected ${call.method} ${call.path}` } }];
+                })();
+                res.writeHead(answer[0], { 'content-type': 'application/json' });
+                res.end(JSON.stringify(answer[1]));
+            });
+        });
+        await new Promise<void>((r) => fake.listen(0, '127.0.0.1', () => r()));
+        const savedBase = process.env['ATLAS_BITBUCKET_API_BASE'];
+        process.env['ATLAS_BITBUCKET_API_BASE'] = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
+        const repo = await testDb.selectFrom('project_repos').select(['id', 'git_path']).where('project_id', '=', projectId).executeTakeFirstOrThrow();
+        const gitconfig = join(a.m.home, '.gitconfig');
+        execFileSync('git', ['config', '--file', gitconfig, `url.${repo.git_path}.insteadOf`, bbUrl]);
+        const cred = await app.inject({ method: 'POST', url: '/api/credentials', headers: { cookie: admin.cookie, origin: TEST_ORIGIN }, payload: { label: 'runner-e2e-bitbucket', kind: 'pat', host: 'bitbucket', token: bbToken } });
+        expect(cred.statusCode).toBe(201);
+        const credId = (cred.json() as { id: string }).id;
+        await testDb.updateTable('workflows').set({ raises_pr: true }).where('id', '=', workflowId).execute();
+        await testDb.updateTable('project_repos').set({ git_url: bbUrl, credential_id: credId }).where('id', '=', repo.id).execute();
+        const rpcBefore = a.proc.count(/\[job\] local\.rpc /);
+        try {
+            const itemId = await queueTask(projectId, workflowId, admin.id, 'E2E Bitbucket Cloud PR');
+            await kickWorkflowDispatch('test');
+            const run = await finished(itemId);
+            expect(run).toMatchObject({ status: 'completed', park_reason: null, runner_id: a.runnerId });
+            const statusOf = async () => (await testDb.selectFrom('items').select('status').where('id', '=', itemId).executeTakeFirstOrThrow()).status;
+            const link = () => testDb.selectFrom('item_external_links').select(['url', 'pr_state']).where('item_id', '=', itemId).executeTakeFirstOrThrow();
+            await until('the Task in review', async () => (await statusOf()) === 'in_review');
+            expect(await link()).toEqual({ url: prUrl, pr_state: null });
+            // The server opened it with the repo's credential; the description carries the run receipt.
+            const posts = calls.filter((c) => c.method === 'POST');
+            expect(posts).toHaveLength(1);
+            expect(posts[0]?.body).toMatchObject({ source: { branch: { name: `atlas/wf/${itemId}` } } });
+            expect(String(posts[0]?.body?.['description'])).toContain('## Run receipt');
+            // The runner only pushed: a git.op job, no local.rpc (its gh/glab never ran), the branch on the "Bitbucket" origin.
+            const jobs = await testDb.selectFrom('runner_jobs').select('type').where('workflow_run_id', '=', run.id).execute();
+            expect(jobs.map((j) => j.type)).toContain('git.op');
+            expect(a.proc.count(/\[job\] local\.rpc /)).toBe(rpcBefore);
+            expect(a.proc.count(/openPr/)).toBe(0);
+            execFileSync('git', ['-C', repo.git_path, 'rev-parse', '--verify', `atlas/wf/${itemId}`]);
+
+            const tick = async () => {
+                await testDb.updateTable('item_external_links').set({ pr_state_checked_at: null }).where('item_id', '=', itemId).execute();
+                await externalLinks.syncReviewedTaskPrs();
+            };
+            await tick();
+            expect((await link()).pr_state).toBe('open');
+            state = 'MERGED';
+            await tick();
+            expect((await link()).pr_state).toBe('merged');
+            expect(await statusOf()).toBe('done');
+        } finally {
+            execFileSync('git', ['config', '--file', gitconfig, '--remove-section', `url.${repo.git_path}`]);
+            await testDb.updateTable('project_repos').set({ git_url: '', credential_id: null }).where('id', '=', repo.id).execute();
+            await testDb.updateTable('workflows').set({ raises_pr: false }).where('id', '=', workflowId).execute();
+            await app.inject({ method: 'DELETE', url: `/api/credentials/${credId}`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN } });
+            if (savedBase === undefined) delete process.env['ATLAS_BITBUCKET_API_BASE'];
+            else process.env['ATLAS_BITBUCKET_API_BASE'] = savedBase;
+            await new Promise<void>((r) => fake.close(() => r()));
+        }
+    });
+
     it('a) runs a Codex Task end to end on the runner and opens the PR', async () => {
         const agentIds = [...new Set(workflowsService.templateAgentIds('delivery'))];
         const saved = await testDb.selectFrom('agents').select(['id', 'cli', 'model', 'prompt_md']).where('id', 'in', agentIds).execute();
@@ -436,6 +519,91 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
             expect(stop.statusCode).toBe(200);
         } finally {
             rmSync(join(a.m.home, 'fake-codex.json'), { force: true });
+            for (const s of saved) await testDb.updateTable('agents').set({ cli: s.cli, model: s.model }).where('id', '=', s.id).execute();
+        }
+    });
+
+    it('a) runs a Gemini Task end to end on the runner and opens the PR', async () => {
+        const agentIds = [...new Set(workflowsService.templateAgentIds('delivery'))];
+        const saved = await testDb.selectFrom('agents').select(['id', 'cli', 'model', 'prompt_md']).where('id', 'in', agentIds).execute();
+        await testDb.updateTable('agents').set({ cli: 'gemini', model: 'gemini-2.5-pro', prompt_md: 'Do the e2e step.' }).where('id', 'in', agentIds).execute();
+        await testDb.updateTable('workflows').set({ raises_pr: true }).where('id', '=', workflowId).execute();
+        try {
+            const itemId = await queueTask(projectId, workflowId, admin.id, 'E2E Gemini happy path');
+            await kickWorkflowDispatch('test');
+            const run = await finished(itemId);
+            expect({ status: run.status, park_reason: run.park_reason, runner_id: run.runner_id }).toEqual({ status: 'completed', park_reason: null, runner_id: a.runnerId });
+
+            const steps = await testDb
+                .selectFrom('agent_runs')
+                .select(['status', 'outcome_kind', 'output_text', 'input_tokens', 'cache_read_tokens', 'output_tokens', 'total_cost_usd', 'trace_summary'])
+                .where('workflow_run_id', '=', run.id)
+                .execute();
+            expect(steps.length).toBeGreaterThanOrEqual(5);
+            for (const step of steps) {
+                // input = 10 − 4 cached; the price comes from the gemini-2.5-pro row.
+                expect(step).toMatchObject({ status: 'completed', outcome_kind: 'done', input_tokens: 6, cache_read_tokens: 4, output_tokens: 20 });
+                expect(Number(step.total_cost_usd)).toBeGreaterThan(0);
+                expect(step.output_text).toContain('fake-gemini working on ');
+                expect(step.trace_summary).toMatchObject({ source: 'gemini' });
+            }
+
+            const repo = await testDb.selectFrom('project_repos').select('git_path').where('project_id', '=', projectId).executeTakeFirstOrThrow();
+            const agentFile = execFileSync('git', ['-C', repo.git_path, 'show', `atlas/wf/${itemId}:e2e-agent.txt`], { encoding: 'utf8' });
+            // The `atlas` entry in ~/.gemini/settings.json, expanded from the CLI's env, reached the API through the proxy.
+            expect(agentFile).toContain('proxy_authorized=200');
+            expect(agentFile).toContain('proxy_bogus=401');
+            // The file holds the literal `${ATLAS_RUN_TOKEN}`, never the token; argv never holds it either.
+            expect(agentFile).toContain('settings_path_set=true');
+            expect(agentFile).not.toMatch(/atr_/);
+            expect(readFileSync(join(a.m.home, '.gemini', 'settings.json'), 'utf8')).not.toMatch(/atr_/);
+            const link = await testDb.selectFrom('item_external_links').select('url').where('item_id', '=', itemId).executeTakeFirstOrThrow();
+            expect(link.url).toMatch(/\/pull\/\d+$/);
+        } finally {
+            await testDb.updateTable('workflows').set({ raises_pr: false }).where('id', '=', workflowId).execute();
+            for (const s of saved) await testDb.updateTable('agents').set({ cli: s.cli, model: s.model, prompt_md: s.prompt_md }).where('id', '=', s.id).execute();
+        }
+    });
+
+    it('b) relays a Gemini terminal and stops it (Gemini terminals keep no transcript)', async () => {
+        const created = await app.inject({ method: 'POST', url: '/api/cli/sessions', headers: { cookie: admin.cookie, origin: TEST_ORIGIN }, payload: { project_id: projectId, branch_name: 'e2e-gemini-term', cli: 'gemini' } });
+        expect(created.statusCode).toBe(201);
+        const session = created.json() as { id: string; runner_id: string };
+        expect(session.runner_id).toBe(a.runnerId);
+
+        const viewer = await openStream(session.id, admin.cookie);
+        await until('the PTY greeting', () => viewer.text().includes('[fake-gemini] new session'));
+        viewer.send('hello gemini\r');
+        await until('the typed line echoed back', () => viewer.text().includes('echo: hello gemini'));
+
+        const stopped = await app.inject({ method: 'POST', url: `/api/cli/sessions/${session.id}/stop`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN }, payload: {} });
+        expect(stopped.statusCode).toBe(200);
+        await viewer.closed;
+        const row = await testDb.selectFrom('cli_sessions').select(['status', 'transcript_jsonl']).where('id', '=', session.id).executeTakeFirstOrThrow();
+        expect(row.status).not.toBe('active');
+        expect(row.transcript_jsonl ?? '').toBe('');
+    });
+
+    it('c) a Gemini step that is not logged in errors with the CLI message instead of hanging', async () => {
+        const agentIds = [...new Set(workflowsService.templateAgentIds('delivery'))];
+        const saved = await testDb.selectFrom('agents').select(['id', 'cli', 'model']).where('id', 'in', agentIds).execute();
+        await testDb.updateTable('agents').set({ cli: 'gemini', model: 'gemini-2.5-pro' }).where('id', 'in', agentIds).execute();
+        writeFileSync(join(a.m.home, 'fake-gemini.json'), JSON.stringify({ mode: 'auth' }));
+        try {
+            const itemId = await queueTask(projectId, workflowId, admin.id, 'E2E Gemini not logged in');
+            await kickWorkflowDispatch('test');
+            const run = await until('the run to park', async () => {
+                const r = await runOf(itemId);
+                return r && r.status !== 'running' ? r : null;
+            });
+            expect(run.status).toBe('waiting_for_owner');
+            const step = await testDb.selectFrom('agent_runs').select(['status', 'output_text']).where('workflow_run_id', '=', run.id).executeTakeFirstOrThrow();
+            expect(step.status).toBe('error');
+            expect(step.output_text).toContain('Please set an Auth method');
+            const stop = await app.inject({ method: 'POST', url: `/api/workflow-runs/${run.id}/stop`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN } });
+            expect(stop.statusCode).toBe(200);
+        } finally {
+            rmSync(join(a.m.home, 'fake-gemini.json'), { force: true });
             for (const s of saved) await testDb.updateTable('agents').set({ cli: s.cli, model: s.model }).where('id', '=', s.id).execute();
         }
     });

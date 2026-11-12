@@ -19,6 +19,7 @@ import { isRunnerOnline } from '../../src/services/runner-rpc.js';
 const RUNNER_BIN = fileURLToPath(new URL('../../../runner/bin/atlas-runner.mjs', import.meta.url));
 const FAKE_CLAUDE = fileURLToPath(new URL('./fake-claude.mjs', import.meta.url));
 const FAKE_CODEX = fileURLToPath(new URL('./fake-codex.mjs', import.meta.url));
+const FAKE_GEMINI = fileURLToPath(new URL('./fake-gemini.mjs', import.meta.url));
 const FAKE_GH = fileURLToPath(new URL('./fake-gh.cjs', import.meta.url));
 const FAKE_GLAB = fileURLToPath(new URL('./fake-glab.cjs', import.meta.url));
 const IS_WIN = process.platform === 'win32';
@@ -27,15 +28,17 @@ export const scratch = mkdtempSync(join(tmpdir(), 'atlas-runner-e2e-'));
 const fakeBin = join(scratch, 'bin');
 const fakeClaude = join(fakeBin, IS_WIN ? 'claude.cmd' : 'claude');
 const fakeCodex = join(fakeBin, IS_WIN ? 'codex.cmd' : 'codex');
+const fakeGemini = join(fakeBin, IS_WIN ? 'gemini.cmd' : 'gemini');
 
 export { until, sleep, freePort } from './_replicas.js';
 
-/** `claude`, `codex`, `gh` and `glab` on the runners' PATH are the fakes in this folder. */
+/** `claude`, `codex`, `gemini`, `gh` and `glab` on the runners' PATH are the fakes in this folder. */
 export function installFakeClis(): void {
     mkdirSync(fakeBin, { recursive: true });
     for (const [shim, script] of [
         [fakeClaude, FAKE_CLAUDE],
         [fakeCodex, FAKE_CODEX],
+        [fakeGemini, FAKE_GEMINI],
     ] as const) {
         if (IS_WIN) writeFileSync(shim, `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`);
         else {
@@ -84,6 +87,8 @@ export async function machine(label: string): Promise<IMachine> {
         ATLAS_AI_ENABLED: 'true',
         ATLAS_CLAUDE_BINARY: fakeClaude,
         ATLAS_CODEX_BINARY: fakeCodex,
+        ATLAS_GEMINI_BINARY: fakeGemini,
+        GEMINI_CLI_HOME: home,
         GIT_AUTHOR_NAME: `Runner ${label}`,
         GIT_AUTHOR_EMAIL: `${label}@runner.test`,
         GIT_COMMITTER_NAME: `Runner ${label}`,

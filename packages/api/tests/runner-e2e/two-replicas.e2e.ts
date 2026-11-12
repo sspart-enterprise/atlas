@@ -3,7 +3,7 @@
 // replica B is a real `src/main.ts` child process, mocked nowhere; a small TCP
 // front stands in for the load balancer. The real `atlas-runner` connects
 // through the front. The cases share one org, project and runner and run in
-// order; the last one kills B mid-step.
+// order; case e kills B mid-step, case f kills a second B mid log-sink drain.
 //
 // B verifies the stored licence with the real public key, so it sees it as
 // invalid: only `read_only` blocks work (`isLicenseWritable`), so B still starts runs.
@@ -26,6 +26,8 @@ import { busBroadcast, onBus, startBus, stopBus } from '../../src/services/repli
 import { registerSseBus } from '../../src/services/sse-streams.js';
 import { callRunner, isRunnerOnline, registerRunnerBus, resetRunnerGateway } from '../../src/services/runner-rpc.js';
 import { runScheduledTick } from '../../src/services/agent-schedule-registry.js';
+import { startLogSinkDrain, stopLogSinkDrain } from '../../src/services/log-sink-drain.js';
+import { makeTlsPair, startFakeWebhook } from '../_log-receivers.js';
 import { cleanupRunners, cookieOf, deliveryWorkflow, freePort, installFakeClis, machine, queueTask, register, runOf, scratch, tuneFakeClaude, until, type IRegistered } from './_harness.js';
 import { front, startReplicaProcess, type IFront, type IReplicaProcess } from './_replicas.js';
 
@@ -278,4 +280,48 @@ describe('two API replicas (A in process, B a real main.ts) behind one front', (
         // raises_pr is off: End moves the Task to done.
         expect((await testDb.selectFrom('items').select('status').where('id', '=', itemId).executeTakeFirstOrThrow()).status).toBe('done');
     }, 360_000);
+
+    it('f) audit events reach the webhook, in order, once the replica delivering them is killed mid-drain', async () => {
+        // A fresh B (case e killed the first). A, this process, does not drain until B is dead; B is a real main.ts, which does.
+        b = await startReplicaProcess({ port: await freePort(), publicUrl: lb.url, env: { ATLAS_WORKSPACE_PATH: process.env['ATLAS_WORKSPACE_PATH'], ATLAS_DATA_DIR: process.env['ATLAS_DATA_DIR'] } });
+        const secret = 'replica-kill-secret-0001';
+        const tls = makeTlsPair();
+        const hook = await startFakeWebhook({ secret, tls, respond: (n) => (n === 0 ? 'hang' : 200) });
+        try {
+            const headers = { cookie: admin.cookie, origin: TEST_ORIGIN };
+            const sink = await app.inject({ method: 'POST', url: '/api/admin/log-sinks', headers, payload: { kind: 'webhook', name: 'kill-test', url: hook.url, secret, ca_pem: tls.cert } });
+            expect(sink.statusCode).toBe(201);
+            const sinkId = (sink.json() as { id: string }).id;
+            for (const name of ['survives a replica 1', 'survives a replica 2', 'survives a replica 3']) {
+                expect((await app.inject({ method: 'POST', url: '/api/admin/teams', headers, payload: { name } })).statusCode).toBe(201);
+            }
+            const queued = async () => (await testDb.selectFrom('log_sink_outbox').select('audit_id').where('sink_id', '=', sinkId).orderBy('audit_id').execute()).map((r) => String(r.audit_id));
+            const teamIds = (await testDb.selectFrom('audit_log').select('id').where('action', '=', 'team.create').execute()).map((r) => String(r.id));
+            expect(teamIds).toHaveLength(3);
+            // B's drain picked the sink up, holds its lock, and the receiver never answers.
+            await until('B to send the first batch', () => hook.deliveries.length === 1, 30_000);
+            expect(hook.deliveries[0]?.events.length).toBeGreaterThan(0);
+            const before = await queued();
+            expect(before).toEqual(expect.arrayContaining(hook.deliveries[0]?.events.map((e) => String(e['id'])) ?? []));
+            // Rows go only once a receiver accepts them: everything is still queued.
+            expect(before.length).toBeGreaterThanOrEqual(hook.deliveries[0]?.events.length ?? 0);
+
+            b.kill();
+            await b.exited;
+            startLogSinkDrain(); // A takes the freed lock on its next tick.
+            await until('A to deliver what B held', async () => (await queued()).length === 0, 60_000);
+
+            const resent = hook.deliveries.slice(1).flatMap((d) => d.events.map((e) => String(e['id'])));
+            // At least once: every event that was queued when B died, and every team.create, reached the receiver after the kill.
+            for (const id of [...before, ...teamIds]) expect(resent).toContain(id);
+            // In per-sink order: ascending audit id across the deliveries.
+            expect(resent).toEqual([...resent].sort((x, y) => (BigInt(x) < BigInt(y) ? -1 : BigInt(x) > BigInt(y) ? 1 : 0)));
+            expect(hook.deliveries.every((d) => d.signatureOk)).toBe(true);
+        } finally {
+            stopLogSinkDrain();
+            b.kill();
+            await b.exited;
+            await hook.close();
+        }
+    }, 180_000);
 });
