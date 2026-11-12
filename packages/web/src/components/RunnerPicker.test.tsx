@@ -32,10 +32,11 @@ function runner(over: Partial<IRunner>): IRunner {
     };
 }
 
-function Harness({ onChange }: { onChange: (id: string) => void }) {
+function Harness({ onChange, requiredTools }: { onChange: (id: string) => void; requiredTools?: string[] }) {
     const [value, setValue] = useState('');
     return (
         <RunnerPicker
+            {...(requiredTools ? { requiredTools } : {})}
             value={value}
             onChange={(id) => {
                 onChange(id);
@@ -74,5 +75,50 @@ describe('RunnerPicker', () => {
         expect(await screen.findByText(/No runner online/)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'add a runner' })).toHaveAttribute('href', '/runners');
         expect(onChange).toHaveBeenCalledWith('');
+    });
+
+    // W11 Task 10/11 and review M4.
+    describe('required tools', () => {
+        const caps = (tools: Record<string, string>) => ({ ...runner({}).capabilities!, tools });
+
+        it('marks a runner without a required tool and names it in the helper', async () => {
+            server.use(
+                http.get(`${BASE}/runners`, () =>
+                    HttpResponse.json([
+                        runner({ id: 'r-1', name: 'laptop', hostname: null, capabilities: caps({ node: 'v22' }) }),
+                        runner({ id: 'r-2', name: 'desk', hostname: null, capabilities: caps({ java: '', node: 'v22' }) }),
+                    ]),
+                ),
+            );
+            renderWithProviders(<Harness onChange={vi.fn()} requiredTools={['java']} />);
+            expect(
+                await screen.findByText('laptop lacks java: setup steps that need them will fail there.'),
+            ).toBeInTheDocument();
+            await userEvent.click(screen.getByRole('combobox', { name: 'Runner' }));
+            // An empty version line still counts as present (M4).
+            expect(screen.getByRole('option', { name: 'laptop (missing java)' })).toBeInTheDocument();
+            expect(screen.getByRole('option', { name: 'desk' })).toBeInTheDocument();
+            await userEvent.click(screen.getByRole('option', { name: 'desk' }));
+            expect(
+                await screen.findByText('The terminal runs on this machine, with its git, gh and CLI logins.'),
+            ).toBeInTheDocument();
+        });
+
+        it('an inherited key like constructor counts as missing; no capabilities means every tool is missing', async () => {
+            server.use(
+                http.get(`${BASE}/runners`, () =>
+                    HttpResponse.json([
+                        runner({ id: 'r-1', name: 'laptop', hostname: null, capabilities: caps({}) }),
+                        runner({ id: 'r-2', name: 'bare', hostname: null, capabilities: null }),
+                    ]),
+                ),
+            );
+            renderWithProviders(<Harness onChange={vi.fn()} requiredTools={['constructor', 'make']} />);
+            expect(
+                await screen.findByText('laptop lacks constructor, make: setup steps that need them will fail there.'),
+            ).toBeInTheDocument();
+            await userEvent.click(screen.getByRole('combobox', { name: 'Runner' }));
+            expect(screen.getByRole('option', { name: 'bare (missing constructor, make)' })).toBeInTheDocument();
+        });
     });
 });
