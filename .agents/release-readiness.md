@@ -183,7 +183,7 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 
 ## Last run
 
-2026-11-13, end of the Enterprise II campaign (Waves 6a–11 and test phase T0–T4), branch `feat/enterprise-ii-tests` at `4bc75f27` (macOS 15, arm64, Node 24). Every gate but E4 green; E4 could not run (below).
+2026-11-13, end of the Enterprise II campaign (Waves 6a–11 and test phase T0–T4), branch `feat/enterprise-ii-tests` at `4bc75f27` (macOS 15, arm64, Node 24). Every gate green; E4 ran on `main` at `f2869497` once Docker could pull again (below).
 
 | # | Result |
 |---|---|
@@ -196,7 +196,7 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 | B1–B2 | build OK; bundle budget OK (initial chunk 227.1 / 230 KB gz) |
 | E1 | 1057 passed, 0 failed, 0 flaky, 378 skipped (every skip environment-gated; E2 grep clean), one serial run, 29.7 min. `analytics-full.spec.ts:118` (the tooltip flake from T2) passed |
 | E3 | `pnpm -F @atlas/api test:runner-e2e` 30 / 30 on `atlas_ha_e2e_test`: `runner-process.e2e.ts` 24 (Delivery, GitHub merge, GitLab `glab`, Bitbucket Cloud, Codex a–c, Gemini a–c, secret scoping, every job type, kill / restart / revoke) and `two-replicas.e2e.ts` 6 (case f: audit webhook survives a replica kill) |
-| E4 | **not run**: `docker-drill.sh` failed at `build HEAD` (`DeadlineExceeded` resolving `node:22-bookworm-slim`); Docker Desktop's registry proxy (`http.docker.internal:3128`) hangs every pull (`alpine` too) while the host reaches Docker Hub. Last pass: the Enterprise-Ready run below (129 checks) and the Wave 6a `runner` step. Re-run when Docker can pull |
+| E4 | `docker-drill.sh` PASSED on `main` at `f2869497`, 130 checks, 0 failed — install, upgrade, backup, restart, `replicas`, hygiene, trial, and the `runner` image (claude 2.1.322, codex 0.167.1, gemini 0.68.0, gh 2.104.0, glab 1.130.0). First attempt at `4bc75f27` was blocked by Docker Desktop's registry proxy hanging every pull |
 | E5 | load baseline PASS at `08982e83` (1 and 2 replicas); 2 h soak PASS at `c09b2434` (S1 ×1.074 / ×1.019, API p95 9 → 17 ms); section 8 |
 | Golden path | G1–G20 each name their tests; every named unit, e2e and runner-e2e test passed above. G1, G7b, G14 and the HA half of G15 are E4 (not re-run); G20 is E5 |
 
