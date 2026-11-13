@@ -105,6 +105,7 @@ Optional (only matters once you start spawning real agent runs):
 - **Ollama** (`ollama`) — for the free, local `ollama` CLI option (see below)
 - **Codex** (`codex`) — OpenAI's Codex CLI, optional (see below)
 - **Gemini CLI** (`gemini`) — Google's Gemini CLI, optional (see below)
+- **OpenCode** (`opencode`) — OpenCode, optional (see below)
 
 ---
 
@@ -191,6 +192,49 @@ What is different:
   and Copilot agents run with their tools unrestricted. Web search is off.
 - In a Codex terminal the `/atlas-*` commands are not available, Codex asks
   before acting, and **Resume** reopens the folder's last Codex session.
+- Memory regeneration and agent-test judging still need Claude Code.
+
+---
+
+## OpenCode
+
+`opencode` runs your agents on [OpenCode](https://opencode.ai) with whatever
+provider you have set up in it: a hosted one you signed in to, or a local
+Ollama. Atlas is built against `opencode-ai@1.19.5` (ADR 0048); the
+shared-runner Docker image installs that version.
+
+Setup:
+
+1. On the runner's machine, install the CLI and log in to a provider as the
+   user the runner runs as (npm 12 blocks install scripts by default, and
+   OpenCode's links its binary, so allow it):
+   ```bash
+   npm i -g --allow-scripts=opencode-ai opencode-ai@1.19.5
+   opencode auth login
+   ```
+2. Restart the runner (`atlas-runner run`) so it reports `opencode` on **My runners**.
+3. In Atlas, go to **Admin → Model registry → OpenCode** and add the
+   `provider/model` ids your setup serves (`opencode models` lists them).
+   `ollama/qwen2.5:7b` is seeded: it works only if you declared an `ollama`
+   provider in your OpenCode config.
+4. Pick **OpenCode** as the CLI when creating an agent, or in the Terminal's
+   Start Session dialog.
+
+What is different:
+
+- Cost is `—`: OpenCode's own price comes from models.dev and is wrong for
+  subscription and local providers, so Atlas keeps the tokens only, and
+  budgets do not count OpenCode runs.
+- Atlas passes its MCP server in `OPENCODE_CONFIG_CONTENT`, with
+  `{env:ATLAS_MCP_URL}` / `{env:ATLAS_RUN_TOKEN}` filled in from the run's
+  environment. It outranks a repo's own `opencode.json`, and nothing is written
+  to your OpenCode config.
+- Runs approve every tool (`--auto`). Your own MCP servers and plugins still
+  load, also on a Task: OpenCode has no per-run switch to drop them.
+- OpenCode ignores the effort setting (its `--variant` names differ per
+  provider).
+- In an OpenCode terminal the `/atlas-*` commands are not available, **Resume**
+  continues the folder's last session, and no transcript or cost is stored.
 - Memory regeneration and agent-test judging still need Claude Code.
 
 ---

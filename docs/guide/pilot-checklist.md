@@ -119,7 +119,15 @@ Atlas's Gemini support was read from the `@google/gemini-cli@0.68.0` package sou
 | Open a Gemini terminal in a folder Gemini has never trusted. | Gemini asks to trust it; Atlas tools (`/mcp`) are absent until it is trusted. Note whether trusting loads them without a restart. | What `/mcp` lists before and after. |
 | Run one Task on `gemini-2.5-pro` and one on `gemini-3.5-flash`. | The model names are the ones your login is served, and each Task's cost matches Google's price list for that period within 5%. `gemini-3.5-flash` is priced at the Gemini 3 Flash list price and Gemini's internal `gemini-3.1-flash-lite` calls at the Gemini 2.5 Flash-Lite price, both as stand-ins. | Both costs, the token counts, and Google's prices. |
 
-The OpenCode CLI spike (Wave 10 Task 13) is deferred, because `opencode` is not installed here. OpenCode support (Task 14) follows only if that spike passes.
+## P13 OpenCode (skip if you do not use OpenCode)
+
+Atlas's OpenCode support was checked against `opencode-ai@1.19.5` and a local Ollama model only (ADR 0048).
+
+| Do | Pass when | If it fails, send us |
+|---|---|---|
+| Log in to a hosted provider on a runner (`opencode auth login`), add its `provider/model` id in **Admin → Model registry → OpenCode**, and run one Task with OpenCode. | The Task reaches a PR; its run page shows tokens, cost `—` and the tools it called (`mcp__atlas__…` among them). | The run's stderr and `opencode --version`. |
+| Run a Task on a runner with no provider logged in. | It fails at once with `Model not found: <id>` in the step output, without prompting. | The exit code and stderr. |
+| Put an `opencode.json` that defines its own `atlas` MCP server in the repo, then run a Task. | The run still reaches Atlas (its `OPENCODE_CONFIG_CONTENT` entry wins); the repo's server is never called. | The repo file and the run's stderr. |
 
 ## P12 Your own runner machine and CLI logins
 
@@ -134,4 +142,4 @@ Atlas cannot yet tell whether Claude Code, Codex, Copilot or Gemini is logged in
 | GitHub Enterprise Server (skip on github.com): trigger a GitHub SSO authorization failure (a PAT not yet authorized for your SSO organization) and read the hint. | The hint's command uses your repo's host: `gh auth refresh -h <your GHES host>`. | The hint text and your GHES hostname. |
 | `gh` and `glab` on the runner page. | Each reads logged in or not as `gh auth status` / `glab auth status` does, for every host you use (`gh auth login --hostname <host>` for GHES). | `gh auth status` and `glab auth status` output with tokens removed. |
 
-The pilot is done when P1–P12 pass, or each failure has an issue with what was sent. P10 and P11 apply only if you use Linear or Gemini.
+The pilot is done when P1–P13 pass, or each failure has an issue with what was sent. P10, P11 and P13 apply only if you use Linear, Gemini or OpenCode.

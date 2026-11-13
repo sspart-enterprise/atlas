@@ -13,7 +13,7 @@ backups. The everyday app is described in the [user guide](README.md).
 ## Evaluate in 15 minutes
 
 Three steps on one machine with Docker, Node.js 22 or newer and one AI CLI you already use (`claude`,
-`codex`, `copilot` or `gemini`). Each step says what you should see before you go on.
+`codex`, `copilot`, `gemini` or `opencode`). Each step says what you should see before you go on.
 
 **1. Trial stack (5 minutes).** From a checkout of this repository:
 
@@ -38,7 +38,7 @@ atlas-runner run --name laptop
 ```
 
 Open the link `configure` prints and approve it. If your AI CLI is not signed in yet, sign in now
-(`claude auth login`, `codex login`, `copilot` then `/login`, or run `gemini` once). *You should see* the
+(`claude auth login`, `codex login`, `copilot` then `/login`, run `gemini` once, or `opencode auth login`). *You should see* the
 runner **Online** on **My runners**; its page (click its name) lists your CLI with its version (the
 Login column reads "Login not checked" for the AI CLIs) and the toolchains it found.
 
@@ -326,6 +326,12 @@ atlas-runner run --name laptop
   If the file has comments, Atlas does not rewrite it: the run fails and names the entry to add
   by hand. The machine's system settings (`/etc/gemini-cli/settings.json` and the like) are not
   touched and apply as usual (ADR 0047).
+- OpenCode (`opencode-ai@1.19.5`) needs a provider logged in (`opencode auth login`, or the provider's
+  own key in the runner's environment), as the user the runner runs as. `configure` registers nothing
+  for it: each run and terminal gets Atlas's MCP server in `OPENCODE_CONFIG_CONTENT`, holding only
+  `{env:ATLAS_MCP_URL}` and `Bearer {env:ATLAS_RUN_TOKEN}`, which OpenCode fills from the run's
+  environment. Nothing is written to the user's OpenCode config, and a repo's own `opencode.json`
+  cannot replace the `atlas` entry (ADR 0048). Install it with `--allow-scripts=opencode-ai` on npm 12.
 - A queued Task runs on its owner's online runner with a free slot, else on a shared runner if its
   project allows them (below). If neither exists it waits, and the Queue says so. Org admins see
   every runner under **Admin → Runners** and can revoke any.
@@ -392,8 +398,8 @@ ATLAS_AI_ENABLED=true
 **Shared runner**. An unapproved container prints a new code every 10 minutes; if the server is
 unreachable it exits with a clear message and Docker retries. Upgrade after a server upgrade with
 `docker restart` (the runner package is reinstalled from the server at start). The AI CLIs (Claude Code,
-Codex and Gemini CLI) are pinned in the image; to update them rebuild with
-`docker build --build-arg AI_CLI_PACKAGES="@anthropic-ai/claude-code@<version> @openai/codex@<version> @google/gemini-cli@<version>" -t atlas-runner deploy/runner`.
+Codex, Gemini CLI and OpenCode) are pinned in the image; to update them rebuild with
+`docker build --build-arg AI_CLI_PACKAGES="@anthropic-ai/claude-code@<version> @openai/codex@<version> @google/gemini-cli@<version> opencode-ai@<version>" -t atlas-runner deploy/runner`.
 To run Gemini agents on the container, pass `-e GEMINI_API_KEY=…` or sign in once with
 `docker exec -it atlas-runner-build-01 gemini`; Gemini runs are priced at list price and count toward budgets.
 To run Codex agents on the container, log it in once with

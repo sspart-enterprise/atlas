@@ -73,3 +73,6 @@ Codex standalone sessions have no `/atlas-*` commands; **Resume** reopens the fo
 
 ## Gemini
 Gemini standalone sessions have no `/atlas-*` commands; **Resume** reopens the same session (`gemini --resume <uuid>`). No transcript is stored (ADR 0047).
+
+## OpenCode
+OpenCode standalone sessions have no `/atlas-*` commands; **Resume** runs `opencode --continue` (the folder's last session). No transcript is stored (ADR 0048).

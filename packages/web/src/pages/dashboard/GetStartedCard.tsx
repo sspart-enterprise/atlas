@@ -51,7 +51,7 @@ function stepCopy(id: OnboardingStepId, s: IOnboardingStatus, admin: boolean, ne
                 title: 'Log in to an AI CLI on that runner',
                 body: (
                     <>
-                        Atlas uses the logins already on the machine: Claude Code, Codex, Copilot or Gemini. No AI keys are stored in Atlas.
+                        Atlas uses the logins already on the machine: Claude Code, Codex, Copilot, Gemini or OpenCode. No AI keys are stored in Atlas.
                         {s.runner_simulated && (
                             <Box component="span" sx={{ display: 'block', mt: 0.5 }}>
                                 Your runner was started with ATLAS_AI_ENABLED=false. Restart it without that to use a real CLI.

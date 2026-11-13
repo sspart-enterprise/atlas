@@ -1,7 +1,7 @@
 # 0048. OpenCode, the Fifth CLI Dialect
 
 **Date:** 2026-11-13
-**Status:** Accepted. The Wave 10 spike (Task 13) passed all five criteria against `opencode-ai@1.19.5` and a local Ollama model, in under half an hour of its four-hour timebox. Adds a capability field and no protocol bump (protocol stays 6). Relates to 0038 and 0047.
+**Status:** Accepted. The Wave 10 spike (Task 13) passed all five criteria against `opencode-ai@1.19.5` and a local Ollama model, in under half an hour of its four-hour timebox (Task 14 then built the dialect). Adds a capability field and no protocol bump (protocol stays 6). Relates to 0038 and 0047.
 
 ## Context
 
@@ -49,3 +49,81 @@ ADR 0038 and ADR 0047 added Codex and Gemini behind the dialect adapters. The sp
 - **A run with no `-m` and no login does not fail.** It answered "Hi" from OpenCode's own keyless hosted model (`opencode/big-pickle`). Atlas always passes `-m`.
 - **Exit codes.** 0 when the run finishes, including when a tool call errored or a permission was rejected. 1 when it cannot start or the model call fails. No `result` event is printed: the process exits after the last `step_finish` (`reason: "stop"`).
 - **`cost`.** Each `step_finish` has a `cost`. It was `0` for the local model; for hosted models it is a models.dev price.
+
+## Decision
+
+`AgentCli` and `CliDialect` gain `'opencode'` (labels "OpenCode" / "OpenCode"). Migration `034_opencode_cli` adds it to the four `cli` CHECK constraints and seeds one model. The runner reports `opencode` in its capabilities and probes `opencode --version`. `deploy/runner/Dockerfile` installs `opencode-ai@1.19.5`. `IRunnerCapabilities.opencode` is a new field but **not a protocol bump**:
+- The protocol stays at 6.
+- `normalizeCapabilities` reads a hello that lacks the field as `false`. A runner without OpenCode is never sent an OpenCode job, so an older runner is safe.
+- The plan's global constraints rule out a second bump in this wave.
+
+The decisions below follow ADR 0047's numbering (13–23, plan Decisions 13–25) with OpenCode's own facts.
+
+13. **Agent runs:** `opencode run --format json -m <provider/model> --auto --print-logs --log-level ERROR <pointer prompt>`.
+    - The pointer prompt is Codex's and Gemini's, and it is the last positional.
+    - `--auto` gives the same parity as Claude's Bash and Copilot's `--allow-all-tools`. Without it, `run` rejects each permission that would ask: it does not hang, but it does no work.
+    - `--print-logs --log-level ERROR` puts the cause of a failed start on stderr. Stdout alone says only "Unexpected server error". At that level a run that succeeds printed nothing to stderr in the spike.
+    - Item runs and runs with no item get the same argv. No flag hides the user's own MCP servers for one run.
+14. **Atlas MCP comes from `OPENCODE_CONFIG_CONTENT`, never from a file.** `CLI_DIALECTS.opencode.mcpEnv` is the constant `{"mcp":{"atlas":{"type":"remote","url":"{env:ATLAS_MCP_URL}","headers":{"Authorization":"Bearer {env:ATLAS_RUN_TOKEN}"}}}}`.
+    - `ICliDialectSpec` gained the optional `mcpEnv` field. Every executor that exports `ATLAS_RUN_TOKEN` and `ATLAS_MCP_URL` spreads it into the child's env: the runner's agent run and terminal, and the API's local agent run. OpenCode fills both references from that env, so the token is in neither argv nor any file.
+    - Why not `OPENCODE_CONFIG` pointing at the run's 0600 file:
+      - A repo's own `opencode.json` outranks `OPENCODE_CONFIG`. The spike showed a repo-defined `atlas` receiving the token.
+      - `OPENCODE_CONFIG_CONTENT` outranks project config.
+      - There is no ownership rule like Gemini's, so a temp file would have loaded. The file would simply have lost to the repo's config.
+    - Nothing is written to the user's OpenCode config, and the user's own providers and settings still load.
+    - The in-process (local-mode) terminal exports neither variable, so it gets no `mcpEnv`. It has no Atlas MCP tools, as for the other CLIs.
+15. **Effort is not passed.** `--variant` names differ per provider, and a wrong one fails the run.
+16. **Cost is `null`; tokens are recorded** (plan Decision 25). `step_finish.cost` is a models.dev price, wrong for subscription and local providers. Budgets do not count OpenCode runs.
+17. **Token columns.**
+    - `input_tokens` is the sum of `step_finish.tokens.input`, which already excludes `cache.read`.
+    - `cache_read_tokens` is `cache.read` and `cache_creation_tokens` is `cache.write`.
+    - `output_tokens` is `output + reasoning`.
+    - A run with no `step_finish` has a null cost row.
+18. **Terminals:** they start with `-m <model>`. **Resume** runs `--continue -m <model>`, the folder's last session, because no flag names a new session. `cliSessionId` is unused, as with Codex.
+19. **Terminal transcripts are not read.** OpenCode keeps sessions in one SQLite database, not in a file per session. So `TRANSCRIPT_FILES.opencode` returns nothing, `sessionTranscriptPath` returns null and `parseSessionUsage` returns null.
+20. **No run-end detector change.** OpenCode prints no `result` line and exits by itself after the last `step_finish`, so the exit code decides.
+21. **`atlas-runner configure` registers nothing for OpenCode** (`MCP_CONFIG_FILE.opencode = () => null`).
+22. **Memory regeneration and the agent-test judge still run Claude Code** for an OpenCode agent.
+23. **Models and presentation.**
+    - One seeded model: `ollama/qwen2.5:7b`, the id the spike ran. It works only where the user declared an `ollama` provider; any other provider's `provider/model` id is added in the model registry.
+    - Icon `DataObjectRounded`; chart accent `ATLAS_PALETTE.eggplant`.
+    - Install and login hint: `npm i -g opencode-ai` / `opencode auth login`.
+
+Reading a run (`opencode-output-parser.ts`):
+- One turn per `step_start`.
+- One tool call per `tool_use`, named by `part.tool`. MCP tools (`<server>_<tool>`, e.g. `atlas_getItem`) are renamed `mcp__<server>__<tool>`; OpenCode's own tool names have no `_`.
+- Errors are `tool_use` with `state.status: error`, plus `error` events.
+- `files_touched` is the `filePath` of `write` and `edit`.
+- `ttft_ms` is the first `text` or `tool_use` minus the first event.
+- The final text is the `text` parts after the last `tool_use`.
+- `subagent_turns` and `thinking_blocks` are null.
+
+### What OpenCode cannot do in Atlas, and how the product shows it
+
+| Feature | OpenCode | What the user sees |
+|---|---|---|
+| Slash-command staging | No; runs get a pointer prompt | Agent runs work; `/atlas-*` commands are Claude and Copilot only in a terminal |
+| Effort | No (Decision 15) | The effort picker still saves; the guide says OpenCode ignores it |
+| Cost in dollars | Not trusted (Decision 16) | Tokens are shown and cost is "—"; budgets do not count OpenCode runs |
+| Isolating an item run from the user's MCP servers and plugins | No per-run flag | Item runs also see the user's own servers and plugins; Atlas's `atlas` entry still wins |
+| Choosing the session id | No (Decision 18) | Resume continues the folder's last session |
+| Terminal transcript and cost | No: sessions are in a database (Decision 19) | The existing "no transcript" state; no cost on the session |
+| A useful error on stdout when it cannot start | No ("Unexpected server error") | The cause is in the step output from `--print-logs` (for example `Model not found: <id>` with no login) |
+| One-shot prompts | Not wired (Decision 22) | Unchanged: they need Claude Code |
+
+## Consequences
+
+- OpenCode spend is invisible to budgets and Analytics dollars. Tokens are still counted.
+- **No reinstall needed.** Runners on protocol 6 that predate this change keep working; they report `opencode: false` until upgraded. An OpenCode **terminal** started on such a runner fails at once (its dialect table has no `opencode`), as a terminal for a CLI the machine lacks does; nothing hangs.
+- **Install scripts must be allowed.** npm 12 blocks install scripts by default, and `opencode-ai` needs its postinstall to link the platform binary: install with `--allow-scripts=opencode-ai`. The runner image's npm 10 runs it.
+- **An Atlas run with no provider logged in fails at once with exit 1.** A user's own `opencode run` with no `-m` and no login silently uses OpenCode's keyless hosted model. Atlas always passes `-m`, so its runs never do.
+- `files_touched` keeps the paths as the model wrote them: no event carries the cwd.
+- A server name containing `_` splits at the first underscore in the trace (`ponytail:` in the parser).
+
+### Pilot P13 (before the release)
+
+The spike used a local Ollama model only. On a runner with a hosted provider logged in, check:
+- A Task ends in a PR.
+- Token counts and the `step_finish` nesting still match.
+- `--print-logs` names the cause when the provider's key is revoked.
+- A repo `opencode.json` that defines `atlas` is ignored.

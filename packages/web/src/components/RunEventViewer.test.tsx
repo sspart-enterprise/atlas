@@ -9,7 +9,7 @@ import { RunEventViewer, RUN_EVENT_SOURCE, type RunEventViewerProps } from './Ru
 
 function renderViewer(
     content: string | null,
-    source: 'agent-stream-json' | 'claude-pty' | 'copilot' | 'codex' | 'gemini' = 'agent-stream-json',
+    source: 'agent-stream-json' | 'claude-pty' | 'copilot' | 'codex' | 'gemini' | 'opencode' = 'agent-stream-json',
     overrides: Partial<RunEventViewerProps> = {}
 ) {
     return renderWithProviders(<RunEventViewer content={content} source={source} {...overrides} />);
@@ -763,5 +763,27 @@ describe('RunEventViewer — gemini events', () => {
 
     it('maps the gemini dialect', () => {
         expect(RUN_EVENT_SOURCE.gemini).toEqual({ run: 'gemini', pty: 'gemini' });
+    });
+});
+
+// W10 Task 14e (ADR 0048): OpenCode `run --format json` renders as a timeline.
+describe('RunEventViewer — opencode events', () => {
+    const OUT = [
+        '{"type":"step_start","timestamp":1,"part":{"type":"step-start"}}',
+        '{"type":"tool_use","timestamp":2,"part":{"type":"tool","tool":"bash","state":{"status":"completed","input":{"command":"ls"},"output":"README.md"}}}',
+        '{"type":"text","timestamp":3,"part":{"type":"text","text":"There is one file: README.md."}}',
+        '{"type":"step_finish","timestamp":4,"part":{"reason":"stop","tokens":{"input":1,"output":1}}}',
+    ].join('\n');
+
+    it('renders an OpenCode run as a timeline with the tool and the reply', () => {
+        renderViewer(OUT, 'opencode');
+        expect(screen.getByRole('log', { name: 'Run events' })).toBeInTheDocument();
+        expect(screen.getAllByText(/bash/)[0]).toBeInTheDocument();
+        expect(screen.getAllByText(/There is one file: README\.md\./)[0]).toBeInTheDocument();
+        expect(screen.getAllByText(/step_finish/)[0]).toBeInTheDocument();
+    });
+
+    it('maps the opencode dialect', () => {
+        expect(RUN_EVENT_SOURCE.opencode).toEqual({ run: 'opencode', pty: 'opencode' });
     });
 });

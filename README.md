@@ -4,7 +4,7 @@ AI coding agents that run on machines you control.
 
 - **Your machines:** Tasks run on `atlas-runner` on your laptop, a build box or a shared server, with
   the toolchains, SDKs, VPN and local services that machine already has.
-- **Your CLIs and logins:** Claude Code, Codex, Copilot and Gemini, signed in the way you already sign
+- **Your CLIs and logins:** Claude Code, Codex, Copilot, Gemini and OpenCode, signed in the way you already sign
   in. Atlas stores no AI keys.
 - **Your network:** the server runs on-prem from one Docker image. Code and secrets stay inside.
 - **Your process:** workflows and reviewers, one PR per Task on GitHub, GitLab, Bitbucket or any git

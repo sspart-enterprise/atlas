@@ -40,6 +40,7 @@ const CLIS: Array<{ id: keyof CliFixCommands; label: string }> = [
     { id: 'codex', label: 'Codex' },
     { id: 'copilot', label: 'Copilot' },
     { id: 'gemini', label: 'Gemini' },
+    { id: 'opencode', label: 'OpenCode' },
     { id: 'gh', label: 'GitHub CLI' },
     { id: 'glab', label: 'GitLab CLI' },
 ];

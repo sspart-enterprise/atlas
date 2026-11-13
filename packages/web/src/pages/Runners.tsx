@@ -30,7 +30,7 @@ import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 import { NotFound } from './NotFound.js';
 
-const CLIS = ['claude', 'copilot', 'codex', 'gemini', 'gh', 'glab', 'git'] as const;
+const CLIS = ['claude', 'copilot', 'codex', 'gemini', 'opencode', 'gh', 'glab', 'git'] as const;
 
 function statusOf(r: IRunner): { label: string; color: 'success' | 'default' | 'error' } {
     if (r.revoked_at) return { label: 'Revoked', color: 'error' };

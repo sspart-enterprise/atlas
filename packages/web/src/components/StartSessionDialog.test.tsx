@@ -587,6 +587,24 @@ describe('StartSessionDialog — model select', () => {
         expect(screen.queryByText('claude-only-model')).not.toBeInTheDocument();
     });
 
+    // W10 Task 14e (ADR 0048): OpenCode is a CLI choice with provider/model ids.
+    it('offers OpenCode, and picking it lists only OpenCode models', async () => {
+        server.use(
+            http.get(`${BASE}/cli-models`, () =>
+                HttpResponse.json([
+                    { id: 'm1', cli: 'claude', model_name: 'claude-only-model', note: null, sort_order: 1 },
+                    { id: 'o1', cli: 'opencode', model_name: 'ollama/qwen2.5:7b', note: null, sort_order: 1 },
+                ])
+            )
+        );
+        renderDialog();
+        fireEvent.click(screen.getByRole('button', { name: 'OpenCode' }));
+        expect(screen.getByRole('button', { name: 'OpenCode' })).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.mouseDown(screen.getByLabelText(/model/i));
+        expect(await screen.findByRole('option', { name: /ollama\/qwen2\.5:7b/ })).toBeInTheDocument();
+        expect(screen.queryByText('claude-only-model')).not.toBeInTheDocument();
+    });
+
     it('filters models by selected CLI', async () => {
         server.use(
             http.get(`${BASE}/cli-models`, () =>

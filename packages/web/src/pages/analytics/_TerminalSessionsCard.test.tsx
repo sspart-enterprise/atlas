@@ -283,6 +283,43 @@ describe('TerminalSessionsCard', () => {
         expect(screen.getByText('Gemini does not record per-subagent token/cost — list only.')).toBeInTheDocument();
     });
 
+    // W10 Task 14e (ADR 0048): OpenCode is its own segment and lists subagents without cost.
+    it('labels an OpenCode segment and lists its subagents without per-subagent cost (TSC-OPENCODE)', async () => {
+        const user = userEvent.setup();
+        renderWithProviders(
+            <TerminalSessionsCard
+                summary={populatedSummary}
+                byCli={[byCli[0]!, { cli: 'opencode' as const, total_cost_usd: 0, session_count: 1, input_tokens: 3_000, output_tokens: 200 }]}
+                topSessions={[
+                    {
+                        ...topSessions[1]!,
+                        cli: 'opencode' as const,
+                        subagents: [
+                            {
+                                subagent_key: 'oc-sa',
+                                source: 'copilot_list',
+                                agent_type: null,
+                                description: null,
+                                spawn_depth: null,
+                                input_tokens: null,
+                                output_tokens: null,
+                                cache_read_tokens: null,
+                                cache_creation_tokens: null,
+                                cost_usd: null,
+                                is_estimate: false,
+                            },
+                        ],
+                    },
+                ]}
+                monthLabel="June"
+            />
+        );
+        expect(screen.getAllByText('OpenCode').length).toBeGreaterThan(0);
+        expect(screen.getByText(/1 opencode/)).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Expand subagents' }));
+        expect(screen.getByText('OpenCode does not record per-subagent token/cost — list only.')).toBeInTheDocument();
+    });
+
     it('names an untitled session by its id and lists priced Claude subagents (TSC-SUBAGENTS-CLAUDE)', async () => {
         const user = userEvent.setup();
         const sub = {

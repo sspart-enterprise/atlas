@@ -112,16 +112,17 @@ function extractFinalResult(output: string | null): string {
             /* keep searching */
         }
     }
-    // Gemini fallback — the assistant deltas after the last tool event, joined.
+    // Gemini and OpenCode fallback — the assistant text after the last tool event, joined.
     const reply: string[] = [];
     for (let i = lines.length - 1; i >= 0; i--) {
         /* v8 ignore next -- unreachable: same noUncheckedIndexedAccess guard as the loop above */
         const line = (lines[i] ?? '').trim();
         if (!line.startsWith('{')) continue;
         try {
-            const obj = JSON.parse(line) as { type?: unknown; role?: unknown; content?: unknown };
+            const obj = JSON.parse(line) as { type?: unknown; role?: unknown; content?: unknown; part?: { text?: unknown } };
             if (obj.type === 'tool_use' || obj.type === 'tool_result') break;
             if (obj.type === 'message' && obj.role === 'assistant' && typeof obj.content === 'string') reply.unshift(obj.content);
+            if (obj.type === 'text' && typeof obj.part?.text === 'string') reply.unshift(obj.part.text);
         } catch {
             /* keep searching */
         }

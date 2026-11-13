@@ -587,6 +587,29 @@ describe('AgentRunDetail page', () => {
         expect(screen.getByText('Cost').nextSibling).toHaveTextContent('$0.01');
     });
 
+    // W10 Task 14e (ADR 0048): an OpenCode run's reply is the text after the last tool call; cost stays "—".
+    it('shows the final answer of an OpenCode run and no cost', async () => {
+        const OPENCODE_OUTPUT = [
+            '{"type":"step_start","part":{"type":"step-start"}}',
+            '{"type":"text","part":{"type":"text","text":"Let me look."}}',
+            '{"type":"tool_use","part":{"type":"tool","tool":"bash","state":{"status":"completed","input":{"command":"ls"}}}}',
+            '{"type":"text","part":{"type":"text","text":"There is one file: "}}',
+            '{"type":"text","part":{"type":"text","text":"README.md."}}',
+            '{"type":"step_finish","part":{"reason":"stop","tokens":{"input":120,"output":30},"cost":0}}',
+        ].join('\n');
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent({ cli: 'opencode' }))),
+            http.get(`${BASE}/run/${RUN_ID}`, () =>
+                HttpResponse.json(makeRun({ output_text: OPENCODE_OUTPUT, total_cost_usd: null, input_tokens: 120, output_tokens: 30 }))
+            )
+        );
+        renderPage();
+        expect((await screen.findAllByText('There is one file: README.md.')).length).toBeGreaterThan(0);
+        expect(screen.queryByText(/Let me look\.There is one file/)).toBeNull();
+        expect(screen.getByText('Cost').nextSibling).toHaveTextContent('—');
+    });
+
     it('renders run with null issue_id (freedom mode)', async () => {
         server.use(
             ...defaultHandlers,
