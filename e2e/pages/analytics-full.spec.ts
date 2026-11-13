@@ -52,7 +52,8 @@ test.describe('/analytics — every tab × window deep link', () => {
                 await expect(page.getByRole('heading', { name: t.marker })).toBeVisible();
                 await expect(page.getByRole('tab', { name: t.name })).toHaveAttribute('aria-selected', 'true');
                 await expect(page.getByRole('button', { name: w.label, exact: true })).toHaveAttribute('aria-pressed', 'true');
-                await expect(page.getByText(`for ${w.span}.`)).toBeVisible();
+                // The page subtitle names the window; the Spend tab's sessions panel repeats the phrase, so match the subtitle only.
+                await expect(page.getByText(`what it cost, for ${w.span}.`)).toBeVisible();
                 // Only this tab's endpoints, only this window.
                 expect([...new Set(seen)].sort()).toEqual(t.fetches.map((f) => `${f}?window=${w.key}`).sort());
             });
