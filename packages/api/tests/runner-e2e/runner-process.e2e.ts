@@ -3,7 +3,7 @@
 // registered through its own device-code flow, against this API listening on
 // loopback in runner mode. AI is ON in the runner; `claude` on its PATH is
 // tests/runner-e2e/fake-claude.mjs, `codex` is tests/runner-e2e/fake-codex.mjs,
-// `gemini` is tests/runner-e2e/fake-gemini.mjs,
+// `gemini` is tests/runner-e2e/fake-gemini.mjs, `opencode` is tests/runner-e2e/fake-opencode.mjs,
 // `gh` is tests/runner-e2e/fake-gh.cjs and `glab` fake-glab.cjs. Nothing in the gateway, the engine or the
 // runner is mocked; the in-process twin is src/services/runner-integration.test.ts.
 //
@@ -239,6 +239,7 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         expect(row?.capabilities.versions['claude']).toContain('fake-claude e2e');
         expect(row?.capabilities.versions['codex']).toBe('codex-cli 9.9.9 (fake-codex e2e)');
         expect(row?.capabilities.versions['gemini']).toBe('0.68.0 (fake-gemini e2e)');
+        expect(row?.capabilities.versions['opencode']).toBe('1.19.5');
         // configure registered the runner's local proxy as the `atlas` MCP server for the claude it found.
         const claudeJson = JSON.parse(readFileSync(join(m.home, '.claude.json'), 'utf8')) as { mcpServers: Record<string, { url: string }> };
         expect(claudeJson.mcpServers['atlas']?.url).toBe(`http://127.0.0.1:${m.proxyPort}/mcp`);
@@ -604,6 +605,89 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
             expect(stop.statusCode).toBe(200);
         } finally {
             rmSync(join(a.m.home, 'fake-gemini.json'), { force: true });
+            for (const s of saved) await testDb.updateTable('agents').set({ cli: s.cli, model: s.model }).where('id', '=', s.id).execute();
+        }
+    });
+
+    it('a) runs an OpenCode Task end to end on the runner and opens the PR (ADR 0048)', async () => {
+        const agentIds = [...new Set(workflowsService.templateAgentIds('delivery'))];
+        const saved = await testDb.selectFrom('agents').select(['id', 'cli', 'model', 'prompt_md']).where('id', 'in', agentIds).execute();
+        await testDb.updateTable('agents').set({ cli: 'opencode', model: 'ollama/qwen2.5:7b', prompt_md: 'Do the e2e step.' }).where('id', 'in', agentIds).execute();
+        await testDb.updateTable('workflows').set({ raises_pr: true }).where('id', '=', workflowId).execute();
+        try {
+            const itemId = await queueTask(projectId, workflowId, admin.id, 'E2E OpenCode happy path');
+            await kickWorkflowDispatch('test');
+            const run = await finished(itemId);
+            expect({ status: run.status, park_reason: run.park_reason, runner_id: run.runner_id }).toEqual({ status: 'completed', park_reason: null, runner_id: a.runnerId });
+
+            const steps = await testDb
+                .selectFrom('agent_runs')
+                .select(['status', 'outcome_kind', 'output_text', 'input_tokens', 'cache_read_tokens', 'output_tokens', 'total_cost_usd', 'trace_summary'])
+                .where('workflow_run_id', '=', run.id)
+                .execute();
+            expect(steps.length).toBeGreaterThanOrEqual(5);
+            for (const step of steps) {
+                // Tokens summed over both steps (reasoning billed as output); cost stays null (Decision 25).
+                expect(step).toMatchObject({ status: 'completed', outcome_kind: 'done', input_tokens: 20, cache_read_tokens: 4, output_tokens: 16, total_cost_usd: null });
+                expect(step.output_text).toContain('fake-opencode working on ');
+                expect(step.trace_summary).toMatchObject({ source: 'opencode', tool_calls: 3, tools: { mcp__atlas__getItem: 1, bash: 1, write: 1 } });
+            }
+
+            const repo = await testDb.selectFrom('project_repos').select('git_path').where('project_id', '=', projectId).executeTakeFirstOrThrow();
+            const agentFile = execFileSync('git', ['-C', repo.git_path, 'show', `atlas/wf/${itemId}:e2e-agent.txt`], { encoding: 'utf8' });
+            // OPENCODE_CONFIG_CONTENT's `atlas` entry, expanded from the CLI's env, reached the API through the proxy.
+            expect(agentFile).toContain('proxy_authorized=200');
+            expect(agentFile).toContain('proxy_bogus=401');
+            // The env var holds `{env:ATLAS_RUN_TOKEN}`, never the token; argv never holds it either.
+            expect(agentFile).toContain('config_by_reference=true');
+            expect(agentFile).not.toMatch(/atr_/);
+            const link = await testDb.selectFrom('item_external_links').select('url').where('item_id', '=', itemId).executeTakeFirstOrThrow();
+            expect(link.url).toMatch(/\/pull\/\d+$/);
+        } finally {
+            await testDb.updateTable('workflows').set({ raises_pr: false }).where('id', '=', workflowId).execute();
+            for (const s of saved) await testDb.updateTable('agents').set({ cli: s.cli, model: s.model, prompt_md: s.prompt_md }).where('id', '=', s.id).execute();
+        }
+    });
+
+    it('b) relays an OpenCode terminal and stops it (OpenCode terminals keep no transcript)', async () => {
+        const created = await app.inject({ method: 'POST', url: '/api/cli/sessions', headers: { cookie: admin.cookie, origin: TEST_ORIGIN }, payload: { project_id: projectId, branch_name: 'e2e-opencode-term', cli: 'opencode' } });
+        expect(created.statusCode).toBe(201);
+        const session = created.json() as { id: string; runner_id: string };
+        expect(session.runner_id).toBe(a.runnerId);
+
+        const viewer = await openStream(session.id, admin.cookie);
+        await until('the PTY greeting', () => viewer.text().includes('[fake-opencode] new session'));
+        viewer.send('hello opencode\r');
+        await until('the typed line echoed back', () => viewer.text().includes('echo: hello opencode'));
+
+        const stopped = await app.inject({ method: 'POST', url: `/api/cli/sessions/${session.id}/stop`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN }, payload: {} });
+        expect(stopped.statusCode).toBe(200);
+        await viewer.closed;
+        const row = await testDb.selectFrom('cli_sessions').select(['status', 'transcript_jsonl']).where('id', '=', session.id).executeTakeFirstOrThrow();
+        expect(row.status).not.toBe('active');
+        expect(row.transcript_jsonl ?? '').toBe('');
+    });
+
+    it('c) an OpenCode step with no provider logged in errors with the cause instead of hanging', async () => {
+        const agentIds = [...new Set(workflowsService.templateAgentIds('delivery'))];
+        const saved = await testDb.selectFrom('agents').select(['id', 'cli', 'model']).where('id', 'in', agentIds).execute();
+        await testDb.updateTable('agents').set({ cli: 'opencode', model: 'ollama/qwen2.5:7b' }).where('id', 'in', agentIds).execute();
+        writeFileSync(join(a.m.home, 'fake-opencode.json'), JSON.stringify({ mode: 'auth' }));
+        try {
+            const itemId = await queueTask(projectId, workflowId, admin.id, 'E2E OpenCode not logged in');
+            await kickWorkflowDispatch('test');
+            const run = await until('the run to park', async () => {
+                const r = await runOf(itemId);
+                return r && r.status !== 'running' ? r : null;
+            });
+            expect(run.status).toBe('waiting_for_owner');
+            const step = await testDb.selectFrom('agent_runs').select(['status', 'output_text']).where('workflow_run_id', '=', run.id).executeTakeFirstOrThrow();
+            expect(step.status).toBe('error');
+            expect(step.output_text).toContain('Model not found: ollama/qwen2.5:7b');
+            const stop = await app.inject({ method: 'POST', url: `/api/workflow-runs/${run.id}/stop`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN } });
+            expect(stop.statusCode).toBe(200);
+        } finally {
+            rmSync(join(a.m.home, 'fake-opencode.json'), { force: true });
             for (const s of saved) await testDb.updateTable('agents').set({ cli: s.cli, model: s.model }).where('id', '=', s.id).execute();
         }
     });
