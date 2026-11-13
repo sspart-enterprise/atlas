@@ -30,7 +30,7 @@ src/
 ├── layout.ts      → where a run's clones and checkouts live (deterministic from repos + branch)
 ├── git.ts         → checkout.prepare and git.op (per-repo lock); openPr through gh, or glab for `provider: 'gitlab'`
 ├── command.ts     → command.run (Script steps), output redaction
-├── agent-run.ts   → agent.run: staging bundle, setup scripts, claude/copilot/ollama/codex/gemini spawn or simulation
+├── agent-run.ts   → agent.run: staging bundle, setup scripts, claude/copilot/ollama/codex/gemini/opencode spawn or simulation (OpenCode gets OPENCODE_CONFIG_CONTENT from the dialect's mcpEnv)
 ├── gemini-home.ts → ensureGeminiAtlasServer (upserts the env-expanded `atlas` entry into ~/.gemini/settings.json; refuses a file with comments) and geminiSessionResumable (Resume of an empty session starts fresh); twin in api services/gemini-home.ts
 ├── mcp-proxy.ts   → 127.0.0.1 MCP + /api proxy that accepts only live jobs' run tokens (and live terminal session tokens)
 ├── terminal.ts    → `terminal` job: PTY host (node-pty), viewers, attach snapshot, idle, transcript read on kill

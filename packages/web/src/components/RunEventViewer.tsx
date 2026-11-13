@@ -30,7 +30,7 @@ const PREVIEW_MAX = 140;
 // but the regex is harmless on them.
 const ATLAS_API_ERROR_RE = /\[atlas-api-\d{3}\]/;
 
-type RunEventSource = 'agent-stream-json' | 'claude-pty' | 'copilot' | 'codex' | 'gemini';
+type RunEventSource = 'agent-stream-json' | 'claude-pty' | 'copilot' | 'codex' | 'gemini' | 'opencode';
 
 export const RUN_EVENT_SOURCE: Record<CliDialect, { run: RunEventSource; pty: RunEventSource }> = {
     claude: { run: 'agent-stream-json', pty: 'claude-pty' },
@@ -38,6 +38,8 @@ export const RUN_EVENT_SOURCE: Record<CliDialect, { run: RunEventSource; pty: Ru
     codex: { run: 'codex', pty: 'codex' },
     // Gemini terminals store no transcript yet (ADR 0047), so `pty` is never rendered.
     gemini: { run: 'gemini', pty: 'gemini' },
+    // OpenCode terminals store no transcript (sessions live in its SQLite database, ADR 0048).
+    opencode: { run: 'opencode', pty: 'opencode' },
 };
 
 
@@ -226,12 +228,20 @@ function extractGeminiPreview(obj: Record<string, unknown>): string {
     return shortenPreview(str(obj['content']) ?? str(obj['tool_name']) ?? str(obj['type']) ?? '');
 }
 
+// OpenCode `run --format json`: the step's text, else the tool it called, else the event type.
+function extractOpenCodePreview(obj: Record<string, unknown>): string {
+    const part = (obj['part'] ?? {}) as Record<string, unknown>;
+    const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+    return shortenPreview(str(part['text']) ?? str(part['tool']) ?? str(obj['type']) ?? '');
+}
+
 const PREVIEW: Record<RunEventSource, (obj: Record<string, unknown>) => string> = {
     'agent-stream-json': extractStreamJsonPreview,
     'claude-pty': extractClaudePtyPreview,
     copilot: extractCopilotPreview,
     codex: extractCodexPreview,
     gemini: extractGeminiPreview,
+    opencode: extractOpenCodePreview,
 };
 
 const DEFAULT_VIEW: Record<RunEventSource, 'text' | 'timeline'> = {
@@ -240,6 +250,7 @@ const DEFAULT_VIEW: Record<RunEventSource, 'text' | 'timeline'> = {
     copilot: 'text',
     codex: 'timeline',
     gemini: 'timeline',
+    opencode: 'timeline',
 };
 
 function extractPreview(obj: Record<string, unknown>, source: RunEventSource): string {

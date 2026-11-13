@@ -113,7 +113,7 @@ describe('hello', () => {
     it('stores and serves normalized capabilities when a hello leaves Wave 11 fields out', async () => {
         const { arch: _a, tools: _t, env_keys: _k, env_file: _f, probed_at: _p, ...old } = CAPS;
         await connect(runner, { capabilities: { ...old, claude: true, logged_in: { gh: true } } });
-        const want = { ...CAPS, claude: true, arch: '', logged_in: { gh: true, glab: null, claude: null, codex: null, copilot: null, gemini: null } };
+        const want = { ...CAPS, claude: true, arch: '', logged_in: { gh: true, glab: null, claude: null, codex: null, copilot: null, gemini: null, opencode: null } };
         expect(runnerInfo(runner.id)?.capabilities).toEqual(want);
         const row = await testDb.selectFrom('runners').select('capabilities').where('id', '=', runner.id).executeTakeFirstOrThrow();
         expect(row.capabilities).toEqual(want);

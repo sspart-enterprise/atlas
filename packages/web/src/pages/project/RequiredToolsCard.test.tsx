@@ -11,8 +11,8 @@ import { RequiredToolsCard } from './RequiredToolsCard.js';
 const BASE = 'http://localhost:3000/api';
 
 const CAPS: IRunnerCapabilities = {
-    claude: true, copilot: false, ollama: false, codex: false, gemini: false, gh: true, glab: false, git: true,
-    versions: {}, logged_in: { gh: true, glab: null, claude: null, codex: null, copilot: null, gemini: null },
+    claude: true, copilot: false, ollama: false, codex: false, gemini: false, opencode: false, gh: true, glab: false, git: true,
+    versions: {}, logged_in: { gh: true, glab: null, claude: null, codex: null, copilot: null, gemini: null, opencode: null },
     simulated: false, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '',
 };
 

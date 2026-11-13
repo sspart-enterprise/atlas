@@ -187,8 +187,9 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
         GIT_TERMINAL_PROMPT: '0',
         ATLAS_API_URL: ctx.proxyUrl,
         ATLAS_RUN_TOKEN: payload.run_token,
-        // Expanded by Gemini's `atlas` settings entry; the other CLIs get the URL by file or flag.
+        // Expanded by Gemini's `atlas` settings entry and OpenCode's mcpEnv; the other CLIs get the URL by file or flag.
         ATLAS_MCP_URL: `${ctx.proxyUrl}/mcp`,
+        ...spec.mcpEnv,
         ...(agent.cli === 'ollama'
             ? {
                   ANTHROPIC_BASE_URL: process.env['ATLAS_OLLAMA_BASE_URL'] || 'http://localhost:11434',

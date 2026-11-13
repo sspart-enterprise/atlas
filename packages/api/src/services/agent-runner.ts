@@ -881,7 +881,7 @@ function spawnCli(opts: SpawnCliOptions): void {
     // inherit the exact same GCM-silencing env shape. Drift between
     // the spawn env and the orchestrator's would re-open the same
     // class of leak we just closed.
-    const childEnv = { ...agentRunEnv(agent.cli, model, gitConfigPath ?? null, ghToken ?? null), ATLAS_RUN_TOKEN: runToken, ATLAS_MCP_URL };
+    const childEnv = { ...agentRunEnv(agent.cli, model, gitConfigPath ?? null, ghToken ?? null), ATLAS_RUN_TOKEN: runToken, ATLAS_MCP_URL, ...spec.mcpEnv };
 
     let child: ReturnType<typeof nodeSpawn>;
     try {

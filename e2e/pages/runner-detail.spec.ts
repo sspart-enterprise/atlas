@@ -21,7 +21,7 @@ test('My runners → the runner page: toolchains, env keys, Re-check, labels', a
         caps({
             claude: true,
             versions: { claude: '2.1.0 (Claude Code)' },
-            logged_in: { gh: null, glab: null, claude: true, codex: null, copilot: null, gemini: null },
+            logged_in: { gh: null, glab: null, claude: true, codex: null, copilot: null, gemini: null, opencode: null },
             tools: { java: 'openjdk 21.0.2 2024-01-16', node: 'v22.11.0' },
             env_keys: ['HTTPS_PROXY', 'JAVA_HOME'],
             env_file: '/home/e2e/.config/atlas-runner/env',

@@ -49,6 +49,12 @@ export interface ICliDialectSpec {
     binary: { env: string; name: string };
     /** The user's own MCP config for this dialect, read by the executor on an item run; null when the dialect needs no such list. */
     userMcpConfig: { homeEnv: string; homeDir: string; file: string } | null;
+    /**
+     * Env the executor adds wherever it exports ATLAS_MCP_URL and ATLAS_RUN_TOKEN,
+     * for a dialect that reads its Atlas MCP entry from env. Values hold only
+     * references to those two vars, never the token itself.
+     */
+    mcpEnv?: Readonly<Record<string, string>>;
     agentRun(input: ICliAgentRunInput): ICliSpawn;
     terminal(input: ICliTerminalInput): string[];
 }
@@ -336,7 +342,55 @@ const gemini: ICliDialectSpec = {
     },
 };
 
-export const CLI_DIALECTS: Record<CliDialect, ICliDialectSpec> = { claude, copilot, codex, gemini };
+// Facts from opencode-ai 1.19.5, run against a local Ollama model (ADR 0048).
+// OPENCODE_CONFIG_CONTENT is merged above the global and the repo's own
+// opencode.json, so a repo cannot redefine `atlas` and catch the token, and
+// OpenCode expands `{env:…}` there, so neither argv nor any file holds it.
+// An OPENCODE_CONFIG file would rank below the repo's config.
+const OPENCODE_ATLAS_CONFIG = JSON.stringify({
+    mcp: { atlas: { type: 'remote', url: '{env:ATLAS_MCP_URL}', headers: { Authorization: 'Bearer {env:ATLAS_RUN_TOKEN}' } } },
+});
+
+const opencode: ICliDialectSpec = {
+    binary: { env: 'ATLAS_OPENCODE_BINARY', name: 'opencode' },
+    // No per-run flag hides the user's own MCP servers, so item runs see them too (ADR 0048).
+    userMcpConfig: null,
+    mcpEnv: { OPENCODE_CONFIG_CONTENT: OPENCODE_ATLAS_CONFIG },
+    agentRun(input) {
+        return {
+            args: [
+                'run',
+                // One JSON event per line (step_start, tool_use with a status, text, step_finish with tokens, error).
+                '--format',
+                'json',
+                // Provider-qualified (`ollama/qwen2.5:7b`). Effort is not passed:
+                // `--variant` names are provider-specific, and a wrong one fails the run.
+                '-m',
+                input.model,
+                // Parity with Claude's Bash and Copilot's --allow-all-tools. Without it
+                // `run` rejects every permission that would ask (no hang, but no work).
+                '--auto',
+                // A run that cannot start prints only "Unexpected server error" on
+                // stdout; the cause (no login: "Model not found: <id>") is in the log.
+                // At ERROR level a run that succeeds prints nothing here.
+                '--print-logs',
+                '--log-level',
+                'ERROR',
+                // OpenCode has no non-interactive slash command either.
+                pointerPrompt(input.slug),
+            ],
+            stdin: null,
+        };
+    },
+    terminal(input) {
+        // No flag assigns a session id to a new OpenCode session (its ids are
+        // its own `ses_…`), so cliSessionId is unused: resume continues the
+        // folder's last session, as Codex does.
+        return [...(input.resume ? ['--continue'] : []), '-m', input.model];
+    },
+};
+
+export const CLI_DIALECTS: Record<CliDialect, ICliDialectSpec> = { claude, copilot, codex, gemini, opencode };
 
 /** `??`, not `||`: an empty override counts as set, as it always has. */
 export function cliBinaryFor(cli: AgentCli, env: Record<string, string | undefined>): string {

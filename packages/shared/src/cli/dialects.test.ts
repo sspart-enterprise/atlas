@@ -166,3 +166,43 @@ describe('CLI_DIALECTS.gemini (W10 Task 9, Gemini fix round)', () => {
         expect(CLI_DIALECTS.gemini.agentRun(input).args.join(' ')).not.toContain('SECRET');
     });
 });
+
+describe('CLI_DIALECTS.opencode (W10 Task 14b, ADR 0048)', () => {
+    const oc = { ...base, cli: 'opencode' as const };
+    const prompt = 'Follow the instructions in .claude/commands/atlas-coder.md exactly. Read .atlas/constitution.md, .atlas/current-task.md and .atlas/outcome.md first, then complete the work.';
+
+    it('a) run: json events, provider/model, --auto, the pointer prompt last, nothing on stdin, no effort', () => {
+        expect(CLI_DIALECTS.opencode.agentRun(oc)).toEqual({
+            args: ['run', '--format', 'json', '-m', 'm', '--auto', '--print-logs', '--log-level', 'ERROR', prompt],
+            stdin: null,
+        });
+        expect(CLI_DIALECTS.opencode.agentRun({ ...oc, itemAttached: false })).toEqual(CLI_DIALECTS.opencode.agentRun(oc));
+        expect(CLI_DIALECTS.opencode.binary).toEqual({ env: 'ATLAS_OPENCODE_BINARY', name: 'opencode' });
+        expect(CLI_DIALECTS.opencode.userMcpConfig).toBeNull();
+    });
+
+    it('b) Atlas MCP rides OPENCODE_CONFIG_CONTENT with {env:} references only', () => {
+        const content = JSON.parse(CLI_DIALECTS.opencode.mcpEnv?.['OPENCODE_CONFIG_CONTENT'] ?? '{}');
+        expect(content).toEqual({
+            mcp: { atlas: { type: 'remote', url: '{env:ATLAS_MCP_URL}', headers: { Authorization: 'Bearer {env:ATLAS_RUN_TOKEN}' } } },
+        });
+        expect(Object.keys(CLI_DIALECTS.opencode.mcpEnv ?? {})).toEqual(['OPENCODE_CONFIG_CONTENT']);
+        for (const d of ['claude', 'copilot', 'codex', 'gemini'] as const) expect(CLI_DIALECTS[d].mcpEnv).toBeUndefined();
+    });
+
+    it('c) terminal: the model on start, --continue on resume (no assignable session id)', () => {
+        const mcp = { url: 'http://x/mcp', configFile: '/s/c.json' };
+        expect(CLI_DIALECTS.opencode.terminal({ model: 'm', cliSessionId: 'u', resume: false, mcp })).toEqual(['-m', 'm']);
+        expect(CLI_DIALECTS.opencode.terminal({ model: 'm', cliSessionId: 'u', resume: true, mcp: null })).toEqual(['--continue', '-m', 'm']);
+    });
+
+    it('F24) the run token is never in argv', () => {
+        const input = { ...oc, mcp: { url: 'http://x/mcp', configJson: atlasMcpConfigJson('http://x/mcp', 'SECRET'), configFile: null } };
+        expect(CLI_DIALECTS.opencode.agentRun(input).args.join(' ')).not.toContain('SECRET');
+    });
+
+    it('cliBinaryFor honours ATLAS_OPENCODE_BINARY', () => {
+        expect(cliBinaryFor('opencode', {})).toBe('opencode');
+        expect(cliBinaryFor('opencode', { ATLAS_OPENCODE_BINARY: '/x/oc' })).toBe('/x/oc');
+    });
+});

@@ -110,6 +110,7 @@ describe('runnerCliAvailability', () => {
             { cli: 'codex', binary: 'codex', available: false, version: null },
             // W10 64404f24: gemini is the fifth CLI.
             { cli: 'gemini', binary: 'gemini', available: false, version: null },
+            { cli: 'opencode', binary: 'opencode', available: false, version: null },
         ]);
     });
 
@@ -117,6 +118,12 @@ describe('runnerCliAvailability', () => {
         sock.close();
         await connectFake(runner, { capabilities: { ...SIMULATED_CAPS, simulated: false, gemini: true, versions: { gemini: '0.68.0' } } });
         expect((await runnerCliAvailability(userId)).find((c) => c.cli === 'gemini')).toEqual({ cli: 'gemini', binary: 'gemini', available: true, version: '0.68.0' });
+    });
+
+    it('lists opencode with its version from a runner hello (ADR 0048)', async () => {
+        sock.close();
+        await connectFake(runner, { capabilities: { ...SIMULATED_CAPS, simulated: false, opencode: true, versions: { opencode: '1.19.5' } } });
+        expect((await runnerCliAvailability(userId)).find((c) => c.cli === 'opencode')).toEqual({ cli: 'opencode', binary: 'opencode', available: true, version: '1.19.5' });
     });
 
     it('reports nothing available with no user, or when the runner is offline', async () => {

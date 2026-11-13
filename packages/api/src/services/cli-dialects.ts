@@ -4,6 +4,7 @@ import path from 'node:path';
 import { CLI_DIALECT, type AgentCli, type CliDialect } from '@atlas/shared';
 import { parseClaudeCostFromOutput, type CostFields } from './claude-cost-parser.js';
 import { parseCopilotCostFromOutput } from './copilot-cost-parser.js';
+import { extractOpenCodeFinalText, extractOpenCodeTranscript, openCodeSearchText, parseOpenCodeCost, parseOpenCodeTrace } from './opencode-output-parser.js';
 import { extractGeminiFinalText, extractGeminiTranscript, geminiSearchText, parseGeminiCost, parseGeminiTrace } from './gemini-output-parser.js';
 import {
     codexSearchText,
@@ -143,6 +144,17 @@ export const API_DIALECTS: Record<CliDialect, IApiDialect> = {
         // Terminal transcripts are not read yet (TRANSCRIPT_FILES.gemini is empty), so no usage either; pilot P11.
         parseSessionUsage: () => null,
         searchText: geminiSearchText,
+    },
+    opencode: {
+        parseCost: parseOpenCodeCost,
+        parseTrace: parseOpenCodeTrace,
+        extractTranscript: extractOpenCodeTranscript,
+        finalText: extractOpenCodeFinalText,
+        stagesHomeAgentFile: false,
+        // OpenCode keeps sessions in one SQLite database, not in a file per session (ADR 0048).
+        sessionTranscriptPath: () => ({ path: null, skipReason: 'opencode keeps sessions in a database, not a file' }),
+        parseSessionUsage: () => null,
+        searchText: openCodeSearchText,
     },
 };
 

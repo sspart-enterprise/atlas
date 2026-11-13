@@ -10,7 +10,7 @@ import { getLicenseStatus } from './license.js';
 import { normalizeCapabilities } from './runner-capabilities.js';
 import { onlineRunnerIds } from './runner-rpc.js';
 
-const AI_CLIS = ['claude', 'copilot', 'codex', 'gemini'] as const;
+const AI_CLIS = ['claude', 'copilot', 'codex', 'gemini', 'opencode'] as const;
 
 export async function onboardingStatus(user: { id: string; orgAdmin: boolean }, visible: readonly string[] | null): Promise<IOnboardingStatus> {
     const online = onlineRunnerIds();

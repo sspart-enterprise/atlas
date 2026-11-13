@@ -60,6 +60,8 @@ const MCP_CONFIG_FILE: Record<CliDialect, (home: string) => string | null> = {
     // Nothing at configure time: each Gemini run and terminal upserts its own
     // `atlas` entry into ~/.gemini/settings.json first (ADR 0047 decisions 14, 21).
     gemini: () => null,
+    // Nothing at configure time: each OpenCode run and terminal gets its `atlas` entry from OPENCODE_CONFIG_CONTENT (ADR 0048).
+    opencode: () => null,
 };
 
 /**

@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Migrations 029–032 (Waves 8 and 10), each on a throwaway database.
+// Migrations 029–032 and 034 (Waves 8 and 10), each on a throwaway database.
 
 async function withScratchDb(tag: string, fn: (knex: TKnex) => Promise<void>): Promise<void> {
     const base = new URL(process.env['DATABASE_URL'] as string);
@@ -136,6 +136,23 @@ describe('032_gemini_cli', () => {
             expect((await knex.raw(`SELECT id FROM cli_models WHERE cli = 'gemini'`)).rows).toEqual([]);
             await expect(knex.raw(`INSERT INTO cli_models (id, cli, model_name) VALUES ('x', 'gemini', 'x')`)).rejects.toThrow(/cli_models_cli_check/);
             await knex.raw(`INSERT INTO cli_models (id, cli, model_name) VALUES ('c', 'codex', 'c')`);
+        });
+    }, 120_000);
+});
+
+describe('034_opencode_cli', () => {
+    it('seeds one OpenCode model; down fails while an OpenCode agent exists, then drops only opencode', async () => {
+        await withScratchDb('m034', async (knex) => {
+            await upTo(knex, '034');
+            expect((await knex.raw(`SELECT model_name FROM cli_models WHERE cli = 'opencode'`)).rows).toEqual([{ model_name: 'ollama/qwen2.5:7b' }]);
+            await knex.raw(`INSERT INTO agents (id, name, category, cli, model) VALUES ('o1', 'O', 'software-dev', 'opencode', 'ollama/qwen2.5:7b')`);
+            await expect(knex.migrate.down()).rejects.toThrow();
+            expect(await knex.migrate.currentVersion()).toBe('034');
+            await knex.raw(`DELETE FROM agents WHERE id = 'o1'`);
+            await knex.migrate.down();
+            expect((await knex.raw(`SELECT id FROM cli_models WHERE cli = 'opencode'`)).rows).toEqual([]);
+            await expect(knex.raw(`INSERT INTO cli_models (id, cli, model_name) VALUES ('x', 'opencode', 'x')`)).rejects.toThrow(/cli_models_cli_check/);
+            await knex.raw(`INSERT INTO cli_models (id, cli, model_name) VALUES ('g', 'gemini', 'g')`);
         });
     }, 120_000);
 });

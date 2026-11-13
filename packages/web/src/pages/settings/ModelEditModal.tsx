@@ -20,6 +20,7 @@ const MODEL_NAME_PLACEHOLDER: Record<AgentCli, string> = {
     ollama: 'qwen3.5 or gpt-oss:120b-cloud…',
     codex: 'gpt-5.3-codex…',
     gemini: 'gemini-2.5-pro…',
+    opencode: 'ollama/qwen2.5:7b or anthropic/claude-sonnet-5…',
 };
 
 interface Props {

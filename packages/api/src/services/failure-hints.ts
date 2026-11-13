@@ -43,7 +43,7 @@ export interface IHintContext {
     ownerless?: boolean;
 }
 
-type HintCli = 'claude' | 'codex' | 'copilot' | 'gemini' | 'gh' | 'glab';
+type HintCli = 'claude' | 'codex' | 'copilot' | 'gemini' | 'opencode' | 'gh' | 'glab';
 
 /** Install and login commands per CLI (F3: kept on the server; the runner page and hints carry them). */
 export const CLI_FIX_COMMANDS: Record<HintCli, { install: string | null; login: string }> = {
@@ -53,6 +53,8 @@ export const CLI_FIX_COMMANDS: Record<HintCli, { install: string | null; login: 
     copilot: { install: 'npm i -g @github/copilot', login: 'copilot then /login' },
     // https://github.com/google-gemini/gemini-cli: the first interactive run asks for the auth method.
     gemini: { install: 'npm i -g @google/gemini-cli', login: 'gemini' },
+    // `opencode auth` is the alias of `opencode providers` (opencode-ai 1.19.5 `--help`).
+    opencode: { install: 'npm i -g opencode-ai', login: 'opencode auth login' },
     gh: { install: null, login: 'gh auth login' },
     glab: { install: null, login: 'glab auth login' },
 };
@@ -161,7 +163,7 @@ const RULES: Rule[] = [
     },
     // `RUNNER_WAIT.cli`, and the runner's ENOENT marker on an agent step.
     (t, ctx) => {
-        const m = t.match(/^missing CLI (claude|codex|copilot|gemini|ollama)\b|\[error-kind:cli_not_installed:\{"binary":"(claude|codex|copilot|gemini)"/);
+        const m = t.match(/^missing CLI (claude|codex|copilot|gemini|opencode|ollama)\b|\[error-kind:cli_not_installed:\{"binary":"(claude|codex|copilot|gemini|opencode)"/);
         if (!m) return null;
         const raw = (m[1] ?? m[2]) as HintCli | 'ollama';
         const cli: HintCli = raw === 'ollama' ? 'claude' : raw;

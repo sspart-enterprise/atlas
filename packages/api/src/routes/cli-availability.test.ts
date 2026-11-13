@@ -16,6 +16,7 @@ const saved = {
     copilot: process.env['ATLAS_COPILOT_BINARY'],
     codex: process.env['ATLAS_CODEX_BINARY'],
     gemini: process.env['ATLAS_GEMINI_BINARY'],
+    opencode: process.env['ATLAS_OPENCODE_BINARY'],
 };
 
 beforeEach(async () => {
@@ -24,6 +25,7 @@ beforeEach(async () => {
     process.env['ATLAS_COPILOT_BINARY'] = '/nonexistent/atlas-test/copilot';
     process.env['ATLAS_CODEX_BINARY'] = '/nonexistent/atlas-test/codex';
     process.env['ATLAS_GEMINI_BINARY'] = '/nonexistent/atlas-test/gemini';
+    process.env['ATLAS_OPENCODE_BINARY'] = '/nonexistent/atlas-test/opencode';
     if (!app) {
         app = await buildTestApp({ logger: false });
         await app.ready();
@@ -59,6 +61,8 @@ describe('GET /api/cli/availability', () => {
             { cli: 'codex', binary: '/nonexistent/atlas-test/codex', available: false, version: null },
             // W10 64404f24: gemini is the fifth CLI.
             { cli: 'gemini', binary: '/nonexistent/atlas-test/gemini', available: false, version: null },
+            // ADR 0048: opencode is the sixth.
+            { cli: 'opencode', binary: '/nonexistent/atlas-test/opencode', available: false, version: null },
         ]);
     });
 

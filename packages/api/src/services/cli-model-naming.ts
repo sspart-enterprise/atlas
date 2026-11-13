@@ -29,6 +29,7 @@ const FALLBACK_MODEL_BY_CLI: Record<AgentCli, string> = {
     ollama: 'qwen3.5',
     codex: 'gpt-5.3-codex',
     gemini: 'gemini-3.5-flash',
+    opencode: 'ollama/qwen2.5:7b',
 };
 
 export function normalizeModelForCli(

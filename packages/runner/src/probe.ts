@@ -57,7 +57,7 @@ async function loggedIn(bin: string, args: readonly string[] | undefined, instal
  * ponytail: empty until pilot P12 verifies each candidate (`claude auth status`, `codex login status`,
  * …) logged in and out on real machines; never log out a user's CLI to find out.
  */
-const LOGIN_CHECKS: Partial<Record<'claude' | 'codex' | 'copilot' | 'gemini', string[]>> = {};
+const LOGIN_CHECKS: Partial<Record<'claude' | 'codex' | 'copilot' | 'gemini' | 'opencode', string[]>> = {};
 
 /** `<tool> --version`, except where the tool spells it otherwise. */
 const TOOL_VERSION_ARGS: Record<string, string[]> = { java: ['-version'], go: ['version'] };
@@ -74,7 +74,7 @@ function toolsToProbe(): string[] {
 export async function probeCapabilities(aiEnabled: boolean, file: IEnvFile = envFile()): Promise<IRunnerCapabilities> {
     const env: NodeJS.ProcessEnv = { ...process.env, ...file.env };
     const tools = toolsToProbe();
-    const [gitV, ghV, glabV, claudeV, copilotV, codexV, geminiV, ...toolVersions] = await Promise.all([
+    const [gitV, ghV, glabV, claudeV, copilotV, codexV, geminiV, opencodeV, ...toolVersions] = await Promise.all([
         version('git', undefined, env),
         version('gh', undefined, env),
         version('glab', undefined, env),
@@ -82,19 +82,21 @@ export async function probeCapabilities(aiEnabled: boolean, file: IEnvFile = env
         version(cliBinary('copilot'), undefined, env),
         version(cliBinary('codex'), undefined, env),
         version(cliBinary('gemini'), undefined, env),
+        version(cliBinary('opencode'), undefined, env),
         ...tools.map((t) => version(t, TOOL_VERSION_ARGS[t], env)),
     ]);
     const auth = ['auth', 'status'];
-    const [ghIn, glabIn, claudeIn, codexIn, copilotIn, geminiIn] = await Promise.all([
+    const [ghIn, glabIn, claudeIn, codexIn, copilotIn, geminiIn, opencodeIn] = await Promise.all([
         loggedIn('gh', auth, ghV !== null, env),
         loggedIn('glab', auth, glabV !== null, env),
         loggedIn(cliBinary('claude'), LOGIN_CHECKS.claude, claudeV !== null, env),
         loggedIn(cliBinary('codex'), LOGIN_CHECKS.codex, codexV !== null, env),
         loggedIn(cliBinary('copilot'), LOGIN_CHECKS.copilot, copilotV !== null, env),
         loggedIn(cliBinary('gemini'), LOGIN_CHECKS.gemini, geminiV !== null, env),
+        loggedIn(cliBinary('opencode'), LOGIN_CHECKS.opencode, opencodeV !== null, env),
     ]);
     const versions: Record<string, string> = {};
-    for (const [k, v] of Object.entries({ git: gitV, gh: ghV, glab: glabV, claude: claudeV, copilot: copilotV, codex: codexV, gemini: geminiV })) if (v != null) versions[k] = v;
+    for (const [k, v] of Object.entries({ git: gitV, gh: ghV, glab: glabV, claude: claudeV, copilot: copilotV, codex: codexV, gemini: geminiV, opencode: opencodeV })) if (v != null) versions[k] = v;
     const found: Record<string, string> = {};
     tools.forEach((t, i) => {
         const v = toolVersions[i];
@@ -110,8 +112,9 @@ export async function probeCapabilities(aiEnabled: boolean, file: IEnvFile = env
         ollama: claudeV != null,
         codex: codexV != null,
         gemini: geminiV != null,
+        opencode: opencodeV != null,
         versions,
-        logged_in: { gh: ghIn, glab: glabIn, claude: claudeIn, codex: codexIn, copilot: copilotIn, gemini: geminiIn },
+        logged_in: { gh: ghIn, glab: glabIn, claude: claudeIn, codex: codexIn, copilot: copilotIn, gemini: geminiIn, opencode: opencodeIn },
         simulated: !aiEnabled,
         arch: process.arch,
         tools: found,

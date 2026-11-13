@@ -308,6 +308,32 @@ describe.skipIf(isWin)('terminal host: Gemini (W10 Gemini fix round, W11 Task 2)
     });
 });
 
+describe.skipIf(isWin)('terminal host: OpenCode (W10 Task 14d, ADR 0048)', () => {
+    it('starts with -m, resumes with --continue, carries OPENCODE_CONFIG_CONTENT, and has no transcript', async () => {
+        const { h, seen, status } = host();
+        writeFileSync(
+            join(bin, 'fake-oc.mjs'),
+            "process.stdout.write('OC ' + process.argv.slice(2).join(' ') + ' cfg=' + (process.env.OPENCODE_CONFIG_CONTENT ?? '-') + '\\r\\n'); setInterval(() => {}, 1000);",
+        );
+        writeFileSync(join(bin, 'fake-opencode'), `#!/bin/sh\nexec node "${join(bin, 'fake-oc.mjs')}" "$@"\n`, { mode: 0o755 });
+        process.env['ATLAS_OPENCODE_BINARY'] = join(bin, 'fake-opencode');
+        try {
+            await h.run(start({ session_id: 'oc-1', cli: 'opencode', model: 'ollama/qwen2.5:7b' }));
+            h.attach('oc-1', 'a');
+            await until(() => seen('a').includes('OC -m ollama/qwen2.5:7b cfg={"mcp":{"atlas":{"type":"remote","url":"{env:ATLAS_MCP_URL}"'));
+            await h.run(start({ action: 'resume', session_id: 'oc-2', cli: 'opencode', model: 'm' }));
+            h.attach('oc-2', 'b');
+            await until(() => seen('b').includes('OC --continue -m m cfg='));
+            expect(seen('a')).not.toContain('ats_0');
+            expect(readTranscript('opencode', 'u', root)).toBeNull();
+            h.killAll();
+            await until(() => status('oc-1', 'exited') && status('oc-2', 'exited'));
+        } finally {
+            delete process.env['ATLAS_OPENCODE_BINARY'];
+        }
+    });
+});
+
 describe('readTranscript', () => {
     it('reads Copilot and Claude transcripts, skips huge ones, and tolerates folders that are gone', () => {
         const copilot = join(home, '.copilot', 'session-state', 'cop-s', 'events.jsonl');

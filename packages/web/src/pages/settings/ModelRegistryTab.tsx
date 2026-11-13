@@ -48,6 +48,11 @@ const CLI_META: Record<AgentCli, { title: string; sub: string; chip: string }> =
         sub: "Google's Gemini CLI. Auth comes from `gemini` login or GEMINI_API_KEY on the runner's machine.",
         chip: 'cli · gemini',
     },
+    opencode: {
+        title: 'OpenCode',
+        sub: "OpenCode. Models are provider/model ids; auth comes from `opencode auth login` or the provider's own key on the runner's machine.",
+        chip: 'cli · opencode',
+    },
 };
 
 export function ModelRegistryTab() {

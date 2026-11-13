@@ -55,7 +55,7 @@ test('a member works down the checklist and it goes away when done', async ({ br
 
         runner = await connectRunner(
             await registerRunner(ctx.request, `e2e-starter-${Date.now().toString(36)}`),
-            caps({ claude: true, versions: { claude: '2.1.0 (Claude Code)' }, logged_in: { gh: null, glab: null, claude: true, codex: null, copilot: null, gemini: null } }),
+            caps({ claude: true, versions: { claude: '2.1.0 (Claude Code)' }, logged_in: { gh: null, glab: null, claude: true, codex: null, copilot: null, gemini: null, opencode: null } }),
         );
         // Within one poll (15 s).
         await expect(card(page)).toContainText('2 of 4 done', { timeout: 20_000 });

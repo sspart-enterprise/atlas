@@ -110,6 +110,9 @@ const TRANSCRIPT_FILES: Record<CliDialect, (cliSessionId: string, cwd: string | 
     // with no transcript and no cost; pilot P11 checks whether the
     // `--session-id` prefix in the file name is enough to find it.
     gemini: () => [],
+    // OpenCode keeps sessions in one SQLite database ($XDG_DATA_HOME/opencode/opencode.db), not in
+    // per-session files, so there is nothing to tail (ADR 0048).
+    opencode: () => [],
 };
 
 function mtimeOf(file: string): number {
@@ -277,6 +280,7 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
                     ATLAS_API_URL: ctx.proxyUrl,
                     ATLAS_RUN_TOKEN: p.session_token,
                     ATLAS_MCP_URL: `${ctx.proxyUrl}/mcp`,
+                    ...CLI_DIALECTS[CLI_DIALECT[p.cli]].mcpEnv,
                 }) as Record<string, string>,
             });
         } catch (err) {

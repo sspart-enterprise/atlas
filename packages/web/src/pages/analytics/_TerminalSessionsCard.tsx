@@ -70,7 +70,7 @@ interface Props {
 const CLI_LABEL: Record<AgentCli, string> = CLI_SHORT_LABEL;
 
 // CLIs whose session logs carry no per-subagent usage: the breakdown is a list only.
-const NO_SUBAGENT_COST: ReadonlySet<AgentCli> = new Set<AgentCli>(['copilot', 'codex', 'gemini']);
+const NO_SUBAGENT_COST: ReadonlySet<AgentCli> = new Set<AgentCli>(['copilot', 'codex', 'gemini', 'opencode']);
 
 // Per-CLI accent, scoped to this card because the bar split is the only place
 // that needs one. Claude is the agentic palette's blue (same family as agent
@@ -82,6 +82,7 @@ const CLI_ACCENT: Record<AgentCli, string> = {
     ollama: ATLAS_PALETTE.amber,
     codex: ATLAS_PALETTE.slate60,
     gemini: ATLAS_PALETTE.cerulean,
+    opencode: ATLAS_PALETTE.eggplant,
 };
 
 function relativeShort(iso: string): string {

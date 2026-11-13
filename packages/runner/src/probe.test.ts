@@ -53,7 +53,7 @@ afterEach(() => {
 });
 
 /** The keys every probe reports beyond the CLIs (W10 gemini, W11 toolchains, logins and env). */
-const noLogins = { claude: null, codex: null, copilot: null, gemini: null };
+const noLogins = { claude: null, codex: null, copilot: null, gemini: null, opencode: null };
 
 describe('probeCapabilities', () => {
     it('reports every CLI it finds, their first version line and the gh login', async () => {
@@ -68,6 +68,7 @@ describe('probeCapabilities', () => {
             ollama: true,
             codex: false,
             gemini: false,
+            opencode: false,
             versions: { git: 'git version 1.2.3', gh: 'gh version 1.2.3', claude: 'claude version 1.2.3', copilot: 'copilot version 1.2.3' },
             // W11 (7c3a2ddd): logins of the AI CLIs are null until pilot P12 fills LOGIN_CHECKS.
             logged_in: { gh: true, glab: null, ...noLogins },
@@ -184,6 +185,15 @@ describe('probeCapabilities: toolchains and env (W11 Task 3)', () => {
         expect(caps.gemini).toBe(true);
         expect(caps.versions['gemini']).toBe('/opt/gemini version 1.2.3');
         expect(caps.logged_in.gemini).toBeNull();
+    });
+
+    it('reports opencode when its binary answers --version (W10 Task 14a)', async () => {
+        process.env['ATLAS_OPENCODE_BINARY'] = '/opt/opencode';
+        h.present = new Set(['/opt/opencode']);
+        const caps = await probeCapabilities(true, emptyFile);
+        expect(caps.opencode).toBe(true);
+        expect(caps.versions['opencode']).toBe('/opt/opencode version 1.2.3');
+        expect(caps.logged_in.opencode).toBeNull();
     });
 });
 

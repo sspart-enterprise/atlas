@@ -35,7 +35,7 @@ vi.mock('node:child_process', async (importOriginal) => {
             // Shell + an args array is deprecated (DEP0190): a shell call gets one command line, split here quote-aware.
             if (opts.shell && fileArgs.length) throw new Error('shell with an args array');
             const [cmd = '', ...args] = opts.shell ? (file.match(/"(?:\\"|[^"])*"|\S+/g) ?? []) : [file, ...fileArgs];
-            if (!/claude|copilot|codex|gemini/.test(cmd)) return real.spawn(file, fileArgs, opts);
+            if (!/claude|copilot|codex|gemini|opencode/.test(cmd)) return real.spawn(file, fileArgs, opts);
             const c = new EE() as IFakeChild;
             h.calls.push({ cmd, args, opts, child: c });
             c.stdout = new PT();
@@ -382,6 +382,34 @@ describe('agent.run: Gemini settings (W10 Gemini fix round)', () => {
         await runAgent(context, payload({ agent: { id: 'c', slug: 'coder', cli: 'codex', model: 'm', effort: null } }));
         expect(h.calls).toHaveLength(2);
         expect(existsSync(join(settings, '..'))).toBe(false);
+    });
+});
+
+describe('agent.run: OpenCode (W10 Task 14b, ADR 0048)', () => {
+    it('passes Atlas MCP as OPENCODE_CONFIG_CONTENT with {env:} references; the token stays in the env only', async () => {
+        h.script = (c) => {
+            c.stdout.write('{"type":"step_finish","part":{"reason":"stop","tokens":{"input":1,"output":1}}}\n');
+            c.emit('exit', 0);
+        };
+        const { ctx: context } = ctx();
+        const res = await runAgent(context, payload({ agent: { id: 'o', slug: 'coder', cli: 'opencode', model: 'ollama/qwen2.5:7b', effort: 'high' }, run_token: 'atr_oc_tok' }));
+        expect(res).toMatchObject({ exit: 0 });
+        const call = h.calls[0];
+        expect(call?.cmd).toBe('opencode');
+        expect(call?.args.slice(0, 6)).toEqual(['run', '--format', 'json', '-m', 'ollama/qwen2.5:7b', '--auto']);
+        expect(call?.args.join(' ')).not.toContain('atr_oc_tok');
+        expect(call?.opts.env['ATLAS_RUN_TOKEN']).toBe('atr_oc_tok');
+        expect(call?.opts.env['ATLAS_MCP_URL']).toBe('http://127.0.0.1:4500/mcp');
+        const content = call?.opts.env['OPENCODE_CONFIG_CONTENT'] ?? '';
+        expect(content).not.toContain('atr_oc_tok');
+        expect(JSON.parse(content)).toEqual({ mcp: { atlas: { type: 'remote', url: '{env:ATLAS_MCP_URL}', headers: { Authorization: 'Bearer {env:ATLAS_RUN_TOKEN}' } } } });
+    });
+
+    it('other CLIs get no OPENCODE_CONFIG_CONTENT', async () => {
+        h.script = (c) => c.emit('exit', 0);
+        const { ctx: context } = ctx();
+        await runAgent(context, payload());
+        expect(h.calls[0]?.opts.env['OPENCODE_CONFIG_CONTENT']).toBeUndefined();
     });
 });
 

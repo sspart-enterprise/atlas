@@ -19,6 +19,7 @@ export interface IRunnerCapabilities {
     ollama: boolean;
     codex: boolean;
     gemini: boolean;
+    opencode: boolean;
     gh: boolean;
     glab: boolean;
     git: boolean;
@@ -31,6 +32,7 @@ export interface IRunnerCapabilities {
         codex: boolean | null;
         copilot: boolean | null;
         gemini: boolean | null;
+        opencode: boolean | null;
     };
     /** ATLAS_AI_ENABLED is off on the runner: agent steps are simulated, so any CLI will do. */
     simulated: boolean;

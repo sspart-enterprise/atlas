@@ -21,6 +21,7 @@ const COMMANDS = {
     codex: { install: 'npm i -g @openai/codex', login: 'codex login' },
     copilot: { install: null, login: 'copilot /login' },
     gemini: { install: null, login: 'gemini' },
+    opencode: { install: null, login: 'opencode auth login' },
     gh: { install: null, login: 'gh auth login' },
     glab: { install: null, login: 'glab auth login' },
 };
@@ -32,11 +33,12 @@ function caps(over: Partial<IRunnerCapabilities> = {}): IRunnerCapabilities {
         ollama: false,
         codex: true,
         gemini: false,
+        opencode: false,
         gh: true,
         glab: false,
         git: true,
         versions: { claude: '2.1.0 (Claude Code)', codex: 'codex-cli 0.9' },
-        logged_in: { claude: true, codex: false, copilot: null, gemini: null, gh: true, glab: null },
+        logged_in: { claude: true, codex: false, copilot: null, gemini: null, opencode: null, gh: true, glab: null },
         simulated: false,
         arch: 'arm64',
         tools: { java: 'openjdk 21.0.2', go: '', terraform: 'Terraform v1.9', ansible: 'ansible 2.17' },
@@ -130,6 +132,7 @@ describe('RunnerDetail (W11 Task 10)', () => {
         expect(rowOf('AI CLIs', 'Codex')).toHaveTextContent('Not logged in. On this machine run codex login');
         expect(rowOf('AI CLIs', 'Copilot')).toHaveTextContent('FoundLogin not checked');
         expect(rowOf('AI CLIs', 'Gemini')).toHaveTextContent('Not found—');
+        expect(rowOf('AI CLIs', 'OpenCode')).toHaveTextContent('Not found—');
     });
 
     it('lists the nine probed toolchains, then the extras sorted; an empty version reads Found', async () => {

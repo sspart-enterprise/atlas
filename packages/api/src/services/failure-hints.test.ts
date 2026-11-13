@@ -74,6 +74,7 @@ describe('failureHint: runners', () => {
             hint('cli_missing', 'Your runner has no Claude Code', "Install it on that machine, then press Re-check on the runner's page.", 'npm i -g @anthropic-ai/claude-code', MY_RUNNERS),
         );
         expect(failureHint(RUNNER_WAIT.cli('gemini'), ctx({ runners: [laptop()] }))).toMatchObject({ message: 'Runner laptop has no Gemini CLI', command: 'npm i -g @google/gemini-cli', link: OPEN_LAPTOP });
+        expect(failureHint(RUNNER_WAIT.cli('opencode'), ctx({ runners: [laptop()] }))).toMatchObject({ message: 'Runner laptop has no OpenCode', command: 'npm i -g opencode-ai', link: OPEN_LAPTOP });
         expect(failureHint(RUNNER_WAIT.cli('codex'), ctx({ ownerless: true }))).toMatchObject({ message: 'Shared runners have no OpenAI Codex', link: { label: 'Runners', href: '/admin/runners' } });
     });
 

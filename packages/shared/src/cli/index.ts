@@ -4,7 +4,7 @@ import type { AgentCli, CliDialect } from '../types/index.js';
 // `AGENT_CLIS` — pickers, filters, Model Registry cards, bundle validation.
 // Adding a CLI means adding one entry here plus one entry in each
 // `Record<AgentCli, …>` below; `tsc` enumerates the rest.
-export const AGENT_CLIS = ['claude', 'copilot', 'ollama', 'codex', 'gemini'] as const;
+export const AGENT_CLIS = ['claude', 'copilot', 'ollama', 'codex', 'gemini', 'opencode'] as const;
 
 // Which binary + argv dialect a CLI value actually speaks.
 //
@@ -22,6 +22,7 @@ export const CLI_DIALECT: Record<AgentCli, CliDialect> = {
     ollama: 'claude',
     codex: 'codex',
     gemini: 'gemini',
+    opencode: 'opencode',
 };
 
 /** Full display name. Used in pickers, filters, and section headings. */
@@ -31,6 +32,7 @@ export const CLI_LABEL: Record<AgentCli, string> = {
     ollama: 'Ollama',
     codex: 'OpenAI Codex',
     gemini: 'Gemini CLI',
+    opencode: 'OpenCode',
 };
 
 /** Compact display name for chips, legends, and chart segments. */
@@ -40,6 +42,7 @@ export const CLI_SHORT_LABEL: Record<AgentCli, string> = {
     ollama: 'Ollama',
     codex: 'Codex',
     gemini: 'Gemini',
+    opencode: 'OpenCode',
 };
 
 // Default model when a create payload omits `model`. The web dialog falls back
@@ -55,6 +58,8 @@ export const DEFAULT_MODEL_BY_CLI: Record<AgentCli, string> = {
     codex: 'gpt-5.3-codex',
     // DEFAULT_GEMINI_MODEL in @google/gemini-cli 0.68.0's own source.
     gemini: 'gemini-2.5-pro',
+    // OpenCode models are `provider/model`; this is the one the ADR 0048 spike ran (a local Ollama provider).
+    opencode: 'ollama/qwen2.5:7b',
 };
 
 /** True when `cli` runs the Claude Code binary (i.e. `claude` or `ollama`). */

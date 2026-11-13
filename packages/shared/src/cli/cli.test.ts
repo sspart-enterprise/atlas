@@ -38,8 +38,8 @@ describe('CLI registry', () => {
     });
 
     it('codex is its own dialect with a label and a default model', () => {
-        // W10 (64404f24) appended gemini as the fifth CLI.
-        expect(AGENT_CLIS).toEqual(['claude', 'copilot', 'ollama', 'codex', 'gemini']);
+        // W10 appended gemini, then opencode (ADR 0048).
+        expect(AGENT_CLIS).toEqual(['claude', 'copilot', 'ollama', 'codex', 'gemini', 'opencode']);
         expect(CLI_DIALECT.codex).toBe('codex');
         expect(CLI_LABEL.codex).toBe('OpenAI Codex');
         expect(CLI_SHORT_LABEL.codex).toBe('Codex');
@@ -49,12 +49,23 @@ describe('CLI registry', () => {
 });
 
 describe('gemini (W10 Task 8)', () => {
-    it('is the last CLI, its own dialect, with labels and a default model', () => {
-        expect(AGENT_CLIS.at(-1)).toBe('gemini');
+    it('is its own dialect, with labels and a default model', () => {
+        expect(AGENT_CLIS).toContain('gemini');
         expect(CLI_DIALECT.gemini).toBe('gemini');
         expect(CLI_LABEL.gemini).toBe('Gemini CLI');
         expect(CLI_SHORT_LABEL.gemini).toBe('Gemini');
         expect(DEFAULT_MODEL_BY_CLI.gemini).toBe('gemini-2.5-pro');
+    });
+});
+
+describe('opencode (W10 Task 14a)', () => {
+    it('is the last CLI, its own dialect, with labels and a provider-qualified default model', () => {
+        expect(AGENT_CLIS.at(-1)).toBe('opencode');
+        expect(CLI_DIALECT.opencode).toBe('opencode');
+        expect(CLI_LABEL.opencode).toBe('OpenCode');
+        expect(CLI_SHORT_LABEL.opencode).toBe('OpenCode');
+        expect(DEFAULT_MODEL_BY_CLI.opencode).toBe('ollama/qwen2.5:7b');
+        expect(asAgentCli('opencode')).toBe('opencode');
     });
 });
 

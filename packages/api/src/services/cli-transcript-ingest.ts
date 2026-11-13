@@ -283,6 +283,8 @@ const SUBAGENT_INGEST: Record<CliKind, (args: SubagentIngestArgs) => Promise<voi
     codex: async () => {},
     // Gemini's stats carry no per-sub-agent usage either.
     gemini: async () => {},
+    // OpenCode runs no sub-agents Atlas can see.
+    opencode: async () => {},
 };
 
 async function writeClaudeSubagentRows(
