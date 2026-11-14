@@ -18,7 +18,7 @@ List every Task across all projects (ADR 0015: a Task is the top-level item; its
 
 **Header**
 - "Tasks" title + subtitle: `N tasks` · project name (when `?project=`) · `M ready` — both counts are of the rows listed, so they follow every filter and search (no longer `GET /api/tasks/stats`, which counted archived Tasks and ignored filters)
-- No archive toggle: only open Tasks and those done in the last 7 days (at most the 500 most recently done) ever load here (Kanban and table). Older done Tasks are found on the **Search** page (`/search`), never on this page
+- No archive toggle: only open Tasks and those done in the last 7 days (at most the 500 most recently done) ever load here (Kanban and table). Older done Tasks are found on the **Search** page (`/search`), never on this page. The Kanban's Done column ends with "Older done Tasks are in Search" (a link to `/search`; `WorkItemKanban`'s `doneFooter`), and so does the table when the Status filter is Done
 - `ViewModeToggle` (Table | Kanban) — persisted in `localStorage` under `atlas.viewMode.tasks` (read/write guarded: blocked storage falls back to Table)
 - **New task** button → `/tasks/new`; disabled when no projects exist
 

@@ -223,7 +223,8 @@ function SinkDialog({ sink, turnOn = false, onClose }: { sink: ILogSink | null; 
 }
 
 function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => void }) {
-    const { data = [], isLoading, error } = useLogSinkDeadLetters(sink.id);
+    const { data: pages, isLoading, error, hasNextPage, fetchNextPage, isFetchingNextPage } = useLogSinkDeadLetters(sink.id);
+    const data = pages?.pages.flat() ?? [];
     const act = useActOnDeadLetters();
     const toast = useToast();
     const run = (action: 'retry' | 'discard') =>
@@ -268,6 +269,16 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                             ))}
                         </TableBody>
                     </Table>
+                )}
+                {hasNextPage && (
+                    <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'center', mt: 2 }}>
+                        <Typography variant="caption" color="text.secondary" sx={mono}>
+                            {data.length.toLocaleString('en-US')} of {shownCount(sink.dead)} shown
+                        </Typography>
+                        <Button variant="outlined" size="small" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
+                            Load more
+                        </Button>
+                    </Stack>
                 )}
                 {act.error && <Alert severity="error" sx={{ mt: 2 }}>{act.error.message}</Alert>}
             </DialogContent>

@@ -64,6 +64,7 @@ describe('log-sink routes', () => {
         expect(list.json()[0]).toMatchObject({ id, pending: 1, dead: 0, secret_set: true }); // its own create row is queued
         expect((await call('PATCH', `/api/admin/log-sinks/${id}`, { name: 'renamed' })).json().name).toBe('renamed');
         expect((await call('GET', `/api/admin/log-sinks/${id}/dead-letters`)).json()).toEqual([]);
+        expect((await call('GET', `/api/admin/log-sinks/${id}/dead-letters?after=1`)).json()).toEqual([]);
         expect((await call('POST', `/api/admin/log-sinks/${id}/dead-letters`, { action: 'discard' })).json()).toEqual({ count: 0 });
         // siem.corp does not resolve: the test send reports the failure.
         const test = await call('POST', `/api/admin/log-sinks/${id}/test`);
@@ -75,6 +76,10 @@ describe('log-sink routes', () => {
     it('PATCH an unknown id is 404; a bad body or dead-letter action is 400', async () => {
         expect((await call('PATCH', '/api/admin/log-sinks/nope', { name: 'x' })).statusCode).toBe(404);
         expect((await call('POST', '/api/admin/log-sinks/nope/dead-letters', { action: 'drop' })).statusCode).toBe(400);
+        for (const after of ['abc', '-1', '1.5', '1'.repeat(19), '']) {
+            expect((await call('GET', `/api/admin/log-sinks/nope/dead-letters?after=${after}`)).statusCode, after).toBe(400);
+        }
+        expect((await call('GET', '/api/admin/log-sinks/nope/dead-letters?after=12')).statusCode).toBe(404);
         expect((await call('PATCH', '/api/admin/log-sinks/nope', { kind: 'syslog' })).statusCode).toBe(400);
         expect((await call('POST', '/api/admin/log-sinks', { kind: 'webhook', name: 'x', url: 'http://siem.corp/in', secret: SECRET })).statusCode).toBe(400);
     });

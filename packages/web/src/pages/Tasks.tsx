@@ -1,9 +1,10 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
 import Skeleton from '@mui/material/Skeleton';
 import { useToast } from '../hooks/useToast.js';
 import { useQueueItems, useWorkflows } from '../hooks/useWorkflows.js';
@@ -33,6 +34,19 @@ import { EmptyState } from '../components/EmptyState.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 
 const NewProjectModal = lazyNamed(() => import('./projects/NewProjectModal.js'), 'NewProjectModal');
+
+// Where the Done list ends: Tasks done over 7 days ago, or past the 500 most
+// recently done (`DONE_LIST_CAP` in the API), never load here.
+function OlderDoneHint() {
+    return (
+        <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, textAlign: 'center', mt: 2 }}>
+            Older done Tasks are in{' '}
+            <Link component={RouterLink} to="/search" underline="always">
+                Search
+            </Link>
+        </Typography>
+    );
+}
 
 // Search matches the id too, so "ETM-1" finds the Task (as the link picker does).
 function matchesSearch(t: ITaskListItem, q: string): boolean {
@@ -382,6 +396,7 @@ export function Tasks() {
                         await qc.invalidateQueries({ queryKey: ['tasks'] });
                     }}
                     onOpen={(item) => navigate(`/tasks/${item.id}`)}
+                    doneFooter={<OlderDoneHint />}
                 />
             ) : (
                 <>
@@ -412,6 +427,7 @@ export function Tasks() {
                         ownerAccent={ownerAccent}
                         onCreate={canCreate ? () => navigate('/tasks/new') : undefined}
                     />
+                    {statusFilter === 'done' && <OlderDoneHint />}
                 </>
             )}
             {canCreate && <PageFab onClick={() => navigate('/tasks/new')} label="New task" />}
