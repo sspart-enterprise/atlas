@@ -6,6 +6,7 @@ import { TEST_USER_ID, ensureTestSession } from '../../tests/_auth.js';
 import { writeAudit } from './audit.js';
 import { decrypt } from './crypto.js';
 import {
+    DEAD_LETTER_PAGE,
     OUTBOX_CAP,
     actOnDeadLetters,
     createLogSink,
@@ -392,5 +393,19 @@ describe('dead letters', () => {
         ]);
         await expect(listDeadLetters('nope')).rejects.toMatchObject({ status: 404 });
         await expect(actOnDeadLetters('nope', 'retry', actor)).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('pages by audit id: a full first page, the rest after its last id, then none', async () => {
+        const s = await syslog();
+        await sql`INSERT INTO audit_log (action, detail) SELECT 'repo.add', '{}'::jsonb FROM generate_series(1, ${DEAD_LETTER_PAGE + 4})`.execute(testDb);
+        await testDb.updateTable('log_sink_outbox').set({ dead_at: sql<string>`now()` }).where('sink_id', '=', s.id).execute();
+        const all = (await outbox(s.id)).map((o) => String(o.audit_id));
+        expect(all).toHaveLength(DEAD_LETTER_PAGE + 5);
+        const first = await listDeadLetters(s.id);
+        expect(first.map((d) => d.audit_id)).toEqual(all.slice(0, DEAD_LETTER_PAGE));
+        const second = await listDeadLetters(s.id, first.at(-1)?.audit_id);
+        expect(second.map((d) => d.audit_id)).toEqual(all.slice(DEAD_LETTER_PAGE));
+        expect(await listDeadLetters(s.id, second.at(-1)?.audit_id)).toEqual([]);
+        expect((await listDeadLetters(s.id, all[2])).map((d) => d.audit_id)).toEqual(all.slice(3, DEAD_LETTER_PAGE + 3));
     });
 });

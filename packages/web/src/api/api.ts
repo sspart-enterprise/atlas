@@ -551,7 +551,10 @@ export const api = {
             update: (id: string, d: UpdateLogSinkInput) => patch<ILogSink>(`/admin/log-sinks/${encodeURIComponent(id)}`, d),
             remove: (id: string) => del(`/admin/log-sinks/${encodeURIComponent(id)}`),
             test: (id: string) => post<ILogSinkTestResult>(`/admin/log-sinks/${encodeURIComponent(id)}/test`, {}),
-            deadLetters: (id: string) => get<ILogSinkDeadLetter[]>(`/admin/log-sinks/${encodeURIComponent(id)}/dead-letters`),
+            deadLetters: (id: string, after?: string) =>
+                get<ILogSinkDeadLetter[]>(
+                    `/admin/log-sinks/${encodeURIComponent(id)}/dead-letters${after ? `?after=${encodeURIComponent(after)}` : ''}`,
+                ),
             actOnDeadLetters: (id: string, action: 'retry' | 'discard') =>
                 post<{ count: number }>(`/admin/log-sinks/${encodeURIComponent(id)}/dead-letters`, { action }),
         },

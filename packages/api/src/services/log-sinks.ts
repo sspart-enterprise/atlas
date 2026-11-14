@@ -335,20 +335,19 @@ async function sinkExists(id: string): Promise<void> {
     if (!r) throw notFound();
 }
 
-// ponytail: at most 1,000 dead letters listed; Retry and Discard act on all of them. Page it if a sink ever holds more.
-const DEAD_LETTER_LIST_MAX = 1000;
+/** Dead letters one page lists; the next page starts `after` the last audit id. Retry and Discard act on all of them. */
+export const DEAD_LETTER_PAGE = 1000;
 
-export async function listDeadLetters(id: string): Promise<ILogSinkDeadLetter[]> {
+export async function listDeadLetters(id: string, after?: string): Promise<ILogSinkDeadLetter[]> {
     await sinkExists(id);
-    const rows = await db
+    let q = db
         .selectFrom('log_sink_outbox as o')
         .innerJoin('audit_log as a', 'a.id', 'o.audit_id')
         .select(['o.audit_id', 'a.action', 'a.created_at', 'o.attempts', 'o.last_error', 'o.dead_at'])
         .where('o.sink_id', '=', id)
-        .where('o.dead_at', 'is not', null)
-        .orderBy('o.audit_id')
-        .limit(DEAD_LETTER_LIST_MAX)
-        .execute();
+        .where('o.dead_at', 'is not', null);
+    if (after !== undefined) q = q.where('o.audit_id', '>', after);
+    const rows = await q.orderBy('o.audit_id').limit(DEAD_LETTER_PAGE).execute();
     return rows.map((r) => ({
         audit_id: String(r.audit_id),
         action: r.action as AuditAction,

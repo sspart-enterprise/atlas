@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import { CreateLogSinkSchema, LogSinkDeadLetterActionSchema, UpdateLogSinkSchema } from '@atlas/shared';
 import { sendTestEvent } from '../services/log-sink-drain.js';
 import {
@@ -16,6 +17,8 @@ import { requireOrgAdmin } from '../services/principal.js';
 // every write is a signed-in org admin's, never a run's.
 const actor = (req: FastifyRequest): Actor => ({ user_id: requireOrgAdmin(req).id, ip: req.ip });
 const idOf = (req: FastifyRequest) => (req.params as { id: string }).id;
+// An audit id (bigint): the last one of the previous page.
+const DeadLetterQuerySchema = z.object({ after: z.string().regex(/^\d{1,18}$/).optional() });
 
 export async function logSinksRoutes(app: FastifyInstance) {
     app.get('/api/admin/log-sinks', async (_req, reply) => reply.send(await listLogSinks()));
@@ -37,7 +40,10 @@ export async function logSinksRoutes(app: FastifyInstance) {
 
     app.post('/api/admin/log-sinks/:id/test', async (req, reply) => reply.send(await sendTestEvent(idOf(req), actor(req))));
 
-    app.get('/api/admin/log-sinks/:id/dead-letters', async (req, reply) => reply.send(await listDeadLetters(idOf(req))));
+    app.get('/api/admin/log-sinks/:id/dead-letters', async (req, reply) => {
+        const { after } = DeadLetterQuerySchema.parse(req.query ?? {});
+        return reply.send(await listDeadLetters(idOf(req), after));
+    });
 
     app.post('/api/admin/log-sinks/:id/dead-letters', async (req, reply) => {
         const { action } = LogSinkDeadLetterActionSchema.parse(req.body);

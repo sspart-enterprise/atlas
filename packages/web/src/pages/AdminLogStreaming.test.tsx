@@ -307,6 +307,35 @@ describe('AdminLogStreaming', () => {
         expect(await screen.findByText('1 discarded')).toBeInTheDocument();
     });
 
+    it('Load more fetches the next page after the last audit id; Retry all still acts on every one', async () => {
+        renderStreaming([{ ...SYSLOG, dead: 1003 }]);
+        const afters: (string | null)[] = [];
+        const letter = (n: number) => ({ audit_id: String(n), action: 'team.create', created_at: ISO, attempts: 5, last_error: null, dead_at: ISO });
+        const acted: unknown[] = [];
+        server.use(
+            http.get(`${BASE}/admin/log-sinks/s2/dead-letters`, ({ request }) => {
+                const after = new URL(request.url).searchParams.get('after');
+                afters.push(after);
+                return HttpResponse.json(after === null ? Array.from({ length: 1000 }, (_, i) => letter(i + 1)) : [1001, 1002, 1003].map(letter));
+            }),
+            http.post(`${BASE}/admin/log-sinks/s2/dead-letters`, async ({ request }) => {
+                acted.push(await request.json());
+                return HttpResponse.json({ count: 1003 });
+            }),
+        );
+        await userEvent.click(await screen.findByRole('button', { name: '1,003 dead' }));
+        const dialog = within(await screen.findByRole('dialog'));
+        expect(await dialog.findByText('1,000 of 1,003 shown')).toBeInTheDocument();
+        await userEvent.click(dialog.getByRole('button', { name: 'Load more' }));
+        expect(await dialog.findByText('1003')).toBeInTheDocument();
+        expect(afters).toEqual([null, '1000']);
+        expect(dialog.queryByRole('button', { name: 'Load more' })).toBeNull();
+        expect(dialog.queryByText(/ shown$/)).toBeNull();
+        await userEvent.click(dialog.getByRole('button', { name: 'Retry all' }));
+        await waitFor(() => expect(acted).toEqual([{ action: 'retry' }]));
+        expect(await screen.findByText('1003 queued again')).toBeInTheDocument();
+    });
+
     it('no dead letters disables both actions; a load error is shown; Close closes', async () => {
         renderStreaming([SYSLOG]);
         server.use(http.get(`${BASE}/admin/log-sinks/s2/dead-letters`, () => HttpResponse.json([])));
