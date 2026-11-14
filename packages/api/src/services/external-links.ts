@@ -5,7 +5,7 @@ import { eventsLog } from './events-log.js';
 import { credentialsService } from './credentials.js';
 import { broadcastSSE } from '../routes/events.js';
 import { itemScope } from './sse-streams.js';
-import { combineCi, type CiResult, type GithubCheckRun, type GithubCommitStatus } from './ci-routing.js';
+import { CI_MAX_PAGES, combineCi, type CiResult, type GithubCheckRun, type GithubCommitStatus } from './ci-routing.js';
 import type { RedPr } from './ci-follow-through.js';
 import { callRunner, isRunnerOnline } from './runner-rpc.js';
 import { executionMode, userRunner } from './runner-exec.js';
@@ -53,9 +53,11 @@ export const GITHUB_HEADERS = (token: string) => ({
     Authorization: `Bearer ${token}`,
 });
 
-// GET one GitHub REST path as JSON; null on any failure (non-2xx, network,
-// timeout, bad JSON). Every GitHub read here is best-effort.
-async function githubGet(path: string, token: string): Promise<unknown> {
+// GET one GitHub REST path as JSON, with its rel="next" path; null on any
+// failure (non-2xx, network, timeout, bad JSON). Every GitHub read here is
+// best-effort. A next link off githubApiBase() is a failure too: the token
+// must only ever go there (github-issues-api.ts nextPath, the same rule).
+async function githubPage(path: string, token: string): Promise<{ body: unknown; next: string | null } | null> {
     try {
         const r = await fetch(`${githubApiBase()}${path}`, {
             headers: GITHUB_HEADERS(token),
@@ -66,10 +68,33 @@ async function githubGet(path: string, token: string): Promise<unknown> {
             await r.text().catch(() => '');
             return null;
         }
-        return (await r.json()) as unknown;
+        const body = (await r.json()) as unknown;
+        const link = /<([^>]+)>\s*;\s*rel="next"/.exec(r.headers.get('link') ?? '')?.[1];
+        if (link === undefined) return { body, next: null };
+        const base = githubApiBase();
+        return link.startsWith(`${base}/`) ? { body, next: link.slice(base.length) } : null;
     } catch {
         return null;
     }
+}
+
+async function githubGet(path: string, token: string): Promise<unknown> {
+    return (await githubPage(path, token))?.body ?? null;
+}
+
+// Every page's `key` array of one list read; null when any page fails.
+async function githubGetAll(path: string, token: string, key: string): Promise<unknown[] | null> {
+    const all: unknown[] = [];
+    let next: string | null = path;
+    for (let page = 0; next; page++) {
+        if (page === CI_MAX_PAGES) return null;
+        const r: { body: unknown; next: string | null } | null = await githubPage(next, token);
+        if (!r) return null;
+        const items = (r.body as Record<string, unknown> | null)?.[key];
+        if (Array.isArray(items)) all.push(...(items as unknown[]));
+        next = r.next;
+    }
+    return all;
 }
 
 // Current state of a GitHub PR via the REST API (GET /repos/{o}/{r}/pulls/{n}),
@@ -105,17 +130,12 @@ export async function fetchGithubCi(url: string, sha: string, token: string): Pr
     const pr = parseGithubPrUrl(url);
     if (!pr) return null;
     const base = `/repos/${encodeURIComponent(pr.owner)}/${encodeURIComponent(pr.repo)}/commits/${encodeURIComponent(sha)}`;
-    // ponytail: first page only (100 check runs / 100 statuses); a repo with
-    // more checks than that per commit needs Link-header pagination here.
-    const [runs, status] = await Promise.all([
-        githubGet(`${base}/check-runs?per_page=100`, token) as Promise<{ check_runs?: unknown } | null>,
-        githubGet(`${base}/status?per_page=100`, token) as Promise<{ statuses?: unknown } | null>,
+    const [runs, statuses] = await Promise.all([
+        githubGetAll(`${base}/check-runs?per_page=100`, token, 'check_runs'),
+        githubGetAll(`${base}/status?per_page=100`, token, 'statuses'),
     ]);
-    if (!runs || !status) return null;
-    return combineCi(
-        Array.isArray(runs.check_runs) ? (runs.check_runs as GithubCheckRun[]) : [],
-        Array.isArray(status.statuses) ? (status.statuses as GithubCommitStatus[]) : [],
-    );
+    if (!runs || !statuses) return null;
+    return combineCi(runs as GithubCheckRun[], statuses as GithubCommitStatus[]);
 }
 
 interface GhRollupEntry {

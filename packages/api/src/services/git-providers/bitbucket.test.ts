@@ -272,6 +272,20 @@ describe('git-providers/bitbucket', () => {
         }
         stubFetch([200, open], [200, { hash: SHA }], [500, {}]);
         expect(await bitbucket.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: SHA, ci: null });
+        // Every page is read: the red build only on page 2 fails CI; a failing page 2 is no CI reading.
+        const page2 = `${API}/commit/${SHA}/statuses?pagelen=100&page=2`;
+        const first: [number, unknown] = [200, { values: [{ state: 'SUCCESSFUL', name: 'lint' }], next: page2 }];
+        stubFetch([200, open], [200, { hash: SHA }], first, [200, { values: [{ state: 'FAILED', name: 'e2e' }] }]);
+        expect(await bitbucket.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: SHA, ci: { state: 'failure', failing: [{ name: 'e2e', detail: null }] } });
+        expect(calls.map((c) => c.url).slice(2)).toEqual([`${API}/commit/${SHA}/statuses?pagelen=100`, page2]);
+        stubFetch([200, open], [200, { hash: SHA }], first, [500, {}]);
+        expect(await bitbucket.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: SHA, ci: null });
+        // A next URL off the API base is refused, never fetched: the token must not go there.
+        for (const next of ['https://evil.example/2.0/x?page=2', 'https://api.bitbucket.org/2.0.evil.example/x']) {
+            stubFetch([200, open], [200, { hash: SHA }], [200, { values: [{ state: 'SUCCESSFUL' }], next }], [200, { values: [] }]);
+            expect(await bitbucket.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: SHA, ci: null });
+            expect(calls).toHaveLength(3);
+        }
         stubFetch([200, { state: 'MERGED', source: { commit: { hash: 'abc123def456' } } }]);
         expect(await bitbucket.pr?.read(url, 'tok')).toEqual({ state: 'merged', headSha: 'abc123def456', ci: null });
         expect(calls).toHaveLength(1);
