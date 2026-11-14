@@ -21,7 +21,7 @@ import { join } from 'node:path';
 
 import { agentTestsService } from './agent-tests.js';
 import { broadcastSSE } from '../routes/events.js';
-import { collectEvidence } from './agent-tests-evaluate-run.js';
+import { collectEvidence, evaluateAgentTestRun } from './agent-tests-evaluate-run.js';
 import { tasksService } from './tasks.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
@@ -103,7 +103,11 @@ beforeEach(async () => {
     });
 });
 
+// A test that loads a second copy of the modules (another replica) leaves its pool
+// open until here: later lazy imports in this file resolve to that copy.
+const replicaDbs: Array<{ destroy(): Promise<void> }> = [];
 afterAll(async () => {
+    for (const d of replicaDbs) await d.destroy();
     await closeTestDb();
 });
 
@@ -415,6 +419,27 @@ describe('agentTestsService', () => {
                 agentTestId: test.id,
                 agentId: 'agent-coder',
             }, expect.anything());
+        });
+
+        it('leaves a run another replica is judging, and retakes a crashed judge\'s stale claim', async () => {
+            const test = await makeTest({ expectations: { judge_criteria: ['did it say why?'] } });
+            await agentTestsService.run(test.id);
+            await finishRun();
+            await testDb.updateTable('agent_test_runs').set({ judging_at: new Date().toISOString() }).execute();
+            await evaluateAgentTestRun('run-1');
+            expect(judgeAgentTestRun).not.toHaveBeenCalled();
+
+            await testDb.updateTable('agent_test_runs').set({ judging_at: new Date(Date.now() - 60 * 60_000).toISOString() }).execute();
+            await evaluateAgentTestRun('run-1');
+            expect(judgeAgentTestRun).toHaveBeenCalledTimes(1);
+        });
+
+        it('releases the claim when the dispatch is still running, so the next poll can judge', async () => {
+            const test = await makeTest({ expectations: { judge_criteria: ['did it say why?'] } });
+            await agentTestsService.run(test.id);
+            await testDb.updateTable('agent_runs').set({ status: 'in_progress' } as never).where('id', '=', 'run-1').execute();
+            await evaluateAgentTestRun('run-1');
+            expect(await testDb.selectFrom('agent_test_runs').select(['verdict', 'judging_at']).executeTakeFirstOrThrow()).toEqual({ verdict: 'running', judging_at: null });
         });
     });
 
@@ -771,5 +796,29 @@ describe('agentTestsService — remaining paths', () => {
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }
+    });
+});
+
+// Last in the file: a second copy of the modules stays loaded after it, and later lazy
+// imports would resolve to that copy.
+describe('agent test judging across replicas', () => {
+    // Two replicas each have their own module state: only the row's claim keeps them apart.
+    it('judges a run once when two replicas reach it at the same time', async () => {
+        let release: (v: null) => void = () => undefined;
+        judgeAgentTestRun.mockImplementation(() => new Promise((r) => (release = r)));
+        const test = await makeTest({ expectations: { judge_criteria: ['did it say why?'] } });
+        await agentTestsService.run(test.id);
+        await finishRun();
+        vi.resetModules();
+        const other = await import('./agent-tests-evaluate-run.js');
+        const otherDb = await import('../db/kysely-client.js');
+        replicaDbs.push(otherDb.db);
+        const both = Promise.all([evaluateAgentTestRun('run-1'), other.evaluateAgentTestRun('run-1')]);
+        await vi.waitFor(() => expect(judgeAgentTestRun).toHaveBeenCalledTimes(1));
+        release(null);
+        await both;
+        expect(judgeAgentTestRun).toHaveBeenCalledTimes(1);
+        const row = await testDb.selectFrom('agent_test_runs').select(['verdict', 'judging_at']).executeTakeFirstOrThrow();
+        expect(row).toEqual({ verdict: 'errored', judging_at: null });
     });
 });
