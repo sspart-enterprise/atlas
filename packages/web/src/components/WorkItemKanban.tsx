@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent } from 'react';
+import { useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
@@ -39,6 +39,8 @@ interface Props {
      *  item's page is the only way to force a status. */
     onTransition: (item: KanbanItem, nextStatus: IssueStatus, override: boolean) => void;
     onOpen: (item: KanbanItem) => void;
+    /** Drawn where the Done column ends. */
+    doneFooter?: ReactNode;
 }
 
 const COLUMN_ORDER: IssueStatus[] = [...ISSUE_STATUSES];
@@ -216,6 +218,7 @@ export function WorkItemKanban({
     ownerAccent,
     onTransition,
     onOpen,
+    doneFooter,
 }: Props) {
     const isMobile = useIsMobile();
     const toast = useToast();
@@ -358,6 +361,7 @@ export function WorkItemKanban({
                                     {isMobile ? 'No items' : 'Drop here'}
                                 </Typography>
                             )}
+                            {status === 'done' && doneFooter}
                         </Box>
                     </Box>
                 );

@@ -522,6 +522,28 @@ describe('Tasks page', () => {
         ]);
     });
 
+    it('where the Done list ends, a link says older done Tasks are in Search', async () => {
+        server.use(...baseHandlers());
+        localStorage.setItem('atlas.viewMode.tasks', 'kanban');
+        const { unmount } = renderWithProviders(<Tasks />, { initialEntries: ['/tasks'] });
+        await screen.findByText('Refunds automation');
+        localStorage.removeItem('atlas.viewMode.tasks');
+        const link = screen.getByRole('link', { name: 'Search' });
+        expect(link).toHaveAttribute('href', '/search');
+        expect(link.parentElement).toHaveTextContent('Older done Tasks are in Search');
+        // In the Done column, after its cards.
+        expect(within(screen.getByText('Done').parentElement?.parentElement as HTMLElement).getByRole('link', { name: 'Search' })).toBe(link);
+        unmount();
+
+        // The table has no Done column: the hint shows when it lists Done only.
+        const draft = renderWithProviders(<Tasks />, { initialEntries: ['/tasks?status=draft'] });
+        await screen.findByText('Refunds automation');
+        expect(screen.queryByRole('link', { name: 'Search' })).toBeNull();
+        draft.unmount();
+        renderWithProviders(<Tasks />, { initialEntries: ['/tasks?status=done'] });
+        expect(await screen.findByRole('link', { name: 'Search' })).toHaveAttribute('href', '/search');
+    });
+
     it('a phone gets the FAB and no Kanban toggle', async () => {
         const origMatchMedia = window.matchMedia;
         window.matchMedia = vi.fn().mockImplementation((query: string) => ({
