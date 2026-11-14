@@ -65,12 +65,23 @@ export async function deleteUserSessions(userId: string): Promise<void> {
     await db.deleteFrom('sessions').where('user_id', '=', userId).execute();
 }
 
+/**
+ * `Secure` everywhere except a plain-http loopback install (`ATLAS_PUBLIC_URL=http://localhost:…`):
+ * Safari drops a Secure cookie over http even on localhost, so local sign-in would loop.
+ * Any https URL, or http on a real host, keeps `Secure`.
+ */
+function secureFlag(): string {
+    const url = new URL(process.env['ATLAS_PUBLIC_URL'] ?? 'http://localhost:4000');
+    const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    return url.protocol === 'http:' && loopback ? '' : ' Secure;';
+}
+
 export function sessionCookie(token: string, expires: Date): string {
-    return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Expires=${expires.toUTCString()}`;
+    return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly;${secureFlag()} SameSite=Lax; Expires=${expires.toUTCString()}`;
 }
 
 export function clearSessionCookie(): string {
-    return `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+    return `${SESSION_COOKIE}=; Path=/; HttpOnly;${secureFlag()} SameSite=Lax; Max-Age=0`;
 }
 
 export function readCookie(header: string | undefined, name: string): string | null {

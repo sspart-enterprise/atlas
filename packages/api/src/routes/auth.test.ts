@@ -69,14 +69,14 @@ describe('GET /api/auth/config (public)', () => {
 });
 
 describe('POST /api/auth/login (break-glass local)', () => {
-    it('signs in with a HttpOnly; Secure; SameSite=Lax session and audits it', async () => {
+    it('signs in with a HttpOnly; SameSite=Lax session (no Secure on the http loopback test URL) and audits it', async () => {
         const u = await breakGlass();
         const res = await login('ADMIN@example.com', PASSWORD);
         expect(res.statusCode).toBe(200);
         expect(res.json()).toMatchObject({ id: u.id, email: 'admin@example.com', org_role: 'admin' });
         const cookie = String(res.headers['set-cookie']);
         expect(cookie).toContain('HttpOnly');
-        expect(cookie).toContain('Secure');
+        expect(cookie).not.toContain('Secure'); // ATLAS_PUBLIC_URL is http://localhost:4000 in tests
         expect(cookie).toContain('SameSite=Lax');
         const row = await testDb.selectFrom('users').select('last_login_at').executeTakeFirstOrThrow();
         expect(row.last_login_at).not.toBeNull();

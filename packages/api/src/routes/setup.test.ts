@@ -101,7 +101,7 @@ describe('first-boot setup', () => {
         expect(res.json()).toMatchObject({ email: 'admin@example.com', display_name: 'Ada Admin', org_role: 'admin', has_password: true });
         expect(res.body).not.toContain('correct horse');
         const cookie = String(res.headers['set-cookie']);
-        expect(cookie).toMatch(/^atlas_session=[^;]+; Path=\/; HttpOnly; Secure; SameSite=Lax/);
+        expect(cookie).toMatch(/^atlas_session=[^;]+; Path=\/; HttpOnly; SameSite=Lax/);
 
         const me = await app.inject({ method: 'GET', url: '/api/projects', headers: { cookie: cookie.split(';')[0] as string } });
         expect(me.statusCode).toBe(200);

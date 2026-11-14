@@ -73,12 +73,28 @@ describe('sessions', () => {
         expect(await testDb.selectFrom('sessions').select('id_hash').execute()).toEqual([]);
     });
 
-    it('builds a HttpOnly; Secure; SameSite=Lax cookie and reads it back', () => {
+    it('builds a HttpOnly; Secure; SameSite=Lax cookie on any non-loopback or https URL, and reads it back', () => {
         const expires = new Date('2030-01-01T00:00:00Z');
-        expect(sessionCookie('tok123', expires)).toBe(
-            `${SESSION_COOKIE}=tok123; Path=/; HttpOnly; Secure; SameSite=Lax; Expires=Tue, 01 Jan 2030 00:00:00 GMT`,
-        );
-        expect(clearSessionCookie()).toContain('Max-Age=0');
+        const saved = process.env['ATLAS_PUBLIC_URL'];
+        try {
+            for (const url of ['https://atlas.acme.com', 'http://atlas.acme.internal:8080', 'https://localhost:4100']) {
+                process.env['ATLAS_PUBLIC_URL'] = url;
+                expect(sessionCookie('tok123', expires)).toBe(
+                    `${SESSION_COOKIE}=tok123; Path=/; HttpOnly; Secure; SameSite=Lax; Expires=Tue, 01 Jan 2030 00:00:00 GMT`,
+                );
+                expect(clearSessionCookie()).toBe(`${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+            }
+            // Safari drops a Secure cookie over plain http even on localhost, so local sign-in would loop.
+            for (const url of ['http://localhost:4100', 'http://127.0.0.1:4100', 'http://[::1]:4100']) {
+                process.env['ATLAS_PUBLIC_URL'] = url;
+                expect(sessionCookie('tok123', expires)).toBe(
+                    `${SESSION_COOKIE}=tok123; Path=/; HttpOnly; SameSite=Lax; Expires=Tue, 01 Jan 2030 00:00:00 GMT`,
+                );
+                expect(clearSessionCookie()).toBe(`${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+            }
+        } finally {
+            process.env['ATLAS_PUBLIC_URL'] = saved;
+        }
         expect(readCookie(`a=1; ${SESSION_COOKIE}=tok123; b=2`, SESSION_COOKIE)).toBe('tok123');
         expect(readCookie(undefined, SESSION_COOKIE)).toBeNull();
         expect(readCookie('a=1', SESSION_COOKIE)).toBeNull();
