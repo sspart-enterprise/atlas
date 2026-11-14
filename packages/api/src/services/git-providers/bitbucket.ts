@@ -1,6 +1,6 @@
 import { GIT_PROVIDER_LABELS, type ExternalPrState } from '@atlas/shared';
 import { ApiError } from '../../utils/errors.js';
-import { bbOpen, bbRequest, bitbucketCi, type BbStatus } from './bitbucket-common.js';
+import { bbAllValues, bbOpen, bbRequest, bitbucketCi, type BbStatus } from './bitbucket-common.js';
 import { testApiBase } from './host-env.js';
 import type { GitProvider, PrRead, PrRef } from './index.js';
 import { BITBUCKET_CLOUD_HOST, ownerOf, urlHost } from './provider-id.js';
@@ -102,9 +102,10 @@ export const bitbucket: GitProvider = {
             const sha = commit.ok ? commit.body.hash : undefined;
             // Only this commit's full SHA: anything else is a failed lookup, never CI to act on.
             if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha) || !sha.startsWith(read.headSha)) return read;
-            // ponytail: first page only (100 statuses), as fetchGithubCi; page when a repo posts more.
-            const statuses = await bbRequest<{ values?: unknown }>(base, 'GET', `${repo}/commit/${encodeURIComponent(sha)}/statuses?pagelen=100`, token);
-            const values = statuses.ok && Array.isArray(statuses.body.values) ? (statuses.body.values as BbStatus[]) : null;
+            // A next URL off bitbucketApiBase() is refused: the token must never go elsewhere.
+            const values = await bbAllValues(base, `${repo}/commit/${encodeURIComponent(sha)}/statuses?pagelen=100`, token, (b) =>
+                typeof b.next !== 'string' ? null : b.next.startsWith(`${base}/`) && b.next.slice(base.length),
+            );
             return bitbucketPrRead({ ...pr.body, source: { commit: { hash: sha } } }, values);
         },
         // No CLI: a runner never reads a Bitbucket PR.

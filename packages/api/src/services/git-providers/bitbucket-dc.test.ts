@@ -246,6 +246,21 @@ describe('git-providers/bitbucket-dc', () => {
         // The statuses read failing: no CI reading. A head that is not a full SHA: no statuses read.
         stubFetch([200, open], [500, {}]);
         expect(await bitbucketDc.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: SHA, ci: null });
+        // Every page is read by start: the red build only on page 2 fails CI; a failing page 2 is no CI reading.
+        const S = `https://bitbucket.example.com/rest/build-status/1.0/commits/${SHA}?limit=100`;
+        const first: [number, unknown] = [200, { values: [{ state: 'SUCCESSFUL', key: 'lint' }], isLastPage: false, nextPageStart: 100 }];
+        stubFetch([200, open], first, [200, { values: [{ state: 'FAILED', key: 'e2e' }], isLastPage: true }]);
+        expect(await bitbucketDc.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: SHA, ci: { state: 'failure', failing: [{ name: 'e2e', detail: null }] } });
+        expect(calls.map((c) => c.url).slice(1)).toEqual([S, `${S}&start=100`]);
+        stubFetch([200, open], first, [500, {}]);
+        expect(await bitbucketDc.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: SHA, ci: null });
+        // Not the last page but no start for the next: half a picture, so no CI reading.
+        stubFetch([200, open], [200, { values: [{ state: 'SUCCESSFUL' }], isLastPage: false }]);
+        expect(await bitbucketDc.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: SHA, ci: null });
+        // A server whose pages never end: given up after 50 pages.
+        stubFetch([200, open], ...Array.from({ length: 60 }, () => first));
+        expect(await bitbucketDc.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: SHA, ci: null });
+        expect(calls).toHaveLength(51);
         stubFetch([200, { state: 'OPEN', fromRef: { latestCommit: 'abc123' } }]);
         expect(await bitbucketDc.pr?.read(url, 'tok')).toEqual({ state: 'open', headSha: 'abc123', ci: null });
         expect(calls).toHaveLength(1);

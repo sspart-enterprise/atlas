@@ -1,5 +1,5 @@
 import type { IExternalCiCheck } from '@atlas/shared';
-import type { CiResult } from '../ci-routing.js';
+import { CI_MAX_PAGES, type CiResult } from '../ci-routing.js';
 import { credentialsService } from '../credentials.js';
 import type { OpenPullRequestResult } from '../worktree-orchestrator.js';
 import type { GitProvider, PullRequests } from './index.js';
@@ -81,6 +81,34 @@ export async function bbRequest<T>(base: string, method: 'GET' | 'POST' | 'PUT',
     // Callers read every field as `unknown`-typed optional, so `{}` is a safe empty body.
     if (r.ok) return { ok: true, status: r.status, body: (json ?? {}) as T };
     return { ok: false, status: r.status, message: scrub(errorText(json, text)) };
+}
+
+/** One page of a list: Cloud names the next page's URL, Data Center its start. */
+export interface BbPage {
+    values?: unknown;
+    next?: unknown;
+    isLastPage?: unknown;
+    nextPageStart?: unknown;
+}
+
+/** Every page's `values` of one GET, `next(body)` naming the next page's path (null at the last, false to refuse it).
+ *  Null when any page fails or is refused: half the statuses could hide the one red build. */
+export async function bbAllValues(
+    base: string,
+    path: string,
+    token: string,
+    next: (body: BbPage) => string | null | false,
+): Promise<BbStatus[] | null> {
+    const all: BbStatus[] = [];
+    let at: string | null | false = path;
+    for (let page = 0; at; page++) {
+        if (page === CI_MAX_PAGES) return null;
+        const r: BbResult<BbPage> = await bbRequest<BbPage>(base, 'GET', at, token);
+        if (!r.ok || !Array.isArray(r.body.values)) return null;
+        all.push(...(r.body.values as BbStatus[]));
+        at = next(r.body);
+    }
+    return at === false ? null : all;
 }
 
 type OpenPrInput = Parameters<PullRequests['open']>[0];

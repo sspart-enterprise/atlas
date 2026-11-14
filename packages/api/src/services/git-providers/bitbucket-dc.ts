@@ -1,6 +1,6 @@
 import { GIT_PROVIDER_LABELS, type ExternalPrState } from '@atlas/shared';
 import { ApiError } from '../../utils/errors.js';
-import { bbOpen, bbRequest, bitbucketCi, type BbStatus } from './bitbucket-common.js';
+import { bbAllValues, bbOpen, bbRequest, bitbucketCi, type BbStatus } from './bitbucket-common.js';
 import { testApiBase } from './host-env.js';
 import type { GitProvider, PrRead, PrRef } from './index.js';
 import { bitbucketDcHost, ownerOf, urlHost } from './provider-id.js';
@@ -139,9 +139,10 @@ export const bitbucketDc: GitProvider = {
             const read = bitbucketDcPrRead(pr.body, null);
             // Build statuses are only asked of an open PR, and only on a full SHA.
             if (read?.state !== 'open' || !read.headSha || !/^[0-9a-f]{40}$/.test(read.headSha)) return read;
-            // ponytail: first page only (100 statuses), as fetchGithubCi; page when a repo posts more.
-            const statuses = await bbRequest<{ values?: unknown }>(base, 'GET', `/rest/build-status/1.0/commits/${read.headSha}?limit=100`, token);
-            const values = statuses.ok && Array.isArray(statuses.body.values) ? (statuses.body.values as BbStatus[]) : null;
+            const path = `/rest/build-status/1.0/commits/${read.headSha}?limit=100`;
+            const values = await bbAllValues(base, path, token, (b) =>
+                b.isLastPage !== false ? null : typeof b.nextPageStart === 'number' && `${path}&start=${b.nextPageStart}`,
+            );
             return bitbucketDcPrRead(pr.body, values);
         },
         // No CLI: a runner never reads a Bitbucket PR.
