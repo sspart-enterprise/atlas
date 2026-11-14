@@ -203,7 +203,11 @@ beforeEach(async () => {
     await insertWorkflow('wf-dev');
 });
 
+// A test that loads a second copy of the modules (another replica) leaves its pool
+// open until here: later lazy imports in this file resolve to that copy.
+const replicaDbs: Array<{ destroy(): Promise<void> }> = [];
 afterAll(async () => {
+    for (const d of replicaDbs) await d.destroy();
     await closeTestDb();
 });
 
@@ -460,6 +464,31 @@ describe('workflow engine — a crashed step is retried once', () => {
         await crash(RESTART);
         expect(await reconcileWorkflowRuns(new Date())).toBe(0);
         expect(await runOf(runId)).toMatchObject({ status: 'running' });
+    });
+
+    it('keeps the retry on the crashed step, so the tick starts it when the timer died with its replica', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        const crashed = await crash(RESTART);
+        vi.clearAllTimers(); // the API restarted during the backoff
+        expect(await reconcileWorkflowRuns(new Date())).toBe(0);
+        expect(spawned).toHaveLength(1);
+
+        expect(await reconcileWorkflowRuns(new Date(Date.now() + STEP_RETRY_BACKOFF_MS))).toBe(0);
+        expect(spawned).toHaveLength(2);
+        expect(spawned[1]).toMatchObject({ nodeId: 'coder' });
+        expect(await runOf(runId)).toMatchObject({ status: 'running', current_node_id: 'coder' });
+        const step = await testDb.selectFrom('agent_runs').select('retry_at').where('id', '=', crashed).executeTakeFirstOrThrow();
+        expect(step.retry_at).toBeNull();
+    });
+
+    it('starts a retry once when the timer and the tick both reach it', async () => {
+        await startWorkflowRun('wf-dev', 'ATL-2');
+        await crash(RESTART);
+        await reconcileWorkflowRuns(new Date(Date.now() + STEP_RETRY_BACKOFF_MS));
+        expect(spawned).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(STEP_RETRY_BACKOFF_MS);
+        await reconcileWorkflowRuns(new Date(Date.now() + STEP_RETRY_BACKOFF_MS));
+        expect(spawned).toHaveLength(2);
     });
 
     it('a later visit to the node gets its own retry', async () => {
@@ -2426,6 +2455,31 @@ describe('budgets', () => {
         expect(await tickWorkflowDispatch()).toBe(0);
         expect(await testDb.selectFrom('workflow_runs').select('id').where('workflow_id', '=', 'wf-nightly').execute()).toEqual([]);
         expect(await failedNotes()).toEqual([{ message: expect.stringMatching(/^wf-nightly: could not start .* Over budget: project .*'s monthly budget is used up\./) }]);
+    });
+
+    it('h) a repeated failure is told once an hour, across replicas and restarts', async () => {
+        const due = () => testDb.updateTable('workflows').set({ next_run_at: new Date(Date.now() - 60_000).toISOString() }).where('id', '=', 'wf-nightly').execute();
+        await insertWorkflow('wf-nightly', { trigger: 'schedule', input_kind: 'none', use_worktree: false, cron_expr: '0 9 * * *' });
+        await due();
+        await budget(5, 'p1');
+        await spend(6, 'p1');
+        await tickWorkflowDispatch();
+        expect(await failedNotes()).toHaveLength(1);
+
+        // Another replica, or this one after a restart: no in-process memory of the first.
+        await due();
+        vi.resetModules();
+        const other = await import('./workflow-engine.js');
+        const otherDb = await import('../db/kysely-client.js');
+        replicaDbs.push(otherDb.db);
+        await other.tickWorkflowDispatch();
+        expect(await failedNotes()).toHaveLength(1);
+
+        // An hour on, it is told again.
+        await testDb.updateTable('notifications').set({ created_at: new Date(Date.now() - 61 * 60_000).toISOString() }).execute();
+        await due();
+        await tickWorkflowDispatch();
+        expect(await failedNotes()).toHaveLength(2);
     });
 });
 

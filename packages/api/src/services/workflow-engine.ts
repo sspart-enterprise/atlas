@@ -930,16 +930,19 @@ export async function onStepFinished(agentRunId: string): Promise<void> {
  * log and the retry itself — another `agent_runs` row on the same node, which
  * the run page already lists as the next step.
  *
- * ponytail: an in-process timer. An API restart during the 30 s loses it and
- * the run sits with no live step until reconcile parks it ten minutes later —
- * the same outcome as before retries existed. Persist a `retry_at` if that
- * window ever matters.
+ * The retry time is kept on the crashed step (`retry_at`): the timer here is
+ * the fast path, and the minute tick (`reconcileWorkflowRuns`) starts a due
+ * retry the timer never fired, after a restart. `retryStep` claims it, so it
+ * starts once.
  */
 async function scheduleStepRetry(run: RunRow, nodeId: string, crashedStepId: string): Promise<void> {
     const at = new Date(Date.now() + STEP_RETRY_BACKOFF_MS).toISOString();
     await db
         .updateTable('agent_runs')
-        .set({ output_text: sql`coalesce(output_text, '') || ${`\n[atlas] Retrying this step automatically at ${at}.`}` as never })
+        .set({
+            output_text: sql`coalesce(output_text, '') || ${`\n[atlas] Retrying this step automatically at ${at}.`}` as never,
+            retry_at: at,
+        })
         .where('id', '=', crashedStepId)
         .execute();
     // Reconcile parks a running run with no live step once `updated_at` is
@@ -953,8 +956,16 @@ async function scheduleStepRetry(run: RunRow, nodeId: string, crashedStepId: str
     }, STEP_RETRY_BACKOFF_MS).unref();
 }
 
-/** Exported for tests: what the backoff timer runs. */
+/** Exported for tests: what the backoff timer and the tick run. */
 export async function retryStep(runId: string, nodeId: string, crashedStepId: string): Promise<void> {
+    // The timer and the tick (on any replica) can both get here: one claims it.
+    const claim = await db
+        .updateTable('agent_runs')
+        .set({ retry_at: null })
+        .where('id', '=', crashedStepId)
+        .where('retry_at', 'is not', null)
+        .executeTakeFirst();
+    if (Number(claim.numUpdatedRows) === 0) return;
     // The Owner may have stopped the run meanwhile, or a stale report moved
     // it on; either way this retry is no longer wanted.
     const run = await loadRun(runId);
@@ -1816,6 +1827,18 @@ export async function cancelWorkflowRun(runId: string): Promise<void> {
 // ─── Reconcile + dispatch tick ──────────────────────────────────────────────
 
 export async function reconcileWorkflowRuns(now: Date = new Date()): Promise<number> {
+    // Retries whose timer died with its replica; before the stale check, which they would otherwise trip.
+    const due = await db
+        .selectFrom('agent_runs')
+        .select(['id', 'workflow_run_id', 'node_id'])
+        .where('retry_at', '<=', now.toISOString())
+        .execute();
+    for (const r of due) {
+        // reason: only scheduleStepRetry sets retry_at, and only on a workflow step.
+        await retryStep(r.workflow_run_id!, r.node_id!, r.id).catch((err: unknown) => {
+            console.warn(`[workflow-retry] ${r.workflow_run_id}: ${(err as Error).message}`);
+        });
+    }
     const cutoff = new Date(now.getTime() - WORKFLOW_RECONCILE_AFTER_MS).toISOString();
     const stale = await db
         .selectFrom('workflow_runs as wr')
@@ -2098,9 +2121,6 @@ async function startReadyItems(
     return started;
 }
 
-// ponytail: in-memory, so a restart re-notifies once. A table would need a
-// migration to say nothing the notification itself doesn't already say.
-const lastDispatchFailure = new Map<string, { message: string; at: number }>();
 const DISPATCH_FAILURE_REARM_MS = 60 * 60 * 1000;
 
 /**
@@ -2114,23 +2134,31 @@ async function reportDispatchFailure(
     message: string,
     item: { item_id: string; project_id: string | null } | null = null,
 ): Promise<void> {
-    const key = item ? `${wf.id}:${item.item_id}` : wf.id;
-    const seen = lastDispatchFailure.get(key);
-    const now = Date.now();
-    if (seen && seen.message === message && now - seen.at < DISPATCH_FAILURE_REARM_MS) return;
-    lastDispatchFailure.set(key, { message, at: now });
+    const text = `${wf.name}: could not start ${item ? item.item_id : 'a queued item'} — ${message}`;
+    const link = `/workflows/${wf.id}`;
     try {
+        // The notification rows are the dedupe, so it holds across replicas and restarts;
+        // the dispatch lock keeps two passes from both missing it.
+        const seen = await db
+            .selectFrom('notifications')
+            .select('id')
+            .where('external_event_key', '=', 'workflow.failed')
+            .where('link_url', '=', link)
+            .where('message', '=', text)
+            .where('created_at', '>', new Date(Date.now() - DISPATCH_FAILURE_REARM_MS).toISOString() as never)
+            .executeTakeFirst();
+        if (seen) return;
         const n = await notificationsService.create({
             event_type: 'workflow_run',
             event_key: 'workflow.failed',
-            message: `${wf.name}: could not start ${item ? item.item_id : 'a queued item'} — ${message}`,
+            message: text,
             kind: 'needs_you',
             agent_id: null,
             // The Task owner hears about their Task; only a workflow-level failure goes to admins.
             issue_type: item ? 'task' : null,
             issue_id: item?.item_id ?? null,
             project_id: item?.project_id ?? null,
-            link_url: `/workflows/${wf.id}`,
+            link_url: link,
         });
         await sendExternalForEach(n, 'workflow.failed');
     } catch (err) {
