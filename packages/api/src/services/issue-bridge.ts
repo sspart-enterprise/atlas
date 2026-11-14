@@ -55,7 +55,7 @@ export interface IssueBridgeSpec<I> {
     checkLabels?(labels: string[]): void;
     probe(token: string, slug: string): Promise<void>;
     probeRefused(slug: string): string;
-    list(token: string, slug: string, q: { labels: string[]; since: string | null }): Promise<{ issues: I[]; capped: boolean }>;
+    list(token: string, slug: string, q: { labels: string[]; since: string | null }): Promise<{ issues: I[] }>;
     reader(token: string, slug: string, source: { repoName: string; labels: string[] }): IssueReader<I>;
     post(token: string, slug: string, n: number, body: string): Promise<number>;
     close(token: string, slug: string, n: number): Promise<void>;
@@ -381,7 +381,7 @@ export function createIssueBridge<I>(spec: IssueBridgeSpec<I>) {
         const c: Ctx = { source, token, slug, repoName: repoRow.name, reader: spec.reader(token, slug, { repoName: repoRow.name, labels: source.labels }), result };
         const since =
             source.last_sync_ok && source.last_sync_at ? new Date(Date.parse(source.last_sync_at) - 2 * 60_000).toISOString() : null;
-        const { issues, capped } = await spec.list(token, slug, { labels: source.labels, since });
+        const { issues } = await spec.list(token, slug, { labels: source.labels, since });
         for (const issue of issues) {
             const v = await c.reader.view(issue);
             if (!v) continue;
@@ -395,7 +395,7 @@ export function createIssueBridge<I>(spec: IssueBridgeSpec<I>) {
             await followClose(c, row, v, row.item_id);
             await refreshIssue(c, row, issue, v, row.item_id);
         }
-        return capped ? ['Read the 500 most recently updated issues only; narrow the labels.'] : [];
+        return [];
     }
 
     async function recordSync(source: IGithubIssueSource, ok: boolean, message: string, startedAt: Date): Promise<void> {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accessLevel, closeIssue, GL_MAX_PAGES, listIssues, listNotes, postNote } from './gitlab-issues-api.js';
+import { accessLevel, closeIssue, listIssues, listNotes, postNote } from './gitlab-issues-api.js';
 import { gitlabApiBase } from './git-providers/gitlab.js';
 
 const BASE = gitlabApiBase();
@@ -15,15 +15,14 @@ const stub = (fn: (url: string, init?: RequestInit) => Response | Promise<Respon
 afterEach(() => vi.unstubAllGlobals());
 
 describe('gitlab-issues-api', () => {
-    it('a) pages on x-next-page, stops at GL_MAX_PAGES with capped, sends state=opened or updated_after', async () => {
+    it('a) pages on x-next-page to the last page (past the old 5-page cap), sends state=opened or updated_after', async () => {
         const m = stub((url) => {
             const page = Number(new URL(url).searchParams.get('page') ?? '1');
-            return json([{ iid: page }], { headers: { 'x-next-page': String(page + 1) } });
+            return json([{ iid: page }], { headers: { 'x-next-page': page < 7 ? String(page + 1) : '' } });
         });
         const r = await listIssues(TOKEN, 'acme/platform/api', { labels: ['good first', 'atlas'], since: null });
-        expect(m).toHaveBeenCalledTimes(GL_MAX_PAGES);
-        expect(r.issues).toHaveLength(GL_MAX_PAGES);
-        expect(r.capped).toBe(true);
+        expect(m).toHaveBeenCalledTimes(7);
+        expect(r.issues.map((i) => i.iid)).toEqual([1, 2, 3, 4, 5, 6, 7]);
         const first = String(m.mock.calls[0]![0]);
         expect(first.startsWith(`${BASE}/projects/acme%2Fplatform%2Fapi/issues?`)).toBe(true);
         expect(first).toContain('labels=good%20first,atlas');
@@ -36,7 +35,7 @@ describe('gitlab-issues-api', () => {
 
         const m2 = stub(() => json([{ iid: 1 }], { headers: { 'x-next-page': '' } }));
         const r2 = await listIssues(TOKEN, 'acme/api', { labels: ['atlas'], since: '2026-01-01T00:00:00Z' });
-        expect(r2.capped).toBe(false);
+        expect(r2.issues).toHaveLength(1);
         expect(m2).toHaveBeenCalledTimes(1);
         const u2 = String(m2.mock.calls[0]![0]);
         expect(u2).toContain('updated_after=2026-01-01T00%3A00%3A00Z');

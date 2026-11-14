@@ -41,6 +41,8 @@ let memberCalls: number;
 let posted: { iid: number; body: string }[];
 let closed: { iid: number; body: unknown }[];
 let rateLimitNotes: boolean;
+/** Serve `issues` one per page, by x-next-page. */
+let onePerPage: boolean;
 
 function issue(iid: number, over: Partial<GlIssue> = {}): GlIssue {
     return {
@@ -88,6 +90,10 @@ const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
     }
     if (p === `${PROJECT}/issues`) {
         listUrls.push(String(input));
+        if (onePerPage) {
+            const page = Number(url.searchParams.get('page') ?? '1');
+            return new Response(JSON.stringify([issues[page - 1]]), { status: 200, headers: { 'x-next-page': page < issues.length ? String(page + 1) : '' } });
+        }
         return json(issues);
     }
     return json({ message: `unexpected ${p}` }, 404);
@@ -146,6 +152,7 @@ beforeEach(async () => {
     posted = [];
     closed = [];
     rateLimitNotes = false;
+    onePerPage = false;
     fakeFetch.mockClear();
     sendExternal.mockClear();
     vi.stubGlobal('fetch', fakeFetch);
@@ -157,6 +164,17 @@ afterAll(async () => {
 });
 
 describe('gitlabIssuesSync', () => {
+    it('reads and imports all 7 pages (past the old 5-page cap)', async () => {
+        onePerPage = true;
+        issues = Array.from({ length: 7 }, (_, k) => issue(100 + k));
+        const result = await sync();
+        expect(listUrls).toHaveLength(7);
+        expect(result.imported).toBe(7);
+        const rows = await testDb.selectFrom('gitlab_issues').select('iid').where('item_id', 'is not', null).orderBy('iid').execute();
+        expect(rows.map((r) => r.iid)).toEqual([100, 101, 102, 103, 104, 105, 106]);
+        expect((await gitlabIssuesSync.listSources('p1'))[0]).toMatchObject({ last_sync_ok: true });
+    });
+
     it('c) imports a labelled issue by a Developer as a queued Task with a gitlab_issue link', async () => {
         issues = [issue(12)];
         const result = await sync();

@@ -23,8 +23,6 @@ export interface GhComment {
     created_at: string;
 }
 
-export const GH_MAX_PAGES = 5; // ponytail: 500 issues per source per sync; narrow the labels if a backlog is bigger
-
 // The rel="next" URL as a path on the API base. A Link pointing anywhere else is
 // refused: the token must only ever be sent to githubApiBase().
 function nextPath(link: string | null): string | null {
@@ -91,17 +89,17 @@ export async function listIssues(
     token: string,
     repo: string,
     q: { labels: string[]; since: string | null },
-): Promise<{ issues: GhIssue[]; capped: boolean }> {
+): Promise<{ issues: GhIssue[] }> {
     const labels = q.labels.map(encodeURIComponent).join(',');
     const state = q.since === null ? 'state=open' : `state=all&since=${encodeURIComponent(q.since)}`;
     let path: string | null = `/repos/${repo}/issues?labels=${labels}&per_page=100&sort=updated&direction=desc&${state}`;
     const issues: GhIssue[] = [];
-    for (let page = 0; page < GH_MAX_PAGES && path; page++) {
+    while (path) {
         const r: { data: GhIssue[]; next: string | null } = await ghRequest<GhIssue[]>(token, 'GET', path);
         issues.push(...r.data);
         path = r.next;
     }
-    return { issues, capped: path !== null };
+    return { issues };
 }
 
 export async function listComments(token: string, repo: string, number: number): Promise<GhComment[]> {

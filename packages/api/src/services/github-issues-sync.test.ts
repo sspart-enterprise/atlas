@@ -39,6 +39,9 @@ let closeStatus: number;
 let failPost: number | null;
 let offline: boolean;
 let brokenStatus: number;
+/** Serve `issues` one per page, linked by rel="next"; this page answers 502 instead. */
+let onePerPage: boolean;
+let failPage: number | null;
 
 function issue(number: number, over: Partial<GhIssue> = {}): GhIssue {
     return {
@@ -84,6 +87,12 @@ const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
     if (url.pathname === '/repos/acme/broken/issues') return json({ message: 'nope' }, brokenStatus);
     if (url.pathname === '/repos/acme/core/issues') {
         listUrls.push(String(input));
+        if (onePerPage) {
+            const page = Number(url.searchParams.get('page') ?? '1');
+            if (page === failPage) return json({ message: 'boom' }, 502);
+            const link = page < issues.length ? { link: `<${url.origin}${url.pathname}?page=${page + 1}>; rel="next"` } : undefined;
+            return new Response(JSON.stringify([issues[page - 1]]), { status: 200, headers: link });
+        }
         return json(issues);
     }
     return json({ message: `unexpected ${url.pathname}` }, 404);
@@ -154,6 +163,8 @@ beforeEach(async () => {
     failPost = null;
     offline = false;
     brokenStatus = 404;
+    onePerPage = false;
+    failPage = null;
     fakeFetch.mockClear();
     sendExternal.mockClear();
     vi.stubGlobal('fetch', fakeFetch);
@@ -188,6 +199,23 @@ describe('githubIssuesSync pull', () => {
         const [source] = await githubIssuesSync.listSources('p1');
         expect(source).toMatchObject({ last_sync_ok: true });
         expect(source?.last_sync_message).toBe('Imported 1 (1 queued, 0 need a workflow), refreshed 0.');
+    });
+
+    it('a2) reads and imports all 7 pages (past the old 5-page cap); a failed page fails the pass', async () => {
+        onePerPage = true;
+        issues = Array.from({ length: 7 }, (_, k) => issue(100 + k));
+        failPage = 6;
+        await sync();
+        expect((await githubIssuesSync.listSources('p1'))[0]).toMatchObject({ last_sync_ok: false });
+        expect(await testDb.selectFrom('github_issues').select('number').execute()).toEqual([]);
+        failPage = null;
+        listUrls = [];
+        const result = await sync();
+        expect(listUrls).toHaveLength(7);
+        expect(result.imported).toBe(7);
+        const rows = await testDb.selectFrom('github_issues').select('number').where('item_id', 'is not', null).orderBy('number').execute();
+        expect(rows.map((r) => r.number)).toEqual([100, 101, 102, 103, 104, 105, 106]);
+        expect((await githubIssuesSync.listSources('p1'))[0]).toMatchObject({ last_sync_ok: true });
     });
 
     it('a2) with no workflow (or a stale one) the import asks the owner to pick one', async () => {

@@ -23,8 +23,6 @@ export interface GlNote {
     created_at: string;
 }
 
-export const GL_MAX_PAGES = 5; // ponytail: 500 issues per source per sync, as GitHub
-
 const issuesOf = (project: string) => `/projects/${encodeURIComponent(project)}/issues`;
 
 /** The statuses mapped as github-issues-api's ghRequest maps GitHub's. */
@@ -63,18 +61,18 @@ export async function listIssues(
     token: string,
     project: string,
     q: { labels: string[]; since: string | null },
-): Promise<{ issues: GlIssue[]; capped: boolean }> {
+): Promise<{ issues: GlIssue[] }> {
     const labels = q.labels.map(encodeURIComponent).join(',');
     const window = q.since === null ? 'state=opened' : `updated_after=${encodeURIComponent(q.since)}`;
     const path = `${issuesOf(project)}?labels=${labels}&order_by=updated_at&sort=desc&per_page=100&${window}`;
     const issues: GlIssue[] = [];
     let page: string | null = '1';
-    for (let n = 0; n < GL_MAX_PAGES && page; n++) {
+    while (page) {
         const r: { data: GlIssue[]; nextPage: string | null } = await glRequest<GlIssue[]>(token, 'GET', page === '1' ? path : `${path}&page=${page}`);
         issues.push(...r.data);
         page = r.nextPage;
     }
-    return { issues, capped: page !== null };
+    return { issues };
 }
 
 export async function listNotes(token: string, project: string, iid: number): Promise<GlNote[]> {

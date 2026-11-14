@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { closeIssue, GH_MAX_PAGES, listComments, listIssues, postComment, ghRequest } from './github-issues-api.js';
+import { closeIssue, listComments, listIssues, postComment, ghRequest } from './github-issues-api.js';
 import { githubApiBase } from './github-host.js';
 
 const BASE = githubApiBase();
@@ -14,22 +14,28 @@ const stub = (fn: (url: string, init?: RequestInit) => Response | Promise<Respon
 afterEach(() => vi.unstubAllGlobals());
 
 describe('github-issues-api', () => {
-    it('a) follows Link rel="next" and stops at GH_MAX_PAGES with capped: true', async () => {
+    it('a) follows Link rel="next" to the last page, past the old 5-page cap', async () => {
         const m = stub((url) => {
             const page = Number(new URL(url).searchParams.get('page') ?? '1');
             return json([{ number: page }], {
-                headers: { link: `<${BASE}/repos/o/r/issues?page=${page + 1}>; rel="next"` },
+                headers: page < 7 ? { link: `<${BASE}/repos/o/r/issues?page=${page + 1}>; rel="next"` } : {},
             });
         });
         const r = await listIssues('t', 'o/r', { labels: ['a'], since: null });
-        expect(m).toHaveBeenCalledTimes(GH_MAX_PAGES);
-        expect(r.issues).toHaveLength(GH_MAX_PAGES);
-        expect(r.capped).toBe(true);
+        expect(m).toHaveBeenCalledTimes(7);
+        expect(r.issues.map((i) => i.number)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     });
 
-    it('a2) not capped when the last page has no next', async () => {
-        stub(() => json([{ number: 1 }]));
-        expect((await listIssues('t', 'o/r', { labels: ['a'], since: null })).capped).toBe(false);
+    it('a2) one page when it has no next; a failed later page fails the whole list', async () => {
+        const m = stub(() => json([{ number: 1 }]));
+        expect((await listIssues('t', 'o/r', { labels: ['a'], since: null })).issues).toHaveLength(1);
+        expect(m).toHaveBeenCalledTimes(1);
+        stub((url) =>
+            new URL(url).searchParams.get('page') === '6'
+                ? new Response('boom', { status: 502 })
+                : json([{ number: 1 }], { headers: { link: `<${BASE}/repos/o/r/issues?page=${Number(new URL(url).searchParams.get('page') ?? '1') + 1}>; rel="next"` } }),
+        );
+        await expect(listIssues('t', 'o/r', { labels: ['a'], since: null })).rejects.toMatchObject({ kind: 'upstream_unavailable' });
     });
 
     it('a3) refuses a Link next on another host (token never leaves the API base)', async () => {
