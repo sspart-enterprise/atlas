@@ -36,8 +36,8 @@ describe('linearRequest', () => {
     it('a) bare Authorization, an operationName, one label filter per label; default URL', async () => {
         stub(() => [200, fixture('linear-issues.json')]);
         const r = await listIssues(KEY, { teamId: 't1', labels: ['Atlas', 'bug'], since: null });
-        expect(r.capped).toBe(false);
         expect(r.issues.map((i) => i.identifier)).toEqual(['ENG-12']);
+        expect(calls).toHaveLength(1);
         const c = calls[0] as Call;
         expect(c.url).toBe('https://api.linear.app/graphql');
         expect((c.init.headers as Record<string, string>)['Authorization']).toBe(KEY);
@@ -153,20 +153,21 @@ describe('linearRequest', () => {
 });
 
 describe('paging', () => {
-    it('e) pages by endCursor and stops at 5 pages with capped: true', async () => {
-        stub((_c, n) => [200, page([{ id: `i${n}` }], `c${n}`)]);
+    it('e) pages by endCursor to the last page, past the old 5-page cap; a failed page fails the list', async () => {
+        stub((_c, n) => [200, page([{ id: `i${n}` }], n < 6 ? `c${n}` : null)]);
         const r = await listIssues(KEY, { teamId: 't', labels: [], since: null });
-        expect(r.capped).toBe(true);
-        expect(r.issues).toHaveLength(5);
-        expect(calls.map((c) => c.body.variables['after'])).toEqual([null, 'c0', 'c1', 'c2', 'c3']);
+        expect(r.issues.map((i) => i.id)).toEqual(['i0', 'i1', 'i2', 'i3', 'i4', 'i5', 'i6']);
+        expect(calls.map((c) => c.body.variables['after'])).toEqual([null, 'c0', 'c1', 'c2', 'c3', 'c4', 'c5']);
+        stub((_c, n) => (n === 5 ? [500, { errors: [{ message: 'boom' }] }] : [200, page([{ id: `i${n}` }], `c${n}`)]));
+        await expect(listIssues(KEY, { teamId: 't', labels: [], since: null })).rejects.toThrow();
     });
 
-    it('M7) listTeams follows endCursor and stops at hasNextPage false, and at 10 pages', async () => {
+    it('M7) listTeams follows endCursor and stops at hasNextPage false or no endCursor, past the old 10-page cap', async () => {
         stub((_c, n) => [200, { data: { teams: { nodes: [{ id: `t${n}`, key: `K${n}`, name: `N${n}` }], pageInfo: { hasNextPage: n < 2, endCursor: n < 2 ? `c${n}` : null } } } }]);
         expect((await listTeams(KEY)).map((t) => t.id)).toEqual(['t0', 't1', 't2']);
         expect(calls.map((c) => c.body.variables['after'])).toEqual([null, 'c0', 'c1']);
-        stub((_c, n) => [200, { data: { teams: { nodes: [{ id: `t${n}` }], pageInfo: { hasNextPage: true, endCursor: `c${n}` } } } }]);
-        expect(await listTeams(KEY)).toHaveLength(10);
+        stub((_c, n) => [200, { data: { teams: { nodes: [{ id: `t${n}` }], pageInfo: { hasNextPage: true, endCursor: n < 11 ? `c${n}` : null } } } }]);
+        expect(await listTeams(KEY)).toHaveLength(12);
     });
 });
 

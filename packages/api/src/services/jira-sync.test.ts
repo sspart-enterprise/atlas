@@ -2179,6 +2179,15 @@ describe('jira bridge — sparse Jira data', () => {
         expect(r.imported).toBe(4);
     });
 
+    it('reads all six pages of a 600-issue search (past the old 500-issue cap)', async () => {
+        searchPageSize = 100;
+        issues = Array.from({ length: 600 }, (_, k) => issue(`ATL-${k + 1}`, ['development']));
+        await configure();
+        const r = await jiraSync.syncNow(ME);
+        expect(r.imported).toBe(600);
+        expect(await taskFor('ATL-600')).toBeTruthy();
+    }, 60_000);
+
     it('drops an extra field Jira does not know', async () => {
         issues = [issue('ATL-1', [])];
         await configure();

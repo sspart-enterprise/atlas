@@ -36,8 +36,6 @@ import { tryWithAdvisoryLock, withAdvisoryLock } from './cluster-lock.js';
 // comments. Reads use REST v2 on purpose: it speaks wiki-markup strings.
 
 const PAGE_SIZE = 100;
-// ponytail: each source reads at most 500 issues per sync; narrow its JQL if a backlog is bigger.
-const MAX_ISSUES_PER_SYNC = 500;
 const DIGEST_LINE_CHARS = 500;
 // Jira rejects comments over 32,767 characters.
 const DIGEST_MAX_CHARS = 20_000;
@@ -540,8 +538,8 @@ async function searchAll(c: Creds, jql: string): Promise<JiraIssue[]> {
         );
         out.push(...(page.issues ?? []));
         token = page.nextPageToken;
-    } while (token && out.length < MAX_ISSUES_PER_SYNC);
-    return out.slice(0, MAX_ISSUES_PER_SYNC);
+    } while (token);
+    return out;
 }
 
 function commentsOf(issue: JiraIssue): JiraComment[] {

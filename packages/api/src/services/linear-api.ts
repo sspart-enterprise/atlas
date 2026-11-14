@@ -35,7 +35,6 @@ export interface LnComment {
 }
 
 const LN_PAGE = 50;
-const LN_MAX_PAGES = 5; // ponytail: 250 issues per source per pass; narrow the labels if a backlog is bigger
 
 interface GqlError {
     message?: unknown;
@@ -99,12 +98,10 @@ export async function viewer(key: string): Promise<{ key_owner_name: string; wor
     return { key_owner_name: d.viewer.name, workspace_name: d.viewer.organization.name };
 }
 
-const TEAMS_MAX_PAGES = 10; // ponytail: 1,000 teams; raise it if a workspace has more
-
 export async function listTeams(key: string): Promise<ILinearTeam[]> {
     const teams: ILinearTeam[] = [];
     let after: string | null = null;
-    for (let page = 0; page < TEAMS_MAX_PAGES; page++) {
+    for (;;) {
         const d: { teams: { nodes: ILinearTeam[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } = await linearRequest(
             key,
             'AtlasTeams',
@@ -118,7 +115,7 @@ export async function listTeams(key: string): Promise<ILinearTeam[]> {
     return teams;
 }
 
-// ponytail: orderBy updatedAt is assumed newest first; the direction is unverified (pilot P10). A capped pass keeps the watermark either way.
+// ponytail: orderBy updatedAt is assumed newest first; the direction is unverified (pilot P10).
 const ISSUES_QUERY = `query AtlasIssues($filter: IssueFilter, $first: Int!, $after: String) {
   issues(filter: $filter, first: $first, after: $after, orderBy: updatedAt) {
     nodes {
@@ -135,7 +132,7 @@ const ISSUES_QUERY = `query AtlasIssues($filter: IssueFilter, $first: Int!, $aft
 export async function listIssues(
     key: string,
     q: { teamId: string; labels: string[]; since: string | null },
-): Promise<{ issues: LnIssue[]; capped: boolean }> {
+): Promise<{ issues: LnIssue[] }> {
     const filter = {
         team: { id: { eq: q.teamId } },
         and: q.labels.map((l) => ({ labels: { some: { name: { eqIgnoreCase: l } } } })),
@@ -143,7 +140,7 @@ export async function listIssues(
     };
     const issues: LnIssue[] = [];
     let after: string | null = null;
-    for (let page = 0; page < LN_MAX_PAGES; page++) {
+    for (;;) {
         const d: { issues: { nodes: LnIssue[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } = await linearRequest(
             key,
             'AtlasIssues',
@@ -151,10 +148,9 @@ export async function listIssues(
             { filter, first: LN_PAGE, after },
         );
         issues.push(...d.issues.nodes);
-        if (!d.issues.pageInfo.hasNextPage || !d.issues.pageInfo.endCursor) return { issues, capped: false };
+        if (!d.issues.pageInfo.hasNextPage || !d.issues.pageInfo.endCursor) return { issues };
         after = d.issues.pageInfo.endCursor;
     }
-    return { issues, capped: true };
 }
 
 /** The issue's first 100 comments. */

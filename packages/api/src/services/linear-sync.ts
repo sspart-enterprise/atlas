@@ -35,7 +35,6 @@ const FAILURE_KEY = 'linear.sync_failed';
 /** State types that end an issue: never imported, and followed to Draft once. */
 const FINISHED = ['completed', 'canceled'];
 const NOT_CONNECTED_SKIP = 'Source skipped: Linear is not connected.';
-const CAPPED_NOTE = 'Read 250 issues only (the page cap); narrow the labels.';
 /** A comment Linear keeps refusing is given up after this many passes (M3); a deleted issue is given up at once. */
 const MAX_PUSH_TRIES = 5;
 
@@ -366,7 +365,7 @@ async function pullSource(source: ILinearSource, result: ILinearSyncResult): Pro
     // The last complete pass's start, not the last attempt's: an issue finished in Linear during an outage is still listed (M4).
     const mark = await db.selectFrom('linear_sources').select('watermark').where('id', '=', source.id).executeTakeFirst();
     const since = mark?.watermark ? new Date(new Date(mark.watermark).getTime() - 2 * 60_000).toISOString() : null;
-    const { issues, capped } = await listIssues(key, { teamId: source.team_id, labels: source.labels, since });
+    const { issues } = await listIssues(key, { teamId: source.team_id, labels: source.labels, since });
     for (const issue of issues) {
         const row = await loadIssueRow(issue.id);
         if (!row) {
@@ -388,12 +387,12 @@ async function pullSource(source: ILinearSource, result: ILinearSyncResult): Pro
         await followState(row, issue, row.item_id);
         await refreshIssue(c, row, issue, row.item_id);
     }
-    return capped ? [CAPPED_NOTE] : [];
+    return [];
 }
 
 /**
- * `advance`: the pass read everything since the watermark, so it moves to the pass's start (an issue updated during
- * a long pass is listed again next time). A failed, skipped or capped pass leaves it (M4, M6).
+ * A successful pass read everything since the watermark, so it moves to the pass's start (an issue updated during
+ * a long pass is listed again next time). A failed or skipped pass leaves it (M4, M6).
  * `quiet`: a deliberate Disconnect is shown on the source but notifies nobody (M5).
  */
 async function recordSync(
@@ -401,7 +400,7 @@ async function recordSync(
     ok: boolean,
     message: string,
     startedAt: Date,
-    opts: { advance?: boolean; quiet?: boolean } = {},
+    opts: { quiet?: boolean } = {},
 ): Promise<void> {
     const text = message.slice(0, 2_000);
     await db
@@ -410,7 +409,7 @@ async function recordSync(
             last_sync_at: startedAt.toISOString(),
             last_sync_ok: ok,
             last_sync_message: text,
-            ...(ok && opts.advance ? { watermark: startedAt.toISOString() } : {}),
+            ...(ok ? { watermark: startedAt.toISOString() } : {}),
         })
         .where('id', '=', source.id)
         .execute();
@@ -439,7 +438,6 @@ async function syncSource(source: ILinearSource, result: ILinearSyncResult): Pro
         const notes = await pullSource(source, result);
         const skipped = notes.some((n) => n.startsWith('Source skipped'));
         await recordSync(source, !skipped, skipped ? notes.join(' ') : [summarize(result), ...notes].join(' '), startedAt, {
-            advance: !notes.includes(CAPPED_NOTE),
             quiet: notes.includes(NOT_CONNECTED_SKIP),
         });
     } catch (err) {

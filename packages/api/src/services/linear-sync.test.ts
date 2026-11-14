@@ -28,7 +28,9 @@ let states: Array<{ id: string; type: string; position: number }>;
 /** A failure for an operation: [status, body] answered instead of the normal one. */
 let fail: Map<string, [number, unknown]>;
 let offline: boolean;
-let capAll: boolean;
+/** Serve `issues` one per page; a page index in `failPage` answers BAD_KEY instead. */
+let onePerPage: boolean;
+let failPage: number | null;
 
 const RATELIMITED: [number, unknown] = [400, { errors: [{ message: 'Rate limit exceeded', extensions: { code: 'RATELIMITED' } }] }];
 const NOT_FOUND: [number, unknown] = [200, { errors: [{ message: 'Entity not found: Issue', extensions: { code: 'NOT_FOUND' } }] }];
@@ -66,7 +68,11 @@ const fakeFetch = vi.fn(async (_url: string, init: RequestInit) => {
             return json({ data: { teams: { nodes: [{ id: 'team-eng', key: 'ENG', name: 'Engineering' }], pageInfo: { hasNextPage: false, endCursor: null } } } });
         case 'AtlasIssues': {
             const after = vars['after'] as string | null;
-            if (capAll) return json({ data: { issues: { nodes: after ? [] : issues, pageInfo: { hasNextPage: true, endCursor: `c${calls.length}` } } } });
+            if (onePerPage) {
+                const i = after ? Number(after) : 0;
+                if (i === failPage) return json(BAD_KEY[1], BAD_KEY[0]);
+                return json({ data: { issues: { nodes: [issues[i]], pageInfo: { hasNextPage: i + 1 < issues.length, endCursor: String(i + 1) } } } });
+            }
             return json({ data: { issues: { nodes: issues, pageInfo: { hasNextPage: false, endCursor: null } } } });
         }
         case 'AtlasComments':
@@ -131,7 +137,8 @@ beforeEach(async () => {
     ];
     fail = new Map();
     offline = false;
-    capAll = false;
+    onePerPage = false;
+    failPage = null;
     sendExternal.mockClear();
     vi.stubGlobal('fetch', fakeFetch);
 });
@@ -295,14 +302,21 @@ describe('pull', () => {
         expect((await source(id)).watermark).toEqual(mark2);
         fail.clear();
 
-        // A capped pass notes it and leaves it.
-        capAll = true;
-        issues = [];
+        // Seven pages (past the old 5-page cap): a failed sixth page leaves it; a full pass imports all seven and moves it.
+        onePerPage = true;
+        issues = Array.from({ length: 7 }, (_, k) => lnIssue({ id: `big-${k}`, identifier: `ENG-${100 + k}` }));
+        failPage = 5;
+        await sync();
+        expect((await source(id)).watermark).toEqual(mark2);
+        failPage = null;
+        calls = [];
         await sync();
         const s = await source(id);
-        expect(s.watermark).toEqual(mark2);
-        expect(s.last_sync_message).toContain('Read 250 issues only (the page cap); narrow the labels.');
-        expect(calls.filter((c) => c.op === 'AtlasIssues').length).toBeGreaterThanOrEqual(5);
+        expect(s.last_sync_ok).toBe(true);
+        expect(new Date(s.watermark as string).getTime()).toBeGreaterThan(new Date(mark2 as string).getTime());
+        expect(calls.filter((c) => c.op === 'AtlasIssues')).toHaveLength(7);
+        const rows = await testDb.selectFrom('linear_issues').select('linear_id').where('linear_id', 'like', 'big-%').where('item_id', 'is not', null).execute();
+        expect(rows.map((r) => r.linear_id).sort()).toEqual(issues.map((i) => i.id).sort());
     });
 
     it('M4: an issue completed during an outage is listed next pass and its Ready Task goes to Draft once', async () => {
