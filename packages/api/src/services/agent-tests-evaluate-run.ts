@@ -1,5 +1,6 @@
 import { asAgentCli, type IRunOutcome, type IRunTraceSummary } from '@atlas/shared';
 
+import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
 import type { AgentTestVerdict, JudgeVerdict } from '../db/types.js';
@@ -491,21 +492,38 @@ async function runJudge(
     return { result, failures: [], errored: false };
 }
 
-// ponytail: in-process claim — one API process. Move to a claim column on
-// agent_test_runs if the API ever runs as more than one process.
+// One process's concurrent callers share one judge. Across replicas the claim
+// is `judging_at` on the row; a claim older than this is a crashed judge's and
+// is retaken. Longer than any script plus model call takes.
+const JUDGE_CLAIM_STALE = sql`now() - interval '30 minutes'`;
 const judging = new Map<string, Promise<AgentTestRunRow>>();
 
 /**
  * Judge a pending run at most once at a time, and tell open pages when it lands.
  *
  * The completion hook and a read of the Tests tab can both reach the same
- * pending run, and a judge can take minutes (a script, a model call). Without
- * the claim every 5s poll started another one.
+ * pending run, on any replica, and a judge can take minutes (a script, a model
+ * call). Without the claim every 5s poll started another one. A caller that
+ * loses the claim gets the row as it stands.
  */
 function judgeOnce(run: AgentTestRunRow, test: AgentTestRow): Promise<AgentTestRunRow> {
     const inFlight = judging.get(run.id);
     if (inFlight) return inFlight;
-    const p = judgePendingRun(run, test)
+    const p = claimJudge(run.id)
+        .then(async (claim) => {
+            if (!claim) return run;
+            try {
+                return await judgePendingRun(run, test);
+            } finally {
+                // Only our own claim: a stale one retaken elsewhere is theirs now.
+                await db
+                    .updateTable('agent_test_runs')
+                    .set({ judging_at: null })
+                    .where('id', '=', run.id)
+                    .where(sql<boolean>`judging_at = ${claim}::timestamptz`)
+                    .execute();
+            }
+        })
         .then((judged) => {
             if (judged.verdict !== 'running') {
                 broadcastSSE({
@@ -519,6 +537,19 @@ function judgeOnce(run: AgentTestRunRow, test: AgentTestRow): Promise<AgentTestR
         .finally(() => judging.delete(run.id));
     judging.set(run.id, p);
     return p;
+}
+
+/** The claim's stamp (as text: a JS Date drops the microseconds) when this caller won it, else null. */
+async function claimJudge(testRunId: string): Promise<string | null> {
+    const won = await db
+        .updateTable('agent_test_runs')
+        .set({ judging_at: sql`clock_timestamp()` as never })
+        .where('id', '=', testRunId)
+        .where('verdict', '=', 'running')
+        .where((eb) => eb.or([eb('judging_at', 'is', null), eb('judging_at', '<', JUDGE_CLAIM_STALE as never)]))
+        .returning(sql<string>`judging_at::text`.as('stamp'))
+        .executeTakeFirst();
+    return won?.stamp ?? null;
 }
 
 /**

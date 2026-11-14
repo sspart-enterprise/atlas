@@ -90,7 +90,7 @@ The workflow engine (`services/workflow-engine.ts`) writes item status directly 
 
 The API may run as several replicas on one Postgres. Module-level state (a `Map`, a `Set`, a timer, a cache) must be one of:
 
-- a per-request or per-replica cache whose loss or duplication is harmless (decision 10 lists the accepted ones: login throttle, dispatch-failure dedupe, perf stats, model-name cache);
+- a per-request or per-replica cache whose loss or duplication is harmless (decision 10 lists the accepted ones: perf stats, model-name cache);
 - state owned by one replica and stamped with `replicaId()` (`services/replica.ts`) in its row, with a dead hook pushed onto `replicaHooks.dead` (registered in `main.ts` before `startReplica`) so a survivor cleans it up; hooks claim rows with a conditional `UPDATE … RETURNING`, since two survivors can run them at once;
 - published on the replica bus: `busBroadcast` / `busSendTo` / `onBus` in `services/replica-bus.ts`, handlers registered explicitly from `main.ts` (a module-load `onBus` hits an import cycle). Never authorize on the bus `from` field.
 

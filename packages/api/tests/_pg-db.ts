@@ -141,6 +141,8 @@ const TRUNCATE_TABLES = [
     'api_replicas',
     'cluster_ticks',
     'runner_device_codes',
+    // Migration 035 — break-glass login failures; no FKs.
+    'login_failures',
     // Migrations 027/028 — SAML request IDs and replay cache (no FKs); SCIM
     // tokens reference users (created_by), so before them.
     'saml_requests',
