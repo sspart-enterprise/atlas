@@ -1,6 +1,7 @@
 import { executionMode } from './runner-exec.js';
 import type { z } from 'zod';
 import type { IAuthConfig, IOrgSettings, UpdateSsoSchema } from '@atlas/shared';
+import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { writeAudit } from './audit.js';
@@ -15,23 +16,25 @@ const INVALID_LOGIN = 'Invalid email or password';
 
 // Break-glass login is a password on the open internet: after 10 failures
 // for one email from one address in 15 minutes, refuse further attempts
-// (even correct ones) until the window passes.
-// Per replica by decision (ADR 0041): with N replicas an attacker gets at
-// most N×10 tries per window. ponytail: move to a table if that ceiling matters.
+// (even correct ones) until the window passes. In a table, so the limit holds
+// across replicas and restarts (ADR 0041 decision 10).
 const MAX_FAILURES = 10;
-const FAILURE_WINDOW_MS = 15 * 60_000;
-const failures = new Map<string, number[]>();
+const FAILURE_WINDOW = sql`now() - interval '15 minutes'`;
 
-function recentFailures(key: string, now: number): number[] {
-    const kept = (failures.get(key) ?? []).filter((t) => now - t < FAILURE_WINDOW_MS);
-    if (kept.length > 0) failures.set(key, kept);
-    else failures.delete(key);
-    return kept;
+async function recentFailures(key: string): Promise<number> {
+    const row = await db
+        .selectFrom('login_failures')
+        .select(({ fn }) => fn.countAll<string>().as('n'))
+        .where('key', '=', key)
+        .where('failed_at', '>', FAILURE_WINDOW as never)
+        .executeTakeFirstOrThrow();
+    return Number(row.n);
 }
 
-/** @internal Clears the login throttle between tests. */
-export function _resetLoginThrottleForTest(): void {
-    failures.clear();
+async function recordFailure(key: string): Promise<void> {
+    // Pruning on write keeps the table to one window of failures.
+    await db.deleteFrom('login_failures').where('failed_at', '<=', FAILURE_WINDOW as never).execute();
+    await db.insertInto('login_failures').values({ key }).execute();
 }
 
 // A real scrypt hash to verify against when the email is unknown, so a miss
@@ -73,19 +76,18 @@ export async function loginLocal(
 ): Promise<{ user: UserRow; session: { token: string; expires_at: Date } }> {
     const normalized = email.trim().toLowerCase();
     const key = `${meta.ip ?? '-'}|${normalized}`;
-    const now = Date.now();
-    if (recentFailures(key, now).length >= MAX_FAILURES) {
+    if ((await recentFailures(key)) >= MAX_FAILURES) {
         throw new ApiError('rate_limited', 'Too many failed sign-ins. Try again in 15 minutes.', 429);
     }
     const [user, config] = await Promise.all([findUserByEmail(email), getAuthConfig()]);
     dummyHash ??= hashPassword('atlas-timing-equaliser');
     const ok = await verifyPassword(password, user?.password_hash ?? (await dummyHash));
     if (!user || !user.password_hash || !ok || user.status !== 'active' || !config.local_login_enabled) {
-        failures.set(key, [...recentFailures(key, now), now]);
+        await recordFailure(key);
         await writeAudit({ user_id: null, action: 'auth.login_failed', detail: { email: normalized, method: 'local' }, ip: meta.ip });
         throw new ApiError('unauthorized', INVALID_LOGIN, 401);
     }
-    failures.delete(key);
+    await db.deleteFrom('login_failures').where('key', '=', key).execute();
     await db.updateTable('users').set({ last_login_at: new Date().toISOString() }).where('id', '=', user.id).execute();
     await writeAudit({ user_id: user.id, action: 'auth.login', detail: { method: 'local' }, ip: meta.ip });
     return { user, session: await createSession(user.id, meta) };

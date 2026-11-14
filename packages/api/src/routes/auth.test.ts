@@ -1,12 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import { sql } from 'kysely';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { TEST_ORIGIN, createTestUser, runAs } from '../../tests/_auth.js';
 import { buildApp } from '../server.js';
 import { hashPassword } from '../services/passwords.js';
 import { createUser } from '../services/users.js';
 import { decrypt } from '../services/crypto.js';
-import { _resetLoginThrottleForTest } from '../services/auth.js';
 import { insertAgent } from '../../tests/_items.js';
 import { makeKeyPair, makeSamlIdp } from '../../tests/_mock-saml.js';
 import { samlCertInfo } from '../services/saml-metadata.js';
@@ -20,9 +20,12 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
     await truncateAll();
-    _resetLoginThrottleForTest();
 });
+// A test that loads a second copy of the modules (another replica) leaves its pool
+// open until here: later lazy imports in this file resolve to that copy.
+const replicaDbs: Array<{ destroy(): Promise<void> }> = [];
 afterAll(async () => {
+    for (const d of replicaDbs) await d.destroy();
     await app.close();
     await closeTestDb();
 });
@@ -213,6 +216,25 @@ describe('break-glass login abuse controls', () => {
         expect(locked.statusCode).toBe(429);
         expect(locked.json().kind).toBe('rate_limited');
         expect(locked.headers['set-cookie']).toBeUndefined();
+    });
+
+    it('keeps the lockout in the database, so another replica or a restart still refuses', async () => {
+        await breakGlass();
+        for (let i = 0; i < 10; i++) await login('admin@example.com', `wrong password ${i}!`);
+        vi.resetModules();
+        const fresh = await import('../services/auth.js');
+        const freshDb = await import('../db/kysely-client.js');
+        replicaDbs.push(freshDb.db);
+        await expect(fresh.loginLocal('admin@example.com', PASSWORD, { ip: '127.0.0.1', user_agent: null })).rejects.toMatchObject({ kind: 'rate_limited' });
+    });
+
+    it('prunes failures older than the window on the next failure, and clears its own on success', async () => {
+        await breakGlass();
+        await testDb.insertInto('login_failures').values({ key: 'old|x@example.com', failed_at: sql`now() - interval '16 minutes'` as never }).execute();
+        await login('admin@example.com', 'wrong password!!');
+        expect(await testDb.selectFrom('login_failures').select('key').execute()).toEqual([{ key: '127.0.0.1|admin@example.com' }]);
+        expect((await login('admin@example.com', PASSWORD)).statusCode).toBe(200);
+        expect(await testDb.selectFrom('login_failures').select('key').execute()).toEqual([]);
     });
 });
 
