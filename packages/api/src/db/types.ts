@@ -841,6 +841,8 @@ export interface AgentRunsTable {
     runner_id: StrN;
     /** Migration 023 — the API replica driving the step. */
     replica_id: StrN;
+    /** Migration 035 — a crashed step's pending automatic retry; cleared by whoever starts it. */
+    retry_at: TSn;
 }
 
 export interface CommentsTable {
@@ -1155,6 +1157,8 @@ export interface AgentTestRunsTable {
     runner_id: ColumnType<string | null, string | null | undefined, string | null>;
     /** Migration 003 — what the run changed (`AgentTestEvidence`), collected when it finished. */
     evidence: ColumnType<unknown, string | null | undefined, string | null | undefined>;
+    /** Migration 035 — set while one replica judges this run; a stale one is retaken. */
+    judging_at: TSn;
 }
 
 export interface DB {
@@ -1228,6 +1232,7 @@ export interface DB {
     transcript_search: TranscriptSearchTable;
     api_replicas: ApiReplicasTable;
     cluster_ticks: ClusterTicksTable;
+    login_failures: LoginFailuresTable;
     runner_device_codes: RunnerDeviceCodesTable;
     saml_requests: SamlRequestsTable;
     saml_assertion_ids: SamlAssertionIdsTable;
@@ -1309,6 +1314,12 @@ export interface ApiReplicasTable {
 export interface ClusterTicksTable {
     name: string;
     last_run_at: ColumnType<Date, string, string>;
+}
+
+// Migration 035 — break-glass login failures, one row each, keyed `ip|email`.
+export interface LoginFailuresTable {
+    key: string;
+    failed_at: ColumnType<Date, string | undefined, never>;
 }
 
 // Migration 023 — `atlas-runner configure` device codes, shared by every replica.
