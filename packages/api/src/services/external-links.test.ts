@@ -836,6 +836,43 @@ describe('CI on a PR (migration 023)', () => {
         expect(await fetchGithubPrViaRunner('runner-1', 'https://github.com/foo/bar/issues/1')).toBeNull();
     });
 
+    it('fetchGithubCi follows rel="next" on both reads; a failing or off-host next page, or pages without end, is null', async () => {
+        const B = 'https://api.github.com/repos/foo/bar/commits/abc';
+        // Each URL's [status, body, next URL]; a missing URL is a 500.
+        const stubPages = (pages: Record<string, [number, unknown, string?]>) => {
+            const fetchMock = vi.fn(async (u: string) => {
+                const [status, body, next] = pages[String(u)] ?? [500, {}];
+                return new Response(JSON.stringify(body), { status, headers: next ? { Link: `<${next}>; rel="next", <${B}/x?page=9>; rel="last"` } : {} });
+            });
+            vi.stubGlobal('fetch', fetchMock);
+            return fetchMock;
+        };
+        const pass = { name: 'a', status: 'completed', conclusion: 'success' };
+        const pages: Record<string, [number, unknown, string?]> = {
+            [`${B}/check-runs?per_page=100`]: [200, { total_count: 2, check_runs: [pass] }, `${B}/check-runs?per_page=100&page=2`],
+            [`${B}/check-runs?per_page=100&page=2`]: [200, { total_count: 2, check_runs: [{ name: 'late', status: 'completed', conclusion: 'failure' }] }],
+            [`${B}/status?per_page=100`]: [200, { total_count: 2, statuses: [{ context: 'ci/a', state: 'success' }] }, `${B}/status?per_page=100&page=2`],
+            [`${B}/status?per_page=100&page=2`]: [200, { total_count: 2, statuses: [{ context: 'ci/b', state: 'error', description: 'broke' }] }],
+        };
+        const fetchMock = stubPages(pages);
+        // The red check and the red status are only on page 2.
+        expect(await fetchGithubCi('https://github.com/foo/bar/pull/1', 'abc', 'tok')).toEqual({
+            state: 'failure',
+            failing: [{ name: 'late', detail: null }, { name: 'ci/b', detail: 'broke' }],
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(4);
+        stubPages({ ...pages, [`${B}/status?per_page=100&page=2`]: [500, {}] });
+        expect(await fetchGithubCi('https://github.com/foo/bar/pull/1', 'abc', 'tok')).toBeNull();
+        // A next link off the API base is never fetched: the token stays on api.github.com.
+        const off = stubPages({ ...pages, [`${B}/check-runs?per_page=100`]: [200, { check_runs: [pass] }, 'https://evil.example/repos/foo/bar/commits/abc/check-runs?page=2'] });
+        expect(await fetchGithubCi('https://github.com/foo/bar/pull/1', 'abc', 'tok')).toBeNull();
+        expect(off.mock.calls.map(([u]) => String(u)).some((u) => u.startsWith('https://evil.example'))).toBe(false);
+        // A server whose next link never ends: given up after 50 pages.
+        const loop = stubPages({ ...pages, [`${B}/check-runs?per_page=100`]: [200, { check_runs: [pass] }, `${B}/check-runs?per_page=100`] });
+        expect(await fetchGithubCi('https://github.com/foo/bar/pull/1', 'abc', 'tok')).toBeNull();
+        expect(loop.mock.calls.filter(([u]) => String(u).includes('/check-runs'))).toHaveLength(50);
+    });
+
     it('fetchGithubCi tolerates missing arrays, and is null when either lookup fails or the URL is not a PR', async () => {
         stubRoutes({ '/check-runs': {}, '/status': {} });
         expect(await fetchGithubCi('https://github.com/foo/bar/pull/1', 'abc', 'tok')).toEqual({ state: null, failing: [] });

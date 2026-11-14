@@ -78,6 +78,9 @@ export function combineCi(checkRuns: GithubCheckRun[], statuses: GithubCommitSta
     return { state: seen > 0 ? 'success' : null, failing };
 }
 
+/** Pages of CI results read per commit before the read gives up as null: a server whose pages never end can't loop forever. */
+export const CI_MAX_PAGES = 50;
+
 /** The Task-level cap on automatic CI fix runs; past it Atlas only tells the Owner. */
 export const MAX_CI_FIX_ATTEMPTS = 2;
 
