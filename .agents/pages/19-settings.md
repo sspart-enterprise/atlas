@@ -18,7 +18,7 @@
 >
 > **Settings becomes Preferences (2026-10-28).** The page (route still
 > `/settings`) is titled **Preferences** and holds only personal tabs: Profile,
-> Notifications, Help & About. The org-level tabs moved under Admin (org admins
+> Notifications, Jira. The org-level tabs moved under Admin (org admins
 > only, hidden from members): Shared Secrets → `/admin/secrets`, Model Registry
 > → `/admin/models` ([45-admin-org-settings](45-admin-org-settings.md));
 > an old `?tab=secrets|models` link redirects there. Jira went to Admin → Jira
@@ -29,7 +29,7 @@
 **Route:** `/settings` • **Component:** `packages/web/src/pages/Settings.tsx` • **Slug:** `settings`
 
 ## Purpose
-4 personal tabs: Profile, Notifications, Jira, Help & About. Tab is URL-controlled via `?tab=profile|notifications|jira|help` (default `profile`; an unknown key, including the removed `environment`, falls back to `profile`; `secrets|models` redirect to their Admin page; the old `/admin/jira` redirects to `?tab=jira`, and Jira sync-failure notifications link here). Subtitle: `{display_name} · org admin|member · {org_name}`. The legacy "Allowed Tools" tab was removed by B14 (`d3cc9bf`) — spawned CLIs now inherit Owner's user-level MCP config wholesale. Legacy `?tab=telegram` URLs redirect to `notifications` so old bookmarks still work.
+3 personal tabs: Profile, Notifications, Jira. Tab is URL-controlled via `?tab=profile|notifications|jira` (default `profile`; the old `?tab=help` redirects to [`/about`](48-about.md); an unknown key, including the removed `environment`, falls back to `profile`; `secrets|models` redirect to their Admin page; the old `/admin/jira` redirects to `?tab=jira`, and Jira sync-failure notifications link here). Subtitle: `{display_name} · org admin|member · {org_name}`. The legacy "Allowed Tools" tab was removed by B14 (`d3cc9bf`) — spawned CLIs now inherit Owner's user-level MCP config wholesale. Legacy `?tab=telegram` URLs redirect to `notifications` so old bookmarks still work.
 
 ## States
 - **Loading**: page-level spinner while `useSettings().isLoading`
@@ -98,8 +98,8 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
 - ~~**Sources**~~ — **moved to the project** (migration 010). A source is one JQL + workflow + repos combo and now lives on Project Detail's **Jira** tab (`ProjectJiraCard`, see [`03-project-detail`](03-project-detail.md)). The Import subtitle points there. Only your connection, poll interval, extra fields and **Sync now** live here. `PUT /api/me/jira` no longer accepts `sources` at all — the schema is `.strict()`, so a stale caller gets a 400.
 - **Disconnect** (confirm dialog "Disconnect Jira?") → `DELETE /api/me/jira`: forgets your site, email and token and stops syncing your sources; imported Tasks, your sources, the poll interval and extra fields stay.
 
-## Tab 4 — Help & About (`HelpAboutTab`)
-**About Atlas** — the server version from `useAbout()` (`GET /api/about`; was a hard-coded `1.0.0`) with a **Release info** link to [`/about`](48-about.md), plus the repository and docs links, and **Show the Get started checklist** (signed in) which clears this browser's `atlas.getStarted.dismissed.<userId>` key and goes to the Dashboard. **Report a bug** — one **Open GitHub Issues** button to `https://github.com/sspartorg/atlas/issues` (new tab). The `ATLAS_FEEDBACK_URL` override went with the Environment tab (no fetch, nothing to configure).
+## Help & About
+Moved out of Preferences to its own page, [`/about`](48-about.md), the last sidenav row.
 
 ## Why these affordances exist
 - **Preferences vs org settings** — Notification channels, quiet hours and how you look are yours; org settings change the install for everyone, so only org admins change them.
@@ -113,7 +113,6 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
 - `useSettings` (org name in the subtitle), `useCurrentUser` (role + name)
 - `usePreferences`, `useUpdatePreferences` (Profile name/accent, Notifications tab)
 - `useJiraConfig`, `useUpdateJiraConfig`, `useTestJira`, `useSyncJira`, `useRevealJiraToken`, `useDisconnectJira` (Jira tab)
-- `useAbout` (Help & About version)
 - `useToast`
 
 ## API endpoints touched
@@ -121,7 +120,6 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
 - `GET /api/auth/me`
 - `GET/PATCH /api/me/preferences`, `POST /api/me/preferences/{notify-test,reveal-token,reveal-webhook}`
 - `GET/PUT/DELETE /api/me/jira`, `POST /api/me/jira/{test,sync,reveal-token}` (Jira tab)
-- `GET /api/about` (Help & About tab)
 
 ## Permissions / guards
 - Signed-in users only (`AuthGate`).

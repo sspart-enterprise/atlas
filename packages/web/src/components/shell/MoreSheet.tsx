@@ -59,14 +59,15 @@ const ITEMS: MoreItem[] = [
     { key: 'reminders', label: 'Reminders', icon: 'alarm', path: '/reminders' },
     { key: 'guardrails', label: 'Guard-rails', icon: 'shield', path: '/guardrails' },
     { key: 'settings', label: 'Preferences', icon: 'settings', path: '/settings' },
-    { key: 'about', label: 'About', icon: 'info', path: '/about' },
+    { key: 'about', label: 'Help & About', icon: 'help', path: '/about' },
 ];
 
 export function MoreSheet({ open, onClose }: Props) {
     const navigate = useNavigate();
     const confirmLeave = useConfirmLeave();
     const counts = useSidenavCounts();
-    const items = useCurrentUser()?.org_role === 'admin' ? [...ITEMS, ADMIN_NAV_ITEM] : ITEMS;
+    // Admin goes just above Help & About, which stays last (sidenav parity).
+    const items = useCurrentUser()?.org_role === 'admin' ? [...ITEMS.slice(0, -1), ADMIN_NAV_ITEM, ...ITEMS.slice(-1)] : ITEMS;
 
     const go = (path: string) => {
         onClose();
@@ -222,7 +223,7 @@ export function MoreSheet({ open, onClose }: Props) {
                         <Box
                             component="button"
                             type="button"
-                            onClick={() => go('/settings?tab=help')}
+                            onClick={() => go('/about')}
                             sx={{
                                 color: ATLAS_PALETTE.brandBlue,
                                 textDecoration: 'none',

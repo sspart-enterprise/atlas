@@ -388,7 +388,7 @@ Every Users read and write filters `password_hash IS NULL`: a break-glass (local
 **Budget guard (Wave 1).** `assertWithinBudget()` (403 `forbidden`, `Over budget: <who>'s monthly budget is used up. New work starts next month, or when an admin raises the budget.`; inside a request `details.hint` is the `budget_blocked` `IFailureHint` for the caller's role — Wave 11; dispatch skips the lookup) runs on the four start routes `POST /api/run` (the caller + `project_id`), `POST /api/cli/sessions` (the caller + project, before any worktree), `POST /api/cli/sessions/standalone` (the caller, no project) and `POST /api/cli/sessions/:id/resume` (the session's user + project), and on top-level `startWorkflowRun` (so `POST /api/workflows/:id/runs` and the AI scaffold answer 403 too). Dispatch: org budget over → the pass starts nothing and reports nothing; a Task over its project/user budget stays queued with no failure notification. Running and parked work continues: next steps, sub-task runs, delivery, `POST /api/workflow-runs/:id/resume` and Owner replies are not gated.
 
 ### `routes/about.ts` — the server build
-**Why this group exists**: the About page and Preferences → Help & About show which build a server runs, so a bug report names it. Logic in `services/about.ts`.
+**Why this group exists**: the Help & About page (`/about`) shows which build a server runs, so a bug report names it. Logic in `services/about.ts`.
 
 | Method | Path | Purpose |
 |---|---|---|

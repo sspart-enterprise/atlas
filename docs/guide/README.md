@@ -643,11 +643,11 @@ is a **Script** step in the workflow, where you type the command and Atlas runs 
 - **Notifications** — the external channel (Telegram or Microsoft Teams) with a test message, browser
   push, per-event toggles, quiet hours, and the terminal-idle threshold.
 
-![Preferences — Help & About](images/doc-54-settings-help.png)
+![Help & About](images/doc-54-settings-help.png)
 
-- **Help & About** — version, stack, credits and the bug-report link. **Release info** opens
-  **About** (`/about`, also in the sidenav): the server's version, commit, build date, database
-  schema, runner protocol and Node version, with release notes, docs, source and issue links.
+**Help & About** (`/about`) is the last sidenav row, below Admin for org admins: the server's
+version, commit, build date, database schema, runner protocol and Node version; docs and source
+links; **Show the Get started checklist**; **Report a bug**; and credits.
 
 The org-level settings sit in the **Admin** hub (`/admin`), one sidenav entry that only org admins see.
 It lists its sections beside the page (a tab row above it on a phone), among them:

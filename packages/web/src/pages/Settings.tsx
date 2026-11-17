@@ -5,19 +5,17 @@ import Tab from '@mui/material/Tab';
 import CircularProgress from '@mui/material/CircularProgress';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
 import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
-import HelpOutlineRounded from '@mui/icons-material/HelpOutlineRounded';
 import SyncRounded from '@mui/icons-material/SyncRounded';
 import { useSettings } from '../hooks/useSettings.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { ProfileTab } from './settings/ProfileTab.js';
 import { NotificationsTab } from './settings/NotificationsTab.js';
-import { HelpAboutTab } from './settings/HelpAboutTab.js';
 import { JiraTab } from './settings/JiraTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 
-const TAB_KEYS = ['profile', 'notifications', 'jira', 'help'] as const;
+const TAB_KEYS = ['profile', 'notifications', 'jira'] as const;
 // These org-level tabs moved under Admin; old links follow them.
 const MOVED_TO_ADMIN = ['secrets', 'models'];
 type TabKey = (typeof TAB_KEYS)[number];
@@ -42,6 +40,8 @@ export function Settings() {
     const rawTab = searchParams.get('tab');
     const tab: TabKey = coerceTab(rawTab);
     if (rawTab && MOVED_TO_ADMIN.includes(rawTab)) return <Navigate to={`/admin/${rawTab}`} replace />;
+    // Help & About is its own page now, the last sidenav row.
+    if (rawTab === 'help') return <Navigate to="/about" replace />;
 
     function setTab(next: TabKey) {
         const params = new URLSearchParams(searchParams);
@@ -112,12 +112,6 @@ export function Settings() {
                         iconPosition="start"
                         icon={<SyncRounded sx={{ fontSize: 18 }} />}
                     />
-                    <Tab
-                        value="help"
-                        label="Help & About"
-                        iconPosition="start"
-                        icon={<HelpOutlineRounded sx={{ fontSize: 18 }} />}
-                    />
                 </Tabs>
             </Box>
 
@@ -125,7 +119,6 @@ export function Settings() {
             {tab === 'profile' && <ProfileTab />}
             {tab === 'notifications' && <NotificationsTab />}
             {tab === 'jira' && <JiraTab />}
-            {tab === 'help' && <HelpAboutTab />}
         </Box>
     );
 }

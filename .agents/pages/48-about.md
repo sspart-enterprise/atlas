@@ -1,9 +1,9 @@
-# About
+# Help & About
 
 **Route:** `/about` • **Component:** `packages/web/src/pages/About.tsx` • **Slug:** `48-about`
 
 ## Purpose
-Which build this server runs, for everyone (bug reports, support). Sidenav → **About** (icon `info`, after Preferences; also in the mobile More sheet). Preferences → Help & About links here as **Release info**.
+The one help page, for everyone: which build this server runs (bug reports, support), where the docs and source are, and the bug tracker. Sidenav → **Help & About** (icon `help`) is always the last row, below Admin for org admins; also last in the mobile More sheet, and the sidenav "Developed by" footer links here. Preferences no longer has a Help tab (`/settings?tab=help` redirects here).
 
 ## States
 - **Loading** — a skeleton in the Build card
@@ -11,18 +11,20 @@ Which build this server runs, for everyone (bug reports, support). Sidenav → *
 - **Loaded** — the facts below
 
 ## UI elements
-- `PageHeader` (icon `info`, "About Atlas", one-line subtitle); standard full-width wrapper.
-- **Build** card (`SettingsSection`, `FactRow` grid from `HelpAboutTab`), values in mono:
+- `PageHeader` (icon `help`, "Help & About", subtitle: what Atlas is); standard full-width wrapper.
+- **Build** card (`SettingsSection`, `FactRow` grid), values in mono:
   - **Version** — `version` · **Release notes** → `https://github.com/sspartorg/atlas/releases/tag/v{version}` (new tab)
   - **Commit** — `commit`, `—` when the image was built without `ATLAS_BUILD_SHA`
   - **Built** — `build_date` in local time, `—` when absent
   - **Database schema** — newest applied migration, e.g. `010_personal_jira`
   - **Runner** — `protocol {runner_version}` (`RUNNER_PROTOCOL_VERSION`; runners on another protocol are refused)
   - **Node** — the server's Node version
-- **Links** card: **Docs** (docs on GitHub), **Source** (github.com/sspartorg/atlas), **Report an issue** (GitHub Issues) — all new tab.
+- **Help** card: **Documentation** and **Source** links, then **Open on GitHub**, **Open docs** and (signed in) **Show the Get started checklist**, which clears this browser's `atlas.getStarted.dismissed.<userId>` key and goes to the Dashboard.
+- **Report a bug** card: **Open GitHub Issues** (new tab).
+- **Credits** card: author, built with, stack, timeline, scope.
 
 ## Hooks used
-- `useAbout` (`staleTime: Infinity` — the build changes only on a deploy)
+- `useAbout` (`staleTime: Infinity` — the build changes only on a deploy), `useCurrentUser`
 
 ## API endpoints touched
 - `GET /api/about`

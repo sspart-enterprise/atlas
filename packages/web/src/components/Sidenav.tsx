@@ -102,16 +102,18 @@ const NAV_GROUPS: NavGroup[] = [
             { key: 'runners', icon: 'dns', label: 'My runners', path: '/runners' },
             { key: 'guardrails', icon: 'shield', label: 'Guard-rails', path: '/guardrails' },
             { key: 'settings', icon: 'settings', label: 'Preferences', path: '/settings' },
-            { key: 'about', icon: 'info', label: 'About', path: '/about' },
         ],
     },
 ];
 
 // One row for every `/admin/*` page: org admins only; members never see it.
 export const ADMIN_NAV_ITEM: NavItem = { key: 'admin', icon: 'policy', label: 'Admin', path: '/admin' };
-const ADMIN_GROUPS: NavGroup[] = NAV_GROUPS.map((g) =>
-    g.group === 'Alerts & Admin' ? { ...g, items: [...g.items, ADMIN_NAV_ITEM] } : g
-);
+// Always the last row, below Admin for admins.
+const ABOUT_NAV_ITEM: NavItem = { key: 'about', icon: 'help', label: 'Help & About', path: '/about' };
+const withTail = (tail: NavItem[]): NavGroup[] =>
+    NAV_GROUPS.map((g) => (g.group === 'Alerts & Admin' ? { ...g, items: [...g.items, ...tail] } : g));
+const MEMBER_GROUPS = withTail([ABOUT_NAV_ITEM]);
+const ADMIN_GROUPS = withTail([ADMIN_NAV_ITEM, ABOUT_NAV_ITEM]);
 
 interface SidenavProps {
     onNavigate?: () => void;
@@ -123,7 +125,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
     const counts = useSidenavCounts();
     const confirmLeave = useConfirmLeave();
     const isAdmin = useCurrentUser()?.org_role === 'admin';
-    const groups = isAdmin ? ADMIN_GROUPS : NAV_GROUPS;
+    const groups = isAdmin ? ADMIN_GROUPS : MEMBER_GROUPS;
 
     const go = (path: string) =>
         confirmLeave(() => {
@@ -396,7 +398,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                 <Box
                     component="button"
                     type="button"
-                    onClick={() => go('/settings?tab=help')}
+                    onClick={() => go('/about')}
                     sx={{
                         color: ATLAS_PALETTE.sideText,
                         fontWeight: 500,

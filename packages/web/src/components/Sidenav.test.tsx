@@ -53,13 +53,21 @@ describe('Sidenav', () => {
         expect(await screen.findByTestId('nav-item-admin')).toHaveAttribute('aria-current', 'page');
     });
 
-    it('shows About to everyone, after Preferences', () => {
+    it('shows Help & About to everyone, as the last row (below Admin for admins)', async () => {
         countsMock.mockReturnValue({});
         server.use(...defaultHandlers);
-        renderWithProviders(<Sidenav />);
+        const { unmount } = renderWithProviders(<Sidenav />);
+        const admin = await screen.findByTestId('nav-item-admin');
         const about = screen.getByTestId('nav-item-about');
         expect(about).toHaveAttribute('href', '/about');
-        expect(screen.getByTestId('nav-item-settings').nextElementSibling).toBe(about);
+        expect(about).toHaveTextContent('Help & About');
+        expect(admin.nextElementSibling).toBe(about);
+        expect(about.nextElementSibling).toBeNull();
+        unmount();
+
+        server.use(http.get('http://localhost:3000/api/auth/me', () => HttpResponse.json(makeUser({ org_role: 'member' }))));
+        renderWithProviders(<Sidenav />);
+        await waitFor(() => expect(screen.getByTestId('nav-item-settings').nextElementSibling).toBe(screen.getByTestId('nav-item-about')));
     });
 
     it('asks before navigating away from a dirty draft', async () => {

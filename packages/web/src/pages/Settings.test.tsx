@@ -40,8 +40,19 @@ describe('Settings page', () => {
             'Profile',
             'Notifications',
             'Jira',
-            'Help & About',
         ]);
+    });
+
+    it('sends the old ?tab=help to the Help & About page', async () => {
+        server.use(...baseHandlers());
+        renderWithProviders(
+            <Routes>
+                <Route path="/settings" element={<Settings />} />
+                <Route path="/about" element={<div>about page</div>} />
+            </Routes>,
+            { initialEntries: ['/settings?tab=help'] }
+        );
+        expect(await screen.findByText('about page')).toBeInTheDocument();
     });
 
     it('opens your own Jira connection on ?tab=jira', async () => {

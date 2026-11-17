@@ -13,7 +13,7 @@ describe('MoreSheet', () => {
         server.use(...defaultHandlers);
         renderWithProviders(<MoreSheet open onClose={vi.fn()} />);
         expect(await screen.findByText('Admin')).toBeInTheDocument();
-        expect(screen.getByText('About')).toBeInTheDocument();
+        expect(screen.getByText('Help & About')).toBeInTheDocument();
     });
 
     it('hides the Admin pages from a member (hidden, not greyed)', async () => {
@@ -25,7 +25,7 @@ describe('MoreSheet', () => {
         expect(await screen.findByText('Preferences')).toBeInTheDocument();
         await new Promise((r) => setTimeout(r, 50));
         expect(screen.queryByText('Admin')).not.toBeInTheDocument();
-        expect(screen.getByText('About')).toBeInTheDocument();
+        expect(screen.getByText('Help & About')).toBeInTheDocument();
     });
 
     it('renders nav items when open', () => {

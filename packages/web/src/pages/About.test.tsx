@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
+import { Route, Routes } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { server } from '../test-setup.js';
@@ -10,7 +11,7 @@ describe('About', () => {
     it('shows the server build and links its release notes', async () => {
         server.use(...defaultHandlers);
         renderWithProviders(<About />);
-        expect(screen.getByRole('heading', { name: 'About Atlas' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Help & About' })).toBeInTheDocument();
         expect(await screen.findByText('1.0.0')).toBeInTheDocument();
         expect(screen.getByText('abc1234')).toBeInTheDocument();
         expect(screen.getByText('010_personal_jira')).toBeInTheDocument();
@@ -20,10 +21,27 @@ describe('About', () => {
             'href',
             'https://github.com/sspartorg/atlas/releases/tag/v1.0.0'
         );
-        expect(screen.getByRole('link', { name: 'GitHub Issues' })).toHaveAttribute(
-            'href',
-            'https://github.com/sspartorg/atlas/issues'
+        const issues = screen.getByRole('link', { name: /Open GitHub Issues/i });
+        expect(issues).toHaveAttribute('href', 'https://github.com/sspartorg/atlas/issues');
+        expect(issues).toHaveAttribute('target', '_blank');
+        expect(screen.getByRole('link', { name: /github\.com\/sspartorg\/atlas/i })).toBeInTheDocument();
+        expect(screen.getByText('Credits')).toBeInTheDocument();
+    });
+
+    // W11 Task 13: Help restores a hidden Get started checklist and goes home.
+    it('Show the Get started checklist clears the key and navigates to /', async () => {
+        server.use(...defaultHandlers);
+        window.localStorage.setItem('atlas.getStarted.dismissed.u1', '1');
+        renderWithProviders(
+            <Routes>
+                <Route path="/about" element={<About />} />
+                <Route path="/" element={<div>home page</div>} />
+            </Routes>,
+            { initialEntries: ['/about'] }
         );
+        fireEvent.click(await screen.findByRole('button', { name: 'Show the Get started checklist' }));
+        expect(await screen.findByText('home page')).toBeInTheDocument();
+        expect(window.localStorage.getItem('atlas.getStarted.dismissed.u1')).toBeNull();
     });
 
     it('shows a dash for a build without a commit or date', async () => {
