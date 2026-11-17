@@ -14,11 +14,9 @@ import { AuthCard } from '../components/AuthCard.js';
 import { LicenseKeyField } from '../components/LicenseKeyField.js';
 import { useCompleteSetup } from '../hooks/useAuth.js';
 
-const STEPS = ['Setup token', 'Admin account', 'License', 'Single sign-on', 'Organisation'];
+const STEPS = ['Setup token', 'Admin account', 'License', 'Organisation'];
 const MIN_PASSWORD = 12;
 const BROWSER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-
-const EMPTY_SSO = { issuer: '', client_id: '', client_secret: '', domains: '', admin_group: '' };
 
 function setupErrorCopy(error: unknown): string | null {
     if (!error) return null;
@@ -44,20 +42,12 @@ export function Setup() {
         if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }, []);
     const [admin, setAdmin] = useState({ email: '', display_name: '', password: '' });
-    const [sso, setSso] = useState(EMPTY_SSO);
-    const [useSso, setUseSso] = useState(false);
     const [license, setLicense] = useState('');
     const [orgName, setOrgName] = useState('');
     const [timezone, setTimezone] = useState(BROWSER_ZONE);
 
     const next = () => setStep((s) => s + 1);
     const back = () => setStep((s) => s - 1);
-    const ssoComplete =
-        !!sso.issuer &&
-        !!sso.client_id &&
-        !!sso.client_secret &&
-        !!sso.domains.trim() &&
-        !!sso.admin_group;
     const adminComplete =
         !!admin.email && !!admin.display_name.trim() && admin.password.length >= MIN_PASSWORD;
 
@@ -68,20 +58,6 @@ export function Setup() {
             org_name: orgName,
             scheduling_timezone: timezone,
             ...(license.trim() ? { license: license.trim() } : {}),
-            ...(useSso
-                ? {
-                      oidc: {
-                          issuer: sso.issuer,
-                          client_id: sso.client_id,
-                          client_secret: sso.client_secret,
-                          allowed_domains: sso.domains
-                              .split(',')
-                              .map((d) => d.trim())
-                              .filter(Boolean),
-                          admin_group: sso.admin_group,
-                      },
-                  }
-                : {}),
         };
         complete.mutate(body, { onSuccess: () => navigate('/', { replace: true }) });
     };
@@ -92,14 +68,12 @@ export function Setup() {
         !!token.trim(),
         adminComplete,
         !!license.trim(),
-        ssoComplete,
         !!orgName.trim() && !complete.isPending,
     ][step];
     const onSubmit = (e: FormEvent) => {
         e.preventDefault();
         if (!canAdvance) return;
-        if (step === 3) setUseSso(true);
-        if (step === 4) finish();
+        if (step === 3) finish();
         else next();
     };
 
@@ -166,42 +140,6 @@ export function Setup() {
                 )}
                 {step === 3 && (
                     <>
-                        <Typography variant="body2" color="text.secondary">
-                            Optional. Connect an OIDC identity provider so people sign in with their
-                            work account.
-                        </Typography>
-                        <TextField
-                            label="Issuer URL"
-                            value={sso.issuer}
-                            onChange={(e) => setSso({ ...sso, issuer: e.target.value })}
-                        />
-                        <TextField
-                            label="Client ID"
-                            value={sso.client_id}
-                            onChange={(e) => setSso({ ...sso, client_id: e.target.value })}
-                        />
-                        <TextField
-                            label="Client secret"
-                            type="password"
-                            value={sso.client_secret}
-                            onChange={(e) => setSso({ ...sso, client_secret: e.target.value })}
-                        />
-                        <TextField
-                            label="Allowed domains"
-                            value={sso.domains}
-                            onChange={(e) => setSso({ ...sso, domains: e.target.value })}
-                            helperText="Comma-separated, e.g. acme.com, acme.io"
-                        />
-                        <TextField
-                            label="Admin group"
-                            value={sso.admin_group}
-                            onChange={(e) => setSso({ ...sso, admin_group: e.target.value })}
-                            helperText="Members of this IdP group become org admins."
-                        />
-                    </>
-                )}
-                {step === 4 && (
-                    <>
                         <TextField
                             label="Organisation name"
                             value={orgName}
@@ -222,6 +160,10 @@ export function Setup() {
                                 />
                             )}
                         />
+                        <Alert severity="info">
+                            Single sign-on is set up after you sign in, under Admin → SSO. It
+                            supports OpenID Connect and SAML 2.0.
+                        </Alert>
                     </>
                 )}
 
@@ -257,18 +199,8 @@ export function Setup() {
                             Skip
                         </Button>
                     )}
-                    {step === 3 && (
-                        <Button
-                            onClick={() => {
-                                setUseSso(false);
-                                next();
-                            }}
-                        >
-                            Skip
-                        </Button>
-                    )}
                     <Button type="submit" variant="contained" disabled={!canAdvance}>
-                        {step === 4 ? 'Finish setup' : 'Next'}
+                        {step === 3 ? 'Finish setup' : 'Next'}
                     </Button>
                 </Stack>
             </Stack>

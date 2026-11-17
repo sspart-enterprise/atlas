@@ -3,10 +3,10 @@
 **Route:** `/setup` • **Component:** `packages/web/src/pages/Setup.tsx` • **Slug:** `37-setup`
 
 ## Purpose
-First-run wizard for a fresh install. Proves the operator holds the setup token the server printed, creates the first org admin (a break-glass password account), optionally installs the licence, optionally connects OIDC single sign-on, and names the org. On success the server sets the session cookie and the page goes to `/`.
+First-run wizard for a fresh install. Proves the operator holds the setup token the server printed, creates the first org admin (a break-glass password account), optionally installs the licence, and names the org. Single sign-on is not part of setup: it is configured after sign-in in Admin → SSO (OIDC or SAML). On success the server sets the session cookie and the page goes to `/`.
 
 ## States
-- **Steps 1–5** — MUI `Stepper` (alternative labels): Setup token · Admin account · License · Single sign-on · Organisation
+- **Steps 1–4** — MUI `Stepper` (alternative labels): Setup token · Admin account · License · Organisation
 - **Submitting** — Finish setup disabled while `POST /setup` is in flight
 - **Keyboard** — the steps are one form: Enter does what the step's primary button (Next / Finish setup) does, and nothing while that button is disabled. The license key field is multiline, so Enter there adds a line. Email is focused when the Admin account step opens.
 - **Error** — red `Alert` under the form on the last step
@@ -25,13 +25,10 @@ First-run wizard for a fresh install. Proves the operator holds the setup token 
 - `LicenseKeyField`: **License key** multiline TextField (mono) + **Upload license file** button (hidden `<input type="file">`, `.lic/.txt/.key`; the file's text, trimmed, fills the key)
 - **Back** · **Skip** (clears the key; no `license` in the payload) · **Next** (disabled until a key is present; sends `license`)
 
-**4 · Single sign-on** (optional)
-- **Issuer URL**, **Client ID**, **Client secret**, **Allowed domains** (comma-separated → `allowed_domains: string[]`), **Admin group** (IdP group whose members become org admins)
-- **Back** · **Skip** (no `oidc` in the payload) · **Next** (disabled until all five are filled; sends `oidc`)
-
-**5 · Organisation**
+**4 · Organisation**
 - **Organisation name** TextField
 - **Timezone** `Autocomplete` over `Intl.supportedValuesOf('timeZone')`, defaulting to the browser's zone — becomes `scheduling_timezone`
+- Info `Alert`: SSO is set up after sign-in under Admin → SSO, OpenID Connect or SAML 2.0
 - **Back** · **Finish setup** (submit)
 
 ## Why these affordances exist
@@ -39,7 +36,7 @@ First-run wizard for a fresh install. Proves the operator holds the setup token 
 - **Password ≥ 12** — Mirrors `SetupSchema`; the admin account is the way back in when OIDC is broken.
 - **License optional** — An unlicensed install works but has one seat (P1 ruling), so the admin can finish setup before the licence file arrives and upload it later in Admin → License.
 - **No pre-check of the key** — The key is verified by `POST /setup` itself (one public route, no oracle); a bad key fails the whole setup with 400 and nothing is created.
-- **Skip on SSO** — Small installs run on the break-glass account alone; SSO can be added later.
+- **No SSO step** — An OIDC-only step made SAML look unsupported; both live on Admin → SSO, and the wizard never sends `oidc` (the API still accepts it).
 
 ## Modals / drawers
 None.

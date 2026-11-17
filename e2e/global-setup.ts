@@ -149,7 +149,6 @@ async function bootstrapAdmin(apiLog: string): Promise<void> {
         await page.getByLabel(/^Password/).fill(E2E_ADMIN.password);
         await page.getByRole('button', { name: 'Next' }).click();
         await page.getByRole('button', { name: 'Skip' }).click(); // licence
-        await page.getByRole('button', { name: 'Skip' }).click(); // SSO
         await page.getByLabel('Organisation name').fill('E2E Org');
         await page.getByRole('button', { name: 'Finish setup' }).click();
         await page.waitForURL(`${E2E_ORIGIN}/`, { timeout: 30_000 });

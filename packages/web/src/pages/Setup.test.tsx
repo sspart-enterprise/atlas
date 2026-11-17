@@ -98,14 +98,13 @@ describe('Setup', () => {
         );
         expect(await screen.findByDisplayValue('file.token')).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Next' }));
-        await user.click(screen.getByRole('button', { name: 'Skip' }));
         await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
         expect(await screen.findByText(/License is not valid/)).toBeInTheDocument();
         expect(body.license).toBe('file.token');
     });
 
-    it('posts the SetupSchema shape without SSO when skipped, then goes home', async () => {
+    it('posts the SetupSchema shape without SSO, then goes home', async () => {
         let body: unknown = null;
         server.use(
             http.post(`${BASE}/setup`, async ({ request }) => {
@@ -117,7 +116,6 @@ describe('Setup', () => {
         const user = userEvent.setup();
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
-        await user.click(screen.getByRole('button', { name: 'Skip' }));
         await user.click(screen.getByRole('button', { name: 'Skip' }));
         await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
@@ -144,7 +142,6 @@ describe('Setup', () => {
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
         await user.click(screen.getByRole('button', { name: 'Skip' }));
-        await user.click(screen.getByRole('button', { name: 'Skip' }));
         await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         const zone = screen.getByRole('combobox', { name: 'Timezone' });
         await user.clear(zone);
@@ -155,35 +152,16 @@ describe('Setup', () => {
         expect(body.scheduling_timezone).toBe(pick);
     });
 
-    it('sends SSO with allowed domains split into a list', async () => {
-        const captured: { oidc?: unknown } = {};
-        server.use(
-            http.post(`${BASE}/setup`, async ({ request }) => {
-                Object.assign(captured, await request.json());
-                return HttpResponse.json(makeUser(), { status: 201 });
-            })
-        );
+    it('has no SSO step: the last step says SSO (OpenID Connect or SAML) is set up after sign-in', async () => {
         renderSetup();
         const user = userEvent.setup();
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
         await user.click(screen.getByRole('button', { name: 'Skip' }));
-        await fill(user, screen.getByLabelText(/issuer/i), 'https://idp.example.com');
-        await fill(user, screen.getByLabelText(/client id/i), 'cid');
-        await fill(user, screen.getByLabelText(/client secret/i), 'shh');
-        await fill(user, screen.getByLabelText(/allowed domains/i), 'acme.com, acme.io');
-        await fill(user, screen.getByLabelText(/admin group/i), 'atlas-admins');
-        await user.click(screen.getByRole('button', { name: 'Next' }));
-        await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
-        await user.click(screen.getByRole('button', { name: 'Finish setup' }));
-        await screen.findByText('home');
-        expect(captured.oidc).toEqual({
-            issuer: 'https://idp.example.com',
-            client_id: 'cid',
-            client_secret: 'shh',
-            allowed_domains: ['acme.com', 'acme.io'],
-            admin_group: 'atlas-admins',
-        });
+        expect(screen.getByLabelText(/organisation name/i)).toBeInTheDocument();
+        expect(screen.queryByLabelText(/issuer/i)).not.toBeInTheDocument();
+        expect(screen.getByText(/under Admin → SSO\. It\s+supports OpenID Connect and SAML 2\.0/)).toBeInTheDocument();
+        expect(screen.queryByText('Single sign-on', { selector: '.MuiStepLabel-label' })).not.toBeInTheDocument();
     });
 
     it.each([
@@ -199,7 +177,6 @@ describe('Setup', () => {
         const user = userEvent.setup();
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
-        await user.click(screen.getByRole('button', { name: 'Skip' }));
         await user.click(screen.getByRole('button', { name: 'Skip' }));
         await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
