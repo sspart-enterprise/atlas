@@ -965,7 +965,7 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         // Same machine: the configured proxy port is taken, and the message says why.
         const second = runRunner('laptop', a.m);
         expect(await second.exited).toBe(1);
-        expect(second.out).toContain(`Port ${a.m.proxyPort} (this runner's local MCP proxy) is in use. Is runner "laptop" already running?`);
+        expect(second.out).toContain(`Port ${a.m.proxyPort} (this runner's local MCP proxy) is in use: runner "laptop" may already be running`);
         // Another machine holding the same token (another instance id): the server refuses it.
         const ws = new WebSocket(`${url.replace(/^http/, 'ws')}/api/runners/connect`, { headers: { Authorization: `Bearer ${a.token}` } } as unknown as string[]);
         const got: string[] = [];

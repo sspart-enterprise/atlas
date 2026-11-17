@@ -5,7 +5,7 @@ import { configureRunner } from './configure.js';
 
 const USAGE = `atlas-runner — runs Atlas jobs on this machine with your own git, gh and AI CLI logins.
 
-  atlas-runner configure --url <server> --name <name> --workspace <folder> [--proxy-port 4500]
+  atlas-runner configure --url <server> --name <name> --workspace <folder> [--proxy-port <port>]
   atlas-runner run --name <name>
 `;
 

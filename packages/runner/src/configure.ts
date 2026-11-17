@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { homedir, hostname } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import type { CliDialect, IRunnerDeviceCode, IRunnerDeviceToken } from '@atlas/shared';
-import { saveConfig, type IRunnerConfig } from './config.js';
+import { runnerHome, saveConfig, type IRunnerConfig } from './config.js';
 import { ENV_FILE_HEADER } from './env-file.js';
 import { probeCapabilities } from './probe.js';
 
@@ -93,6 +94,50 @@ async function registerMcp(config: IRunnerConfig, opts: IConfigureOptions, log: 
     }
 }
 
+// Above the Atlas API's own MCP host (4500, ADR 0006), so a runner on the
+// server's machine never collides with it.
+const FIRST_PROXY_PORT = 4510;
+
+function savedProxyPorts(): Map<string, number> {
+    const ports = new Map<string, number>();
+    const home = runnerHome();
+    if (!existsSync(home)) return ports;
+    for (const name of readdirSync(home)) {
+        try {
+            const port = (JSON.parse(readFileSync(join(home, name, 'config.json'), 'utf8')) as IRunnerConfig).proxy_port;
+            if (port) ports.set(name, port);
+        } catch {
+            // Not a runner folder, or a config we cannot read: it holds no port.
+        }
+    }
+    return ports;
+}
+
+function isFree(port: number): Promise<boolean> {
+    return new Promise((done) => {
+        const probe = createServer();
+        probe.once('error', () => done(false));
+        probe.listen(port, '127.0.0.1', () => probe.close(() => done(true)));
+    });
+}
+
+/**
+ * No --proxy-port: keep this name's saved port when it is still free (the AI
+ * CLIs' `atlas` entry stays valid), else the first free port from 4510 that no
+ * other runner on this machine has saved.
+ */
+async function pickProxyPort(name: string): Promise<number> {
+    const saved = savedProxyPorts();
+    const own = saved.get(name);
+    saved.delete(name);
+    const taken = new Set(saved.values());
+    if (own && !taken.has(own) && (await isFree(own))) return own;
+    for (let port = FIRST_PROXY_PORT; port < 65536; port++) {
+        if (!taken.has(port) && (await isFree(port))) return port;
+    }
+    throw new Error('No free port for the runner proxy. Configure with --proxy-port <port>.');
+}
+
 /**
  * `atlas-runner configure`: a device-code flow, so no secret is
  * ever copied by hand. The user approves the code in a browser where they are
@@ -116,7 +161,7 @@ export async function configureRunner(opts: IConfigureOptions): Promise<IRunnerC
             runner_id: answer.runner_id,
             token: answer.token,
             workspace: resolve(opts.workspace),
-            proxy_port: opts.proxyPort ?? 4500,
+            proxy_port: opts.proxyPort ?? (await pickProxyPort(answer.name)),
         };
         const file = saveConfig(config);
         const envPath = join(dirname(file), 'env');

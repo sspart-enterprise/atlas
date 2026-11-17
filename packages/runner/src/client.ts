@@ -114,9 +114,10 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
     mkdirSync(opts.workspace, { recursive: true });
     const proxyPort = opts.proxyPort ?? 4500;
     const proxy: IMcpProxy = await startMcpProxy(opts.url, proxyPort).catch((err: NodeJS.ErrnoException) => {
-        // The proxy port is per configured name, so this is nearly always the same runner started twice.
         if (err.code === 'EADDRINUSE') {
-            throw new Error(`Port ${proxyPort} (this runner's local MCP proxy) is in use. Is runner "${opts.name}" already running? Otherwise configure it with another --proxy-port.`);
+            throw new Error(
+                `Port ${proxyPort} (this runner's local MCP proxy) is in use: runner "${opts.name}" may already be running, or another program holds it (the Atlas server's MCP uses 4500). Run configure again without --proxy-port to pick a free port.`,
+            );
         }
         throw err;
     });

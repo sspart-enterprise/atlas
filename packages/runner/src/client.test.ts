@@ -460,7 +460,7 @@ describe('runner client', () => {
         await new Promise<void>((r) => blocker.listen(0, '127.0.0.1', () => r()));
         const { port } = blocker.address() as AddressInfo;
         const { opts } = base('http://127.0.0.1:1', { proxyPort: port });
-        await expect(startRunner(opts)).rejects.toThrow(`Port ${port} (this runner's local MCP proxy) is in use. Is runner "laptop" already running?`);
+        await expect(startRunner(opts)).rejects.toThrow(`Port ${port} (this runner's local MCP proxy) is in use: runner "laptop" may already be running`);
         // Any other failure is passed through as it is.
         await expect(startRunner(base('http://127.0.0.1:1', { proxyPort: -1 }).opts)).rejects.toThrow(/port/i);
         blocker.close();

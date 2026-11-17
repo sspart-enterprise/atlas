@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer as createNetServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -56,7 +56,8 @@ describe('atlas-runner configure', () => {
         answers = [{ status: 'pending' }, { status: 'approved', runner_id: 'r-1', token: 'atrn_secret', name: 'laptop' }];
         const lines: string[] = [];
         const config = await configureRunner({ url: `${base}//`, name: 'laptop', workspace: 'rel-ws', intervalMs: 5, clis: { claude: false, copilot: false }, log: (l) => lines.push(l) });
-        expect(config).toEqual({ url: base, name: 'laptop', runner_id: 'r-1', token: 'atrn_secret', workspace: resolve('rel-ws'), proxy_port: 4500 });
+        expect(config).toEqual({ url: base, name: 'laptop', runner_id: 'r-1', token: 'atrn_secret', workspace: resolve('rel-ws'), proxy_port: expect.any(Number) });
+        expect(config.proxy_port).toBeGreaterThanOrEqual(4510);
         expect(lines[0]).toBe(`Open ${base}/runners/connect and enter code  ABCD-1234`);
         expect(lines.at(-2)).toMatch(/real AI CLIs .*ATLAS_AI_ENABLED=false/);
         expect(lines.at(-1)).toBe('Start it with: atlas-runner run --name laptop');
@@ -76,6 +77,31 @@ describe('atlas-runner configure', () => {
             expect(write).toHaveBeenCalledWith(expect.stringContaining('ABCD-1234'));
         } finally {
             write.mockRestore();
+        }
+    });
+
+    it('with no --proxy-port, keeps its own free saved port, else picks a free one no other runner saved', async () => {
+        const opts = { url: base, workspace: root, intervalMs: 1, clis: { claude: false, copilot: false }, log: () => undefined };
+        answers = [{ status: 'approved', runner_id: 'r-a', token: 't', name: 'auto-a' }];
+        const a = (await configureRunner({ ...opts, name: 'auto-a' })).proxy_port;
+        expect(a).toBeGreaterThanOrEqual(4510);
+        // Re-configuring keeps the port, so the CLIs' atlas entry stays valid.
+        answers = [{ status: 'approved', runner_id: 'r-a', token: 't', name: 'auto-a' }];
+        expect((await configureRunner({ ...opts, name: 'auto-a' })).proxy_port).toBe(a);
+        // A second runner never takes a port the first one saved.
+        answers = [{ status: 'approved', runner_id: 'r-b', token: 't', name: 'auto-b' }];
+        const b = (await configureRunner({ ...opts, name: 'auto-b' })).proxy_port;
+        expect(b).not.toBe(a);
+        // Its own saved port held by another program: it moves.
+        const holder = createNetServer();
+        await new Promise<void>((r) => holder.listen(b, '127.0.0.1', () => r()));
+        try {
+            answers = [{ status: 'approved', runner_id: 'r-b', token: 't', name: 'auto-b' }];
+            const moved = (await configureRunner({ ...opts, name: 'auto-b' })).proxy_port;
+            expect(moved).not.toBe(b);
+            expect(moved).not.toBe(a);
+        } finally {
+            await new Promise((r) => holder.close(r));
         }
     });
 
@@ -127,7 +153,7 @@ describe('atlas-runner configure', () => {
         process.env['CLAUDE_CONFIG_DIR'] = join(dir, 'claude');
         process.env['COPILOT_HOME'] = join(dir, 'copilot');
         const lines: string[] = [];
-        const opts = { url: base, name: 'env', workspace: root, intervalMs: 1, log: (l: string) => lines.push(l), clis: { claude: true, copilot: true } };
+        const opts = { url: base, name: 'env', workspace: root, proxyPort: 4500, intervalMs: 1, log: (l: string) => lines.push(l), clis: { claude: true, copilot: true } };
         try {
             answers = [{ status: 'approved', runner_id: 'r-4', token: 't', name: 'env' }];
             await configureRunner(opts);
