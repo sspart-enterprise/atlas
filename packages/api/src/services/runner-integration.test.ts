@@ -59,6 +59,9 @@ async function registerRunner(cookie: string, name: string): Promise<{ token: st
         name,
         workspace: join(scratch, name),
         intervalMs: 50,
+        // Never the developer's real ~/.claude.json / ~/.copilot.
+        home: join(scratch, 'home'),
+        clis: { claude: false, copilot: false },
         log: (line) => {
             const m = /enter code\s+(\S+)/.exec(line);
             if (m?.[1]) code = m[1];
@@ -119,6 +122,8 @@ async function runOf(itemId: string) {
 }
 
 beforeAll(async () => {
+    // Runner configs go to the scratch folder, not the developer's ~/.atlas-runner.
+    process.env['ATLAS_RUNNER_HOME'] = join(scratch, 'runner-home');
     process.env['ATLAS_EXECUTION'] = 'runner';
     process.env['ATLAS_AI_ENABLED'] = 'false';
     process.env['ATLAS_WORKSPACE_PATH'] = join(scratch, 'server-workspace');
@@ -144,7 +149,7 @@ afterEach(async () => {
 
 afterAll(async () => {
     await app.close();
-    for (const k of ['ATLAS_CLAUDE_BINARY', 'ATLAS_EXECUTION', 'ATLAS_AI_ENABLED', 'ATLAS_WORKSPACE_PATH', 'ATLAS_RUNNER_SIM_STEP_MS', 'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL']) {
+    for (const k of ['ATLAS_CLAUDE_BINARY', 'ATLAS_RUNNER_HOME', 'ATLAS_EXECUTION', 'ATLAS_AI_ENABLED', 'ATLAS_WORKSPACE_PATH', 'ATLAS_RUNNER_SIM_STEP_MS', 'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL']) {
         if (savedEnv[k] === undefined) delete process.env[k];
         else process.env[k] = savedEnv[k];
     }
