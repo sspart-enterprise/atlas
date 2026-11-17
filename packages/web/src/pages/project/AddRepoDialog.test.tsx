@@ -358,8 +358,11 @@ describe('AddRepoDialog', () => {
         fireEvent.click(cloneButton());
         await screen.findByText('Cloning…');
 
-        pushSse({ type: 'clone_output', cloneId, output: 'Receiving objects: 100%' });
-        expect(await screen.findByText('Receiving objects: 100%')).toBeInTheDocument();
+        pushSse({ type: 'clone_output', cloneId, output: 'Receiving objects:  42% (420/1000)' });
+        await waitFor(() => expect(screen.getByTestId('clone-log')).toHaveTextContent('Receiving objects: 42% (420/1000)'));
+        // git's own percentage drives the bar; long lines scroll, never wrap.
+        expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
+        expect(getComputedStyle(screen.getByTestId('clone-log')).whiteSpace).toBe('pre');
 
         pushSse({ type: 'clone_completed', cloneId, status: 'ready', project: makeProject() });
         await waitFor(() => expect(onClose).toHaveBeenCalled());

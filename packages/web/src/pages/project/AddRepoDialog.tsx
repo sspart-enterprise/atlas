@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Dialog from '@mui/material/Dialog';
@@ -37,6 +37,15 @@ const MONO = '"JetBrains Mono", monospace';
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 type Mode = 'clone' | 'connect';
+
+// git's "Receiving objects:  42% (…)" progress, the newest one, for a determinate bar.
+function receivePercent(lines: string[]): number | null {
+    for (let i = lines.length - 1; i >= 0; i--) {
+        const m = lines[i]!.match(/Receiving objects:\s+(\d+)%/);
+        if (m) return Number(m[1]);
+    }
+    return null;
+}
 
 interface Props {
     projectId: string;
@@ -86,6 +95,11 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [connectError, setConnectError] = useState<ConnectError | null>(null);
     const job = useCloneJob(cloneId);
+    const terminalRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (terminalRef.current) terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
+    }, [job.lines.length]);
+    const percent = useMemo(() => receivePercent(job.lines), [job.lines]);
 
     const trimmedUrl = repoUrl.trim();
     const provider = gitProviderOf(trimmedUrl, {
@@ -185,7 +199,8 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
             aria-labelledby="add-repo-title"
             open
             onClose={busy ? undefined : onClose}
-            maxWidth="sm"
+            // Wide while cloning, so git's long lines fit the log.
+            maxWidth={cloneId ? 'md' : 'sm'}
             fullWidth
             PaperProps={{
                 sx: {
@@ -217,22 +232,43 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                 {job.errorDetail}
                             </Alert>
                         ) : (
-                            <LinearProgress sx={{ mb: 2 }} />
+                            <LinearProgress
+                                {...(percent !== null && job.status === 'cloning'
+                                    ? { variant: 'determinate', value: percent }
+                                    : {})}
+                                sx={{ mb: 2 }}
+                            />
                         )}
-                        <Box
+                        <Typography
                             sx={{
-                                fontFamily: MONO,
-                                fontSize: 11.5,
-                                color: ATLAS_PALETTE.slate70,
-                                bgcolor: ATLAS_PALETTE.slate08,
-                                borderRadius: '6px',
-                                p: 2,
-                                maxHeight: 200,
-                                overflowY: 'auto',
-                                whiteSpace: 'pre-wrap',
+                                fontSize: 11,
+                                fontWeight: 600,
+                                letterSpacing: '0.06em',
+                                textTransform: 'uppercase',
+                                color: ATLAS_PALETTE.slate60,
+                                mb: 1,
                             }}
                         >
-                            {job.lines.length > 0 ? job.lines.join('\n') : 'Cloning…'}
+                            git · live output
+                        </Typography>
+                        <Box
+                            ref={terminalRef}
+                            data-testid="clone-log"
+                            sx={{
+                                bgcolor: ATLAS_PALETTE.terminalBg,
+                                color: ATLAS_PALETTE.terminalFgOk,
+                                fontFamily: MONO,
+                                fontSize: 12,
+                                lineHeight: 1.6,
+                                borderRadius: '8px',
+                                p: 3,
+                                height: { xs: 240, sm: 320 },
+                                overflow: 'auto',
+                                // One git line per row; scroll sideways rather than wrap.
+                                whiteSpace: 'pre',
+                            }}
+                        >
+                            {job.lines.length > 0 ? job.lines.slice(-500).join('\n') : 'Cloning…'}
                         </Box>
                     </>
                 ) : (
