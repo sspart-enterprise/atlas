@@ -291,7 +291,9 @@ describe('Connect runner', () => {
         );
         renderWithProviders(<RunnerConnect />, { initialEntries: ['/runners/connect?code=KQ7M-2XPD'] });
         expect(await screen.findByText(/“laptop”/)).toBeInTheDocument();
-        await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
+        expect(screen.getByText('mia-mbp')).toBeInTheDocument();
+        expect(screen.getByText('macOS')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Connect runner' }));
         await waitFor(() => expect(body).toEqual({ user_code: 'KQ7M-2XPD', approve: true }));
     });
 
@@ -312,11 +314,12 @@ describe('Connect runner', () => {
         await userEvent.type(screen.getByRole('textbox', { name: 'Code' }), 'kq7m-2xpd');
         expect(screen.getByRole('textbox', { name: 'Code' })).toHaveValue('KQ7M-2XPD');
         expect((await screen.findByText(/to Mia Member\?/)).textContent).toBe('Connect runner “box” to Mia Member?');
-        expect(screen.getByText('KQ7M-2XPD · unknown OS')).toBeInTheDocument();
+        expect(screen.getByText('unknown OS')).toBeInTheDocument();
+        expect(screen.getByText('unknown')).toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: 'Deny' }));
         expect(await screen.findByText(/Denied. The runner will not connect./)).toBeInTheDocument();
         expect(body).toEqual({ user_code: 'KQ7M-2XPD', approve: false });
-        expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Connect runner' })).not.toBeInTheDocument();
     });
 
     it('shows why an approval failed', async () => {
@@ -328,7 +331,7 @@ describe('Connect runner', () => {
             http.post(`${BASE}/runners/approve`, () => HttpResponse.json({ error: 'Code already used' }, { status: 409 })),
         );
         renderWithProviders(<RunnerConnect />, { initialEntries: ['/runners/connect?code=KQ7M-2XPD'] });
-        await userEvent.click(await screen.findByRole('button', { name: 'Connect' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Connect runner' }));
         expect(await screen.findByText('Code already used')).toBeInTheDocument();
     });
 
@@ -368,7 +371,7 @@ describe('Connect runner', () => {
         expect(screen.getByText(/It will run Tasks from every project that allows shared runners/)).toBeInTheDocument();
         expect(screen.getByText('Comma-separated, for example: linux, gpu')).toBeInTheDocument();
         await userEvent.type(screen.getByRole('textbox', { name: 'Labels' }), 'Linux, gpu');
-        await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Connect runner' }));
         await waitFor(() => expect(approve).toHaveBeenCalledWith('KQ7M-2XPD', true, { labels: ['linux', 'gpu'] }));
         expect(await screen.findByText('All runners page')).toBeInTheDocument();
         approve.mockRestore();
@@ -391,7 +394,7 @@ describe('Connect runner', () => {
         await screen.findByText(/“build-01”/);
         await userEvent.click(screen.getByRole('checkbox', { name: /Shared runner/ }));
         await userEvent.type(screen.getByRole('textbox', { name: 'Labels' }), '-gpu');
-        expect(screen.getByRole('button', { name: 'Connect' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Connect runner' })).toBeDisabled();
         expect(approve).not.toHaveBeenCalled();
         approve.mockRestore();
     });
@@ -399,7 +402,7 @@ describe('Connect runner', () => {
     it('a personal approve sends no shared argument', async () => {
         const approve = vi.spyOn(api.runners, 'approve');
         mountConnect(makeUser({ id: 'u-a', org_role: 'admin' }));
-        await userEvent.click(await screen.findByRole('button', { name: 'Connect' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Connect runner' }));
         await waitFor(() => expect(approve).toHaveBeenCalledWith('KQ7M-2XPD', true, undefined));
         expect(await screen.findByText('My runners page')).toBeInTheDocument();
         approve.mockRestore();
