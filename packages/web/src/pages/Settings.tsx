@@ -13,7 +13,7 @@ import { ProfileTab } from './settings/ProfileTab.js';
 import { NotificationsTab } from './settings/NotificationsTab.js';
 import { JiraTab } from './settings/JiraTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { PageHeader } from '../components/PageHeader.js';
+import { PAGE_TABS_SX, PageHeader } from '../components/PageHeader.js';
 
 const TAB_KEYS = ['profile', 'notifications', 'jira'] as const;
 // These org-level tabs moved under Admin; old links follow them.
@@ -39,7 +39,8 @@ export function Settings() {
     const [searchParams, setSearchParams] = useSearchParams();
     const rawTab = searchParams.get('tab');
     const tab: TabKey = coerceTab(rawTab);
-    if (rawTab && MOVED_TO_ADMIN.includes(rawTab)) return <Navigate to={`/admin/${rawTab}`} replace />;
+    if (rawTab && MOVED_TO_ADMIN.includes(rawTab))
+        return <Navigate to={`/admin/${rawTab}`} replace />;
     // Help & About is its own page now, the last sidenav row.
     if (rawTab === 'help') return <Navigate to="/about" replace />;
 
@@ -76,23 +77,7 @@ export function Settings() {
                     onChange={(_, v: TabKey) => setTab(v)}
                     variant="scrollable"
                     scrollButtons={false}
-                    sx={{
-                        minHeight: 44,
-                        '& .MuiTabs-indicator': {
-                            backgroundColor: ATLAS_PALETTE.brandBlue,
-                            height: 2,
-                        },
-                        '& .MuiTab-root': {
-                            minHeight: 44,
-                            fontSize: 13,
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            color: ATLAS_PALETTE.slate60,
-                            gap: 1.5,
-                            '&.Mui-selected': { color: ATLAS_PALETTE.slate, fontWeight: 600 },
-                        },
-                        '& .MuiTab-iconWrapper': { mb: '0 !important', mr: 1 },
-                    }}
+                    sx={PAGE_TABS_SX}
                 >
                     <Tab
                         value="profile"

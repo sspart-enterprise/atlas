@@ -15,6 +15,7 @@ import { useCurrentUser } from '../hooks/useAuth.js';
 import { useLicenseStatus, useUploadLicense } from '../hooks/useLicense.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
+import { SettingsSection } from './settings/SettingsSection.js';
 
 const STATE_COPY: Record<LicenseState, string> = {
     unlicensed: 'No license installed',
@@ -25,12 +26,36 @@ const STATE_COPY: Record<LicenseState, string> = {
     read_only: 'Expired: read-only',
 };
 
-function Row({ label, value, mono = false }: { label: string; value: string | number; mono?: boolean }) {
+function Row({
+    label,
+    value,
+    mono = false,
+}: {
+    label: string;
+    value: string | number;
+    mono?: boolean;
+}) {
     return (
-        <Box sx={{ display: 'flex', gap: 2, py: 1, borderBottom: `1px solid ${ATLAS_PALETTE.slate10}` }}>
-            <Typography sx={{ width: 180, flexShrink: 0, fontSize: 13, color: ATLAS_PALETTE.slate60 }}>{label}</Typography>
+        <Box
+            sx={{
+                display: 'flex',
+                gap: 2,
+                py: 1,
+                borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+            }}
+        >
             <Typography
-                sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, wordBreak: 'break-all', ...(mono ? { fontFamily: TYPOGRAPHY.fontFamilyMono } : {}) }}
+                sx={{ width: 180, flexShrink: 0, fontSize: 13, color: ATLAS_PALETTE.slate60 }}
+            >
+                {label}
+            </Typography>
+            <Typography
+                sx={{
+                    fontSize: 13,
+                    color: ATLAS_PALETTE.slate,
+                    wordBreak: 'break-all',
+                    ...(mono ? { fontFamily: TYPOGRAPHY.fontFamilyMono } : {}),
+                }}
             >
                 {value}
             </Typography>
@@ -42,16 +67,16 @@ function StateAlert({ d }: { d: ILicenseDetail }) {
     if (d.state === 'unlicensed') {
         return (
             <Alert severity="info">
-                No license installed. People who already have an account keep signing in; nobody new can join
-                until a license is uploaded.
+                No license installed. People who already have an account keep signing in; nobody new
+                can join until a license is uploaded.
             </Alert>
         );
     }
     if (d.state === 'invalid') {
         return (
             <Alert severity="error">
-                The stored license is not valid ({d.error}). Only existing accounts can sign in until a new
-                license is uploaded.
+                The stored license is not valid ({d.error}). Only existing accounts can sign in
+                until a new license is uploaded.
             </Alert>
         );
     }
@@ -117,29 +142,42 @@ export function AdminLicense() {
                 title="License"
                 subtitle="Seats and expiry for this Atlas install."
                 actions={
-                    <Button variant="outlined" component="a" href={api.license.usageReportUrl()} download>
+                    <Button
+                        variant="outlined"
+                        component="a"
+                        href={api.license.usageReportUrl()}
+                        download
+                    >
                         Export usage report
                     </Button>
                 }
             />
-            <Stack spacing={3}>
-                <StateAlert d={d} />
-                <Details s={data} d={d} />
-                <Stack spacing={2}>
-                    <Typography variant="h6">{d.license_id ? 'Replace license' : 'Upload license'}</Typography>
-                    <LicenseKeyField value={key} onChange={setKey} />
-                    {upload.error && <Alert severity="error">{upload.error.message}</Alert>}
-                    {upload.isSuccess && !upload.isPending && <Alert severity="success">License installed.</Alert>}
-                    <Button
-                        variant="contained"
-                        sx={{ alignSelf: 'flex-start' }}
-                        disabled={!key.trim() || upload.isPending}
-                        onClick={() => upload.mutate(key.trim(), { onSuccess: () => setKey('') })}
-                    >
-                        Install license
-                    </Button>
+            <SettingsSection>
+                <Stack spacing={3}>
+                    <StateAlert d={d} />
+                    <Details s={data} d={d} />
+                    <Stack spacing={2}>
+                        <Typography variant="h6">
+                            {d.license_id ? 'Replace license' : 'Upload license'}
+                        </Typography>
+                        <LicenseKeyField value={key} onChange={setKey} />
+                        {upload.error && <Alert severity="error">{upload.error.message}</Alert>}
+                        {upload.isSuccess && !upload.isPending && (
+                            <Alert severity="success">License installed.</Alert>
+                        )}
+                        <Button
+                            variant="contained"
+                            sx={{ alignSelf: 'flex-start' }}
+                            disabled={!key.trim() || upload.isPending}
+                            onClick={() =>
+                                upload.mutate(key.trim(), { onSuccess: () => setKey('') })
+                            }
+                        >
+                            Install license
+                        </Button>
+                    </Stack>
                 </Stack>
-            </Stack>
+            </SettingsSection>
         </Box>
     );
 }

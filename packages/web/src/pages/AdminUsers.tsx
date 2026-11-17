@@ -24,6 +24,7 @@ import { useLicenseStatus } from '../hooks/useLicense.js';
 import { useAdminUsers, useCreateUser, useUpdateUser } from '../hooks/useTeam.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
+import { SettingsSection } from './settings/SettingsSection.js';
 
 function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateUser();
@@ -41,17 +42,38 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
     };
     const submit = () =>
         create.mutate(
-            { email: email.trim(), display_name: name.trim(), org_role: role, ...(password ? { password } : {}) },
-            { onSuccess: close },
+            {
+                email: email.trim(),
+                display_name: name.trim(),
+                org_role: role,
+                ...(password ? { password } : {}),
+            },
+            { onSuccess: close }
         );
     return (
         <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
             <DialogTitle>Add user</DialogTitle>
             <DialogContent>
                 <Stack spacing={2} sx={{ pt: 1 }}>
-                    <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-                    <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-                    <TextField select label="Org role" value={role} onChange={(e) => setRole(e.target.value as OrgRole)}>
+                    <TextField
+                        label="Email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                    />
+                    <TextField
+                        label="Name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        required
+                    />
+                    <TextField
+                        select
+                        label="Org role"
+                        value={role}
+                        onChange={(e) => setRole(e.target.value as OrgRole)}
+                    >
                         <MenuItem value="member">Member</MenuItem>
                         <MenuItem value="admin">Admin</MenuItem>
                     </TextField>
@@ -70,7 +92,12 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
                 <Button
                     variant="contained"
                     onClick={submit}
-                    disabled={!email.trim() || !name.trim() || (password.length > 0 && password.length < 12) || create.isPending}
+                    disabled={
+                        !email.trim() ||
+                        !name.trim() ||
+                        (password.length > 0 && password.length < 12) ||
+                        create.isPending
+                    }
                 >
                     Add user
                 </Button>
@@ -86,7 +113,9 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
         <TableRow data-testid={`user-row-${u.email}`}>
             <TableCell>
                 <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{u.display_name}</Typography>
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{u.email}</Typography>
+                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    {u.email}
+                </Typography>
             </TableCell>
             <TableCell>
                 <TextField
@@ -94,7 +123,9 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
                     size="small"
                     value={u.org_role}
                     disabled={update.isPending}
-                    onChange={(e) => update.mutate({ id: u.id, org_role: e.target.value as OrgRole })}
+                    onChange={(e) =>
+                        update.mutate({ id: u.id, org_role: e.target.value as OrgRole })
+                    }
                     slotProps={{ htmlInput: { 'aria-label': `Org role for ${u.display_name}` } }}
                 >
                     <MenuItem value="member">Member</MenuItem>
@@ -107,7 +138,9 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
                     size="small"
                     value={u.manager_id ?? ''}
                     disabled={update.isPending}
-                    onChange={(e) => update.mutate({ id: u.id, manager_id: e.target.value || null })}
+                    onChange={(e) =>
+                        update.mutate({ id: u.id, manager_id: e.target.value || null })
+                    }
                     slotProps={{ htmlInput: { 'aria-label': `${u.display_name} reports to` } }}
                     sx={{ minWidth: 140 }}
                 >
@@ -132,13 +165,17 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
                         size="small"
                         color={active ? 'error' : 'primary'}
                         disabled={update.isPending}
-                        onClick={() => update.mutate({ id: u.id, status: active ? 'deactivated' : 'active' })}
+                        onClick={() =>
+                            update.mutate({ id: u.id, status: active ? 'deactivated' : 'active' })
+                        }
                     >
                         {active ? 'Deactivate' : 'Reactivate'}
                     </Button>
                 )}
                 {update.error && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.red }}>{update.error.message}</Typography>
+                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.red }}>
+                        {update.error.message}
+                    </Typography>
                 )}
             </TableCell>
         </TableRow>
@@ -178,24 +215,26 @@ export function AdminUsers() {
                     </Button>
                 }
             />
-            <Table size="small" aria-label="Users">
-                <TableHead>
-                    <TableRow>
-                        <TableCell>Person</TableCell>
-                        <TableCell>Org role</TableCell>
-                        <TableCell>Reports to</TableCell>
-                        <TableCell>Sign-in</TableCell>
-                        <TableCell>Status</TableCell>
-                        <TableCell>Last sign-in</TableCell>
-                        <TableCell />
-                    </TableRow>
-                </TableHead>
-                <TableBody>
-                    {users.map((u) => (
-                        <UserRow key={u.id} u={u} me={me} users={users} />
-                    ))}
-                </TableBody>
-            </Table>
+            <SettingsSection sx={{ p: 0, overflowX: 'auto' }}>
+                <Table size="small" aria-label="Users">
+                    <TableHead>
+                        <TableRow>
+                            <TableCell>Person</TableCell>
+                            <TableCell>Org role</TableCell>
+                            <TableCell>Reports to</TableCell>
+                            <TableCell>Sign-in</TableCell>
+                            <TableCell>Status</TableCell>
+                            <TableCell>Last sign-in</TableCell>
+                            <TableCell />
+                        </TableRow>
+                    </TableHead>
+                    <TableBody>
+                        {users.map((u) => (
+                            <UserRow key={u.id} u={u} me={me} users={users} />
+                        ))}
+                    </TableBody>
+                </Table>
+            </SettingsSection>
             <AddUserDialog open={adding} onClose={() => setAdding(false)} />
         </Box>
     );

@@ -16,6 +16,7 @@ import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { SamlForm } from './admin-sso/SamlForm.js';
 import { ScimTokens } from './admin-sso/ScimTokens.js';
 import { NotFound } from './NotFound.js';
+import { SettingsSection } from './settings/SettingsSection.js';
 
 function OidcForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateSso();
@@ -32,7 +33,12 @@ function OidcForm({ org }: { org: IOrgSettings }) {
         .split(',')
         .map((d) => d.trim())
         .filter(Boolean);
-    const ready = issuer.trim() && clientId.trim() && adminGroup.trim() && groupsClaim.trim() && domainList.length > 0;
+    const ready =
+        issuer.trim() &&
+        clientId.trim() &&
+        adminGroup.trim() &&
+        groupsClaim.trim() &&
+        domainList.length > 0;
 
     return (
         <Stack
@@ -61,7 +67,12 @@ function OidcForm({ org }: { org: IOrgSettings }) {
                 onChange={(e) => setIssuer(e.target.value)}
                 helperText="Your identity provider's OIDC issuer, e.g. https://login.example.com"
             />
-            <TextField label="Client ID" required value={clientId} onChange={(e) => setClientId(e.target.value)} />
+            <TextField
+                label="Client ID"
+                required
+                value={clientId}
+                onChange={(e) => setClientId(e.target.value)}
+            />
             <TextField
                 label="Client secret"
                 type="password"
@@ -102,7 +113,9 @@ function OidcForm({ org }: { org: IOrgSettings }) {
                 helperText="Requested with openid email profile. Okta needs groups. Leave blank for Entra ID and Google."
             />
             {save.error && <Alert severity="error">{save.error.message}</Alert>}
-            {save.isSuccess && !save.isPending && <Alert severity="success">Single sign-on saved.</Alert>}
+            {save.isSuccess && !save.isPending && (
+                <Alert severity="success">Single sign-on saved.</Alert>
+            )}
             <Button
                 type="submit"
                 variant="contained"
@@ -161,7 +174,9 @@ export function AdminSso() {
                     <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
                 </Box>
             ) : (
-                <SsoBody org={data} />
+                <SettingsSection>
+                    <SsoBody org={data} />
+                </SettingsSection>
             )}
         </Box>
     );

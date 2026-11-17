@@ -3,13 +3,12 @@
 **Route:** `/admin` (and every `/admin/*` page) • **Component:** `packages/web/src/pages/AdminLayout.tsx` • **Slug:** `47-admin-hub`
 
 ## Purpose
-One sidenav entry, **Admin** (icon `policy`, org admins only), instead of a ten-row Admin group. The hub is a layout route: a list of the admin sections beside an `<Outlet/>` that renders the existing Admin page for the URL, unchanged. `/admin` itself redirects to `/admin/org`.
+One sidenav entry, **Admin** (icon `policy`, org admins only), instead of a ten-row Admin group. The hub is a layout route: an **Admin** page header, a tab row of the admin sections, then an `<Outlet/>` that renders the existing Admin page for the URL, unchanged. `/admin` itself redirects to `/admin/org`.
 
 ## UI elements
 - **Section list** (`Tabs`, `aria-label="Admin sections"`): one tab per section — icon + label, a real link (`<a href>`), selected by pathname:
   Org settings `/admin/org` · Users `/admin/users` · Teams `/admin/teams` · SSO `/admin/sso` · Email `/admin/email` · Runners `/admin/runners` · Budgets `/admin/budgets` · Service credentials `/admin/credentials` · Shared secrets `/admin/secrets` · Model registry `/admin/models` · Audit log `/admin/audit` · License `/admin/license`
-- **md and up**: a vertical list (220 px, right border) on the left; the page fills the rest of the width (`e2e/responsive/page-width.spec.ts` checks the header still reaches the right edge).
-- **Below md**: a horizontal, scrollable tab row above the page.
+- **Every width**: laid out like Preferences: the `PageHeader` ("Admin"), then a horizontal, scrollable tab row (`PAGE_TABS_SX`, shared with Preferences), then the section. The layout provides `SectionHeaderContext`, so each section's own `PageHeader` renders one size down as an `h2`. Section bodies sit in the same white `SettingsSection` card as Preferences (Org, SSO, Email, License forms; the Users and Budgets tables).
 - The page area has its own `Suspense`, so the list stays on screen while a section's chunk loads.
 - Sidenav **Admin** is lit on every `/admin/*` page; the mobile More sheet has the same single **Admin** row for org admins.
 

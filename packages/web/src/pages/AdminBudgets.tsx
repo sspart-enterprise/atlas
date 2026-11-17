@@ -21,6 +21,7 @@ import { useToast } from '../hooks/useToast.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { NotFound } from './NotFound.js';
+import { SettingsSection } from './settings/SettingsSection.js';
 
 const BudgetDialog = lazyNamed(() => import('./BudgetDialog.js'), 'BudgetDialog');
 
@@ -78,72 +79,99 @@ export function AdminBudgets() {
                     }
                 />
             ) : (
-                <Table size="small" aria-label="Budgets">
-                    <TableHead>
-                        <TableRow>
-                            <TableCell>For</TableCell>
-                            <TableCell>Monthly budget</TableCell>
-                            <TableCell>Spent this month</TableCell>
-                            <TableCell sx={{ width: 160 }} />
-                            <TableCell />
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {budgets.map((b) => {
-                            const pct = Math.round((b.spent_usd / b.monthly_usd) * 100);
-                            return (
-                                <TableRow key={b.id}>
-                                    <TableCell>{label(b)}</TableCell>
-                                    <TableCell sx={mono}>{usd(b.monthly_usd)}</TableCell>
-                                    <TableCell>
-                                        <Box component="span" sx={mono}>{`${usd(b.spent_usd)} · ${pct}%`}</Box>
-                                        {b.spent_usd >= b.monthly_usd && (
-                                            <Chip
-                                                label="Over budget"
-                                                size="small"
-                                                sx={{ ml: 1, bgcolor: ATLAS_PALETTE.dangerSoft, color: ATLAS_PALETTE.dangerFg }}
+                <SettingsSection sx={{ p: 0, overflowX: 'auto' }}>
+                    <Table size="small" aria-label="Budgets">
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>For</TableCell>
+                                <TableCell>Monthly budget</TableCell>
+                                <TableCell>Spent this month</TableCell>
+                                <TableCell sx={{ width: 160 }} />
+                                <TableCell />
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {budgets.map((b) => {
+                                const pct = Math.round((b.spent_usd / b.monthly_usd) * 100);
+                                return (
+                                    <TableRow key={b.id}>
+                                        <TableCell>{label(b)}</TableCell>
+                                        <TableCell sx={mono}>{usd(b.monthly_usd)}</TableCell>
+                                        <TableCell>
+                                            <Box
+                                                component="span"
+                                                sx={mono}
+                                            >{`${usd(b.spent_usd)} · ${pct}%`}</Box>
+                                            {b.spent_usd >= b.monthly_usd && (
+                                                <Chip
+                                                    label="Over budget"
+                                                    size="small"
+                                                    sx={{
+                                                        ml: 1,
+                                                        bgcolor: ATLAS_PALETTE.dangerSoft,
+                                                        color: ATLAS_PALETTE.dangerFg,
+                                                    }}
+                                                />
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            <LinearProgress
+                                                variant="determinate"
+                                                value={Math.min(pct, 100)}
+                                                aria-label={`${label(b)} spent`}
+                                                color={
+                                                    b.spent_usd >= b.monthly_usd
+                                                        ? 'error'
+                                                        : 'primary'
+                                                }
                                             />
-                                        )}
-                                    </TableCell>
-                                    <TableCell>
-                                        <LinearProgress
-                                            variant="determinate"
-                                            value={Math.min(pct, 100)}
-                                            aria-label={`${label(b)} spent`}
-                                            color={b.spent_usd >= b.monthly_usd ? 'error' : 'primary'}
-                                        />
-                                    </TableCell>
-                                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                        <Button size="small" onClick={() => setEditing(b)}>
-                                            Edit
-                                        </Button>
-                                        <Button
-                                            size="small"
-                                            color="error"
-                                            disabled={remove.isPending}
-                                            onClick={() =>
-                                                remove.mutate(
-                                                    { scope: b.scope, scope_id: b.scope_id, monthly_usd: null },
-                                                    {
-                                                        onSuccess: () => toast.show({ message: 'Budget removed' }),
-                                                        onError: (err) =>
-                                                            toast.show({ message: 'Could not remove the budget', detail: err.message }),
-                                                    },
-                                                )
-                                            }
-                                        >
-                                            Remove
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            );
-                        })}
-                    </TableBody>
-                </Table>
+                                        </TableCell>
+                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                                            <Button size="small" onClick={() => setEditing(b)}>
+                                                Edit
+                                            </Button>
+                                            <Button
+                                                size="small"
+                                                color="error"
+                                                disabled={remove.isPending}
+                                                onClick={() =>
+                                                    remove.mutate(
+                                                        {
+                                                            scope: b.scope,
+                                                            scope_id: b.scope_id,
+                                                            monthly_usd: null,
+                                                        },
+                                                        {
+                                                            onSuccess: () =>
+                                                                toast.show({
+                                                                    message: 'Budget removed',
+                                                                }),
+                                                            onError: (err) =>
+                                                                toast.show({
+                                                                    message:
+                                                                        'Could not remove the budget',
+                                                                    detail: err.message,
+                                                                }),
+                                                        }
+                                                    )
+                                                }
+                                            >
+                                                Remove
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                </SettingsSection>
             )}
             {editing && (
                 <Suspense fallback={null}>
-                    <BudgetDialog budget={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
+                    <BudgetDialog
+                        budget={editing === 'new' ? null : editing}
+                        onClose={() => setEditing(null)}
+                    />
                 </Suspense>
             )}
         </Box>

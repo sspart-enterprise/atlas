@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
@@ -12,6 +12,25 @@ export const PAGE_TITLE_SX = {
     lineHeight: 1.2,
     letterSpacing: '-0.01em',
     color: ATLAS_PALETTE.slate,
+} as const;
+
+/** A section page inside a tabbed hub (Admin): its header is one size down, under the hub's own. */
+export const SectionHeaderContext = createContext(false);
+
+/** The tab row under a tabbed page's header (Preferences, Admin). */
+export const PAGE_TABS_SX = {
+    minHeight: 44,
+    '& .MuiTabs-indicator': { backgroundColor: ATLAS_PALETTE.brandBlue, height: 2 },
+    '& .MuiTab-root': {
+        minHeight: 44,
+        fontSize: 13,
+        textTransform: 'none',
+        fontWeight: 500,
+        color: ATLAS_PALETTE.slate60,
+        gap: 1.5,
+        '&.Mui-selected': { color: ATLAS_PALETTE.slate, fontWeight: 600 },
+    },
+    '& .MuiTab-iconWrapper': { mb: '0 !important', mr: 1 },
 } as const;
 
 /** The line under a page title. */
@@ -49,8 +68,9 @@ export function PageHeader({
     actions,
     hideActionsOnMobile = false,
 }: PageHeaderProps) {
+    const section = useContext(SectionHeaderContext);
     return (
-        <Box component="header" sx={{ mb: 6 }}>
+        <Box component="header" sx={{ mb: section ? 5 : 6 }}>
             {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumb items={breadcrumbs} />}
             {/* Desktop: a grid — title over subtitle on the left, the actions spanning
                 both on the right. Phones: title + actions are one row (the title wraps
@@ -78,9 +98,13 @@ export function PageHeader({
                     }}
                 >
                     <Typography
-                        variant="h1"
+                        variant={section ? 'h2' : 'h1'}
                         sx={{
                             ...PAGE_TITLE_SX,
+                            ...(section && {
+                                fontSize: { xs: '1.25rem', md: '1.375rem' },
+                                fontWeight: 600,
+                            }),
                             gridArea: 'title',
                             // Basis 0 + the flex item's min-content floor: it gives up
                             // width to the actions down to its longest word, then wraps.

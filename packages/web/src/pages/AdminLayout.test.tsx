@@ -3,12 +3,14 @@ import { fireEvent, screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { AdminLayout } from './AdminLayout.js';
+import { PageHeader } from '../components/PageHeader.js';
 
 function hub(path: string) {
     return renderWithProviders(
         <Routes>
             <Route path="/admin" element={<AdminLayout />}>
                 <Route path="org" element={<div>org page</div>} />
+                <Route path="sso" element={<PageHeader title="SSO" />} />
                 <Route path="teams" element={<div>teams page</div>} />
             </Route>
         </Routes>,
@@ -39,6 +41,12 @@ describe('AdminLayout', () => {
             expect(screen.getByRole('tab', { name: label })).toHaveAttribute('href', path);
         }
         expect(screen.getByRole('tab', { name: 'Org settings' })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('heads the hub like Preferences, with the section title one level down', () => {
+        hub('/admin/sso');
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Admin');
+        expect(screen.getByRole('heading', { level: 2, name: 'SSO' })).toBeInTheDocument();
     });
 
     it('opens a section from the list', () => {

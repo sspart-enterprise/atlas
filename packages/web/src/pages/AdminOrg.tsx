@@ -14,6 +14,7 @@ import { useCurrentUser } from '../hooks/useAuth.js';
 import { useSettings, useUpdateOrgSettings } from '../hooks/useSettings.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
+import { SettingsSection } from './settings/SettingsSection.js';
 
 function OrgForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateOrgSettings();
@@ -95,7 +96,9 @@ export function AdminOrg() {
                     <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
                 </Box>
             ) : (
-                <OrgForm org={data} />
+                <SettingsSection>
+                    <OrgForm org={data} />
+                </SettingsSection>
             )}
         </Box>
     );

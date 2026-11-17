@@ -11,10 +11,15 @@ import type { IEmailSettings, SmtpSecurity } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { useEmailSettings, useSendTestEmail, useUpdateEmailSettings } from '../hooks/useSettings.js';
+import {
+    useEmailSettings,
+    useSendTestEmail,
+    useUpdateEmailSettings,
+} from '../hooks/useSettings.js';
 import { useToast } from '../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
+import { SettingsSection } from './settings/SettingsSection.js';
 
 const DEFAULT_PORT: Record<SmtpSecurity, number> = { starttls: 587, tls: 465, none: 25 };
 const DEFAULT_PORTS = Object.values(DEFAULT_PORT);
@@ -63,7 +68,11 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                         username: user || null,
                         from_address: from.trim(),
                         // No username means no sign-in: clear a stored password rather than keep it unused.
-                        ...(user === '' && saved.password_set ? { password: null } : password ? { password } : {}),
+                        ...(user === '' && saved.password_set
+                            ? { password: null }
+                            : password
+                              ? { password }
+                              : {}),
                     },
                     {
                         onSuccess: () => {
@@ -75,7 +84,12 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                 );
             }}
         >
-            <TextField label="SMTP host" required value={host} onChange={(e) => setHost(e.target.value)} />
+            <TextField
+                label="SMTP host"
+                required
+                value={host}
+                onChange={(e) => setHost(e.target.value)}
+            />
             <TextField
                 label="Port"
                 required
@@ -90,7 +104,9 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                 value={security}
                 onChange={(e) => pickSecurity(e.target.value as SmtpSecurity)}
                 error={securityError}
-                helperText={securityError ? 'A username and password need STARTTLS or TLS' : undefined}
+                helperText={
+                    securityError ? 'A username and password need STARTTLS or TLS' : undefined
+                }
             >
                 <MenuItem value="starttls">STARTTLS (usually port 587)</MenuItem>
                 <MenuItem value="tls">TLS (usually port 465)</MenuItem>
@@ -109,7 +125,9 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 slotProps={{
-                    htmlInput: { placeholder: saved.password_set ? 'Stored. Type to replace.' : '' },
+                    htmlInput: {
+                        placeholder: saved.password_set ? 'Stored. Type to replace.' : '',
+                    },
                 }}
             />
             <TextField
@@ -122,7 +140,11 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
             />
             {save.error && <Alert severity="error">{save.error.message}</Alert>}
             <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-                <Button type="submit" variant="contained" disabled={!dirty || !valid || save.isPending}>
+                <Button
+                    type="submit"
+                    variant="contained"
+                    disabled={!dirty || !valid || save.isPending}
+                >
                     Save
                 </Button>
                 {saved.configured && (
@@ -132,8 +154,10 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                             disabled={dirty || test.isPending}
                             onClick={() =>
                                 test.mutate(undefined, {
-                                    onSuccess: () => toast.show({ message: `Test email sent to ${adminEmail}` }),
-                                    onError: (err) => toast.show({ message: `Test failed: ${err.message}` }),
+                                    onSuccess: () =>
+                                        toast.show({ message: `Test email sent to ${adminEmail}` }),
+                                    onError: (err) =>
+                                        toast.show({ message: `Test failed: ${err.message}` }),
                                 })
                             }
                         >
@@ -170,7 +194,9 @@ export function AdminEmail() {
                     <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
                 </Box>
             ) : (
-                <EmailForm saved={data} adminEmail={user.email} />
+                <SettingsSection>
+                    <EmailForm saved={data} adminEmail={user.email} />
+                </SettingsSection>
             )}
         </Box>
     );
