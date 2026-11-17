@@ -100,24 +100,22 @@ test('PAT form validation and the edit Cancel button', async ({ page, request })
     expect((await creds(request)).some((c) => c.label === 'should-not-save')).toBe(false);
 });
 
-test('GitHub App: a missing folder and a corrupt key are refused before anything is saved', async ({ page, request }) => {
+test('GitHub App: a wrong file set and a corrupt key are refused before anything is saved', async ({ page, request }) => {
     const dir = mkdtempSync(join(tmpdir(), 'e2e-bot-'));
     writeFileSync(join(dir, 'app-config.json'), JSON.stringify({ id: 1, slug: 'e2e-bad' }));
     writeFileSync(join(dir, 'bad.pem'), '-----BEGIN RSA PRIVATE KEY-----\nnot-a-key\n-----END RSA PRIVATE KEY-----\n');
-    const tryFolder = async (folder: string) => {
-        await goto(page, '/admin/credentials', { allow: [/400 \(Bad Request\)/] });
-        await page.getByRole('button', { name: /Add credential/ }).first().click();
-        await page.getByRole('radio', { name: /GitHub App/i }).click();
-        await page.getByRole('button', { name: 'Continue' }).click();
-        const d = page.getByRole('dialog');
-        await d.getByLabel(/^Label/).fill('e2e-app');
-        await d.getByLabel('Bot info folder').fill(folder);
-        await d.getByLabel(/Installation owner/i).fill('acme');
-        await d.getByRole('button', { name: 'Verify & save' }).click();
-    };
-    await tryFolder('/definitely/not/here');
-    await expect(page.getByText(/bot info folder not found/)).toBeVisible();
-    await tryFolder(dir);
+    await goto(page, '/admin/credentials', { allow: [/400 \(Bad Request\)/] });
+    await page.getByRole('button', { name: /Add credential/ }).first().click();
+    await page.getByRole('radio', { name: /GitHub App/i }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    const d = page.getByRole('dialog');
+    await d.getByLabel(/^Label/).fill('e2e-app');
+    await d.getByLabel(/Installation owner/i).fill('acme');
+    // The files are read in the browser; one alone is refused there.
+    await d.getByLabel('App files').setInputFiles([join(dir, 'bad.pem')]);
+    await expect(d.getByText('Choose exactly two files: app-config.json and the .pem private key.')).toBeVisible();
+    await d.getByLabel('App files').setInputFiles([join(dir, 'app-config.json'), join(dir, 'bad.pem')]);
+    await d.getByRole('button', { name: 'Verify & save' }).click();
     await expect(page.getByText(/not a valid private key/)).toBeVisible();
     expect((await creds(request)).some((c) => c.label === 'e2e-app')).toBe(false);
     rmSync(dir, { recursive: true, force: true });

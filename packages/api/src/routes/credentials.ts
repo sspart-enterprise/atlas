@@ -78,6 +78,7 @@ export async function credentialsRoutes(app: FastifyInstance) {
                           host: body.host,
                           kind: 'github_app',
                           bot_info_path: body.bot_info_path,
+                          bot_info: body.bot_info,
                           app_installation_owner: body.app_installation_owner,
                           scope: body.scope,
                           human_name: body.human_name ?? null,

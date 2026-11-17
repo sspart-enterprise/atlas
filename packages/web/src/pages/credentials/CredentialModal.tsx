@@ -3,6 +3,7 @@ import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
+import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
@@ -32,7 +33,6 @@ import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { GIT_PROVIDER_LABELS, type CredentialHost, type ICredential } from '@atlas/shared';
 import { FormHeading } from '../../components/FormHeading.js';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
-import { FolderPicker } from '../../components/FolderPicker.js';
 
 export type CredentialModalMode = { kind: 'add' } | { kind: 'edit'; credential: ICredential };
 
@@ -75,6 +75,26 @@ const TOKEN_LABEL: Partial<Record<CredentialHost, string>> = {
     bitbucket: 'Access token',
     bitbucket_dc: 'HTTP access token',
 };
+
+interface BotInfoUpload {
+    app_config: string;
+    pem: string;
+    names: string[];
+}
+
+/** One .json (the App's app-config.json) and one .pem, read as text. */
+async function readBotInfoFiles(files: File[]): Promise<BotInfoUpload> {
+    const json = files.filter((f) => f.name.toLowerCase().endsWith('.json'));
+    const pem = files.filter((f) => f.name.toLowerCase().endsWith('.pem'));
+    if (json.length !== 1 || pem.length !== 1 || files.length !== 2) {
+        throw new Error('Choose exactly two files: app-config.json and the .pem private key.');
+    }
+    // Same caps as the API: a stray big file never reaches the request.
+    if (json[0]!.size > 32 * 1024 || pem[0]!.size > 16 * 1024) {
+        throw new Error('Those files are too large for an app-config.json and a private key.');
+    }
+    return { app_config: await json[0]!.text(), pem: await pem[0]!.text(), names: [json[0]!.name, pem[0]!.name] };
+}
 
 export function CredentialModal({ open, mode, onClose }: Props) {
     const settings = useSettings().data;
@@ -120,7 +140,10 @@ export function CredentialModal({ open, mode, onClose }: Props) {
     const [scope, setScope] = useState(mode.kind === 'edit' ? mode.credential.scope : '');
     const [showToken, setShowToken] = useState(false);
     // GitHub App branch fields — only used when chosenKind === 'app'.
-    const [botInfoPath, setBotInfoPath] = useState('');
+    // The App's app-config.json + .pem, read in the browser: the API stores
+    // the key, and the server's disk is not this machine's.
+    const [botInfo, setBotInfo] = useState<BotInfoUpload | null>(null);
+    const [botInfoError, setBotInfoError] = useState<string | null>(null);
     const [installOwner, setInstallOwner] = useState(
         mode.kind === 'edit' ? (mode.credential.app_installation_owner ?? '') : ''
     );
@@ -156,7 +179,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
             setRevealedToken(null);
             setSavedCred(null);
             setInstallOwner(mode.credential.app_installation_owner ?? '');
-            setBotInfoPath('');
+            setBotInfo(null);
+        setBotInfoError(null);
             setHumanName(mode.credential.human_name ?? '');
             setHumanEmail(mode.credential.human_email ?? '');
             setHumanGhLogin(mode.credential.human_gh_login ?? '');
@@ -170,7 +194,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
             setToken('');
             setRevealedToken(null);
             setSavedCred(null);
-            setBotInfoPath('');
+            setBotInfo(null);
+            setBotInfoError(null);
             setInstallOwner('');
             setHumanName('');
             setHumanEmail('');
@@ -223,7 +248,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                       label: label.trim(),
                       host: 'github',
                       kind: 'github_app',
-                      bot_info_path: botInfoPath.trim(),
+                      bot_info: { app_config: botInfo!.app_config, pem: botInfo!.pem },
                       app_installation_owner: installOwner.trim(),
                       scope: scope.trim(),
                       human_name: humanName.trim() || null,
@@ -256,7 +281,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
     const updateCred = useMutation({
         mutationFn: () => {
             if (mode.kind !== 'edit') throw new Error('Not in edit mode');
-            const patch: Record<string, string | null> = {
+            const patch: Record<string, string | null | { app_config: string; pem: string }> = {
                 label: label.trim(),
                 scope: scope.trim(),
             };
@@ -279,8 +304,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                 // row's value; server-side we normalize '' → null via
                 // `.trim() || null`).
                 patch['human_gh_login'] = humanGhLogin.trim() || null;
-                // Blank keeps the stored key; a folder re-reads it (rotation).
-                if (botInfoPath.trim()) patch['bot_info_path'] = botInfoPath.trim();
+                // No files keeps the stored key; new files replace it (rotation).
+                if (botInfo) patch['bot_info'] = { app_config: botInfo.app_config, pem: botInfo.pem };
             }
             return api.credentials.update(mode.credential.id, patch);
         },
@@ -300,8 +325,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
         }
         if (mode.kind === 'add') {
             if (chosenKind === 'app') {
-                if (!botInfoPath.trim()) {
-                    setError('Paste the path to the bot info folder.');
+                if (!botInfo) {
+                    setError('Choose the App\u2019s app-config.json and .pem files.');
                     return;
                 }
                 if (!installOwner.trim()) {
@@ -337,7 +362,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
         setToken('');
         setRevealedToken(null);
         setScope('');
-        setBotInfoPath('');
+        setBotInfo(null);
+        setBotInfoError(null);
         setInstallOwner('');
         setHumanName('');
         setHumanEmail('');
@@ -675,19 +701,44 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                             mb: 1,
                                         }}
                                     >
-                                        Bot info folder{mode.kind === 'edit' ? '' : ' *'}
+                                        App files{mode.kind === 'edit' ? '' : ' *'}
                                     </Typography>
-                                    <FolderPicker
-                                        ariaLabel="Bot info folder"
-                                        value={botInfoPath}
-                                        onChange={setBotInfoPath}
-                                        placeholder={
-                                            mode.kind === 'edit'
-                                                ? 'Leave blank to keep the current App key'
-                                                : 'C:\\Users\\you\\AIPrograms\\atlas\\bots-info\\atlas-bot'
-                                        }
-                                        size="small"
-                                    />
+                                    <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                                        <Button component="label" variant="outlined" size="small" sx={{ textTransform: 'none' }}>
+                                            {botInfo ? 'Choose other files' : 'Choose app-config.json + .pem'}
+                                            <input
+                                                hidden
+                                                type="file"
+                                                multiple
+                                                accept=".json,.pem,application/json"
+                                                aria-label="App files"
+                                                onChange={(e) => {
+                                                    const files = Array.from(e.target.files ?? []);
+                                                    e.target.value = '';
+                                                    void readBotInfoFiles(files).then(
+                                                        (picked) => {
+                                                            setBotInfo(picked);
+                                                            setBotInfoError(null);
+                                                        },
+                                                        (err: Error) => {
+                                                            setBotInfo(null);
+                                                            setBotInfoError(err.message);
+                                                        }
+                                                    );
+                                                }}
+                                            />
+                                        </Button>
+                                        {botInfo && (
+                                            <Typography sx={{ fontSize: 12, fontFamily: '"JetBrains Mono", monospace', color: ATLAS_PALETTE.slate }}>
+                                                {botInfo.names.join(' · ')}
+                                            </Typography>
+                                        )}
+                                    </Stack>
+                                    {botInfoError && (
+                                        <Typography role="alert" sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 1 }}>
+                                            {botInfoError}
+                                        </Typography>
+                                    )}
                                     <Typography
                                         sx={{
                                             fontSize: 12,
@@ -695,10 +746,11 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                             mt: 1,
                                         }}
                                     >
-                                        Folder holding app-config.json and one .pem file. Atlas
-                                        reads and encrypts them — the files stay put.
+                                        Select both files from the bot info folder (app-config.json
+                                        and the App&apos;s .pem private key). Atlas encrypts the key;
+                                        the files on your machine stay put.
                                         {mode.kind === 'edit' &&
-                                            ' Atlas stores the key, not the path, so pick a folder only to replace the App key.'}
+                                            ' Atlas keeps the current key unless you choose new files.'}
                                     </Typography>
                                 </Box>
                                 <TextField

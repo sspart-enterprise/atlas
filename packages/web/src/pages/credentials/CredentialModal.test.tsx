@@ -9,6 +9,17 @@ import { makeOrgSettings } from '../../test-utils/factories.js';
 import { CredentialModal } from './CredentialModal.js';
 import type { ICredential } from '@atlas/shared';
 
+const APP_CONFIG = '{"id":12345678,"slug":"atlas-bot"}';
+const APP_PEM = '-----BEGIN RSA PRIVATE KEY-----\nx\n-----END RSA PRIVATE KEY-----\n';
+const appFiles = () => [
+    new File([APP_CONFIG], 'app-config.json', { type: 'application/json' }),
+    new File([APP_PEM], 'atlas-bot.private-key.pem'),
+];
+async function uploadAppFiles(files: File[] = appFiles()) {
+    await userEvent.upload(screen.getByLabelText(/App files/i), files);
+    if (files.length === 2) await screen.findByText(/app-config\.json · /);
+}
+
 const BASE = 'http://localhost:3000/api';
 
 const ISO = '2026-06-25T00:00:00.000Z';
@@ -84,7 +95,7 @@ describe('CredentialModal — open add mode (kind view)', () => {
         await userEvent.click(appRadio);
         await userEvent.click(screen.getByRole('button', { name: /Continue/i }));
         await waitFor(() => expect(screen.getByText('Add GitHub App')).toBeInTheDocument());
-        expect(screen.getByLabelText(/Bot info folder/i)).toBeInTheDocument();
+        expect(screen.getByLabelText(/App files/i)).toBeInTheDocument();
         expect(screen.getByLabelText(/Installation owner/i)).toBeInTheDocument();
         // Token field should NOT be present on the App branch.
         expect(screen.queryByLabelText(/^Token/i)).not.toBeInTheDocument();
@@ -602,10 +613,7 @@ describe('CredentialModal — attribution fields reach the API', () => {
         await openAppForm();
 
         await userEvent.type(screen.getByLabelText(/^Label/), 'atlas-bot');
-        await userEvent.type(
-            screen.getByLabelText(/Bot info folder/i),
-            '/home/me/bots-info/atlas-bot'
-        );
+        await uploadAppFiles();
         await userEvent.type(screen.getByLabelText(/Installation owner/i), 'sspartorg');
         await userEvent.type(screen.getByLabelText(/Your name/i), 'Sunny');
         await userEvent.type(screen.getByLabelText(/Your email/i), 'sunny@acme.test');
@@ -618,7 +626,7 @@ describe('CredentialModal — attribution fields reach the API', () => {
             label: 'atlas-bot',
             host: 'github',
             kind: 'github_app',
-            bot_info_path: '/home/me/bots-info/atlas-bot',
+            bot_info: { app_config: APP_CONFIG, pem: APP_PEM },
             app_installation_owner: 'sspartorg',
             scope: 'acme/*, mantra-*',
             human_name: 'Sunny',
@@ -643,7 +651,7 @@ describe('CredentialModal — attribution fields reach the API', () => {
             await openAppForm();
 
             await userEvent.type(screen.getByLabelText(/^Label/), 'atlas-bot');
-            await userEvent.type(screen.getByLabelText(/Bot info folder/i), '/bots/atlas');
+            await uploadAppFiles();
             await userEvent.type(screen.getByLabelText(/Installation owner/i), 'sspartorg');
             // Whitespace only — must be treated as "not set", not as a name.
             await userEvent.type(screen.getByLabelText(/Your name/i), '   ');
@@ -693,7 +701,7 @@ describe('CredentialModal — attribution fields reach the API', () => {
     });
 });
 
-describe('CredentialModal — Bot info folder in edit mode', () => {
+describe('CredentialModal — App files in edit mode', () => {
     const appCred: ICredential = {
         ...existingCred,
         kind: 'github_app',
@@ -702,7 +710,7 @@ describe('CredentialModal — Bot info folder in edit mode', () => {
         app_installation_owner: 'sspartorg',
     };
 
-    async function saveEdit(folder: string) {
+    async function saveEdit(upload: boolean) {
         let body: Record<string, unknown> | null = null;
         server.use(
             http.patch(`${BASE}/credentials/cred-1`, async ({ request }) => {
@@ -713,19 +721,30 @@ describe('CredentialModal — Bot info folder in edit mode', () => {
         renderWithProviders(
             <CredentialModal open mode={{ kind: 'edit', credential: appCred }} onClose={vi.fn()} />
         );
-        const field = await screen.findByLabelText(/Bot info folder/i);
-        if (folder) await userEvent.type(field, folder);
+        await screen.findByLabelText(/App files/i);
+        if (upload) await uploadAppFiles();
         await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
         await waitFor(() => expect(body).not.toBeNull());
         return body as unknown as Record<string, unknown>;
     }
 
-    it('blank keeps the current key (no bot_info_path sent)', { timeout: 30_000 }, async () => {
-        expect(await saveEdit('')).not.toHaveProperty('bot_info_path');
+    it('no files keeps the current key (no bot_info sent)', { timeout: 30_000 }, async () => {
+        const body = await saveEdit(false);
+        expect(body).not.toHaveProperty('bot_info');
+        expect(body).not.toHaveProperty('bot_info_path');
     });
 
-    it('a picked folder is sent to replace the key', { timeout: 30_000 }, async () => {
-        expect(await saveEdit('/bots/new')).toMatchObject({ bot_info_path: '/bots/new' });
+    it('chosen files are sent to replace the key', { timeout: 30_000 }, async () => {
+        expect(await saveEdit(true)).toMatchObject({ bot_info: { app_config: APP_CONFIG, pem: APP_PEM } });
+    });
+
+    it('refuses anything but one .json and one .pem', { timeout: 30_000 }, async () => {
+        renderWithProviders(
+            <CredentialModal open mode={{ kind: 'edit', credential: appCred }} onClose={vi.fn()} />
+        );
+        await screen.findByLabelText(/App files/i);
+        await uploadAppFiles([appFiles()[1]!]);
+        expect(await screen.findByText('Choose exactly two files: app-config.json and the .pem private key.')).toHaveAttribute('role', 'alert');
     });
 });
 
@@ -767,8 +786,8 @@ describe('CredentialModal — reveal, guards and failures', () => {
         await userEvent.type(await screen.findByLabelText(/^Label/), 'bot');
         const save = screen.getByRole('button', { name: /Verify & save|Save credential/i });
         await userEvent.click(save);
-        expect(await screen.findByText(/Paste the path to the bot info folder/)).toBeInTheDocument();
-        fireEvent.change(screen.getByLabelText(/Bot info folder/i), { target: { value: '/bots/a' } });
+        expect(await screen.findByText(/Choose the App’s app-config.json and .pem files/)).toBeInTheDocument();
+        await uploadAppFiles();
         await userEvent.click(save);
         expect(await screen.findByText(/Enter the GitHub account the App is installed on/)).toBeInTheDocument();
     });

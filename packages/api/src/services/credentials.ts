@@ -46,7 +46,8 @@ export type CredentialCreateInput =
           label: string;
           host: 'github';
           kind: 'github_app';
-          bot_info_path: string;
+          bot_info_path?: string | undefined;
+          bot_info?: BotInfoFiles | undefined;
           app_installation_owner: string;
           scope: string;
           // Migration 025 — optional human-attribution fields. When
@@ -71,6 +72,7 @@ export interface CredentialUpdateInput {
     expires_at?: string | null | undefined;
     app_installation_owner?: string | undefined;
     bot_info_path?: string | undefined;
+    bot_info?: BotInfoFiles | undefined;
     // Migration 025 — nullable to allow clearing; omitted keeps existing.
     human_name?: string | null | undefined;
     human_email?: string | null | undefined;
@@ -207,13 +209,47 @@ function readBotInfoFolder(botInfoPath: string): {
             `app-config.json in ${absPath} is unexpectedly large (${configStat.size} bytes > ${CONFIG_MAX_BYTES}); refusing to load`
         );
     }
+    const configText = readFileSync(configPath, 'utf-8');
+
+    const pemFiles = readdirSync(absPath).filter((f) => f.toLowerCase().endsWith('.pem'));
+    if (pemFiles.length === 0) {
+        throw new CredentialValidationError(`no *.pem file in ${absPath}`);
+    }
+    if (pemFiles.length > 1) {
+        throw new CredentialValidationError(
+            `multiple *.pem files in ${absPath} (${pemFiles.join(', ')}); expected exactly one`
+        );
+    }
+    const pem = readFileSync(join(absPath, pemFiles[0]!), 'utf-8');
+    return parseBotInfo(configText, pem, pemFiles[0]!, `in ${absPath}`);
+}
+
+/** The uploaded pair, already in memory (the modal reads the files in the browser). */
+export interface BotInfoFiles {
+    app_config: string;
+    pem: string;
+}
+
+/**
+ * Validate an `app-config.json` + private key pair, read from a folder or
+ * uploaded. `where` ("in /path", "(uploaded)") only shapes the messages.
+ */
+function parseBotInfo(
+    configText: string,
+    pem: string,
+    pemName: string,
+    where: string
+): { app_id: number; pem: string; app_slug: string | null } {
     let config: Record<string, unknown>;
     try {
-        config = JSON.parse(readFileSync(configPath, 'utf-8')) as Record<string, unknown>;
+        config = JSON.parse(configText) as Record<string, unknown>;
     } catch (e) {
         throw new CredentialValidationError(
-            `could not read app-config.json in ${absPath}: ${(e as Error).message}`
+            `could not read app-config.json ${where}: ${(e as Error).message}`
         );
+    }
+    if (typeof config !== 'object' || config === null) {
+        throw new CredentialValidationError(`app-config.json ${where} is not a JSON object`);
     }
     if (
         typeof config['id'] !== 'number' ||
@@ -221,7 +257,7 @@ function readBotInfoFolder(botInfoPath: string): {
         (config['id'] as number) <= 0
     ) {
         throw new CredentialValidationError(
-            `app-config.json in ${absPath} is missing a positive integer "id" field`
+            `app-config.json ${where} is missing a positive integer "id" field`
         );
     }
     const appId = config['id'];
@@ -245,19 +281,9 @@ function readBotInfoFolder(botInfoPath: string): {
     }
     const appSlug = rawSlug.length > 0 ? rawSlug : null;
 
-    const pemFiles = readdirSync(absPath).filter((f) => f.toLowerCase().endsWith('.pem'));
-    if (pemFiles.length === 0) {
-        throw new CredentialValidationError(`no *.pem file in ${absPath}`);
-    }
-    if (pemFiles.length > 1) {
-        throw new CredentialValidationError(
-            `multiple *.pem files in ${absPath} (${pemFiles.join(', ')}); expected exactly one`
-        );
-    }
-    const pem = readFileSync(join(absPath, pemFiles[0]!), 'utf-8');
     if (!pem.includes('BEGIN') || !pem.includes('PRIVATE KEY')) {
         throw new CredentialValidationError(
-            `${pemFiles[0]} in ${absPath} does not look like a PEM private key`
+            `${pemName} ${where} does not look like a PEM private key`
         );
     }
     // Parse it now: a corrupt key otherwise fails later inside the JWT signer
@@ -265,11 +291,19 @@ function readBotInfoFolder(botInfoPath: string): {
     try {
         createPrivateKey(pem);
     } catch {
-        throw new CredentialValidationError(
-            `${pemFiles[0]} in ${absPath} is not a valid private key`
-        );
+        throw new CredentialValidationError(`${pemName} ${where} is not a valid private key`);
     }
-    return { app_id: appId, pem, app_slug: appSlug };
+    return { app_id: appId as number, pem, app_slug: appSlug };
+}
+
+/** Exactly one source: a server folder (MCP, scripts) or the uploaded files (the web modal). */
+function resolveBotInfo(path: string | undefined, files: BotInfoFiles | undefined) {
+    if ((path === undefined) === (files === undefined)) {
+        throw new CredentialValidationError('Give either bot_info_path or bot_info (app-config.json and the .pem), not both');
+    }
+    return files
+        ? parseBotInfo(files.app_config, files.pem, 'the private key', '(uploaded)')
+        : readBotInfoFolder(path!);
 }
 
 export const credentialsService = {
@@ -372,7 +406,7 @@ export const credentialsService = {
         }
 
         // kind === 'github_app'
-        const { app_id, pem, app_slug } = readBotInfoFolder(input.bot_info_path);
+        const { app_id, pem, app_slug } = resolveBotInfo(input.bot_info_path, input.bot_info);
         await db
             .insertInto('credentials')
             .values({
@@ -448,6 +482,7 @@ export const credentialsService = {
             if (patch.app_installation_owner !== undefined)
                 badFields.push('app_installation_owner');
             if (patch.bot_info_path !== undefined) badFields.push('bot_info_path');
+            if (patch.bot_info !== undefined) badFields.push('bot_info');
             if (badFields.length > 0) {
                 throw new CredentialValidationError(
                     `Fields not valid for PAT credentials: ${badFields.join(', ')}`
@@ -495,8 +530,8 @@ export const credentialsService = {
         };
         // Re-read before writing anything so a bad folder fails the whole PATCH.
         const botInfo =
-            existing.kind === 'github_app' && patch.bot_info_path !== undefined
-                ? readBotInfoFolder(patch.bot_info_path)
+            existing.kind === 'github_app' && (patch.bot_info_path !== undefined || patch.bot_info !== undefined)
+                ? resolveBotInfo(patch.bot_info_path, patch.bot_info)
                 : null;
         // Snapshot the App columns so a key GitHub rejects can be rolled back
         // instead of leaving a working credential broken.

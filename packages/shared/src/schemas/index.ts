@@ -722,21 +722,29 @@ export const CreatePatCredentialSchema = z.object({
     human_email: z.string().email().max(200).nullable().optional(),
 });
 
-// github_app branch — points at a folder on the server containing an
-// `app-config.json` (App id/slug) and a single `*.pem` (private key). The
-// service reads and encrypts them; the caller never sends secrets over the
-// wire (they already live on disk with 0600 perms per Create-App.ps1).
+// github_app branch — either points at a folder on the server containing an
+// `app-config.json` (App id/slug) and a single `*.pem` (private key), or
+// carries both files' contents (`bot_info`, the web modal's upload: the
+// server's disk is not the browser's). Exactly one; the service checks.
+// Either way the service validates and encrypts the key.
 //
 // human_name / human_email / human_gh_login are optional. Set them to
 // co-author commits + assign PRs to a human developer alongside the bot.
 // Leaving them blank keeps bot-only attribution (behaviour before
 // migration 025 landed).
 
+// Legit app-config.json files are ~200 bytes and an RSA key ~2 KB.
+const BotInfoFilesSchema = z.object({
+    app_config: z.string().min(1).max(32 * 1024),
+    pem: z.string().min(1).max(16 * 1024),
+});
+
 export const CreateGithubAppCredentialSchema = z.object({
     label: z.string().min(1).max(80),
     host: z.literal('github').default('github'),
     kind: z.literal('github_app'),
-    bot_info_path: z.string().min(1).max(1024),
+    bot_info_path: z.string().min(1).max(1024).optional(),
+    bot_info: BotInfoFilesSchema.optional(),
     app_installation_owner: z.string().min(1).max(120),
     scope: z.string().default(''),
     human_name: z
@@ -792,6 +800,7 @@ export const UpdateCredentialSchema = z.object({
     // github_app only: re-read the bot info folder and replace the stored
     // App id + private key + slug (key rotation / pointing at another App).
     bot_info_path: z.string().min(1).max(1024).optional(),
+    bot_info: BotInfoFilesSchema.optional(),
     // Migration 025 — human-attribution fields (github_app only).
     // `null` clears the value; omitting keeps existing. Same character-set
     // rules as create: no control chars, GitHub-login grammar for gh_login.

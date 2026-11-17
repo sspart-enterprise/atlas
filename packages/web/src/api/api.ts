@@ -957,7 +957,8 @@ export const api = {
                       label: string;
                       host?: 'github';
                       kind: 'github_app';
-                      bot_info_path: string;
+                      bot_info_path?: string;
+                      bot_info?: { app_config: string; pem: string };
                       app_installation_owner: string;
                       scope?: string;
                       human_name?: string | null;
@@ -974,6 +975,7 @@ export const api = {
                 scope: string;
                 expires_at: string | null;
                 app_installation_owner: string;
+                bot_info: { app_config: string; pem: string };
                 human_name: string | null;
                 human_email: string | null;
                 human_gh_login: string | null;

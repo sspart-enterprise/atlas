@@ -191,6 +191,32 @@ describe('credentialsService — github_app kind', () => {
         expect(cred.app_slug).toBe('test-bot');
     });
 
+    it('creates a github_app row from uploaded files, with the same checks as a folder', async () => {
+        const base = { label: 'uploaded-bot', host: 'github' as const, kind: 'github_app' as const, app_installation_owner: 'sspartorg', scope: '' };
+        const cred = await credentialsService.create({
+            ...base,
+            bot_info: { app_config: JSON.stringify({ id: 4242, slug: 'up-bot' }), pem: TEST_PEM },
+        });
+        expect(cred.app_id).toBe(4242);
+        expect(cred.app_slug).toBe('up-bot');
+        expect(cred.has_app_private_key).toBe(true);
+
+        await expect(
+            credentialsService.create({ ...base, bot_info: { app_config: '{"id":1}', pem: 'not a key' } }),
+        ).rejects.toThrow('the private key (uploaded) does not look like a PEM private key');
+        await expect(
+            credentialsService.create({ ...base, bot_info: { app_config: '{nope', pem: TEST_PEM } }),
+        ).rejects.toThrow(/could not read app-config.json \(uploaded\)/);
+        await expect(
+            credentialsService.create({ ...base, bot_info: { app_config: '{"slug":"x"}', pem: TEST_PEM } }),
+        ).rejects.toThrow('app-config.json (uploaded) is missing a positive integer "id" field');
+        await expect(credentialsService.create(base)).rejects.toThrow(/either bot_info_path or bot_info/);
+        writeGoodFolder();
+        await expect(
+            credentialsService.create({ ...base, bot_info_path: botDir, bot_info: { app_config: '{"id":1}', pem: TEST_PEM } }),
+        ).rejects.toThrow(/not both/);
+    });
+
     it('populates app_slug=null when app-config.json omits slug (backfilled later)', async () => {
         writeGoodFolder({ slug: null });
         const cred = await credentialsService.create({
@@ -425,6 +451,15 @@ describe('credentialsService — github_app kind', () => {
             });
             expect(Number(updated.app_id)).toBe(999);
             expect(updated.app_slug).toBe('other-bot');
+        });
+
+        it('replaces the key from uploaded files too', async () => {
+            const app = await createApp();
+            const updated = await credentialsService.update(app.id, {
+                bot_info: { app_config: JSON.stringify({ id: 777, slug: 'up-bot' }), pem: TEST_PEM },
+            });
+            expect(Number(updated.app_id)).toBe(777);
+            expect(updated.app_slug).toBe('up-bot');
         });
 
         it('rolls back to the previous key when GitHub rejects the new one', async () => {
