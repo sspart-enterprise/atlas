@@ -12,6 +12,7 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { FormHeading } from '../components/FormHeading.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
@@ -55,17 +56,25 @@ function StepTitle({ n, title, done }: { n: number; title: string; done?: boolea
             >
                 {done ? <Glyph name="check" size={16} color="inherit" /> : n}
             </Box>
-            <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>{title}</Typography>
+            <FormHeading>{title}</FormHeading>
         </Stack>
     );
 }
 
-function Fact({ icon, label, value }: { icon: string; label: string; value: string }) {
+function Fact({ icon, label, value, mono = false }: { icon: string; label: string; value: string; mono?: boolean }) {
     return (
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
             <Glyph name={icon} />
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, width: 64, flexShrink: 0 }}>{label}</Typography>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontFamily: TYPOGRAPHY.fontFamilyMono, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, width: 72, flexShrink: 0 }}>{label}</Typography>
+            <Typography
+                sx={{
+                    fontSize: 13,
+                    color: ATLAS_PALETTE.slate,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    ...(mono ? { fontFamily: TYPOGRAPHY.fontFamilyMono } : {}),
+                }}
+            >
                 {value}
             </Typography>
         </Stack>
@@ -104,7 +113,10 @@ export function RunnerConnect() {
         <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
             <PageHeader icon="dns" title="Connect runner" subtitle="Approve a runner you are configuring on your machine." />
             <Box sx={{ maxWidth: 560, mx: 'auto' }}>
-                <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 }, borderRadius: '14px' }}>
+                <Paper
+                    variant="outlined"
+                    sx={{ p: { xs: 4, sm: 5 }, borderRadius: '12px', borderColor: ATLAS_PALETTE.slate10 }}
+                >
                     <Stack spacing={3}>
                         <StepTitle n={1} title="Enter the code from your terminal" done={!!found} />
                         <TextField
@@ -128,10 +140,9 @@ export function RunnerConnect() {
                             sx={{
                                 '& input': {
                                     fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                    fontSize: 24,
-                                    letterSpacing: '0.2em',
+                                    fontSize: 16,
+                                    letterSpacing: '0.12em',
                                     textAlign: 'center',
-                                    py: 2,
                                 },
                             }}
                         />
@@ -142,16 +153,16 @@ export function RunnerConnect() {
                             <>
                                 <Divider />
                                 <StepTitle n={2} title="Check the machine and connect it" />
-                                <Typography sx={{ fontSize: 15 }}>
+                                <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate }}>
                                     Connect runner <Box component="strong">“{found.name}”</Box>
                                     {found.hostname ? ` on ${found.hostname}` : ''}
                                     {shared ? ' as a shared runner?' : ` to ${me?.display_name ?? 'your account'}?`}
                                 </Typography>
                                 <Stack spacing={1.25} sx={{ p: 2.5, borderRadius: '10px', bgcolor: ATLAS_PALETTE.slate08 }}>
                                     <Fact icon="dns" label="Runner" value={found.name} />
-                                    <Fact icon="terminal" label="Machine" value={found.hostname ?? 'unknown'} />
+                                    <Fact icon="terminal" label="Machine" value={found.hostname ?? 'unknown'} mono={!!found.hostname} />
                                     <Fact icon="memory" label="System" value={found.os ? (OS_LABELS[found.os] ?? found.os) : 'unknown OS'} />
-                                    <Fact icon="key" label="Code" value={found.user_code} />
+                                    <Fact icon="key" label="Code" value={found.user_code} mono />
                                 </Stack>
                                 <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
                                     <Glyph name="shield" color={ATLAS_PALETTE.warning} />

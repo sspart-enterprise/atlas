@@ -29,7 +29,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, AtlasApiError } from '../../api/api.js';
 import { useRevealCredentialToken } from '../../hooks/useCredentials.js';
 import { useSettings } from '../../hooks/useSettings.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { GIT_PROVIDER_LABELS, type CredentialHost, type ICredential } from '@atlas/shared';
 import { FormHeading } from '../../components/FormHeading.js';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
@@ -729,7 +729,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                             />
                                         </Button>
                                         {botInfo && (
-                                            <Typography sx={{ fontSize: 12, fontFamily: '"JetBrains Mono", monospace', color: ATLAS_PALETTE.slate }}>
+                                            <Typography sx={{ fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate }}>
                                                 {botInfo.names.join(' · ')}
                                             </Typography>
                                         )}
