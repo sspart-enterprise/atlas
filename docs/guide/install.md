@@ -32,7 +32,8 @@ and create your account with the setup token the log prints ([§3](#3-first-boot
 Then install a runner on the same machine, with the commands **My runners** shows:
 
 ```sh
-npm i -g --allow-scripts=node-pty,esbuild http://localhost:8080/runner/atlas-runner.tgz
+curl -fsSLo atlas-runner.tgz http://localhost:8080/runner/atlas-runner.tgz
+npm i -g --allow-scripts=node-pty,esbuild ./atlas-runner.tgz
 atlas-runner configure --url http://localhost:8080 --name laptop --workspace ~/atlas-work
 atlas-runner run --name laptop
 ```
@@ -288,13 +289,15 @@ Each person connects one or more machines from **My runners** (`/runners`), whic
 with your server's address filled in:
 
 ```sh
-npm i -g --allow-scripts=node-pty,esbuild https://atlas.acme.com/runner/atlas-runner.tgz
+curl -fsSLo atlas-runner.tgz https://atlas.acme.com/runner/atlas-runner.tgz
+npm i -g --allow-scripts=node-pty,esbuild ./atlas-runner.tgz
 atlas-runner configure --url https://atlas.acme.com --name laptop --workspace ~/atlas-work
 atlas-runner run --name laptop
 ```
 
-- The package comes from your server, at your server's version. Re-run the `npm i -g` line after
-  every server upgrade. (`--allow-scripts` is needed by npm 11, which otherwise skips the native
+- The package comes from your server, at your server's version. Re-run the `curl` and `npm i -g` lines
+  after every server upgrade. The tarball is downloaded first because npm 12 refuses to install from
+  a URL by default. (`--allow-scripts` is needed by npm 11+, which otherwise skips the native
   terminal module's install step; older npm ignores it.)
 - `configure` prints a code and a link to `/runners/connect`. Open it while signed in and approve:
   the runner is now yours, and its token is saved under `~/.atlas-runner/<name>/`.

@@ -6,8 +6,11 @@ export const RUNNER_INSTALL_COMMANDS_ID = 'runner-install-commands';
 
 export function runnerInstallLines(origin = window.location.origin): string[] {
     return [
-        // npm 11 skips install scripts unless allowed; node-pty and esbuild need theirs.
-        `npm i -g --allow-scripts=node-pty,esbuild ${origin}/runner/atlas-runner.tgz`,
+        // npm 12 refuses remote tarballs by default, so download first and install
+        // the local file. npm 11+ skips install scripts unless allowed; node-pty
+        // and esbuild need theirs.
+        `curl -fsSLo atlas-runner.tgz ${origin}/runner/atlas-runner.tgz`,
+        'npm i -g --allow-scripts=node-pty,esbuild ./atlas-runner.tgz',
         `atlas-runner configure --url ${origin} --name laptop --workspace <folder for clones and worktrees>`,
         'atlas-runner run --name laptop',
     ];

@@ -47,7 +47,7 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
     'GET /api/auth/saml/metadata',
     // `atlas-runner configure`: no account on that machine yet.
     'POST /api/runners/device-code',
-    // `npm i -g <server>/runner/atlas-runner.tgz`.
+    // `curl` then `npm i -g ./atlas-runner.tgz`.
     'GET /runner/atlas-runner.tgz',
     'POST /api/runners/device-code/token',
 ]);

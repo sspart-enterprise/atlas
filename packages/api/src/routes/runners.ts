@@ -27,7 +27,7 @@ const OwnRunnerLabelsSchema = UpdateRunnerSchema.pick({ labels: true }).strict()
 // Runner registration, My runners, Admin → Runners and the gateway.
 // Access rules live in services/authz-routes.ts.
 export async function runnersRoutes(app: FastifyInstance) {
-    // `npm i -g <server>/runner/atlas-runner.tgz`. Public — npm sends
+    // `curl` then `npm i -g ./atlas-runner.tgz`. Public — curl sends
     // no session cookie, and the package carries no secrets.
     app.get('/runner/atlas-runner.tgz', async (_req, reply) => {
         const body = await runnerTarball();

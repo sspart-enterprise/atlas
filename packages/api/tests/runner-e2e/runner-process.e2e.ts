@@ -988,7 +988,7 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
             ws.send(JSON.stringify({ type: 'hello', version: '0.0.1', protocol: 999, instance: 'x', os: 'linux', hostname: 'h', workspace_path: '/w', capabilities: {}, live_jobs: [], live_sessions: [] }));
         expect(await closed).toBe(RUNNER_CLOSE.refused);
         expect(JSON.parse(got[0] ?? '{}')).toMatchObject({ type: 'refused', reason: 'version' });
-        expect(got[0]).toMatch(new RegExp(`Update your runner: this server speaks runner protocol ${RUNNER_PROTOCOL_VERSION}, yours speaks 999\\. Reinstall it: npm i -g .*/runner/atlas-runner\\.tgz`));
+        expect(got[0]).toMatch(new RegExp(`Update your runner: this server speaks runner protocol ${RUNNER_PROTOCOL_VERSION}, yours speaks 999\\. Reinstall it: curl -fsSLo atlas-runner\\.tgz .*/runner/atlas-runner\\.tgz && npm i -g --allow-scripts=node-pty,esbuild \\./atlas-runner\\.tgz`));
         // The real runner on that token is untouched.
         expect(isRunnerOnline(a.runnerId)).toBe(true);
     });

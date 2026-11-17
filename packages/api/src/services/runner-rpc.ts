@@ -404,7 +404,7 @@ async function onHello(
         send(socket, {
             type: 'refused',
             reason: 'version',
-            message: `Update your runner: this server speaks runner protocol ${RUNNER_PROTOCOL_VERSION}, yours speaks ${msg.protocol}. Reinstall it: npm i -g ${publicOrigin()}/runner/atlas-runner.tgz`,
+            message: `Update your runner: this server speaks runner protocol ${RUNNER_PROTOCOL_VERSION}, yours speaks ${msg.protocol}. Reinstall it: curl -fsSLo atlas-runner.tgz ${publicOrigin()}/runner/atlas-runner.tgz && npm i -g --allow-scripts=node-pty,esbuild ./atlas-runner.tgz`,
         });
         socket.close(RUNNER_CLOSE.refused, 'version');
         return;
