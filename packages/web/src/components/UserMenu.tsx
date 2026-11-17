@@ -12,9 +12,11 @@ import { InitialAvatar } from './InitialAvatar.js';
 interface Props {
     /** How Preferences navigates; the Sidenav passes its draft-guarded `go`. */
     onNavigate?: (path: string) => void;
+    /** Avatar only, for the collapsed sidenav. */
+    compact?: boolean;
 }
 
-export function UserMenu({ onNavigate }: Props) {
+export function UserMenu({ onNavigate, compact = false }: Props) {
     const navigate = useNavigate();
     const user = useCurrentUser();
     const logout = useLogout();
@@ -33,10 +35,11 @@ export function UserMenu({ onNavigate }: Props) {
                 onClick={(e) => setAnchor(e.currentTarget)}
                 aria-haspopup="menu"
                 aria-expanded={anchor ? true : undefined}
+                aria-label={compact ? `Account: ${name}` : undefined}
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'flex-start',
+                    justifyContent: compact ? 'center' : 'flex-start',
                     gap: '10px',
                     px: 2,
                     py: 1.5,
@@ -54,26 +57,28 @@ export function UserMenu({ onNavigate }: Props) {
                     fontSize={13}
                     fontWeight={600}
                 />
-                <Box sx={{ flex: 1, lineHeight: 1.2, minWidth: 0 }}>
-                    <Typography
-                        sx={{
-                            fontSize: 13,
-                            fontWeight: 500,
-                            color: ATLAS_PALETTE.sideTextStrong,
-                            display: 'block',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}
-                    >
-                        {name}
-                    </Typography>
-                    <Typography
-                        sx={{ fontSize: 11, color: ATLAS_PALETTE.sideMuted, display: 'block' }}
-                    >
-                        {user?.org_role === 'admin' ? 'Admin' : 'Member'}
-                    </Typography>
-                </Box>
+                {!compact && (
+                    <Box sx={{ flex: 1, lineHeight: 1.2, minWidth: 0 }}>
+                        <Typography
+                            sx={{
+                                fontSize: 13,
+                                fontWeight: 500,
+                                color: ATLAS_PALETTE.sideTextStrong,
+                                display: 'block',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                            }}
+                        >
+                            {name}
+                        </Typography>
+                        <Typography
+                            sx={{ fontSize: 11, color: ATLAS_PALETTE.sideMuted, display: 'block' }}
+                        >
+                            {user?.org_role === 'admin' ? 'Admin' : 'Member'}
+                        </Typography>
+                    </Box>
+                )}
             </ButtonBase>
             <Menu
                 anchorEl={anchor}

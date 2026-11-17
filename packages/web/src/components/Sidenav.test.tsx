@@ -70,6 +70,29 @@ describe('Sidenav', () => {
         await waitFor(() => expect(screen.getByTestId('nav-item-settings').nextElementSibling).toBe(screen.getByTestId('nav-item-about')));
     });
 
+    it('collapses to icons with tooltips, and remembers it per browser', async () => {
+        countsMock.mockReturnValue({ notifications: 3 });
+        server.use(...defaultHandlers);
+        window.localStorage.removeItem('atlas.sidenavCollapsed');
+        const { unmount } = renderWithProviders(<Sidenav />);
+        const toggle = screen.getByRole('button', { name: 'Collapse sidebar' });
+        expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByText('Alerts & Admin')).toBeInTheDocument();
+        fireEvent.click(toggle);
+        expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByText('Alerts & Admin')).not.toBeInTheDocument();
+        // Labels leave the row but stay its accessible name.
+        expect(screen.getByRole('link', { name: 'Help & About' })).toHaveAttribute('href', '/about');
+        expect(screen.queryByText('3')).not.toBeInTheDocument();
+        expect(window.localStorage.getItem('atlas.sidenavCollapsed')).toBe('1');
+        unmount();
+
+        renderWithProviders(<Sidenav />);
+        fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+        expect(screen.getByText('Alerts & Admin')).toBeInTheDocument();
+        expect(window.localStorage.getItem('atlas.sidenavCollapsed')).toBe('0');
+    });
+
     it('asks before navigating away from a dirty draft', async () => {
         countsMock.mockReturnValue({});
         navigateSpy.mockClear();
