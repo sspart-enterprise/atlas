@@ -478,7 +478,8 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                         color: ATLAS_PALETTE.sideMuted,
                         textAlign: 'center',
                         px: 4,
-                        pb: 2,
+                        py: 3,
+                        lineHeight: 1.5,
                     }}
                 >
                     Developed by{' '}
@@ -503,18 +504,24 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                 </Typography>
             )}
 
-            {/* Collapse sits by the account, so the brand row always shows the logo. */}
+            <Divider sx={{ borderColor: ATLAS_PALETTE.sideBorder }} />
+
+            {/* Account and the collapse toggle share the bottom row; stacked on the rail. */}
             <Box
                 sx={{
                     display: 'flex',
-                    justifyContent: collapsed ? 'center' : 'flex-end',
-                    px: collapsed ? 0 : 3,
-                    pb: 1,
+                    flexDirection: collapsed ? 'column' : 'row',
+                    alignItems: 'center',
+                    gap: 1,
+                    p: collapsed ? 2 : 3,
                 }}
             >
+                <Box sx={{ flex: 1, minWidth: 0, width: collapsed ? 'auto' : undefined }}>
+                    <UserMenu onNavigate={go} compact={collapsed} />
+                </Box>
                 <Tooltip
                     title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                    placement="right"
+                    placement={collapsed ? 'right' : 'top'}
                 >
                     <IconButton
                         size="small"
@@ -538,12 +545,6 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                         </Box>
                     </IconButton>
                 </Tooltip>
-            </Box>
-
-            <Divider sx={{ borderColor: ATLAS_PALETTE.sideBorder }} />
-
-            <Box sx={{ p: collapsed ? 2 : 4 }}>
-                <UserMenu onNavigate={go} compact={collapsed} />
             </Box>
         </Box>
     );
