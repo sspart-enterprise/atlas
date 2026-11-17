@@ -81,6 +81,8 @@ describe('Sidenav', () => {
         fireEvent.click(toggle);
         expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
         expect(screen.queryByText('Alerts & Admin')).not.toBeInTheDocument();
+        // Branding stays: the logo is still in the top row.
+        expect(screen.getByTestId('sidenav-logo')).toBeInTheDocument();
         // Labels leave the row but stay its accessible name.
         expect(screen.getByRole('link', { name: 'Help & About' })).toHaveAttribute('href', '/about');
         expect(screen.queryByText('3')).not.toBeInTheDocument();

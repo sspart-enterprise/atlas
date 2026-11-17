@@ -226,60 +226,34 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                     flexShrink: 0,
                 }}
             >
-                {!collapsed && (
-                    <>
-                        <Box
-                            sx={{
-                                width: 28,
-                                height: 28,
-                                borderRadius: '8px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0,
-                                overflow: 'hidden',
-                            }}
-                        >
-                            <AtlasLogo size={22} />
-                        </Box>
-                        <Typography
-                            sx={{
-                                fontSize: 14,
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.sideTextStrong,
-                                letterSpacing: '-0.01em',
-                            }}
-                        >
-                            Atlas
-                        </Typography>
-                    </>
-                )}
-                <Tooltip
-                    title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                    placement="right"
+                <Box
+                    sx={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: '8px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        overflow: 'hidden',
+                    }}
                 >
-                    <IconButton
-                        size="small"
-                        onClick={toggleCollapsed}
-                        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                        aria-expanded={!collapsed}
-                        data-testid="sidenav-toggle"
-                        sx={{ ml: collapsed ? 0 : 'auto', color: ATLAS_PALETTE.sideMuted }}
+                    <Box data-testid="sidenav-logo" sx={{ display: 'contents' }}>
+                        <AtlasLogo size={22} />
+                    </Box>
+                </Box>
+                {!collapsed && (
+                    <Typography
+                        sx={{
+                            fontSize: 14,
+                            fontWeight: 600,
+                            color: ATLAS_PALETTE.sideTextStrong,
+                            letterSpacing: '-0.01em',
+                        }}
                     >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{
-                                fontSize: 20,
-                                lineHeight: 1,
-                                transform: collapsed ? 'none' : 'rotate(180deg)',
-                            }}
-                        >
-                            chevron_right
-                        </Box>
-                    </IconButton>
-                </Tooltip>
+                        Atlas
+                    </Typography>
+                )}
             </Box>
 
             {/* Nav Groups */}
@@ -528,6 +502,43 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                     </Box>
                 </Typography>
             )}
+
+            {/* Collapse sits by the account, so the brand row always shows the logo. */}
+            <Box
+                sx={{
+                    display: 'flex',
+                    justifyContent: collapsed ? 'center' : 'flex-end',
+                    px: collapsed ? 0 : 3,
+                    pb: 1,
+                }}
+            >
+                <Tooltip
+                    title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                    placement="right"
+                >
+                    <IconButton
+                        size="small"
+                        onClick={toggleCollapsed}
+                        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                        aria-expanded={!collapsed}
+                        data-testid="sidenav-toggle"
+                        sx={{ color: ATLAS_PALETTE.sideMuted }}
+                    >
+                        <Box
+                            component="span"
+                            className="material-symbols-rounded"
+                            aria-hidden="true"
+                            sx={{
+                                fontSize: 20,
+                                lineHeight: 1,
+                                transform: collapsed ? 'none' : 'rotate(180deg)',
+                            }}
+                        >
+                            chevron_right
+                        </Box>
+                    </IconButton>
+                </Tooltip>
+            </Box>
 
             <Divider sx={{ borderColor: ATLAS_PALETTE.sideBorder }} />
 
