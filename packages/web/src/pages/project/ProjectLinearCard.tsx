@@ -286,7 +286,7 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
     return (
         <Dialog open onClose={setKey.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>Connect Linear</DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: '8px !important' }}>
+            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                 <TextField
                     label="API key"
                     type="password"
@@ -354,7 +354,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
     return (
         <Dialog open onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>{source ? 'Edit Linear source' : 'Add Linear source'}</DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4, pt: '8px !important' }}>
+            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {!source && (
                     <TextField
                         select

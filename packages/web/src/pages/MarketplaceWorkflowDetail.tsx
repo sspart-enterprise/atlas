@@ -145,7 +145,7 @@ function UsePublishedWorkflowDialog({ id, onClose }: { id: string; onClose: () =
                 Use in a project
             </DialogTitle>
             <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 4, pt: '8px !important' }}
+                sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}
             >
                 <TextField
                     select

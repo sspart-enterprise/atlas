@@ -177,7 +177,7 @@ export function StartStandaloneSessionDialog({
                 </IconButton>
             </Box>
 
-            <Box sx={{ px: 4, pt: 1, pb: 3, maxHeight: '62vh', overflow: 'auto' }}>
+            <Box sx={{ px: 4, pt: 3, pb: 3, maxHeight: '62vh', overflow: 'auto' }}>
                 <Box sx={{ mb: 3 }}>
                     <Typography
                         variant="caption"

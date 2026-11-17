@@ -26,7 +26,7 @@ export function WorkflowScheduleDialog({ open, workflow, onChange, onClose }: Pr
     return (
         <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>Schedule</DialogTitle>
-            <DialogContent sx={{ pt: '8px !important' }}>
+            <DialogContent>
                 <DialogContentText sx={{ fontSize: 13, mb: 3 }}>
                     A scheduled run takes the Tasks that were ready at its last fire, up to
                     its Tasks-in-parallel limit; later ones wait for the next fire. On item

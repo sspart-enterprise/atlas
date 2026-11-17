@@ -339,7 +339,7 @@ function JiraSourceDialog({
                 {source ? 'Edit source' : 'Add source'}
             </DialogTitle>
             <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 4, pt: '8px !important' }}
+                sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}
             >
                 <TextField
                     label="JQL"

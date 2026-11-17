@@ -266,7 +266,7 @@ function SourceDialog({
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>
                 {source ? `Edit ${title} source` : `Add ${title} source`}
             </DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4, pt: '8px !important' }}>
+            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {noRepo ? (
                     <Typography sx={{ fontSize: 14 }}>
                         Attach a {host} credential to a repo on the Repos tab first.

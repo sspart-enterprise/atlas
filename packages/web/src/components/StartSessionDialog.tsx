@@ -230,7 +230,7 @@ export function StartSessionDialog({
                 </IconButton>
             </Box>
 
-            <Box sx={{ px: 4, pt: 1, pb: 3, maxHeight: '62vh', overflow: 'auto' }}>
+            <Box sx={{ px: 4, pt: 3, pb: 3, maxHeight: '62vh', overflow: 'auto' }}>
                 {runnerMode && (
                     <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />
                 )}

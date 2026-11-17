@@ -538,10 +538,6 @@ export function Agents() {
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 4,
-                        // MUI sets pt:0 on DialogContent after a DialogTitle.
-                        // The first TextField's floating label needs ~8px of
-                        // clearance so it doesn't get clipped by the title row.
-                        pt: '8px !important',
                     }}
                 >
                     <TextField

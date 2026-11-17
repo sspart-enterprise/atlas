@@ -54,7 +54,7 @@ export function RunWorkflowDialog({
                 Run {workflow.name}
             </DialogTitle>
             <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: '8px !important' }}
+                sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}
             >
                 <TextField
                     select

@@ -49,7 +49,7 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 1 }}>
                 Reorder sub-tasks
             </DialogTitle>
-            <DialogContent sx={{ pt: '8px !important' }}>
+            <DialogContent>
                 <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
                     The Task&apos;s workflow runs its sub-tasks top to bottom, one at a time,
                     skipping any that are in review or done.

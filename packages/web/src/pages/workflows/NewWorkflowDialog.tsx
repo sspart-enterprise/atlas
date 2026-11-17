@@ -195,7 +195,7 @@ export function NewWorkflowDialog({
         <Dialog open={open} onClose={pending ? undefined : onClose} maxWidth="md" fullWidth>
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 2 }}>New workflow</DialogTitle>
             <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 4, pt: '8px !important' }}
+                sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}
             >
                 <TextField
                     select

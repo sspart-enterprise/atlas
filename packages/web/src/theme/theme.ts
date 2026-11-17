@@ -350,6 +350,16 @@ export function createAtlasTheme(mode: ThemeMode): Theme {
                 },
             },
 
+            // MUI zeroes padding-top on DialogContent right after a
+            // DialogTitle, and DialogContent scrolls, so an outlined field's
+            // floating label (~9px above the input) gets clipped. A plain sx
+            // pt loses to MUI's two-class selector, hence the theme override.
+            MuiDialogContent: {
+                styleOverrides: {
+                    root: { '.MuiDialogTitle-root + &': { paddingTop: 12 } },
+                },
+            },
+
             MuiSelect: {
                 defaultProps: { variant: 'outlined', size: 'small' },
                 styleOverrides: {

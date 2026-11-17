@@ -71,7 +71,7 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
         <Dialog open={open} onClose={pending ? undefined : onClose} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 2 }}>Import workflow</DialogTitle>
             <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 4, pt: '8px !important' }}
+                sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}
             >
                 <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70 }}>
                     Upload a workflow bundle exported from Atlas. Its sub-workflows are created with
