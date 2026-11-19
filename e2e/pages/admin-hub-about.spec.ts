@@ -37,7 +37,7 @@ test.describe('Admin hub and About', () => {
         await goto(page, '/');
         await page.getByTestId('nav-item-about').click();
         await expect(page).toHaveURL(/\/about$/);
-        await expect(page.getByRole('heading', { name: 'About Atlas' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Help & About' })).toBeVisible();
         await expect(page.getByText('2.0.0', { exact: true })).toBeVisible();
         const latest = readdirSync(new URL('../../packages/api/src/db/migrations', import.meta.url))
             .filter((f) => /^\d+_.*\.ts$/.test(f))
