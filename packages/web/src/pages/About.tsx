@@ -74,8 +74,7 @@ function Mono({ children }: { children: React.ReactNode }) {
     );
 }
 
-function builtAt(raw: string | null): string {
-    if (!raw) return '—';
+function builtAt(raw: string): string {
     const d = new Date(raw);
     return Number.isNaN(d.getTime()) ? raw : d.toLocaleString();
 }
@@ -117,20 +116,22 @@ export function About() {
                                     Release notes
                                 </ExternalLink>
                             </FactRow>
-                            <FactRow label="Commit">
-                                <Mono>{about.commit ?? '—'}</Mono>
-                            </FactRow>
-                            <FactRow label="Built">
-                                <Mono>{builtAt(about.build_date)}</Mono>
-                            </FactRow>
+                            {/* Only stamped when the image is built with them; hidden otherwise. */}
+                            {about.commit && (
+                                <FactRow label="Commit">
+                                    <Mono>{about.commit}</Mono>
+                                </FactRow>
+                            )}
+                            {about.build_date && (
+                                <FactRow label="Built">
+                                    <Mono>{builtAt(about.build_date)}</Mono>
+                                </FactRow>
+                            )}
                             <FactRow label="Database schema">
                                 <Mono>{about.schema_version ?? '—'}</Mono>
                             </FactRow>
                             <FactRow label="Runner">
                                 <Mono>protocol {about.runner_version}</Mono>
-                            </FactRow>
-                            <FactRow label="Node">
-                                <Mono>{about.node_version}</Mono>
                             </FactRow>
                         </Box>
                     )
@@ -202,9 +203,9 @@ export function About() {
                 </Button>
             </SettingsSection>
 
-            <SettingsSection title="Credits" subtitle="Who built Atlas, and how it got here.">
+            <SettingsSection title="Credits">
                 <Box sx={GRID_SX}>
-                    <FactRow label="Author">
+                    <FactRow label="Made by">
                         <Typography
                             component="span"
                             sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 500 }}
@@ -216,29 +217,14 @@ export function About() {
                             sspart.org@gmail.com
                         </ExternalLink>
                     </FactRow>
-                    <FactRow label="Built with">
+                    <FactRow label="Thanks">
                         <Plain>
-                            Claude Code CLI (primary agent) · Playwright MCP (screenshots +
-                            verification)
+                            To everyone who tested early builds and filed issues, and to the
+                            open-source community Atlas stands on.
                         </Plain>
                     </FactRow>
-                    <FactRow label="Stack">
-                        <Plain>
-                            React 19 · MUI · Fastify · Postgres 16 · Knex · Zod · node-pty ·
-                            xterm.js · MCP · pnpm monorepo
-                        </Plain>
-                    </FactRow>
-                    <FactRow label="Timeline">
-                        <Plain>
-                            First commit May 2026 · v1.0 shipped July 2026 · ~2 months of nights
-                            &amp; weekends
-                        </Plain>
-                    </FactRow>
-                    <FactRow label="Scope">
-                        <Plain>
-                            32 user-facing pages · 16 seeded agent roles · 13 consolidated MCP tools
-                            · projects → tasks → sub-tasks
-                        </Plain>
+                    <FactRow label="Copyright">
+                        <Plain>© {new Date().getFullYear()} sspart. All rights reserved.</Plain>
                     </FactRow>
                 </Box>
             </SettingsSection>

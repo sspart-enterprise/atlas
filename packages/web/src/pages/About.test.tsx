@@ -12,20 +12,21 @@ describe('About', () => {
         server.use(...defaultHandlers);
         renderWithProviders(<About />);
         expect(screen.getByRole('heading', { name: 'Help & About' })).toBeInTheDocument();
-        expect(await screen.findByText('1.0.0')).toBeInTheDocument();
+        expect(await screen.findByText('2.0.0')).toBeInTheDocument();
         expect(screen.getByText('abc1234')).toBeInTheDocument();
         expect(screen.getByText('010_personal_jira')).toBeInTheDocument();
         expect(screen.getByText('protocol 2')).toBeInTheDocument();
-        expect(screen.getByText('v22.0.0')).toBeInTheDocument();
+        expect(screen.queryByText('Node')).toBeNull();
         expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute(
             'href',
-            'https://github.com/sspartorg/atlas/releases/tag/v1.0.0'
+            'https://github.com/sspartorg/atlas/releases/tag/v2.0.0'
         );
         const issues = screen.getByRole('link', { name: /Open GitHub Issues/i });
         expect(issues).toHaveAttribute('href', 'https://github.com/sspartorg/atlas/issues');
         expect(issues).toHaveAttribute('target', '_blank');
         expect(screen.getByRole('link', { name: /github\.com\/sspartorg\/atlas/i })).toBeInTheDocument();
         expect(screen.getByText('Credits')).toBeInTheDocument();
+        expect(screen.queryByText('Stack')).toBeNull();
     });
 
     // W11 Task 13: Help restores a hidden Get started checklist and goes home.
@@ -44,11 +45,11 @@ describe('About', () => {
         expect(window.localStorage.getItem('atlas.getStarted.dismissed.u1')).toBeNull();
     });
 
-    it('shows a dash for a build without a commit or date', async () => {
+    it('hides Commit and Built for a build without them', async () => {
         server.use(
             http.get('http://localhost:3000/api/about', () =>
                 HttpResponse.json({
-                    version: '1.0.0',
+                    version: '2.0.0',
                     commit: null,
                     build_date: null,
                     schema_version: '010_personal_jira',
@@ -59,7 +60,8 @@ describe('About', () => {
             ...defaultHandlers
         );
         renderWithProviders(<About />);
-        expect(await screen.findByText('1.0.0')).toBeInTheDocument();
-        expect(screen.getAllByText('—')).toHaveLength(2);
+        expect(await screen.findByText('2.0.0')).toBeInTheDocument();
+        expect(screen.queryByText('Commit')).toBeNull();
+        expect(screen.queryByText('Built')).toBeNull();
     });
 });
