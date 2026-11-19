@@ -27,6 +27,7 @@ export function HeroEmptyState({
                 maxWidth: 720,
                 mx: 'auto',
                 mt: 16,
+                pb: 16,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
