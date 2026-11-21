@@ -9,7 +9,7 @@ import { open, seal } from '../user-preferences.js';
 // Atlas needs no public URL. Both are sealed and write-only.
 
 /** Slack section text tops out at 3000 characters. */
-export const SLACK_MAX_CHARS = 3000;
+const SLACK_MAX_CHARS = 3000;
 
 export function slackApiBase(): string {
     return testApiBase('ATLAS_SLACK_API_URL', 'http://127.0.0.1:6086/api') ?? 'https://slack.com/api';

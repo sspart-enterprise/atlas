@@ -20,6 +20,8 @@ let fake: Server;
 function nextTurn(messages: Msg[]): { content?: string; tool?: { name: string; args: unknown } } {
     const last = messages.at(-1);
     if (last?.role === 'tool') return { content: 'Approve it below to run it.' };
+    // ADR 0052 — an attached image arrives as an image_url block.
+    if (Array.isArray(last?.content) && last.content.some((p: { type?: string }) => p.type === 'image_url')) return { content: 'I see your screenshot.' };
     const said = text(last?.content);
     if (said.includes('rejected')) return { content: 'OK, I did not run it.' };
     if (said.includes('run ls')) return { tool: { name: 'call_tool', args: { name: 'run_script', args: { project_id: projectId, command: 'ls -la' } } } };
@@ -105,6 +107,19 @@ test.describe('/chat — the Atlas Assistant', () => {
         await page.getByRole('button', { name: 'Reject' }).click();
         await expect(page.getByText('Rejected', { exact: true })).toBeVisible();
         await expect(page.getByText('OK, I did not run it.')).toBeVisible();
+    });
+
+    test('an attached image goes to the model and shows on the message', async ({ page }) => {
+        await goto(page, '/chat');
+        await page.getByRole('button', { name: 'New chat' }).first().click();
+        // A 1×1 PNG.
+        const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+        await page.getByLabel('Attach files').setInputFiles({ name: 'shot.png', mimeType: 'image/png', buffer: png });
+        await expect(page.getByText('shot.png')).toBeVisible();
+        await page.getByRole('textbox', { name: 'Message' }).fill('what is this?');
+        await page.getByRole('button', { name: 'Send' }).click();
+        await expect(page.getByText('I see your screenshot.')).toBeVisible();
+        await expect(page.getByRole('img', { name: 'shot.png' })).toBeVisible();
     });
 
     test('the admin page shows Ollama with no key field', async ({ page }) => {

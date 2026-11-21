@@ -1051,9 +1051,9 @@ export const SetAzdoConnectionSchema = /* @__PURE__ */ z
     .object({ org_url: AzdoOrgUrlSchema, token: z.string().trim().min(1).max(200) })
     .strict();
 
-const AZDO_TYPES = z.array(z.string().trim().min(1).max(100)).min(1).max(10);
-const AZDO_AREA = z.string().trim().min(1).max(500);
-const AZDO_STATE = z.string().trim().min(1).max(100);
+const AZDO_TYPES = /* @__PURE__ */ z.array(z.string().trim().min(1).max(100)).min(1).max(10);
+const AZDO_AREA = /* @__PURE__ */ z.string().trim().min(1).max(500);
+const AZDO_STATE = /* @__PURE__ */ z.string().trim().min(1).max(100);
 
 /** POST Azure DevOps source — one Azure project + area path + work item types + repos. */
 export const CreateAzdoSourceSchema = /* @__PURE__ */ z
@@ -1137,7 +1137,7 @@ export const SetAsanaConnectionSchema = /* @__PURE__ */ z
     .object({ token: z.string().trim().min(1).max(200), workspace_gid: z.string().trim().min(1).max(50).optional() })
     .strict();
 
-const ASANA_TAGS = z.array(z.string().trim().min(1).max(50)).max(10);
+const ASANA_TAGS = /* @__PURE__ */ z.array(z.string().trim().min(1).max(50)).max(10);
 
 /** POST Asana source — one Asana project (+ optional section) + the tags a task must all carry + repos. */
 export const CreateAsanaSourceSchema = /* @__PURE__ */ z

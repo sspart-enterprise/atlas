@@ -182,8 +182,8 @@ describe('tool details', () => {
 
     it('fills reminder defaults from what the caller set', async () => {
         const { client, calls } = recorder();
-        await tool('create_reminder').handler({ label: 'L', schedule: SCHEDULE, body: 'b', channel: 'both', created_by_agent_id: 'a' }, { client });
-        expect(calls[0]?.[1]).toMatchObject({ body: 'b', channel: 'both', created_by_agent_id: 'a' });
+        await tool('create_reminder').handler({ label: 'L', schedule: SCHEDULE, body: 'b', channel: 'both', action: 'assistant', created_by_agent_id: 'a' }, { client });
+        expect(calls[0]?.[1]).toMatchObject({ body: 'b', channel: 'both', action: 'assistant', created_by_agent_id: 'a' });
         await tool('update_agent_memory').handler({ id: 'a', body_md: 'x', mode: 'append', source: 'manual-edit' }, { client });
         expect(calls[1]?.[2]).toEqual({ body_md: 'x', mode: 'append', source: 'manual-edit' });
         await tool('add_external_link').handler({ ...T, url: 'https://github.com/o/r/pull/2' }, { client });

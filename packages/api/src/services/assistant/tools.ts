@@ -147,7 +147,7 @@ const LOCAL: Record<string, (userId: string, args: Record<string, string>) => Pr
     forget: (userId, a) => forget(userId, String(a['text'])),
 };
 
-export const ASSISTANT_REGISTRY: ToolRegistration[] = [...ALL_TOOL_REGISTRATIONS, RUN_SCRIPT, ...MEMORY_TOOLS];
+const ASSISTANT_REGISTRY: ToolRegistration[] = [...ALL_TOOL_REGISTRATIONS, RUN_SCRIPT, ...MEMORY_TOOLS];
 
 /** Bound directly on every turn: the agent core plus what most requests start with. */
 const DIRECT = new Set(['get_dashboard', 'create_task', 'list_projects', 'list_workflows', 'start_workflow_run', 'remember', ...ALL_TOOL_REGISTRATIONS.filter((r) => r.core).map((r) => r.name)]);
@@ -173,7 +173,7 @@ async function askApproval(c: IToolContext, toolName: string, args: Record<strin
 }
 
 /** Deletes and scripts, and writes that change agents, workflows or speak for the person (`confirm`). */
-export function needsApproval(reg: ToolRegistration): boolean {
+function needsApproval(reg: ToolRegistration): boolean {
     return reg.risk === 'destructive' || reg.confirm === true;
 }
 

@@ -184,3 +184,17 @@ describe('htmlToText', () => {
         expect(htmlToText('<div>a</div>\n\n\n\n<div>b</div>')).toBe('a\n\nb');
     });
 });
+
+describe('listWorkItems — sparse fields', () => {
+    it('reads missing or non-string fields as empty, and no description or author as null', async () => {
+        stub((_c, n) => (n === 0 ? [200, { workItems: [{ id: 7 }] }] : [200, { value: [{ id: 7, fields: { 'System.Title': 42, 'System.CreatedBy': { displayName: 9 } } }] }]));
+        expect(await listWorkItems(C, 'p1', { areaPath: 'A', types: ['Task'], finished: ['Closed'], since: null })).toEqual([
+            { id: 7, title: '', description: null, state: '', type: '', team_project: '', changed_at: '', created_by: null },
+        ]);
+    });
+
+    it('reports a network failure that is not an Error', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => Promise.reject('socket hang up')));
+        await expect(listProjects(C)).rejects.toThrow('Azure DevOps is unreachable: socket hang up');
+    });
+});

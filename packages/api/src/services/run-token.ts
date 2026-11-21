@@ -97,7 +97,7 @@ export async function verifySessionToken(token: string): Promise<IRunClaims | nu
 // the person would. It is minted per turn and stops working once the
 // conversation is deleted. Same signature scheme, its own prefix and subkey.
 const CHAT_PREFIX = 'atc_';
-export const CHAT_TOKEN_TTL_MS = 10 * 60_000;
+const CHAT_TOKEN_TTL_MS = 10 * 60_000;
 
 export interface IChatClaims {
     conversation_id: string;

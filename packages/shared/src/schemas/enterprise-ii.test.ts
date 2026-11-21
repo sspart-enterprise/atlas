@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     CreateLogSinkSchema,
+    SetAzdoConnectionSchema,
     CreateScimTokenSchema,
     LogSinkDeadLetterActionSchema,
     RequiredToolsSchema,
@@ -153,5 +154,14 @@ describe('required tools (W11 Task 1)', () => {
         expect(UpdateProjectSchema.parse({ required_tools: ['make'] })).toEqual({ required_tools: ['make'] });
         expect(SetupTestSchema.parse({ runner_id: 'r1' })).toEqual({ runner_id: 'r1' });
         expect(() => SetupTestSchema.parse({ runner_id: 'r1', extra: 1 })).toThrow();
+    });
+});
+
+describe('Azure DevOps connection (ADR 0054)', () => {
+    it('takes a dev.azure.com or visualstudio.com org URL and drops a trailing slash', () => {
+        const ok = (org_url: string) => SetAzdoConnectionSchema.parse({ org_url, token: 't' }).org_url;
+        expect(ok('https://dev.azure.com/fabrikam/')).toBe('https://dev.azure.com/fabrikam');
+        expect(ok('https://fabrikam.visualstudio.com')).toBe('https://fabrikam.visualstudio.com');
+        expect(SetAzdoConnectionSchema.safeParse({ org_url: 'http://dev.azure.com/x', token: 't' }).success).toBe(false);
     });
 });

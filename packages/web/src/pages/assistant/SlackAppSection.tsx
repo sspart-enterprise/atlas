@@ -12,7 +12,7 @@ import { SettingsSection } from '../settings/SettingsSection.js';
 // Socket Mode, so Atlas needs no public URL.
 
 /** Paste into api.slack.com/apps → Create New App → From a manifest. */
-export const SLACK_MANIFEST = JSON.stringify(
+const SLACK_MANIFEST = JSON.stringify(
     {
         display_information: { name: 'Atlas Assistant' },
         features: {

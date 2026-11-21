@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
@@ -24,7 +24,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { SettingsSection } from './SettingsSection.js';
-import { AssistantPrefsSection } from '../assistant/AssistantPrefsSection.js';
+import { lazyNamed } from '../../utils/lazyNamed.js';
+
+// Lazy: the assistant's hooks live with the Chat chunk, not Settings'.
+const AssistantPrefsSection = lazyNamed(() => import('../assistant/AssistantPrefsSection.js'), 'AssistantPrefsSection');
 import { WebPushRow } from './WebPushRow.js';
 
 const MONO = '"JetBrains Mono", monospace';
@@ -825,7 +828,9 @@ export function NotificationsTab() {
                 </Box>
             </SettingsSection>
 
-            <AssistantPrefsSection />
+            <Suspense fallback={null}>
+                <AssistantPrefsSection />
+            </Suspense>
         </Box>
     );
 }

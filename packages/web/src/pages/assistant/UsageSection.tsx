@@ -25,7 +25,7 @@ interface IPerson {
     cost: number | null;
 }
 
-export function byPerson(rows: IAssistantUsageRow[]): IPerson[] {
+function byPerson(rows: IAssistantUsageRow[]): IPerson[] {
     const people = new Map<string, IPerson>();
     for (const r of rows) {
         const tokens = r.input_tokens + r.output_tokens;
@@ -38,7 +38,7 @@ export function byPerson(rows: IAssistantUsageRow[]): IPerson[] {
     return [...people.values()].sort((a, b) => b.tokens - a.tokens);
 }
 
-export function byDay(rows: IAssistantUsageRow[]): Array<{ day: string; input: number; output: number }> {
+function byDay(rows: IAssistantUsageRow[]): Array<{ day: string; input: number; output: number }> {
     const days = new Map<string, { day: string; input: number; output: number }>();
     for (const r of rows) {
         const d = days.get(r.day) ?? { day: r.day, input: 0, output: 0 };

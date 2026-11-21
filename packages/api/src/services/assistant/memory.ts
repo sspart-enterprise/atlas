@@ -7,7 +7,7 @@ import { ApiError } from '../../utils/errors.js';
 // own notes, a short markdown list they can read and edit in Settings. The
 // prompt presents it as notes, never as instructions.
 
-export const MEMORY_MAX_CHARS = 4000;
+const MEMORY_MAX_CHARS = 4000;
 
 export async function getMemory(userId: string): Promise<IAssistantMemory> {
     const r = await db.selectFrom('user_memory').select(['body_md', 'updated_at']).where('user_id', '=', userId).executeTakeFirst();

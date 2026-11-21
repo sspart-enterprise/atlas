@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -21,7 +21,7 @@ import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import SendRounded from '@mui/icons-material/SendRounded';
 import type { IChatApproval, IChatAttachment, IChatMessage } from '@atlas/shared';
 import { HeroEmptyState } from '../components/HeroEmptyState.js';
-import { MarkdownBody } from '../components/MarkdownBody.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
@@ -136,6 +136,9 @@ function ApprovalCard({ approval }: { approval: IChatApproval }) {
     );
 }
 
+// Lazy: the markdown renderer is ~47 KB gz; replies show as plain text for the moment it loads.
+const MarkdownBody = lazyNamed(() => import('../components/MarkdownBody.js'), 'MarkdownBody');
+
 const SOURCE_LABEL = { telegram: 'Telegram', slack: 'Slack' } as const;
 
 /** A file on a message: images show inline, anything else is a chip that downloads it. */
@@ -195,7 +198,9 @@ function Bubble({ message }: { message: IChatMessage }) {
                     {mine ? (
                         <Typography sx={{ whiteSpace: 'pre-wrap' }}>{message.content}</Typography>
                     ) : (
-                        <MarkdownBody source={message.content} />
+                        <Suspense fallback={<Typography sx={{ whiteSpace: 'pre-wrap' }}>{message.content}</Typography>}>
+                            <MarkdownBody source={message.content} />
+                        </Suspense>
                     )}
                 </Box>
             )}

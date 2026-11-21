@@ -237,7 +237,12 @@ describe('Usage', () => {
         const other = await createTestUser();
         const theirs = await conversationsService.create(other.user.id);
         await testDb.insertInto('chat_messages').values({ conversation_id: theirs.id, role: 'assistant', content: 'e', input_tokens: 2, output_tokens: 2, model: null }).execute();
-        const rows = await assistantUsage(30);
+        // An older day sorts first.
+        await testDb.insertInto('chat_messages').values({ conversation_id: theirs.id, role: 'assistant', content: 'f', input_tokens: 1, output_tokens: 1, created_at: new Date(Date.now() - 3 * 86_400_000).toISOString() }).execute();
+        const all = await assistantUsage(30);
+        expect(all).toHaveLength(3);
+        expect(all[0]?.user_id).toBe(other.user.id);
+        const rows = all.slice(1);
         expect(rows).toHaveLength(2);
         expect(rows.map((r) => r.name)).toEqual([...rows.map((r) => r.name)].sort((a, b) => a.localeCompare(b)));
         expect(rows.find((r) => r.user_id === ADMIN)?.cost_usd).toBeNull();

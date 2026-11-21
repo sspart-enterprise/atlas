@@ -7,7 +7,7 @@ import { remindersService } from '../reminders.js';
 // timezone like any other reminder.
 
 const LABEL = 'Morning digest';
-export const DIGEST_PROMPT =
+const DIGEST_PROMPT =
     'Give me my morning digest. Use get_dashboard, then list_agent_runs for runs that failed since yesterday and search_reminders for what is due today. ' +
     'Say in a few short lines: what needs me, what failed, approvals or reviews waiting on me, and reminders today. If nothing needs me, say so in one line.';
 const DEFAULT_TIME = '08:00';

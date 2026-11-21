@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -21,8 +21,11 @@ import { useToast } from '../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
-import { SlackAppSection } from './assistant/SlackAppSection.js';
-import { UsageSection } from './assistant/UsageSection.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
+
+// Lazy: the usage chart pulls in recharts, which the settings form does not need.
+const UsageSection = lazyNamed(() => import('./assistant/UsageSection.js'), 'UsageSection');
+const SlackAppSection = lazyNamed(() => import('./assistant/SlackAppSection.js'), 'SlackAppSection');
 
 const DEFAULT_MODEL: Record<AssistantProvider, string> = {
     anthropic: 'claude-sonnet-5-5',
@@ -208,8 +211,10 @@ export function AdminAssistant() {
                             saved={data}
                         />
                     </SettingsSection>
-                    {data.configured && <UsageSection dailyLimit={data.daily_token_limit} />}
-                    <SlackAppSection />
+                    <Suspense fallback={null}>
+                        {data.configured && <UsageSection dailyLimit={data.daily_token_limit} />}
+                        <SlackAppSection />
+                    </Suspense>
                 </Stack>
             )}
         </Box>

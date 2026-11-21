@@ -406,6 +406,8 @@ test.describe('/reminders — a real fire', () => {
 
     test('a due reminder fires on the minute tick: it lands in Notifications live and the row completes', async ({ page, request }) => {
         sql(`DELETE FROM notifications WHERE event_type = 'reminder'`);
+        // The badge counts every unread notification; earlier specs (tracker syncs, runs) leave some.
+        sql(`UPDATE notifications SET read_at = now() WHERE read_at IS NULL`);
         await goto(page, '/notifications?tab=in-app');
         const r = await mk(request, 'Real fire', { kind: 'once', at: new Date(Date.now() + 2_000).toISOString() });
         const card = page.getByTestId('notification-card').filter({ hasText: 'Real fire' });

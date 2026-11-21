@@ -166,6 +166,30 @@ describe('NewReminderModal', () => {
         expect(captured).toBeTruthy();
     });
 
+    it('asks the assistant: needs what to do, hides the channel, sends action assistant', async () => {
+        let captured: Record<string, unknown> | null = null;
+        server.use(
+            http.post(`${BASE}/reminders`, async ({ request }) => {
+                captured = (await request.json()) as Record<string, unknown>;
+                return HttpResponse.json(makeReminder({ action: 'assistant' }));
+            })
+        );
+        renderWithProviders(<NewReminderModal open onClose={() => {}} />);
+        fireEvent.change(screen.getByLabelText(/label/i), { target: { value: 'Weekly wrap-up' } });
+        fireEvent.click(screen.getByRole('switch', { name: 'Ask the Atlas Assistant' }));
+        expect(screen.getByText(/The reply arrives in your Telegram or Slack/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /create reminder/i }));
+        expect(await screen.findByText('Write what the assistant should do each time')).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('What should the assistant do?'), { target: { value: 'Summarise the week' } });
+        fireEvent.click(screen.getByRole('button', { name: /create reminder/i }));
+        await waitFor(() => expect(captured).toMatchObject({ action: 'assistant', body: 'Summarise the week' }));
+    });
+
+    it('opens an assistant reminder with the switch on', () => {
+        renderWithProviders(<NewReminderModal open onClose={() => {}} editing={makeReminder({ action: 'assistant', body: 'Summarise' })} />);
+        expect(screen.getByRole('switch', { name: 'Ask the Atlas Assistant' })).toBeChecked();
+    });
+
     it('submits an edit-mode form (updateReminder.mutate)', async () => {
         let captured: unknown = null;
         server.use(
