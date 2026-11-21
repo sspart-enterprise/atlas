@@ -275,10 +275,10 @@ async function remove(projectId: string, repoId: string): Promise<void> {
         .set({ repo_ids: sql`repo_ids - ${repoId}::text` as never })
         .where('project_id', '=', projectId)
         .execute();
-    // Jira and Linear sources name their repos the same way (migrations 010,
-    // 031), so they need the same strip — otherwise the next sync imports
+    // Jira, Linear and Azure DevOps sources name their repos the same way
+    // (migrations 010, 031, 040), so they need the same strip — otherwise the next sync imports
     // Tasks pointing at a repo that no longer exists, or fails every import.
-    for (const table of ['jira_sources', 'linear_sources'] as const) {
+    for (const table of ['jira_sources', 'linear_sources', 'azdo_sources'] as const) {
         await db
             .updateTable(table)
             .set({ repo_ids: sql`repo_ids - ${repoId}::text` as never })

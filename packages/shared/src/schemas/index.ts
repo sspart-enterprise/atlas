@@ -1035,6 +1035,50 @@ export const UpdateGithubIssueSourceSchema = z
 /** PUT /api/linear/connection — the org's Linear personal API key. */
 export const SetLinearConnectionSchema = /* @__PURE__ */ z.object({ api_key: z.string().trim().min(1).max(200) }).strict();
 
+/** ADR 0054 — an Azure DevOps organization URL; a trailing slash is dropped. */
+export const AzdoOrgUrlSchema = /* @__PURE__ */ z
+    .string()
+    .trim()
+    .max(200)
+    .regex(
+        /^https:\/\/(dev\.azure\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,49}|[A-Za-z0-9][A-Za-z0-9-]{0,49}\.visualstudio\.com)\/?$/,
+        'Use https://dev.azure.com/<organization> or https://<organization>.visualstudio.com',
+    )
+    .transform((s) => s.replace(/\/+$/, ''));
+
+/** PUT /api/azdo/connection — the org's URL and a personal access token. */
+export const SetAzdoConnectionSchema = /* @__PURE__ */ z
+    .object({ org_url: AzdoOrgUrlSchema, token: z.string().trim().min(1).max(200) })
+    .strict();
+
+const AZDO_TYPES = z.array(z.string().trim().min(1).max(100)).min(1).max(10);
+const AZDO_AREA = z.string().trim().min(1).max(500);
+const AZDO_STATE = z.string().trim().min(1).max(100);
+
+/** POST Azure DevOps source — one Azure project + area path + work item types + repos. */
+export const CreateAzdoSourceSchema = /* @__PURE__ */ z
+    .object({
+        azdo_project_id: z.string().min(1).max(100),
+        area_path: AZDO_AREA,
+        work_item_types: AZDO_TYPES.default(['Task', 'Bug', 'User Story']),
+        done_state: AZDO_STATE.default('Closed'),
+        workflow_id: z.string().min(1).nullable().default(null),
+        repo_ids: REPO_IDS,
+    })
+    .strict();
+
+/** PATCH Azure DevOps source. The Azure project is fixed. */
+export const UpdateAzdoSourceSchema = /* @__PURE__ */ z
+    .object({
+        area_path: AZDO_AREA,
+        work_item_types: AZDO_TYPES,
+        done_state: AZDO_STATE,
+        workflow_id: z.string().min(1).nullable(),
+        repo_ids: REPO_IDS,
+    })
+    .partial()
+    .strict();
+
 /** ADR 0050 — PUT /api/admin/assistant. `api_key` absent keeps the stored key; `ollama` takes none. */
 export const SetAssistantSettingsSchema = /* @__PURE__ */ z
     .object({

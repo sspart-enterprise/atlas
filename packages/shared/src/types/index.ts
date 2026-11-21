@@ -1131,6 +1131,7 @@ export type ExternalNotificationEventKey =
     | 'github.sync_failed'
     | 'gitlab.sync_failed'
     | 'linear.sync_failed'
+    | 'azdo.sync_failed'
     | 'workflow.failed'
     | 'workflow.finished'
     | 'agent.failed_no_item'
@@ -1147,6 +1148,7 @@ export const EXTERNAL_NOTIFICATION_EVENT_KEYS: ExternalNotificationEventKey[] = 
     'github.sync_failed',
     'gitlab.sync_failed',
     'linear.sync_failed',
+    'azdo.sync_failed',
     'workflow.failed',
     'workflow.finished',
     'agent.failed_no_item',
@@ -1190,6 +1192,10 @@ export const EXTERNAL_NOTIFICATION_EVENT_LABELS: Record<ExternalNotificationEven
     'linear.sync_failed': {
         title: 'Linear sync failed',
         sub: 'linear.sync_failed · a Linear sync pass errored (sent once per new failure)',
+    },
+    'azdo.sync_failed': {
+        title: 'Azure DevOps sync failed',
+        sub: 'azdo.sync_failed · an Azure DevOps Boards sync pass errored (sent once per new failure)',
     },
     'workflow.failed': {
         title: 'Workflow Failed',
@@ -1242,9 +1248,9 @@ export interface IIssueLink {
 }
 
 // External (off-platform) link attached to an item: PR URLs, the Jira or
-// GitHub, GitLab or Linear issue a Task was imported from (written only by that tracker's bridge),
+// GitHub, GitLab or Linear issue or Azure DevOps work item a Task was imported from (written only by that tracker's bridge),
 // and the branch a generic-git delivery pushed (written only by delivery).
-export type ExternalLinkKind = 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue' | 'linear_issue';
+export type ExternalLinkKind = 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue' | 'linear_issue' | 'azdo_work_item';
 
 // Kinds a caller may add by hand (UI, MCP). Tracker links come only from the bridges.
 export const EXTERNAL_LINK_KINDS: ExternalLinkKind[] = ['pull_request'];
@@ -1415,6 +1421,46 @@ export interface ILinearSource {
 }
 
 export type ILinearSyncResult = IGithubIssuesSyncResult;
+
+/** The org's Azure DevOps connection (ADR 0054). The token itself is never returned. */
+export interface IAzdoConnection {
+    configured: boolean;
+    /** `https://dev.azure.com/<org>` or `https://<org>.visualstudio.com`. */
+    org_url: string | null;
+    key_owner_name: string | null;
+}
+
+export interface IAzdoProject {
+    id: string;
+    name: string;
+}
+
+/**
+ * Azure DevOps Boards source: one Azure project + an area path + work item
+ * types (+ optional workflow) + repos in an Atlas project. An open work item
+ * under the area becomes a Task owned by the source's creator; at done it is
+ * moved to `done_state`. Syncs with the org's one token.
+ */
+export interface IAzdoSource {
+    id: number;
+    project_id: string;
+    azdo_project_id: string;
+    azdo_project_name: string;
+    /** `Project\Team\Sub`; work items UNDER it are imported. */
+    area_path: string;
+    work_item_types: string[];
+    done_state: string;
+    /** Null leaves the Task a draft with a `needs_you` notification. */
+    workflow_id: string | null;
+    repo_ids: string[];
+    owner_user_id: string | null;
+    owner_name: string | null;
+    last_sync_at: string | null;
+    last_sync_ok: boolean | null;
+    last_sync_message: string | null;
+}
+
+export type IAzdoSyncResult = IGithubIssuesSyncResult;
 
 /** A link enriched with the target item's display info, for the UI list. */
 export interface IIssueLinkRow {

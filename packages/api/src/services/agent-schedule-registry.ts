@@ -8,6 +8,7 @@ import { githubIssuesSync } from './github-issues-sync.js';
 import { gitlabIssuesSync } from './gitlab-issues-sync.js';
 import { jiraSync } from './jira-sync.js';
 import { linearSync } from './linear-sync.js';
+import { azdoSync } from './azdo-sync.js';
 import { checkBudgetAlerts } from './budgets.js';
 import { checkInIfDue } from './license.js';
 import { onStepFinished, reconcileWorkflowRuns, tickWorkflowDispatch } from './workflow-engine.js';
@@ -86,7 +87,7 @@ export async function tickAgentScheduler(): Promise<void> {
 
     // Before dispatch, so a Task a tracker bridge just queued starts this tick.
     await runJob('trackers', async () => {
-        for (const t of [jiraSync, githubIssuesSync, gitlabIssuesSync, linearSync] satisfies TrackerBridge[]) {
+        for (const t of [jiraSync, githubIssuesSync, gitlabIssuesSync, linearSync, azdoSync] satisfies TrackerBridge[]) {
             try {
                 await t.tick(now);
             } catch {
