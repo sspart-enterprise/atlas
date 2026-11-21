@@ -12,14 +12,14 @@ describe('About', () => {
         server.use(...defaultHandlers);
         renderWithProviders(<About />);
         expect(screen.getByRole('heading', { name: 'Help & About' })).toBeInTheDocument();
-        expect(await screen.findByText('2.0.0')).toBeInTheDocument();
+        expect(await screen.findByText('3.0.0')).toBeInTheDocument();
         expect(screen.getByText('abc1234')).toBeInTheDocument();
         expect(screen.getByText('010_personal_jira')).toBeInTheDocument();
         expect(screen.getByText('protocol 2')).toBeInTheDocument();
         expect(screen.queryByText('Node')).toBeNull();
         expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute(
             'href',
-            'https://github.com/sspartorg/atlas/releases/tag/v2.0.0'
+            'https://github.com/sspartorg/atlas/releases/tag/v3.0.0'
         );
         const issues = screen.getByRole('link', { name: /Open GitHub Issues/i });
         expect(issues).toHaveAttribute('href', 'https://github.com/sspartorg/atlas/issues');
@@ -49,7 +49,7 @@ describe('About', () => {
         server.use(
             http.get('http://localhost:3000/api/about', () =>
                 HttpResponse.json({
-                    version: '2.0.0',
+                    version: '3.0.0',
                     commit: null,
                     build_date: null,
                     schema_version: '010_personal_jira',
@@ -60,7 +60,7 @@ describe('About', () => {
             ...defaultHandlers
         );
         renderWithProviders(<About />);
-        expect(await screen.findByText('2.0.0')).toBeInTheDocument();
+        expect(await screen.findByText('3.0.0')).toBeInTheDocument();
         expect(screen.queryByText('Commit')).toBeNull();
         expect(screen.queryByText('Built')).toBeNull();
     });

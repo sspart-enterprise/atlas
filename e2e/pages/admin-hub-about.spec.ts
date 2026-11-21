@@ -38,7 +38,7 @@ test.describe('Admin hub and About', () => {
         await page.getByTestId('nav-item-about').click();
         await expect(page).toHaveURL(/\/about$/);
         await expect(page.getByRole('heading', { name: 'Help & About' })).toBeVisible();
-        await expect(page.getByText('2.0.0', { exact: true })).toBeVisible();
+        await expect(page.getByText('3.0.0', { exact: true })).toBeVisible();
         const latest = readdirSync(new URL('../../packages/api/src/db/migrations', import.meta.url))
             .filter((f) => /^\d+_.*\.ts$/.test(f))
             .sort()
@@ -48,7 +48,7 @@ test.describe('Admin hub and About', () => {
         await expect(page.getByText(latest ?? '', { exact: true })).toBeVisible();
         await expect(page.getByRole('link', { name: 'Release notes' })).toHaveAttribute(
             'href',
-            'https://github.com/sspartorg/atlas/releases/tag/v2.0.0'
+            'https://github.com/sspartorg/atlas/releases/tag/v3.0.0'
         );
     });
 });
