@@ -140,6 +140,7 @@ interface ISetReminderPayload {
     body?: string | undefined;
     schedule: ReminderSchedule;
     channel?: ReminderChannel | undefined;
+    action?: 'notify' | 'assistant' | undefined;
     created_by_agent_id?: string | null | undefined;
 }
 
@@ -148,6 +149,7 @@ interface IUpdateReminderPayload {
     body?: string | undefined;
     schedule?: ReminderSchedule | undefined;
     channel?: ReminderChannel | undefined;
+    action?: 'notify' | 'assistant' | undefined;
     status?: 'active' | 'paused' | undefined;
 }
 

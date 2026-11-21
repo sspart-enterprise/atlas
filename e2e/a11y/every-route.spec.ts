@@ -36,6 +36,7 @@ const ROUTES: Array<{ pattern: string; url: (ids: Ids) => string; signedOut?: bo
     { pattern: '/search', url: () => '/search?q=README' },
     { pattern: '/queue', url: () => '/queue' },
     { pattern: '/reminders', url: () => '/reminders' },
+    { pattern: '/chat', url: () => '/chat' },
     { pattern: '/notifications', url: () => '/notifications' },
     { pattern: '/guardrails', url: () => '/guardrails' },
     { pattern: '/settings', url: () => '/settings' },
@@ -81,6 +82,7 @@ const ROUTES: Array<{ pattern: string; url: (ids: Ids) => string; signedOut?: bo
     { pattern: '/admin/secrets', url: () => '/admin/secrets' },
     { pattern: '/admin/models', url: () => '/admin/models' },
     { pattern: '/admin/audit', url: () => '/admin/audit' },
+    { pattern: '/admin/assistant', url: () => '/admin/assistant' },
     { pattern: '/admin/license', url: () => '/admin/license' },
 ];
 

@@ -33,6 +33,8 @@ function makeReminder(overrides: Partial<IReminder> = {}): IReminder {
         schedule_value: '09:00',
         channel: 'notification',
         status: 'active',
+        action: 'notify',
+        system_kind: null,
         next_fire_at: new Date(Date.now() + HOUR + 5 * 60_000).toISOString(),
         last_fired_at: null,
         fire_count: 0,

@@ -1,6 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { RowActionMenu } from './RowActionMenu.js';
+import { useState, useEffect } from 'react';
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -10,41 +8,10 @@ import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
-import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { FormHeading } from './FormHeading.js';
 
-type DeletableEntityKind = 'task' | 'sub_task' | 'scratch_pad';
-
-interface DeletableEntityLabel {
-    singular: string;
-    lower: string;
-    // Sentence fragment placed after `<Singular> <strong>{title}</strong>`.
-    // Issue-tracker entities have nested sub-items + run history; scratch
-    // tiles do not — the copy diverges here.
-    describeImpact: string;
-}
-
-const ENTITY_LABELS: Record<DeletableEntityKind, DeletableEntityLabel> = {
-    task: {
-        singular: 'Task',
-        lower: 'task',
-        describeImpact:
-            'and every sub-task, comment, and run history will be removed permanently, with the local worktrees and branches its runs left — unpushed work included. This cannot be undone.',
-    },
-    sub_task: {
-        singular: 'Sub-task',
-        lower: 'sub-task',
-        describeImpact:
-            'and its comments and run history will be removed permanently. This cannot be undone.',
-    },
-    scratch_pad: {
-        singular: 'Scratch tile',
-        lower: 'scratch tile',
-        describeImpact: 'will be removed permanently. This cannot be undone.',
-    },
-};
+import { ENTITY_LABELS, type DeletableEntityKind } from './deleteLabels.js';
 
 interface Props {
     open: boolean;
@@ -177,78 +144,3 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
 // Drop into an `<IssueDetailShell actions={...} />` slot. The detail page
 // stays free of state plumbing — it just supplies the entity metadata and
 // the mutation callback that hits the API.
-
-interface IssueDeleteActionProps {
-    entityKind: DeletableEntityKind;
-    entityTitle: string;
-    /** Awaited on confirm. Should call the matching `api.<entity>.delete(id)`. Omitted: no Delete item. */
-    onDelete?: () => Promise<void>;
-    /** Where to navigate after a successful delete. Falls back to history -1. */
-    redirectTo?: string;
-    /** Optional Clone menu item. When supplied, the kebab menu renders
-     *  **Clone item** above a divider, then Delete. */
-    onClone?: () => void;
-    /** Optional **Export transcripts** item, first in the menu. */
-    onExport?: () => void;
-}
-
-export function IssueDeleteAction({
-    entityKind,
-    entityTitle,
-    onDelete,
-    redirectTo,
-    onClone,
-    onExport,
-}: IssueDeleteActionProps) {
-    const [open, setOpen] = useState(false);
-    const navigate = useNavigate();
-    const labels = ENTITY_LABELS[entityKind];
-
-    const handleConfirm = useCallback(async () => {
-        await onDelete?.();
-        if (redirectTo) navigate(redirectTo);
-        else navigate(-1);
-    }, [onDelete, redirectTo, navigate]);
-
-    return (
-        <>
-            <RowActionMenu
-                ariaLabel={`${labels.singular} actions`}
-                items={[
-                    onExport
-                        ? {
-                              label: 'Export transcripts',
-                              icon: <DownloadRounded fontSize="small" />,
-                              onClick: onExport,
-                          }
-                        : false,
-                    onClone
-                        ? {
-                              label: 'Clone item…',
-                              icon: <ContentCopyRounded fontSize="small" />,
-                              onClick: onClone,
-                          }
-                        : false,
-                    onDelete
-                        ? {
-                              label: `Delete this ${labels.lower}…`,
-                              icon: <DeleteOutlineRounded fontSize="small" />,
-                              onClick: () => setOpen(true),
-                              danger: true,
-                              dividerAbove: Boolean(onClone || onExport),
-                          }
-                        : false,
-                ]}
-            />
-            {open && (
-                <ConfirmDeleteModal
-                    open={open}
-                    entityKind={entityKind}
-                    entityTitle={entityTitle}
-                    onConfirm={handleConfirm}
-                    onClose={() => setOpen(false)}
-                />
-            )}
-        </>
-    );
-}

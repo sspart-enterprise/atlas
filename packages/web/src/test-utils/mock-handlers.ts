@@ -35,7 +35,7 @@ export const defaultHandlers = [
     http.get(
         `${BASE}/about`,
         ok({
-            version: '2.0.0',
+            version: '3.0.0',
             commit: 'abc1234',
             build_date: '2026-11-10T00:00:00Z',
             schema_version: '010_personal_jira',

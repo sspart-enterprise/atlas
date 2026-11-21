@@ -11,7 +11,7 @@ import { open, seal } from '../user-preferences.js';
 // ADR 0050 — the org's one assistant key, sealed in org_settings and
 // write-only like the Linear key: no route returns it.
 
-export const DEFAULT_MODEL: Record<AssistantProvider, string> = {
+const DEFAULT_MODEL: Record<AssistantProvider, string> = {
     anthropic: 'claude-sonnet-5-5',
     openai: 'gpt-5',
     ollama: 'gpt-oss:20b-cloud',

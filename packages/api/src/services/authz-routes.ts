@@ -282,6 +282,9 @@ const refuseRun =
 
 /** A run or terminal token acts for its user, but never reads a secret back: an agent could print it into its output. */
 const noRunToken = refuseRun('A run token cannot reveal a secret');
+
+/** ADR 0052 — the assistant's usage and Slack app are for org admins in person. */
+const noRunAssistantAdmin = refuseRun('A run token cannot read the assistant’s admin settings');
 /**
  * Nor writes what decides who gets a secret: a setup script naming any
  * `${variable.KEY}` is substituted and shipped to the next run, so writing one
@@ -591,6 +594,20 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'DELETE /api/chat/conversations/:id': 'user',
     'POST /api/chat/conversations/:id/messages': 'user',
     'POST /api/chat/approvals/:id': 'user',
+    'POST /api/chat/conversations/:id/attachments': 'user',
+    'GET /api/chat/attachments/:id': 'user',
+    'GET /api/admin/assistant/usage': orgAdminUser(noRunAssistantAdmin),
+    'GET /api/admin/assistant/slack': orgAdminUser(noRunAssistantAdmin),
+    'PUT /api/admin/assistant/slack': orgAdminUser(noRunWrite),
+    'DELETE /api/admin/assistant/slack': orgAdminUser(noRunWrite),
+    'GET /api/admin/assistant/teams': orgAdminUser(noRunAssistantAdmin),
+    'PUT /api/admin/assistant/teams': orgAdminUser(noRunWrite),
+    'DELETE /api/admin/assistant/teams': orgAdminUser(noRunWrite),
+    'GET /api/me/assistant-memory': 'user',
+    'PUT /api/me/assistant-memory': 'user',
+    'DELETE /api/me/assistant-memory': 'user',
+    'GET /api/me/assistant-digest': 'user',
+    'PUT /api/me/assistant-digest': 'user',
     'GET /api/linear/connection': 'user',
     'PUT /api/linear/connection': orgAdminUser(noRunWrite),
     'DELETE /api/linear/connection': orgAdminUser(noRunWrite),
@@ -600,6 +617,29 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'PATCH /api/projects/:projectId/linear-sources/:id': admin(PP),
     'DELETE /api/projects/:projectId/linear-sources/:id': admin(PP),
     'POST /api/projects/:projectId/linear-sync': admin(PP),
+    // Asana (ADR 0053): the Linear rules — one org token, set by an org admin in person.
+    'GET /api/asana/connection': 'user',
+    'PUT /api/asana/connection': orgAdminUser(noRunWrite),
+    'DELETE /api/asana/connection': orgAdminUser(noRunWrite),
+    'GET /api/projects/:projectId/asana-projects': admin(PP),
+    'GET /api/projects/:projectId/asana-projects/:gid/sections': admin(PP),
+    'GET /api/projects/:projectId/asana-sources': viewer(PP),
+    'POST /api/projects/:projectId/asana-sources': admin(PP),
+    'PATCH /api/projects/:projectId/asana-sources/:id': admin(PP),
+    'DELETE /api/projects/:projectId/asana-sources/:id': admin(PP),
+    'POST /api/projects/:projectId/asana-sync': admin(PP),
+    // Azure DevOps Boards (ADR 0054): like Linear, one org token set by an org admin in person.
+    'GET /api/azdo/connection': 'user',
+    'PUT /api/azdo/connection': orgAdminUser(noRunWrite),
+    'DELETE /api/azdo/connection': orgAdminUser(noRunWrite),
+    'GET /api/projects/:projectId/azdo-projects': admin(PP),
+    'GET /api/projects/:projectId/azdo-areas': admin(PP),
+    'GET /api/projects/:projectId/azdo-states': admin(PP),
+    'GET /api/projects/:projectId/azdo-sources': viewer(PP),
+    'POST /api/projects/:projectId/azdo-sources': admin(PP),
+    'PATCH /api/projects/:projectId/azdo-sources/:id': admin(PP),
+    'DELETE /api/projects/:projectId/azdo-sources/:id': admin(PP),
+    'POST /api/projects/:projectId/azdo-sync': admin(PP),
     'GET /api/projects/:projectId/guardrails': viewer(PP),
     'POST /api/projects/:projectId/guardrails': admin(PP),
     'PATCH /api/projects/:projectId/guardrails/:id': admin(PP),

@@ -1035,6 +1035,50 @@ export const UpdateGithubIssueSourceSchema = z
 /** PUT /api/linear/connection — the org's Linear personal API key. */
 export const SetLinearConnectionSchema = /* @__PURE__ */ z.object({ api_key: z.string().trim().min(1).max(200) }).strict();
 
+/** ADR 0054 — an Azure DevOps organization URL; a trailing slash is dropped. */
+export const AzdoOrgUrlSchema = /* @__PURE__ */ z
+    .string()
+    .trim()
+    .max(200)
+    .regex(
+        /^https:\/\/(dev\.azure\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,49}|[A-Za-z0-9][A-Za-z0-9-]{0,49}\.visualstudio\.com)\/?$/,
+        'Use https://dev.azure.com/<organization> or https://<organization>.visualstudio.com',
+    )
+    .transform((s) => s.replace(/\/+$/, ''));
+
+/** PUT /api/azdo/connection — the org's URL and a personal access token. */
+export const SetAzdoConnectionSchema = /* @__PURE__ */ z
+    .object({ org_url: AzdoOrgUrlSchema, token: z.string().trim().min(1).max(200) })
+    .strict();
+
+const AZDO_TYPES = /* @__PURE__ */ z.array(z.string().trim().min(1).max(100)).min(1).max(10);
+const AZDO_AREA = /* @__PURE__ */ z.string().trim().min(1).max(500);
+const AZDO_STATE = /* @__PURE__ */ z.string().trim().min(1).max(100);
+
+/** POST Azure DevOps source — one Azure project + area path + work item types + repos. */
+export const CreateAzdoSourceSchema = /* @__PURE__ */ z
+    .object({
+        azdo_project_id: z.string().min(1).max(100),
+        area_path: AZDO_AREA,
+        work_item_types: AZDO_TYPES.default(['Task', 'Bug', 'User Story']),
+        done_state: AZDO_STATE.default('Closed'),
+        workflow_id: z.string().min(1).nullable().default(null),
+        repo_ids: REPO_IDS,
+    })
+    .strict();
+
+/** PATCH Azure DevOps source. The Azure project is fixed. */
+export const UpdateAzdoSourceSchema = /* @__PURE__ */ z
+    .object({
+        area_path: AZDO_AREA,
+        work_item_types: AZDO_TYPES,
+        done_state: AZDO_STATE,
+        workflow_id: z.string().min(1).nullable(),
+        repo_ids: REPO_IDS,
+    })
+    .partial()
+    .strict();
+
 /** ADR 0050 — PUT /api/admin/assistant. `api_key` absent keeps the stored key; `ollama` takes none. */
 export const SetAssistantSettingsSchema = /* @__PURE__ */ z
     .object({
@@ -1047,7 +1091,35 @@ export const SetAssistantSettingsSchema = /* @__PURE__ */ z
     .strict();
 export type SetAssistantSettingsInput = z.infer<typeof SetAssistantSettingsSchema>;
 
-export const SendChatMessageSchema = /* @__PURE__ */ z.object({ content: z.string().trim().min(1).max(20_000) }).strict();
+export const SendChatMessageSchema = /* @__PURE__ */ z
+    .object({ content: z.string().trim().min(1).max(20_000), attachment_ids: z.array(z.string().min(1).max(64)).max(10).optional() })
+    .strict();
+
+/** ADR 0052 — the person's assistant memory, edited by hand. */
+export const SetAssistantMemorySchema = /* @__PURE__ */ z.object({ body_md: z.string().max(4000) }).strict();
+
+/** The org Slack app: a bot token (xoxb-) and a Socket Mode app token (xapp-). */
+export const SetSlackAppSchema = /* @__PURE__ */ z
+    .object({
+        bot_token: z.string().trim().regex(/^xoxb-/, 'The bot token starts with xoxb-').max(300),
+        app_token: z.string().trim().regex(/^xapp-/, 'The app-level token starts with xapp-').max(300),
+    })
+    .strict();
+
+/** The org's Azure Bot: its Microsoft app id, a client secret and the tenant it lives in. */
+export const SetTeamsAppSchema = /* @__PURE__ */ z
+    .object({
+        app_id: z.string().trim().uuid('The Microsoft App ID is a GUID'),
+        app_password: z.string().trim().min(1).max(300),
+        tenant_id: z.string().trim().uuid('The tenant ID is a GUID'),
+    })
+    .strict();
+
+export type SetTeamsAppInput = z.infer<typeof SetTeamsAppSchema>;
+
+export const SetAssistantDigestSchema = /* @__PURE__ */ z
+    .object({ enabled: z.boolean(), time_of_day: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM 24-hour required').default('08:00') })
+    .strict();
 
 export const ChatApprovalDecisionSchema = /* @__PURE__ */ z.object({ decision: z.enum(['approve', 'reject']) }).strict();
 
@@ -1065,6 +1137,34 @@ export const CreateLinearSourceSchema = /* @__PURE__ */ z
 export const UpdateLinearSourceSchema = /* @__PURE__ */ z
     .object({
         labels: TRACKER_LABELS,
+        workflow_id: z.string().min(1).nullable(),
+        repo_ids: REPO_IDS,
+    })
+    .partial()
+    .strict();
+
+/** PUT /api/asana/connection — the org's Asana personal access token; `workspace_gid` picks one of its workspaces (default: the first). */
+export const SetAsanaConnectionSchema = /* @__PURE__ */ z
+    .object({ token: z.string().trim().min(1).max(200), workspace_gid: z.string().trim().min(1).max(50).optional() })
+    .strict();
+
+const ASANA_TAGS = /* @__PURE__ */ z.array(z.string().trim().min(1).max(50)).max(10);
+
+/** POST Asana source — one Asana project (+ optional section) + the tags a task must all carry + repos. */
+export const CreateAsanaSourceSchema = /* @__PURE__ */ z
+    .object({
+        asana_project_gid: z.string().min(1).max(50),
+        section_gid: z.string().min(1).max(50).nullable().default(null),
+        tags: ASANA_TAGS.default([]),
+        workflow_id: z.string().min(1).nullable().default(null),
+        repo_ids: REPO_IDS,
+    })
+    .strict();
+
+/** PATCH Asana source. The Asana project and section are fixed. */
+export const UpdateAsanaSourceSchema = /* @__PURE__ */ z
+    .object({
+        tags: ASANA_TAGS,
         workflow_id: z.string().min(1).nullable(),
         repo_ids: REPO_IDS,
     })
@@ -1194,15 +1294,18 @@ export const ReminderScheduleSchema = z.discriminatedUnion('kind', [
 ]);
 
 export const ReminderChannelSchema = z.enum(['external', 'notification', 'both']);
+export const ReminderActionSchema = z.enum(['notify', 'assistant']);
 
 export const SetReminderSchema = z.object({
     label: z.string().min(1).max(200),
     body: z.string().default(''),
     schedule: ReminderScheduleSchema,
     channel: ReminderChannelSchema.default('notification'),
+    action: ReminderActionSchema.default('notify'),
     created_by_agent_id: z.string().nullable().optional(),
 });
-export type SetReminderInput = z.infer<typeof SetReminderSchema>;
+// What a client sends: `body`, `channel` and `action` have defaults.
+export type SetReminderInput = z.input<typeof SetReminderSchema>;
 
 export const CancelReminderSchema = z.object({
     id: z.number().int().positive(),
@@ -1214,6 +1317,7 @@ export const UpdateReminderSchema = z
         body: z.string().optional(),
         schedule: ReminderScheduleSchema.optional(),
         channel: ReminderChannelSchema.optional(),
+        action: ReminderActionSchema.optional(),
         // Pause / resume. Resume recomputes next_fire_at from now.
         status: z.enum(['active', 'paused']).optional(),
     })

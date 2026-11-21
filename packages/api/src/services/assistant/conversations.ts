@@ -4,6 +4,7 @@ import { broadcastSSE } from '../../routes/events.js';
 import { ApiError } from '../../utils/errors.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { runTurn, startTurn, toChatMessage, type ITurnInput } from './agent.js';
+import { attachmentsByMessage, removeConversationFiles } from './attachments.js';
 import { executeApproved, iso } from './tools.js';
 
 // ADR 0050 — a person's conversations and the approvals waiting in them.
@@ -27,16 +28,21 @@ async function create(userId: string): Promise<IChatConversation> {
     return toConversation(await db.insertInto('chat_conversations').values({ user_id: userId }).returning(CONVERSATION_COLS).executeTakeFirstOrThrow());
 }
 
-/** The person's one Telegram thread, made on their first message. */
-async function telegramConversation(userId: string): Promise<string> {
+/** The person's one Telegram, Slack or Teams thread, made on their first message. */
+const THREAD_TITLE = { telegram: 'Telegram', slack: 'Slack', teams: 'Teams' } as const;
+
+async function threadConversation(userId: string, source: keyof typeof THREAD_TITLE): Promise<string> {
     await db
         .insertInto('chat_conversations')
-        .values({ user_id: userId, source: 'telegram', title: 'Telegram' })
-        .onConflict((oc) => oc.column('user_id').where('source', '=', 'telegram').doNothing())
+        .values({ user_id: userId, source, title: THREAD_TITLE[source] })
+        .onConflict((oc) => oc.column('user_id').where('source', '=', source).doNothing())
         .execute();
-    const row = await db.selectFrom('chat_conversations').select('id').where('user_id', '=', userId).where('source', '=', 'telegram').executeTakeFirstOrThrow();
+    const row = await db.selectFrom('chat_conversations').select('id').where('user_id', '=', userId).where('source', '=', source).executeTakeFirstOrThrow();
     return row.id;
 }
+const telegramConversation = (userId: string) => threadConversation(userId, 'telegram');
+const slackConversation = (userId: string) => threadConversation(userId, 'slack');
+const teamsConversation = (userId: string) => threadConversation(userId, 'teams');
 
 async function isOwnedBy(id: string, userId: string): Promise<boolean> {
     return !!(await db.selectFrom('chat_conversations').select('id').where('id', '=', id).where('user_id', '=', userId).executeTakeFirst());
@@ -49,16 +55,18 @@ async function get(id: string): Promise<IChatConversationDetail | null> {
         db.selectFrom('chat_messages').selectAll().where('conversation_id', '=', id).orderBy('id', 'asc').execute(),
         db.selectFrom('chat_approvals').select(APPROVAL_COLS).where('conversation_id', '=', id).orderBy('created_at', 'asc').execute(),
     ]);
-    return { ...toConversation(conv), messages: messages.map(toChatMessage), approvals: approvals.map(toApproval) };
+    const files = await attachmentsByMessage(messages.filter((m) => m.role === 'user').map((m) => m.id));
+    return { ...toConversation(conv), messages: messages.map((m) => toChatMessage(m, files)), approvals: approvals.map(toApproval) };
 }
 
 async function remove(id: string): Promise<void> {
     await db.deleteFrom('chat_conversations').where('id', '=', id).execute();
+    removeConversationFiles(id);
 }
 
 /** Starts the turn and returns once it is claimed; the reply streams over SSE (and to Telegram for that thread). */
-async function send(id: string, userId: string, text: string, onError: (err: unknown) => void): Promise<void> {
-    const { reply } = await startTurn(id, userId, { kind: 'user', text });
+async function send(id: string, userId: string, text: string, onError: (err: unknown) => void, attachmentIds?: string[]): Promise<void> {
+    const { reply } = await startTurn(id, userId, { kind: 'user', text, attachmentIds });
     reply.catch(onError);
 }
 
@@ -127,4 +135,4 @@ async function decide(approvalId: string, userId: string, decision: 'approve' | 
     return approval;
 }
 
-export const conversationsService = { list, create, get, remove, isOwnedBy, send, decide, telegramConversation };
+export const conversationsService = { list, create, get, remove, isOwnedBy, send, decide, runTurnWhenFree, telegramConversation, slackConversation, teamsConversation };

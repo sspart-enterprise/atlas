@@ -103,12 +103,13 @@ test.afterAll(async ({ request }) => {
     await cleanup(request);
 });
 
-test('Admin hub: the section tabs (vertical on desktop) move with the arrow keys and open with Enter', async ({ page }) => {
+test('Admin hub: the section tabs move with the arrow keys and open with Enter', async ({ page }) => {
     await goto(page, '/admin/org');
     const tabs = page.getByRole('tablist', { name: 'Admin sections' });
     await tabs.getByRole('tab', { name: 'Org settings' }).focus();
     await expectFocusRing(page);
-    await page.keyboard.press('ArrowDown');
+    // A row of tabs, as in Preferences.
+    await page.keyboard.press('ArrowRight');
     await expect(tabs.getByRole('tab', { name: 'Users' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/admin\/users$/);

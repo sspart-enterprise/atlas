@@ -36,6 +36,8 @@ const EVENT_META: Record<string, IconMeta> = {
     github_sync: { icon: 'sync_alt', label: 'GitHub Issues', ...info },
     gitlab_sync: { icon: 'sync_alt', label: 'GitLab Issues', ...info },
     linear_sync: { icon: 'sync_alt', label: 'Linear', ...info },
+    asana_sync: { icon: 'sync_alt', label: 'Asana', ...info },
+    azdo_sync: { icon: 'sync_alt', label: 'Azure DevOps', ...info },
     // MCP sendExternalNotification: a message Claude sent on the Owner's behalf (log only).
     mcp_external: { icon: 'send', label: 'Sent by Claude', ...info },
     'terminal.waiting_for_input': { icon: 'terminal', label: 'Terminal Waiting', ...warn },

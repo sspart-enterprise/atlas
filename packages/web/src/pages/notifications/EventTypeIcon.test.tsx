@@ -25,6 +25,7 @@ describe('EventTypeIcon', () => {
         ['ci_failed', 'bug_report'],
         ['reminder', 'alarm'],
         ['jira_sync', 'sync_alt'],
+        ['asana_sync', 'sync_alt'],
         ['mcp_external', 'send'],
         ['terminal.waiting_for_input', 'terminal'],
     ] as const)('getEventMeta(%s) returns icon %s', (eventType, expectedIcon) => {

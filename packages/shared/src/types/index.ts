@@ -1131,6 +1131,8 @@ export type ExternalNotificationEventKey =
     | 'github.sync_failed'
     | 'gitlab.sync_failed'
     | 'linear.sync_failed'
+    | 'asana.sync_failed'
+    | 'azdo.sync_failed'
     | 'workflow.failed'
     | 'workflow.finished'
     | 'agent.failed_no_item'
@@ -1147,6 +1149,8 @@ export const EXTERNAL_NOTIFICATION_EVENT_KEYS: ExternalNotificationEventKey[] = 
     'github.sync_failed',
     'gitlab.sync_failed',
     'linear.sync_failed',
+    'asana.sync_failed',
+    'azdo.sync_failed',
     'workflow.failed',
     'workflow.finished',
     'agent.failed_no_item',
@@ -1190,6 +1194,14 @@ export const EXTERNAL_NOTIFICATION_EVENT_LABELS: Record<ExternalNotificationEven
     'linear.sync_failed': {
         title: 'Linear sync failed',
         sub: 'linear.sync_failed · a Linear sync pass errored (sent once per new failure)',
+    },
+    'azdo.sync_failed': {
+        title: 'Azure DevOps sync failed',
+        sub: 'azdo.sync_failed · an Azure DevOps Boards sync pass errored (sent once per new failure)',
+    },
+    'asana.sync_failed': {
+        title: 'Asana sync failed',
+        sub: 'asana.sync_failed · an Asana sync pass errored (sent once per new failure)',
     },
     'workflow.failed': {
         title: 'Workflow Failed',
@@ -1242,9 +1254,9 @@ export interface IIssueLink {
 }
 
 // External (off-platform) link attached to an item: PR URLs, the Jira or
-// GitHub, GitLab or Linear issue a Task was imported from (written only by that tracker's bridge),
+// GitHub, GitLab or Linear issue, Asana task or Azure DevOps work item a Task was imported from (written only by that tracker's bridge),
 // and the branch a generic-git delivery pushed (written only by delivery).
-export type ExternalLinkKind = 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue' | 'linear_issue';
+export type ExternalLinkKind = 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue' | 'linear_issue' | 'asana_task' | 'azdo_work_item';
 
 // Kinds a caller may add by hand (UI, MCP). Tracker links come only from the bridges.
 export const EXTERNAL_LINK_KINDS: ExternalLinkKind[] = ['pull_request'];
@@ -1415,6 +1427,85 @@ export interface ILinearSource {
 }
 
 export type ILinearSyncResult = IGithubIssuesSyncResult;
+
+/** The org's Azure DevOps connection (ADR 0054). The token itself is never returned. */
+export interface IAzdoConnection {
+    configured: boolean;
+    /** `https://dev.azure.com/<org>` or `https://<org>.visualstudio.com`. */
+    org_url: string | null;
+    key_owner_name: string | null;
+}
+
+export interface IAzdoProject {
+    id: string;
+    name: string;
+}
+
+/**
+ * Azure DevOps Boards source: one Azure project + an area path + work item
+ * types (+ optional workflow) + repos in an Atlas project. An open work item
+ * under the area becomes a Task owned by the source's creator; at done it is
+ * moved to `done_state`. Syncs with the org's one token.
+ */
+export interface IAzdoSource {
+    id: number;
+    project_id: string;
+    azdo_project_id: string;
+    azdo_project_name: string;
+    /** `Project\Team\Sub`; work items UNDER it are imported. */
+    area_path: string;
+    work_item_types: string[];
+    done_state: string;
+    /** Null leaves the Task a draft with a `needs_you` notification. */
+    workflow_id: string | null;
+    repo_ids: string[];
+    owner_user_id: string | null;
+    owner_name: string | null;
+    last_sync_at: string | null;
+    last_sync_ok: boolean | null;
+    last_sync_message: string | null;
+}
+
+export type IAzdoSyncResult = IGithubIssuesSyncResult;
+
+/** The org's Asana connection (ADR 0053). The token itself is never returned. */
+export interface IAsanaConnection {
+    configured: boolean;
+    workspace_name: string | null;
+    key_owner_name: string | null;
+}
+
+/** An Asana project or section, as the Add source dialog lists it. */
+export interface IAsanaProject {
+    gid: string;
+    name: string;
+}
+
+/**
+ * Asana source: one Asana project (+ optional section and 0–10 tags, + optional
+ * workflow) + repos in an Atlas project. An incomplete task in that project
+ * (and section) carrying every tag becomes a Task owned by the source's
+ * creator. Syncs with the org's one Asana token.
+ */
+export interface IAsanaSource {
+    id: number;
+    project_id: string;
+    asana_project_gid: string;
+    asana_project_name: string;
+    section_gid: string | null;
+    section_name: string | null;
+    tags: string[];
+    /** Null leaves the Task a draft with a `needs_you` notification. */
+    workflow_id: string | null;
+    repo_ids: string[];
+    owner_user_id: string | null;
+    owner_name: string | null;
+    last_sync_at: string | null;
+    last_sync_ok: boolean | null;
+    last_sync_message: string | null;
+}
+
+export type IAsanaSyncResult = IGithubIssuesSyncResult;
 
 /** A link enriched with the target item's display info, for the UI list. */
 export interface IIssueLinkRow {
@@ -1824,9 +1915,54 @@ export interface IAssistantSettings {
 export interface IChatConversation {
     id: string;
     title: string;
-    source: 'web' | 'telegram';
+    source: 'web' | 'telegram' | 'slack' | 'teams';
     created_at: string;
     updated_at: string;
+}
+
+/** ADR 0052 — a file or image attached to a person's chat message. */
+export interface IChatAttachment {
+    id: string;
+    filename: string;
+    mime_type: string;
+    size: number;
+}
+
+/** One person's assistant use on one day (in their timezone). `cost_usd` is null when the model has no known price. */
+export interface IAssistantUsageRow {
+    user_id: string;
+    name: string;
+    day: string;
+    input_tokens: number;
+    output_tokens: number;
+    cost_usd: number | null;
+}
+
+/** The person's own notes the assistant keeps across chats. */
+export interface IAssistantMemory {
+    body_md: string;
+    updated_at: string | null;
+}
+
+/** The org's Slack app for the assistant; the tokens are write-only. */
+export interface ISlackAppSettings {
+    configured: boolean;
+    team_name: string | null;
+}
+
+/** The org's Azure Bot for Teams chat (ADR 0055); the client secret is write-only. */
+export interface ITeamsAppSettings {
+    configured: boolean;
+    app_id: string | null;
+    tenant_id: string | null;
+    /** Where Teams must send messages: `<public URL>/api/teams/messages`. */
+    messaging_endpoint: string;
+}
+
+/** The person's morning digest: a daily assistant reminder. */
+export interface IAssistantDigest {
+    enabled: boolean;
+    time_of_day: string;
 }
 
 export interface IChatMessage {
@@ -1838,6 +1974,8 @@ export interface IChatMessage {
     tool_calls: Array<{ id: string; name: string }> | null;
     /** On a tool message: which tool answered. */
     tool_name: string | null;
+    /** On a person's message: what they attached. */
+    attachments?: IChatAttachment[];
     created_at: string;
 }
 
@@ -1866,6 +2004,8 @@ export type SchedulePreset = 'hourly' | 'every_4h' | 'daily' | 'weekly' | 'custo
 export type ReminderScheduleKind = 'once' | 'daily' | 'weekly' | 'cron';
 export type ReminderChannel = 'external' | 'notification' | 'both';
 export type ReminderStatus = 'active' | 'paused' | 'cancelled' | 'completed';
+/** ADR 0052 — `assistant`: the fire sends `body` to the Atlas Assistant and delivers its reply. */
+export type ReminderAction = 'notify' | 'assistant';
 
 export type ReminderSchedule =
     | { kind: 'once'; at: string }
@@ -1893,6 +2033,9 @@ export interface IReminder {
     fire_count: number;
     created_by_agent_id: string | null;
     status: ReminderStatus;
+    action: ReminderAction;
+    /** `digest`: the person's morning digest, managed from Settings. */
+    system_kind: 'digest' | null;
     created_at: string;
     updated_at: string;
 }

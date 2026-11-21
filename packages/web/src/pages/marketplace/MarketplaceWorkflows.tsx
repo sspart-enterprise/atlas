@@ -9,7 +9,7 @@ import { usePublishedWorkflows, useWorkflowTemplates } from '../../hooks/useWork
 import { useMarketplaceCatalog } from '../../hooks/useMarketplace.js';
 import { ATLAS_PALETTE, ELEVATION, TYPOGRAPHY } from '../../theme/tokens.js';
 import { formatDate } from '../../utils/time.js';
-import { AgentChips } from '../workflows/NewWorkflowDialog.js';
+import { AgentChips } from '../workflows/AgentChips.js';
 import { INPUT_KIND_LABEL, deliveryLabel, templateAgentIds } from '../workflows/labels.js';
 
 const GRID_SX = {

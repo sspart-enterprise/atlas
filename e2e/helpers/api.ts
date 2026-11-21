@@ -7,6 +7,8 @@ export const API = 'http://127.0.0.1:6001';
 export const E2E_ORIGIN_URL = 'http://127.0.0.1:6010';
 /** The e2e API's ATLAS_LINEAR_API_URL (global-setup.ts) is http://127.0.0.1:6090/graphql. */
 export const FAKE_LINEAR_API_PORT = 6090;
+/** The e2e API's ATLAS_AZDO_API_URL (global-setup.ts) is http://127.0.0.1:6087. */
+export const FAKE_AZDO_API_PORT = 6087;
 // Mirrors global-setup.ts: the port the e2e API's Telegram calls go to.
 export const FAKE_TELEGRAM_PORT = 6091;
 /** The e2e API's ATLAS_GITHUB_API_BASE (global-setup.ts) points here. */
@@ -22,6 +24,8 @@ export const FAKE_SAML_IDP_PORT = 6097;
 export const FAKE_LOG_WEBHOOK_PORT = 6098;
 /** chat.spec.ts: a fake OpenAI-compatible model the assistant reaches as Ollama (global-setup sets ATLAS_OLLAMA_BASE_URL). */
 export const FAKE_LLM_PORT = 6089;
+/** The e2e API's ATLAS_ASANA_API_URL (global-setup.ts) is http://127.0.0.1:6088/api/1.0. */
+export const FAKE_ASANA_API_PORT = 6088;
 export const FAKE_LOG_SYSLOG_PORT = 6099;
 /** The e2e API's ATLAS_BITBUCKET_DC_HOST. */
 export const BITBUCKET_DC_HOST = 'bitbucket.e2e.test';

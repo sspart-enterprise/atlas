@@ -103,7 +103,10 @@ test.describe('/notifications — every event type', () => {
             await expect(card.locator('.material-symbols-rounded').first()).toHaveText(e.icon);
         }
         for (const e of EVENTS) {
+            // The click marks it read and navigates at once; wait for the write, or the reload can beat it.
+            const read = page.waitForResponse((r) => /\/api\/notifications\/\d+\/read$/.test(r.url()));
             await feedCard(page, e.row.message).click();
+            await read;
             await expect(page).toHaveURL(e.url);
             await goto(page, '/notifications?tab=in-app', { allow: [/404|Not Found|Failed to load/] });
             await expect(feedCard(page, e.row.message)).toHaveAttribute('aria-label', `${e.label}: ${e.row.message}`);

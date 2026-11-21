@@ -33,7 +33,7 @@ import {
     useDeleteTask,
 } from '../hooks/useTasks.js';
 import { useCreateSubTask } from '../hooks/useSubTasks.js';
-import { IssueDeleteAction } from '../components/ConfirmDeleteModal.js';
+import { IssueDeleteAction } from '../components/IssueDeleteAction.js';
 import { api, downloadFile } from '../api/api.js';
 import { useToast } from '../hooks/useToast.js';
 import { useProjectLabels } from '../hooks/useProjectLabels.js';

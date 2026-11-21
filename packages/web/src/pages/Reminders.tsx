@@ -25,6 +25,7 @@ import EditRounded from '@mui/icons-material/EditRounded';
 import AlarmRounded from '@mui/icons-material/AlarmRounded';
 import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
 import SendRounded from '@mui/icons-material/SendRounded';
+import AssistantRounded from '@mui/icons-material/AssistantRounded';
 import MoreVertRounded from '@mui/icons-material/MoreVertRounded';
 import PauseRounded from '@mui/icons-material/PauseRounded';
 import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded';
@@ -463,7 +464,7 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>{schedule}</Box>
-                <ChannelIcons channel={reminder.channel} />
+                <ChannelIcons channel={reminder.channel} assistant={reminder.action === 'assistant'} />
             </Box>
             {/* Room on the right for the ⋮ button pinned over this line: 12px pad + 32px clears its 8px inset + 30px box. */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 28, pr: 8 }}>
@@ -488,7 +489,7 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
                 {body}
             </Box>
             {schedule}
-            <ChannelIcons channel={reminder.channel} />
+            <ChannelIcons channel={reminder.channel} assistant={reminder.action === 'assistant'} />
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                 {time}
                 {expandIcon}
@@ -817,7 +818,14 @@ function FailureReason({ reason }: { reason: string }) {
     );
 }
 
-function ChannelIcons({ channel }: { channel: ReminderChannel }) {
+function ChannelIcons({ channel, assistant }: { channel: ReminderChannel; assistant: boolean }) {
+    if (assistant) {
+        return (
+            <Tooltip title="Asks the Atlas Assistant; the reply arrives in your chat" arrow>
+                <AssistantRounded role="img" aria-label="Asks the Atlas Assistant" sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60, flexShrink: 0 }} />
+            </Tooltip>
+        );
+    }
     const label =
         channel === 'both'
             ? 'In-app + External Notification'

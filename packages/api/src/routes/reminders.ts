@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
     SetReminderSchema,
@@ -9,9 +9,22 @@ import {
 } from '@atlas/shared';
 import { remindersService } from '../services/reminders.js';
 import { actingUserId } from '../services/principal.js';
+import { ApiError } from '../utils/errors.js';
 
 // Theme 07 — REST surface for reminders. The Reminders page and the MCP
 // tools (through the api-client wrapper) call these endpoints.
+
+/**
+ * ADR 0052 — a reminder that asks the assistant acts later with the person's
+ * rights, so only the person (or the assistant they are talking to) may set
+ * one up; an agent in a run, steered by whatever it read, may not.
+ */
+function assertMayAskAssistant(req: FastifyRequest): void {
+    const p = req.principal;
+    if (p?.kind === 'run' && p.run.via !== 'assistant') {
+        throw new ApiError('forbidden', 'Only you or the Atlas Assistant can schedule requests to the assistant', 403);
+    }
+}
 
 const IdSchema = z.coerce.number().int().positive();
 const StatusSchema = z.enum(['active', 'paused', 'cancelled', 'completed']);
@@ -74,12 +87,14 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
 
     app.post('/api/reminders', async (req, reply) => {
         const body = SetReminderSchema.parse(req.body);
+        if (body.action === 'assistant') assertMayAskAssistant(req);
         const created = await remindersService.create({
             user_id: await actingUserId(req),
             label: body.label,
             body: body.body,
             schedule: body.schedule,
             channel: body.channel,
+            action: body.action,
             created_by_agent_id: body.created_by_agent_id ?? null,
         });
         return reply.status(201).send(created);
@@ -89,6 +104,7 @@ export async function remindersRoutes(app: FastifyInstance): Promise<void> {
         const id = Number((req.params as { id: string }).id);
         if (!Number.isFinite(id)) return reply.status(400).send({ error: 'invalid id' });
         const patch = UpdateReminderSchema.parse(req.body);
+        if (patch.action === 'assistant') assertMayAskAssistant(req);
         const row = await remindersService.update(id, patch);
         if (!row) return reply.status(404).send({ error: 'reminder not found' });
         return row;

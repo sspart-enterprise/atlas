@@ -415,3 +415,70 @@ describe('Chat — thread', () => {
         expect(sendBtn()).toBeEnabled();
     });
 });
+
+describe('Chat — files (ADR 0052)', () => {
+    const c1 = conv({ id: 'c1', title: 'Web chat' });
+
+    it('attaches files, shows them as chips, sends their ids and clears them', async () => {
+        const sent: unknown[] = [];
+        renderChat({ list: [c1], details: { c1: detail(c1) } });
+        let n = 0;
+        server.use(
+            http.post(`${BASE}/chat/conversations/:id/attachments`, () => {
+                n += 1;
+                return n === 3
+                    ? HttpResponse.json({ error: 'Files can be at most 10 MB' }, { status: 400 })
+                    : HttpResponse.json({ id: `f${n}`, filename: n === 1 ? 'shot.png' : 'build.log', mime_type: 'image/png', size: 3 }, { status: 201 });
+            }),
+            http.post(`${BASE}/chat/conversations/:id/messages`, async ({ request }) => {
+                sent.push(await request.json());
+                return HttpResponse.json({ ok: true }, { status: 202 });
+            })
+        );
+        await screen.findByText(/Ask for something in Atlas/);
+        await userEvent.upload(screen.getByLabelText('Attach files'), new File(['png'], 'shot.png', { type: 'image/png' }));
+        expect(await screen.findByText('shot.png')).toBeInTheDocument();
+        // Pasting an image attaches it too.
+        const pasted = new File(['log'], 'build.log', { type: 'text/plain' });
+        composer().focus();
+        await userEvent.paste({ files: [pasted], items: [], types: ['Files'], getData: () => '' } as unknown as DataTransfer);
+        expect(await screen.findByText('build.log')).toBeInTheDocument();
+        // A refused upload toasts and attaches nothing.
+        await userEvent.upload(screen.getByLabelText('Attach files'), new File(['x'], 'huge.log', { type: 'text/plain' }));
+        expect(await screen.findByText('Could not attach huge.log')).toBeInTheDocument();
+        // A chip can be dropped again.
+        const chip = screen.getByText('build.log').closest('.MuiChip-root') as HTMLElement;
+        await userEvent.click(within(chip).getByTestId('CancelIcon'));
+        // With only files, Send sends a stand-in message.
+        await userEvent.click(sendBtn());
+        await waitFor(() => expect(sent).toEqual([{ content: 'See the attached file.', attachment_ids: ['f1'] }]));
+        await waitFor(() => expect(screen.queryByText('shot.png')).not.toBeInTheDocument());
+    });
+
+    it('shows a message’s image inline and other files as download chips', async () => {
+        const withFiles = msg({
+            attachments: [
+                { id: 'img', filename: 'shot.png', mime_type: 'image/png', size: 3 },
+                { id: 'log', filename: 'build.log', mime_type: 'text/plain', size: 3 },
+            ],
+        });
+        renderChat({ list: [c1], details: { c1: detail(c1, { messages: [withFiles] }) } });
+        expect(await screen.findByRole('img', { name: 'shot.png' })).toHaveAttribute('src', '/api/chat/attachments/img');
+        expect(screen.getByRole('link', { name: /build\.log/ })).toHaveAttribute('href', '/api/chat/attachments/log');
+    });
+
+    it('opens the chat named in ?c= and labels Slack chats', async () => {
+        const slack = conv({ id: 's1', title: 'Slack', source: 'slack' });
+        server.use(
+            http.get(`${BASE}/auth/me`, () => HttpResponse.json(makeUser({ org_role: 'admin' }))),
+            http.get(`${BASE}/admin/assistant`, () => HttpResponse.json(on)),
+            http.get(`${BASE}/chat/conversations`, () => HttpResponse.json([c1, slack])),
+            http.get(`${BASE}/chat/conversations/:id`, ({ params }) =>
+                HttpResponse.json(params['id'] === 's1' ? detail(slack, { messages: [msg({ conversation_id: 's1', content: 'from slack' })] }) : detail(c1))
+            )
+        );
+        renderWithProviders(<Chat />, { initialEntries: ['/chat?c=s1'] });
+        expect(await screen.findByText('from slack')).toBeInTheDocument();
+        expect(within(screen.getByRole('list', { name: 'Chats' })).getAllByText('Slack')).toHaveLength(2);
+    });
+});

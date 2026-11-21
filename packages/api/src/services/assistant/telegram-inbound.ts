@@ -7,6 +7,8 @@ import { open } from '../user-preferences.js';
 import { startTurn } from './agent.js';
 import { conversationsService } from './conversations.js';
 import { getAssistantSettings } from './settings.js';
+import { telegramApiBase } from '../transports/telegram.js';
+import { saveAttachment } from './attachments.js';
 import { sendTelegramText, telegramCall, type ITelegramChat } from './telegram-send.js';
 
 // ADR 0050 — people talk to the assistant through their own notification bot.
@@ -25,7 +27,14 @@ const STALE_SECS = 600;
 
 interface ITgUpdate {
     update_id: number;
-    message?: { date: number; text?: string; chat: { id: number } };
+    message?: {
+        date: number;
+        text?: string;
+        caption?: string;
+        chat: { id: number };
+        photo?: Array<{ file_id: string; file_size?: number }>;
+        document?: { file_id: string; file_name?: string; mime_type?: string };
+    };
     callback_query?: { id: string; data?: string; message?: { chat: { id: number } } };
 }
 
@@ -52,15 +61,37 @@ async function listeners(): Promise<IListener[]> {
     });
 }
 
-async function onMessage(l: IListener, text: string): Promise<void> {
+type TgMessage = NonNullable<ITgUpdate['message']>;
+
+/** ADR 0052 — a photo (largest size) or document, fetched through the bot and kept as a chat attachment. */
+async function telegramFile(l: IListener, conversationId: string, m: TgMessage): Promise<{ ids: string[]; skipped?: string }> {
+    const photo = m.photo?.at(-1);
+    const file = photo ? { file_id: photo.file_id, name: 'photo.jpg', mime: 'image/jpeg' } : m.document ? { file_id: m.document.file_id, name: m.document.file_name ?? 'file', mime: m.document.mime_type ?? 'application/octet-stream' } : null;
+    if (!file) return { ids: [] };
+    try {
+        const { file_path } = await telegramCall<{ file_path?: string }>(l.chat.token, 'getFile', { file_id: file.file_id });
+        if (!file_path) throw new Error('Telegram gave no file (bots can fetch files up to 20 MB)');
+        const res = await fetch(`${telegramApiBase()}/file/bot${l.chat.token}/${file_path}`, { signal: AbortSignal.timeout(30_000) });
+        if (!res.ok) throw new Error(`download failed (${res.status})`);
+        return { ids: [(await saveAttachment(conversationId, file.name, file.mime, Buffer.from(await res.arrayBuffer()))).id] };
+    } catch (err) {
+        return { ids: [], skipped: `I could not take ${file.name}: ${(err as Error).message}` };
+    }
+}
+
+async function onMessage(l: IListener, m: TgMessage): Promise<void> {
+    const text = (m.text ?? m.caption ?? '').trim();
     if (text === '/start') {
         await sendTelegramText(l.chat, 'Hi! I am the Atlas Assistant. Tell me what to do in Atlas: create a task, start a workflow, check a run, set a reminder…');
         return;
     }
     const conversationId = await conversationsService.telegramConversation(l.userId);
     void telegramCall(l.chat.token, 'sendChatAction', { chat_id: l.chat.chatId, action: 'typing' }).catch(() => undefined);
+    const files = await telegramFile(l, conversationId, m);
+    if (files.skipped) await sendTelegramText(l.chat, files.skipped);
+    if (!text && !files.ids.length) return;
     try {
-        const { reply } = await startTurn(conversationId, l.userId, { kind: 'user', text });
+        const { reply } = await startTurn(conversationId, l.userId, { kind: 'user', text: text || 'See the attached file.', attachmentIds: files.ids });
         // The turn sends its own reply to Telegram.
         reply.catch(() => undefined);
     } catch (err) {
@@ -96,9 +127,10 @@ export async function pollListener(l: IListener, log: Pick<FastifyBaseLogger, 'w
     await db.updateTable('users').set({ telegram_update_offset: next }).where('id', '=', l.userId).execute();
     for (const u of updates) {
         try {
-            if (u.message?.text && String(u.message.chat.id) === l.chat.chatId) {
-                if (Date.now() / 1000 - u.message.date > STALE_SECS) continue;
-                await onMessage(l, u.message.text.trim());
+            const m = u.message;
+            if (m && (m.text || m.photo || m.document) && String(m.chat.id) === l.chat.chatId) {
+                if (Date.now() / 1000 - m.date > STALE_SECS) continue;
+                await onMessage(l, m);
             } else if (u.callback_query && String(u.callback_query.message?.chat.id) === l.chat.chatId) {
                 await onCallback(l, u.callback_query);
             }
