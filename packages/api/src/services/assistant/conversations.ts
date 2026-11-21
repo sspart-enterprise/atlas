@@ -28,11 +28,13 @@ async function create(userId: string): Promise<IChatConversation> {
     return toConversation(await db.insertInto('chat_conversations').values({ user_id: userId }).returning(CONVERSATION_COLS).executeTakeFirstOrThrow());
 }
 
-/** The person's one Telegram or Slack thread, made on their first message. */
-async function threadConversation(userId: string, source: 'telegram' | 'slack'): Promise<string> {
+/** The person's one Telegram, Slack or Teams thread, made on their first message. */
+const THREAD_TITLE = { telegram: 'Telegram', slack: 'Slack', teams: 'Teams' } as const;
+
+async function threadConversation(userId: string, source: keyof typeof THREAD_TITLE): Promise<string> {
     await db
         .insertInto('chat_conversations')
-        .values({ user_id: userId, source, title: source === 'telegram' ? 'Telegram' : 'Slack' })
+        .values({ user_id: userId, source, title: THREAD_TITLE[source] })
         .onConflict((oc) => oc.column('user_id').where('source', '=', source).doNothing())
         .execute();
     const row = await db.selectFrom('chat_conversations').select('id').where('user_id', '=', userId).where('source', '=', source).executeTakeFirstOrThrow();
@@ -40,6 +42,7 @@ async function threadConversation(userId: string, source: 'telegram' | 'slack'):
 }
 const telegramConversation = (userId: string) => threadConversation(userId, 'telegram');
 const slackConversation = (userId: string) => threadConversation(userId, 'slack');
+const teamsConversation = (userId: string) => threadConversation(userId, 'teams');
 
 async function isOwnedBy(id: string, userId: string): Promise<boolean> {
     return !!(await db.selectFrom('chat_conversations').select('id').where('id', '=', id).where('user_id', '=', userId).executeTakeFirst());
@@ -132,4 +135,4 @@ async function decide(approvalId: string, userId: string, decision: 'approve' | 
     return approval;
 }
 
-export const conversationsService = { list, create, get, remove, isOwnedBy, send, decide, runTurnWhenFree, telegramConversation, slackConversation };
+export const conversationsService = { list, create, get, remove, isOwnedBy, send, decide, runTurnWhenFree, telegramConversation, slackConversation, teamsConversation };

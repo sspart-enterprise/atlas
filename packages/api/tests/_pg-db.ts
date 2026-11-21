@@ -278,7 +278,8 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             asana_token_enc=NULL, asana_workspace_gid=NULL, asana_workspace_name=NULL, asana_key_owner=NULL,
             azdo_token_enc=NULL, azdo_org_url=NULL, azdo_key_owner=NULL,
             assistant_provider=DEFAULT, assistant_model=NULL, assistant_api_key_enc=NULL, assistant_daily_token_limit=NULL,
-            slack_bot_token_enc=NULL, slack_app_token_enc=NULL, slack_team_name=NULL
+            slack_bot_token_enc=NULL, slack_app_token_enc=NULL, slack_team_name=NULL,
+            teams_app_id=NULL, teams_app_password_enc=NULL, teams_tenant_id=NULL
         WHERE id=1
     `.execute(db);
     // Reference data, not test data — see reseedCliModels above.

@@ -83,6 +83,10 @@ export interface UsersTable {
     telegram_update_offset: ColumnType<string | null, string | number | null | undefined, string | number | null>;
     // Migration 038 — the Slack member this person is (found by email on their first DM).
     slack_user_id: StrN;
+    // Migration 041 — the Teams user (AAD object id) and their personal chat with the bot.
+    teams_user_id: StrN;
+    teams_conversation_id: StrN;
+    teams_service_url: StrN;
     jira_enabled: ColumnType<boolean, boolean | undefined, boolean>;
     jira_poll_interval_minutes: ColumnType<number, number | undefined, number>;
     jira_extra_fields: ColumnType<string[], string | undefined, string>;
@@ -182,6 +186,10 @@ export interface OrgSettingsTable {
     slack_bot_token_enc: StrN;
     slack_app_token_enc: StrN;
     slack_team_name: StrN;
+    // Migration 041 — the org's Azure Bot for Teams chat (client secret sealed).
+    teams_app_id: StrN;
+    teams_app_password_enc: StrN;
+    teams_tenant_id: StrN;
     // Migration 040 — the org's Azure DevOps PAT (sealed), its org URL and the owner name read when it was saved.
     azdo_token_enc: StrN;
     azdo_org_url: StrN;
@@ -1069,7 +1077,7 @@ export interface ScratchPadTable {
 }
 
 // ADR 0050 — Atlas Assistant (migration 036). A person's own conversations.
-type ChatSource = 'web' | 'telegram' | 'slack';
+type ChatSource = 'web' | 'telegram' | 'slack' | 'teams';
 
 export interface ChatConversationsTable {
     id: Generated<string>;

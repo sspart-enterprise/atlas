@@ -156,6 +156,15 @@ describe('Reminders that ask the assistant', () => {
     });
 });
 
+describe('runTurnWhenFree', () => {
+    it('passes on an error that is not a busy conversation', async () => {
+        await testDb.updateTable('org_settings').set({ assistant_daily_token_limit: 1 }).where('id', '=', 1).execute();
+        const conv = await conversationsService.create(ADMIN);
+        await testDb.insertInto('chat_messages').values({ conversation_id: conv.id, role: 'assistant', content: 'x', output_tokens: 5 }).execute();
+        await expect(conversationsService.runTurnWhenFree(conv.id, ADMIN, { kind: 'user', text: 'hi' })).rejects.toThrow(/allowance/);
+    });
+});
+
 describe('Morning digest', () => {
     it('is one assistant reminder per person, turned on, moved and off', async () => {
         expect(await getDigest(ADMIN)).toEqual({ enabled: false, time_of_day: '08:00' });
@@ -239,9 +248,14 @@ describe('Usage', () => {
         await testDb.insertInto('chat_messages').values({ conversation_id: theirs.id, role: 'assistant', content: 'e', input_tokens: 2, output_tokens: 2, model: null }).execute();
         // An older day sorts first.
         await testDb.insertInto('chat_messages').values({ conversation_id: theirs.id, role: 'assistant', content: 'f', input_tokens: 1, output_tokens: 1, created_at: new Date(Date.now() - 3 * 86_400_000).toISOString() }).execute();
-        const all = await assistantUsage(30);
+        await testDb.insertInto('chat_messages').values({ conversation_id: conv.id, role: 'assistant', content: 'g', input_tokens: 1, output_tokens: 1, created_at: new Date(Date.now() - 5 * 86_400_000).toISOString() }).execute();
+        const listed = await assistantUsage(30);
+        const old = rowsDay(listed, ADMIN, 5);
+        const all = listed.filter((r) => r.day !== old);
         expect(all).toHaveLength(3);
         expect(all[0]?.user_id).toBe(other.user.id);
+        const days = (await assistantUsage(30)).map((r) => r.day);
+        expect(days).toEqual([...days].sort());
         const rows = all.slice(1);
         expect(rows).toHaveLength(2);
         expect(rows.map((r) => r.name)).toEqual([...rows.map((r) => r.name)].sort((a, b) => a.localeCompare(b)));
@@ -351,6 +365,10 @@ describe('Attachments', () => {
             { type: 'text', text: '[The user attached spec.pdf earlier.]' },
         ]);
         expect([txt.id, pdf.id]).toHaveLength(2);
+        // A name with nothing usable still gets a file on disk.
+        const nameless = await saveAttachment(conv.id, '', 'text/plain', Buffer.from('x'));
+        const row = await testDb.selectFrom('chat_attachments').select('path').where('id', '=', nameless.id).executeTakeFirstOrThrow();
+        expect(row.path).toMatch(/-file$/);
     });
 
     it('resends files only on the latest messages that carry them', async () => {
@@ -410,4 +428,10 @@ function tgSentReply(): void {
         if (String(url).endsWith('/getUpdates')) return Response.json({ ok: true, result: pending.splice(0) });
         return base ? base(url, init) : realFetch(url, init);
     });
+}
+
+/** The day of `userId`'s row `daysAgo` days back, as assistantUsage names it. */
+function rowsDay(rows: Array<{ user_id: string; day: string }>, userId: string, daysAgo: number): string {
+    const target = new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+    return rows.find((r) => r.user_id === userId && r.day === target)?.day ?? '';
 }

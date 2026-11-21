@@ -139,7 +139,7 @@ function ApprovalCard({ approval }: { approval: IChatApproval }) {
 // Lazy: the markdown renderer is ~47 KB gz; replies show as plain text for the moment it loads.
 const MarkdownBody = lazyNamed(() => import('../components/MarkdownBody.js'), 'MarkdownBody');
 
-const SOURCE_LABEL = { telegram: 'Telegram', slack: 'Slack' } as const;
+const SOURCE_LABEL = { telegram: 'Telegram', slack: 'Slack', teams: 'Teams' } as const;
 
 /** A file on a message: images show inline, anything else is a chip that downloads it. */
 function AttachmentView({ file }: { file: IChatAttachment }) {
@@ -427,7 +427,7 @@ export function Chat() {
             <PageHeader
                 icon="assistant"
                 title="Chat"
-                subtitle="Ask the Atlas Assistant to do things in Atlas for you, with images and files too. It also answers in Telegram (your notification bot) and in Slack when your org has added the Atlas app."
+                subtitle="Ask the Atlas Assistant to do things in Atlas for you, with images and files too. It also answers in Telegram (your notification bot), and in Slack or Teams when your org has added the Atlas app."
                 hideActionsOnMobile
                 actions={
                     <Button

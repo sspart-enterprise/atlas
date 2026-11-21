@@ -47,6 +47,8 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
     'GET /api/auth/saml/start',
     'POST /api/auth/saml/acs',
     'GET /api/auth/saml/metadata',
+    // ADR 0055 — Teams; the route checks the Bot Framework token itself.
+    'POST /api/teams/messages',
     // `atlas-runner configure`: no account on that machine yet.
     'POST /api/runners/device-code',
     // `curl` then `npm i -g ./atlas-runner.tgz`.
@@ -64,6 +66,8 @@ const ORIGINLESS_ROUTES: ReadonlySet<string> = new Set([
     'POST /api/runners/device-code',
     'POST /api/runners/device-code/token',
     'POST /api/auth/saml/acs',
+    // Teams' servers post here with their own token, not from a browser.
+    'POST /api/teams/messages',
 ]);
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

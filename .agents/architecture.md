@@ -476,6 +476,7 @@ The one AI call that does not go through a CLI. `services/assistant/`:
   - `memory.ts`: the person's notes (`remember` / `forget` tools in `tools.ts`, shown in the system prompt).
   - `attachments.ts`: chat files on disk, turned into LangChain content blocks.
   - `usage.ts`: tokens and cost per person per day.
+  - `teams.ts` / `teams-send.ts` / `teams-auth.ts` (ADR 0055): Teams via an Azure Bot. `POST /api/teams/messages` verifies the Bot Framework JWT with node:crypto, then handles personal-chat messages and Adaptive Card approvals; replies go through the Bot Connector.
   - `slack.ts` / `slack-send.ts`: Socket Mode on the org Slack app, started from `main.ts`. Every replica connects, since Slack gives each envelope to one connection. Members are matched by email.
 
 ## Subprocess lifecycle

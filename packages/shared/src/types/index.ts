@@ -1915,7 +1915,7 @@ export interface IAssistantSettings {
 export interface IChatConversation {
     id: string;
     title: string;
-    source: 'web' | 'telegram' | 'slack';
+    source: 'web' | 'telegram' | 'slack' | 'teams';
     created_at: string;
     updated_at: string;
 }
@@ -1948,6 +1948,15 @@ export interface IAssistantMemory {
 export interface ISlackAppSettings {
     configured: boolean;
     team_name: string | null;
+}
+
+/** The org's Azure Bot for Teams chat (ADR 0055); the client secret is write-only. */
+export interface ITeamsAppSettings {
+    configured: boolean;
+    app_id: string | null;
+    tenant_id: string | null;
+    /** Where Teams must send messages: `<public URL>/api/teams/messages`. */
+    messaging_endpoint: string;
 }
 
 /** The person's morning digest: a daily assistant reminder. */

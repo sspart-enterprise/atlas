@@ -8,6 +8,7 @@ import {
     SetAssistantMemorySchema,
     SetAssistantSettingsSchema,
     SetSlackAppSchema,
+    SetTeamsAppSchema,
 } from '@atlas/shared';
 import { auditFrom } from '../services/audit.js';
 import { requireUser } from '../services/principal.js';
@@ -18,6 +19,9 @@ import { getMemory, setMemory } from '../services/assistant/memory.js';
 import { clearAssistantKey, getAssistantSettings, NOT_CONFIGURED, setAssistantSettings, testAssistant } from '../services/assistant/settings.js';
 import { clearSlackApp, getSlackAppSettings, setSlackApp } from '../services/assistant/slack-send.js';
 import { restartSlackInbound } from '../services/assistant/slack.js';
+import { handleTeamsActivity, type ITeamsActivity } from '../services/assistant/teams.js';
+import { verifyBotToken } from '../services/assistant/teams-auth.js';
+import { clearTeamsApp, getTeamsAppSettings, setTeamsApp, teamsApp } from '../services/assistant/teams-send.js';
 import { assistantUsage } from '../services/assistant/usage.js';
 import { ApiError } from '../utils/errors.js';
 
@@ -74,6 +78,41 @@ export async function assistantRoutes(app: FastifyInstance) {
         if (before.configured) await auditSlack(req, true, false);
         restartSlackInbound(req.log);
         return reply.status(204).send();
+    });
+
+    // ADR 0055 — the org's Azure Bot for Teams chat (write-only secret).
+    const auditTeams = (req: FastifyRequest, from: boolean, to: boolean) =>
+        auditFrom(req, 'org.update', { type: 'org_settings', id: '1' }, { teams_app: { from: from ? 'set' : 'unset', to: to ? 'set' : 'unset' } });
+
+    app.get('/api/admin/assistant/teams', async () => getTeamsAppSettings());
+
+    app.put('/api/admin/assistant/teams', async (req) => {
+        const body = SetTeamsAppSchema.parse(req.body);
+        const before = await getTeamsAppSettings();
+        const after = await setTeamsApp(body);
+        await auditTeams(req, before.configured, true);
+        return after;
+    });
+
+    app.delete('/api/admin/assistant/teams', async (req, reply) => {
+        const before = await getTeamsAppSettings();
+        await clearTeamsApp();
+        if (before.configured) await auditTeams(req, true, false);
+        return reply.status(204).send();
+    });
+
+    // Teams' messaging endpoint: public, but every call must carry a Bot
+    // Framework token for our app (teams-auth.ts). Answered at once; the
+    // assistant replies through the Bot Connector.
+    app.post('/api/teams/messages', async (req, reply) => {
+        const bot = await teamsApp();
+        if (!bot || !(await getAssistantSettings()).configured) return reply.status(404).send({ error: 'Teams chat is not set up', kind: 'not_found' });
+        const activity = (req.body ?? {}) as ITeamsActivity;
+        if (!activity.serviceUrl || !(await verifyBotToken(req.headers.authorization, bot.appId, activity.serviceUrl))) {
+            return reply.status(401).send({ error: 'Invalid Bot Framework token', kind: 'unauthorized' });
+        }
+        void handleTeamsActivity(bot, activity, req.log);
+        return reply.status(200).send({});
     });
 
     // A person's own memory and morning digest.

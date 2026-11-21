@@ -1106,6 +1106,17 @@ export const SetSlackAppSchema = /* @__PURE__ */ z
     })
     .strict();
 
+/** The org's Azure Bot: its Microsoft app id, a client secret and the tenant it lives in. */
+export const SetTeamsAppSchema = /* @__PURE__ */ z
+    .object({
+        app_id: z.string().trim().uuid('The Microsoft App ID is a GUID'),
+        app_password: z.string().trim().min(1).max(300),
+        tenant_id: z.string().trim().uuid('The tenant ID is a GUID'),
+    })
+    .strict();
+
+export type SetTeamsAppInput = z.infer<typeof SetTeamsAppSchema>;
+
 export const SetAssistantDigestSchema = /* @__PURE__ */ z
     .object({ enabled: z.boolean(), time_of_day: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM 24-hour required').default('08:00') })
     .strict();

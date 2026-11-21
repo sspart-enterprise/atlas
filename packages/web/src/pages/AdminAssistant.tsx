@@ -26,6 +26,7 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 // Lazy: the usage chart pulls in recharts, which the settings form does not need.
 const UsageSection = lazyNamed(() => import('./assistant/UsageSection.js'), 'UsageSection');
 const SlackAppSection = lazyNamed(() => import('./assistant/SlackAppSection.js'), 'SlackAppSection');
+const TeamsAppSection = lazyNamed(() => import('./assistant/TeamsAppSection.js'), 'TeamsAppSection');
 
 const DEFAULT_MODEL: Record<AssistantProvider, string> = {
     anthropic: 'claude-sonnet-5-5',
@@ -197,7 +198,7 @@ export function AdminAssistant() {
             <PageHeader
                 icon="assistant"
                 title="AI Assistant"
-                subtitle="One provider key for the whole org. Everyone can then use Chat, message their Telegram notification bot, or DM the Slack app, to have the assistant act in Atlas with their own permissions. Calls go straight to the provider, not through runners."
+                subtitle="One provider key for the whole org. Everyone can then use Chat, message their Telegram notification bot, or DM the Slack or Teams app, to have the assistant act in Atlas with their own permissions. Calls go straight to the provider, not through runners."
             />
             {!user || !data ? (
                 <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
@@ -214,6 +215,7 @@ export function AdminAssistant() {
                     <Suspense fallback={null}>
                         {data.configured && <UsageSection dailyLimit={data.daily_token_limit} />}
                         <SlackAppSection />
+                        <TeamsAppSection />
                     </Suspense>
                 </Stack>
             )}

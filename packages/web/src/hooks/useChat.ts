@@ -11,6 +11,7 @@ import type {
     IChatConversationDetail,
     IChatMessage,
     ISlackAppSettings,
+    ITeamsAppSettings,
     SetAssistantSettingsInput,
 } from '@atlas/shared';
 import { request } from '../api/api.js';
@@ -50,6 +51,10 @@ const chatApi = {
     saveSlack: (input: { bot_token: string; app_token: string }) =>
         send<ISlackAppSettings>('PUT', '/admin/assistant/slack', input),
     clearSlack: () => send<void>('DELETE', '/admin/assistant/slack'),
+    teams: () => request<ITeamsAppSettings>('/admin/assistant/teams'),
+    saveTeams: (input: { app_id: string; app_password: string; tenant_id: string }) =>
+        send<ITeamsAppSettings>('PUT', '/admin/assistant/teams', input),
+    clearTeams: () => send<void>('DELETE', '/admin/assistant/teams'),
     memory: () => request<IAssistantMemory>('/me/assistant-memory'),
     saveMemory: (body_md: string) => send<IAssistantMemory>('PUT', '/me/assistant-memory', { body_md }),
     digest: () => request<IAssistantDigest>('/me/assistant-digest'),
@@ -229,4 +234,24 @@ export function useAssistantDigest() {
 export function useSaveAssistantDigest() {
     const qc = useQueryClient();
     return useMutation({ mutationFn: chatApi.saveDigest, onSuccess: (d) => qc.setQueryData(DIGEST, d) });
+}
+
+// ADR 0055 — the org's Azure Bot for Teams chat.
+const TEAMS = ['admin', 'assistant', 'teams'] as const;
+
+export function useTeamsApp() {
+    return useQuery({ queryKey: TEAMS, queryFn: chatApi.teams });
+}
+
+export function useSaveTeamsApp() {
+    const qc = useQueryClient();
+    return useMutation({ mutationFn: chatApi.saveTeams, onSuccess: (s) => qc.setQueryData(TEAMS, s) });
+}
+
+export function useClearTeamsApp() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: chatApi.clearTeams,
+        onSuccess: () => qc.invalidateQueries({ queryKey: TEAMS }),
+    });
 }

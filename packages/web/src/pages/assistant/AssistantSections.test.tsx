@@ -8,6 +8,7 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { AssistantPrefsSection } from './AssistantPrefsSection.js';
 import { SlackAppSection } from './SlackAppSection.js';
+import { TeamsAppSection } from './TeamsAppSection.js';
 import { UsageSection } from './UsageSection.js';
 
 // ADR 0052 — the admin's usage and Slack sections, and a person's digest and memory.
@@ -166,5 +167,59 @@ describe('AssistantPrefsSection', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
         expect(await screen.findByText('Memory cleared')).toBeInTheDocument();
         expect(memory()).toBe('');
+    });
+});
+
+describe('TeamsAppSection', () => {
+    const APP = '11111111-2222-4333-8444-555555555555';
+    const TENANT = '99999999-8888-4777-9666-555555555555';
+
+    it('shows the messaging endpoint, saves the bot, then disconnects', async () => {
+        let configured = false;
+        const sent: unknown[] = [];
+        server.use(
+            http.get(`${BASE}/admin/assistant/teams`, () =>
+                HttpResponse.json({ configured, app_id: configured ? APP : null, tenant_id: configured ? TENANT : null, messaging_endpoint: 'https://atlas.acme.com/api/teams/messages' })
+            ),
+            http.put(`${BASE}/admin/assistant/teams`, async ({ request }) => {
+                sent.push(await request.json());
+                configured = true;
+                return HttpResponse.json({ configured: true, app_id: APP, tenant_id: TENANT, messaging_endpoint: 'https://atlas.acme.com/api/teams/messages' });
+            }),
+            http.delete(`${BASE}/admin/assistant/teams`, () => {
+                configured = false;
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+        render(<TeamsAppSection />);
+        await waitFor(() => expect(screen.getByLabelText('Messaging endpoint')).toHaveValue('https://atlas.acme.com/api/teams/messages'));
+        expect(screen.queryByText(/public HTTPS/)).not.toBeInTheDocument();
+        const save = screen.getByRole('button', { name: 'Save Teams bot' });
+        await userEvent.type(screen.getByLabelText('Microsoft App ID'), 'not-a-guid');
+        await userEvent.type(screen.getByLabelText('Client secret'), 'shh');
+        await userEvent.type(screen.getByLabelText('Tenant ID'), TENANT);
+        expect(save).toBeDisabled();
+        await userEvent.clear(screen.getByLabelText('Microsoft App ID'));
+        await userEvent.type(screen.getByLabelText('Microsoft App ID'), APP);
+        await userEvent.click(save);
+        expect(await screen.findByText('Teams bot saved')).toBeInTheDocument();
+        expect(sent).toEqual([{ app_id: APP, app_password: 'shh', tenant_id: TENANT }]);
+        expect(await screen.findByText(/Connected \(app 11111111/)).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+        expect(await screen.findByText('Teams disconnected')).toBeInTheDocument();
+    });
+
+    it('warns when Atlas is not on HTTPS and shows Microsoft’s refusal', async () => {
+        server.use(
+            http.get(`${BASE}/admin/assistant/teams`, () => HttpResponse.json({ configured: false, app_id: null, tenant_id: null, messaging_endpoint: 'http://localhost:4000/api/teams/messages' })),
+            http.put(`${BASE}/admin/assistant/teams`, () => HttpResponse.json({ error: 'Microsoft sign-in failed (401): bad secret', kind: 'validation_error' }, { status: 400 }))
+        );
+        render(<TeamsAppSection />);
+        expect(await screen.findByText(/Teams can only reach Atlas over public HTTPS/)).toBeInTheDocument();
+        await userEvent.type(screen.getByLabelText('Microsoft App ID'), APP);
+        await userEvent.type(screen.getByLabelText('Client secret'), 'bad');
+        await userEvent.type(screen.getByLabelText('Tenant ID'), TENANT);
+        await userEvent.click(screen.getByRole('button', { name: 'Save Teams bot' }));
+        expect(await screen.findByText(/Microsoft sign-in failed/)).toBeInTheDocument();
     });
 });
