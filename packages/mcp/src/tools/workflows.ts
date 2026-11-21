@@ -73,6 +73,7 @@ export const WORKFLOW_TOOLS: ToolRegistration[] = [
         sort_order: 83,
         audience: 'assistant',
         risk: 'write',
+        confirm: true,
         inputSchema: { template_id: z.string().min(1), project_id: z.string().min(1) },
         handler: async (a: { template_id: string; project_id: string }, { client }) => toToolResult(await client.call('POST', '/api/workflows/from-template', a)),
     },
@@ -88,6 +89,7 @@ export const WORKFLOW_TOOLS: ToolRegistration[] = [
         sort_order: 84,
         audience: 'assistant',
         risk: 'write',
+        confirm: true,
         inputSchema: { ...CreateWorkflowSchema.shape, ...stepsOrGraph },
         handler: async ({ steps, graph, ...settings }: { steps?: WorkflowStep[]; graph?: IWorkflowGraph } & Record<string, unknown>, { client }) => {
             const built = graphFrom(defined({ steps, graph }));
@@ -102,6 +104,7 @@ export const WORKFLOW_TOOLS: ToolRegistration[] = [
         sort_order: 85,
         audience: 'assistant',
         risk: 'write',
+        confirm: true,
         inputSchema: { id: z.string().min(1), ...UpdateWorkflowSchema.shape, ...stepsOrGraph },
         handler: async ({ id, steps, graph, ...settings }: { id: string; steps?: WorkflowStep[]; graph?: IWorkflowGraph } & Record<string, unknown>, { client }) => {
             const built = graphFrom(defined({ steps, graph }));
@@ -130,6 +133,7 @@ export const WORKFLOW_TOOLS: ToolRegistration[] = [
         sort_order: 87,
         audience: 'assistant',
         risk: 'write',
+        confirm: true,
         inputSchema: { item_id: z.string().min(1), workflow_id: z.string().min(1).nullable() },
         handler: async ({ item_id, workflow_id }: { item_id: string; workflow_id: string | null }, { client }) =>
             toToolResult(await client.call('PUT', `/api/items/${enc(item_id)}/workflow`, { workflow_id })),

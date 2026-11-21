@@ -18,7 +18,7 @@ import { projectReposService } from '../project-repos.js';
 // goes to the REST API over loopback with a chat token, so it passes the same
 // routes and role checks as the person would. The model gets a few tools
 // directly and finds the rest with `search_tools`, then runs them with
-// `call_tool`; a `destructive` tool waits for the person's approval.
+// `call_tool`; a destructive or `confirm` tool waits for the person's approval.
 
 const SCRIPT_TIMEOUT_MS = 300_000;
 const MAX_RESULT_CHARS = 12_000;
@@ -45,8 +45,8 @@ async function runMcp(reg: ToolRegistration, args: unknown, c: Pick<IToolContext
     const client = createApiClient({ apiBase: apiBase(), requestTimeoutMs: 30_000, bearerToken: tokenFor(c), boundAgentId: '' });
     try {
         const result = await reg.handler(args, { client });
-        const text = result.content.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
-        return clip(result.isError ? `Error: ${text}` : text);
+        // Catalog handlers answer with one text part (toToolResult); refusals arrive as thrown AtlasApiErrors.
+        return clip(result.content.map((p) => (p as { text: string }).text).join('\n'));
     } catch (err) {
         // The model reads the refusal (role, validation, graph_errors) and explains or fixes it.
         return `Error: ${(err as Error).message}`;
@@ -138,13 +138,18 @@ async function askApproval(c: IToolContext, toolName: string, args: Record<strin
     return `Waiting for the user to approve this (approval ${row.id}). Tell them what will happen and that they can Approve or Reject it; do not call it again.`;
 }
 
-/** Validate, then run, or hold for approval when the tool is destructive. */
+/** Deletes and scripts, and writes that change agents, workflows or speak for the person (`confirm`). */
+export function needsApproval(reg: ToolRegistration): boolean {
+    return reg.risk === 'destructive' || reg.confirm === true;
+}
+
+/** Validate, then run, or hold for the person's approval (needsApproval). */
 async function invoke(c: IToolContext, name: string, args: unknown): Promise<string> {
     const reg = ASSISTANT_REGISTRY.find((r) => r.name === name);
     if (!reg) return `Error: unknown tool \`${name}\`. Use search_tools to find the right name.`;
     const parsed = z.object(reg.inputSchema).safeParse(args ?? {});
     if (!parsed.success) return `Error: invalid arguments for ${name}: ${z.prettifyError(parsed.error)}`;
-    return reg.risk === 'destructive' ? askApproval(c, name, parsed.data) : runMcp(reg, parsed.data, c);
+    return needsApproval(reg) ? askApproval(c, name, parsed.data) : runMcp(reg, parsed.data, c);
 }
 
 export function buildTools(c: IToolContext): StructuredToolInterface[] {
@@ -161,7 +166,7 @@ export function buildTools(c: IToolContext): StructuredToolInterface[] {
         }),
         tool(async ({ name, args }: { name: string; args?: Record<string, unknown> }) => invoke(c, name, args), {
             name: 'call_tool',
-            description: 'Run the Atlas tool `name` (from search_tools) with `args` matching its schema. A destructive tool waits for the user’s approval.',
+            description: 'Run the Atlas tool `name` (from search_tools) with `args` matching its schema. Deletes, scripts and changes to agents or workflows wait for the user’s approval.',
             schema: z.object({ name: z.string().min(1), args: z.record(z.string(), z.unknown()).optional() }),
         }),
     ];

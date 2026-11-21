@@ -17,7 +17,7 @@ The Atlas Assistant (0050) also needs much more than items: managing agents and 
 - **D3. `audience` and `risk` on every registration.**
   - `audience: 'all'` tools are what an agent's connection searches and dispatches.
   - `audience: 'assistant'` covers agent writes, the marketplace install, `list_cli_models` and every workflow tool. It is reserved for the Atlas Assistant, acting as a person: an agent that could edit agents or its own pipeline would undo 0014.
-  - `risk: 'destructive'` (every delete, `prune_item_history`, `run_script`) waits for the person's approval in the assistant. Creates and edits run straight away.
+  - `risk: 'destructive'` (every delete, `prune_item_history`, `run_script`) waits for the person's approval in the assistant. So does any write marked `confirm` (agent and workflow changes, external notifications; ADR 0050 D7). Other creates and edits run straight away.
   - The API's authz remains the real guard: org admin for agent writes, project admin for workflow writes, and creating a project or setting its default workflow stays refused to every token.
 - **D4. Workflows from steps.** `buildWorkflowGraph` (`@atlas/shared`) turns an ordered step list into a graph the editor draws:
   - steps are `{agent_id}`, `{script, label?}`, `{owner: true}` and `{subtasks, label?}`, each optionally `on_fail: <index>`;

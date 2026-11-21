@@ -2,6 +2,7 @@ import type { AssistantProvider, IAssistantSettings, SetAssistantSettingsInput }
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { ChatAnthropic } from '@langchain/anthropic';
 import { ChatOpenAI } from '@langchain/openai';
+import { sql } from 'kysely';
 import { db } from '../../db/kysely-client.js';
 import { ApiError } from '../../utils/errors.js';
 import { ollamaBaseUrl } from '../ollama-env.js';
@@ -26,31 +27,35 @@ interface IResolved {
 }
 
 /** Ollama is on once saved (it sets the model); the vendors once a key is stored. */
-function isConfigured(r: { assistant_provider: AssistantProvider; assistant_model: string | null; assistant_api_key_enc: string | null } | undefined): boolean {
-    if (!r) return false;
+function isConfigured(r: { assistant_provider: AssistantProvider; assistant_model: string | null; assistant_api_key_enc: string | null }): boolean {
     return r.assistant_provider === 'ollama' ? r.assistant_model !== null : !!r.assistant_api_key_enc;
 }
 
 async function row() {
     return db
         .selectFrom('org_settings')
-        .select(['assistant_provider', 'assistant_model', 'assistant_api_key_enc'])
+        .select(['assistant_provider', 'assistant_model', 'assistant_api_key_enc', 'assistant_daily_token_limit'])
         .where('id', '=', 1)
-        .executeTakeFirst();
+        // The org_settings singleton is seeded with the schema.
+        .executeTakeFirstOrThrow();
 }
 
 export async function getAssistantSettings(): Promise<IAssistantSettings> {
     const r = await row();
-    const provider = r?.assistant_provider ?? 'anthropic';
-    return { configured: isConfigured(r), provider, model: r?.assistant_model ?? DEFAULT_MODEL[provider] };
+    return {
+        configured: isConfigured(r),
+        provider: r.assistant_provider,
+        model: r.assistant_model ?? DEFAULT_MODEL[r.assistant_provider],
+        daily_token_limit: r.assistant_daily_token_limit,
+    };
 }
 
 /** Switching provider needs a new key: the old one belongs to the other vendor. */
 export async function setAssistantSettings(input: SetAssistantSettingsInput): Promise<IAssistantSettings> {
     const current = await row();
-    const providerChanged = (current?.assistant_provider ?? 'anthropic') !== input.provider;
+    const providerChanged = current.assistant_provider !== input.provider;
     const keyless = input.provider === 'ollama';
-    if (!keyless && !input.api_key && (providerChanged || !current?.assistant_api_key_enc)) {
+    if (!keyless && !input.api_key && (providerChanged || !current.assistant_api_key_enc)) {
         throw new ApiError('validation_error', 'Enter the API key for this provider', 400);
     }
     await db
@@ -58,6 +63,7 @@ export async function setAssistantSettings(input: SetAssistantSettingsInput): Pr
         .set({
             assistant_provider: input.provider,
             assistant_model: input.model,
+            ...(input.daily_token_limit !== undefined ? { assistant_daily_token_limit: input.daily_token_limit } : {}),
             // A vendor key has no use once the provider is Ollama.
             ...(keyless ? { assistant_api_key_enc: null } : input.api_key ? { assistant_api_key_enc: seal(input.api_key) } : {}),
         })
@@ -73,7 +79,7 @@ export async function clearAssistantKey(): Promise<void> {
 
 async function resolved(): Promise<IResolved> {
     const r = await row();
-    if (!r || !isConfigured(r)) throw new ApiError('conflict', NOT_CONFIGURED, 409, { code: 'assistant_not_configured' });
+    if (!isConfigured(r)) throw new ApiError('conflict', NOT_CONFIGURED, 409, { code: 'assistant_not_configured' });
     const apiKey = open(r.assistant_api_key_enc) ?? '';
     return { provider: r.assistant_provider, model: r.assistant_model ?? DEFAULT_MODEL[r.assistant_provider], apiKey };
 }
@@ -93,6 +99,22 @@ let factory: ModelFactory = realModel;
 /** Tests swap in a scripted model; null restores the real one. */
 export function setChatModelFactoryForTests(f: ModelFactory | null): void {
     factory = f ?? realModel;
+}
+
+/** Refuses a turn once the person has spent the org's 24-hour token cap (input + output). */
+export async function assertWithinDailyTokens(userId: string): Promise<void> {
+    const limit = (await row()).assistant_daily_token_limit;
+    if (limit === null) return;
+    const used = await db
+        .selectFrom('chat_messages as m')
+        .innerJoin('chat_conversations as c', 'c.id', 'm.conversation_id')
+        .select((eb) => eb.fn.coalesce(eb.fn.sum<number>(sql<number>`coalesce(m.input_tokens, 0) + coalesce(m.output_tokens, 0)`), sql<number>`0`).as('used'))
+        .where('c.user_id', '=', userId)
+        .where('m.created_at', '>', sql<string>`now() - interval '24 hours'`)
+        .executeTakeFirstOrThrow();
+    if (Number(used.used) >= limit) {
+        throw new ApiError('rate_limited', `You have used today's assistant allowance (${limit.toLocaleString('en-US')} tokens). It frees up over the next 24 hours.`, 429);
+    }
 }
 
 export async function chatModel(): Promise<BaseChatModel> {

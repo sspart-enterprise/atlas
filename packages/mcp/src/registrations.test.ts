@@ -23,6 +23,23 @@ describe('ALL_TOOL_REGISTRATIONS', () => {
         }
     });
 
+    it('asks before writes that change agents or workflows, or speak for the person', () => {
+        const confirmed = ALL_TOOL_REGISTRATIONS.filter((t) => t.confirm).map((t) => t.name).sort();
+        expect(confirmed).toEqual([
+            'create_agent',
+            'create_workflow',
+            'create_workflow_from_template',
+            'install_marketplace_agent',
+            'send_external_notification',
+            'set_agent_checklists',
+            'set_item_workflow',
+            'update_agent',
+            'update_agent_memory',
+            'update_workflow',
+        ]);
+        for (const t of ALL_TOOL_REGISTRATIONS.filter((r) => r.confirm)) expect(t.risk, t.name).toBe('write');
+    });
+
     it('keeps agent and workflow management away from agents in runs', () => {
         const forAgents = ALL_TOOL_REGISTRATIONS.filter((t) => t.audience === 'all').map((t) => t.name);
         for (const n of ['create_agent', 'update_agent', 'delete_agent', 'install_marketplace_agent', 'create_workflow', 'update_workflow', 'start_workflow_run']) {

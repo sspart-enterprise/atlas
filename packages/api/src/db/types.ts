@@ -169,6 +169,8 @@ export interface OrgSettingsTable {
     assistant_provider: ColumnType<AssistantProviderColumn, AssistantProviderColumn | undefined, AssistantProviderColumn>;
     assistant_model: StrN;
     assistant_api_key_enc: StrN;
+    // Migration 037 — tokens one person may spend in 24 hours; null = no cap.
+    assistant_daily_token_limit: IntN;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
@@ -995,6 +997,9 @@ export interface ChatMessagesTable {
     tool_calls: ColumnType<Array<{ id: string; name: string; args: Record<string, unknown> }> | null, string | null | undefined, string | null>;
     tool_call_id: StrN;
     tool_name: StrN;
+    // Migration 037 — the provider's usage for an assistant reply.
+    input_tokens: IntN;
+    output_tokens: IntN;
     created_at: CreatedAt;
 }
 

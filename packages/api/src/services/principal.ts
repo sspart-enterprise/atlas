@@ -15,6 +15,8 @@ export interface IRunClaims {
     user_id: string | null;
     project_id: string | null;
     exp: number;
+    /** ADR 0050 — set on an Atlas Assistant turn's chat token, so its audit rows say so. */
+    via?: 'assistant';
 }
 
 // One global onRequest hook resolves exactly one principal per

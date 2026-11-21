@@ -177,10 +177,10 @@ function Bubble({ message }: { message: IChatMessage }) {
 }
 
 function Thread({ id }: { id: string }) {
-    const { data, streaming, isLoading } = useConversation(id);
+    const [waiting, setWaiting] = useState(false);
+    const { data, streaming, isLoading } = useConversation(id, waiting);
     const sendMessage = useSendChatMessage();
     const [text, setText] = useState('');
-    const [waiting, setWaiting] = useState(false);
     const end = useRef<HTMLDivElement>(null);
     const last = data?.messages.at(-1);
     // An assistant message that calls tools is mid-turn; the reply is the one without calls.

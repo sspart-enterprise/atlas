@@ -1817,6 +1817,8 @@ export interface IAssistantSettings {
     configured: boolean;
     provider: AssistantProvider;
     model: string;
+    /** Tokens one person may spend in 24 hours; null = no cap. */
+    daily_token_limit: number | null;
 }
 
 export interface IChatConversation {

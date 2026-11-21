@@ -34,6 +34,7 @@ const chatApi = {
 const LIST = ['chat', 'conversations'] as const;
 const detailKey = (id: string) => ['chat', 'conversations', id] as const;
 const SETTINGS = ['admin', 'assistant'] as const;
+const WAITING_POLL_MS = 3000;
 
 export function useConversations() {
     return useQuery({ queryKey: LIST, queryFn: chatApi.list });
@@ -42,13 +43,16 @@ export function useConversations() {
 /**
  * One conversation, kept live from SSE: stored messages and approvals are
  * merged into the cache, and the reply being typed is returned as `streaming`.
+ * While `waiting` for a reply it also refetches every few seconds: an event
+ * sent before the tab's stream (re)connected is otherwise never seen.
  */
-export function useConversation(id: string | null) {
+export function useConversation(id: string | null, waiting = false) {
     const qc = useQueryClient();
     const query = useQuery({
         queryKey: detailKey(id ?? ''),
         queryFn: () => chatApi.get(id ?? ''),
         enabled: !!id,
+        refetchInterval: waiting ? WAITING_POLL_MS : false,
     });
     const [streaming, setStreaming] = useState('');
 
@@ -66,7 +70,8 @@ export function useConversation(id: string | null) {
                         ? { ...d, messages: [...d.messages, m] }
                         : d
                 );
-                if (m.role === 'user') void qc.invalidateQueries({ queryKey: LIST });
+                // `exact`: the list only, not this open thread (a prefix match would refetch it too).
+                if (m.role === 'user') void qc.invalidateQueries({ queryKey: LIST, exact: true });
             }
             if (e.type === 'chat_approval' && e.chatApproval) {
                 const a = e.chatApproval;

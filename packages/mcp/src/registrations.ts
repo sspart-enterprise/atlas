@@ -42,6 +42,12 @@ export interface ToolRegistration {
     risk: ToolRisk;
     /** Registered on the MCP server directly, beside `search_tools` / `call_tool`. */
     core?: true;
+    /**
+     * The assistant asks before running it, though it deletes nothing: it changes
+     * what agents or workflows do, or speaks for the person. Text an item or
+     * comment carries could otherwise steer the model into it (prompt injection).
+     */
+    confirm?: true;
     excludeFromCatalog?: boolean;
     inputSchema: z.ZodRawShape;
     // Args are validated at runtime via `inputSchema`; the handler receives

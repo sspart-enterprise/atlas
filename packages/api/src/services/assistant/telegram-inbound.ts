@@ -64,8 +64,9 @@ async function onMessage(l: IListener, text: string): Promise<void> {
         // The turn sends its own reply to Telegram.
         reply.catch(() => undefined);
     } catch (err) {
-        if (err instanceof ApiError && err.status === 409) await sendTelegramText(l.chat, 'Still working on your last message; send this again in a moment.');
-        else throw err;
+        if (!(err instanceof ApiError)) throw err;
+        // Busy (409), over the daily cap (429), not set up: say so in the chat.
+        await sendTelegramText(l.chat, err.status === 409 ? 'Still working on your last message; send this again in a moment.' : err.message);
     }
 }
 
@@ -107,17 +108,18 @@ export async function pollListener(l: IListener, log: Pick<FastifyBaseLogger, 'w
     }
 }
 
-async function cycle(log: FastifyBaseLogger): Promise<void> {
+/** One poll window; exported for tests, which pass a `pause` that does not wait. */
+export async function pollCycle(log: Pick<FastifyBaseLogger, 'warn'>, pause: (ms: number) => Promise<unknown> = sleep, pollSecs = POLL_SECS): Promise<void> {
     if (!(await getAssistantSettings()).configured || !(await claimTick('assistant-telegram', CLAIM_GAP_MS))) {
-        await sleep(2000);
+        await pause(2000);
         return;
     }
     const all = await listeners();
     if (!all.length) {
-        await sleep(POLL_SECS * 1000);
+        await pause(POLL_SECS * 1000);
         return;
     }
-    await Promise.all(all.map((l) => pollListener(l, log).catch((err: unknown) => log.warn({ err, userId: l.userId }, '[assistant] Telegram poll failed'))));
+    await Promise.all(all.map((l) => pollListener(l, log, pollSecs).catch((err: unknown) => log.warn({ err, userId: l.userId }, '[assistant] Telegram poll failed'))));
 }
 
 export function startTelegramInbound(log: FastifyBaseLogger): void {
@@ -125,7 +127,7 @@ export function startTelegramInbound(log: FastifyBaseLogger): void {
     running = true;
     void (async () => {
         while (running) {
-            await cycle(log).catch(async (err: unknown) => {
+            await pollCycle(log).catch(async (err: unknown) => {
                 log.warn({ err }, '[assistant] Telegram loop failed');
                 await sleep(5000);
             });

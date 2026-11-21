@@ -15,6 +15,7 @@ export const NOTIFICATION_TOOLS: ToolRegistration[] = [
         sort_order: 70,
         audience: 'all',
         risk: 'write',
+        confirm: true,
         inputSchema: { message: z.string().min(1).max(4000), event_key: z.string().max(64).optional() },
         handler: async (a: { message: string; event_key?: string }, { client }) => toToolResult(await client.sendExternalNotification(defined(a))),
     },

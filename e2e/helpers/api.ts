@@ -20,6 +20,8 @@ export const FAKE_BITBUCKET_DC_API_PORT = 6096;
 export const FAKE_SAML_IDP_PORT = 6097;
 /** log-streaming.spec.ts receivers (packages/api/tests/_log-receivers.ts): signed HTTPS webhook, syslog over TLS. */
 export const FAKE_LOG_WEBHOOK_PORT = 6098;
+/** chat.spec.ts: a fake OpenAI-compatible model the assistant reaches as Ollama (global-setup sets ATLAS_OLLAMA_BASE_URL). */
+export const FAKE_LLM_PORT = 6089;
 export const FAKE_LOG_SYSLOG_PORT = 6099;
 /** The e2e API's ATLAS_BITBUCKET_DC_HOST. */
 export const BITBUCKET_DC_HOST = 'bitbucket.e2e.test';

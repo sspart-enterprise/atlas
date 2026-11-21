@@ -111,29 +111,64 @@ describe('a turn', () => {
         await vi.waitFor(async () => expect((await conversationsService.get(c.id))?.messages.at(-1)?.content).toBe('OK, I did not run it.'));
     });
 
-    it('finds tools, then builds an agent and a workflow from steps (ADR 0051)', async () => {
-        useScript(
-            call('search_tools', { query: 'create workflow' }, 'c1'),
-            call('call_tool', { name: 'create_agent', args: { id: 'doc-writer', name: 'Doc Writer', category: 'content', cli: 'claude', model: 'claude-sonnet-5-5' } }, 'c2'),
-            call(
-                'call_tool',
-                { name: 'create_workflow', args: { name: 'Docs', project_id: 'p1', steps: [{ agent_id: 'doc-writer' }, { script: 'npm run lint', label: 'Lint', on_fail: 0 }] } },
-                'c3',
-            ),
-            call('call_tool', { name: 'nope', args: {} }, 'c4'),
-            new AIMessage('Created the Docs workflow.'),
-        );
+    it('finds tools, asks before changing agents or workflows, then builds them once approved (ADR 0051)', async () => {
         const c = await conversationsService.create(ADMIN);
-        await runTurn(c.id, ADMIN, { kind: 'user', text: 'make me a docs workflow' });
+        const approve = async () => {
+            const pending = (await conversationsService.get(c.id))?.approvals.find((a) => a.status === 'pending');
+            await conversationsService.decide(pending?.id ?? '', ADMIN, 'approve');
+            await vi.waitFor(async () => expect((await conversationsService.get(c.id))?.approvals.every((a) => a.status !== 'pending' && a.status !== 'approved')).toBe(true));
+            return (await conversationsService.get(c.id))?.approvals.find((a) => a.id === pending?.id);
+        };
 
+        useScript(
+            call('search_tools', { query: 'create agent' }, 'c1'),
+            call('call_tool', { name: 'create_agent', args: { id: 'doc-writer', name: 'Doc Writer', category: 'content', cli: 'claude', model: 'claude-sonnet-5-5' } }, 'c2'),
+            call('call_tool', { name: 'nope', args: {} }, 'c3'),
+            new AIMessage('Approve the new agent.'),
+            new AIMessage('Doc Writer is ready.'),
+        );
+        await runTurn(c.id, ADMIN, { kind: 'user', text: 'make me a doc writer agent' });
         const tools = (await conversationsService.get(c.id))?.messages.filter((m) => m.role === 'tool').map((m) => m.content) ?? [];
-        expect(tools[0]).toContain('"create_workflow"');
-        expect(tools[3]).toMatch(/Unknown tool|unknown tool/);
-        const wf = await testDb.selectFrom('workflows').select(['name', 'graph']).where('name', '=', 'Docs').executeTakeFirstOrThrow();
+        expect(tools[0]).toContain('"create_agent"');
+        expect(tools[1]).toMatch(/Waiting for the user to approve/);
+        expect(tools[2]).toMatch(/unknown tool/);
+        expect(await testDb.selectFrom('agents').select('id').where('id', '=', 'doc-writer').executeTakeFirst()).toBeUndefined();
+        expect(await approve()).toMatchObject({ tool_name: 'create_agent', status: 'done' });
+        expect(await testDb.selectFrom('agents').select('id').where('id', '=', 'doc-writer').executeTakeFirst()).toBeDefined();
+
+        useScript(
+            call('call_tool', { name: 'create_workflow', args: { name: 'Docs', project_id: 'p1', steps: [{ agent_id: 'doc-writer' }, { script: 'npm run lint', label: 'Lint', on_fail: 0 }] } }, 'c4'),
+            new AIMessage('Approve the workflow.'),
+            new AIMessage('The Docs workflow exists.'),
+        );
+        await runTurn(c.id, ADMIN, { kind: 'user', text: 'now a docs workflow: writer, then lint, back on fail' });
+        expect(await approve()).toMatchObject({ tool_name: 'create_workflow', status: 'done' });
+        const wf = await testDb.selectFrom('workflows').select(['id', 'graph']).where('name', '=', 'Docs').executeTakeFirstOrThrow();
         const graph = wf.graph as unknown as { nodes: Array<{ type: string; agent_id?: string }>; edges: Array<{ kind: string }> };
         expect(graph.nodes.map((n) => n.type)).toEqual(['start', 'agent', 'script', 'end']);
         expect(graph.nodes[1]?.agent_id).toBe('doc-writer');
         expect(graph.edges.filter((e) => e.kind === 'fail')).toHaveLength(1);
+        // The audit row is the person's, marked as made through the assistant in this conversation.
+        const audit = await testDb.selectFrom('audit_log').select(['user_id', 'detail']).where('action', '=', 'workflow.create').where('target_id', '=', wf.id).executeTakeFirstOrThrow();
+        expect(audit.user_id).toBe(ADMIN);
+        expect(audit.detail).toMatchObject({ via: 'assistant', conversation_id: c.id });
+    });
+
+    it('records token usage and stops a person at the daily cap', async () => {
+        const reply = new AIMessage({ content: 'hi', usage_metadata: { input_tokens: 70, output_tokens: 30, total_tokens: 100 } });
+        useScript(reply);
+        const c = await conversationsService.create(ADMIN);
+        await runTurn(c.id, ADMIN, { kind: 'user', text: 'hello' });
+        const row = await testDb.selectFrom('chat_messages').select(['input_tokens', 'output_tokens']).where('role', '=', 'assistant').executeTakeFirstOrThrow();
+        expect(row).toEqual({ input_tokens: 70, output_tokens: 30 });
+
+        await app.inject({ method: 'PUT', url: '/api/admin/assistant', payload: { provider: 'anthropic', model: 'claude-sonnet-5-5', daily_token_limit: 100 } });
+        await expect(runTurn(c.id, ADMIN, { kind: 'user', text: 'again' })).rejects.toMatchObject({ status: 429 });
+        // Raised, the cap lets the next message through.
+        await app.inject({ method: 'PUT', url: '/api/admin/assistant', payload: { provider: 'anthropic', model: 'claude-sonnet-5-5', daily_token_limit: 1000 } });
+        useScript(new AIMessage('ok'));
+        expect(await runTurn(c.id, ADMIN, { kind: 'user', text: 'again' })).toBe('ok');
+        expect((await app.inject({ method: 'GET', url: '/api/admin/assistant' })).json()).toMatchObject({ daily_token_limit: 1000 });
     });
 
     it('searches every kind through the real routes, and reads an item by its key', async () => {
@@ -149,7 +184,7 @@ describe('a turn', () => {
 
     it('holds any destructive tool for approval and refuses bad arguments before asking', async () => {
         useScript(
-            call('call_tool', { name: 'delete_workflow', args: {} }, 'd1'),
+            call('call_tool', { name: 'delete_workflow' }, 'd1'),
             call('call_tool', { name: 'delete_workflow', args: { id: 'w-1' } }, 'd2'),
             new AIMessage('Approve the delete.'),
         );
@@ -207,7 +242,7 @@ describe('chat routes', () => {
 
     it('take Ollama with no key, and turn off cleanly', async () => {
         const put = await app.inject({ method: 'PUT', url: '/api/admin/assistant', payload: { provider: 'ollama', model: 'qwen2.5:7b' } });
-        expect(put.json()).toEqual({ configured: true, provider: 'ollama', model: 'qwen2.5:7b' });
+        expect(put.json()).toEqual({ configured: true, provider: 'ollama', model: 'qwen2.5:7b', daily_token_limit: null });
         const row = await testDb.selectFrom('org_settings').select('assistant_api_key_enc').where('id', '=', 1).executeTakeFirstOrThrow();
         expect(row.assistant_api_key_enc).toBeNull();
         expect((await app.inject({ method: 'DELETE', url: '/api/admin/assistant' })).statusCode).toBe(204);
@@ -218,7 +253,7 @@ describe('chat routes', () => {
 
     it('never return the key', async () => {
         const res = await app.inject({ method: 'GET', url: '/api/admin/assistant' });
-        expect(res.json()).toEqual({ configured: true, provider: 'anthropic', model: 'claude-sonnet-5-5' });
+        expect(res.json()).toEqual({ configured: true, provider: 'anthropic', model: 'claude-sonnet-5-5', daily_token_limit: null });
     });
 });
 

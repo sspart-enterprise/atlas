@@ -1041,6 +1041,8 @@ export const SetAssistantSettingsSchema = /* @__PURE__ */ z
         provider: z.enum(['anthropic', 'openai', 'ollama']),
         model: z.string().trim().min(1).max(200),
         api_key: z.string().trim().min(1).max(500).optional(),
+        /** Omitted keeps the stored cap; null removes it. */
+        daily_token_limit: z.number().int().min(1).max(100_000_000).nullable().optional(),
     })
     .strict();
 export type SetAssistantSettingsInput = z.infer<typeof SetAssistantSettingsSchema>;

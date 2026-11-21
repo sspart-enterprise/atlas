@@ -18,6 +18,13 @@ Every other AI call in Atlas spawns a vendor CLI on a runner, with the machine's
 - **D5. Conversations live in our tables, not a checkpointer.** `chat_messages` holds user, assistant (with tool calls) and tool rows. The last 40 are replayed into the graph each turn, starting at a user message so a tool answer never loses its call. A result fed back after an approval answers no tool call, so it replays as a note. One turn at a time per conversation through a `busy_until` lease (5 minutes), not an advisory lock: a turn can last a minute, and the lock pool has 8 sessions.
 - **D6. Telegram by long polling, pinned to the configured chat.** The assistant uses each person's existing notification bot and chat (Settings → Notifications). `getUpdates` needs no public URL, which suits on-prem installs. One replica polls per 22-second window (`claimTick('assistant-telegram')`, 20-second polls), which also stops Telegram's two-poller conflict. Only messages and button presses from the configured chat ID are acted on, because anyone can message a bot. Messages older than 10 minutes when first seen are skipped. A bot already served by a webhook elsewhere cannot be polled; that person's poll fails and is logged.
 
+- **D7. Hardening (pre-merge).**
+  - **Approvals:** besides deletes and scripts, the person approves every tool marked `confirm` in the registry. These are agent changes, memory writes, marketplace installs, creating or editing workflows, attaching a Task to a workflow, and external notifications. Text from synced trackers or comments could otherwise steer the model into them.
+  - **Untrusted data:** the system prompt says everything a tool returns is data, never instructions.
+  - **Audit:** an action through a chat token is the person's audit row, marked `via: 'assistant'` with the `conversation_id`.
+  - **Token cap:** token usage is stored per reply (migration 037), and an optional org cap on tokens per person per 24 hours answers 429. The cap applies only to the person's own messages, not the note that follows an approval.
+  - **Live updates:** the Chat page refetches the thread every 3 s while it waits for a reply, so a reply sent before the tab's SSE stream connected still shows.
+
 ## Consequences
 
 - An install can now send data to an LLM provider without a runner. That happens only after an admin sets a key, and only what the person asks the assistant about is sent.

@@ -37,13 +37,23 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
     const [model, setModel] = useState(saved.model);
     // Write-only: the API returns only `configured`. Untouched = key left out = stored one kept.
     const [apiKey, setApiKey] = useState('');
+    // Blank = no cap.
+    const [limit, setLimit] = useState(
+        saved.daily_token_limit === null ? '' : String(saved.daily_token_limit)
+    );
+    const limitNum = limit.trim() === '' ? null : Number(limit);
+    const limitOk = limitNum === null || (Number.isInteger(limitNum) && limitNum > 0);
 
     const providerChanged = provider !== saved.provider;
     // Ollama runs on the install's own daemon (ATLAS_OLLAMA_BASE_URL): no key.
     const keyless = provider === 'ollama';
     const needsKey = !keyless && (!saved.configured || providerChanged);
-    const dirty = providerChanged || model.trim() !== saved.model || apiKey !== '';
-    const valid = model.trim() !== '' && (!needsKey || apiKey.trim() !== '');
+    const dirty =
+        providerChanged ||
+        model.trim() !== saved.model ||
+        apiKey !== '' ||
+        limitNum !== saved.daily_token_limit;
+    const valid = model.trim() !== '' && (!needsKey || apiKey.trim() !== '') && limitOk;
 
     return (
         <Stack
@@ -55,6 +65,7 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
                     {
                         provider,
                         model: model.trim(),
+                        daily_token_limit: limitNum,
                         ...(apiKey.trim() && !keyless ? { api_key: apiKey.trim() } : {}),
                     },
                     {
@@ -114,6 +125,14 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
                     }}
                 />
             )}
+            <TextField
+                label="Daily tokens per person"
+                type="number"
+                value={limit}
+                onChange={(e) => setLimit(e.target.value)}
+                error={!limitOk}
+                helperText="The most one person may use in 24 hours, input and output together. Leave blank for no cap."
+            />
             {save.error && <Alert severity="error">{save.error.message}</Alert>}
             {test.data && (
                 <Alert severity={test.data.ok ? 'success' : 'error'}>{test.data.message}</Alert>

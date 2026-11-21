@@ -97,6 +97,7 @@ export const AGENT_TOOLS: ToolRegistration[] = [
         sort_order: 13,
         audience: 'all',
         risk: 'write',
+        confirm: true,
         inputSchema: {
             id: z.string().min(1),
             body_md: z.string(),
@@ -126,6 +127,7 @@ export const AGENT_TOOLS: ToolRegistration[] = [
         sort_order: 15,
         audience: 'assistant',
         risk: 'write',
+        confirm: true,
         inputSchema: { id: z.string().min(1).optional(), ...WRITABLE },
         handler: async (a: IAgentWritePayload & { id?: string; name: string }, { client }) =>
             toToolResult(await client.createAgent({ accent_color: DEFAULT_ACCENT, ...a } as IAgentWritePayload & { id: string; name: string })),
@@ -139,6 +141,7 @@ export const AGENT_TOOLS: ToolRegistration[] = [
         sort_order: 16,
         audience: 'assistant',
         risk: 'write',
+        confirm: true,
         inputSchema: { id: z.string().min(1), ...partial },
         handler: async ({ id, ...patch }: { id: string } & IAgentWritePayload, { client }) => toToolResult(await client.updateAgent(id, defined(patch))),
     },
@@ -150,6 +153,7 @@ export const AGENT_TOOLS: ToolRegistration[] = [
         sort_order: 17,
         audience: 'assistant',
         risk: 'write',
+        confirm: true,
         inputSchema: { id: z.string().min(1), items: z.array(AgentChecklistItemInputSchema) },
         handler: async ({ id, items }: { id: string; items: unknown[] }, { client }) =>
             toToolResult(await client.call('PUT', `/api/agents/${enc(id)}/checklists`, { items })),
@@ -204,6 +208,7 @@ export const AGENT_TOOLS: ToolRegistration[] = [
         sort_order: 21,
         audience: 'assistant',
         risk: 'write',
+        confirm: true,
         inputSchema: { id: z.string().min(1), agent_id: z.string().min(1).optional() },
         handler: async ({ id, agent_id }: { id: string; agent_id?: string }, { client }) =>
             toToolResult(await client.call('POST', `/api/marketplace/agents/${enc(id)}/install`, defined({ agent_id }))),

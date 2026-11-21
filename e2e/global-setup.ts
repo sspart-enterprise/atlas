@@ -52,6 +52,8 @@ const FAKE_BITBUCKET_API_PORT = 6095;
 const FAKE_BITBUCKET_DC_API_PORT = 6096;
 // linear-bridge.spec.ts runs a fake Linear GraphQL API here.
 const FAKE_LINEAR_API_PORT = 6090;
+// chat.spec.ts runs a fake OpenAI-compatible model here; the assistant reaches it as Ollama (ADR 0050).
+const FAKE_LLM_PORT = 6089;
 // The other fakes listen in the specs (e2e/helpers/api.ts): 6097 SAML IdP,
 // 6098 log webhook receiver, 6099 syslog receiver.
 const LOG_DIR = join(REPO_ROOT, 'e2e-logs');
@@ -312,6 +314,7 @@ export function startApi(
                 ATLAS_COPILOT_BINARY: copilotBinary,
                 ATLAS_DATA_DIR: o.dataDir,
                 ATLAS_TELEGRAM_API_BASE: `http://127.0.0.1:${FAKE_TELEGRAM_PORT}`,
+                ATLAS_OLLAMA_BASE_URL: `http://127.0.0.1:${FAKE_LLM_PORT}`,
                 // GitHub REST calls (issues, PR state, App tokens) go to a loopback fake; the
                 // API honours this only with ATLAS_E2E=1 and a loopback URL (github-host.ts).
                 ATLAS_E2E: '1',

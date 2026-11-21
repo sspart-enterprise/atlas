@@ -125,14 +125,10 @@ export async function verifyChatToken(token: string): Promise<IRunClaims | null>
     const expected = Buffer.from(signChat(payload));
     const given = Buffer.from(sig);
     if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
-    let claims: IChatClaims & { exp: number };
-    try {
-        claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as IChatClaims & { exp: number };
-    } catch {
-        return null;
-    }
+    // A payload with a valid signature is JSON this server wrote.
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as IChatClaims & { exp: number };
     if (typeof claims.exp !== 'number' || claims.exp <= Date.now()) return null;
     const row = await db.selectFrom('chat_conversations').select('user_id').where('id', '=', claims.conversation_id).executeTakeFirst();
     if (row?.user_id !== claims.user_id) return null;
-    return { run_id: claims.conversation_id, agent_id: '', user_id: claims.user_id, project_id: null, exp: claims.exp };
+    return { run_id: claims.conversation_id, agent_id: '', user_id: claims.user_id, project_id: null, exp: claims.exp, via: 'assistant' };
 }
