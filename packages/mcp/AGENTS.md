@@ -2,11 +2,12 @@
 
 ## Responsibility
 
-Standalone MCP (Model Context Protocol) server. Owns:
-- A stdio JSON-RPC server that AI clients (Claude Code, Cursor, Claude Desktop) spawn as a child process.
-- A small **agent authoring** tool surface: list / get / create / update `agents`. The Owner connects this MCP to Claude to let Claude rewrite agent prompts, checklists and memory on their behalf (routing and schedules live on workflows, which have no MCP tool) — instead of hand-editing the web UI.
+The Atlas tool catalog and the MCP server that serves it.
+- `ALL_TOOL_REGISTRATIONS` (`src/registrations.ts`) is the one list of Atlas tools: one tool per action (ADR 0051). Each tool has an `audience` (`all` | `assistant`), a `risk` (`read` | `write` | `destructive`) and an optional `core` flag.
+- The MCP server (stdio `src/index.ts`, or HTTP via `src/http-handler.ts` hosted by the API at port 4500) registers only the core tools plus `search_tools` / `call_tool`, over the `all`-audience tools (`src/tools/index.ts`).
+- The API's Atlas Assistant (ADR 0050) imports the same registrations, `@atlas/mcp/meta` and `@atlas/mcp/api-client`, and reaches every audience.
 
-This package does **not** open a network port, does **not** access Postgres directly, and does **not** spawn agents. It is a thin tool layer that calls `@atlas/api` over HTTP.
+This package does **not** access Postgres and does **not** spawn agents. It is a thin tool layer that calls `@atlas/api` over HTTP with the caller's bearer token (run token, terminal token or chat token).
 
 ---
 
@@ -14,13 +15,15 @@ This package does **not** open a network port, does **not** access Postgres dire
 
 ```
 src/
-├── index.ts              → Entry point. Instantiate StdioServerTransport and start the server.
-├── server.ts             → createServer(): wires the MCP SDK with the tool registry.
-├── config.ts             → Reads ATLAS_API_BASE, ATLAS_MCP_TIMEOUT_MS, ATLAS_MCP_TOKEN from env.
-├── api-client.ts         → Thin typed fetch wrapper. The ONLY file that knows about API URLs.
+├── index.ts / server.ts / http-handler.ts → stdio entry, server factory, per-request HTTP handler.
+├── config.ts             → ATLAS_API_BASE, ATLAS_MCP_TIMEOUT_MS, ATLAS_RUN_TOKEN.
+├── api-client.ts         → Typed fetch wrapper (+ `call(method, path, body)`). The ONLY file that builds requests.
+├── registrations.ts      → ToolRegistration type + ALL_TOOL_REGISTRATIONS.
 └── tools/
-    ├── index.ts          → registerAllTools(server): registers every tool.
-    └── agents.ts         → The four agent-authoring tools.
+    ├── index.ts          → AGENT_REGISTRY, MCP_DIRECT_TOOLS, registerAllTools.
+    ├── meta.ts           → search_tools / call_tool (searchTools, runTool).
+    ├── util.ts           → toToolResult, defined, resolveAgentId.
+    └── items.ts, projects.ts, reminders.ts, notifications.ts, agents.ts, workflows.ts
 ```
 
 ---
@@ -32,21 +35,19 @@ src/
 - **All tool input schemas are Zod schemas.** Validate at the tool boundary. Return helpful errors on bad input.
 - **Tool responses are JSON-serialized via `JSON.stringify`** and returned in the `content[0].text` field per MCP spec. Don't invent new content shapes.
 - **No stdout writes outside the MCP transport.** `console.log` corrupts the JSON-RPC stream. Use `console.error` for any diagnostic logging.
-- **Writes go through `X-Atlas-Token`.** Every POST/PATCH request sends `X-Atlas-Token: <ATLAS_MCP_TOKEN>`. The API rejects writes with 401 if the header is missing or mismatched. GETs are unauthenticated (same as before).
-- **No delete tool.** The API still exposes `DELETE /api/agents/:id` for the web UI list page, but the MCP layer deliberately does not surface it. Removing agents is an Owner-only action via the UI.
+- **Every request carries `Authorization: Bearer <token>`.** The API resolves it to a principal; its authz decides each call, not this package.
+- **Agent and workflow management are `audience: 'assistant'`.** They never reach an agent's MCP connection (ADR 0014: only workflows route work). Every delete is `risk: 'destructive'`.
 
 ---
 
 ## Tool Naming
 
-- camelCase verb-noun for agent-authoring tools: `listAgents`, `getAgent`, `createAgent`, `updateAgent`. (The earlier snake_case read-only tools — `list_epics`, `get_epic`, `search_items`, etc. — were removed.)
-- The `epic.read` / `story.write` tool-catalog names in the database are **capability grants for Atlas's own agent runner** and are a separate abstraction — do not reuse them as MCP tool names.
+- snake_case verb_noun, one action per tool (`create_task`, `change_item_status`, `update_workflow`). No `op` / `action` discriminators: the 2026-07 merge was reversed (ADR 0051).
+- A new tool goes in its group's array with `audience` and `risk`. `tools/catalog.test.ts` needs a row for it (100% coverage is enforced).
 
 ---
 
 ## What NOT to Do
 
-- No HTTP server. No port binding. Transport is stdio only.
 - No `console.log` — it corrupts stdio JSON-RPC. Use `console.error` for diagnostics.
 - No retries, no caching, no circuit breakers. If the API is down, return the error to the client.
-- No delete capability. See above.

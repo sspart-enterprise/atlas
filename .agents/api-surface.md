@@ -783,11 +783,11 @@ lives in a typed `<GROUP>_TOOLS` array in `packages/mcp/src/tools/<group>.ts`.
 `registrations.ts` re-exports `ALL_TOOL_REGISTRATIONS`; the API's
 `tool-catalog-sync` projects from it so the Allowed Tools picker matches the
 MCP surface automatically. Performer-persona prompts include a Working
-Protocol bullet directing agents to optionally call `updateAgentMemory(mode='append')`
+Protocol bullet directing agents to optionally call `update_agent_memory(mode='append')`
 for generic behavioral lessons; reviewer prompts carry a symmetric clause.
 Both invoke the same memory boundary rule embedded in the tool description.
 
-**B05** â€” `update_item action='add_link'` is intentionally
+**B05** â€” `link_items` is intentionally
 **agent-discretionary**: no Working Protocol bullet mentions it in any
 performer or reviewer prompt. The MCP tool description is the only trigger â€”
 agents may call it when they discover a missing dependency, and the UI's
@@ -799,40 +799,95 @@ listing existing links up-front (the `item_links` field on the `get_item`
 envelope), so a fresh `get_item` mid-run is rarely needed. Full mechanism in
 `.agents/data-model.md` Depends-on section.
 
-### Tool consolidation (2026-07-01)
+### One tool per action, found through search (ADR 0051, supersedes the 2026-07 consolidation)
 
-The 35-tool surface was collapsed to **13 enum-parameterized tools** so
-low-context CLIs (Copilot CLI, Gemini, anything without semantic tool search)
-pay a much smaller schema-load tax per prompt. Each tool routes to the same
-REST endpoints as before; only the MCP-side dispatch changed.
+The 13 merged tools (`crud_agent`, `update_item` with 9 actions, …) are split
+back into **61 single-action tools**. To keep the schema
+cost low for small-context CLIs, the MCP server registers only the ★ **core**
+tools plus two discovery tools (`packages/mcp/src/tools/index.ts`), 8 in all. The core includes `search`: one call finds items (by words, filters or a key like `ATL-12`), projects, agents, workflows and reminders, each through its UI route. Item tools take `issue_type` optionally; it is detected from the id.
 
-| Domain | Tool | Discriminator | Method â†’ Route |
-|---|---|---|---|
-| Agents | `crud_agent` | `op: 'search' \| 'get' \| 'create' \| 'update' \| 'delete'` | GET / GET / POST / PATCH / DELETE /api/agents[/:id] â€” `search` returns a compact projection; `get` returns the composite (agent + checklists); `create`/`update` take a nested `payload`. **Forbidden for agents** with `op` in `{create, update, delete}` (constitution clause). |
-| Agents | `agent_memory` | `op: 'get' \| 'update'` | GET / PUT /api/agents/:id/memory â€” `update` accepts `mode: 'replace' \| 'append'` and `source: 'ai-generated' \| 'manual-edit'`. Description embeds the memory-boundary rule (Theme 08). |
-| Agents | `marketplace_agent` | `op: 'search' \| 'get'` | GET /api/marketplace/agents[/:id] â€” `search` returns lightweight projections with optional filters (`query`, `category`, `kind_slug`, `limit`); `get` returns the full composite (manifest + prompt + checklists + version + published_at). |
-| Items | `search_item` | â€” | GET /api/search?q=â€¦ (Postgres tsvector FTS; returns up to 20 ranked items with `description` populated for dedup substring-checks). |
-| Items | `create_item` | `issue_type: 'task' \| 'sub_task'` | POST /api/tasks (`payload.project_id`) or POST /api/tasks/:task_id/sub-tasks (`payload.task_id`). Other fields live in `payload`. Optional top-level `agent_id` is forwarded as run-token agent (`principalAgentId`) (created-event actor + default reporter). |
-| Items | `get_item` | `issue_type + id` | GET /api/tasks/:id/full or /api/sub-tasks/:id/full + GET /api/comments — always returns the full envelope: the item under its kind key (`task` / `sub_task`) + parent `task` (sub-task) or `sub_tasks` (Task) + project + comments + related_links + external_links + activity + agents. Single MCP round-trip; the client fans out the two reads in parallel. |
-| Items | `update_item` | `action: 'patch_fields' \| 'change_status' \| 'assign' \| 'add_comment' \| 'add_link' \| 'remove_link' \| 'add_external_link' \| 'remove_external_link'` | PATCH /api/{tasks,sub-tasks}/:id (patch_fields, per-type Zod — `spec_md` / `pr_url` / `worktree_branch` / `reporter_agent_id` are Task-only) or PATCH /api/{tasks,sub-tasks}/:id/status (change_status, status-machine guard) or PATCH /api/{tasks,sub-tasks}/:id/assign (assign, active-agent guard) or POST /api/comments (add_comment) or POST /api/issues/:type/:id/links (add_link) or DELETE /api/issues/links/:linkId (remove_link) or POST /api/issues/:type/:id/external-links (add_external_link, GitHub PR URL validation) or DELETE /api/issues/external-links/:linkId (remove_external_link). All branches preserve the prior audit-trail and SSE events. `change_status` / `assign` return 409 while a `running` workflow run holds the item (workflow item lock); agents report through the `atlas-outcome` block instead. `add_link` / `remove_link` / `add_external_link` forward `agent_id` as run-token agent (`principalAgentId`). |
-| Items | `delete_item` | `issue_type + id` | DELETE /api/{tasks,sub-tasks}/:id — deleting a Task drops its sub-tasks. Returns `{deleted: true, issue_type, id}`. |
-| Projects | `listProjects` | â€” | GET /api/projects |
-| Projects | `getProject` | â€” | GET /api/projects/:id |
-| Reminders | `crud_reminder` | `op: 'create' \| 'update' \| 'cancel' \| 'pause' \| 'resume' \| 'snooze'` | POST / PATCH / DELETE /api/reminders[/:id]; pause / resume PATCH `status`; snooze POST /api/reminders/:id/snooze (`minutes`) |
-| Reminders | `search_reminder` | optional `status` / `channel` / `since` filters | GET /api/reminders[?â€¦] |
-| Notifications | `sendExternalNotification` | â€” | POST /api/notifications/send-external (A09; one-shot Owner-bound notification via the configured external channel; held through quiet hours, logged as an `mcp_external` row in the Notification Log, never in the feed) |
+- `search_tools {query?, group?}` matches words against name, group, title and
+  description and returns `{name, group, risk, description, input_schema}`
+  (JSON Schema from the tool's Zod shape). It returns names only when more than
+  8 match.
+- `call_tool {name, args}` parses `args` with that tool's schema, then runs it.
+  An unknown name or bad args comes back as an error result.
 
-**Catalog totals:** 13 registered, all 13 in the picker. Per-group: AGENTS 3, ITEMS 5, PROJECTS 2, REMINDERS 2, NOTIFICATIONS 1.
+Each registration carries `audience` (`all`: agents over MCP and the
+assistant; `assistant`: the Atlas Assistant only), `risk` (`read` | `write` |
+`destructive`; destructive waits for approval in the assistant) and `core`.
+An agent's MCP connection searches and dispatches only `all` tools, so agent
+and workflow management never reaches a run. The API's authz still decides
+every call: agent writes need an org admin, workflow writes a project admin.
+Everything not exposed directly goes through `IApiClient.call(method, path, body)`.
 
-**Deleted outright in this consolidation:** `listAgentRuns` (zero agent-prompt
-refs; the REST route `GET /api/agents/:id/runs` stays for the Activity tab),
-plus the entire `tools/marketplace.ts` file (folded into `tools/agents.ts`).
-The legacy per-action tool names (`listAgents`, `addCommentToItem`,
-`transitionItemStatus`, `assignItem`, `updateItem`, `createItemLink`,
-`getItemFull`, `replyToItem`, `setReminder`, `listReminders`, etc.) are all
-mapped onto the consolidated tools above. The constitution's
-`FORBIDDEN_TOOLS_SECTION` was rewritten to forbid `crud_agent` actions
-instead of the now-deleted per-action tool names.
+| Group | Tool | Audience | Risk | What it does |
+|---|---|---|---|---|
+| SEARCH | `search` ★ | all | read | Find anything in Atlas |
+| SEARCH | `search_transcripts` | all | read | Search what agents said and did |
+| SEARCH | `get_dashboard` | assistant | read | What's going on |
+| ITEMS | `get_item` ★ | all | read | Read an item with its full context |
+| ITEMS | `create_task` | all | write | Create a Task |
+| ITEMS | `create_sub_task` ★ | all | write | Create a Sub-task under a Task |
+| ITEMS | `update_item_fields` ★ | all | write | Edit an item's fields |
+| ITEMS | `change_item_status` ★ | all | write | Change an item's status |
+| ITEMS | `assign_item` | all | write | Assign or unassign an item |
+| ITEMS | `add_comment` ★ | all | write | Comment on an item |
+| ITEMS | `link_items` | all | write | Link two items |
+| ITEMS | `unlink_items` | all | write | Remove a link between items |
+| ITEMS | `add_external_link` | all | write | Attach a pull request link |
+| ITEMS | `remove_external_link` | all | write | Remove a pull request link |
+| ITEMS | `prune_item_history` | all | destructive | Prune an item's agent history |
+| ITEMS | `delete_item` | all | destructive | Delete an item |
+| ITEMS | `edit_comment` | assistant | write | Edit a comment |
+| ITEMS | `delete_comment` | assistant | destructive | Delete a comment |
+| ITEMS | `list_labels` | all | read | List labels in use |
+| PROJECTS | `list_projects` | all | read | List projects |
+| PROJECTS | `get_project` | all | read | Get a project |
+| PROJECTS | `list_project_repos` | all | read | List a project's repos |
+| REMINDERS | `create_reminder` | all | write | Create a reminder |
+| REMINDERS | `update_reminder` | all | write | Edit a reminder |
+| REMINDERS | `pause_reminder` | all | write | Pause a reminder |
+| REMINDERS | `resume_reminder` | all | write | Resume a reminder |
+| REMINDERS | `snooze_reminder` | all | write | Snooze a reminder |
+| REMINDERS | `cancel_reminder` | all | write | Cancel a reminder |
+| REMINDERS | `search_reminders` | all | read | List reminders |
+| NOTIFICATIONS | `send_external_notification` | all | write | Send an external notification |
+| NOTIFICATIONS | `list_notifications` | assistant | read | List your notifications |
+| NOTIFICATIONS | `mark_notifications_read` | assistant | write | Mark all notifications read |
+| AGENTS | `list_agents` | all | read | List agents |
+| AGENTS | `get_agent` | all | read | Get an agent |
+| AGENTS | `get_agent_memory` | all | read | Read an agent's memory |
+| AGENTS | `update_agent_memory` | all | write | Write an agent's memory |
+| AGENTS | `list_cli_models` | assistant | read | List the CLI/model pairs agents can use |
+| AGENTS | `create_agent` | assistant | write | Create an agent |
+| AGENTS | `update_agent` | assistant | write | Edit an agent |
+| AGENTS | `set_agent_checklists` | assistant | write | Replace an agent's checklist |
+| AGENTS | `delete_agent` | assistant | destructive | Delete an agent |
+| AGENTS | `search_marketplace_agents` | assistant | read | Search the agent marketplace |
+| AGENTS | `get_marketplace_agent` | assistant | read | Get a marketplace agent |
+| AGENTS | `install_marketplace_agent` | assistant | write | Install a marketplace agent |
+| WORKFLOWS | `list_workflows` | assistant | read | List workflows |
+| WORKFLOWS | `get_workflow` | assistant | read | Get a workflow |
+| WORKFLOWS | `list_workflow_templates` | assistant | read | List workflow templates |
+| WORKFLOWS | `create_workflow_from_template` | assistant | write | Create a workflow from a template |
+| WORKFLOWS | `create_workflow` | assistant | write | Create a workflow |
+| WORKFLOWS | `update_workflow` | assistant | write | Edit a workflow |
+| WORKFLOWS | `delete_workflow` | assistant | destructive | Delete a workflow |
+| WORKFLOWS | `set_item_workflow` | assistant | write | Set a Task's workflow |
+| WORKFLOWS | `queue_items` | assistant | write | Queue Tasks for a workflow |
+| WORKFLOWS | `start_workflow_run` | assistant | write | Start a workflow run |
+| WORKFLOWS | `get_workflow_run` | assistant | read | Get a workflow run |
+| WORKFLOWS | `stop_workflow_run` | assistant | write | Stop a workflow run |
+| WORKFLOWS | `get_workflow_queue` | assistant | read | Show the workflow queue |
+| WORKFLOWS | `resume_workflow_run` | assistant | write | Continue a workflow run |
+| WORKFLOWS | `list_agent_runs` | all | read | List agent runs |
+| WORKFLOWS | `get_agent_run` | all | read | Get an agent run |
+| WORKFLOWS | `list_runners` | assistant | read | List your runners |
+
+`run_script` (PROJECTS, assistant, destructive) is added by the assistant itself
+(`packages/api/src/services/assistant/tools.ts`), because it runs on the
+person's runner rather than through a route.
 
 The intentionally **unexposed** surfaces:
 - Per `requirments_new.md` line 19: workspace settings (`/api/settings`), model registry (`/api/cli-models`), and notification settings.

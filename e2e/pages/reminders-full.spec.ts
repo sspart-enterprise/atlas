@@ -337,25 +337,26 @@ test.describe('/reminders — history, fire log, refresh', () => {
     // MCP calls carry an agent run's token (the `run` principal), and a token
     // only works while its run is queued / in progress. So the test opens a run
     // of the seeded PO Writer, mints its token the way agent-runner does, and
-    // calls crud_reminder over the API's real MCP listener.
+    // runs the reminder tools over the API's real MCP listener, through
+    // `call_tool` as an agent's CLI does (ADR 0051).
     test('Refresh picks up a reminder made elsewhere (Claude, through the MCP tool)', async ({ page, request }) => {
         const runId = 'e2e-mcp-reminder-run';
         sql(`INSERT INTO agent_runs (id, agent_id, status, started_at) VALUES ('${runId}', 'agent-po-writer', 'in_progress', now())`);
         try {
             process.env['ATLAS_MASTER_KEY'] = E2E_MASTER_KEY;
             const token = mintRunToken({ run_id: runId, agent_id: 'agent-po-writer', user_id: one(`SELECT ${E2E_RECIPIENT}`), project_id: null }, RUN_TOKEN_TTL_MS);
-            const crud = (args: Record<string, unknown>) => mcpCall(request, token, 'crud_reminder', args);
+            const tool = (name: string, args: Record<string, unknown>) => mcpCall(request, token, 'call_tool', { name, args });
 
             await goto(page, '/reminders');
             await expect(page.getByText('No active reminders')).toBeVisible();
-            await crud({ op: 'create', label: 'Set by Claude', body: 'from crud_reminder', schedule: { kind: 'cron', expr: '0 8 * * 1' }, channel: 'external' });
+            await tool('create_reminder', { label: 'Set by Claude', body: 'from create_reminder', schedule: { kind: 'cron', expr: '0 8 * * 1' }, channel: 'external' });
             await page.getByRole('button', { name: 'Refresh reminders' }).click();
             const r = row(page, 'Set by Claude');
             await expect(r.getByText('cron: 0 8 * * 1')).toBeVisible();
             await expect(r.getByRole('img', { name: 'External Notification', exact: true })).toBeVisible();
             // A pause through the tool shows on the next refresh too.
             const [made] = await apiGet<Reminder[]>(request, '/api/reminders?status=active');
-            await crud({ op: 'pause', id: made!.id });
+            await tool('pause_reminder', { id: made!.id });
             await page.getByRole('button', { name: 'Refresh reminders' }).click();
             await expect(r.getByText('paused', { exact: true })).toBeVisible();
         } finally {

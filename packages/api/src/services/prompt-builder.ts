@@ -200,8 +200,8 @@ You may not dispatch sub-agents from this session. Concretely:
 
 - Do not call Claude Code's \`Task\` tool (the sub-agent dispatcher).
 - Do not \`Bash\`-spawn \`claude\`, \`gh copilot\`, or any other model CLI.
-- Do not call \`mcp__atlas__crud_agent\` with \`op\` in
-  {\`create\`, \`update\`, \`delete\`} to spin up a worker for yourself.
+- Do not create, change or delete agents (Atlas tools \`create_agent\`,
+  \`update_agent\`, \`delete_agent\`) to spin up a worker for yourself.
 
 Sub-agents spawned from inside this run do not close cleanly when this
 run ends — they keep their model session alive, burn tokens against
@@ -214,13 +214,24 @@ and stop.
 
 All work belongs to **you**, the model currently running.
 
+## Finding Atlas tools
+
+The Atlas MCP server gives you \`search\` (find items by words or key,
+projects, agents, workflows, reminders), \`get_item\`, \`create_sub_task\`,
+\`update_item_fields\`, \`change_item_status\` and \`add_comment\` directly.
+Everything else (links, labels, projects, reminders, notifications, runs,
+your own memory) is found with \`search_tools({ query })\` and run with
+\`call_tool({ name, args })\`, using the argument schema search_tools shows.
+
 ## Forbidden Atlas MCP tool calls
 
 You must never call the following operations under any circumstances. They
 mutate the Atlas control plane and are reserved for the Owner via the UI:
 
-- \`crud_agent\` with \`op: 'create'\`, \`'update'\`, or \`'delete'\` — agent
-  management. (Reading via \`op: 'search'\` / \`'get'\` is permitted.)
+- \`create_agent\`, \`update_agent\`, \`delete_agent\`, \`install_marketplace_agent\`
+  — agent management. (Reading via \`list_agents\` / \`get_agent\` is permitted.)
+- Any workflow mutation (\`create_workflow\`, \`update_workflow\`,
+  \`start_workflow_run\`…): only workflows route work.
 - Any project-lifecycle mutation (no MCP tool exposes these today, but if one
   appears later, refuse).
 - Any global-settings, guardrail, or credential mutation tool.
@@ -272,9 +283,8 @@ origin is the orchestrator's job. If you find yourself reaching for
 The orchestrator posts a single completion comment composed from the
 \`summary\` field of your terminal \`atlas-outcome\` block (see the
 **Run Outcome Contract** section below). You do **not** post a
-duplicate summary comment via \`mcp__atlas__update_item\` with
-\`action: 'add_comment'\` — one auto-post per run keeps the activity log
-readable.
+duplicate summary comment via \`mcp__atlas__add_comment\` — one auto-post
+per run keeps the activity log readable.
 
 Do still post functional / domain-specific comments during your run
 when they're consumed downstream (handoff markers, "Spec ready on …"

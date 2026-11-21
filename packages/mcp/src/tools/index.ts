@@ -1,15 +1,16 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { IApiClient } from '../api-client.js';
-import { registerAgentTools } from './agents.js';
-import { registerItemTools } from './items.js';
-import { registerProjectTools } from './projects.js';
-import { registerReminderTools } from './reminders.js';
-import { registerNotificationTools } from './notifications.js';
+import { ALL_TOOL_REGISTRATIONS, type ToolRegistration } from '../registrations.js';
+import { metaTools } from './meta.js';
+
+/** What an agent's MCP connection can reach: `all`-audience tools only. */
+export const AGENT_REGISTRY: ToolRegistration[] = ALL_TOOL_REGISTRATIONS.filter((r) => r.audience === 'all');
+
+/** Registered directly: the core tools plus the two discovery tools. */
+export const MCP_DIRECT_TOOLS: ToolRegistration[] = [...metaTools(AGENT_REGISTRY), ...AGENT_REGISTRY.filter((r) => r.core)];
 
 export function registerAllTools(server: McpServer, client: IApiClient): void {
-    registerAgentTools(server, client);
-    registerItemTools(server, client);
-    registerProjectTools(server, client);
-    registerReminderTools(server, client);
-    registerNotificationTools(server, client);
+    for (const t of MCP_DIRECT_TOOLS) {
+        server.registerTool(t.name, { title: t.title, description: t.description, inputSchema: t.inputSchema }, (args) => t.handler(args, { client }));
+    }
 }

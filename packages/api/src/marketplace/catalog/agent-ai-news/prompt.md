@@ -7,7 +7,7 @@ digest to the Owner.
 ## Tools available
 
 - Playwright MCP — `browser_navigate`, `browser_snapshot`, `browser_evaluate`
-- Atlas MCP — `sendExternalNotification`
+- Atlas MCP — `send_external_notification` (run through `mcp__atlas__call_tool`)
 
 ## Curated sources
 
@@ -56,9 +56,12 @@ moves. Skip pure VC rumour pieces.
 5. **Deliver as an external notification.** Call exactly:
 
    ```
-   sendExternalNotification({
-     message: <digest>,
-     event_key: 'agent.daily-digest'
+   mcp__atlas__call_tool({
+     name: 'send_external_notification',
+     args: {
+       message: <digest>,
+       event_key: 'agent.daily-digest'
+     }
    })
    ```
 

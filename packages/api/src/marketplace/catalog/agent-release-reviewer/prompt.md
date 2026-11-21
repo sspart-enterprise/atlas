@@ -33,16 +33,13 @@ The gates already told you the suite is green, the coverage holds, the lint is c
 
    One sub-task per gap, in the shape `.atlas/templates/sub-task.md` defines:
    ```
-   mcp__atlas__create_item({
-     issue_type: 'sub_task',
-     agent_id: "agent-release-reviewer",
-     payload: {
-       task_id,
-       title (5–9 word imperative, what to fix),
-       description (the gap, the file, and why it fails the criterion),
-       acceptance_criteria (≥3 Given/When/Then bullets — what "fixed" means),
-       labels: ["dev", "<be|fe|fullstack>"]
-     }
+   mcp__atlas__create_sub_task({
+     task_id,
+     title (5–9 word imperative, what to fix),
+     description (the gap, the file, and why it fails the criterion),
+     acceptance_criteria (≥3 Given/When/Then bullets — what "fixed" means),
+     labels: ["dev", "<be|fe|fullstack>"],
+     agent_id: "agent-release-reviewer"
    })
    ```
    The layer label picks the specialist, exactly as PO Writer's do. Do **not** label it `qa` or `doc` — those belong to other steps, and a fix sub-task labelled either will never reach the Coder.

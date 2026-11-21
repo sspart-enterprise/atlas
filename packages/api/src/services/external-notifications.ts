@@ -311,7 +311,7 @@ export async function flushDeferredExternal(now: Date = new Date()): Promise<num
 
 /**
  * An outward message Claude sends on a user's behalf (MCP
- * `sendExternalNotification`). It gets a log-only row (`in_app: false`) so it
+ * `send_external_notification`). It gets a log-only row (`in_app: false`) so it
  * is held through quiet hours, gated by its event toggle and tracked in the
  * Notification Log like every other send — but never lands in the feed.
  */

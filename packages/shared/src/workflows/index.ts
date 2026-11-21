@@ -542,3 +542,50 @@ function findPassLoop(graph: IWorkflowGraph): string | null {
     }
     return null;
 }
+
+// ADR 0051 — a workflow as an ordered list of steps, the shape a person (or
+// the Atlas Assistant) describes one in: "Coder, then the tests, back to
+// Coder on fail, then review". `buildWorkflowGraph` turns it into a graph:
+// Start → steps in order → End on pass edges, a fail edge where a step names
+// `on_fail`, laid out top to bottom with the editor's row gap (Tidy up).
+
+const STEP_ROW_GAP = 140;
+
+const OnFail = z.number().int().min(0).optional().describe('Index of the step a failure goes to (an agent or script step only)');
+
+export const WorkflowStepSchema = z.union([
+    z.object({ agent_id: ID, on_fail: OnFail }).strict(),
+    z.object({ script: z.string().min(1).max(4000), label: z.string().trim().min(1).max(40).optional(), on_fail: OnFail }).strict(),
+    z.object({ owner: z.literal(true) }).strict(),
+    z.object({ subtasks: ID.describe('The sub-workflow each sub-task runs through'), label: z.string().trim().min(1).max(40).optional() }).strict(),
+]);
+export type WorkflowStep = z.infer<typeof WorkflowStepSchema>;
+
+export class WorkflowStepsError extends Error {}
+
+export function buildWorkflowGraph(steps: WorkflowStep[]): IWorkflowGraph {
+    const stepId = (i: number) => `step-${i + 1}`;
+    const at = (row: number) => ({ x: 0, y: row * STEP_ROW_GAP });
+    const nodes: IWorkflowNode[] = [{ id: 'start', type: 'start', position: at(0) }];
+    steps.forEach((s, i) => {
+        const node: IWorkflowNode = { id: stepId(i), type: 'agent', position: at(i + 1) };
+        if ('agent_id' in s) node.agent_id = s.agent_id;
+        else if ('script' in s) Object.assign(node, { type: 'script', command: s.script }, s.label ? { label: s.label } : {});
+        else if ('owner' in s) node.type = 'owner';
+        else Object.assign(node, { type: 'subtasks', sub_workflow_id: s.subtasks }, s.label ? { label: s.label } : {});
+        nodes.push(node);
+    });
+    nodes.push({ id: 'end', type: 'end', position: at(steps.length + 1) });
+
+    const edges: IWorkflowEdge[] = [];
+    for (let i = 0; i < nodes.length - 1; i++) {
+        const [from, to] = [nodes[i] as IWorkflowNode, nodes[i + 1] as IWorkflowNode];
+        edges.push({ id: `pass-${from.id}`, source: from.id, target: to.id, kind: 'pass' });
+    }
+    steps.forEach((s, i) => {
+        if (!('on_fail' in s) || s.on_fail === undefined) return;
+        if (s.on_fail === i || s.on_fail >= steps.length) throw new WorkflowStepsError(`Step ${i + 1}: on_fail must name another step (0–${steps.length - 1})`);
+        edges.push({ id: `fail-${stepId(i)}`, source: stepId(i), target: stepId(s.on_fail), kind: 'fail' });
+    });
+    return { nodes, edges };
+}

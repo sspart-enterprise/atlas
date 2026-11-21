@@ -11,11 +11,13 @@ import Button from '@mui/material/Button';
 import { EmptyState } from '../components/EmptyState.js';
 
 const GROUP_LABELS: Record<string, string> = {
+    SEARCH: 'Search',
     AGENTS: 'Agents',
     ITEMS: 'Items',
     PROJECTS: 'Projects',
     REMINDERS: 'Reminders',
     NOTIFICATIONS: 'Notifications',
+    WORKFLOWS: 'Workflows',
     REVIEW: 'Review',
 };
 
@@ -40,7 +42,9 @@ export function McpTools() {
                 breadcrumbs={[{ label: 'Agents', to: '/agents' }, { label: 'MCP Tools' }]}
                 subtitle={
                     <>
-                        Read-only directory of every tool the Atlas MCP server exposes to agents.
+                        Read-only directory of every Atlas tool. Agents in runs load a few directly
+                        and find the rest with search_tools; managing agents and workflows is for the
+                        Atlas Assistant (Chat) only.
                         {!isLoading && !isError && totalTools > 0 && (
                             <Box component="span" sx={{ display: 'block', mt: 1 }}>
                                 {totalTools} tools · {groups.length} categories

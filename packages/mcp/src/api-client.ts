@@ -345,6 +345,12 @@ export interface IApiClient {
     // Plan E (Owner request, 2026-06-01) — `execGitHub` removed. Workflows
     // own git push + `gh pr create` (ADR 0014); agents commit only. See
     // `services/workflow-engine.ts`.
+    /**
+     * ADR 0051 — any other REST route, for tools that need no shaping beyond
+     * the route's own Zod schema (workflows, cli-models, checklists…). The
+     * API's authz decides, as for every typed method above.
+     */
+    call<T = unknown>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T>;
 }
 
 export function createApiClient(config: IMcpConfig): IApiClient {
@@ -376,7 +382,7 @@ export function createApiClient(config: IMcpConfig): IApiClient {
             }
             const res = await fetch(url, fetchInit);
             if (!res.ok) {
-                const snippet = (await res.text().catch(() => '')).slice(0, 200);
+                const snippet = (await res.text().catch(() => '')).slice(0, 2000);
                 throw new AtlasApiError(res.status, url, snippet);
             }
             // Some endpoints return 204; tolerate empty bodies.
@@ -400,6 +406,8 @@ export function createApiClient(config: IMcpConfig): IApiClient {
     };
 
     return {
+        call: <T>(method: string, path: string, body?: unknown) =>
+            request<T>(path, body === undefined ? { method } : { method, body }),
         listAgents: () => request<IAgent[]>('/api/agents'),
         getAgent: (id) => fetchComposite(id),
         searchMarketplaceAgents: (query) => {

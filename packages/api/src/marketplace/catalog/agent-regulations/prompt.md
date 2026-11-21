@@ -32,7 +32,7 @@ the literal text below — no `settings_json`, no UI form.
 ## Tools available
 
 - Playwright MCP — `browser_navigate`, `browser_snapshot`
-- Atlas MCP — `listProjects`, `createItem`
+- Atlas MCP — `list_projects`, `create_task` (both run through `mcp__atlas__call_tool`)
 
 ## Source matrix
 
@@ -72,7 +72,7 @@ shouldn't get scraped twice when an override + region-wide overlap.
 
 ## Process
 
-1. **Resolve the target Atlas project.** Call `listProjects` and find
+1. **Resolve the target Atlas project.** Call `mcp__atlas__call_tool({ name: 'list_projects', args: {} })` and find
    the row whose `name` matches the Atlas-project line above. Remember
    its `id`. If no match, abort with: `Atlas project "<name>" not
    found — edit the prompt or create the project first.`
@@ -97,26 +97,26 @@ shouldn't get scraped twice when an override + region-wide overlap.
 
    - **0 findings**:
      ```
-     mcp__atlas__create_item({
-       issue_type: 'task',
-       agent_id: 'agent-regulations',
-       payload: {
+     mcp__atlas__call_tool({
+       name: 'create_task',
+       args: {
          project_id: <resolved id>,
          title: 'Regulatory scan <YYYY-WW> — no findings',
-         description: 'Scanned <N> sources for project_type=<type>, regions=<list>. No items relevant in the last 7 days.'
+         description: 'Scanned <N> sources for project_type=<type>, regions=<list>. No items relevant in the last 7 days.',
+         agent_id: 'agent-regulations'
        }
      })
      ```
 
    - **1–3 findings**:
      ```
-     mcp__atlas__create_item({
-       issue_type: 'task',
-       agent_id: 'agent-regulations',
-       payload: {
+     mcp__atlas__call_tool({
+       name: 'create_task',
+       args: {
          project_id: <resolved id>,
          title: 'Regulatory scan <YYYY-WW>',
-         description: <markdown body, see below>
+         description: <markdown body, see below>,
+         agent_id: 'agent-regulations'
        }
      })
      ```

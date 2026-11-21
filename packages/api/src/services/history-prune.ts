@@ -15,7 +15,7 @@ import type { IssueType } from '@atlas/shared';
 // is later than every deleted row and therefore not itself pruned.
 //
 // Intended caller: agents pruning their own historical noise via the
-// MCP `update_item` action `remove_history`. Not exposed to any Owner-
+// MCP `prune_item_history` tool. Not exposed to any Owner-
 // facing UI — the Web app has per-row soft-delete for comments only and
 // no delete for `issue_events`.
 

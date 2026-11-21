@@ -82,7 +82,7 @@ describe('chat tokens', () => {
 
 describe('a turn', () => {
     it('calls an Atlas tool over the API and stores the whole exchange', async () => {
-        const model = useScript(call('listProjects', {}), new AIMessage('You have one project, ATL.'));
+        const model = useScript(call('list_projects', {}), new AIMessage('You have one project, ATL.'));
         const c = await conversationsService.create(ADMIN);
 
         const reply = await runTurn(c.id, ADMIN, { kind: 'user', text: 'what projects do I have?' });
@@ -98,7 +98,7 @@ describe('a turn', () => {
     });
 
     it('holds a script for approval instead of running it, and runs a rejected one never', async () => {
-        useScript(call('run_script', { project_id: 'p1', command: 'rm -rf /' }), new AIMessage('Approve it to run.'));
+        useScript(call('call_tool', { name: 'run_script', args: { project_id: 'p1', command: 'rm -rf /' } }), new AIMessage('Approve it to run.'));
         const c = await conversationsService.create(ADMIN);
         await runTurn(c.id, ADMIN, { kind: 'user', text: 'clean up' });
 
@@ -109,6 +109,56 @@ describe('a turn', () => {
         expect((await conversationsService.decide(approval?.id ?? '', ADMIN, 'reject')).status).toBe('rejected');
         await expect(conversationsService.decide(approval?.id ?? '', ADMIN, 'approve')).rejects.toMatchObject({ status: 409 });
         await vi.waitFor(async () => expect((await conversationsService.get(c.id))?.messages.at(-1)?.content).toBe('OK, I did not run it.'));
+    });
+
+    it('finds tools, then builds an agent and a workflow from steps (ADR 0051)', async () => {
+        useScript(
+            call('search_tools', { query: 'create workflow' }, 'c1'),
+            call('call_tool', { name: 'create_agent', args: { id: 'doc-writer', name: 'Doc Writer', category: 'content', cli: 'claude', model: 'claude-sonnet-5-5' } }, 'c2'),
+            call(
+                'call_tool',
+                { name: 'create_workflow', args: { name: 'Docs', project_id: 'p1', steps: [{ agent_id: 'doc-writer' }, { script: 'npm run lint', label: 'Lint', on_fail: 0 }] } },
+                'c3',
+            ),
+            call('call_tool', { name: 'nope', args: {} }, 'c4'),
+            new AIMessage('Created the Docs workflow.'),
+        );
+        const c = await conversationsService.create(ADMIN);
+        await runTurn(c.id, ADMIN, { kind: 'user', text: 'make me a docs workflow' });
+
+        const tools = (await conversationsService.get(c.id))?.messages.filter((m) => m.role === 'tool').map((m) => m.content) ?? [];
+        expect(tools[0]).toContain('"create_workflow"');
+        expect(tools[3]).toMatch(/Unknown tool|unknown tool/);
+        const wf = await testDb.selectFrom('workflows').select(['name', 'graph']).where('name', '=', 'Docs').executeTakeFirstOrThrow();
+        const graph = wf.graph as unknown as { nodes: Array<{ type: string; agent_id?: string }>; edges: Array<{ kind: string }> };
+        expect(graph.nodes.map((n) => n.type)).toEqual(['start', 'agent', 'script', 'end']);
+        expect(graph.nodes[1]?.agent_id).toBe('doc-writer');
+        expect(graph.edges.filter((e) => e.kind === 'fail')).toHaveLength(1);
+    });
+
+    it('searches every kind through the real routes, and reads an item by its key', async () => {
+        await testDb.insertInto('items').values({ id: 'ATL-1', project_id: 'p1', type: 'task', title: 'Fix the login bug', status: 'draft' } as never).execute();
+        useScript(call('search', { query: 'login' }, 's1'), call('search', { query: 'ATL-1', kinds: ['item'] }, 's2'), new AIMessage('Found it.'));
+        const c = await conversationsService.create(ADMIN);
+        await runTurn(c.id, ADMIN, { kind: 'user', text: 'find the login bug' });
+        const [words, key] = ((await conversationsService.get(c.id))?.messages ?? []).filter((m) => m.role === 'tool').map((m) => JSON.parse(m.content) as Record<string, unknown>);
+        expect(words).not.toHaveProperty('errors');
+        expect(Object.keys(words ?? {}).sort()).toEqual(['agents', 'items', 'projects', 'reminders', 'workflows']);
+        expect(key?.['items']).toEqual([expect.objectContaining({ issue_type: 'task', id: 'ATL-1', title: 'Fix the login bug' })]);
+    });
+
+    it('holds any destructive tool for approval and refuses bad arguments before asking', async () => {
+        useScript(
+            call('call_tool', { name: 'delete_workflow', args: {} }, 'd1'),
+            call('call_tool', { name: 'delete_workflow', args: { id: 'w-1' } }, 'd2'),
+            new AIMessage('Approve the delete.'),
+        );
+        const c = await conversationsService.create(ADMIN);
+        await runTurn(c.id, ADMIN, { kind: 'user', text: 'delete workflow w-1' });
+        const detail = await conversationsService.get(c.id);
+        expect(detail?.messages.find((m) => m.role === 'tool')?.content).toMatch(/invalid arguments for delete_workflow/);
+        expect(detail?.approvals).toHaveLength(1);
+        expect(detail?.approvals[0]).toMatchObject({ tool_name: 'delete_workflow', status: 'pending', args: { id: 'w-1' } });
     });
 
     it('lets one turn run at a time per conversation', async () => {

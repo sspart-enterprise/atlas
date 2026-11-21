@@ -1,115 +1,44 @@
 import { describe, expect, it } from 'vitest';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { registerAllTools } from './index.js';
+import { AGENT_REGISTRY, MCP_DIRECT_TOOLS, registerAllTools } from './index.js';
 import type { IApiClient } from '../api-client.js';
 
-function captureServer(): { server: McpServer; names: string[] } {
+function capture(): { server: McpServer; names: string[]; handlers: Array<(a: unknown) => unknown> } {
     const names: string[] = [];
+    const handlers: Array<(a: unknown) => unknown> = [];
     const server = {
-        registerTool: (name: string) => {
+        registerTool: (name: string, _meta: unknown, handler: (a: unknown) => unknown) => {
             names.push(name);
+            handlers.push(handler);
         },
     } as unknown as McpServer;
-    return { server, names };
+    return { server, names, handlers };
 }
 
-function makeFakeApiClient(): IApiClient {
-    return new Proxy(
-        {},
-        {
-            get() {
-                return () => Promise.resolve(undefined);
-            },
-        },
-    ) as IApiClient;
-}
-
-// Tool consolidation 2026-07: every tool registered through registerAllTools
-// is one of the 13 consolidated tools. Old per-action names (listAgents,
-// addCommentToItem, transitionItemStatus, etc.) are gone.
 describe('registerAllTools', () => {
-    it('registers the union of every per-domain consolidated tool set', () => {
-        const { server, names } = captureServer();
-        registerAllTools(server, makeFakeApiClient());
-
-        // Agents (3): crud_agent + agent_memory + marketplace_agent
-        for (const n of ['crud_agent', 'agent_memory', 'marketplace_agent']) {
-            expect(names).toContain(n);
-        }
-
-        // Items (5): search_item + create_item + get_item + update_item + delete_item
-        for (const n of ['search_item', 'create_item', 'get_item', 'update_item', 'delete_item']) {
-            expect(names).toContain(n);
-        }
-
-        // Projects (2): unchanged
-        for (const n of ['listProjects', 'getProject']) {
-            expect(names).toContain(n);
-        }
-
-        // Reminders (2): crud_reminder + search_reminder
-        for (const n of ['crud_reminder', 'search_reminder']) {
-            expect(names).toContain(n);
-        }
-
-        // Notifications (1): unchanged
-        expect(names).toContain('sendExternalNotification');
+    it('registers only the core tools and the discovery pair', () => {
+        const { server, names } = capture();
+        registerAllTools(server, {} as IApiClient);
+        expect(names).toEqual(['search_tools', 'call_tool', 'search', 'get_item', 'create_sub_task', 'update_item_fields', 'change_item_status', 'add_comment']);
+        expect(MCP_DIRECT_TOOLS.map((t) => t.name)).toEqual(names);
     });
 
-    it('registers exactly 13 tools total (consolidated surface)', () => {
-        const { server, names } = captureServer();
-        registerAllTools(server, makeFakeApiClient());
-        expect(names).toHaveLength(13);
+    it('wires each registered handler to the client', async () => {
+        const { server, handlers } = capture();
+        const getItemFull = async () => ({ ok: 1 });
+        registerAllTools(server, { getItemFull } as unknown as IApiClient);
+        const res = (await handlers[3]?.({ issue_type: 'task', id: 't1' })) as { content: Array<{ text: string }> };
+        expect(JSON.parse(res.content[0]?.text ?? '')).toEqual({ ok: 1 });
     });
 
-    it('does not register duplicates across domains', () => {
-        const { server, names } = captureServer();
-        registerAllTools(server, makeFakeApiClient());
-        const unique = new Set(names);
-        expect(unique.size).toBe(names.length);
+    it('lets agents reach no assistant-only tool', () => {
+        expect(AGENT_REGISTRY.every((t) => t.audience === 'all')).toBe(true);
     });
 
-    it('does not register any of the legacy per-action tool names', () => {
-        const { server, names } = captureServer();
-        registerAllTools(server, makeFakeApiClient());
-        for (const legacy of [
-            'listAgents',
-            'getAgent',
-            'createAgent',
-            'updateAgent',
-            'deleteAgent',
-            'getAgentMemory',
-            'updateAgentMemory',
-            'listAgentRuns',
-            'search_marketplace_agents',
-            'get_full_marketplace_agent',
-            'getEpic',
-            'getItemFull',
-            'listComments',
-            'addCommentToItem',
-            'replyToItem',
-            'createEpic',
-            'createStory',
-            'createSubTask',
-            'createSubBug',
-            'createBug',
-            'searchItems',
-            'listItemLinks',
-            'createItemLink',
-            'deleteItemLink',
-            'listItemExternalLinks',
-            'createItemExternalLink',
-            'deleteItemExternalLink',
-            'updateItem',
-            'transitionItemStatus',
-            'assignItem',
-            'deleteItem',
-            'setReminder',
-            'updateReminder',
-            'cancelReminder',
-            'listReminders',
-        ]) {
-            expect(names).not.toContain(legacy);
+    it('brings back none of the pre-2026-07 camelCase names', () => {
+        const all = [...MCP_DIRECT_TOOLS, ...AGENT_REGISTRY].map((t) => t.name);
+        for (const legacy of ['listAgents', 'createAgent', 'updateItem', 'transitionItemStatus', 'addCommentToItem', 'setReminder', 'listProjects', 'sendExternalNotification']) {
+            expect(all).not.toContain(legacy);
         }
     });
 });

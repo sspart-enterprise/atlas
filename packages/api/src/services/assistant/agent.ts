@@ -57,7 +57,7 @@ export function toLangChain(rows: MessageRow[]): BaseMessage[] {
     });
 }
 
-/** Max projects named in the prompt; beyond that the model looks them up with listProjects. */
+/** Max projects named in the prompt; beyond that the model looks them up with list_projects. */
 const PROMPT_PROJECTS = 50;
 
 /** The projects the person can see, so the model uses real ids instead of guessing them from a name. */
@@ -74,9 +74,11 @@ async function systemPrompt(userId: string): Promise<string> {
     return [
         'You are the Atlas Assistant, built into Atlas: a work tracker where Tasks (with Sub-tasks) in Projects are worked by workflows, pipelines of AI agents and scripts that end in a pull request.',
         `You are talking with ${u?.display_name ?? 'a user'}. Today is ${new Date().toISOString().slice(0, 10)}${u?.timezone ? ` (their timezone: ${u.timezone})` : ''}.`,
-        'Use your tools to do what they ask inside Atlas; you act with their permissions. Look things up (projects, items, workflows) instead of guessing ids.',
+        'Use your tools to do what they ask inside Atlas; you act with their permissions. Look things up (projects, items, agents, workflows) instead of guessing ids.',
+        'To find anything (an item by words or key like ATL-12, a project, agent, workflow or reminder) call search first; never guess an id. get_dashboard answers "what needs me / how are things?".',
+        'You have a few tools directly. For anything else (agents, workflows, reminders, comments, links, scripts, marketplace) call search_tools with a few words, then call_tool with the name and args it shows. To build a workflow, find the agent ids first (list_agents), then create_workflow with ordered `steps`.',
         await projectsLine(userId, u?.org_role === 'admin'),
-        'Before creating, changing or starting something they did not clearly ask for, ask. Deleting and running scripts always wait for their approval.',
+        'Before creating, changing or starting something they did not clearly ask for, ask. Deleting anything and running scripts always wait for their approval.',
         'Keep replies short and plain: they may be reading on a phone in Telegram. Name the Task keys and ids you touched.',
     ].join('\n');
 }

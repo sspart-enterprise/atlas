@@ -10,6 +10,7 @@
     ".": "./src/index.ts",
     "./registrations": "./src/registrations.ts",
     "./api-client": "./src/api-client.ts",
+    "./meta": "./src/tools/meta.ts",
     "./http-handler": "./src/http-handler.ts"
   },
   "scripts": {

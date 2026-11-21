@@ -39,37 +39,38 @@ agent run via the constitution baked into the system prompt by
 
 ## Live tool catalogue
 
-The authoritative tool list â€” name, route, group, sort_order â€” lives in
-`.agents/api-surface.md` under the **MCP tool catalogue** section. The MCP
-server registers tools from `packages/mcp/src/registrations.ts`
-(`ALL_TOOL_REGISTRATIONS`); the API's `services/tool-catalog-sync.ts` projects
-the same list into the Allowed Tools picker (A06 â€” one source, no drift).
+The authoritative list (name, group, audience, risk, core) is the table in
+`.agents/api-surface.md` → **MCP tool catalogue**. It is generated from
+`ALL_TOOL_REGISTRATIONS` (`packages/mcp/src/registrations.ts`), which
+`services/tool-catalog-sync.ts` also projects into the read-only MCP Tools page.
 
-Current surface (consolidation 2026-07-01): **13 tools registered**, all in
-the picker. The previous 35-tool surface was collapsed into enum-parameterized
-tools so low-context CLIs (Copilot CLI, Gemini, anything without semantic tool
-search) pay a much smaller schema-load tax per prompt.
+**ADR 0051 (2026-11-21): one tool per action, found through search.** The 13
+merged tools of 2026-07 were split into 61 single-action tools in eight groups:
+SEARCH, ITEMS, PROJECTS, REMINDERS, NOTIFICATIONS, AGENTS, WORKFLOWS, and TOOLS for the
+two meta tools. An agent's MCP connection registers only:
+- `search_tools {query?, group?}`, which returns matching tools with their argument JSON schemas;
+- `call_tool {name, args}`, which validates `args` with the tool's Zod shape and runs it;
+- the core six: `search` (items by words, filters or key, plus projects, agents, workflows and reminders), `get_item`, `create_sub_task`, `update_item_fields`, `change_item_status`, `add_comment`.
 
-| Group | Count | File | Tools |
-|---|---|---|---|
-| AGENTS | 3 | `tools/agents.ts` | `crud_agent` (op: search\|get\|create\|update\|delete) + `agent_memory` (op: get\|update) + `marketplace_agent` (op: search\|get) |
-| ITEMS | 5 | `tools/items.ts` | `search_item` + `create_item` (issue_type: task\|sub_task; a sub-task needs `payload.task_id`) + `get_item` (always full envelope: the item under `task` / `sub_task` + parent `task` or child `sub_tasks` + project + comments + related_links + external_links + activity) + `update_item` (action: patch_fields\|change_status\|assign\|add_comment\|add_link\|remove_link\|add_external_link\|remove_external_link) + `delete_item` |
-| PROJECTS | 2 | `tools/projects.ts` | `listProjects`, `getProject` |
-| REMINDERS | 2 | `tools/reminders.ts` | `crud_reminder` (op: create\|update\|cancel\|pause\|resume\|snooze — snooze takes `minutes`) + `search_reminder` (optional filters: status\|channel\|since) |
-| NOTIFICATIONS | 1 | `tools/notifications.ts` | `sendExternalNotification` (A09) — held through quiet hours (sent when the window ends), event-key toggle applies (also to a held send), logged in the Notification Log as `mcp_external` but never in the in-app feed. Returns `{ok, sent, held, notification_id, external_status}` |
+That's 8 schemas loaded per session (13 before). Item tools take `issue_type` optionally; it is detected from the id. Discovery is static on purpose: the HTTP host builds
+a fresh server per request, so `tools/list_changed` could never reach a CLI.
 
-Deleted outright in the consolidation: `listAgentRuns` (zero agent-prompt
-refs; the REST route `GET /api/agents/:id/runs` stays for the Activity tab).
-The legacy per-action tool names (`listAgents`, `addCommentToItem`,
-`transitionItemStatus`, `assignItem`, `updateItem`, etc.) are all replaced
-by the consolidated tools above.
+Every registration has an `audience`. `all` tools are reachable by agents in runs. `assistant` tools
+(agent writes, the whole WORKFLOWS group, the marketplace install path,
+`list_cli_models`) are reachable only by the Atlas Assistant, which acts as a
+person (ADR 0050). Every registration also has a `risk`: `destructive` (deletes,
+`prune_item_history`, the assistant's `run_script`) waits for the person's
+approval in the assistant.
 
-Adding a new tool = one entry in the relevant `<GROUP>_TOOLS` array; the
-picker + MCP server both pick it up on the next boot.
+Adding a tool means one entry in the relevant `tools/<group>.ts` array, with `audience` and
+`risk` set. `tools/catalog.test.ts` fails until the new tool has a row in its table.
 
 ---
 
-The Atlas Assistant (ADR 0050, `packages/api/src/services/assistant/tools.ts`) reuses the ITEMS, PROJECTS, REMINDERS and NOTIFICATIONS registrations in-process as LangChain tools. It builds a client with `createApiClient` (exported as `@atlas/mcp/api-client`) and a chat token. A change to one of those tools changes the assistant too.
+The Atlas Assistant (ADR 0050/0051, `packages/api/src/services/assistant/tools.ts`):
+- searches and dispatches **every** registration plus its own `run_script`, using `searchTools` from `@atlas/mcp/meta`;
+- binds the core tools plus `get_dashboard`, `create_task`, `list_projects`, `list_workflows` and `start_workflow_run` directly;
+- calls the API with `createApiClient` (`@atlas/mcp/api-client`) and a chat token.
 
 ## Transport
 
@@ -109,71 +110,35 @@ Two transports, share the same tool registrations (`registerAllTools()`):
 
 ## Workflows the tool surface supports
 
-The MCP layer now spans read + write, so workflows are no longer
-"discover â†’ pull â†’ draft". Patterns external AI clients run against Atlas:
+Non-core tools below are run as `call_tool { name, args }` after
+`search_tools` shows their schema.
 
 ### PO Writer splitting a Task
-`get_item { issue_type: 'task', id }` — returns the Task + project + its
-`sub_tasks` + comments + related_links + external_links + activity in one
-round trip. It then calls `create_item { issue_type: 'sub_task', agent_id,
-payload: { task_id, title, acceptance_criteria, labels: ['dev'] } }` per
-capability, a `[QA]` twin labelled `qa` for each, and `update_item
-{ action: 'add_link', relation_type: 'tested_by' }` twin → dev (ADR 0015). The envelope is *always* the full payload â€” there is no partial
-get.
+`get_item { issue_type: 'task', id }` returns the Task, project, `sub_tasks`,
+comments, links and activity in one round trip. Then, per capability:
+- `create_sub_task { task_id, title, acceptance_criteria, labels: ['dev'], agent_id }`;
+- a `[QA]` twin labelled `qa`;
+- `link_items { relation_type: 'tested_by' }` from twin to dev (ADR 0015).
 
 ### Coder picking up a sub-task
-`get_item { issue_type: 'sub_task', id }` for the full context (it includes
-the parent `task`, whose `spec_md` is the Architect's spec) →
-`search_item { query }` (substring on title / description) to spot prior
-duplicates â†’ after work, `update_item { action: 'add_comment', ... }` for
-any note a later step needs. The agent does not move state or record the PR:
-it ends with the `atlas-outcome` block; the Task's workflow run moves on to
-the next sub-task and, once they are all done, pushes and opens the one PR
-(ADR 0014, ADR 0015).
+`get_item { issue_type: 'sub_task', id }` (the parent `task` carries the
+Architect's `spec_md`), `search { query, kinds: ['item'] }` to spot duplicates, then
+`add_comment` for notes a later step needs. The agent does not move state or
+record the PR: it ends with the `atlas-outcome` block and the workflow routes
+(ADR 0014, 0015).
 
-### Owner-led item maintenance via Claude
-Every mutation is one `update_item` call with an `action` discriminator:
-- `action: 'patch_fields'` for description / priority / spec edits (per-type
-  Zod validation on the API route). Tasks also accept `spec_md`, `pr_url`,
-  `reporter_agent_id` and `worktree_branch` (`atlas/<role>/<id>`); the
-  sub-task route's `.strict()` schema rejects them.
-- `action: 'change_status'` for status transitions (with optional `override`
-  for Owner corrections).
-- `action: 'assign'` to reassign (active-agent guard on the API).
-- Both are Owner-facing: an agent inside a workflow run must not use them to
-  route work. The API returns 409 while a workflow run holds the item, and the
-  tool description tells agents to report via the `atlas-outcome` block.
-- `action: 'add_link' / 'remove_link'` for `depends_on` / `relates_to` /
-  `tested_by` graph edits (optional `agent_id` credits the link event).
-- `action: 'add_external_link' / 'remove_external_link'` for off-platform
-  refs: a pull request on the install's GitHub host (`https://<host>/<owner>/<repo>/pull/<number>`)
-  a merge request on its GitLab host (`https://<host>/<group>/<project>/-/merge_requests/<number>`),
-  a Bitbucket Cloud PR (`https://bitbucket.org/<workspace>/<repo>/pull-requests/<n>`) or a Data Center PR
-  (`https://<host>/projects/<KEY>/repos/<repo>/pull-requests/<n>`, or `/users/<user>/repos/...`);
-  the MCP package can't read the settings, so the tool text is generic. `get_item`'s
-  `external_links` are described as "off-platform refs (e.g. PR and MR URLs)".
-- `delete_item` for outright removal (deleting a Task drops its sub-tasks).
+### Item maintenance
+`update_item_fields`, `change_item_status` and `assign_item` (the last two
+refuse while a workflow run holds the item), `link_items` / `unlink_items`,
+`add_external_link` / `remove_external_link` (PR / MR URLs on the install's
+git hosts), `prune_item_history`, `delete_item`.
 
-### Search-driven traversal
-`search_item { query }` â†’ `get_item` on the top hit. The envelope's
-`description` field on each search result is populated, so callers can do
-follow-up substring checks for dedup without a second tool call.
-
-### Replying with context
-`get_item { issue_type, id }` returns the full envelope (comments thread,
-linked items, recent activity). Compose your reply with that context, then
-`update_item { action: 'add_comment', body, ... }` to post.
-
-### Agent maintenance
-`crud_agent { op: 'search' }` / `{ op: 'get', id }` for read paths;
-`{ op: 'create' / 'update' / 'delete' }` are reserved for Owner via the UI
-and forbidden in agent prompts (constitution `FORBIDDEN_TOOLS_SECTION`).
-`get` returns `{ agent, checklists }`. Schedules, handoff rules and git flags
-are no longer agent fields (ADR 0014) — they live on workflows, which have no
-MCP tool.
-`agent_memory { op: 'get' / 'update' }` is the procedural memory channel.
-`marketplace_agent { op: 'search' / 'get' }` for catalog discovery + install
-chains.
+### Agents and workflows (Atlas Assistant only)
+- **Agents:** `list_agents`, `get_agent`, `list_cli_models`, then `create_agent` / `update_agent` / `set_agent_checklists`.
+- **Marketplace:** `search_marketplace_agents` → `install_marketplace_agent`.
+- **Workflows:** `create_workflow { name, project_id, steps }`. `steps` is an ordered list (`{agent_id}`, `{script, label?}`, `{owner: true}`, `{subtasks, label?}`, each optionally `on_fail: <index>`) that `buildWorkflowGraph` (`@atlas/shared`) lays out as Start → steps → End.
+- **Then:** `set_item_workflow` / `queue_items` / `start_workflow_run`, and `get_workflow_run` / `get_workflow_queue` / `stop_workflow_run`.
+- **What agents may do:** in runs they keep `list_agents`, `get_agent`, `get_agent_memory` and `update_agent_memory` (their own procedural memory). The constitution forbids them agent and workflow writes.
 
 ---
 
@@ -236,24 +201,14 @@ and restarting the client â€” stdio doesn't auto-follow the running stack.
 
 ## How agent runs see this server
 
-The `@atlas/api` server **does not** pass `--mcp-config` or `--tools` when it
-spawns Claude / Copilot CLI for an agent run. The spawned process inherits
-Owner's user-level MCP config â€” whatever Owner has connected via
-`claude mcp add` (Atlas + Atlassian + Playwright + anything else).
-
-To connect Atlas at the user level:
-
-```bash
-claude mcp add atlas node <repo>/packages/mcp/dist/index.js
-```
-
-After that, every spawned agent run can call Atlas MCP tools alongside any
-other MCP server Owner has connected. There is no per-agent allowlist â€” the
-prompt is the safety boundary, and the system constitution
-(`buildConstitutionMarkdown` in `packages/api/src/services/prompt-builder.ts`)
-carries an explicit "Forbidden Atlas MCP tool calls" clause that forbids
-`crud_agent` with `op` in `{create, update, delete}` and any project /
-guardrail / global-settings mutation.
+Each spawned CLI gets the `atlas` server through its dialect's MCP config
+(`packages/shared/src/cli/dialects.ts`), at `ATLAS_MCP_URL` on the API's
+loopback host or the runner's local MCP proxy. It is authenticated with the
+run's token. The CLI allows the whole `atlas` server; which tools a run can
+reach is decided by `audience` (above) and by the API's authz on every call.
+The constitution (`buildConstitutionMarkdown` in
+`packages/api/src/services/prompt-builder.ts`) explains `search_tools` /
+`call_tool` and forbids agent and workflow writes.
 
 **Attribution.** Since Atlas Enterprise P0 the acting agent is the run token's `agent_id` (`principalAgentId` in `services/principal.ts`). The `agent_id` argument and the `x-atlas-agent-id` header the client still forwards are ignored by the API: a caller can no longer claim to be another agent.
 
@@ -273,31 +228,27 @@ useful for discoverability â€” but no longer drives enforcement.
 
 ---
 
-## Tool consolidation (2026-07-01)
+## Tool consolidation (2026-07-01), superseded by ADR 0051
 
-The 35-tool surface (audited 2026-05-28) was collapsed to **13 tools** to cut
-the upfront schema-load cost in low-context CLIs (Copilot CLI, Gemini, etc.)
-by ~63%. Mapping:
+On 2026-07-01 the 35-tool surface became 13 enum-parameterized tools
+(`crud_agent`, `agent_memory`, `marketplace_agent`, `search_item`, `create_item`,
+`get_item`, `update_item`, `delete_item`, `listProjects`, `getProject`,
+`crud_reminder`, `search_reminder`, `sendExternalNotification`), to cut the
+schema load in small-context CLIs.
 
-- `listAgents` / `getAgent` / `createAgent` / `updateAgent` / `deleteAgent` â†’ `crud_agent { op }`
-- `getAgentMemory` / `updateAgentMemory` â†’ `agent_memory { op }`
-- `search_marketplace_agents` / `get_full_marketplace_agent` â†’ `marketplace_agent { op }`
-- `listAgentRuns` â†’ **deleted** (REST route `GET /api/agents/:id/runs` stays for the Activity tab)
-- `searchItems` â†’ `search_item`
-- `createEpic` / `createStory` / `createSubTask` / `createSubBug` / `createBug` â†’ `create_item { issue_type, payload }` (kinds narrowed to `task` / `sub_task` by ADR 0015)
-- `getEpic` / `getItemFull` / `listComments` / `listItemLinks` / `listItemExternalLinks` / `replyToItem` (read-context mode) â†’ `get_item` (always full envelope)
-- `updateItem` / `transitionItemStatus` / `assignItem` / `addCommentToItem` / `replyToItem` (write mode) / `createItemLink` / `deleteItemLink` / `createItemExternalLink` / `deleteItemExternalLink` â†’ `update_item { action }`
-- `deleteItem` â†’ `delete_item`
-- `setReminder` / `updateReminder` / `cancelReminder` â†’ `crud_reminder { op }`
-- `listReminders` â†’ `search_reminder { status?, channel?, since? }`
+On 2026-11-21 ADR 0051 split them back into single-action snake_case tools
+behind `search_tools` / `call_tool`, which keeps the schema load lower still
+(8 direct). Mapping:
+- `update_item`'s actions → `update_item_fields`, `change_item_status`, `assign_item`, `add_comment`, `link_items`, `unlink_items`, `add_external_link`, `remove_external_link`, `prune_item_history`.
+- `create_item` → `create_task` / `create_sub_task`.
+- `crud_agent` / `agent_memory` / `marketplace_agent` → the AGENTS group.
+- `crud_reminder` / `search_reminder` → `create_reminder` … `search_reminders`.
+- `listProjects` / `getProject` → `list_projects` / `get_project`.
+- `sendExternalNotification` → `send_external_notification`.
 
-Unchanged: `listProjects`, `getProject`, `sendExternalNotification`.
-
-Marketplace catalog prompts were rewritten to use the new surface; each
-agent's `manifest.json` version was bumped so installed Owners see one
-Accept-Upgrade banner per agent. The constitution's `FORBIDDEN_TOOLS_SECTION`
-was updated to forbid `crud_agent` actions instead of the now-deleted
-per-action tool names.
+The catalog prompts were rewritten and their manifests bumped from 1 to 2, so installs
+get one Accept-Upgrade banner per agent. Prompts an Owner edited keep the old
+names until they accept it.
 
 ## Removed from MCP surface (2026-05-28)
 
@@ -310,7 +261,7 @@ per-action tool names.
 - **Comment edit** â€” `PATCH /api/comments/:id` exists but no MCP tool; audit-trail concern. Revisit if Owner asks.
 - **Run spawning** â€” `POST /api/run` exists but no MCP tool; agent steps are chained by workflows (ADR 0014), not ad-hoc MCP spawns.
 - **Project lifecycle** â€” clone / connect / reclone / delete project are onboarding flows; stay Owner-only.
-- **Workspace settings**, **model registry**, **notification settings** â€” explicitly excluded by `requirments_new.md` L19.
+- **Workspace settings**, **model registry writes**, **notification settings** â€” explicitly excluded by `requirments_new.md` L19. (The Atlas Assistant may read the registry: `list_cli_models`, ADR 0051.)
 
 MCP `resources/*` (subscribable feeds) and HTTP transport remain deferred â€”
 the stdio child-process model serves every current consumer.

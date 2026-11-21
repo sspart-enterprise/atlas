@@ -121,7 +121,7 @@ export const commentsService = {
         /* v8 ignore next */
         const type = data.issue_type ?? (await lookupItemType(data.issue_id)) ?? 'task';
         // Agent comments arrive without an identity more often than not. The
-        // MCP `update_item({action:'add_comment'})` path resolves the author
+        // MCP `add_comment` path resolves the author
         // from `ATLAS_AGENT_ID`, which nothing sets — the MCP is hosted
         // in-process on one shared port for every agent (plugins/mcp-host.ts
         // hardcodes `boundAgentId: ''`), so the only other source is an

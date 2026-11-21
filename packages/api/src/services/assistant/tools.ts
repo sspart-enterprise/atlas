@@ -3,6 +3,7 @@ import type { IChatApproval, ICheckoutPrepareResult, ICommandRunResult } from '@
 import { tool, type StructuredToolInterface } from '@langchain/core/tools';
 import { createApiClient } from '@atlas/mcp/api-client';
 import { ALL_TOOL_REGISTRATIONS, type ToolRegistration } from '@atlas/mcp/registrations';
+import { searchTools } from '@atlas/mcp/meta';
 import { z } from 'zod';
 import { apiPort } from '../../config.js';
 import { db } from '../../db/kysely-client.js';
@@ -12,14 +13,13 @@ import { secretValues, toRunnerRepo, userRunner } from '../runner-exec.js';
 import { redactSecretValues } from '../project-setup-runner.js';
 import { projectReposService } from '../project-repos.js';
 
-// ADR 0050 — the assistant's tools. The MCP registrations are reused as they
-// are: each one calls the REST API over loopback with a chat token, so every
-// call passes the same routes and role checks as the person would. The few
-// tools MCP lacks (workflows, scripts) do the same through `api()`.
+// ADR 0050 / 0051 — the assistant's tools are the whole Atlas catalog
+// (`@atlas/mcp/registrations`, every audience) plus `run_script`. Each call
+// goes to the REST API over loopback with a chat token, so it passes the same
+// routes and role checks as the person would. The model gets a few tools
+// directly and finds the rest with `search_tools`, then runs them with
+// `call_tool`; a `destructive` tool waits for the person's approval.
 
-const MCP_GROUPS = new Set<ToolRegistration['group_name']>(['ITEMS', 'PROJECTS', 'REMINDERS', 'NOTIFICATIONS']);
-/** These wait for the person to approve before they run. */
-export const GATED_TOOLS = new Set(['delete_item', 'run_script']);
 const SCRIPT_TIMEOUT_MS = 300_000;
 const MAX_RESULT_CHARS = 12_000;
 
@@ -41,18 +41,6 @@ function clip(text: string): string {
     return text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}\n…(truncated)` : text;
 }
 
-async function api(c: IToolContext, method: string, path: string, body?: unknown): Promise<string> {
-    const res = await fetch(`${apiBase()}${path}`, {
-        method,
-        headers: { Authorization: `Bearer ${tokenFor(c)}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(30_000),
-    });
-    const text = await res.text();
-    // The model reads the refusal and explains it; it is not an exception.
-    return res.ok ? clip(text) : `Error ${res.status}: ${clip(text)}`;
-}
-
 async function runMcp(reg: ToolRegistration, args: unknown, c: Pick<IToolContext, 'conversationId' | 'userId'>): Promise<string> {
     const client = createApiClient({ apiBase: apiBase(), requestTimeoutMs: 30_000, bearerToken: tokenFor(c), boundAgentId: '' });
     try {
@@ -60,6 +48,7 @@ async function runMcp(reg: ToolRegistration, args: unknown, c: Pick<IToolContext
         const text = result.content.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
         return clip(result.isError ? `Error: ${text}` : text);
     } catch (err) {
+        // The model reads the refusal (role, validation, graph_errors) and explains or fixes it.
         return `Error: ${(err as Error).message}`;
     }
 }
@@ -103,12 +92,38 @@ async function runScript(userId: string, args: { project_id: string; repo_id?: s
     }
 }
 
+const RunScriptInput = {
+    project_id: z.string().min(1),
+    repo_id: z.string().optional().describe("Defaults to the project's first repo"),
+    command: z.string().min(1).max(4000),
+};
+
+/** In the catalog for search_tools; it only ever runs through executeApproved (it needs the runner, not a route). */
+const RUN_SCRIPT: ToolRegistration = {
+    name: 'run_script',
+    title: 'Run a shell command on your runner',
+    description:
+        "Run a shell command in a fresh checkout of a project's repo on the user's own Atlas runner (tests, a build, git log…). The user approves it first. Returns the exit status and output.",
+    group_name: 'PROJECTS',
+    sort_order: 43,
+    audience: 'assistant',
+    risk: 'destructive',
+    inputSchema: RunScriptInput,
+    /* v8 ignore next -- destructive: call_tool stores an approval instead */
+    handler: async () => ({ isError: true, content: [{ type: 'text', text: 'run_script runs only after approval' }] }),
+};
+
+export const ASSISTANT_REGISTRY: ToolRegistration[] = [...ALL_TOOL_REGISTRATIONS, RUN_SCRIPT];
+
+/** Bound directly on every turn: the agent core plus what most requests start with. */
+const DIRECT = new Set(['get_dashboard', 'create_task', 'list_projects', 'list_workflows', 'start_workflow_run', ...ALL_TOOL_REGISTRATIONS.filter((r) => r.core).map((r) => r.name)]);
+
 /** What an approved call does; the result goes back to the model as the tool's answer. */
 export async function executeApproved(approval: IChatApproval, userId: string): Promise<string> {
     const c = { conversationId: approval.conversation_id, userId };
     if (approval.tool_name === 'run_script') return runScript(userId, approval.args as { project_id: string; repo_id?: string; command: string });
-    const reg = ALL_TOOL_REGISTRATIONS.find((r) => r.name === approval.tool_name);
-    /* v8 ignore next -- only GATED_TOOLS are ever stored */
+    const reg = ASSISTANT_REGISTRY.find((r) => r.name === approval.tool_name);
+    /* v8 ignore next -- only catalog tools are ever stored */
     if (!reg) return `Error: unknown tool ${approval.tool_name}`;
     return runMcp(reg, approval.args, c);
 }
@@ -123,44 +138,31 @@ async function askApproval(c: IToolContext, toolName: string, args: Record<strin
     return `Waiting for the user to approve this (approval ${row.id}). Tell them what will happen and that they can Approve or Reject it; do not call it again.`;
 }
 
+/** Validate, then run, or hold for approval when the tool is destructive. */
+async function invoke(c: IToolContext, name: string, args: unknown): Promise<string> {
+    const reg = ASSISTANT_REGISTRY.find((r) => r.name === name);
+    if (!reg) return `Error: unknown tool \`${name}\`. Use search_tools to find the right name.`;
+    const parsed = z.object(reg.inputSchema).safeParse(args ?? {});
+    if (!parsed.success) return `Error: invalid arguments for ${name}: ${z.prettifyError(parsed.error)}`;
+    return reg.risk === 'destructive' ? askApproval(c, name, parsed.data) : runMcp(reg, parsed.data, c);
+}
+
 export function buildTools(c: IToolContext): StructuredToolInterface[] {
-    const mcp = ALL_TOOL_REGISTRATIONS.filter((r) => MCP_GROUPS.has(r.group_name)).map((reg) =>
-        tool(
-            async (args: Record<string, unknown>) => (GATED_TOOLS.has(reg.name) ? askApproval(c, reg.name, args) : runMcp(reg, args, c)),
-            { name: reg.name, description: reg.description, schema: z.object(reg.inputSchema) },
-        ),
+    const direct = ASSISTANT_REGISTRY.filter((r) => DIRECT.has(r.name)).map((reg) =>
+        tool(async (args: Record<string, unknown>) => invoke(c, reg.name, args), { name: reg.name, description: reg.description, schema: z.object(reg.inputSchema) }),
     );
-    const native = [
-        tool(async ({ project_id }) => api(c, 'GET', `/api/workflows${project_id ? `?project_id=${encodeURIComponent(project_id)}` : ''}`), {
-            name: 'list_workflows',
-            description: 'List the workflows the user can see (id, name, project). A workflow is the pipeline of agents and scripts that works on a Task.',
-            schema: z.object({ project_id: z.string().optional().describe('Only this project’s workflows') }),
+    const groups = [...new Set(ASSISTANT_REGISTRY.map((r) => r.group_name))] as [ToolRegistration['group_name'], ...ToolRegistration['group_name'][]];
+    return [
+        ...direct,
+        tool(async (q: { query?: string; group?: ToolRegistration['group_name'] }) => clip(JSON.stringify(searchTools(ASSISTANT_REGISTRY, q))), {
+            name: 'search_tools',
+            description: `Find the Atlas tool for anything beyond your direct tools (agents, workflows, reminders, comments, links, scripts…), then run it with call_tool. \`query\`: words to match; \`group\`: ${groups.join(', ')}. Returns names, risk, descriptions and argument schemas.`,
+            schema: z.object({ query: z.string().optional(), group: z.enum(groups).optional() }),
         }),
-        tool(async ({ workflow_id, item_id }) => api(c, 'POST', `/api/workflows/${encodeURIComponent(workflow_id)}/runs`, { item_id }), {
-            name: 'start_workflow_run',
-            description: 'Start a workflow run on a Task (the agents start working on it). Returns the run id.',
-            schema: z.object({ workflow_id: z.string(), item_id: z.string().describe('The Task id, e.g. from create_item or search_item') }),
-        }),
-        tool(async ({ run_id }) => api(c, 'GET', `/api/workflow-runs/${encodeURIComponent(run_id)}`), {
-            name: 'get_workflow_run',
-            description: 'The status of a workflow run: which step it is on, whether it passed or failed.',
-            schema: z.object({ run_id: z.string() }),
-        }),
-        tool(async () => api(c, 'GET', '/api/workflow-queue'), {
-            name: 'get_workflow_queue',
-            description: 'Tasks queued for or waiting on a workflow, and why they wait.',
-            schema: z.object({}),
-        }),
-        tool(async (args) => askApproval(c, 'run_script', args), {
-            name: 'run_script',
-            description:
-                "Run a shell command in a fresh checkout of a project's repo on the user's own Atlas runner (e.g. tests, a build, git log). The user must approve it first. Returns the exit status and output.",
-            schema: z.object({
-                project_id: z.string(),
-                repo_id: z.string().optional().describe("Defaults to the project's first repo"),
-                command: z.string().min(1).max(4000),
-            }),
+        tool(async ({ name, args }: { name: string; args?: Record<string, unknown> }) => invoke(c, name, args), {
+            name: 'call_tool',
+            description: 'Run the Atlas tool `name` (from search_tools) with `args` matching its schema. A destructive tool waits for the user’s approval.',
+            schema: z.object({ name: z.string().min(1), args: z.record(z.string(), z.unknown()).optional() }),
         }),
     ];
-    return [...mcp, ...native];
 }
