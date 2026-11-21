@@ -112,7 +112,7 @@ export function RelatedItemsCard({
         (l) => l.link_kind === 'pull_request' && /^https:\/\//i.test(l.url)
     );
     // Tracker links, written only by the Jira / GitHub Issues / GitLab Issues /
-    // Linear / Asana bridges. The Jira site URL is validated server-side (https, or http on
+    // Linear / Asana / Azure DevOps bridges. The Jira site URL is validated server-side (https, or http on
     // loopback only), so all keep the http(s) guard.
     const trackerSections = (
         [
@@ -121,6 +121,7 @@ export function RelatedItemsCard({
             ['GitLab issue', 'gitlab_issue'],
             ['Linear', 'linear_issue'],
             ['Asana', 'asana_task'],
+            ['Azure DevOps', 'azdo_work_item'],
         ] as const
     )
         .map(([label, kind]) => ({

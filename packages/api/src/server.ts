@@ -15,6 +15,7 @@ import { githubIssuesRoutes } from './routes/github-issues.js';
 import { gitlabIssuesRoutes } from './routes/gitlab-issues.js';
 import { linearRoutes } from './routes/linear.js';
 import { asanaRoutes } from './routes/asana.js';
+import { azdoRoutes } from './routes/azdo.js';
 import { agentsRoutes } from './routes/agents.js';
 import { evalsRoutes } from './routes/evals.js';
 import { marketplaceRoutes } from './routes/marketplace.js';
@@ -424,6 +425,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     await server.register(gitlabIssuesRoutes);
     await server.register(linearRoutes);
     await server.register(asanaRoutes);
+    await server.register(azdoRoutes);
     await server.register(agentsRoutes);
     await server.register(evalsRoutes);
     await server.register(workflowsRoutes);

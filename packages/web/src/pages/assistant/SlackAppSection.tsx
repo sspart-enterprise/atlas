@@ -88,7 +88,7 @@ export function SlackAppSection() {
                 {save.error && <Alert severity="error">{save.error.message}</Alert>}
                 <Stack direction="row" spacing={2}>
                     <Button type="submit" variant="contained" disabled={!valid || save.isPending}>
-                        {save.isPending ? 'Checking…' : 'Save'}
+                        {save.isPending ? 'Checking…' : 'Save Slack app'}
                     </Button>
                     {data?.configured && (
                         <Button

@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Migrations 029–032, 034 (Waves 8 and 10) and 039 (Asana), each on a throwaway database.
+// Migrations 029–032, 034 (Waves 8 and 10), 039 (Asana) and 040 (Azure DevOps), each on a throwaway database.
 
 async function withScratchDb(tag: string, fn: (knex: TKnex) => Promise<void>): Promise<void> {
     const base = new URL(process.env['DATABASE_URL'] as string);
@@ -195,6 +195,39 @@ describe('039_asana', () => {
 
             await knex.migrate.up();
             expect(await tables(knex, 'asana%')).toEqual(['asana_sources', 'asana_tasks']);
+        });
+    }, 120_000);
+});
+
+describe('040_azure_boards', () => {
+    it('up/down/up with an azdo_work_item link, keeping linear_issue', async () => {
+        await withScratchDb('m040', async (knex) => {
+            await upTo(knex, '040');
+            const cols = async () =>
+                (await knex.raw(`SELECT column_name AS c FROM information_schema.columns WHERE table_name = 'org_settings' AND column_name LIKE 'azdo_%' ORDER BY 1`)).rows.map(
+                    (r: { c: string }) => r.c,
+                );
+            expect(await cols()).toEqual(['azdo_key_owner', 'azdo_org_url', 'azdo_token_enc']);
+            expect(await hasIndex(knex, 'azdo_issues_source_id_idx')).toBe(true);
+            await knex.raw(`INSERT INTO projects (id, name, issue_key_prefix) VALUES ('p1', 'P', 'PPP')`);
+            await knex.raw(`INSERT INTO items (id, project_id, type, title) VALUES ('i1', 'p1', 'task', 't')`);
+            await knex.raw(`INSERT INTO item_external_links (item_id, link_kind, url, external_ref) VALUES ('i1', 'azdo_work_item', 'https://dev.azure.com/x/P/_workitems/edit/1', 'AB#1')`);
+            await knex.raw(`INSERT INTO item_external_links (item_id, link_kind, url) VALUES ('i1', 'linear_issue', 'https://linear.app/x')`);
+            await knex.raw(
+                `INSERT INTO azdo_sources (project_id, azdo_project_id, azdo_project_name, area_path, work_item_types, done_state, repo_ids) VALUES ('p1', 'x', 'P', 'P', '["Task"]', 'Closed', '[]')`,
+            );
+            await knex.raw(`INSERT INTO azdo_issues (work_item_id, team_project, item_id, url, state, synced_title, synced_description) VALUES (1, 'P', 'i1', 'u', 'New', 't', 'd')`);
+
+            await knex.migrate.down();
+            expect(await tables(knex, 'azdo%')).toEqual([]);
+            expect(await cols()).toEqual([]);
+            expect((await knex.raw(`SELECT link_kind FROM item_external_links`)).rows).toEqual([{ link_kind: 'linear_issue' }]);
+            await expect(knex.raw(`INSERT INTO item_external_links (item_id, link_kind, url) VALUES ('i1', 'azdo_work_item', 'u')`)).rejects.toThrow(
+                /item_external_links_link_kind_check/,
+            );
+
+            await knex.migrate.up();
+            expect(await tables(knex, 'azdo%')).toEqual(['azdo_issues', 'azdo_sources']);
         });
     }, 120_000);
 });

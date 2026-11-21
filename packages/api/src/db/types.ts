@@ -182,6 +182,10 @@ export interface OrgSettingsTable {
     slack_bot_token_enc: StrN;
     slack_app_token_enc: StrN;
     slack_team_name: StrN;
+    // Migration 040 — the org's Azure DevOps PAT (sealed), its org URL and the owner name read when it was saved.
+    azdo_token_enc: StrN;
+    azdo_org_url: StrN;
+    azdo_key_owner: StrN;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
@@ -780,10 +784,47 @@ export interface AsanaTasksTable {
     created_at: CreatedAt;
 }
 
+// Migration 040 — Azure DevOps Boards bridge (ADR 0054). A source is one Azure
+// project + area path + work item types + repos, on the org's one PAT.
+export interface AzdoSourcesTable {
+    id: Generated<number>;
+    project_id: string;
+    azdo_project_id: string;
+    azdo_project_name: string;
+    area_path: string;
+    work_item_types: ColumnType<string[], string, string>;
+    done_state: string;
+    workflow_id: StrN;
+    repo_ids: ColumnType<string[], string, string>;
+    owner_user_id: StrN;
+    last_sync_at: TSD;
+    last_sync_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+    last_sync_message: StrN;
+    watermark: TSD;
+    created_at: CreatedAt;
+}
+
+// One row per imported work item, keyed by its org-wide id. `source_id` null = claimable.
+export interface AzdoIssuesTable {
+    id: Generated<number>;
+    work_item_id: number;
+    team_project: string;
+    item_id: StrN;
+    source_id: ColumnType<number | null, number | null | undefined, number | null>;
+    url: string;
+    state: string;
+    synced_title: string;
+    synced_description: string;
+    pushed_status: StrN;
+    done_synced_at: TSD;
+    push_failures: Generated<number>;
+    created_at: CreatedAt;
+}
+
 export interface ItemExternalLinksTable {
     id: Generated<number>;
     item_id: string;
-    link_kind: 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue' | 'linear_issue' | 'asana_task';
+    link_kind: 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue' | 'linear_issue' | 'asana_task' | 'azdo_work_item';
     url: string;
     title: StrN;
     external_ref: StrN;
@@ -1337,6 +1378,8 @@ export interface DB {
     linear_issues: LinearIssuesTable;
     asana_sources: AsanaSourcesTable;
     asana_tasks: AsanaTasksTable;
+    azdo_sources: AzdoSourcesTable;
+    azdo_issues: AzdoIssuesTable;
     jira_attachments: JiraAttachmentsTable;
     agent_runs: AgentRunsTable;
     comments: CommentsTable;

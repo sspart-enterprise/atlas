@@ -276,6 +276,7 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             guardrails_published_at=NULL,
             linear_api_key_enc=NULL, linear_workspace=NULL, linear_key_owner=NULL,
             asana_token_enc=NULL, asana_workspace_gid=NULL, asana_workspace_name=NULL, asana_key_owner=NULL,
+            azdo_token_enc=NULL, azdo_org_url=NULL, azdo_key_owner=NULL,
             assistant_provider=DEFAULT, assistant_model=NULL, assistant_api_key_enc=NULL, assistant_daily_token_limit=NULL,
             slack_bot_token_enc=NULL, slack_app_token_enc=NULL, slack_team_name=NULL
         WHERE id=1
