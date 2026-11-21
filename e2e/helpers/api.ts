@@ -22,6 +22,8 @@ export const FAKE_SAML_IDP_PORT = 6097;
 export const FAKE_LOG_WEBHOOK_PORT = 6098;
 /** chat.spec.ts: a fake OpenAI-compatible model the assistant reaches as Ollama (global-setup sets ATLAS_OLLAMA_BASE_URL). */
 export const FAKE_LLM_PORT = 6089;
+/** The e2e API's ATLAS_ASANA_API_URL (global-setup.ts) is http://127.0.0.1:6088/api/1.0. */
+export const FAKE_ASANA_API_PORT = 6088;
 export const FAKE_LOG_SYSLOG_PORT = 6099;
 /** The e2e API's ATLAS_BITBUCKET_DC_HOST. */
 export const BITBUCKET_DC_HOST = 'bitbucket.e2e.test';

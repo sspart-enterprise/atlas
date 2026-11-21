@@ -86,8 +86,13 @@ describe('projectReposService', () => {
         const mine = await linear('p1');
         const other = await linear('p2');
         await testDb.insertInto('jira_sources').values({ project_id: 'p1', jql: 'x', repo_ids: JSON.stringify(['p1', web]) } as never).execute();
+        await testDb
+            .insertInto('asana_sources')
+            .values({ project_id: 'p1', asana_project_gid: '1', asana_project_name: 'Roadmap', tags: '[]', repo_ids: JSON.stringify(['p1', web]) })
+            .execute();
 
         await projectReposService.remove('p1', web);
+        expect((await testDb.selectFrom('asana_sources').select('repo_ids').executeTakeFirstOrThrow()).repo_ids).toEqual(['p1']);
 
         const repoIds = (id: number) => testDb.selectFrom('linear_sources').select('repo_ids').where('id', '=', id).executeTakeFirstOrThrow();
         expect((await repoIds(mine.id)).repo_ids).toEqual(['p1']);

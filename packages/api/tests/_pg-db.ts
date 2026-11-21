@@ -273,6 +273,7 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             smtp_host=NULL, smtp_port=DEFAULT, smtp_security=DEFAULT, smtp_username=NULL, smtp_password_enc=NULL, smtp_from=NULL,
             guardrails_published_at=NULL,
             linear_api_key_enc=NULL, linear_workspace=NULL, linear_key_owner=NULL,
+            asana_token_enc=NULL, asana_workspace_gid=NULL, asana_workspace_name=NULL, asana_key_owner=NULL,
             assistant_provider=DEFAULT, assistant_model=NULL, assistant_api_key_enc=NULL, assistant_daily_token_limit=NULL
         WHERE id=1
     `.execute(db);

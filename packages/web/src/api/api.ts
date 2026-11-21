@@ -31,6 +31,7 @@ import type {
     IGithubIssueSource,
     IGithubIssuesSyncResult,
     ILinearSource,
+    IAsanaSource,
     IJiraConfig,
     IJiraSource,
     IJiraSyncResult,
@@ -173,7 +174,7 @@ function redirectToLogin(path: string): void {
     window.location.assign('/login');
 }
 
-// Exported for API clients that live with their lazy page (Linear) rather than in this shared chunk.
+// Exported for API clients that live with their lazy page (Linear, Asana) rather than in this shared chunk.
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const headers: Record<string, string> = {
         ...(init?.headers as Record<string, string> | undefined),
@@ -347,6 +348,7 @@ export type GithubIssueSourceInput = {
 };
 export type JiraSourceInput = Pick<IJiraSource, 'jql' | 'workflow_id' | 'repo_ids'>;
 export type LinearSourceInput = Pick<ILinearSource, 'team_id' | 'labels' | 'workflow_id' | 'repo_ids'>;
+export type AsanaSourceInput = Pick<IAsanaSource, 'asana_project_gid' | 'section_gid' | 'tags' | 'workflow_id' | 'repo_ids'>;
 
 const get = <T>(path: string) => request<T>(path);
 

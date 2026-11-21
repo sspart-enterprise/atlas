@@ -52,6 +52,8 @@ const FAKE_BITBUCKET_API_PORT = 6095;
 const FAKE_BITBUCKET_DC_API_PORT = 6096;
 // linear-bridge.spec.ts runs a fake Linear GraphQL API here.
 const FAKE_LINEAR_API_PORT = 6090;
+// asana-bridge.spec.ts runs a fake Asana REST API here.
+const FAKE_ASANA_API_PORT = 6088;
 // chat.spec.ts runs a fake OpenAI-compatible model here; the assistant reaches it as Ollama (ADR 0050).
 const FAKE_LLM_PORT = 6089;
 // The other fakes listen in the specs (e2e/helpers/api.ts): 6097 SAML IdP,
@@ -328,6 +330,8 @@ export function startApi(
                 ATLAS_BITBUCKET_DC_API_BASE: `http://127.0.0.1:${FAKE_BITBUCKET_DC_API_PORT}`,
                 // Linear GraphQL: same guard (services/linear-api.ts); linear-bridge.spec.ts listens there.
                 ATLAS_LINEAR_API_URL: `http://127.0.0.1:${FAKE_LINEAR_API_PORT}/graphql`,
+                // Asana REST: same guard (services/asana-api.ts); asana-bridge.spec.ts listens there.
+                ATLAS_ASANA_API_URL: `http://127.0.0.1:${FAKE_ASANA_API_PORT}/api/1.0`,
                 ...(existsSync(join(PUSH_TLS_DIR, 'cert.pem')) ? { NODE_EXTRA_CA_CERTS: join(PUSH_TLS_DIR, 'cert.pem') } : {}),
                 // Add repo specs clone / connect github.com/atlas-e2e/* from
                 // local bare repos (helpers/fake-github.ts).
