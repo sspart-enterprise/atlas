@@ -4,6 +4,7 @@ import { runSeed } from './db/seed.js';
 import { startAgentSchedulerPoller } from './services/agent-schedule-registry.js';
 import { startLogSinkDrain, stopLogSinkDrain } from './services/log-sink-drain.js';
 import { startTelegramInbound, stopTelegramInbound } from './services/assistant/telegram-inbound.js';
+import { startSlackInbound, stopSlackInbound } from './services/assistant/slack.js';
 import { backfillTranscriptSearch } from './services/transcript-search.js';
 import { syncToolCatalog } from './services/tool-catalog-sync.js';
 import { syncAgentDefaults } from './services/agent-defaults-sync.js';
@@ -187,6 +188,7 @@ async function main(): Promise<void> {
     startLogSinkDrain();
     // Atlas Assistant over each person's Telegram bot; one replica polls per window (ADR 0050).
     startTelegramInbound(server.log);
+    startSlackInbound(server.log);
     // Transcripts finished before migration 022 get their search rows in the
     // background: parsing megabytes per row would hold up boot.
     void (async () => {
@@ -243,6 +245,7 @@ async function main(): Promise<void> {
         // First: no new batch starts. One in flight is not awaited; its rows stay queued until accepted (F10).
         stopLogSinkDrain();
         stopTelegramInbound();
+        stopSlackInbound();
         // A step that hangs (a dead database, a stuck socket) must not keep the process up.
         setTimeout(() => {
             server.log.error(`[api] shutdown did not finish in ${SHUTDOWN_FORCE_EXIT_MS / 1000} s; exiting`);

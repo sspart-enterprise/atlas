@@ -12,6 +12,7 @@ import Radio from '@mui/material/Radio';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormLabel from '@mui/material/FormLabel';
 import Checkbox from '@mui/material/Checkbox';
+import Switch from '@mui/material/Switch';
 import {
     SetReminderSchema,
     type SetReminderInput,
@@ -65,6 +66,8 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
     const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
     const [cron, setCron] = useState('0 9 * * 1-5');
     const [channel, setChannel] = useState<ReminderChannel>('notification');
+    // ADR 0052 — the fire sends the body to the Atlas Assistant instead of a plain reminder.
+    const [askAssistant, setAskAssistant] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     function reset() {
@@ -77,6 +80,7 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
         setWeekdays([1, 2, 3, 4, 5]);
         setCron('0 9 * * 1-5');
         setChannel('notification');
+        setAskAssistant(false);
         setError(null);
     }
 
@@ -89,6 +93,7 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
             setLabel(editing.label);
             setBody(editing.body ?? '');
             setChannel(editing.channel);
+            setAskAssistant(editing.action === 'assistant');
             hydrateScheduleFromRow(editing, zone, {
                 setKind,
                 setOnce,
@@ -129,7 +134,12 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
             body: body.trim(),
             schedule,
             channel,
+            action: askAssistant ? 'assistant' : 'notify',
         };
+        if (askAssistant && !candidate.body) {
+            setError('Write what the assistant should do each time');
+            return;
+        }
         const parsed = SetReminderSchema.safeParse(candidate);
         if (!parsed.success) {
             setError(parsed.error.issues[0]?.message ?? 'Invalid reminder');
@@ -185,8 +195,22 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                         helperText={`${label.length}/${LABEL_MAX}`}
                         autoFocus
                     />
+                    <FormControlLabel
+                        control={
+                            <Switch
+                                checked={askAssistant}
+                                onChange={(e) => setAskAssistant(e.target.checked)}
+                            />
+                        }
+                        label="Ask the Atlas Assistant"
+                    />
                     <TextField
-                        label="Body (optional)"
+                        label={askAssistant ? 'What should the assistant do?' : 'Body (optional)'}
+                        helperText={
+                            askAssistant
+                                ? 'e.g. “Summarise what got done in Billing this week”. The reply arrives in your Telegram or Slack, or in Chat.'
+                                : undefined
+                        }
                         value={body}
                         onChange={(e) => setBody(e.target.value)}
                         size="small"
@@ -299,7 +323,7 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                         )}
                     </Box>
 
-                    <Box>
+                    <Box sx={{ display: askAssistant ? 'none' : undefined }}>
                         <FormLabel sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
                             Channel
                         </FormLabel>

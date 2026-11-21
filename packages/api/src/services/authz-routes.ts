@@ -282,6 +282,9 @@ const refuseRun =
 
 /** A run or terminal token acts for its user, but never reads a secret back: an agent could print it into its output. */
 const noRunToken = refuseRun('A run token cannot reveal a secret');
+
+/** ADR 0052 — the assistant's usage and Slack app are for org admins in person. */
+const noRunAssistantAdmin = refuseRun('A run token cannot read the assistant’s admin settings');
 /**
  * Nor writes what decides who gets a secret: a setup script naming any
  * `${variable.KEY}` is substituted and shipped to the next run, so writing one
@@ -591,6 +594,17 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'DELETE /api/chat/conversations/:id': 'user',
     'POST /api/chat/conversations/:id/messages': 'user',
     'POST /api/chat/approvals/:id': 'user',
+    'POST /api/chat/conversations/:id/attachments': 'user',
+    'GET /api/chat/attachments/:id': 'user',
+    'GET /api/admin/assistant/usage': orgAdminUser(noRunAssistantAdmin),
+    'GET /api/admin/assistant/slack': orgAdminUser(noRunAssistantAdmin),
+    'PUT /api/admin/assistant/slack': orgAdminUser(noRunWrite),
+    'DELETE /api/admin/assistant/slack': orgAdminUser(noRunWrite),
+    'GET /api/me/assistant-memory': 'user',
+    'PUT /api/me/assistant-memory': 'user',
+    'DELETE /api/me/assistant-memory': 'user',
+    'GET /api/me/assistant-digest': 'user',
+    'PUT /api/me/assistant-digest': 'user',
     'GET /api/linear/connection': 'user',
     'PUT /api/linear/connection': orgAdminUser(noRunWrite),
     'DELETE /api/linear/connection': orgAdminUser(noRunWrite),

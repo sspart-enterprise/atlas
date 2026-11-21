@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -14,17 +14,19 @@ import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import AddRounded from '@mui/icons-material/AddRounded';
+import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import AssistantRounded from '@mui/icons-material/AssistantRounded';
 import BuildRounded from '@mui/icons-material/BuildRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import SendRounded from '@mui/icons-material/SendRounded';
-import type { IChatApproval, IChatMessage } from '@atlas/shared';
+import type { IChatApproval, IChatAttachment, IChatMessage } from '@atlas/shared';
 import { HeroEmptyState } from '../components/HeroEmptyState.js';
 import { MarkdownBody } from '../components/MarkdownBody.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import {
+    attachmentUrl,
     useAssistantSettings,
     useConversation,
     useConversations,
@@ -32,6 +34,7 @@ import {
     useDecideApproval,
     useDeleteConversation,
     useSendChatMessage,
+    useUploadChatFile,
 } from '../hooks/useChat.js';
 import { useToast } from '../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
@@ -133,11 +136,48 @@ function ApprovalCard({ approval }: { approval: IChatApproval }) {
     );
 }
 
+const SOURCE_LABEL = { telegram: 'Telegram', slack: 'Slack' } as const;
+
+/** A file on a message: images show inline, anything else is a chip that downloads it. */
+function AttachmentView({ file }: { file: IChatAttachment }) {
+    const url = attachmentUrl(file.id);
+    if (file.mime_type.startsWith('image/')) {
+        return (
+            <Box component="a" href={url} target="_blank" rel="noreferrer">
+                <Box
+                    component="img"
+                    src={url}
+                    alt={file.filename}
+                    sx={{ maxWidth: 240, maxHeight: 180, borderRadius: 1, display: 'block' }}
+                />
+            </Box>
+        );
+    }
+    return (
+        <Chip
+            size="small"
+            variant="outlined"
+            icon={<AttachFileRounded sx={{ fontSize: 14 }} />}
+            label={file.filename}
+            component="a"
+            href={url}
+            clickable
+        />
+    );
+}
+
 function Bubble({ message }: { message: IChatMessage }) {
     if (message.role === 'tool') return null;
     const mine = message.role === 'user';
     return (
         <Stack spacing={1} sx={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
+            {message.attachments && message.attachments.length > 0 && (
+                <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {message.attachments.map((f) => (
+                        <AttachmentView key={f.id} file={f} />
+                    ))}
+                </Stack>
+            )}
             {message.content && (
                 <Box
                     sx={{
@@ -180,7 +220,23 @@ function Thread({ id }: { id: string }) {
     const [waiting, setWaiting] = useState(false);
     const { data, streaming, isLoading } = useConversation(id, waiting);
     const sendMessage = useSendChatMessage();
+    const upload = useUploadChatFile();
+    const toast = useToast();
     const [text, setText] = useState('');
+    const [files, setFiles] = useState<IChatAttachment[]>([]);
+    const picker = useRef<HTMLInputElement>(null);
+    const attach = (list: FileList | File[]) => {
+        for (const file of Array.from(list)) {
+            upload.mutate(
+                { id, file },
+                {
+                    onSuccess: (a) => setFiles((f) => [...f, a]),
+                    onError: (e: Error) =>
+                        toast.show({ message: `Could not attach ${file.name}`, detail: e.message }),
+                }
+            );
+        }
+    };
     const end = useRef<HTMLDivElement>(null);
     const last = data?.messages.at(-1);
     // An assistant message that calls tools is mid-turn; the reply is the one without calls.
@@ -195,12 +251,18 @@ function Thread({ id }: { id: string }) {
     }, [data?.messages.length, data?.approvals.length, streaming]);
 
     const submit = () => {
-        const content = text.trim();
-        if (!content || waiting) return;
+        const content = text.trim() || (files.length ? 'See the attached file.' : '');
+        if (!content || waiting || upload.isPending) return;
         setWaiting(true);
         sendMessage.mutate(
-            { id, content },
-            { onSuccess: () => setText(''), onError: () => setWaiting(false) }
+            { id, content, attachmentIds: files.map((f) => f.id) },
+            {
+                onSuccess: () => {
+                    setText('');
+                    setFiles([]);
+                },
+                onError: () => setWaiting(false),
+            }
         );
     };
 
@@ -257,6 +319,19 @@ function Thread({ id }: { id: string }) {
                 <div ref={end} />
             </Stack>
             {sendMessage.error && <Alert severity="error">{sendMessage.error.message}</Alert>}
+            {files.length > 0 && (
+                <Stack direction="row" spacing={1} sx={{ px: { xs: 2, md: 3 }, pt: 2, flexWrap: 'wrap' }}>
+                    {files.map((f) => (
+                        <Chip
+                            key={f.id}
+                            size="small"
+                            icon={<AttachFileRounded sx={{ fontSize: 14 }} />}
+                            label={f.filename}
+                            onDelete={() => setFiles((all) => all.filter((x) => x.id !== f.id))}
+                        />
+                    ))}
+                </Stack>
+            )}
             <Stack
                 direction="row"
                 spacing={2}
@@ -267,6 +342,27 @@ function Thread({ id }: { id: string }) {
                     alignItems: 'flex-end',
                 }}
             >
+                <input
+                    ref={picker}
+                    type="file"
+                    hidden
+                    multiple
+                    accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/*,.md,.log,.csv,.json,.yaml,.yml,.ts,.tsx,.js,.py,.go,.java,.sql,.diff,.patch"
+                    aria-label="Attach files"
+                    onChange={(e) => {
+                        if (e.target.files) attach(e.target.files);
+                        e.target.value = '';
+                    }}
+                />
+                <Tooltip title="Attach an image or file (up to 10 MB)">
+                    <IconButton
+                        aria-label="Attach"
+                        onClick={() => picker.current?.click()}
+                        disabled={waiting}
+                    >
+                        {upload.isPending ? <CircularProgress size={18} /> : <AttachFileRounded />}
+                    </IconButton>
+                </Tooltip>
                 <TextField
                     fullWidth
                     multiline
@@ -274,6 +370,13 @@ function Thread({ id }: { id: string }) {
                     placeholder="Message the Atlas Assistant"
                     value={text}
                     onChange={(e) => setText(e.target.value)}
+                    onPaste={(e) => {
+                        const pasted = Array.from(e.clipboardData.files);
+                        if (pasted.length) {
+                            e.preventDefault();
+                            attach(pasted);
+                        }
+                    }}
                     onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey) {
                             e.preventDefault();
@@ -282,7 +385,11 @@ function Thread({ id }: { id: string }) {
                     }}
                     slotProps={{ htmlInput: { 'aria-label': 'Message' } }}
                 />
-                <IconButton aria-label="Send" onClick={submit} disabled={!text.trim() || waiting}>
+                <IconButton
+                    aria-label="Send"
+                    onClick={submit}
+                    disabled={(!text.trim() && !files.length) || waiting || upload.isPending}
+                >
                     <SendRounded />
                 </IconButton>
             </Stack>
@@ -298,7 +405,9 @@ export function Chat() {
     const { data: conversations = [], isLoading } = useConversations();
     const create = useCreateConversation();
     const remove = useDeleteConversation();
-    const [selected, setSelected] = useState<string | null>(null);
+    // `?c=` opens one chat (a scheduled request's notification links to its reply).
+    const [params] = useSearchParams();
+    const [selected, setSelected] = useState<string | null>(params.get('c'));
     const active = selected ?? conversations[0]?.id ?? null;
 
     const newChat = () =>
@@ -313,7 +422,7 @@ export function Chat() {
             <PageHeader
                 icon="assistant"
                 title="Chat"
-                subtitle="Ask the Atlas Assistant to do things in Atlas for you. It can also answer you in Telegram: message your notification bot."
+                subtitle="Ask the Atlas Assistant to do things in Atlas for you, with images and files too. It also answers in Telegram (your notification bot) and in Slack when your org has added the Atlas app."
                 hideActionsOnMobile
                 actions={
                     <Button
@@ -385,9 +494,9 @@ export function Chat() {
                                 <ListItemText
                                     primary={c.title}
                                     secondary={
-                                        c.source === 'telegram'
-                                            ? 'Telegram'
-                                            : new Date(c.updated_at).toLocaleDateString()
+                                        c.source === 'web'
+                                            ? new Date(c.updated_at).toLocaleDateString()
+                                            : SOURCE_LABEL[c.source]
                                     }
                                     slotProps={{ primary: { noWrap: true } }}
                                 />

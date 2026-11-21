@@ -24,6 +24,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { SettingsSection } from './SettingsSection.js';
+import { AssistantPrefsSection } from '../assistant/AssistantPrefsSection.js';
 import { WebPushRow } from './WebPushRow.js';
 
 const MONO = '"JetBrains Mono", monospace';
@@ -823,6 +824,8 @@ export function NotificationsTab() {
                     </Row>
                 </Box>
             </SettingsSection>
+
+            <AssistantPrefsSection />
         </Box>
     );
 }

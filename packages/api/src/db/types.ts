@@ -81,6 +81,8 @@ export interface UsersTable {
     jira_api_token_enc: StrN;
     // Migration 036 — the last Telegram update the assistant took from this user's bot (bigint reads as a string).
     telegram_update_offset: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+    // Migration 038 — the Slack member this person is (found by email on their first DM).
+    slack_user_id: StrN;
     jira_enabled: ColumnType<boolean, boolean | undefined, boolean>;
     jira_poll_interval_minutes: ColumnType<number, number | undefined, number>;
     jira_extra_fields: ColumnType<string[], string | undefined, string>;
@@ -171,6 +173,10 @@ export interface OrgSettingsTable {
     assistant_api_key_enc: StrN;
     // Migration 037 — tokens one person may spend in 24 hours; null = no cap.
     assistant_daily_token_limit: IntN;
+    // Migration 038 — the org's Slack app for the assistant (bot token + Socket Mode app token).
+    slack_bot_token_enc: StrN;
+    slack_app_token_enc: StrN;
+    slack_team_name: StrN;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
@@ -963,6 +969,9 @@ export interface RemindersTable {
     created_at: CreatedAt;
     updated_at: UpdatedAt;
     user_id: string;
+    // Migration 038 — `assistant` runs `body` as a message to the assistant; `digest` marks the morning digest.
+    action: ColumnType<'notify' | 'assistant', 'notify' | 'assistant' | undefined, 'notify' | 'assistant'>;
+    system_kind: ColumnType<'digest' | null, 'digest' | null | undefined, 'digest' | null>;
 }
 
 // P12 — Scratch Pad. Free-form markdown tiles for the Owner; no FK back to
@@ -978,11 +987,13 @@ export interface ScratchPadTable {
 }
 
 // ADR 0050 — Atlas Assistant (migration 036). A person's own conversations.
+type ChatSource = 'web' | 'telegram' | 'slack';
+
 export interface ChatConversationsTable {
     id: Generated<string>;
     user_id: string;
     title: Str;
-    source: ColumnType<'web' | 'telegram', 'web' | 'telegram' | undefined, 'web' | 'telegram'>;
+    source: ColumnType<ChatSource, ChatSource | undefined, ChatSource>;
     busy_until: TSn;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
@@ -1000,6 +1011,8 @@ export interface ChatMessagesTable {
     // Migration 037 — the provider's usage for an assistant reply.
     input_tokens: IntN;
     output_tokens: IntN;
+    // Migration 038 — the model that wrote the reply, for pricing.
+    model: StrN;
     created_at: CreatedAt;
 }
 
@@ -1016,6 +1029,23 @@ export interface ChatApprovalsTable {
     result: StrN;
     created_at: CreatedAt;
     decided_at: TSn;
+}
+
+export interface UserMemoryTable {
+    user_id: string;
+    body_md: ColumnType<string, string | undefined, string>;
+    updated_at: UpdatedAt;
+}
+
+export interface ChatAttachmentsTable {
+    id: Generated<string>;
+    conversation_id: string;
+    message_id: ColumnType<number | null, number | null | undefined, number | null>;
+    filename: string;
+    mime_type: string;
+    size: number;
+    path: string;
+    created_at: CreatedAt;
 }
 
 // ADR 0014 — see migration 035_workflows.ts. JSONB columns select as parsed
@@ -1234,6 +1264,8 @@ export interface DB {
     chat_conversations: ChatConversationsTable;
     chat_messages: ChatMessagesTable;
     chat_approvals: ChatApprovalsTable;
+    chat_attachments: ChatAttachmentsTable;
+    user_memory: UserMemoryTable;
     agent_checklists: AgentChecklistsTable;
     agent_memory: AgentMemoryTable;
     agent_prompt_versions: AgentPromptVersionsTable;

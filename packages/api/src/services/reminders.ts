@@ -7,6 +7,7 @@ import { ApiError } from '../utils/errors.js';
 import type {
     IReminder,
     IReminderFire,
+    ReminderAction,
     ReminderChannel,
     ReminderSchedule,
     ReminderScheduleKind,
@@ -26,6 +27,8 @@ interface CreateReminderInput {
     body: string;
     schedule: ReminderSchedule;
     channel?: ReminderChannel | undefined;
+    action?: ReminderAction | undefined;
+    system_kind?: 'digest' | null | undefined;
     created_by_agent_id?: string | null | undefined;
 }
 
@@ -34,6 +37,7 @@ interface UpdateReminderInput {
     body?: string | undefined;
     schedule?: ReminderSchedule | undefined;
     channel?: ReminderChannel | undefined;
+    action?: ReminderAction | undefined;
     status?: 'active' | 'paused' | undefined;
 }
 
@@ -128,6 +132,8 @@ function rowToReminder(row: Record<string, unknown>): IReminder {
         fire_count: Number(row['fire_count'] ?? 0),
         created_by_agent_id: (row['created_by_agent_id'] as string | null) ?? null,
         status: row['status'] as ReminderStatus,
+        action: (row['action'] as ReminderAction | undefined) ?? 'notify',
+        system_kind: (row['system_kind'] as 'digest' | null | undefined) ?? null,
         created_at: row['created_at'] as string,
         updated_at: row['updated_at'] as string,
     };
@@ -178,6 +184,8 @@ export const remindersService = {
                 schedule_kind: enc.kind,
                 schedule_value: enc.value,
                 channel: input.channel ?? 'notification',
+                action: input.action ?? 'notify',
+                system_kind: input.system_kind ?? null,
                 next_fire_at: nextFire,
                 created_by_agent_id: input.created_by_agent_id ?? null,
                 status: 'active',
@@ -205,6 +213,7 @@ export const remindersService = {
         if (patch.label !== undefined) update['label'] = patch.label;
         if (patch.body !== undefined) update['body'] = patch.body;
         if (patch.channel !== undefined) update['channel'] = patch.channel;
+        if (patch.action !== undefined) update['action'] = patch.action;
         if (patch.status !== undefined) update['status'] = patch.status;
         const resuming = patch.status === 'active' && existing.status === 'paused';
         if (patch.schedule !== undefined || resuming) {
@@ -379,6 +388,26 @@ async function claimReminder(r: IReminder, now: Date, tz: string | undefined): P
 }
 
 async function fireOne(r: IReminder, userId: string): Promise<void> {
+    if (r.action === 'assistant') {
+        // ADR 0052 — the assistant answers in the person's chat (and logs its own notification);
+        // a turn takes a while, so the minute tick does not wait for it.
+        // Imported lazily: the assistant pulls in LangChain, which the tick needs only here.
+        const { assistantDeliver } = await import('./assistant/deliver.js');
+        // A log-only row keeps the fire history; the reply is what the person sees.
+        await notificationsService.create({
+            event_type: 'reminder',
+            message: `Asked the assistant: ${r.label}`,
+            kind: 'system',
+            issue_id: null,
+            project_id: null,
+            link_url: '/chat',
+            reminder_id: r.id,
+            user_id: userId,
+            in_app: false,
+        });
+        void assistantDeliver(userId, r.body || r.label, r.label);
+        return;
+    }
     // Side-effects only — the row has already been advanced by
     // `claimReminder`. Never call this without a successful claim; doing
     // so re-introduces the double-fire race the claim was written to

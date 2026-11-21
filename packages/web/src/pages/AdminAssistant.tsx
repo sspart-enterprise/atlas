@@ -21,6 +21,8 @@ import { useToast } from '../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SlackAppSection } from './assistant/SlackAppSection.js';
+import { UsageSection } from './assistant/UsageSection.js';
 
 const DEFAULT_MODEL: Record<AssistantProvider, string> = {
     anthropic: 'claude-sonnet-5-5',
@@ -192,19 +194,23 @@ export function AdminAssistant() {
             <PageHeader
                 icon="assistant"
                 title="AI Assistant"
-                subtitle="One provider key for the whole org. Everyone can then use Chat, and message their Telegram notification bot, to have the assistant act in Atlas with their own permissions. Calls go straight to the provider, not through runners."
+                subtitle="One provider key for the whole org. Everyone can then use Chat, message their Telegram notification bot, or DM the Slack app, to have the assistant act in Atlas with their own permissions. Calls go straight to the provider, not through runners."
             />
             {!user || !data ? (
                 <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
                     <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
                 </Box>
             ) : (
-                <SettingsSection>
-                    <AssistantForm
-                        key={`${data.provider}:${data.model}:${data.configured}`}
-                        saved={data}
-                    />
-                </SettingsSection>
+                <Stack spacing={4}>
+                    <SettingsSection>
+                        <AssistantForm
+                            key={`${data.provider}:${data.model}:${data.configured}`}
+                            saved={data}
+                        />
+                    </SettingsSection>
+                    {data.configured && <UsageSection dailyLimit={data.daily_token_limit} />}
+                    <SlackAppSection />
+                </Stack>
             )}
         </Box>
     );

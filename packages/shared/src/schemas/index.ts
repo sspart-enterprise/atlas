@@ -1047,7 +1047,24 @@ export const SetAssistantSettingsSchema = /* @__PURE__ */ z
     .strict();
 export type SetAssistantSettingsInput = z.infer<typeof SetAssistantSettingsSchema>;
 
-export const SendChatMessageSchema = /* @__PURE__ */ z.object({ content: z.string().trim().min(1).max(20_000) }).strict();
+export const SendChatMessageSchema = /* @__PURE__ */ z
+    .object({ content: z.string().trim().min(1).max(20_000), attachment_ids: z.array(z.string().min(1).max(64)).max(10).optional() })
+    .strict();
+
+/** ADR 0052 — the person's assistant memory, edited by hand. */
+export const SetAssistantMemorySchema = /* @__PURE__ */ z.object({ body_md: z.string().max(4000) }).strict();
+
+/** The org Slack app: a bot token (xoxb-) and a Socket Mode app token (xapp-). */
+export const SetSlackAppSchema = /* @__PURE__ */ z
+    .object({
+        bot_token: z.string().trim().regex(/^xoxb-/, 'The bot token starts with xoxb-').max(300),
+        app_token: z.string().trim().regex(/^xapp-/, 'The app-level token starts with xapp-').max(300),
+    })
+    .strict();
+
+export const SetAssistantDigestSchema = /* @__PURE__ */ z
+    .object({ enabled: z.boolean(), time_of_day: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM 24-hour required').default('08:00') })
+    .strict();
 
 export const ChatApprovalDecisionSchema = /* @__PURE__ */ z.object({ decision: z.enum(['approve', 'reject']) }).strict();
 
@@ -1194,15 +1211,18 @@ export const ReminderScheduleSchema = z.discriminatedUnion('kind', [
 ]);
 
 export const ReminderChannelSchema = z.enum(['external', 'notification', 'both']);
+export const ReminderActionSchema = z.enum(['notify', 'assistant']);
 
 export const SetReminderSchema = z.object({
     label: z.string().min(1).max(200),
     body: z.string().default(''),
     schedule: ReminderScheduleSchema,
     channel: ReminderChannelSchema.default('notification'),
+    action: ReminderActionSchema.default('notify'),
     created_by_agent_id: z.string().nullable().optional(),
 });
-export type SetReminderInput = z.infer<typeof SetReminderSchema>;
+// What a client sends: `body`, `channel` and `action` have defaults.
+export type SetReminderInput = z.input<typeof SetReminderSchema>;
 
 export const CancelReminderSchema = z.object({
     id: z.number().int().positive(),
@@ -1214,6 +1234,7 @@ export const UpdateReminderSchema = z
         body: z.string().optional(),
         schedule: ReminderScheduleSchema.optional(),
         channel: ReminderChannelSchema.optional(),
+        action: ReminderActionSchema.optional(),
         // Pause / resume. Resume recomputes next_fire_at from now.
         status: z.enum(['active', 'paused']).optional(),
     })

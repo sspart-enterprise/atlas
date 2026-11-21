@@ -12,6 +12,7 @@ import { callRunner } from '../runner-rpc.js';
 import { secretValues, toRunnerRepo, userRunner } from '../runner-exec.js';
 import { redactSecretValues } from '../project-setup-runner.js';
 import { projectReposService } from '../project-repos.js';
+import { forget, remember } from './memory.js';
 
 // ADR 0050 / 0051 — the assistant's tools are the whole Atlas catalog
 // (`@atlas/mcp/registrations`, every audience) plus `run_script`. Each call
@@ -113,10 +114,43 @@ const RUN_SCRIPT: ToolRegistration = {
     handler: async () => ({ isError: true, content: [{ type: 'text', text: 'run_script runs only after approval' }] }),
 };
 
-export const ASSISTANT_REGISTRY: ToolRegistration[] = [...ALL_TOOL_REGISTRATIONS, RUN_SCRIPT];
+/** ADR 0052 — the person's memory: tools that need the person, not a route, so they run here. */
+const MEMORY_TOOLS: ToolRegistration[] = [
+    {
+        name: 'remember',
+        title: 'Remember something about the user',
+        description: 'Save one short, lasting fact or preference the user told you (their main project, how they like replies, who reviews what) so you know it in later chats. Not for one-off details.',
+        group_name: 'TOOLS',
+        sort_order: 90,
+        audience: 'assistant',
+        risk: 'write',
+        inputSchema: { fact: z.string().min(1).max(300) },
+        /* v8 ignore next -- runs through LOCAL */
+        handler: async () => ({ isError: true, content: [{ type: 'text', text: 'remember runs in the assistant' }] }),
+    },
+    {
+        name: 'forget',
+        title: 'Forget something about the user',
+        description: 'Drop the remembered notes that contain `text`, when the user says it no longer holds or asks you to forget it.',
+        group_name: 'TOOLS',
+        sort_order: 91,
+        audience: 'assistant',
+        risk: 'write',
+        inputSchema: { text: z.string().min(1).max(300) },
+        /* v8 ignore next -- runs through LOCAL */
+        handler: async () => ({ isError: true, content: [{ type: 'text', text: 'forget runs in the assistant' }] }),
+    },
+];
+
+const LOCAL: Record<string, (userId: string, args: Record<string, string>) => Promise<string>> = {
+    remember: (userId, a) => remember(userId, a['fact'] ?? ''),
+    forget: (userId, a) => forget(userId, a['text'] ?? ''),
+};
+
+export const ASSISTANT_REGISTRY: ToolRegistration[] = [...ALL_TOOL_REGISTRATIONS, RUN_SCRIPT, ...MEMORY_TOOLS];
 
 /** Bound directly on every turn: the agent core plus what most requests start with. */
-const DIRECT = new Set(['get_dashboard', 'create_task', 'list_projects', 'list_workflows', 'start_workflow_run', ...ALL_TOOL_REGISTRATIONS.filter((r) => r.core).map((r) => r.name)]);
+const DIRECT = new Set(['get_dashboard', 'create_task', 'list_projects', 'list_workflows', 'start_workflow_run', 'remember', ...ALL_TOOL_REGISTRATIONS.filter((r) => r.core).map((r) => r.name)]);
 
 /** What an approved call does; the result goes back to the model as the tool's answer. */
 export async function executeApproved(approval: IChatApproval, userId: string): Promise<string> {
@@ -149,6 +183,8 @@ async function invoke(c: IToolContext, name: string, args: unknown): Promise<str
     if (!reg) return `Error: unknown tool \`${name}\`. Use search_tools to find the right name.`;
     const parsed = z.object(reg.inputSchema).safeParse(args ?? {});
     if (!parsed.success) return `Error: invalid arguments for ${name}: ${z.prettifyError(parsed.error)}`;
+    const local = LOCAL[name];
+    if (local) return local(c.userId, parsed.data as Record<string, string>).catch((err: unknown) => `Error: ${(err as Error).message}`);
     return needsApproval(reg) ? askApproval(c, name, parsed.data) : runMcp(reg, parsed.data, c);
 }
 

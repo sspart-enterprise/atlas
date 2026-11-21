@@ -1824,9 +1824,45 @@ export interface IAssistantSettings {
 export interface IChatConversation {
     id: string;
     title: string;
-    source: 'web' | 'telegram';
+    source: 'web' | 'telegram' | 'slack';
     created_at: string;
     updated_at: string;
+}
+
+/** ADR 0052 — a file or image attached to a person's chat message. */
+export interface IChatAttachment {
+    id: string;
+    filename: string;
+    mime_type: string;
+    size: number;
+}
+
+/** One person's assistant use on one day (in their timezone). `cost_usd` is null when the model has no known price. */
+export interface IAssistantUsageRow {
+    user_id: string;
+    name: string;
+    day: string;
+    input_tokens: number;
+    output_tokens: number;
+    cost_usd: number | null;
+}
+
+/** The person's own notes the assistant keeps across chats. */
+export interface IAssistantMemory {
+    body_md: string;
+    updated_at: string | null;
+}
+
+/** The org's Slack app for the assistant; the tokens are write-only. */
+export interface ISlackAppSettings {
+    configured: boolean;
+    team_name: string | null;
+}
+
+/** The person's morning digest: a daily assistant reminder. */
+export interface IAssistantDigest {
+    enabled: boolean;
+    time_of_day: string;
 }
 
 export interface IChatMessage {
@@ -1838,6 +1874,8 @@ export interface IChatMessage {
     tool_calls: Array<{ id: string; name: string }> | null;
     /** On a tool message: which tool answered. */
     tool_name: string | null;
+    /** On a person's message: what they attached. */
+    attachments?: IChatAttachment[];
     created_at: string;
 }
 
@@ -1866,6 +1904,8 @@ export type SchedulePreset = 'hourly' | 'every_4h' | 'daily' | 'weekly' | 'custo
 export type ReminderScheduleKind = 'once' | 'daily' | 'weekly' | 'cron';
 export type ReminderChannel = 'external' | 'notification' | 'both';
 export type ReminderStatus = 'active' | 'paused' | 'cancelled' | 'completed';
+/** ADR 0052 — `assistant`: the fire sends `body` to the Atlas Assistant and delivers its reply. */
+export type ReminderAction = 'notify' | 'assistant';
 
 export type ReminderSchedule =
     | { kind: 'once'; at: string }
@@ -1893,6 +1933,9 @@ export interface IReminder {
     fire_count: number;
     created_by_agent_id: string | null;
     status: ReminderStatus;
+    action: ReminderAction;
+    /** `digest`: the person's morning digest, managed from Settings. */
+    system_kind: 'digest' | null;
     created_at: string;
     updated_at: string;
 }
