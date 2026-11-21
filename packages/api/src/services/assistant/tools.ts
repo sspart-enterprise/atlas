@@ -143,8 +143,8 @@ const MEMORY_TOOLS: ToolRegistration[] = [
 ];
 
 const LOCAL: Record<string, (userId: string, args: Record<string, string>) => Promise<string>> = {
-    remember: (userId, a) => remember(userId, a['fact'] ?? ''),
-    forget: (userId, a) => forget(userId, a['text'] ?? ''),
+    remember: (userId, a) => remember(userId, String(a['fact'])),
+    forget: (userId, a) => forget(userId, String(a['text'])),
 };
 
 export const ASSISTANT_REGISTRY: ToolRegistration[] = [...ALL_TOOL_REGISTRATIONS, RUN_SCRIPT, ...MEMORY_TOOLS];

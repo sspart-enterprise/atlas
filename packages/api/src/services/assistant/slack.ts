@@ -171,6 +171,7 @@ async function connectOnce(app: ISlackApp, log: Log): Promise<void> {
 
 export function startSlackInbound(log: Log): void {
     if (running) return;
+    /* v8 ignore next 4 -- Node 20 only; tests run on 22+ */
     if (typeof WebSocket === 'undefined') {
         log.warn('[assistant] Slack needs Node 22 or later (global WebSocket); Slack chat is off');
         return;
