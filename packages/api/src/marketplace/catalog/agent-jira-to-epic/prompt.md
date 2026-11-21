@@ -72,8 +72,8 @@ cloudId: auto
 
 - **Atlassian MCP** — `getAccessibleAtlassianResources`,
   `searchJiraIssuesUsingJql`, `getJiraIssue`
-- **Atlas MCP** — `listProjects`, `getProject`, `search_item`,
-  `create_item`
+- **Atlas MCP** — `search`, `list_projects`, `get_project`,
+  `create_task` (all run through `mcp__atlas__call_tool`)
 
 ## Process (follow EXACTLY)
 
@@ -124,7 +124,7 @@ after `cloudId:`.
 
 ### 4. Resolve target Atlas project
 
-Call `listProjects` once. Find the project whose `name` matches the
+Call `mcp__atlas__call_tool({ name: 'list_projects', args: {} })` once. Find the project whose `name` matches the
 target string from step 2 (case-insensitive, after trimming
 whitespace). Remember its `id`. If the name does not resolve, abort
 the run with a one-line error:
@@ -150,10 +150,8 @@ For each hit:
 
 - Compute the candidate Atlas title: `[<JIRA-KEY>] <jira summary>`
   (literal square brackets; one space after `]`).
-- Call `search_item({ query: <candidate title>, top_k: 10,
-  project_id: <target> })`. If `project_id` isn't supported on the
-  current MCP, omit it and filter the results client-side to the
-  target project.
+- Call `mcp__atlas__search({ query: <candidate title>, kinds: ['item'],
+  project_id: <target>, limit: 10 })` and read its `items`.
 - If any returned item has a `title` exactly equal to the candidate
   (case-insensitive after trimming whitespace), treat as already
   imported and skip. The Jira key inside the brackets is part of the
@@ -213,19 +211,19 @@ Rules:
 ### 9. Create the task
 
 ```
-create_item({
-  issue_type: 'task',
-  agent_id: 'agent-jira-to-epic',
-  payload: {
+mcp__atlas__call_tool({
+  name: 'create_task',
+  args: {
     project_id: <target>,
     title: '[<JIRA-KEY>] <jira summary>',
-    description: <consolidated body from step 8>
+    description: <consolidated body from step 8>,
+    agent_id: 'agent-jira-to-epic'
   }
 })
 ```
 
 `agent_id` credits the import to you in the task's activity log (without
-it the create is recorded as the Owner). `create_item` for a task does
+it the create is recorded as the Owner). `create_task` does
 not accept a `status` field — the DB
 column default (`draft`) applies, which is exactly what we want for
 triage. The created task lands in the Atlas project's triage queue.

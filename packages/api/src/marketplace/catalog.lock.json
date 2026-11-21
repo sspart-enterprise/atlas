@@ -1,23 +1,23 @@
 {
   "agent-ai-news": {
-    "version": 1,
-    "hash": "5ad5443e4960ae5a"
+    "version": 2,
+    "hash": "beed08f8cdf3e382"
   },
   "agent-ai-readiness": {
-    "version": 1,
-    "hash": "0c34ef2f8ae49eb3"
+    "version": 2,
+    "hash": "c248ab50ccd52385"
   },
   "agent-architect": {
-    "version": 1,
-    "hash": "3b76dfc1176d439d"
+    "version": 2,
+    "hash": "3476c1512144a521"
   },
   "agent-architect-reviewer": {
     "version": 1,
     "hash": "a27025d6d87c63bf"
   },
   "agent-automation": {
-    "version": 1,
-    "hash": "a514c5db345fde2e"
+    "version": 2,
+    "hash": "a33e4059b4458ce9"
   },
   "agent-automation-reviewer": {
     "version": 1,
@@ -52,16 +52,16 @@
     "hash": "2c0ebfcb88c25124"
   },
   "agent-jira-to-epic": {
-    "version": 1,
-    "hash": "7fc64d2c6d622be4"
+    "version": 2,
+    "hash": "5ff255c5aa9610f3"
   },
   "agent-knowledge-base": {
-    "version": 1,
-    "hash": "0c2962a0c9065d9f"
+    "version": 2,
+    "hash": "ccf6cb2a0fc27c32"
   },
   "agent-market-research": {
-    "version": 1,
-    "hash": "b48cec7371ec7017"
+    "version": 2,
+    "hash": "794f075cf587c313"
   },
   "agent-perf-fixer": {
     "version": 1,
@@ -72,24 +72,24 @@
     "hash": "0760fb5f39421567"
   },
   "agent-po-writer": {
-    "version": 1,
-    "hash": "d70b08bacdaf5a1e"
+    "version": 2,
+    "hash": "703ca2d73f55e2e0"
   },
   "agent-qa-reviewer": {
     "version": 1,
     "hash": "97417ce4297b055a"
   },
   "agent-qa-writer": {
-    "version": 1,
-    "hash": "aa755c480252eed6"
+    "version": 2,
+    "hash": "93be06c5d41c9234"
   },
   "agent-regulations": {
-    "version": 1,
-    "hash": "9909aaeacf724596"
+    "version": 2,
+    "hash": "2d08bce2864c9aa2"
   },
   "agent-release-reviewer": {
-    "version": 1,
-    "hash": "9e4163c956a7e245"
+    "version": 2,
+    "hash": "b6fd188f41324f33"
   },
   "agent-visual-reviewer": {
     "version": 1,

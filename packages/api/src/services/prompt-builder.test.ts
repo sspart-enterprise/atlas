@@ -70,7 +70,7 @@ describe('buildConstitutionMarkdown', () => {
         const out = buildConstitutionMarkdown([]);
         expect(out).toMatch(/^# Atlas Constitution/);
         expect(out).toContain('## Forbidden Atlas MCP tool calls');
-        expect(out).toContain('`crud_agent`');
+        expect(out).toContain('`create_agent`');
     });
 
     it('renders categories in canonical order, rules in sort_order', () => {

@@ -31,13 +31,13 @@ The workflow has provisioned one git worktree for this Task on its branch (`atla
    ```
    The workflow pushes when the Task finishes. Never run `git push` / `gh` yourself.
 
-4. **Persist `spec_md` BEFORE reporting done.** Read the file you just wrote and call `mcp__atlas__update_item({ issue_type: "task", id: <issue_id>, action: 'patch_fields', patch: { spec_md: <file contents> } })`. Every sub-task step reads the spec from there. If this errors, post the error via `mcp__atlas__update_item` (`action: 'add_comment'`) and emit `outcome: asked_question` with `reason: spec_md_persist_failed`. **Your `outcome: done` must follow successful persistence, never precede it.**
+4. **Persist `spec_md` BEFORE reporting done.** Read the file you just wrote and call `mcp__atlas__update_item_fields({ issue_type: "task", id: <issue_id>, patch: { spec_md: <file contents> } })`. Every sub-task step reads the spec from there. If this errors, post the error via `mcp__atlas__add_comment` and emit `outcome: asked_question` with `reason: spec_md_persist_failed`. **Your `outcome: done` must follow successful persistence, never precede it.**
 
 5. **Validate, then report.** Run `bash ./.atlas/scripts/bash/check-architect-spec-md.sh <itemId>` (or the PowerShell sibling). If it exits non-zero, treat its stdout as a numbered gap list, fix the spec, and re-run. End with the `atlas-outcome` block described in `.atlas/outcome.md`: `done` with the structured `**What I did** / **What I verified** / **Open questions / next steps**` shape as `summary` (cite the branch and `specs/<n>-<slug>/spec.md` path in **What I did**), or `asked_question` with the exact question when the Task is too unclear to spec.
 
 ## What you never do
 
 - Create / remove / switch worktrees, or run `git pull` / `git fetch` / `git checkout <branch>` / `git push` / `gh pr create`. The workflow owns the worktree, the push and the PR.
-- Ship a spec with empty required sections, a `dev` sub-task with no group in the File-level change list, or report done before `update_item({ action: 'patch_fields', patch: { spec_md } })` succeeds.
+- Ship a spec with empty required sections, a `dev` sub-task with no group in the File-level change list, or report done before `update_item_fields({ patch: { spec_md } })` succeeds.
 - Assign the Task or change its status — the workflow routes on your outcome.
 - Pre-decide implementation steps that belong to Coder (commit-by-commit Red/Green/Refactor, branch strategy).

@@ -446,6 +446,14 @@ Every Users read and write filters `password_hash IS NULL`: a break-glass (local
 | POST | `/api/projects/:projectId/linear-sources` | `CreateLinearSourceSchema` (`team_id`, `labels` 1–10, `workflow_id` nullable, `repo_ids` 1–20) → 201 `ILinearSource` owned by the caller. Refusals in order: no key → 409 `An org admin has to connect Linear first`; a repo not in the project → 400 `Repo <id> is not in this project`; a team the key cannot see → 400 `Linear has no team <id> for this key` (read through `listTeams`, which also yields `team_key` and `team_name`; Linear unreachable refuses the source, unlike GitHub); a bad workflow (`assertTaskWorkflow`); a 21st source → 409 `A project holds at most 20 Linear sources`. Any project admin may add a source for any team the key sees: ADR 0046 tells admins to use a key whose owner sees only the intended teams. Project admin |
 | PATCH/DELETE | `/api/projects/:projectId/linear-sources/:id` | `UpdateLinearSourceSchema` (`labels`, `workflow_id` (`null` clears), `repo_ids`; the team is fixed) → `ILinearSource`; DELETE → 204. 404 `Source not found`. Issues it imported keep their Tasks; their `linear_issues.source_id` goes null and the next source that sees them claims them. Project admin |
 | POST | `/api/projects/:projectId/linear-sync` | **Sync now** on the Linear card: `linearSync.syncProject` pulls every source of the project now, then pushes that project's Tasks → `ILinearSyncResult` (= `IGithubIssuesSyncResult`). 400 `Add a Linear source on this project first`. Runs under `trackerLock('atlas:trackers:linear')` (waits for a running pass). Project admin |
+| GET | `/api/admin/assistant` | **ADR 0050.** `IAssistantSettings { configured, provider, model }` (`routes/assistant.ts`); the key is never returned. Any signed-in user (`'user'`): the Chat page reads `configured` |
+| PUT | `/api/admin/assistant` | `SetAssistantSettingsSchema` (`provider` anthropic\|openai\|ollama, `model` 1–200, `api_key?` 1–500, `daily_token_limit?` positive int or null) → `IAssistantSettings` (adds `daily_token_limit`). `ollama` takes no key (any stored one is cleared) and is `configured` once saved. No `api_key` keeps the stored one; 400 `Enter the API key for this provider` when there is none or the provider changed. Sealed in `org_settings.assistant_api_key_enc`. Audited `org.update` `{ assistant_api_key: { from, to } }` when a key is sent. Org admin in person |
+| DELETE | `/api/admin/assistant` | 204. Clears the key, provider and model (the assistant is off; Telegram polling stops). Audited when one was set. Org admin in person |
+| POST | `/api/admin/assistant/test` | One tiny model call → `{ ok, message }` (the provider's error text on failure); 409 `assistant_not_configured` with no key. Org admin in person |
+| GET/POST | `/api/chat/conversations` | The caller's `IChatConversation[]` (newest first; their Telegram thread included) / 201 a new `web` one titled `New chat`. `'user'` |
+| GET/DELETE | `/api/chat/conversations/:id` | `IChatConversationDetail` (messages by id, approvals) / 204. Another person's → 404. `'user'` |
+| POST | `/api/chat/conversations/:id/messages` | `SendChatMessageSchema` (`content` 1–20000) → 202; the turn runs in the background and streams `chat_delta` / `chat_message` / `chat_approval` SSE to the caller. 409 `assistant_not_configured`; 409 `The assistant is still answering the previous message` while the `busy_until` lease is held; 429 `rate_limited` once the person's input + output tokens over the last 24 hours reach `assistant_daily_token_limit`. `'user'` |
+| POST | `/api/chat/approvals/:id` | `ChatApprovalDecisionSchema` (`decision` approve\|reject) → `IChatApproval`. Approve runs the held `delete_item` / `run_script`, stores `result` (`done`\|`failed`), then the model is told in a new turn; 409 when already decided. Another person's → 404. `'user'` |
 
 ### `routes/credentials.ts`
 **Why this group exists**: Git credentials are secrets that must never round-trip plaintext through a list response, so the GET deliberately omits the token (only fingerprint + metadata leaves the server). Create validates the token against the host before persisting to catch typos at write time rather than at clone time. The PATCH semantic of "blank token = keep existing" lets the Owner rotate labels or scopes without re-typing secrets. Reading a stored token back is a separate, gated, audited call — not something a list render can do by accident.
@@ -775,11 +783,11 @@ lives in a typed `<GROUP>_TOOLS` array in `packages/mcp/src/tools/<group>.ts`.
 `registrations.ts` re-exports `ALL_TOOL_REGISTRATIONS`; the API's
 `tool-catalog-sync` projects from it so the Allowed Tools picker matches the
 MCP surface automatically. Performer-persona prompts include a Working
-Protocol bullet directing agents to optionally call `updateAgentMemory(mode='append')`
+Protocol bullet directing agents to optionally call `update_agent_memory(mode='append')`
 for generic behavioral lessons; reviewer prompts carry a symmetric clause.
 Both invoke the same memory boundary rule embedded in the tool description.
 
-**B05** â€” `update_item action='add_link'` is intentionally
+**B05** â€” `link_items` is intentionally
 **agent-discretionary**: no Working Protocol bullet mentions it in any
 performer or reviewer prompt. The MCP tool description is the only trigger â€”
 agents may call it when they discover a missing dependency, and the UI's
@@ -791,40 +799,95 @@ listing existing links up-front (the `item_links` field on the `get_item`
 envelope), so a fresh `get_item` mid-run is rarely needed. Full mechanism in
 `.agents/data-model.md` Depends-on section.
 
-### Tool consolidation (2026-07-01)
+### One tool per action, found through search (ADR 0051, supersedes the 2026-07 consolidation)
 
-The 35-tool surface was collapsed to **13 enum-parameterized tools** so
-low-context CLIs (Copilot CLI, Gemini, anything without semantic tool search)
-pay a much smaller schema-load tax per prompt. Each tool routes to the same
-REST endpoints as before; only the MCP-side dispatch changed.
+The 13 merged tools (`crud_agent`, `update_item` with 9 actions, …) are split
+back into **61 single-action tools**. To keep the schema
+cost low for small-context CLIs, the MCP server registers only the ★ **core**
+tools plus two discovery tools (`packages/mcp/src/tools/index.ts`), 8 in all. The core includes `search`: one call finds items (by words, filters or a key like `ATL-12`), projects, agents, workflows and reminders, each through its UI route. Item tools take `issue_type` optionally; it is detected from the id.
 
-| Domain | Tool | Discriminator | Method â†’ Route |
-|---|---|---|---|
-| Agents | `crud_agent` | `op: 'search' \| 'get' \| 'create' \| 'update' \| 'delete'` | GET / GET / POST / PATCH / DELETE /api/agents[/:id] â€” `search` returns a compact projection; `get` returns the composite (agent + checklists); `create`/`update` take a nested `payload`. **Forbidden for agents** with `op` in `{create, update, delete}` (constitution clause). |
-| Agents | `agent_memory` | `op: 'get' \| 'update'` | GET / PUT /api/agents/:id/memory â€” `update` accepts `mode: 'replace' \| 'append'` and `source: 'ai-generated' \| 'manual-edit'`. Description embeds the memory-boundary rule (Theme 08). |
-| Agents | `marketplace_agent` | `op: 'search' \| 'get'` | GET /api/marketplace/agents[/:id] â€” `search` returns lightweight projections with optional filters (`query`, `category`, `kind_slug`, `limit`); `get` returns the full composite (manifest + prompt + checklists + version + published_at). |
-| Items | `search_item` | â€” | GET /api/search?q=â€¦ (Postgres tsvector FTS; returns up to 20 ranked items with `description` populated for dedup substring-checks). |
-| Items | `create_item` | `issue_type: 'task' \| 'sub_task'` | POST /api/tasks (`payload.project_id`) or POST /api/tasks/:task_id/sub-tasks (`payload.task_id`). Other fields live in `payload`. Optional top-level `agent_id` is forwarded as run-token agent (`principalAgentId`) (created-event actor + default reporter). |
-| Items | `get_item` | `issue_type + id` | GET /api/tasks/:id/full or /api/sub-tasks/:id/full + GET /api/comments — always returns the full envelope: the item under its kind key (`task` / `sub_task`) + parent `task` (sub-task) or `sub_tasks` (Task) + project + comments + related_links + external_links + activity + agents. Single MCP round-trip; the client fans out the two reads in parallel. |
-| Items | `update_item` | `action: 'patch_fields' \| 'change_status' \| 'assign' \| 'add_comment' \| 'add_link' \| 'remove_link' \| 'add_external_link' \| 'remove_external_link'` | PATCH /api/{tasks,sub-tasks}/:id (patch_fields, per-type Zod — `spec_md` / `pr_url` / `worktree_branch` / `reporter_agent_id` are Task-only) or PATCH /api/{tasks,sub-tasks}/:id/status (change_status, status-machine guard) or PATCH /api/{tasks,sub-tasks}/:id/assign (assign, active-agent guard) or POST /api/comments (add_comment) or POST /api/issues/:type/:id/links (add_link) or DELETE /api/issues/links/:linkId (remove_link) or POST /api/issues/:type/:id/external-links (add_external_link, GitHub PR URL validation) or DELETE /api/issues/external-links/:linkId (remove_external_link). All branches preserve the prior audit-trail and SSE events. `change_status` / `assign` return 409 while a `running` workflow run holds the item (workflow item lock); agents report through the `atlas-outcome` block instead. `add_link` / `remove_link` / `add_external_link` forward `agent_id` as run-token agent (`principalAgentId`). |
-| Items | `delete_item` | `issue_type + id` | DELETE /api/{tasks,sub-tasks}/:id — deleting a Task drops its sub-tasks. Returns `{deleted: true, issue_type, id}`. |
-| Projects | `listProjects` | â€” | GET /api/projects |
-| Projects | `getProject` | â€” | GET /api/projects/:id |
-| Reminders | `crud_reminder` | `op: 'create' \| 'update' \| 'cancel' \| 'pause' \| 'resume' \| 'snooze'` | POST / PATCH / DELETE /api/reminders[/:id]; pause / resume PATCH `status`; snooze POST /api/reminders/:id/snooze (`minutes`) |
-| Reminders | `search_reminder` | optional `status` / `channel` / `since` filters | GET /api/reminders[?â€¦] |
-| Notifications | `sendExternalNotification` | â€” | POST /api/notifications/send-external (A09; one-shot Owner-bound notification via the configured external channel; held through quiet hours, logged as an `mcp_external` row in the Notification Log, never in the feed) |
+- `search_tools {query?, group?}` matches words against name, group, title and
+  description and returns `{name, group, risk, description, input_schema}`
+  (JSON Schema from the tool's Zod shape). It returns names only when more than
+  8 match.
+- `call_tool {name, args}` parses `args` with that tool's schema, then runs it.
+  An unknown name or bad args comes back as an error result.
 
-**Catalog totals:** 13 registered, all 13 in the picker. Per-group: AGENTS 3, ITEMS 5, PROJECTS 2, REMINDERS 2, NOTIFICATIONS 1.
+Each registration carries `audience` (`all`: agents over MCP and the
+assistant; `assistant`: the Atlas Assistant only), `risk` (`read` | `write` |
+`destructive`; destructive waits for approval in the assistant) and `core`.
+An agent's MCP connection searches and dispatches only `all` tools, so agent
+and workflow management never reaches a run. The API's authz still decides
+every call: agent writes need an org admin, workflow writes a project admin.
+Everything not exposed directly goes through `IApiClient.call(method, path, body)`.
 
-**Deleted outright in this consolidation:** `listAgentRuns` (zero agent-prompt
-refs; the REST route `GET /api/agents/:id/runs` stays for the Activity tab),
-plus the entire `tools/marketplace.ts` file (folded into `tools/agents.ts`).
-The legacy per-action tool names (`listAgents`, `addCommentToItem`,
-`transitionItemStatus`, `assignItem`, `updateItem`, `createItemLink`,
-`getItemFull`, `replyToItem`, `setReminder`, `listReminders`, etc.) are all
-mapped onto the consolidated tools above. The constitution's
-`FORBIDDEN_TOOLS_SECTION` was rewritten to forbid `crud_agent` actions
-instead of the now-deleted per-action tool names.
+| Group | Tool | Audience | Risk | What it does |
+|---|---|---|---|---|
+| SEARCH | `search` ★ | all | read | Find anything in Atlas |
+| SEARCH | `search_transcripts` | all | read | Search what agents said and did |
+| SEARCH | `get_dashboard` | assistant | read | What's going on |
+| ITEMS | `get_item` ★ | all | read | Read an item with its full context |
+| ITEMS | `create_task` | all | write | Create a Task |
+| ITEMS | `create_sub_task` ★ | all | write | Create a Sub-task under a Task |
+| ITEMS | `update_item_fields` ★ | all | write | Edit an item's fields |
+| ITEMS | `change_item_status` ★ | all | write | Change an item's status |
+| ITEMS | `assign_item` | all | write | Assign or unassign an item |
+| ITEMS | `add_comment` ★ | all | write | Comment on an item |
+| ITEMS | `link_items` | all | write | Link two items |
+| ITEMS | `unlink_items` | all | write | Remove a link between items |
+| ITEMS | `add_external_link` | all | write | Attach a pull request link |
+| ITEMS | `remove_external_link` | all | write | Remove a pull request link |
+| ITEMS | `prune_item_history` | all | destructive | Prune an item's agent history |
+| ITEMS | `delete_item` | all | destructive | Delete an item |
+| ITEMS | `edit_comment` | assistant | write | Edit a comment |
+| ITEMS | `delete_comment` | assistant | destructive | Delete a comment |
+| ITEMS | `list_labels` | all | read | List labels in use |
+| PROJECTS | `list_projects` | all | read | List projects |
+| PROJECTS | `get_project` | all | read | Get a project |
+| PROJECTS | `list_project_repos` | all | read | List a project's repos |
+| REMINDERS | `create_reminder` | all | write | Create a reminder |
+| REMINDERS | `update_reminder` | all | write | Edit a reminder |
+| REMINDERS | `pause_reminder` | all | write | Pause a reminder |
+| REMINDERS | `resume_reminder` | all | write | Resume a reminder |
+| REMINDERS | `snooze_reminder` | all | write | Snooze a reminder |
+| REMINDERS | `cancel_reminder` | all | write | Cancel a reminder |
+| REMINDERS | `search_reminders` | all | read | List reminders |
+| NOTIFICATIONS | `send_external_notification` | all | write | Send an external notification |
+| NOTIFICATIONS | `list_notifications` | assistant | read | List your notifications |
+| NOTIFICATIONS | `mark_notifications_read` | assistant | write | Mark all notifications read |
+| AGENTS | `list_agents` | all | read | List agents |
+| AGENTS | `get_agent` | all | read | Get an agent |
+| AGENTS | `get_agent_memory` | all | read | Read an agent's memory |
+| AGENTS | `update_agent_memory` | all | write | Write an agent's memory |
+| AGENTS | `list_cli_models` | assistant | read | List the CLI/model pairs agents can use |
+| AGENTS | `create_agent` | assistant | write | Create an agent |
+| AGENTS | `update_agent` | assistant | write | Edit an agent |
+| AGENTS | `set_agent_checklists` | assistant | write | Replace an agent's checklist |
+| AGENTS | `delete_agent` | assistant | destructive | Delete an agent |
+| AGENTS | `search_marketplace_agents` | assistant | read | Search the agent marketplace |
+| AGENTS | `get_marketplace_agent` | assistant | read | Get a marketplace agent |
+| AGENTS | `install_marketplace_agent` | assistant | write | Install a marketplace agent |
+| WORKFLOWS | `list_workflows` | assistant | read | List workflows |
+| WORKFLOWS | `get_workflow` | assistant | read | Get a workflow |
+| WORKFLOWS | `list_workflow_templates` | assistant | read | List workflow templates |
+| WORKFLOWS | `create_workflow_from_template` | assistant | write | Create a workflow from a template |
+| WORKFLOWS | `create_workflow` | assistant | write | Create a workflow |
+| WORKFLOWS | `update_workflow` | assistant | write | Edit a workflow |
+| WORKFLOWS | `delete_workflow` | assistant | destructive | Delete a workflow |
+| WORKFLOWS | `set_item_workflow` | assistant | write | Set a Task's workflow |
+| WORKFLOWS | `queue_items` | assistant | write | Queue Tasks for a workflow |
+| WORKFLOWS | `start_workflow_run` | assistant | write | Start a workflow run |
+| WORKFLOWS | `get_workflow_run` | assistant | read | Get a workflow run |
+| WORKFLOWS | `stop_workflow_run` | assistant | write | Stop a workflow run |
+| WORKFLOWS | `get_workflow_queue` | assistant | read | Show the workflow queue |
+| WORKFLOWS | `resume_workflow_run` | assistant | write | Continue a workflow run |
+| WORKFLOWS | `list_agent_runs` | all | read | List agent runs |
+| WORKFLOWS | `get_agent_run` | all | read | Get an agent run |
+| WORKFLOWS | `list_runners` | assistant | read | List your runners |
+
+`run_script` (PROJECTS, assistant, destructive) is added by the assistant itself
+(`packages/api/src/services/assistant/tools.ts`), because it runs on the
+person's runner rather than through a route.
 
 The intentionally **unexposed** surfaces:
 - Per `requirments_new.md` line 19: workspace settings (`/api/settings`), model registry (`/api/cli-models`), and notification settings.
@@ -1002,6 +1065,8 @@ The intentionally **unexposed** surfaces:
 | `032_gemini_cli.ts` | Wave 10 (ADR 0047): the `cli` CHECK on `agents`, `cli_models`, `cli_sessions` and `marketplace_agents` gains `gemini`; seeds `cli_models` `seed-gemini-pro` (`gemini-2.5-pro`, the default) and `seed-gemini-flash` (`gemini-3.5-flash`), `ON CONFLICT DO NOTHING`. `down` deletes the seeds and restores the four-value CHECK; it fails while a Gemini agent, session or marketplace agent exists. |
 | `034_opencode_cli.ts` | W10 Task 14 (ADR 0048): the four `cli` CHECKs gain `opencode`; seeds `cli_models` `seed-opencode-ollama-qwen` (`ollama/qwen2.5:7b`, the default; OpenCode models are `provider/model`). `down` deletes the seed row and drops only `opencode` from each CHECK (017's pattern); it fails while an OpenCode agent, session or marketplace agent exists. |
 | `035_cluster_wide_state.ts` | ADR 0041 decision 10 amended: `agent_test_runs.judging_at` (the judge claim across replicas; stale after 30 min), table `login_failures (key, failed_at)` (the break-glass throttle, pruned on write), `agent_runs.retry_at` (a crashed step's pending retry, started by the timer or the minute tick, claimed by clearing it). |
+| `036_assistant.ts` | ADR 0050: `org_settings.assistant_provider` (anthropic\|openai\|ollama, default anthropic), `assistant_model`, `assistant_api_key_enc`; `users.telegram_update_offset bigint` (next `getUpdates` offset); tables `chat_conversations` (text id, `user_id` FK cascade, `title`, `source` web\|telegram, `busy_until` turn lease; one telegram row per user, partial unique index), `chat_messages` (serial, role user\|assistant\|tool, `tool_calls` jsonb, `tool_call_id`, `tool_name`), `chat_approvals` (text id, `tool_name`, `args` jsonb, status pending\|approved\|rejected\|done\|failed, `result`, `decided_at`). |
+| `037_assistant_usage.ts` | ADR 0050: `chat_messages.input_tokens` / `output_tokens` (the provider's usage on an assistant reply; partial index on `created_at` where set), `org_settings.assistant_daily_token_limit` (positive int; null = no cap). |
 | `033_runner_environment.ts` | Wave 11 (ADR 0049): `projects.required_tools text[] NOT NULL DEFAULT '{}'` (dispatch waits for a runner reporting them) and `workflow_runs.park_hint jsonb NULL` (`IFailureHint`, the fix for a failed park). `down` drops both. |
 | `014_shared_runners.ts` | Wave 2: `runners.user_id` nullable (NULL = shared runner), `runners.labels text[]`, partial unique index `runners_shared_name_unique` on `(name) WHERE user_id IS NULL`, `workflows.runner_labels text[]`, `projects.shared_runners boolean` default false. Read by dispatch (`runnerFit`), registration (`approveDeviceCode`, `runnerByToken`) and Admin → Runners (ADR 0035). `down` deletes owner-less runners first. |
 | `013_jira_owner_index.ts` | Wave 1: partial index `idx_jira_issues_owner_user_id` on `jira_issues (owner_user_id) WHERE owner_user_id IS NOT NULL`, the FK `010_personal_jira` left unindexed (`hot-path-indexes.test.ts` fails on any FK without a leading index). `down` drops it. |

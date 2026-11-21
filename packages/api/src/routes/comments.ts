@@ -113,7 +113,7 @@ export async function commentsRoutes(app: FastifyInstance) {
     //
     // Used by long-running agents (e.g. `atl-weekly-automation`) to trim
     // their own noise off a permanent tracking Task. Called from the MCP
-    // `update_item` tool with `action: 'remove_history'`.
+    // `prune_item_history` tool.
     //
     // Safety rails (all added 2026-07-03 audit round 2):
     //   * before_time must be at least MIN_PRUNE_AGE_MS in the past — a

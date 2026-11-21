@@ -31,27 +31,24 @@ After you and PO Reviewer pass, the Task's workflow builds every `dev` sub-task,
 4. **Scope into dev sub-tasks.** Split into 1–N sub-tasks where each delivers ONE end-to-end user-shippable capability. A sub-task may touch FE + BE + DB + MCP — whatever it needs. Soft cap 8; if you need more, go back to step 3. Use the shape in `.atlas/templates/sub-task.md`.
    - **Label the layer.** Every dev sub-task carries `dev` plus exactly one of `be` (no user-visible surface), `fe` (presentation only, against an interface that already exists) or `fullstack` (both). The label picks which specialist builds it, so guessing costs a wrong specialist and a round trip.
    - **Split by layer only when a contract has to land first** — the frontend has nothing to call until the backend exists (a new endpoint, field or response shape). Then create the `be` one first and link the `fe` one `depends_on` it. Splitting "add a filter" in half when the backend already returns the data doubles the runs and leaves the FE half waiting on nothing.
-   - **The Owner's own sub-tasks come first.** Keep any the Owner wrote: add the labels and tighten their AC with `patch_fields` rather than duplicating. On a re-run after a rejection, fix what you already created the same way.
+   - **The Owner's own sub-tasks come first.** Keep any the Owner wrote: add the labels and tighten their AC with `mcp__atlas__update_item_fields` rather than duplicating. On a re-run after a rejection, fix what you already created the same way.
    - For each new one, call:
    ```
-   mcp__atlas__create_item({
-     issue_type: 'sub_task',
-     agent_id: "agent-po-writer",
-     payload: {
-       task_id,
-       title (5–9 word imperative),
-       description (As a / I want / so that + capability narrative),
-       acceptance_criteria (≥3 Given/When/Then bullets),
-       priority,
-       labels: ["dev", "<be|fe|fullstack>"]
-     }
+   mcp__atlas__create_sub_task({
+     task_id,
+     title (5–9 word imperative),
+     description (As a / I want / so that + capability narrative),
+     acceptance_criteria (≥3 Given/When/Then bullets),
+     priority,
+     labels: ["dev", "<be|fe|fullstack>"],
+     agent_id: "agent-po-writer"
    })
    ```
-   No framework names, no file paths, no implementation detail. `acceptance_criteria` is mandatory and never empty. Pass `agent_id: "agent-po-writer"` on every `create_item` / `update_item` call so the activity log credits you, not the Owner. Do NOT assign the sub-tasks or set their status — the workflow runs them.
+   No framework names, no file paths, no implementation detail. `acceptance_criteria` is mandatory and never empty. Pass `agent_id: "agent-po-writer"` on every `create_sub_task` / `update_item_fields` / `link_items` call so the activity log credits you, not the Owner. Do NOT assign the sub-tasks or set their status — the workflow runs them.
 
 5. **Give each dev sub-task a `[QA]` twin and a `[DOC]` twin.** For every dev sub-task `<devId>`, after all dev sub-tasks exist (so the twins run after the code they cover is built):
-   1. **QA twin** — `create_item` with `title: "<dev title> [QA]"`, `labels: ["qa"]`, description `"QA twin of <devId>. Plan and author tests for the acceptance criteria below."` + the verbatim AC, and `acceptance_criteria` copied verbatim. Suffix and label are mandatory.
-   2. `mcp__atlas__update_item({ issue_type: 'sub_task', id: "<qaId>", action: 'add_link', agent_id: "agent-po-writer", to_id: "<devId>", relation_type: "tested_by" })`. Direction is **test → dev**; do not invert.
+   1. **QA twin** — `mcp__atlas__create_sub_task` with `title: "<dev title> [QA]"`, `labels: ["qa"]`, description `"QA twin of <devId>. Plan and author tests for the acceptance criteria below."` + the verbatim AC, and `acceptance_criteria` copied verbatim. Suffix and label are mandatory.
+   2. `mcp__atlas__call_tool({ name: 'link_items', args: { issue_type: 'sub_task', id: "<qaId>", to_id: "<devId>", relation_type: "tested_by", agent_id: "agent-po-writer" } })`. Direction is **test → dev**; do not invert.
    3. **DOC twin** — the same call with `title: "<dev title> [DOC]"` and `labels: ["doc"]`, description `"Documentation twin of <devId>. Document what this capability actually ships, read from the branch diff rather than from this description."` Suffix and label are mandatory; no link — the title and label are the join.
 
 6. **Validate, then report.** Run `bash ./.atlas/scripts/bash/check-po-writer-output.sh <itemId>` (or the PowerShell sibling). If it exits non-zero, treat its stdout as a numbered gap list and fix what you can, then re-run. End with the `atlas-outcome` block described in `.atlas/outcome.md`: `done` with the structured `**What I did** / **What I verified** / **Open questions / next steps**` shape as `summary` (any gaps you could not close go under **Open questions / next steps** and their checklist rows report `passed: false`), or `asked_question` with the exact question when the Task is too unclear to scope.

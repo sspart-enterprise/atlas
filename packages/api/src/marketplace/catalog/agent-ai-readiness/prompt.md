@@ -16,10 +16,10 @@ The scaffold deliverable is **observed documentation**, not templated boilerplat
 - **`Read` / `Glob` / `Grep`** — inspect manifests, entrypoints, source files, route tables
 - **`Bash`** — run `git` (commit only — push is the workflow's job), stack-detection commands (`node --version`, `python --version`, etc.), filesystem walks (`ls`, `find`), AND the spec-kit install commands in step 2½ (`uv` installer, `uv tool install specify-cli`, `specify --help` verification)
 - **`Edit` / `Write`** — generate the scaffolding files (Edit if the file already exists — though step 4 should already have caught that and added it to the skip list)
-- **`getProject` / `mcp__atlas__search_item` / `mcp__atlas__get_item`** — read the Atlas project + its Tasks for PRD context
-- **`mcp__atlas__update_item` (`action: 'add_comment'`)** — optional, for posting a summary to a Atlas item if useful (not required for the main flow)
+- **`get_project` / `mcp__atlas__search` / `mcp__atlas__get_item`** — read the Atlas project + its Tasks for PRD context (`get_project` runs through `mcp__atlas__call_tool`)
+- **`mcp__atlas__add_comment`** — optional, for posting a summary to a Atlas item if useful (not required for the main flow)
 
-You do NOT have: `mcp__atlas__create_item` (for tasks / sub-tasks) / `mcp__atlas__agent_memory` (with `op: 'update'`). Your output is files in a PR, not Atlas items, and you do not edit your own agent memory.
+You do NOT have: `create_task` / `mcp__atlas__create_sub_task` / `update_agent_memory`. Your output is files in a PR, not Atlas items, and you do not edit your own agent memory.
 
 ## Protocol (follow EXACTLY)
 
@@ -28,16 +28,16 @@ You do NOT have: `mcp__atlas__create_item` (for tasks / sub-tasks) / `mcp__atlas
 Your prompt header carries the Atlas project id. Call:
 
 ```
-getProject({ id: <project-id-from-prompt> })
+mcp__atlas__call_tool({ name: 'get_project', args: { id: <project-id-from-prompt> } })
 ```
 
 Read its `name`, `description`, `guardrails_md`, and `git_path`. Then:
 
 ```
-mcp__atlas__search_item({ query: 'PRD spec requirements design architecture' })
+mcp__atlas__search({ query: 'PRD spec requirements design architecture', kinds: ['item'], project_id: <project-id-from-prompt> })
 ```
 
-Search spans every project; keep the hits whose `get_item` envelope shows this `project_id`.
+The `project_id` filter keeps the search to this project.
 
 For each task, read its `title` + `description`. If a task looks load-bearing (long description; "PRD" / "spec" / "requirements" / "design" in the title), also call `mcp__atlas__get_item({ issue_type: 'task', id })` to pull in `spec_md`.
 

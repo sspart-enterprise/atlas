@@ -91,3 +91,44 @@ export async function verifySessionToken(token: string): Promise<IRunClaims | nu
     if (row?.status !== 'active' || row.user_id !== claims.user_id) return null;
     return { run_id: claims.session_id, agent_id: '', user_id: claims.user_id, project_id: claims.project_id, exp: claims.exp };
 }
+
+// ADR 0050 — an Atlas Assistant turn gets a chat-scoped token tied to its
+// user, so the tools it calls go through the same routes and role checks as
+// the person would. It is minted per turn and stops working once the
+// conversation is deleted. Same signature scheme, its own prefix and subkey.
+const CHAT_PREFIX = 'atc_';
+export const CHAT_TOKEN_TTL_MS = 10 * 60_000;
+
+export interface IChatClaims {
+    conversation_id: string;
+    user_id: string;
+}
+
+function signChat(payload: string): string {
+    return createHmac('sha256', deriveSubkey('chat-token')).update(payload).digest('base64url');
+}
+
+export function isChatToken(token: string): boolean {
+    return token.startsWith(CHAT_PREFIX);
+}
+
+export function mintChatToken(claims: IChatClaims, ttlMs = CHAT_TOKEN_TTL_MS): string {
+    const payload = Buffer.from(JSON.stringify({ ...claims, exp: Date.now() + ttlMs })).toString('base64url');
+    return `${CHAT_PREFIX}${payload}.${signChat(payload)}`;
+}
+
+/** As a `run` principal's claims (no agent, no project), or null for a forged, expired or deleted conversation's token. */
+export async function verifyChatToken(token: string): Promise<IRunClaims | null> {
+    if (!isChatToken(token)) return null;
+    const [payload, sig] = token.slice(CHAT_PREFIX.length).split('.');
+    if (!payload || !sig) return null;
+    const expected = Buffer.from(signChat(payload));
+    const given = Buffer.from(sig);
+    if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+    // A payload with a valid signature is JSON this server wrote.
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as IChatClaims & { exp: number };
+    if (typeof claims.exp !== 'number' || claims.exp <= Date.now()) return null;
+    const row = await db.selectFrom('chat_conversations').select('user_id').where('id', '=', claims.conversation_id).executeTakeFirst();
+    if (row?.user_id !== claims.user_id) return null;
+    return { run_id: claims.conversation_id, agent_id: '', user_id: claims.user_id, project_id: null, exp: claims.exp, via: 'assistant' };
+}

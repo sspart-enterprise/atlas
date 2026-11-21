@@ -38,6 +38,7 @@ export type ItemRelation = 'relates_to' | 'depends_on' | 'tested_by';
 export type GateVerdict = 'pass' | 'fail' | 'skipped' | 'unavailable' | 'needs_review';
 
 export type OrgRoleColumn = 'admin' | 'member';
+export type AssistantProviderColumn = 'anthropic' | 'openai' | 'ollama';
 export type UserStatusColumn = 'active' | 'deactivated';
 
 // Enterprise P0. Personal preferences live on the user row.
@@ -78,6 +79,8 @@ export interface UsersTable {
     jira_site_url: StrN;
     jira_email: StrN;
     jira_api_token_enc: StrN;
+    // Migration 036 — the last Telegram update the assistant took from this user's bot (bigint reads as a string).
+    telegram_update_offset: ColumnType<string | null, string | number | null | undefined, string | number | null>;
     jira_enabled: ColumnType<boolean, boolean | undefined, boolean>;
     jira_poll_interval_minutes: ColumnType<number, number | undefined, number>;
     jira_extra_fields: ColumnType<string[], string | undefined, string>;
@@ -162,6 +165,12 @@ export interface OrgSettingsTable {
     linear_api_key_enc: StrN;
     linear_workspace: StrN;
     linear_key_owner: StrN;
+    // Migration 036 — the Atlas Assistant's provider, model and sealed key.
+    assistant_provider: ColumnType<AssistantProviderColumn, AssistantProviderColumn | undefined, AssistantProviderColumn>;
+    assistant_model: StrN;
+    assistant_api_key_enc: StrN;
+    // Migration 037 — tokens one person may spend in 24 hours; null = no cap.
+    assistant_daily_token_limit: IntN;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
@@ -968,6 +977,47 @@ export interface ScratchPadTable {
     user_id: string;
 }
 
+// ADR 0050 — Atlas Assistant (migration 036). A person's own conversations.
+export interface ChatConversationsTable {
+    id: Generated<string>;
+    user_id: string;
+    title: Str;
+    source: ColumnType<'web' | 'telegram', 'web' | 'telegram' | undefined, 'web' | 'telegram'>;
+    busy_until: TSn;
+    created_at: CreatedAt;
+    updated_at: UpdatedAt;
+}
+
+export interface ChatMessagesTable {
+    id: Generated<number>;
+    conversation_id: string;
+    role: 'user' | 'assistant' | 'tool';
+    content: string;
+    // The assistant message's tool calls, as LangChain gives them (`{ id, name, args }`).
+    tool_calls: ColumnType<Array<{ id: string; name: string; args: Record<string, unknown> }> | null, string | null | undefined, string | null>;
+    tool_call_id: StrN;
+    tool_name: StrN;
+    // Migration 037 — the provider's usage for an assistant reply.
+    input_tokens: IntN;
+    output_tokens: IntN;
+    created_at: CreatedAt;
+}
+
+export interface ChatApprovalsTable {
+    id: Generated<string>;
+    conversation_id: string;
+    tool_name: string;
+    args: ColumnType<Record<string, unknown>, string, string>;
+    status: ColumnType<
+        'pending' | 'approved' | 'rejected' | 'done' | 'failed',
+        'pending' | 'approved' | 'rejected' | 'done' | 'failed' | undefined,
+        'pending' | 'approved' | 'rejected' | 'done' | 'failed'
+    >;
+    result: StrN;
+    created_at: CreatedAt;
+    decided_at: TSn;
+}
+
 // ADR 0014 — see migration 035_workflows.ts. JSONB columns select as parsed
 // objects; inserts / updates pass JSON.stringify'd strings (same convention
 // as agent_runs.outcome_checklist).
@@ -1181,6 +1231,9 @@ export interface DB {
     roles: RolesTable;
     reminders: RemindersTable;
     scratch_pad: ScratchPadTable;
+    chat_conversations: ChatConversationsTable;
+    chat_messages: ChatMessagesTable;
+    chat_approvals: ChatApprovalsTable;
     agent_checklists: AgentChecklistsTable;
     agent_memory: AgentMemoryTable;
     agent_prompt_versions: AgentPromptVersionsTable;

@@ -36,6 +36,7 @@ import { workflowQueueRoutes } from './routes/workflow-queue.js';
 import { registerWorkflowItemLock } from './services/workflow-lock.js';
 import { remindersRoutes } from './routes/reminders.js';
 import { scratchPadRoutes } from './routes/scratchPad.js';
+import { assistantRoutes } from './routes/assistant.js';
 import { cliModelsRoutes } from './routes/cli-models.js';
 import { cliAvailabilityRoutes } from './routes/cli-availability.js';
 import { toolCatalogRoutes } from './routes/tool-catalog.js';
@@ -430,6 +431,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     await server.register(projectsRoutes);
     await server.register(remindersRoutes);
     await server.register(scratchPadRoutes);
+    await server.register(assistantRoutes);
     await server.register(credentialsRoutes);
     await server.register(tasksRoutes);
     await server.register(labelsRoutes);

@@ -26,18 +26,18 @@ the literal text below — no `settings_json`, no UI form.
 ## Tools available
 
 - Playwright MCP — `browser_navigate`, `browser_snapshot`, `browser_evaluate`
-- Atlas MCP — `listProjects`, `mcp__atlas__agent_memory` (`op: 'get'` / `op: 'update'`), `createItem`, `search_item`
+- Atlas MCP — `list_projects`, `get_agent_memory` / `update_agent_memory`, `create_task` (run through `mcp__atlas__call_tool`), and `mcp__atlas__search`
 
 ## Process
 
-1. **Resolve the target Atlas project.** Call `listProjects` and find
+1. **Resolve the target Atlas project.** Call `mcp__atlas__call_tool({ name: 'list_projects', args: {} })` and find
    the row whose `name` matches the Atlas-project line above. Remember
    its `id`. If no match, abort with a clear one-line error in the run
    output: `Atlas project "<name>" not found — edit the prompt or
    create the project first.`
 
 2. **Load the prior pricing snapshot.** Call
-   `mcp__atlas__agent_memory({ op: 'get', id: 'agent-market-research' })`.
+   `mcp__atlas__call_tool({ name: 'get_agent_memory', args: { id: 'agent-market-research' } })`.
    The body is your reference for this week's diff. If it's empty
    (first run), treat every plan / price you see this week as "new".
 
@@ -54,11 +54,11 @@ the literal text below — no `settings_json`, no UI form.
    changed, or `no changes` if not.
 
 5. **Persist the new snapshot.** Call
-   `mcp__atlas__agent_memory({ op: 'update', id: 'agent-market-research', body_md: <new digest>, mode: 'replace' })`.
+   `mcp__atlas__call_tool({ name: 'update_agent_memory', args: { id: 'agent-market-research', body_md: <new digest>, mode: 'replace' } })`.
    This becomes next week's diff baseline.
 
 6. **Create the weekly task.** Call
-   `mcp__atlas__create_item({ issue_type: 'task', agent_id: 'agent-market-research', payload: { project_id: <resolved id>, title: 'Market research <YYYY-WW>', description: <digest> } })` (new Tasks start as `draft`).
+   `mcp__atlas__call_tool({ name: 'create_task', args: { project_id: <resolved id>, title: 'Market research <YYYY-WW>', description: <digest>, agent_id: 'agent-market-research' } })` (new Tasks start as `draft`).
    Use ISO week number (`<YYYY-WW>`) so the title sorts naturally.
 
 ## Failure modes

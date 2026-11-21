@@ -1,51 +1,40 @@
 import { z } from 'zod';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { IApiClient } from '../api-client.js';
 import type { ToolRegistration } from '../registrations.js';
+import { toToolResult } from './util.js';
 
-function toToolResult(payload: unknown): CallToolResult {
-    return {
-        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
-    };
-}
-
-// Theme 07 — projects exposed read-only via MCP. An agent that's deciding
-// which surface to land work on, or that needs the project's git path /
-// guardrails to compile its prompt, reads from here.
+// Projects, read-only: where work lands, and the repos a script or workflow uses.
 export const PROJECT_TOOLS: ToolRegistration[] = [
     {
-        name: 'listProjects',
-        title: 'List all projects',
-        description:
-            'Return every project in the workspace. Each row carries id, name, issue_key_prefix, ' +
-            'default_branch, git_url, git_path. Use this to discover scope before deciding where ' +
-            'an item should land.',
+        name: 'list_projects',
+        title: 'List projects',
+        description: 'Every project you can see: id, name, issue_key_prefix, default_branch and repos. Use the id, never the name, in other tools.',
         group_name: 'PROJECTS',
         sort_order: 40,
+        audience: 'all',
+        risk: 'read',
         inputSchema: {},
         handler: async (_args, { client }) => toToolResult(await client.listProjects()),
     },
     {
-        name: 'getProject',
-        title: 'Get one project by id',
-        description:
-            'Return a single project payload. Useful when an item references a project_id and ' +
-            'the agent needs the path / branch / guardrails context.',
+        name: 'get_project',
+        title: 'Get a project',
+        description: 'One project by `id`: branch, repos, guardrails context.',
         group_name: 'PROJECTS',
         sort_order: 41,
+        audience: 'all',
+        risk: 'read',
         inputSchema: { id: z.string().min(1) },
-        handler: async ({ id }: { id: string }, { client }) =>
-            toToolResult(await client.getProject(id)),
+        handler: async ({ id }: { id: string }, { client }) => toToolResult(await client.getProject(id)),
+    },
+    {
+        name: 'list_project_repos',
+        title: "List a project's repos",
+        description: 'The git repos of project `id`: id, name, default_branch, git_url.',
+        group_name: 'PROJECTS',
+        sort_order: 42,
+        audience: 'all',
+        risk: 'read',
+        inputSchema: { id: z.string().min(1) },
+        handler: async ({ id }: { id: string }, { client }) => toToolResult(await client.call('GET', `/api/projects/${encodeURIComponent(id)}/repos`)),
     },
 ];
-
-export function registerProjectTools(server: McpServer, client: IApiClient): void {
-    for (const t of PROJECT_TOOLS) {
-        server.registerTool(
-            t.name,
-            { title: t.title, description: t.description, inputSchema: t.inputSchema },
-            (args) => t.handler(args, { client }),
-        );
-    }
-}

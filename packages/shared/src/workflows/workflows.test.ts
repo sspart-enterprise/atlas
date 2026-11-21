@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
     WorkflowGraphSchema,
+    WorkflowStepSchema,
+    WorkflowStepsError,
+    buildWorkflowGraph,
     validateWorkflowGraph,
     type IWorkflowEdge,
     type IWorkflowGraph,
@@ -249,5 +252,40 @@ describe('validateWorkflowGraph', () => {
         expect(errorsOf(graph)).toEqual([
             'coder: Pass connections form a loop; loop back with a fail connection instead',
         ]);
+    });
+});
+
+describe('buildWorkflowGraph (ADR 0051)', () => {
+    it('lays steps out top to bottom on pass edges, with a fail loop back', () => {
+        const graph = buildWorkflowGraph([{ agent_id: 'coder' }, { script: 'npm test', label: 'Tests', on_fail: 0 }, { owner: true }]);
+        expect(graph.nodes.map((n) => [n.type, n.position.y])).toEqual([
+            ['start', 0],
+            ['agent', 140],
+            ['script', 280],
+            ['owner', 420],
+            ['end', 560],
+        ]);
+        expect(graph.nodes[2]).toMatchObject({ command: 'npm test', label: 'Tests' });
+        expect(graph.edges.filter((e) => e.kind === 'fail')).toEqual([{ id: 'fail-step-2', source: 'step-2', target: 'step-1', kind: 'fail' }]);
+        expect(validateWorkflowGraph(graph)).toEqual([]);
+        expect(WorkflowGraphSchema.safeParse(graph).success).toBe(true);
+    });
+
+    it('builds a Sub-tasks step and an unlabelled script', () => {
+        const graph = buildWorkflowGraph([{ subtasks: 'sub-wf', label: 'backend' }, { script: 'make' }]);
+        expect(graph.nodes[1]).toMatchObject({ type: 'subtasks', sub_workflow_id: 'sub-wf', label: 'backend' });
+        expect(graph.nodes[2]).not.toHaveProperty('label');
+        expect(validateWorkflowGraph(graph, 'item')).toEqual([]);
+        expect(buildWorkflowGraph([{ subtasks: 'x' }]).nodes[1]).not.toHaveProperty('label');
+    });
+
+    it('refuses an on_fail that names itself or no step', () => {
+        expect(() => buildWorkflowGraph([{ agent_id: 'a', on_fail: 0 }])).toThrow(WorkflowStepsError);
+        expect(() => buildWorkflowGraph([{ agent_id: 'a', on_fail: 3 }])).toThrow(/on_fail/);
+    });
+
+    it('validates step shapes', () => {
+        expect(WorkflowStepSchema.safeParse({ agent_id: 'a', command: 'x' }).success).toBe(false);
+        expect(WorkflowStepSchema.safeParse({ owner: true }).success).toBe(true);
     });
 });

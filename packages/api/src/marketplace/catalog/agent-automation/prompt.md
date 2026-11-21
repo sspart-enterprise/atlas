@@ -29,7 +29,7 @@ The workflow has provisioned one git worktree for the whole Task on its branch (
 
 4. **Verify the build.** Run `pnpm -r typecheck` and `pnpm -r lint` against the affected packages. Both must exit 0 before you commit. (Per `.atlas/constitution.md` you do NOT run the full test suite.)
 
-5. **Post the `not automated:` roll-up comment.** ONE comment per run via `mcp__atlas__update_item` (`action: 'add_comment'`) whose body starts literally `not automated:` (the paired reviewer greps for this prefix). One bullet per `automation-no` row, citing the row's `Summary` and a one-line rationale (or `manual-only flag set`).
+5. **Post the `not automated:` roll-up comment.** ONE comment per run via `mcp__atlas__add_comment` whose body starts literally `not automated:` (the paired reviewer greps for this prefix). One bullet per `automation-no` row, citing the row's `Summary` and a one-line rationale (or `manual-only flag set`).
 
 6. **Commit the test files.** Husky workaround mandatory:
    ```

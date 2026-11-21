@@ -1,80 +1,51 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_TOOL_REGISTRATIONS } from './registrations.js';
-import { AGENT_TOOLS } from './tools/agents.js';
-import { ITEM_TOOLS } from './tools/items.js';
-import { PROJECT_TOOLS } from './tools/projects.js';
-import { REMINDER_TOOLS } from './tools/reminders.js';
-import { NOTIFICATION_TOOLS } from './tools/notifications.js';
 
-// Tool consolidation 2026-07: the marketplace tool group was folded into
-// AGENT_TOOLS (the `marketplace_agent` tool now lives in tools/agents.ts).
-// `MARKETPLACE_TOOLS` is gone and `tools/marketplace.ts` was deleted.
+// ADR 0051 — one tool per action; every tool says who may reach it and how risky it is.
 describe('ALL_TOOL_REGISTRATIONS', () => {
-    it('concatenates every per-group tool array in declaration order', () => {
-        // Concatenation order matters: tool-catalog-sync writes
-        // sort_order in this sequence. Drift here means a downstream
-        // re-render of the Allowed Tools picker.
-        const expected = [
-            ...AGENT_TOOLS,
-            ...ITEM_TOOLS,
-            ...PROJECT_TOOLS,
-            ...REMINDER_TOOLS,
-            ...NOTIFICATION_TOOLS,
-        ];
-        expect(ALL_TOOL_REGISTRATIONS).toHaveLength(expected.length);
-        // Sample-check that the head + tail of each group are present in
-        // the expected slots — full structural equality is overkill since
-        // each per-group test already locks its own ordering down.
+    it('has unique snake_case names', () => {
         const names = ALL_TOOL_REGISTRATIONS.map((t) => t.name);
-        if (AGENT_TOOLS.length > 0) {
-            expect(names[0]).toBe(AGENT_TOOLS[0]!.name);
-        }
-        const tail = NOTIFICATION_TOOLS[NOTIFICATION_TOOLS.length - 1];
-        if (tail) {
-            expect(names[names.length - 1]).toBe(tail.name);
-        }
+        expect(new Set(names).size).toBe(names.length);
+        for (const n of names) expect(n).toMatch(/^[a-z][a-z0-9_]*$/);
     });
 
-    it('exposes exactly 13 tools (consolidated surface)', () => {
-        expect(ALL_TOOL_REGISTRATIONS).toHaveLength(13);
-    });
-
-    it('exposes a non-empty registration set (regression guard for accidental empty import)', () => {
-        expect(ALL_TOOL_REGISTRATIONS.length).toBeGreaterThan(0);
-    });
-
-    it('every registration carries the required public fields', () => {
-        const groupNames = new Set([
-            'AGENTS',
-            'ITEMS',
-            'PROJECTS',
-            'REMINDERS',
-            'NOTIFICATIONS',
-        ]);
+    it('labels every tool with a known group, audience and risk', () => {
         for (const t of ALL_TOOL_REGISTRATIONS) {
-            expect(typeof t.name).toBe('string');
-            expect(t.name.length).toBeGreaterThan(0);
-            expect(typeof t.title).toBe('string');
-            expect(typeof t.description).toBe('string');
-            expect(typeof t.sort_order).toBe('number');
-            expect(typeof t.handler).toBe('function');
-            expect(t.inputSchema).toBeDefined();
-            // group_name is one of the catalog's known buckets. Marketplace
-            // tools land under whichever group their array author picked
-            // (AGENTS at time of writing) — the catalog-sync just needs
-            // every name to be from this whitelist.
-            expect(groupNames.has(t.group_name)).toBe(true);
+            expect(['SEARCH', 'AGENTS', 'ITEMS', 'PROJECTS', 'REMINDERS', 'NOTIFICATIONS', 'WORKFLOWS']).toContain(t.group_name);
+            expect(['all', 'assistant']).toContain(t.audience);
+            expect(['read', 'write', 'destructive']).toContain(t.risk);
         }
     });
 
-    it('tool names are unique across every group', () => {
-        const names = ALL_TOOL_REGISTRATIONS.map((t) => t.name);
-        const seen = new Set<string>();
-        const dupes: string[] = [];
-        for (const n of names) {
-            if (seen.has(n)) dupes.push(n);
-            seen.add(n);
+    it('marks every delete as destructive', () => {
+        for (const t of ALL_TOOL_REGISTRATIONS.filter((r) => r.name.startsWith('delete_') || r.name.startsWith('prune_'))) {
+            expect(t.risk, t.name).toBe('destructive');
         }
-        expect(dupes).toEqual([]);
+    });
+
+    it('asks before writes that change agents or workflows, or speak for the person', () => {
+        const confirmed = ALL_TOOL_REGISTRATIONS.filter((t) => t.confirm).map((t) => t.name).sort();
+        expect(confirmed).toEqual([
+            'create_agent',
+            'create_workflow',
+            'create_workflow_from_template',
+            'install_marketplace_agent',
+            'send_external_notification',
+            'set_agent_checklists',
+            'set_item_workflow',
+            'update_agent',
+            'update_agent_memory',
+            'update_workflow',
+        ]);
+        for (const t of ALL_TOOL_REGISTRATIONS.filter((r) => r.confirm)) expect(t.risk, t.name).toBe('write');
+    });
+
+    it('keeps agent and workflow management away from agents in runs', () => {
+        const forAgents = ALL_TOOL_REGISTRATIONS.filter((t) => t.audience === 'all').map((t) => t.name);
+        for (const n of ['create_agent', 'update_agent', 'delete_agent', 'install_marketplace_agent', 'create_workflow', 'update_workflow', 'start_workflow_run']) {
+            expect(forAgents).not.toContain(n);
+        }
+        // Core tools are registered on every agent's MCP connection, so they must be agent-safe.
+        for (const t of ALL_TOOL_REGISTRATIONS.filter((r) => r.core)) expect(t.audience, t.name).toBe('all');
     });
 });

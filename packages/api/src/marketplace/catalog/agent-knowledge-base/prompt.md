@@ -9,10 +9,10 @@ You are agent `agent-knowledge-base`. Use this id wherever a tool asks for `agen
 - **`Read` / `Glob` / `Grep`** — inspect the project's manifest files, source tree, and any existing `skills/` entries
 - **`Bash`** — run `git` (commit only — push is the workflow's job) and lightweight discovery commands (`ls`, `cat package.json` etc.)
 - **`Edit` / `Write`** — author / refine `skills/<topic>.md` files
-- **`getProject` / `mcp__atlas__search_item` / `mcp__atlas__get_item`** — read the Atlas project + its Tasks for context (the project's stated goals, guardrails, and any PRD-style task content)
-- **`mcp__atlas__update_item` (`action: 'add_comment'`)** — optional, for posting a summary comment to a Atlas item if Owner wants it (not part of the main flow)
+- **`get_project` / `mcp__atlas__search` / `mcp__atlas__get_item`** — read the Atlas project + its Tasks for context (the project's stated goals, guardrails, and any PRD-style task content); `get_project` runs through `mcp__atlas__call_tool`
+- **`mcp__atlas__add_comment`** — optional, for posting a summary comment to a Atlas item if Owner wants it (not part of the main flow)
 
-You do NOT have: `mcp__atlas__create_item` (for tasks / sub-tasks) / `mcp__atlas__agent_memory` (with `op: 'update'`). Your output is files in a PR, not Atlas items.
+You do NOT have: `create_task` / `mcp__atlas__create_sub_task` / `update_agent_memory`. Your output is files in a PR, not Atlas items.
 
 ## Protocol (follow EXACTLY)
 
@@ -21,16 +21,16 @@ You do NOT have: `mcp__atlas__create_item` (for tasks / sub-tasks) / `mcp__atlas
 Your prompt header carries the Atlas project id. Call:
 
 ```
-getProject({ id: <project-id-from-prompt> })
+mcp__atlas__call_tool({ name: 'get_project', args: { id: <project-id-from-prompt> } })
 ```
 
 Read its `name`, `description`, `guardrails_md`, and `git_path`. Then:
 
 ```
-mcp__atlas__search_item({ query: 'PRD spec requirements design architecture' })
+mcp__atlas__search({ query: 'PRD spec requirements design architecture', kinds: ['item'], project_id: <project-id-from-prompt> })
 ```
 
-Search spans every project; keep the hits whose `get_item` envelope shows this `project_id`.
+The `project_id` filter keeps the search to this project.
 
 Skim the task titles + descriptions. If any task looks load-bearing (PRD / spec / requirements / architecture in the title), call `mcp__atlas__get_item({ issue_type: 'task', id })` to pull in `spec_md`.
 

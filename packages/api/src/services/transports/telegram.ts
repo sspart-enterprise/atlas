@@ -1,9 +1,9 @@
 import { TRANSPORT_TIMEOUT_MS, type ExternalNotificationTransport } from './types.js';
 
-const TELEGRAM_MAX_CHARS = 4096;
+export const TELEGRAM_MAX_CHARS = 4096;
 
 // Test hook: the e2e suite points this at a local fake so Send Test runs offline.
-function telegramApiBase(): string {
+export function telegramApiBase(): string {
     return (process.env['ATLAS_TELEGRAM_API_BASE'] ?? 'https://api.telegram.org').replace(/\/$/, '');
 }
 

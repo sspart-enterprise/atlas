@@ -155,13 +155,13 @@ describe('createApiClient — agent endpoints', () => {
         expect(err.bodySnippet).toBe('');
     });
 
-    it('truncates the error snippet at 200 chars', async () => {
-        const long = 'x'.repeat(500);
+    it('truncates the error snippet at 2000 chars', async () => {
+        const long = 'x'.repeat(5000);
         vi.spyOn(globalThis, 'fetch').mockResolvedValue(
             new Response(long, { status: 400, headers: { 'content-type': 'text/plain' } })
         );
         const err = await createApiClient(config).listAgents().catch((e) => e);
-        expect(err.bodySnippet.length).toBe(200);
+        expect(err.bodySnippet.length).toBe(2000);
     });
 
     it('aborts the request when the configured timeout fires', async () => {
@@ -877,5 +877,22 @@ describe('AtlasApiError', () => {
     it('does not prefix 5xx messages', () => {
         const e = new AtlasApiError(503, 'http://x/y', 'gateway');
         expect(e.message.startsWith('[atlas-api-')).toBe(false);
+    });
+});
+
+describe('createApiClient — call (ADR 0051)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('sends any method to any route, with a JSON body only when given', async () => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{"ok":1}', { status: 200 }));
+        const client = createApiClient(config);
+        expect(await client.call('GET', '/api/cli-models')).toEqual({ ok: 1 });
+        await client.call('PUT', '/api/items/t1/workflow', { workflow_id: null });
+        const [, getInit] = fetchSpy.mock.calls[0] as [string, RequestInit];
+        const [putUrl, putInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
+        expect(getInit.method).toBe('GET');
+        expect(getInit.body).toBeUndefined();
+        expect(putUrl).toMatch(/\/api\/items\/t1\/workflow$/);
+        expect(putInit).toMatchObject({ method: 'PUT', body: '{"workflow_id":null}' });
     });
 });
