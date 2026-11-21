@@ -16,7 +16,7 @@ test('tabs: reachable by Tab, switch with the arrow keys and Enter', async ({ pa
     await expect(page).toHaveURL(/tab=notifications/);
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/tab=help/);
+    await expect(page).toHaveURL(/tab=jira/);
 });
 
 test('display name saves with Enter alone', async ({ page, request }) => {

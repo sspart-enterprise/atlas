@@ -5,8 +5,8 @@ const TABS = [
     { label: 'Profile',       key: 'profile'       },
     { label: 'Notifications', key: 'notifications' },
     { label: 'Jira',          key: 'jira'          },
-    { label: 'Help & About',  key: 'help'          },
 ] as const;
+// Help & About is its own page now (/about); ?tab=help redirects there.
 
 test.describe('/settings tabs', () => {
     test('each tab is selectable', async ({ page }) => {
