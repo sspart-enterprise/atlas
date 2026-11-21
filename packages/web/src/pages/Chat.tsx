@@ -182,12 +182,14 @@ function Thread({ id }: { id: string }) {
     const [text, setText] = useState('');
     const [waiting, setWaiting] = useState(false);
     const end = useRef<HTMLDivElement>(null);
-    const lastRole = data?.messages.at(-1)?.role;
+    const last = data?.messages.at(-1);
+    // An assistant message that calls tools is mid-turn; the reply is the one without calls.
+    const turnDone = last?.role === 'assistant' && !last.tool_calls?.length;
 
     // The turn is over once an assistant message lands after ours.
     useEffect(() => {
-        if (lastRole === 'assistant') setWaiting(false);
-    }, [lastRole, data?.messages.length]);
+        if (turnDone) setWaiting(false);
+    }, [turnDone, data?.messages.length]);
     useEffect(() => {
         end.current?.scrollIntoView?.({ block: 'end' });
     }, [data?.messages.length, data?.approvals.length, streaming]);

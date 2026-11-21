@@ -9,7 +9,7 @@ import { closeTestDb, testDb, truncateAll } from '../../../tests/_pg-db.js';
 import { insertProject } from '../../../tests/_items.js';
 import { mintChatToken, verifyChatToken } from '../run-token.js';
 import { seal } from '../user-preferences.js';
-import { runTurn } from './agent.js';
+import { runTurn, textOf, toLangChain } from './agent.js';
 import { conversationsService } from './conversations.js';
 import { setChatModelFactoryForTests } from './settings.js';
 import { pollListener } from './telegram-inbound.js';
@@ -115,6 +115,29 @@ describe('a turn', () => {
         const c = await conversationsService.create(ADMIN);
         await testDb.updateTable('chat_conversations').set({ busy_until: new Date(Date.now() + 60_000).toISOString() }).where('id', '=', c.id).execute();
         await expect(runTurn(c.id, ADMIN, { kind: 'user', text: 'hi' })).rejects.toMatchObject({ status: 409 });
+    });
+});
+
+describe('message shapes', () => {
+    it("read Anthropic's streamed text_delta blocks and stored text blocks alike", () => {
+        expect(textOf([{ type: 'text_delta', text: 'Hel' }, { type: 'tool_use' }, { type: 'text', text: 'lo' }])).toBe('Hello');
+        expect(textOf('plain')).toBe('plain');
+    });
+
+    it('replay without empty assistant turns, starting at a person', () => {
+        const row = (id: number, role: 'user' | 'assistant' | 'tool', content: string) => ({
+            id, conversation_id: 'c', role, content, tool_calls: null, tool_call_id: null, tool_name: null, created_at: '',
+        });
+        const out = toLangChain([row(1, 'tool', 'orphan'), row(2, 'user', 'hi'), row(3, 'assistant', ''), row(4, 'assistant', 'hello')]);
+        expect(out.map((m) => m.getType())).toEqual(['human', 'ai']);
+    });
+
+    it('send ISO timestamps', async () => {
+        useScript(new AIMessage('hi'));
+        const c = await conversationsService.create(ADMIN);
+        await runTurn(c.id, ADMIN, { kind: 'user', text: 'hello' });
+        const detail = await conversationsService.get(c.id);
+        for (const t of [detail?.created_at, detail?.messages[0]?.created_at]) expect(t).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
     });
 });
 

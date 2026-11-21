@@ -9,7 +9,7 @@ import { ApiError } from '../../utils/errors.js';
 import { sql } from 'kysely';
 import { chatModel } from './settings.js';
 import { sendTelegramApproval, sendTelegramText, telegramChatOf } from './telegram-send.js';
-import { buildTools } from './tools.js';
+import { buildTools, iso } from './tools.js';
 
 // ADR 0050 — one assistant turn. The conversation lives in chat_messages and
 // is replayed into a LangGraph ReAct agent each turn (no checkpointer), so a
@@ -31,21 +31,24 @@ export function toChatMessage(r: MessageRow): IChatMessage {
         content: r.content,
         tool_calls: r.tool_calls?.map((t) => ({ id: t.id, name: t.name })) ?? null,
         tool_name: r.tool_name,
-        created_at: String(r.created_at),
+        created_at: iso(r.created_at),
     };
 }
 
-function textOf(content: unknown): string {
+export function textOf(content: unknown): string {
     if (typeof content === 'string') return content;
     if (!Array.isArray(content)) return '';
-    return content.map((p: { type?: string; text?: string }) => (p.type === 'text' && p.text ? p.text : '')).join('');
+    // Anthropic streams `text_delta` blocks once tools are bound; stored messages carry `text`.
+    return content.map((p: { type?: string; text?: string }) => ((p.type === 'text' || p.type === 'text_delta') && p.text ? p.text : '')).join('');
 }
 
 /** Rows → LangChain messages. A result fed back after an approval has no tool call to answer, so it reads as a note. */
 export function toLangChain(rows: MessageRow[]): BaseMessage[] {
     // The window must open on a person's message, or a tool answer would lose its call.
     const start = rows.findIndex((r) => r.role === 'user');
-    return (start < 0 ? [] : rows.slice(start)).map((r) => {
+    // An empty assistant turn (no text, no calls) is refused by Anthropic on replay.
+    const kept = (start < 0 ? [] : rows.slice(start)).filter((r) => r.role !== 'assistant' || r.content || r.tool_calls?.length);
+    return kept.map((r) => {
         if (r.role === 'user') return new HumanMessage(r.content);
         if (r.role === 'assistant') {
             return new AIMessage({ content: r.content, tool_calls: (r.tool_calls ?? []).map((t) => ({ id: t.id, name: t.name, args: t.args, type: 'tool_call' as const })) });

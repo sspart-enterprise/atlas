@@ -32,6 +32,11 @@ export interface IToolContext {
 const apiBase = () => `http://127.0.0.1:${apiPort()}`;
 const tokenFor = (c: Pick<IToolContext, 'conversationId' | 'userId'>) => mintChatToken({ conversation_id: c.conversationId, user_id: c.userId });
 
+/** pg hands timestamptz back as a Date; the API speaks ISO strings. */
+export function iso(v: unknown): string {
+    return new Date(v as string | Date).toISOString();
+}
+
 function clip(text: string): string {
     return text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}\n…(truncated)` : text;
 }
@@ -114,7 +119,7 @@ async function askApproval(c: IToolContext, toolName: string, args: Record<strin
         .values({ conversation_id: c.conversationId, tool_name: toolName, args: JSON.stringify(args) })
         .returning(['id', 'conversation_id', 'tool_name', 'args', 'status', 'result', 'created_at'])
         .executeTakeFirstOrThrow();
-    await c.onApproval({ ...row, created_at: String(row.created_at) });
+    await c.onApproval({ ...row, created_at: iso(row.created_at) });
     return `Waiting for the user to approve this (approval ${row.id}). Tell them what will happen and that they can Approve or Reject it; do not call it again.`;
 }
 

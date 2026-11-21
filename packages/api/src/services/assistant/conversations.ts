@@ -4,18 +4,18 @@ import { broadcastSSE } from '../../routes/events.js';
 import { ApiError } from '../../utils/errors.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { runTurn, startTurn, toChatMessage, type ITurnInput } from './agent.js';
-import { executeApproved } from './tools.js';
+import { executeApproved, iso } from './tools.js';
 
 // ADR 0050 — a person's conversations and the approvals waiting in them.
 
 const CONVERSATION_COLS = ['id', 'title', 'source', 'created_at', 'updated_at'] as const;
 const APPROVAL_COLS = ['id', 'conversation_id', 'tool_name', 'args', 'status', 'result', 'created_at'] as const;
 
-const toApproval = (r: Omit<IChatApproval, 'created_at'> & { created_at: unknown }): IChatApproval => ({ ...r, created_at: String(r.created_at) });
+const toApproval = (r: Omit<IChatApproval, 'created_at'> & { created_at: unknown }): IChatApproval => ({ ...r, created_at: iso(r.created_at) });
 const toConversation = (r: Omit<IChatConversation, 'created_at' | 'updated_at'> & { created_at: unknown; updated_at: unknown }): IChatConversation => ({
     ...r,
-    created_at: String(r.created_at),
-    updated_at: String(r.updated_at),
+    created_at: iso(r.created_at),
+    updated_at: iso(r.updated_at),
 });
 
 async function list(userId: string): Promise<IChatConversation[]> {
