@@ -167,6 +167,11 @@ export interface OrgSettingsTable {
     linear_api_key_enc: StrN;
     linear_workspace: StrN;
     linear_key_owner: StrN;
+    // Migration 039 — the org's Asana token (sealed), the workspace it reads and the names read when it was saved.
+    asana_token_enc: StrN;
+    asana_workspace_gid: StrN;
+    asana_workspace_name: StrN;
+    asana_key_owner: StrN;
     // Migration 036 — the Atlas Assistant's provider, model and sealed key.
     assistant_provider: ColumnType<AssistantProviderColumn, AssistantProviderColumn | undefined, AssistantProviderColumn>;
     assistant_model: StrN;
@@ -739,10 +744,46 @@ export interface LinearIssuesTable {
     created_at: CreatedAt;
 }
 
+// Migration 039 — Asana bridge (ADR 0053). A source is one Asana project
+// (+ optional section and tags) + repos; it syncs with the org's one token.
+export interface AsanaSourcesTable {
+    id: Generated<number>;
+    project_id: string;
+    asana_project_gid: string;
+    asana_project_name: string;
+    section_gid: StrN;
+    section_name: StrN;
+    tags: ColumnType<string[], string, string>;
+    workflow_id: StrN;
+    repo_ids: ColumnType<string[], string, string>;
+    owner_user_id: StrN;
+    last_sync_at: TSD;
+    last_sync_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+    last_sync_message: StrN;
+    watermark: TSD;
+    created_at: CreatedAt;
+}
+
+// One row per imported task, keyed by Asana's task gid. `source_id` null = claimable (as Linear's F29).
+export interface AsanaTasksTable {
+    id: Generated<number>;
+    task_gid: string;
+    item_id: StrN;
+    source_id: ColumnType<number | null, number | null | undefined, number | null>;
+    url: string;
+    completed: boolean;
+    synced_title: string;
+    synced_description: string;
+    pushed_status: StrN;
+    done_synced_at: TSD;
+    push_failures: Generated<number>;
+    created_at: CreatedAt;
+}
+
 export interface ItemExternalLinksTable {
     id: Generated<number>;
     item_id: string;
-    link_kind: 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue' | 'linear_issue';
+    link_kind: 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue' | 'linear_issue' | 'asana_task';
     url: string;
     title: StrN;
     external_ref: StrN;
@@ -1294,6 +1335,8 @@ export interface DB {
     gitlab_issues: GitlabIssuesTable;
     linear_sources: LinearSourcesTable;
     linear_issues: LinearIssuesTable;
+    asana_sources: AsanaSourcesTable;
+    asana_tasks: AsanaTasksTable;
     jira_attachments: JiraAttachmentsTable;
     agent_runs: AgentRunsTable;
     comments: CommentsTable;

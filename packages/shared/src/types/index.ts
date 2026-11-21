@@ -1131,6 +1131,7 @@ export type ExternalNotificationEventKey =
     | 'github.sync_failed'
     | 'gitlab.sync_failed'
     | 'linear.sync_failed'
+    | 'asana.sync_failed'
     | 'workflow.failed'
     | 'workflow.finished'
     | 'agent.failed_no_item'
@@ -1147,6 +1148,7 @@ export const EXTERNAL_NOTIFICATION_EVENT_KEYS: ExternalNotificationEventKey[] = 
     'github.sync_failed',
     'gitlab.sync_failed',
     'linear.sync_failed',
+    'asana.sync_failed',
     'workflow.failed',
     'workflow.finished',
     'agent.failed_no_item',
@@ -1190,6 +1192,10 @@ export const EXTERNAL_NOTIFICATION_EVENT_LABELS: Record<ExternalNotificationEven
     'linear.sync_failed': {
         title: 'Linear sync failed',
         sub: 'linear.sync_failed · a Linear sync pass errored (sent once per new failure)',
+    },
+    'asana.sync_failed': {
+        title: 'Asana sync failed',
+        sub: 'asana.sync_failed · an Asana sync pass errored (sent once per new failure)',
     },
     'workflow.failed': {
         title: 'Workflow Failed',
@@ -1242,9 +1248,9 @@ export interface IIssueLink {
 }
 
 // External (off-platform) link attached to an item: PR URLs, the Jira or
-// GitHub, GitLab or Linear issue a Task was imported from (written only by that tracker's bridge),
+// GitHub, GitLab or Linear issue or Asana task a Task was imported from (written only by that tracker's bridge),
 // and the branch a generic-git delivery pushed (written only by delivery).
-export type ExternalLinkKind = 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue' | 'linear_issue';
+export type ExternalLinkKind = 'pull_request' | 'jira_issue' | 'github_issue' | 'branch' | 'gitlab_issue' | 'linear_issue' | 'asana_task';
 
 // Kinds a caller may add by hand (UI, MCP). Tracker links come only from the bridges.
 export const EXTERNAL_LINK_KINDS: ExternalLinkKind[] = ['pull_request'];
@@ -1415,6 +1421,45 @@ export interface ILinearSource {
 }
 
 export type ILinearSyncResult = IGithubIssuesSyncResult;
+
+/** The org's Asana connection (ADR 0053). The token itself is never returned. */
+export interface IAsanaConnection {
+    configured: boolean;
+    workspace_name: string | null;
+    key_owner_name: string | null;
+}
+
+/** An Asana project or section, as the Add source dialog lists it. */
+export interface IAsanaProject {
+    gid: string;
+    name: string;
+}
+
+/**
+ * Asana source: one Asana project (+ optional section and 0–10 tags, + optional
+ * workflow) + repos in an Atlas project. An incomplete task in that project
+ * (and section) carrying every tag becomes a Task owned by the source's
+ * creator. Syncs with the org's one Asana token.
+ */
+export interface IAsanaSource {
+    id: number;
+    project_id: string;
+    asana_project_gid: string;
+    asana_project_name: string;
+    section_gid: string | null;
+    section_name: string | null;
+    tags: string[];
+    /** Null leaves the Task a draft with a `needs_you` notification. */
+    workflow_id: string | null;
+    repo_ids: string[];
+    owner_user_id: string | null;
+    owner_name: string | null;
+    last_sync_at: string | null;
+    last_sync_ok: boolean | null;
+    last_sync_message: string | null;
+}
+
+export type IAsanaSyncResult = IGithubIssuesSyncResult;
 
 /** A link enriched with the target item's display info, for the UI list. */
 export interface IIssueLinkRow {

@@ -209,6 +209,13 @@ debugging a red spec:**
   (and a PR link is added by hand) the next sync posts one comment with `done.` and
   `Pull request: …`, then `AtlasCompletedStates` and one `AtlasIssueUpdate` to the
   lowest-position completed state.
+- **Asana REST from a spec.** The same guard covers
+  `ATLAS_ASANA_API_URL=http://127.0.0.1:6088/api/1.0` (`asanaApiBase()` in
+  `services/asana-api.ts`; `FAKE_ASANA_API_PORT`). `asana-bridge.spec.ts` (prefix `ASN`)
+  runs a `node:http` fake routing on method + path and checking `Bearer <token>`: an org
+  admin connects on the Trackers tab, adds a source (project, section, tag), **Sync now**
+  imports the task with a Related link; after the run ends Done the next sync posts one
+  story with `done.` and `Pull request: …`, then one `PUT /tasks/:gid {data:{completed:true}}`.
 - **GitLab REST from a spec.** The same guard covers `ATLAS_GITLAB_API_BASE=http://127.0.0.1:6093`
   (`FAKE_GITLAB_API_PORT`; `git-providers/host-env.ts`, unit: `gitlab.test.ts` a2).
   `gitlab-delivery.spec.ts` (prefix `GLD`) listens there: a Task on a `raises_pr`
@@ -282,7 +289,7 @@ debugging a red spec:**
   excluded. `admin-queue-keyboard.spec.ts`, `settings-keyboard.spec.ts` and the others in
   `e2e/a11y/` drive pages by keyboard and check a visible focus ring. Run them alone:
   `pnpm exec playwright test e2e/a11y --project=chromium` (~4 min for the sweep).
-- **Fake service ports** (one per spec, never shared): 6090 Linear, 6091 Telegram, 6092
+- **Fake service ports** (one per spec, never shared): 6088 Asana, 6089 assistant LLM, 6090 Linear, 6091 Telegram, 6092
   GitHub, 6093 GitLab, 6094 web push, 6095 Bitbucket Cloud, 6096 Bitbucket DC, 6097 SAML
   IdP, 6098 log webhook, 6099 syslog. The constants live in `e2e/helpers/api.ts`.
 

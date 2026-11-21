@@ -1088,6 +1088,34 @@ export const UpdateLinearSourceSchema = /* @__PURE__ */ z
     .partial()
     .strict();
 
+/** PUT /api/asana/connection — the org's Asana personal access token; `workspace_gid` picks one of its workspaces (default: the first). */
+export const SetAsanaConnectionSchema = /* @__PURE__ */ z
+    .object({ token: z.string().trim().min(1).max(200), workspace_gid: z.string().trim().min(1).max(50).optional() })
+    .strict();
+
+const ASANA_TAGS = z.array(z.string().trim().min(1).max(50)).max(10);
+
+/** POST Asana source — one Asana project (+ optional section) + the tags a task must all carry + repos. */
+export const CreateAsanaSourceSchema = /* @__PURE__ */ z
+    .object({
+        asana_project_gid: z.string().min(1).max(50),
+        section_gid: z.string().min(1).max(50).nullable().default(null),
+        tags: ASANA_TAGS.default([]),
+        workflow_id: z.string().min(1).nullable().default(null),
+        repo_ids: REPO_IDS,
+    })
+    .strict();
+
+/** PATCH Asana source. The Asana project and section are fixed. */
+export const UpdateAsanaSourceSchema = /* @__PURE__ */ z
+    .object({
+        tags: ASANA_TAGS,
+        workflow_id: z.string().min(1).nullable(),
+        repo_ids: REPO_IDS,
+    })
+    .partial()
+    .strict();
+
 /** POST /api/me/jira/test — omitted fields fall back to the saved config. */
 export const TestJiraConnectionSchema = z
     .object({

@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Migrations 029–032 and 034 (Waves 8 and 10), each on a throwaway database.
+// Migrations 029–032, 034 (Waves 8 and 10) and 039 (Asana), each on a throwaway database.
 
 async function withScratchDb(tag: string, fn: (knex: TKnex) => Promise<void>): Promise<void> {
     const base = new URL(process.env['DATABASE_URL'] as string);
@@ -153,6 +153,48 @@ describe('034_opencode_cli', () => {
             expect((await knex.raw(`SELECT id FROM cli_models WHERE cli = 'opencode'`)).rows).toEqual([]);
             await expect(knex.raw(`INSERT INTO cli_models (id, cli, model_name) VALUES ('x', 'opencode', 'x')`)).rejects.toThrow(/cli_models_cli_check/);
             await knex.raw(`INSERT INTO cli_models (id, cli, model_name) VALUES ('g', 'gemini', 'g')`);
+        });
+    }, 120_000);
+});
+
+describe('039_asana', () => {
+    it('up/down/up with an asana_task link, watermark and push_failures; the Linear kind survives', async () => {
+        await withScratchDb('m039', async (knex) => {
+            await upTo(knex, '039');
+            const cols = async () =>
+                (
+                    await knex.raw(
+                        `SELECT table_name || '.' || column_name AS c FROM information_schema.columns
+                         WHERE (table_name = 'asana_sources' AND column_name = 'watermark') OR (table_name = 'asana_tasks' AND column_name = 'push_failures')
+                            OR (table_name = 'org_settings' AND column_name LIKE 'asana_%') ORDER BY 1`,
+                    )
+                ).rows.map((r: { c: string }) => r.c);
+            expect(await cols()).toEqual([
+                'asana_sources.watermark',
+                'asana_tasks.push_failures',
+                'org_settings.asana_key_owner',
+                'org_settings.asana_token_enc',
+                'org_settings.asana_workspace_gid',
+                'org_settings.asana_workspace_name',
+            ]);
+            await knex.raw(`INSERT INTO projects (id, name, issue_key_prefix) VALUES ('p1', 'P', 'PPP')`);
+            await knex.raw(`INSERT INTO items (id, project_id, type, title) VALUES ('i1', 'p1', 'task', 't')`);
+            await knex.raw(`INSERT INTO item_external_links (item_id, link_kind, url, external_ref) VALUES ('i1', 'asana_task', 'https://app.asana.com/0/1/2', '2')`);
+            await knex.raw(`INSERT INTO item_external_links (item_id, link_kind, url) VALUES ('i1', 'linear_issue', 'https://linear.app/x/issue/ENG-1')`);
+            await knex.raw(
+                `INSERT INTO asana_sources (project_id, asana_project_gid, asana_project_name, tags, repo_ids) VALUES ('p1', '1', 'Roadmap', '[]', '[]')`,
+            );
+
+            await knex.migrate.down();
+            expect(await tables(knex, 'asana%')).toEqual([]);
+            expect(await cols()).toEqual([]);
+            expect((await knex.raw(`SELECT link_kind FROM item_external_links`)).rows).toEqual([{ link_kind: 'linear_issue' }]);
+            await expect(knex.raw(`INSERT INTO item_external_links (item_id, link_kind, url) VALUES ('i1', 'asana_task', 'u')`)).rejects.toThrow(
+                /item_external_links_link_kind_check/,
+            );
+
+            await knex.migrate.up();
+            expect(await tables(knex, 'asana%')).toEqual(['asana_sources', 'asana_tasks']);
         });
     }, 120_000);
 });

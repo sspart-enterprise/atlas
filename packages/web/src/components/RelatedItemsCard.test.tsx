@@ -389,6 +389,34 @@ describe('RelatedItemsCard', () => {
         expect(screen.queryByText(/ENG-13/)).not.toBeInTheDocument();
     });
 
+    // ADR 0053: Asana links come from the Asana bridge, keyed by task gid.
+    it('lists an asana_task link under "Asana" with its gid and name', () => {
+        server.use(...defaultHandlers);
+        renderWithProviders(
+            <RelatedItemsCard
+                issueType="task"
+                issueId="S1"
+                relatedLinks={[]}
+                externalLinks={[
+                    {
+                        id: 30,
+                        item_id: 'S1',
+                        link_kind: 'asana_task',
+                        url: 'https://app.asana.com/0/1/1200',
+                        title: 'Add a --version flag',
+                        external_ref: '1200',
+                        created_at: '2026-11-21T00:00:00.000Z',
+                        created_by_run_id: null,
+                    },
+                ]}
+                agents={[]}
+                onOpenPicker={vi.fn()}
+            />
+        );
+        expect(screen.getByText('Asana')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /^1200\s*Add a --version flag/ })).toHaveAttribute('href', 'https://app.asana.com/0/1/1200');
+    });
+
     describe('Pull Requests section', () => {
         function makeExtLink(over: Partial<IItemExternalLink> = {}): IItemExternalLink {
             return {
