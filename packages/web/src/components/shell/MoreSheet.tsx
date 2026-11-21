@@ -33,6 +33,7 @@ const ITEMS: MoreItem[] = [
     // Workspace (skipping Dashboard / Tasks / Queue — those are
     // top-level BottomNav tabs).
     { key: 'scratch-pad', label: 'Scratch Pad', icon: 'sticky_note_2', path: '/scratch-pad' },
+    { key: 'chat', label: 'Chat', icon: 'assistant', path: '/chat' },
     { key: 'projects', label: 'Projects', icon: 'folder_open', path: '/projects' },
     { key: 'search', label: 'Search', icon: 'search', path: '/search' },
     { key: 'analytics', label: 'Analytics', icon: 'analytics', path: '/analytics' },

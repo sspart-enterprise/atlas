@@ -1738,7 +1738,11 @@ export interface SSEEvent {
         // ADR 0014 — a workflow run changed status or moved to another node.
         | 'workflow_run_updated'
         // ADR 0023 — a test run got its verdict; carries `agentTestId`.
-        | 'agent_test_judged';
+        | 'agent_test_judged'
+        // ADR 0050 — Atlas Assistant: streamed text, a stored message, an approval asked or decided.
+        | 'chat_delta'
+        | 'chat_message'
+        | 'chat_approval';
     agentId?: string;
     /** Payload of `agent_test_judged`. */
     agentTestId?: string;
@@ -1798,6 +1802,58 @@ export interface SSEEvent {
     cliSessionId?: string;
     cliSessionStatus?: CliSessionStatus;
     cliSessionFinalizePrUrl?: string | null;
+    /** ADR 0050 — payload of the `chat_*` events. */
+    conversationId?: string;
+    chatDelta?: string;
+    chatMessage?: IChatMessage;
+    chatApproval?: IChatApproval;
+}
+
+// ADR 0050 — Atlas Assistant. The key is write-only: `configured` says whether one is set.
+/** `ollama`: the install's own Ollama (local or `:cloud` models), no key. */
+export type AssistantProvider = 'anthropic' | 'openai' | 'ollama';
+
+export interface IAssistantSettings {
+    configured: boolean;
+    provider: AssistantProvider;
+    model: string;
+}
+
+export interface IChatConversation {
+    id: string;
+    title: string;
+    source: 'web' | 'telegram';
+    created_at: string;
+    updated_at: string;
+}
+
+export interface IChatMessage {
+    id: number;
+    conversation_id: string;
+    role: 'user' | 'assistant' | 'tool';
+    content: string;
+    /** On an assistant message: the tools it called. */
+    tool_calls: Array<{ id: string; name: string }> | null;
+    /** On a tool message: which tool answered. */
+    tool_name: string | null;
+    created_at: string;
+}
+
+export type ChatApprovalStatus = 'pending' | 'approved' | 'rejected' | 'done' | 'failed';
+
+export interface IChatApproval {
+    id: string;
+    conversation_id: string;
+    tool_name: string;
+    args: Record<string, unknown>;
+    status: ChatApprovalStatus;
+    result: string | null;
+    created_at: string;
+}
+
+export interface IChatConversationDetail extends IChatConversation {
+    messages: IChatMessage[];
+    approvals: IChatApproval[];
 }
 
 export type SchedulePreset = 'hourly' | 'every_4h' | 'daily' | 'weekly' | 'custom';

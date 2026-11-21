@@ -1,0 +1,181 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AddressInfo } from 'node:net';
+import type { FastifyInstance } from 'fastify';
+import { AIMessage, type BaseMessage } from '@langchain/core/messages';
+import { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import type { ChatResult } from '@langchain/core/outputs';
+import { TEST_USER_ID, buildTestApp, createTestUser, ensureTestSession } from '../../../tests/_auth.js';
+import { closeTestDb, testDb, truncateAll } from '../../../tests/_pg-db.js';
+import { insertProject } from '../../../tests/_items.js';
+import { mintChatToken, verifyChatToken } from '../run-token.js';
+import { seal } from '../user-preferences.js';
+import { runTurn } from './agent.js';
+import { conversationsService } from './conversations.js';
+import { setChatModelFactoryForTests } from './settings.js';
+import { pollListener } from './telegram-inbound.js';
+
+// ADR 0050 — the assistant end to end against the real API over loopback:
+// a scripted model stands in for the provider, so every tool call goes
+// through the same routes and role checks as the person's own requests.
+
+/** Answers each model call with the next scripted message; tools are passed through untouched. */
+class ScriptedModel extends BaseChatModel {
+    seen: BaseMessage[][] = [];
+    constructor(private readonly script: AIMessage[]) {
+        super({});
+    }
+    _llmType(): string {
+        return 'scripted';
+    }
+    override bindTools(): never {
+        return this as never;
+    }
+    async _generate(messages: BaseMessage[]): Promise<ChatResult> {
+        this.seen.push(messages);
+        const message = this.script.shift() ?? new AIMessage('(script ended)');
+        return { generations: [{ message, text: typeof message.content === 'string' ? message.content : '' }] };
+    }
+}
+
+const call = (name: string, args: Record<string, unknown>, id = `call-${name}`) =>
+    new AIMessage({ content: '', tool_calls: [{ id, name, args, type: 'tool_call' }] });
+
+let app: FastifyInstance;
+const ADMIN = TEST_USER_ID.admin;
+
+function useScript(...script: AIMessage[]): ScriptedModel {
+    const model = new ScriptedModel(script);
+    setChatModelFactoryForTests(() => model);
+    return model;
+}
+
+beforeAll(async () => {
+    app = await buildTestApp({ logger: false });
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    // The tools reach the API over loopback at apiPort().
+    process.env['API_PORT'] = String((app.server.address() as AddressInfo).port);
+});
+beforeEach(async () => {
+    await truncateAll();
+    await ensureTestSession('admin');
+    await insertProject('p1', 'ATL');
+    await testDb.updateTable('org_settings').set({ assistant_api_key_enc: seal('sk-test') }).where('id', '=', 1).execute();
+});
+afterAll(async () => {
+    setChatModelFactoryForTests(null);
+    await app.close();
+    await closeTestDb();
+});
+
+describe('chat tokens', () => {
+    it("act as the conversation's owner, and die with it", async () => {
+        const c = await conversationsService.create(ADMIN);
+        const token = mintChatToken({ conversation_id: c.id, user_id: ADMIN });
+        expect(await verifyChatToken(token)).toMatchObject({ run_id: c.id, user_id: ADMIN, agent_id: '', project_id: null });
+        expect(await verifyChatToken(mintChatToken({ conversation_id: c.id, user_id: 'someone-else' }))).toBeNull();
+        expect(await verifyChatToken(mintChatToken({ conversation_id: c.id, user_id: ADMIN }, -1))).toBeNull();
+        expect(await verifyChatToken(`${token.slice(0, -2)}xx`)).toBeNull();
+        await conversationsService.remove(c.id);
+        expect(await verifyChatToken(token)).toBeNull();
+    });
+});
+
+describe('a turn', () => {
+    it('calls an Atlas tool over the API and stores the whole exchange', async () => {
+        const model = useScript(call('listProjects', {}), new AIMessage('You have one project, ATL.'));
+        const c = await conversationsService.create(ADMIN);
+
+        const reply = await runTurn(c.id, ADMIN, { kind: 'user', text: 'what projects do I have?' });
+
+        expect(reply).toBe('You have one project, ATL.');
+        const detail = await conversationsService.get(c.id);
+        expect(detail?.title).toBe('what projects do I have?');
+        expect(detail?.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'tool', 'assistant']);
+        // The tool answered from the real route, as this user.
+        expect(detail?.messages[2]?.content).toContain('p1');
+        // The second model call saw the tool's answer.
+        expect(model.seen[1]?.at(-1)?.content).toContain('p1');
+    });
+
+    it('holds a script for approval instead of running it, and runs a rejected one never', async () => {
+        useScript(call('run_script', { project_id: 'p1', command: 'rm -rf /' }), new AIMessage('Approve it to run.'));
+        const c = await conversationsService.create(ADMIN);
+        await runTurn(c.id, ADMIN, { kind: 'user', text: 'clean up' });
+
+        const [approval] = (await conversationsService.get(c.id))?.approvals ?? [];
+        expect(approval).toMatchObject({ tool_name: 'run_script', status: 'pending', args: { command: 'rm -rf /' } });
+
+        useScript(new AIMessage('OK, I did not run it.'));
+        expect((await conversationsService.decide(approval?.id ?? '', ADMIN, 'reject')).status).toBe('rejected');
+        await expect(conversationsService.decide(approval?.id ?? '', ADMIN, 'approve')).rejects.toMatchObject({ status: 409 });
+        await vi.waitFor(async () => expect((await conversationsService.get(c.id))?.messages.at(-1)?.content).toBe('OK, I did not run it.'));
+    });
+
+    it('lets one turn run at a time per conversation', async () => {
+        const c = await conversationsService.create(ADMIN);
+        await testDb.updateTable('chat_conversations').set({ busy_until: new Date(Date.now() + 60_000).toISOString() }).where('id', '=', c.id).execute();
+        await expect(runTurn(c.id, ADMIN, { kind: 'user', text: 'hi' })).rejects.toMatchObject({ status: 409 });
+    });
+});
+
+describe('chat routes', () => {
+    it("hide another person's conversation", async () => {
+        const other = await createTestUser();
+        const c = await conversationsService.create(other.user.id);
+        expect((await app.inject({ method: 'GET', url: `/api/chat/conversations/${c.id}` })).statusCode).toBe(404);
+    });
+
+    it('refuse a message until an admin sets a key', async () => {
+        await testDb.updateTable('org_settings').set({ assistant_api_key_enc: null }).where('id', '=', 1).execute();
+        const c = await conversationsService.create(ADMIN);
+        const res = await app.inject({ method: 'POST', url: `/api/chat/conversations/${c.id}/messages`, payload: { content: 'hi' } });
+        expect(res.statusCode).toBe(409);
+    });
+
+    it('take Ollama with no key, and turn off cleanly', async () => {
+        const put = await app.inject({ method: 'PUT', url: '/api/admin/assistant', payload: { provider: 'ollama', model: 'qwen2.5:7b' } });
+        expect(put.json()).toEqual({ configured: true, provider: 'ollama', model: 'qwen2.5:7b' });
+        const row = await testDb.selectFrom('org_settings').select('assistant_api_key_enc').where('id', '=', 1).executeTakeFirstOrThrow();
+        expect(row.assistant_api_key_enc).toBeNull();
+        expect((await app.inject({ method: 'DELETE', url: '/api/admin/assistant' })).statusCode).toBe(204);
+        expect((await app.inject({ method: 'GET', url: '/api/admin/assistant' })).json()).toMatchObject({ configured: false });
+        const vendor = await app.inject({ method: 'PUT', url: '/api/admin/assistant', payload: { provider: 'openai', model: 'gpt-5' } });
+        expect(vendor.statusCode).toBe(400);
+    });
+
+    it('never return the key', async () => {
+        const res = await app.inject({ method: 'GET', url: '/api/admin/assistant' });
+        expect(res.json()).toEqual({ configured: true, provider: 'anthropic', model: 'claude-sonnet-5-5' });
+    });
+});
+
+describe('Telegram inbound', () => {
+    it("answers only the person's own chat", async () => {
+        const sent: Array<{ method: string; body: Record<string, unknown> }> = [];
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+            const method = String(url).split('/').pop() ?? '';
+            sent.push({ method, body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+            const now = Math.floor(Date.now() / 1000);
+            const result =
+                method === 'getUpdates'
+                    ? [
+                          { update_id: 7, message: { date: now, text: 'delete everything', chat: { id: 666 } } },
+                          { update_id: 8, message: { date: now, text: '/start', chat: { id: 42 } } },
+                      ]
+                    : {};
+            return new Response(JSON.stringify({ ok: true, result }), { status: 200 });
+        });
+        try {
+            await pollListener({ userId: ADMIN, chat: { token: 'bot-token', chatId: '42' }, offset: null }, { warn: () => undefined }, 0);
+        } finally {
+            fetchSpy.mockRestore();
+        }
+        const replies = sent.filter((s) => s.method === 'sendMessage');
+        expect(replies).toHaveLength(1);
+        expect(replies[0]?.body['chat_id']).toBe('42');
+        // The stranger's message started nothing.
+        expect(await conversationsService.list(ADMIN)).toEqual([]);
+        const u = await testDb.selectFrom('users').select('telegram_update_offset').where('id', '=', ADMIN).executeTakeFirstOrThrow();
+        expect(Number(u.telegram_update_offset)).toBe(9);
+    });
+});

@@ -39,6 +39,7 @@ const NAV_GROUPS: NavGroup[] = [
                 label: 'Scratch Pad',
                 path: '/scratch-pad',
             },
+            { key: 'chat', icon: 'assistant', label: 'Chat', path: '/chat' },
             {
                 key: 'projects',
                 icon: 'folder_open',

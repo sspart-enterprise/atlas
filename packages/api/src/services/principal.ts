@@ -4,7 +4,7 @@ import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { SESSION_COOKIE, readCookie, resolveSession } from './sessions.js';
 import type { UserRow } from './users.js';
-import { isSessionToken, verifyRunToken, verifySessionToken } from './run-token.js';
+import { isChatToken, isSessionToken, verifyChatToken, verifyRunToken, verifySessionToken } from './run-token.js';
 import { isRunnerToken, runnerByToken, type RunnerRow } from './runners.js';
 import { isScimToken, scimTokenByToken, type ScimTokenRow } from './scim-tokens.js';
 
@@ -107,7 +107,11 @@ async function resolve(req: FastifyRequest): Promise<Principal | null> {
             const runner = await runnerByToken(token);
             return runner ? { kind: 'runner', runner } : null;
         }
-        const claims = isSessionToken(token) ? await verifySessionToken(token) : await verifyRunToken(token);
+        const claims = isSessionToken(token)
+            ? await verifySessionToken(token)
+            : isChatToken(token)
+              ? await verifyChatToken(token)
+              : await verifyRunToken(token);
         return claims ? { kind: 'run', run: claims } : null;
     }
     const token = readCookie(req.headers['cookie'], SESSION_COOKIE);

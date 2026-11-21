@@ -1035,6 +1035,20 @@ export const UpdateGithubIssueSourceSchema = z
 /** PUT /api/linear/connection — the org's Linear personal API key. */
 export const SetLinearConnectionSchema = /* @__PURE__ */ z.object({ api_key: z.string().trim().min(1).max(200) }).strict();
 
+/** ADR 0050 — PUT /api/admin/assistant. `api_key` absent keeps the stored key; `ollama` takes none. */
+export const SetAssistantSettingsSchema = /* @__PURE__ */ z
+    .object({
+        provider: z.enum(['anthropic', 'openai', 'ollama']),
+        model: z.string().trim().min(1).max(200),
+        api_key: z.string().trim().min(1).max(500).optional(),
+    })
+    .strict();
+export type SetAssistantSettingsInput = z.infer<typeof SetAssistantSettingsSchema>;
+
+export const SendChatMessageSchema = /* @__PURE__ */ z.object({ content: z.string().trim().min(1).max(20_000) }).strict();
+
+export const ChatApprovalDecisionSchema = /* @__PURE__ */ z.object({ decision: z.enum(['approve', 'reject']) }).strict();
+
 /** POST Linear source — one team + the labels an issue must all carry + repos. */
 export const CreateLinearSourceSchema = /* @__PURE__ */ z
     .object({

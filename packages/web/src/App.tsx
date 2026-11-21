@@ -32,10 +32,12 @@ import { lazyNamed } from './utils/lazyNamed.js';
 const ShortcutsDialog = lazyNamed(() => import('./components/ShortcutsDialog.js'), 'ShortcutsDialog');
 const Dashboard = lazyNamed(() => import('./pages/Dashboard.js'), 'Dashboard');
 const ScratchPad = lazyNamed(() => import('./pages/ScratchPad.js'), 'ScratchPad');
+const Chat = lazyNamed(() => import('./pages/Chat.js'), 'Chat');
 const Setup = lazyNamed(() => import('./pages/Setup.js'), 'Setup');
 const Login = lazyNamed(() => import('./pages/Login.js'), 'Login');
 const AdminLicense = lazyNamed(() => import('./pages/AdminLicense.js'), 'AdminLicense');
 const AdminEmail = lazyNamed(() => import('./pages/AdminEmail.js'), 'AdminEmail');
+const AdminAssistant = lazyNamed(() => import('./pages/AdminAssistant.js'), 'AdminAssistant');
 const AdminSso = lazyNamed(() => import('./pages/AdminSso.js'), 'AdminSso');
 const AdminOrg = lazyNamed(() => import('./pages/AdminOrg.js'), 'AdminOrg');
 const AdminUsers = lazyNamed(() => import('./pages/AdminUsers.js'), 'AdminUsers');
@@ -274,6 +276,14 @@ export function App() {
                             element={
                                 <Wrap name="Scratch Pad">
                                     <ScratchPad />
+                                </Wrap>
+                            }
+                        />
+                        <Route
+                            path="/chat"
+                            element={
+                                <Wrap name="Chat">
+                                    <Chat />
                                 </Wrap>
                             }
                         />
@@ -627,6 +637,14 @@ export function App() {
                                     element={
                                         <Wrap name="Email">
                                             <AdminEmail />
+                                        </Wrap>
+                                    }
+                                />
+                                <Route
+                                    path="/admin/assistant"
+                                    element={
+                                        <Wrap name="AI Assistant">
+                                            <AdminAssistant />
                                         </Wrap>
                                     }
                                 />

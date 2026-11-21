@@ -453,6 +453,10 @@ export function NotificationsTab() {
                                 />
                             </Row>
                             <Divider />
+                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, px: 2, py: 1 }}>
+                                Message this bot to chat with the Atlas Assistant (when your admin has set it up). It only answers this chat ID.
+                            </Typography>
+                            <Divider />
                         </>
                     )}
                     {provider === 'email' && (

@@ -463,6 +463,15 @@ If you add a new mutation in the API, you MUST `broadcastSSE()` after the DB wri
 
 ---
 
+## Atlas Assistant (ADR 0050)
+
+The one AI call that does not go through a CLI. `services/assistant/`:
+- `settings.ts`: the org key (sealed in `org_settings`) and the LangChain model (`ChatAnthropic` / `ChatOpenAI`).
+- `agent.ts`: `startTurn` / `runTurn`. It claims the `busy_until` lease, replays the last 40 `chat_messages` into `createReactAgent`, and streams `chat_delta` SSE to `{ userId }`. It stores each assistant and tool message as it lands (`chat_message`) and sends the reply to Telegram for a Telegram thread.
+- `tools.ts`: the MCP ITEMS/PROJECTS/REMINDERS/NOTIFICATIONS registrations plus the workflow and `run_script` tools. Each calls the REST API over loopback (`127.0.0.1:apiPort()`) with an `atc_` chat token, so it acts as the person with their roles.
+- `conversations.ts`: CRUD, and `decide` for approvals.
+- `telegram-inbound.ts`: started from `main.ts`. A loop where one replica per 22 s window (`claimTick`) long-polls `getUpdates` for every user whose notification channel is Telegram. It acts only on their configured chat ID.
+
 ## Subprocess lifecycle
 
 All long-running work runs in spawned subprocesses, never inline in the request handler. Inline execution would block the Fastify worker and lose the granular stdout/stderr the SSE stream relies on for progress feedback.

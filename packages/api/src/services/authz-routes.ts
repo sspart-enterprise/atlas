@@ -580,6 +580,17 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'DELETE /api/projects/:projectId/gitlab-issue-sources/:id': admin(PP),
     'POST /api/projects/:projectId/gitlab-issues-sync': admin(PP),
     // Linear (ADR 0046): one org key, set by an org admin in person; never a run, runner or SCIM token.
+    // ADR 0050 — Atlas Assistant. Conversations are a person's own (`user`: no run or chat token).
+    'GET /api/admin/assistant': 'user',
+    'PUT /api/admin/assistant': orgAdminUser(noRunWrite),
+    'DELETE /api/admin/assistant': orgAdminUser(noRunWrite),
+    'POST /api/admin/assistant/test': orgAdminUser(noRunWrite),
+    'GET /api/chat/conversations': 'user',
+    'POST /api/chat/conversations': 'user',
+    'GET /api/chat/conversations/:id': 'user',
+    'DELETE /api/chat/conversations/:id': 'user',
+    'POST /api/chat/conversations/:id/messages': 'user',
+    'POST /api/chat/approvals/:id': 'user',
     'GET /api/linear/connection': 'user',
     'PUT /api/linear/connection': orgAdminUser(noRunWrite),
     'DELETE /api/linear/connection': orgAdminUser(noRunWrite),

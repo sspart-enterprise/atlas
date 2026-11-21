@@ -69,6 +69,8 @@ picker + MCP server both pick it up on the next boot.
 
 ---
 
+The Atlas Assistant (ADR 0050, `packages/api/src/services/assistant/tools.ts`) reuses the ITEMS, PROJECTS, REMINDERS and NOTIFICATIONS registrations in-process as LangChain tools. It builds a client with `createApiClient` (exported as `@atlas/mcp/api-client`) and a chat token. A change to one of those tools changes the assistant too.
+
 ## Transport
 
 Two transports, share the same tool registrations (`registerAllTools()`):
