@@ -471,6 +471,12 @@ The one AI call that does not go through a CLI. `services/assistant/`:
 - `tools.ts`: the MCP ITEMS/PROJECTS/REMINDERS/NOTIFICATIONS registrations plus the workflow and `run_script` tools. Each calls the REST API over loopback (`127.0.0.1:apiPort()`) with an `atc_` chat token, so it acts as the person with their roles.
 - `conversations.ts`: CRUD, and `decide` for approvals.
 - `telegram-inbound.ts`: started from `main.ts`. A loop where one replica per 22 s window (`claimTick`) long-polls `getUpdates` for every user whose notification channel is Telegram. It acts only on their configured chat ID.
+- ADR 0052:
+  - `deliver.ts`: `assistantDeliver` runs a scheduled request (an `assistant` reminder, the digest in `digest.ts`) and delivers the reply to Telegram, Slack or a new web chat plus a notification.
+  - `memory.ts`: the person's notes (`remember` / `forget` tools in `tools.ts`, shown in the system prompt).
+  - `attachments.ts`: chat files on disk, turned into LangChain content blocks.
+  - `usage.ts`: tokens and cost per person per day.
+  - `slack.ts` / `slack-send.ts`: Socket Mode on the org Slack app, started from `main.ts`. Every replica connects, since Slack gives each envelope to one connection. Members are matched by email.
 
 ## Subprocess lifecycle
 

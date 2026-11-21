@@ -85,7 +85,7 @@ Coverage reports land at `packages/<pkg>/coverage/`. Open `coverage/index.html` 
 
 ### Atlas Assistant eval (opt-in, real model)
 
-`packages/api/src/services/assistant/assistant.live.test.ts` is about 20 plain requests, each with the tools a good answer calls, plus one prompt-injection case. It runs only with `ATLAS_ASSISTANT_LIVE_MODEL` set (and `ATLAS_ASSISTANT_LIVE_PROVIDER` / `ATLAS_ASSISTANT_LIVE_KEY`), so CI skips it. Run it after a change to the system prompt, a tool description or the model. The unit suites use a scripted model (`assistant.test.ts`, `telegram.test.ts`, `routes/assistant.test.ts`, `run-script.test.ts`). `e2e/pages/chat.spec.ts` runs the whole Chat flow against a fake OpenAI-compatible model on port 6089, which global-setup points the assistant at as Ollama.
+`packages/api/src/services/assistant/assistant.live.test.ts` is about 20 plain requests, each with the tools a good answer calls, plus one prompt-injection case. It runs only with `ATLAS_ASSISTANT_LIVE_MODEL` set (and `ATLAS_ASSISTANT_LIVE_PROVIDER` / `ATLAS_ASSISTANT_LIVE_KEY`), so CI skips it. Run it after a change to the system prompt, a tool description or the model. The unit suites use a scripted model (`assistant.test.ts`, `assistant-v2.test.ts`, `telegram.test.ts`, `slack.test.ts` against a fake Slack Web API + Socket Mode server, `routes/assistant.test.ts`, `run-script.test.ts`). `e2e/pages/chat.spec.ts` runs the whole Chat flow against a fake OpenAI-compatible model on port 6089, which global-setup points the assistant at as Ollama.
 
 ### Load harness (`pnpm -F @atlas/api test:load`)
 
