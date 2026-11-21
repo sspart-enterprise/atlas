@@ -29,7 +29,7 @@ import {
     useAssignSubTask,
 } from '../hooks/useSubTasks.js';
 import { useToast } from '../hooks/useToast.js';
-import { IssueDeleteAction } from '../components/ConfirmDeleteModal.js';
+import { IssueDeleteAction } from '../components/IssueDeleteAction.js';
 import { useProjectLabels } from '../hooks/useProjectLabels.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useItemAgentRuns } from '../hooks/useAgents.js';

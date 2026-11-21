@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -33,7 +33,10 @@ import { CloneStatusChip } from '../../components/CloneStatusChip.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
 import { RecloneProjectModal } from '../projects/RecloneProjectModal.js';
-import { AddRepoDialog } from './AddRepoDialog.js';
+import { lazyNamed } from '../../utils/lazyNamed.js';
+
+// Lazy: the dialog and its folder picker load when someone adds a repo.
+const AddRepoDialog = lazyNamed(() => import('./AddRepoDialog.js'), 'AddRepoDialog');
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { CredentialSelect } from '../projects/RepoFormParts.js';
 
@@ -253,7 +256,11 @@ export function ProjectReposCard({ project, displayId }: Props) {
                 </Box>
             ))}
 
-            {adding && <AddRepoDialog projectId={projectId} onClose={() => setAdding(false)} />}
+            {adding && (
+                <Suspense fallback={null}>
+                    <AddRepoDialog projectId={projectId} onClose={() => setAdding(false)} />
+                </Suspense>
+            )}
             {editing && (
                 <EditRepoDialog
                     projectId={projectId}

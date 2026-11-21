@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
-import { ConfirmDeleteModal, IssueDeleteAction } from './ConfirmDeleteModal.js';
+import { ConfirmDeleteModal } from './ConfirmDeleteModal.js';
+import { IssueDeleteAction } from './IssueDeleteAction.js';
 
 describe('ConfirmDeleteModal', () => {
     it('renders entity-specific copy', () => {
