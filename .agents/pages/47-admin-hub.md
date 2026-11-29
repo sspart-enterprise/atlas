@@ -7,7 +7,7 @@ One sidenav entry, **Admin** (icon `policy`, org admins only), instead of a ten-
 
 ## UI elements
 - **Section list** (`Tabs`, `aria-label="Admin sections"`): one tab per section — icon + label, a real link (`<a href>`), selected by pathname:
-  Org settings `/admin/org` · Users `/admin/users` · Teams `/admin/teams` · SSO `/admin/sso` · Email `/admin/email` · Runners `/admin/runners` · Budgets `/admin/budgets` · Service credentials `/admin/credentials` · Shared secrets `/admin/secrets` · Model registry `/admin/models` · Audit log `/admin/audit` · License `/admin/license`
+  Org settings `/admin/org` · Users `/admin/users` · Teams `/admin/teams` · SSO `/admin/sso` · Email `/admin/email` · Config repo `/admin/config-repo` · Runners `/admin/runners` · Budgets `/admin/budgets` · Service credentials `/admin/credentials` · Shared secrets `/admin/secrets` · Model registry `/admin/models` · Audit log `/admin/audit` · License `/admin/license`
 - **Every width**: laid out like Preferences: the `PageHeader` ("Admin"), then a horizontal, scrollable tab row (`PAGE_TABS_SX`, shared with Preferences), then the section. The layout provides `SectionHeaderContext`, so each section's own `PageHeader` renders one size down as an `h2`. Section bodies sit in the same white `SettingsSection` card as Preferences (Org, SSO, Email, License forms; the Users and Budgets tables).
 - The page area has its own `Suspense`, so the list stays on screen while a section's chunk loads.
 - Sidenav **Admin** is lit on every `/admin/*` page; the mobile More sheet has the same single **Admin** row for org admins.

@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, type UpdateEmailInput, type UpdateOrgSettingsInput, type UpdateSsoInput } from '../api/api.js';
+import { api, type UpdateConfigRepoInput, type UpdateEmailInput, type UpdateOrgSettingsInput, type UpdateSsoInput } from '../api/api.js';
 
 // Org settings are session-stable in MOST fields — they only change via
 // useUpdateOrgSettings below, which writes the cache in place.
@@ -75,4 +75,36 @@ export function useUpdateEmailSettings() {
 /** Sends a test email to the signed-in admin using the saved settings. */
 export function useSendTestEmail() {
     return useMutation({ mutationFn: () => api.admin.email.test() });
+}
+
+/** Admin → Config repo: where the server's configuration is backed up (ADR 0056). */
+export function useConfigRepo() {
+    return useQuery({ queryKey: ['admin', 'config-repo'], queryFn: () => api.admin.configRepo.get(), retry: false });
+}
+
+export function useUpdateConfigRepo() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (data: UpdateConfigRepoInput) => api.admin.configRepo.update(data),
+        onSuccess: (saved) => qc.setQueryData(['admin', 'config-repo'], saved),
+    });
+}
+
+export function useBackupConfigRepo() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: () => api.admin.configRepo.backup(),
+        onSuccess: (saved) => qc.setQueryData(['admin', 'config-repo'], saved),
+        // A failed push is recorded on the row too.
+        onError: () => void qc.invalidateQueries({ queryKey: ['admin', 'config-repo'] }),
+    });
+}
+
+/** Restores the backup over this server's configuration; everything cached may be stale after. */
+export function useRestoreConfigRepo() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: () => api.admin.configRepo.restore(),
+        onSettled: () => void qc.invalidateQueries(),
+    });
 }

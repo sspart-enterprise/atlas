@@ -879,6 +879,21 @@ export interface IEmailSettings {
     configured: boolean;
 }
 
+/**
+ * Admin → Config repo (ADR 0056): the git repo the server's configuration is
+ * backed up to, secrets sealed, and the outcome of the last backup or restore.
+ */
+export interface IConfigRepo {
+    repo_url: string | null;
+    credential_id: string | null;
+    branch: string;
+    interval_minutes: number;
+    last_sync_at: string | null;
+    last_ok: boolean | null;
+    last_message: string | null;
+    last_commit: string | null;
+}
+
 /** One user's personal preferences. Tokens surface only as `_set` flags. */
 export interface IUserPreferences {
     notify_provider: ExternalNotificationProvider;
@@ -956,7 +971,10 @@ export type AuditAction =
     | 'log_sink.create'
     | 'log_sink.update'
     | 'log_sink.delete'
-    | 'log_sink.test';
+    | 'log_sink.test'
+    | 'config_repo.update'
+    | 'config_repo.backup'
+    | 'config_repo.restore';
 
 export type BudgetScope = 'org' | 'project' | 'user';
 

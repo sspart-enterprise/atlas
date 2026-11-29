@@ -45,6 +45,7 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 | `/admin/license` | `AdminLicense` (org admins; members get Not found) | `useCurrentUser`, `useLicenseStatus`, `useUploadLicense` | `GET /license`, `PUT /admin/license`, link to `GET /admin/license/usage-report` | — | — Doc: [`pages/39-admin-license.md`](pages/39-admin-license.md). Sidenav → Admin → hub → License. |
 | `/admin/sso` | `AdminSso` (org admins; members get Not found) | `useCurrentUser`, `useSettings`, `useUpdateSso`, `useScimTokens`, `useCreateScimToken`, `useRevokeScimToken` | `GET /settings`, `PUT /admin/sso`, `GET/POST /admin/scim-tokens`, `DELETE /admin/scim-tokens/:id` | `ScimTokens` new-token dialog, `ConfirmActionModal` (revoke) | Doc: [`pages/44-admin-sso.md`](pages/44-admin-sso.md). Sidenav → Admin → hub → SSO. |
 | `/admin/email` | `AdminEmail` (org admins; members get Not found) | `useCurrentUser`, `useEmailSettings`, `useUpdateEmailSettings`, `useSendTestEmail` | `GET/PUT /admin/email`, `POST /admin/email/test` | — | Doc: [`pages/50-admin-email.md`](pages/50-admin-email.md). Sidenav → Admin → hub → Email. |
+| `/admin/config-repo` | `AdminConfigRepo` (org admins; members get Not found) | `useCurrentUser`, `useCredentials`, `useConfigRepo`, `useUpdateConfigRepo`, `useBackupConfigRepo`, `useRestoreConfigRepo` | `GET/PUT /admin/config-repo`, `POST /admin/config-repo/backup`, `POST /admin/config-repo/restore` | — | Doc: [`pages/52-admin-config-repo.md`](pages/52-admin-config-repo.md). Sidenav → Admin → hub → Config repo. |
 | `/admin/assistant` | `AdminAssistant` (org admins; members get Not found) | `useCurrentUser`, `useAssistantSettings`, `useSaveAssistantSettings`, `useClearAssistantKey`, `useTestAssistant` | `GET/PUT/DELETE /admin/assistant`, `POST /admin/assistant/test` | — | ADR 0050. Sidenav → Admin → hub → AI Assistant. |
 | `/admin/users` | `AdminUsers` (org admins; members get Not found) | `useCurrentUser`, `useAdminUsers`, `useCreateUser`, `useUpdateUser`, `useLicenseStatus` | `GET /admin/users`, `POST /admin/users`, `PATCH /admin/users/:id`, `GET /license` | `AddUserDialog` | Doc: [`pages/40-admin-users.md`](pages/40-admin-users.md) |
 | `/admin/teams` | `AdminTeams` (org admins; members get Not found) | `useCurrentUser`, `useAdminTeams`, `useAdminUsers`, `useCreateTeam`, `useUpdateTeam`, `useDeleteTeam`, `useSetTeamMember`, `useRemoveTeamMember` | `GET /admin/teams`, `GET /admin/users`, `POST /admin/teams`, `PATCH/DELETE /admin/teams/:id`, `PUT/DELETE /admin/teams/:id/members/:userId` | `TeamNameDialog` (create / edit: name + IdP group), `ConfirmActionModal` (delete) | Doc: [`pages/46-admin-teams.md`](pages/46-admin-teams.md). Sidenav → Admin → hub → Teams. |
@@ -120,6 +121,7 @@ ADMIN HUB (pages/AdminLayout.tsx — "Admin" header + a scrollable section tab r
   Teams               /admin/teams
   SSO                 /admin/sso
   Email               /admin/email
+  Config repo         /admin/config-repo
   AI Assistant        /admin/assistant
   Runners             /admin/runners
   Budgets             /admin/budgets

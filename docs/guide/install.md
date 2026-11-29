@@ -646,6 +646,29 @@ the dump came from an older Atlas version, its migrations run when `atlas` start
 The `atlas-data` volume holds only the server's own clones of repos without a remote; runners keep
 their clones and worktrees on their own machines.
 
+### Migrate with a config repo
+
+To move a server without carrying a database dump, keep its configuration in git (ADR 0056).
+Under **Admin → Config repo**, set a private repo URL, a branch and a service credential with write
+access. Atlas then commits its configuration there, whenever it changes and at most once per
+interval: projects, repos, workflows, agents, guard rails, tracker sources, users, teams, runners,
+credentials, shared secrets and org settings. Secrets stay encrypted under `ATLAS_MASTER_KEY`.
+Tasks, run history, transcripts and the audit log stay on the server, so take a `pg_dump` too if
+you need them.
+
+On the new server:
+
+1. Start it with the **old server's `ATLAS_MASTER_KEY`**. Without that key a restore is refused.
+2. Run `/setup` to create an admin, and add the same service credential under Admin → Service
+   credentials.
+3. In **Admin → Config repo**, enter the same repo, branch and credential, save, and click
+   **Restore from repo**.
+
+The restore writes the backup over the server's configuration and keeps anything the backup does
+not have. If the setup admin's email is also in the backup, that account is renamed and deactivated:
+sign in again with the account from the backup. Runners reconnect once their `ATLAS_URL` points at
+the new host.
+
 ## 9. Troubleshooting
 
 | Symptom | Cause |

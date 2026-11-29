@@ -38,6 +38,7 @@ import type {
     IJiraSyncResult,
     IJiraTestResult,
     IEmailSettings,
+    IConfigRepo,
     IOrgSettings,
     IScimToken,
     ILogSink,
@@ -315,6 +316,9 @@ interface IUpdateSamlSso {
 
 export type UpdateSsoInput = IUpdateOidcSso | IUpdateSamlSso;
 
+/** PUT /admin/config-repo body — mirrors `UpdateConfigRepoSchema`. */
+export type UpdateConfigRepoInput = Pick<IConfigRepo, 'repo_url' | 'credential_id' | 'branch' | 'interval_minutes'>;
+
 /** PUT /admin/email body — mirrors `UpdateEmailSettingsSchema`; omit `password` to keep the stored one. */
 export interface UpdateEmailInput {
     host: string;
@@ -570,6 +574,12 @@ export const api = {
             update: (data: UpdateEmailInput) => put<IEmailSettings>('/admin/email', data),
             // A failed send is a 400 { ok: false, error }, which request() throws with `error` as the message.
             test: () => post<{ ok: true }>('/admin/email/test', {}),
+        },
+        configRepo: {
+            get: () => get<IConfigRepo>('/admin/config-repo'),
+            update: (data: UpdateConfigRepoInput) => put<IConfigRepo>('/admin/config-repo', data),
+            backup: () => post<IConfigRepo>('/admin/config-repo/backup', {}),
+            restore: () => post<{ message: string }>('/admin/config-repo/restore', { confirm: 'RESTORE' }),
         },
         teams: () => get<ITeamDetail[]>('/admin/teams'),
         createTeam: (input: { name: string; idp_group: string | null }) => post<ITeam>('/admin/teams', input),
