@@ -118,7 +118,7 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                         >
                             {backup.isPending ? 'Backing up…' : 'Back up now'}
                         </Button>
-                        <Button color="error" variant="outlined" disabled={dirty} onClick={() => setConfirming(true)}>
+                        <Button variant="outlined" disabled={dirty} onClick={() => setConfirming(true)}>
                             Restore from repo
                         </Button>
                         {dirty && (

@@ -19,7 +19,7 @@ Subtitle: "Atlas commits its configuration to this git repo, with secrets still 
 - **Back up every (minutes)**: required, at least 5.
 - **Save**: enabled only when the form has changes and is valid. Shows the toast "Config repo saved". If the API refuses, its error shows in an alert under the form.
 - **Back up now**: shown once a repo is saved, and disabled while the form has unsaved changes. On success the toast shows the last message; on failure, "Backup failed: <error>".
-- **Restore from repo**: shown once a repo is saved, in red. It opens a `ConfirmActionModal` (destructive) that explains the restore overwrites configuration, keeps anything not in the backup, needs the same master key, and may replace the setup admin's account. On success the toast shows the server's message, and every query is invalidated.
+- **Restore from repo**: shown once a repo is saved. It opens a `ConfirmActionModal` (destructive) that explains the restore overwrites configuration, keeps anything not in the backup, needs the same master key, and may replace the setup admin's account. On success the toast shows the server's message, and every query is invalidated.
 
 ## Hooks used
 - `useCurrentUser()`, `useCredentials()`, `useConfigRepo()`, `useUpdateConfigRepo()`, `useBackupConfigRepo()` and `useRestoreConfigRepo()` (in `hooks/useSettings.ts`), and `useToast()`.

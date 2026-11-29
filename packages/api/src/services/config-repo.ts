@@ -29,7 +29,9 @@ import { getAbout } from './about.js';
 import { writeAudit } from './audit.js';
 import { tryWithAdvisoryLock } from './cluster-lock.js';
 import { deriveSubkey } from './crypto.js';
+import { credentialsService } from './credentials.js';
 import { buildGitAuth, cleanupGitConfig } from './git-credentials.js';
+import { assertCredentialFitsUrl } from './git-providers/provider-id.js';
 import { gitInvokeEnv } from './git-env.js';
 import { rescheduleWorkflows } from './workflows.js';
 
@@ -157,7 +159,15 @@ export async function updateConfigRepo(
     input: z.infer<typeof UpdateConfigRepoSchema>,
     actor: { user_id: string; ip: string | null },
 ): Promise<IConfigRepo> {
-    if (input.repo_url) checkUrl(input.repo_url, input.credential_id);
+    if (input.repo_url) {
+        checkUrl(input.repo_url, input.credential_id);
+        // Refuse a wrong credential now rather than at the first backup.
+        if (input.credential_id) {
+            const cred = await credentialsService.get(input.credential_id);
+            if (!cred) throw new ApiError('validation_error', 'That service credential no longer exists', 400);
+            assertCredentialFitsUrl(cred, input.repo_url);
+        }
+    }
     await db.transaction().execute(async (trx) => {
         await trx
             .updateTable('org_settings')
@@ -337,6 +347,7 @@ async function exportConfig(): Promise<{ files: Map<string, string>; hash: strin
  * when it matches what the last backup pushed.
  */
 async function backupUnlocked(force: boolean, orgName: string): Promise<string> {
+    if (!(await loadRow()).config_repo_url) throw new ApiError('validation_error', 'Set the config repo first', 400);
     const { files, hash } = await exportConfig();
     if (!force && hash === (await loadRow()).config_repo_last_hash) {
         // Recorded so the next check waits a full interval, and the page shows it ran.
@@ -497,6 +508,7 @@ async function restoreTables(tables: Map<string, Row[]>): Promise<number> {
 
 /** Admin → Config repo → Restore: write the backup over this server's configuration. */
 export async function restoreNow(actor: { user_id: string; ip: string | null }): Promise<{ message: string }> {
+    if (!(await loadRow()).config_repo_url) throw new ApiError('validation_error', 'Set the config repo first', 400);
     let message = '';
     const ran = await tryWithAdvisoryLock(LOCK, async () => {
         try {

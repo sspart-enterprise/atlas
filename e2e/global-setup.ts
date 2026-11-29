@@ -322,6 +322,8 @@ export function startApi(
                 // GitHub REST calls (issues, PR state, App tokens) go to a loopback fake; the
                 // API honours this only with ATLAS_E2E=1 and a loopback URL (github-host.ts).
                 ATLAS_E2E: '1',
+                // config-repo.spec.ts backs up to a local bare repo (ADR 0056).
+                ATLAS_CONFIG_REPO_ALLOW_FILE_URLS: '1',
                 ATLAS_GITHUB_API_BASE: `http://127.0.0.1:${FAKE_GITHUB_API_PORT}`,
                 // GitLab MR and pipeline reads: same guard (git-providers/host-env.ts).
                 ATLAS_GITLAB_API_BASE: `http://127.0.0.1:${FAKE_GITLAB_API_PORT}`,

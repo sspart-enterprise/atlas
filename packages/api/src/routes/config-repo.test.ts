@@ -1,7 +1,12 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { TEST_ORIGIN, buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { encrypt } from '../services/crypto.js';
 
 let app: FastifyInstance;
 
@@ -35,9 +40,30 @@ describe('Admin → Config repo routes', () => {
         expect((await testDb.selectFrom('org_settings').select('config_repo_url').executeTakeFirstOrThrow()).config_repo_url).toBeNull();
     });
 
+    it('an admin reads the settings, backs up and restores through the routes', async () => {
+        process.env['ATLAS_CONFIG_REPO_ALLOW_FILE_URLS'] = '1';
+        const remote = mkdtempSync(join(tmpdir(), 'atlas-config-route-'));
+        try {
+            execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]);
+            const { cookie } = await createTestUser({ org_role: 'admin' });
+            const headers = { cookie, origin: TEST_ORIGIN };
+            expect((await app.inject({ method: 'GET', url: '/api/admin/config-repo', headers })).json()).toMatchObject({ repo_url: null, branch: 'main' });
+            await app.inject({ method: 'PUT', url: '/api/admin/config-repo', headers, payload: { ...settings, repo_url: `file://${remote}`, credential_id: null } });
+            const backup = await app.inject({ method: 'POST', url: '/api/admin/config-repo/backup', headers, payload: {} });
+            expect(backup.statusCode).toBe(200);
+            expect(backup.json().last_message).toMatch(/^Backed up as /);
+            const restore = await app.inject({ method: 'POST', url: '/api/admin/config-repo/restore', headers, payload: { confirm: 'RESTORE' } });
+            expect(restore.statusCode).toBe(200);
+            expect(restore.json().message).toMatch(/^Restored \d+ rows/);
+        } finally {
+            rmSync(remote, { recursive: true, force: true });
+        }
+    });
+
     it('an admin saves the settings and a restore needs the confirm body', async () => {
         const { cookie } = await createTestUser({ org_role: 'admin' });
         const headers = { cookie, origin: TEST_ORIGIN };
+        await testDb.insertInto('credentials').values({ id: 'cred-1', label: 'bot', token_encrypted: encrypt('ghp_xxxxxxxx'), token_fingerprint: 'ghp_xxxx' }).execute();
         const put = await app.inject({ method: 'PUT', url: '/api/admin/config-repo', headers, payload: settings });
         expect(put.statusCode).toBe(200);
         expect(put.json()).toMatchObject({ repo_url: settings.repo_url, branch: 'main', interval_minutes: 60, last_sync_at: null });
