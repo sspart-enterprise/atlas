@@ -75,7 +75,7 @@ import { isRetryableStepError } from './step-error-retry.js';
 import { assertLicenseWritable, isLicenseWritable } from './license.js';
 import { assertWithinBudget, budgetBlock, budgetSubjectFor, OverBudgetError } from './budgets.js';
 import { executionMode, isRunnerGone, pickRunner, RUNNER_WAIT, runnerCommand, runnerFit, runnerGitOp, runnerPrepare, secretValues } from './runner-exec.js';
-import { isRunnerOnline, workflowHooks } from './runner-rpc.js';
+import { cancelWorkflowRunJobs, isRunnerOnline, workflowHooks } from './runner-rpc.js';
 import { withAdvisoryLock } from './cluster-lock.js';
 import { RUNNER_LOST_MARKER } from './agent-runner-remote.js';
 
@@ -558,6 +558,12 @@ async function liveScriptCommand(workflowId: string, nodeId: string): Promise<st
     return (graph ? nodeById(graph, nodeId)?.command?.trim() : undefined) ?? '';
 }
 
+/** Agent steps get this check in `onStepFinished`; a Script step awaits its command inline. */
+async function stillOnStep(runId: string, nodeId: string): Promise<boolean> {
+    const row = await db.selectFrom('workflow_runs').select(['status', 'current_node_id']).where('id', '=', runId).executeTakeFirst();
+    return row?.status === 'running' && row.current_node_id === nodeId;
+}
+
 /**
  * Run a Script step's command in every repo the Task touches (ADR 0017) and
  * route on the first repo that fails, so the fixer gets one problem rather than a
@@ -604,12 +610,15 @@ async function executeScriptCheck(run: RunRow, node: IWorkflowNode, command: str
                               : { kind: 'pass', ...(r.output ? { output: r.output } : {}) };
                 }
             } catch (err) {
+                if (!(await stillOnStep(run.id, node.id))) return;
                 await parkFailed(run, node.id, `${tag}The check \`${command}\` could not run: ${(err as Error).message}`, failureKind(err, 'check_unavailable'));
                 return;
             }
         } else {
             result = await runNamedCommand({ repoPath: path, projectId: repo.project_id, command });
         }
+        // Stopped (or moved on) while the command ran: its answer routes nothing.
+        if (!(await stillOnStep(run.id, node.id))) return;
 
         // One repo's log goes in the Task's workspace when there is one, so the
         // fixer finds every repo's output under the same folder.
@@ -1814,6 +1823,8 @@ export async function cancelWorkflowRun(runId: string): Promise<void> {
             .execute();
         await cancelRun(step.id).catch(() => ({ cancelled: false }));
     }
+    // A Script step's command runs as a runner job, not an agent run: stop it too.
+    await cancelWorkflowRunJobs([runId, ...children.map((c) => c.id)]).catch(() => 0);
 
     // Keep what the agents committed, but a stopped run opens no PR. A
     // sub-task's run owns no delivery of its own. A run whose runner was
