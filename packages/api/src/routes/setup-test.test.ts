@@ -136,6 +136,11 @@ describe('the stream', () => {
         sock.receive({ type: 'job.result', job_id: start.job_id, ok: false, error: `spawn failed near ${SECRET}` });
         await until(() => of('dry_run_done').length > 0, 'done');
         expect(of('dry_run_done')[0]!.event).toMatchObject({ exitCode: -1, status: 'error', output: 'before\nspawn failed near ***' });
+        // Streamed as a line too: the dialog shows the streamed lines, so it would drop a reason only in done.
+        expect(of('dry_run_output').map((e) => [e.event['output'], e.event['stream']])).toEqual([
+            ['before', 'stdout'],
+            ['spawn failed near ***', 'stderr'],
+        ]);
     });
 
     it('the runner dropping mid-test ends it with the offline line', async () => {
@@ -146,6 +151,7 @@ describe('the stream', () => {
         sock.close();
         await until(() => of('dry_run_done').length > 0, 'done');
         expect(of('dry_run_done')[0]!.event).toMatchObject({ exitCode: -1, status: 'error', output: 'The runner went offline during the test.' });
+        expect(of('dry_run_output').map((e) => e.event['output'])).toEqual(['The runner went offline during the test.']);
     });
 
     it('F11: each 8+ line of a multi-line value is masked on its own; a short line is not', async () => {
