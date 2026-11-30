@@ -27,7 +27,7 @@ The workflow has provisioned one git worktree for the whole Task on its branch (
 
    The point is mechanical translation, not novel test design — QA Writer already did the design.
 
-4. **Verify the build.** Run `pnpm -r typecheck` and `pnpm -r lint` against the affected packages. Both must exit 0 before you commit. (Per `.atlas/constitution.md` you do NOT run the full test suite.)
+4. **Verify the build.** Run the repo's declared typecheck and lint commands (whatever `package.json`, the `Makefile`, `pyproject.toml` or the CI workflow declares, with the package manager its lockfile implies) against the affected code, skipping either when the repo declares none. Each must exit 0 before you commit. For the test suite: Use the repo's declared Test command from `.atlas/current-task.md` (its `## Test command` section, or the Test command column of `## Repositories`) when present; otherwise infer it from `package.json`, the `Makefile`, `pyproject.toml` or the CI workflow. (Per `.atlas/constitution.md` you do NOT run the full test suite.)
 
 5. **Post the `not automated:` roll-up comment.** ONE comment per run via `mcp__atlas__add_comment` whose body starts literally `not automated:` (the paired reviewer greps for this prefix). One bullet per `automation-no` row, citing the row's `Summary` and a one-line rationale (or `manual-only flag set`).
 

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildTestApp, createTestUser } from '../../tests/_auth.js';
+import { TEST_ORIGIN, buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { encrypt } from '../services/crypto.js';
 import { hashRunnerToken } from '../services/runners.js';
@@ -91,5 +91,43 @@ describe('GET /api/me/connections/github/repos', () => {
     it('asks to connect GitHub first when there is no connection', async () => {
         const { cookie } = await createTestUser();
         expect((await app.inject({ method: 'GET', url: '/api/me/connections/github/repos', headers: { cookie } })).statusCode).toBe(404);
+    });
+});
+
+describe('OAuth apps and start for the added providers', () => {
+    it('an org admin saves Azure (with tenant), Linear and Asana apps; a member then starts Linear', async () => {
+        const { cookie: admin } = await createTestUser({ org_role: 'admin' });
+        const put = (payload: Record<string, unknown>) =>
+            app.inject({ method: 'PUT', url: '/api/admin/oauth-apps', headers: { cookie: admin, origin: TEST_ORIGIN }, payload });
+        expect((await put({ azure_devops_tenant: 'bad/tenant' })).statusCode).toBe(400);
+        const res = await put({
+            azure_devops_client_id: 'az-id',
+            azure_devops_secret: 'az-secret',
+            azure_devops_tenant: 'contoso.onmicrosoft.com',
+            linear_client_id: 'lin-id',
+            linear_secret: 'lin-secret',
+            asana_client_id: 'as-id',
+            asana_secret: 'as-secret',
+        });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({
+            azure_devops_client_id: 'az-id',
+            azure_devops_secret_set: true,
+            azure_devops_tenant: 'contoso.onmicrosoft.com',
+            linear_secret_set: true,
+            asana_client_id: 'as-id',
+        });
+        expect(JSON.stringify(res.json())).not.toContain('secret"');
+
+        const { cookie } = await createTestUser();
+        const list = (await app.inject({ method: 'GET', url: '/api/me/connections', headers: { cookie } })).json() as Array<{
+            provider: string;
+            configured: boolean;
+        }>;
+        expect(list.filter((c) => c.configured).map((c) => c.provider)).toEqual(['azure_devops', 'linear', 'asana']);
+        const start = await app.inject({ method: 'GET', url: '/api/me/connections/linear/start', headers: { cookie } });
+        expect(start.statusCode).toBe(302);
+        expect(start.headers['location']).toMatch(/^https:\/\/linear\.app\/oauth\/authorize\?/);
+        expect((await app.inject({ method: 'GET', url: '/api/me/connections/jira/start', headers: { cookie } })).statusCode).toBe(404);
     });
 });

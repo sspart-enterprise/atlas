@@ -1116,3 +1116,28 @@ describe('ProjectEnvSecretsModal — stored rows: export, copy and failure detai
         expect(await screen.findByText('value copied')).toBeInTheDocument();
     });
 });
+
+describe('ProjectEnvSecretsModal — a repo\'s own secrets', () => {
+    it('reads and saves through the repo route, not the project one', async () => {
+        let saved: unknown = null;
+        server.use(
+            http.get(`${BASE}/projects/p1/repos/r1/env`, () =>
+                HttpResponse.json({ vars: [{ key: 'REPO_KEY', updated_at: '2026-01-01T00:00:00Z', has_value: true }] })
+            ),
+            http.put(`${BASE}/projects/p1/repos/r1/env`, async ({ request }) => {
+                saved = await request.json();
+                return HttpResponse.json({ vars: [] });
+            })
+        );
+        const onClose = vi.fn();
+        renderWithProviders(
+            <ProjectEnvSecretsModal open project={project} displayId="ACM" repo={{ id: 'r1', name: 'web' }} onClose={onClose} />
+        );
+        expect(screen.getByText('Repo Secrets')).toBeInTheDocument();
+        await waitFor(() => screen.getByDisplayValue('REPO_KEY'));
+        await userEvent.click(screen.getAllByRole('button', { name: /remove/i })[0]!);
+        await userEvent.click(screen.getByRole('button', { name: /Save secrets/i }));
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(saved).toEqual({ vars: [] });
+    });
+});

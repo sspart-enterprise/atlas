@@ -99,9 +99,9 @@ describe('WorkflowInspector', () => {
         expect(screen.getByText(/Exit 0 takes the green pass/)).toBeInTheDocument();
     });
 
-    it('says a step with no command yet needs one', () => {
+    it('says a step with no command runs each repo test command', () => {
         mount({ node: node('script', { command: '' }) });
-        expect(screen.getByText('Type the command this step runs, e.g. npm run build')).toBeInTheDocument();
+        expect(screen.getByText("Leave empty to use each repo's test command (project Setup tab)")).toBeInTheDocument();
     });
 
     it('saves what is typed on the command, and clears the name when emptied', () => {

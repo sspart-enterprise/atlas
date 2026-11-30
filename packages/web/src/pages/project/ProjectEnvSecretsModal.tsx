@@ -61,6 +61,8 @@ interface Props {
     open: boolean;
     project: IProject | null;
     displayId: string;
+    /** Set = that repo's own secrets, which win over the project's and Shared Secrets in its setup script. */
+    repo?: { id: string; name: string } | null;
     onClose: () => void;
 }
 
@@ -119,15 +121,16 @@ function serializeJsonSecrets(rows: Array<{ key: string; value: string }>): stri
     return JSON.stringify(obj, null, 2) + '\n';
 }
 
-export function ProjectEnvSecretsModal({ open, project, displayId, onClose }: Props) {
+export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, onClose }: Props) {
     const projectId = project?.id ?? null;
-    const { data, isLoading, isError } = useProjectEnv(projectId, open);
+    const repoId = repo?.id ?? null;
+    const { data, isLoading, isError } = useProjectEnv(projectId, open, repoId);
     // ADR 0018 — the secrets are injected into a repo's checkout, so a project
     // with no repos has nowhere to put them.
     const { data: repos } = useProjectRepos(projectId ?? '');
-    const save = useSaveProjectEnv(projectId ?? '');
+    const save = useSaveProjectEnv(projectId ?? '', repoId);
     // Batch-9 audit: on-demand reveal for a single stored value.
-    const reveal = useRevealProjectEnv(projectId ?? '');
+    const reveal = useRevealProjectEnv(projectId ?? '', repoId);
     const toast = useToast();
 
     const [rows, setRows] = useState<Row[]>([]);
@@ -406,7 +409,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, onClose }: Pr
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `${project.name}.secrets.json`;
+            a.download = `${repo ? repo.name : project.name}.secrets.json`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -454,7 +457,8 @@ export function ProjectEnvSecretsModal({ open, project, displayId, onClose }: Pr
 
     const plainCount = rows.filter((r) => r.key && KEY_RE.test(r.key)).length;
     const hasErrors = Object.keys(errors).length > 0;
-    const noWorkspace = repos !== undefined && repos.length === 0;
+    const noWorkspace = !repo && repos !== undefined && repos.length === 0;
+    const scopeName = repo ? repo.name : project.name;
 
     return (
         <Dialog
@@ -507,7 +511,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, onClose }: Pr
                                     color: ATLAS_PALETTE.slate,
                                 }}
                             >
-                                Project Secrets
+                                {repo ? 'Repo Secrets' : 'Project Secrets'}
                             </Typography>
                             <Box
                                 sx={{
@@ -524,11 +528,11 @@ export function ProjectEnvSecretsModal({ open, project, displayId, onClose }: Pr
                             </Box>
                         </Box>
                         <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
-                            Substituted into <strong>{project.name}</strong>&apos;s setup script as{' '}
+                            Substituted into <strong>{scopeName}</strong>&apos;s setup script as{' '}
                             <Box component="span" sx={{ fontFamily: MONO }}>
                                 ${'{variable.KEY}'}
                             </Box>{' '}
-                            — not passed to agent runs. Runs already set up keep the previous values.
+                            — not passed to agent runs.{repo ? ' A key here wins over the same key in Project Secrets and Shared Secrets.' : ''} Runs already set up keep the previous values.
                         </Typography>
                     </Box>
                     <IconButton onClick={onClose} size="small" aria-label="Close">
@@ -566,12 +570,13 @@ export function ProjectEnvSecretsModal({ open, project, displayId, onClose }: Pr
                                 '& .MuiAlert-message': { fontSize: 12, py: 0.5 },
                             }}
                         >
-                            Encrypted at rest with AES-256-GCM. Merged with Settings &gt; Shared
-                            Secrets before the setup runner substitutes{' '}
+                            Encrypted at rest with AES-256-GCM. Merged with{' '}
+                            {repo ? 'Project Secrets and ' : ''}Settings &gt; Shared Secrets before the
+                            setup runner substitutes{' '}
                             <Box component="span" sx={{ fontFamily: MONO }}>
                                 ${'{variable.KEY}'}
                             </Box>{' '}
-                            placeholders in this project&apos;s setup script. Never echoed to logs.
+                            placeholders in this {repo ? 'repo' : 'project'}&apos;s setup script. Never echoed to logs.
                         </Alert>
                     )}
                 </Box>
@@ -713,7 +718,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, onClose }: Pr
                     >
                         {isError ? (
                             <Box role="alert" sx={{ p: 4, textAlign: 'center', color: ATLAS_PALETTE.error, fontSize: 13 }}>
-                                Could not load this project's secrets. Close and try again.
+                                Could not load this {repo ? 'repo' : 'project'}&apos;s secrets. Close and try again.
                             </Box>
                         ) : isLoading ? (
                             <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
@@ -943,7 +948,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, onClose }: Pr
                                             width: 'fit-content',
                                         }}
                                     >
-                                        project
+                                        {repo ? 'repo' : 'project'}
                                     </Box>
                                     <Tooltip title="Remove">
                                         <IconButton

@@ -482,4 +482,11 @@ describe('parseRunOutcome', () => {
         expect(parseRunOutcome(block)).toMatchObject({ kind: 'done' });
         expect(parseRunOutcome(block, null)).toMatchObject({ kind: 'done' });
     });
+
+    it('accepts a ```yaml or bare fence only when the body opens with outcome:', () => {
+        const body = 'outcome: done\nsummary: |\n  ok\n';
+        expect(parseRunOutcome('```yaml\n' + body + '```')).toMatchObject({ kind: 'done', summary: 'ok' });
+        expect(parseRunOutcome('```\n' + body + '```')).toMatchObject({ kind: 'done' });
+        expect(parseRunOutcome('```yaml\nname: x\noutcome: done\n```')).toBeNull();
+    });
 });

@@ -71,6 +71,7 @@ function fromRow(r: RepoRow): IProjectRepo {
         setup_ps1_body: r.setup_ps1_body,
         max_concurrent_tasks: r.max_concurrent_tasks,
         branch_url_template: r.branch_url_template,
+        test_command: r.test_command,
         // Derived per read, never stored: the URL's host picks the provider.
         provider: providerIdFor(r.git_url),
     };
@@ -164,6 +165,7 @@ async function update(
         setup_ps1_body?: string | undefined;
         max_concurrent_tasks?: number | undefined;
         branch_url_template?: string | null | undefined;
+        test_command?: string | null | undefined;
     }
 ): Promise<IProjectRepo> {
     if (patch.branch_url_template) assertBranchTemplate(patch.branch_url_template);

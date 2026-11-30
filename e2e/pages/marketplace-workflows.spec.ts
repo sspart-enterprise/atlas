@@ -62,11 +62,11 @@ test.describe('/agents/marketplace?tab=workflows', () => {
         await expect(canvas.getByText('Test sub-task')).toBeVisible();
         await expect(canvas.getByText('Docs sub-task')).toBeVisible();
         // A Script step names no agent: the Owner types its command, and the
-        // template ships it empty, so the builder says it needs one (ADR 0028).
+        // template ships it empty, so it runs each repo's test command (ADR 0028).
         // Scoped by node id, for the same reason as the Sub-tasks steps above.
         const testsScript = canvas.getByTestId('wf-node-check-tests');
         await expect(testsScript.getByText('Tests')).toBeVisible();
-        await expect(testsScript.getByText('Needs a command')).toBeVisible();
+        await expect(testsScript.getByText('Repo test command')).toBeVisible();
 
         const agents = page.getByRole('list', { name: 'Agents' });
         await expect(agents.getByText('PO Writer')).toBeVisible();

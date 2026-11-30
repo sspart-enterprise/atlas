@@ -21,6 +21,7 @@ import {
     rmSync,
     mkdirSync,
     appendFileSync,
+    existsSync,
     readFileSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -34,7 +35,7 @@ import { runScope, runStartScope } from './sse-streams.js';
 import { buildPrompt } from './prompt-builder.js';
 import { stageCliWorktree } from './worktree-stage.js';
 import { projectReposService } from './project-repos.js';
-import { runRepos, repositoriesMarkdown } from './run-repos.js';
+import { runRepos, repositoriesMarkdown, testCommandMarkdown } from './run-repos.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { notificationsService } from './notifications.js';
 import { agentMemoryService } from './agent-memory.js';
@@ -1365,6 +1366,10 @@ export async function spawnAgentRun(
         }
         mkdirSync(join(cwd, '.atlas'), { recursive: true });
         appendFileSync(join(cwd, '.atlas', 'current-task.md'), repositoriesMarkdown(multiRepo, worktreeBranch));
+    } else if (checkouts?.repos[0]) {
+        const md = testCommandMarkdown(checkouts.repos[0].repo);
+        const taskFile = join(cwd, '.atlas', 'current-task.md');
+        if (md && existsSync(taskFile)) appendFileSync(taskFile, md);
     }
 
     // Per-run git auth (http.extraheader + bot identity) so `git commit`

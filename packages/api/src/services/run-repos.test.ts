@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertItem, insertProject } from '../../tests/_items.js';
-import { removeTaskCheckouts, repositoriesMarkdown, runRepos, taskCheckouts } from './run-repos.js';
+import { removeTaskCheckouts, repositoriesMarkdown, runRepos, taskCheckouts, testCommandMarkdown } from './run-repos.js';
 
 const BRANCH = 'atlas/wf/ATL-1';
 
@@ -42,6 +42,7 @@ describe('runRepos', () => {
 
     it("nests a multi-repo Task's checkouts in one workspace, and a sub-task uses its Task's repos", async () => {
         await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['repo-web', 'p1']) }).where('id', '=', 'ATL-1').execute();
+        await testDb.updateTable('project_repos').set({ test_command: 'make test | tee out' }).where('id', '=', 'repo-web').execute();
         const r = await runRepos({ project_id: 'p1', item_id: 'ATL-2', branch: BRANCH, worktree_path: '/ignored' });
         // The workspace sits beside the first repo's resolved path (a drive letter on Windows).
         const ws = join(resolve('/ws'), 'worktrees', 'p1', 'ws', 'atlas__wf__ATL-1');
@@ -52,8 +53,10 @@ describe('runRepos', () => {
         ]);
 
         const md = repositoriesMarkdown(r.repos, BRANCH);
-        expect(md).toContain('| `./core` | https://github.com/o/core | `main` |');
-        expect(md).toContain('| `./web` (first) | https://github.com/o/web | `main` |');
+        expect(md).toContain('| `./core` | https://github.com/o/core | `main` | - |');
+        // The pipe is escaped so it stays one table cell.
+        expect(md).toContain('| `./web` (first) | https://github.com/o/web | `main` | `make test \\| tee out` |');
+        expect(md).toContain("A repo's Test command is its declared test suite");
         expect(md).toContain('Put Task-wide files (specs, QA CSVs) in the first repo, `./web`');
         // F-013 — the workspace tempts agents into `../<other-repo>/...`
         // imports that resolve only inside the run. ATL-5 shipped a test
@@ -119,7 +122,17 @@ describe('repositoriesMarkdown — sparse input', () => {
             null,
         );
         expect(md).toContain('on branch ``:');
-        expect(md).toContain('| `./local` (first) | - | `main` |');
+        expect(md).toContain('| `./local` (first) | - | `main` | - |');
+    });
+});
+
+describe('testCommandMarkdown', () => {
+    it("names a single repo's declared test suite, and says nothing when there is none", () => {
+        expect(testCommandMarkdown({ test_command: '  pytest -q\n' })).toBe(
+            "\n## Test command\n\nThis repo's declared test suite. Run it from the repo root:\n\n```sh\npytest -q\n```\n"
+        );
+        expect(testCommandMarkdown({ test_command: null })).toBe('');
+        expect(testCommandMarkdown({ test_command: '   ' })).toBe('');
     });
 });
 

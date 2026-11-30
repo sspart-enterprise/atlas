@@ -17,12 +17,14 @@ export interface AsTask {
     permalink_url: string;
     modified_at: string;
     completed: boolean;
-    memberships: { section?: { gid: string } | null }[];
+    memberships: { section?: { gid: string; name?: string } | null }[];
     tags: { name: string }[];
+    /** Personal sources match "assigned to me" on it. */
+    assignee?: { gid: string } | null;
 }
 
 const AS_PAGE = 100;
-const TASK_FIELDS = 'name,notes,permalink_url,modified_at,completed,memberships.section.gid,tags.name';
+const TASK_FIELDS = 'name,notes,permalink_url,modified_at,completed,memberships.section.gid,memberships.section.name,tags.name,assignee.gid';
 
 interface Page<T> {
     data: T;

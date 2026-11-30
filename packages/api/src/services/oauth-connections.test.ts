@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OAuthProvider } from '@atlas/shared';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { decrypt, encrypt } from './crypto.js';
 import {
     OAUTH_FLOW_COOKIE,
     accessToken,
     atlassianJira,
+    connectedAccount,
+    getOAuthApps,
     disconnectConnection,
     finishConnection,
     listConnections,
@@ -19,13 +22,40 @@ let tokenCalls: Record<string, string>[];
 let tokenAnswer: Record<string, unknown>;
 let revokeCalls: Array<{ auth: string | null; body: unknown }>;
 let revokeStatus: number;
+let tokenRequests: Array<{ url: string; type: string | null }>;
+let formRevokes: Array<{ url: string; body: Record<string, string> }>;
+
+const TOKEN_URLS = [
+    'https://auth.atlassian.com/oauth/token',
+    'https://github.com/login/oauth/access_token',
+    'https://login.microsoftonline.com/organizations/oauth2/v2.0/token',
+    'https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/token',
+    'https://api.linear.app/oauth/token',
+    'https://app.asana.com/-/oauth_token',
+];
+const parseBody = (raw: string): Record<string, string> =>
+    raw.startsWith('{') ? (JSON.parse(raw) as Record<string, string>) : Object.fromEntries(new URLSearchParams(raw));
 
 const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-    if (url === 'https://auth.atlassian.com/oauth/token' || url === 'https://github.com/login/oauth/access_token') {
-        tokenCalls.push(JSON.parse(String(init?.body)) as Record<string, string>);
+    if (TOKEN_URLS.includes(url)) {
+        tokenCalls.push(parseBody(String(init?.body)));
+        tokenRequests.push({ url, type: new Headers(init?.headers).get('content-type') });
         return json(tokenAnswer);
+    }
+    if (url === 'https://app.vssps.visualstudio.com/_apis/profile/profiles/me?api-version=7.1') {
+        return json({ id: 'guid-1', publicAlias: 'alias-1', displayName: 'Azure Me', emailAddress: 'me@contoso.com' });
+    }
+    if (url === 'https://api.linear.app/graphql') {
+        return json({ data: { viewer: { id: 'lin-1', name: 'Linear Me', email: 'me@lin.test' } } });
+    }
+    if (url === 'https://app.asana.com/api/1.0/users/me?opt_fields=name,email') {
+        return json({ data: { gid: '12345', name: 'Asana Me', email: 'me@asana.test' } });
+    }
+    if (url === 'https://api.linear.app/oauth/revoke' || url === 'https://app.asana.com/-/oauth_revoke') {
+        formRevokes.push({ url, body: parseBody(String(init?.body)) });
+        return new Response(null, { status: 200 });
     }
     if (url === 'https://api.atlassian.com/oauth/token/accessible-resources') {
         return json([
@@ -44,7 +74,7 @@ const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
 });
 
 /** Run the start leg and hand back what the provider would send the browser back with. */
-async function begin(provider: 'atlassian' | 'github', site: string | null = null) {
+async function begin(provider: OAuthProvider, site: string | null = null) {
     const { redirect, cookie } = await startConnection(ME, provider, site);
     const value = cookie.split(';')[0]!.slice(OAUTH_FLOW_COOKIE.length + 1);
     return { url: new URL(redirect), cookie: value, flow: openFlow(value)! };
@@ -53,8 +83,21 @@ async function begin(provider: 'atlassian' | 'github', site: string | null = nul
 beforeEach(async () => {
     await truncateAll();
     await testDb.insertInto('users').values({ id: ME, email: 'me@test.atlas', display_name: 'Me', org_role: 'member' }).execute();
-    await updateOAuthApps({ atlassian_client_id: 'atl-id', atlassian_secret: 'atl-secret', github_client_id: 'gh-id', github_secret: 'gh-secret' });
+    await updateOAuthApps({
+        atlassian_client_id: 'atl-id',
+        atlassian_secret: 'atl-secret',
+        github_client_id: 'gh-id',
+        github_secret: 'gh-secret',
+        azure_devops_client_id: 'az-id',
+        azure_devops_secret: 'az-secret',
+        linear_client_id: 'lin-id',
+        linear_secret: 'lin-secret',
+        asana_client_id: 'as-id',
+        asana_secret: 'as-secret',
+    });
     tokenCalls = [];
+    tokenRequests = [];
+    formRevokes = [];
     revokeCalls = [];
     revokeStatus = 204;
     tokenAnswer = { access_token: 'at-1', refresh_token: 'rt-1', expires_in: 3600, scope: 'read:jira-work offline_access' };
@@ -242,5 +285,112 @@ describe('oauth connections: disconnect', () => {
 
     it('nothing connected is not removed', async () => {
         expect(await disconnectConnection(ME, 'github')).toEqual({ removed: false, revoked: false });
+    });
+});
+
+describe('oauth connections: Azure DevOps, Linear and Asana', () => {
+    it('sends each to its own authorize URL with its scopes; Azure defaults to the organizations tenant', async () => {
+        const az = await begin('azure_devops');
+        expect(az.url.origin + az.url.pathname).toBe('https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize');
+        expect(az.url.searchParams.get('scope')).toBe('499b84ac-1321-427f-aa17-267ca6975798/user_impersonation offline_access');
+        expect(az.url.searchParams.get('code_challenge_method')).toBe('S256');
+
+        const lin = await begin('linear');
+        expect(lin.url.origin + lin.url.pathname).toBe('https://linear.app/oauth/authorize');
+        expect(Object.fromEntries(lin.url.searchParams)).toMatchObject({ scope: 'read,write', actor: 'user', client_id: 'lin-id' });
+
+        const as = await begin('asana');
+        expect(as.url.origin + as.url.pathname).toBe('https://app.asana.com/-/oauth_authorize');
+        expect(as.url.searchParams.get('redirect_uri')).toMatch(/\/api\/me\/connections\/asana\/callback$/);
+        // Personal sources comment and complete tasks as the member.
+        expect(as.url.searchParams.get('scope')).toBe('users:read workspaces:read projects:read tasks:read tasks:write stories:write');
+    });
+
+    it('Azure: a pinned tenant is used for authorize and token; the code exchange is form-encoded with the scope', async () => {
+        await updateOAuthApps({ azure_devops_tenant: 'contoso.onmicrosoft.com' });
+        const { url, cookie, flow } = await begin('azure_devops');
+        expect(url.pathname).toBe('/contoso.onmicrosoft.com/oauth2/v2.0/authorize');
+        await finishConnection(ME, 'azure_devops', { code: 'c', state: flow.s }, cookie);
+        expect(tokenRequests).toEqual([
+            { url: 'https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/token', type: 'application/x-www-form-urlencoded' },
+        ]);
+        expect(tokenCalls[0]).toMatchObject({
+            grant_type: 'authorization_code',
+            client_id: 'az-id',
+            client_secret: 'az-secret',
+            code_verifier: flow.v,
+            scope: '499b84ac-1321-427f-aa17-267ca6975798/user_impersonation offline_access',
+        });
+        expect(await connectedAccount(ME, 'azure_devops')).toEqual({ account_id: 'alias-1', account_name: 'Azure Me' });
+        expect((await getOAuthApps()).azure_devops_tenant).toBe('contoso.onmicrosoft.com');
+    });
+
+    it('Linear without a refresh token: stored, and the token is used as is', async () => {
+        tokenAnswer = { access_token: 'lin-at', token_type: 'Bearer', scope: 'read write' };
+        const { cookie, flow } = await begin('linear');
+        await finishConnection(ME, 'linear', { code: 'c', state: flow.s }, cookie);
+        expect(tokenRequests[0]).toEqual({ url: 'https://api.linear.app/oauth/token', type: 'application/x-www-form-urlencoded' });
+        expect(tokenCalls[0]).not.toHaveProperty('scope');
+        const row = await testDb.selectFrom('user_connections').selectAll().where('provider', '=', 'linear').executeTakeFirstOrThrow();
+        expect(row.refresh_token_enc).toBeNull();
+        expect(row.expires_at).toBeNull();
+        expect(await accessToken(ME, 'linear')).toBe('lin-at');
+        expect(await connectedAccount(ME, 'linear')).toEqual({ account_id: 'lin-1', account_name: 'Linear Me' });
+        expect(tokenCalls).toHaveLength(1);
+    });
+
+    it('Asana: stores the gid as the account id and refreshes form-encoded when expiring', async () => {
+        tokenAnswer = { access_token: 'as-at', refresh_token: 'as-rt', expires_in: 1 };
+        const { cookie, flow } = await begin('asana');
+        await finishConnection(ME, 'asana', { code: 'c', state: flow.s }, cookie);
+        expect(await connectedAccount(ME, 'asana')).toEqual({ account_id: '12345', account_name: 'Asana Me' });
+        tokenAnswer = { access_token: 'as-at-2', expires_in: 3600 };
+        expect(await accessToken(ME, 'asana')).toBe('as-at-2');
+        expect(tokenCalls[1]).toMatchObject({ grant_type: 'refresh_token', refresh_token: 'as-rt', client_secret: 'as-secret' });
+        expect(tokenRequests[1]?.type).toBe('application/x-www-form-urlencoded');
+    });
+
+    it('lists all five providers, configured from their own app columns', async () => {
+        await updateOAuthApps({ linear_client_id: null });
+        const list = await listConnections(ME);
+        expect(list.map((c) => [c.provider, c.configured])).toEqual([
+            ['atlassian', true],
+            ['github', true],
+            ['azure_devops', true],
+            ['linear', false],
+            ['asana', true],
+        ]);
+        const apps = await getOAuthApps();
+        expect(apps).toMatchObject({ linear_client_id: null, linear_secret_set: false, asana_secret_set: true });
+        expect(apps.azure_devops_callback_url).toMatch(/\/api\/me\/connections\/azure_devops\/callback$/);
+    });
+
+    it('forgetting the Azure app forgets its tenant too', async () => {
+        await updateOAuthApps({ azure_devops_tenant: 'contoso.onmicrosoft.com' });
+        await updateOAuthApps({ azure_devops_client_id: null });
+        expect(await getOAuthApps()).toMatchObject({ azure_devops_client_id: null, azure_devops_secret_set: false, azure_devops_tenant: null });
+    });
+
+    it('disconnect revokes at Linear (access token) and Asana (refresh token); Azure only forgets', async () => {
+        for (const provider of ['linear', 'asana', 'azure_devops'] as const) {
+            await testDb
+                .insertInto('user_connections')
+                .values({
+                    user_id: ME,
+                    provider,
+                    access_token_enc: encrypt(`at-${provider}`),
+                    refresh_token_enc: encrypt(`rt-${provider}`),
+                    meta: JSON.stringify({}),
+                })
+                .execute();
+        }
+        expect(await disconnectConnection(ME, 'linear')).toEqual({ removed: true, revoked: true });
+        expect(await disconnectConnection(ME, 'asana')).toEqual({ removed: true, revoked: true });
+        expect(await disconnectConnection(ME, 'azure_devops')).toEqual({ removed: true, revoked: false });
+        expect(formRevokes).toEqual([
+            { url: 'https://api.linear.app/oauth/revoke', body: { token: 'at-linear' } },
+            { url: 'https://app.asana.com/-/oauth_revoke', body: { client_id: 'as-id', client_secret: 'as-secret', token: 'rt-asana' } },
+        ]);
+        expect(await connectedAccount(ME, 'linear')).toBeNull();
     });
 });

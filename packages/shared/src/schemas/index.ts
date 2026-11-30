@@ -437,6 +437,12 @@ export const LicenseUploadSchema = z.object({
     license: z.string().trim().min(1).max(20_000),
 });
 
+/** POST /api/auth/password — the signed-in person replaces their own password. */
+export const ChangePasswordSchema = z.object({
+    current_password: z.string().min(1).max(256),
+    new_password: z.string().min(12).max(256),
+});
+
 /** POST /api/admin/users — no password = an SSO account, linked on its first verified login. */
 export const AdminCreateUserSchema = z.object({
     email: z.email(),
@@ -445,12 +451,13 @@ export const AdminCreateUserSchema = z.object({
     password: z.string().min(12).max(256).optional(),
 });
 
-/** PATCH /api/admin/users/:id. */
+/** PATCH /api/admin/users/:id. `password` resets a local (break-glass) account's password. */
 export const AdminUpdateUserSchema = z
     .object({
         org_role: z.enum(['admin', 'member']),
         status: z.enum(['active', 'deactivated']),
         manager_id: z.string().min(1).nullable(),
+        password: z.string().min(12).max(256),
     })
     .partial()
     .strict();
@@ -928,6 +935,13 @@ export const UpdateProjectRepoSchema = z
             .regex(/^https:\/\/[^/@\s?#]+\/\S*\{branch\}\S*$/, 'Use an https:// URL that contains {branch}')
             .nullable()
             .optional(),
+        // Blank clears it, so an emptied field means "no declared suite".
+        test_command: z
+            .string()
+            .max(1000)
+            .transform((s) => s.trim() || null)
+            .nullable()
+            .optional(),
     })
     .strict();
 
@@ -1041,7 +1055,7 @@ export const UpdateJiraSourceSchema = z
     .strict();
 
 /** PUT /api/jira/sources/:id/my-query — a member's own JQL on a personal source. */
-export const SetJiraUserQuerySchema = z.object({ jql: JQL }).strict();
+export const SetJiraUserQuerySchema = z.object({ jql: JQL, workflow_id: z.string().min(1).nullable().optional() }).strict();
 
 /** POST /api/jira/sources/:id/my-query/test — the saved query, or this one. */
 export const TestJiraUserQuerySchema = z.object({ jql: JQL.optional() }).strict();
@@ -1056,6 +1070,18 @@ export const UpdateOAuthAppsSchema = z
         atlassian_secret: z.string().trim().min(1).max(500),
         github_client_id: z.string().trim().min(1).max(200).nullable(),
         github_secret: z.string().trim().min(1).max(500),
+        azure_devops_client_id: z.string().trim().min(1).max(200).nullable(),
+        azure_devops_secret: z.string().trim().min(1).max(500),
+        // A GUID or a verified domain: it lands in the login.microsoftonline.com path.
+        azure_devops_tenant: z
+            .string()
+            .trim()
+            .regex(/^[A-Za-z0-9.-]{1,200}$/)
+            .nullable(),
+        linear_client_id: z.string().trim().min(1).max(200).nullable(),
+        linear_secret: z.string().trim().min(1).max(500),
+        asana_client_id: z.string().trim().min(1).max(200).nullable(),
+        asana_secret: z.string().trim().min(1).max(500),
     })
     .partial()
     .strict();
@@ -1112,6 +1138,7 @@ export const CreateAzdoSourceSchema = /* @__PURE__ */ z
         done_state: AZDO_STATE.default('Closed'),
         workflow_id: z.string().min(1).nullable().default(null),
         repo_ids: REPO_IDS,
+        personal: z.boolean().default(false),
     })
     .strict();
 
@@ -1123,9 +1150,18 @@ export const UpdateAzdoSourceSchema = /* @__PURE__ */ z
         done_state: AZDO_STATE,
         workflow_id: z.string().min(1).nullable(),
         repo_ids: REPO_IDS,
+        personal: z.boolean(),
     })
     .partial()
     .strict();
+
+const AZDO_WIQL = /* @__PURE__ */ z.string().trim().min(1).max(2_000);
+
+/** PUT /api/azdo/sources/:id/my-query — a member's WIQL clause on a personal source. */
+export const SetAzdoUserQuerySchema = /* @__PURE__ */ z.object({ wiql: AZDO_WIQL, workflow_id: z.string().min(1).nullable().optional() }).strict();
+
+/** POST /api/azdo/sources/:id/my-query/test — the saved clause, or this one. */
+export const TestAzdoUserQuerySchema = /* @__PURE__ */ z.object({ wiql: AZDO_WIQL.optional() }).strict();
 
 /** ADR 0050 — PUT /api/admin/assistant. `api_key` absent keeps the stored key; `ollama` takes none. */
 export const SetAssistantSettingsSchema = /* @__PURE__ */ z
@@ -1175,21 +1211,45 @@ export const ChatApprovalDecisionSchema = /* @__PURE__ */ z.object({ decision: z
 export const CreateLinearSourceSchema = /* @__PURE__ */ z
     .object({
         team_id: z.string().min(1).max(100),
-        labels: TRACKER_LABELS,
+        // A personal source may scope to the whole team (members narrow it); the service refuses no labels otherwise.
+        labels: TRACKER_LABELS.min(0),
         workflow_id: z.string().min(1).nullable().default(null),
         repo_ids: REPO_IDS,
+        personal: z.boolean().default(false),
     })
     .strict();
 
 /** PATCH Linear source. The team is fixed; written out for the same reason as UpdateJiraSourceSchema. */
 export const UpdateLinearSourceSchema = /* @__PURE__ */ z
     .object({
-        labels: TRACKER_LABELS,
+        labels: TRACKER_LABELS.min(0),
         workflow_id: z.string().min(1).nullable(),
         repo_ids: REPO_IDS,
+        personal: z.boolean(),
     })
     .partial()
     .strict();
+
+/** A Linear `IssueFilter` as JSON text: it must parse as a JSON object; Linear itself judges the fields. */
+const LINEAR_FILTER = /* @__PURE__ */ z
+    .string()
+    .trim()
+    .min(1)
+    .max(4_000)
+    .refine((s) => {
+        try {
+            const v: unknown = JSON.parse(s);
+            return typeof v === 'object' && v !== null && !Array.isArray(v);
+        } catch {
+            return false;
+        }
+    }, 'The filter must be a JSON object, e.g. {"assignee":{"isMe":{"eq":true}}}');
+
+/** PUT /api/linear/sources/:id/my-query — a member's IssueFilter on a personal source. */
+export const SetLinearUserQuerySchema = /* @__PURE__ */ z.object({ filter: LINEAR_FILTER, workflow_id: z.string().min(1).nullable().optional() }).strict();
+
+/** POST /api/linear/sources/:id/my-query/test — the saved filter, or this one. */
+export const TestLinearUserQuerySchema = /* @__PURE__ */ z.object({ filter: LINEAR_FILTER.optional() }).strict();
 
 /** PUT /api/asana/connection — the org's Asana personal access token; `workspace_gid` picks one of its workspaces (default: the first). */
 export const SetAsanaConnectionSchema = /* @__PURE__ */ z
@@ -1206,6 +1266,7 @@ export const CreateAsanaSourceSchema = /* @__PURE__ */ z
         tags: ASANA_TAGS.default([]),
         workflow_id: z.string().min(1).nullable().default(null),
         repo_ids: REPO_IDS,
+        personal: z.boolean().default(false),
     })
     .strict();
 
@@ -1215,9 +1276,46 @@ export const UpdateAsanaSourceSchema = /* @__PURE__ */ z
         tags: ASANA_TAGS,
         workflow_id: z.string().min(1).nullable(),
         repo_ids: REPO_IDS,
+        personal: z.boolean(),
     })
     .partial()
     .strict();
+
+/** `IAsanaUserFilter`: a member's filter on a personal Asana source; at least one condition. */
+export const AsanaUserFilterSchema = /* @__PURE__ */ z
+    .object({
+        assignee: z.literal('me').nullable().default(null),
+        tags: ASANA_TAGS.default([]),
+        section: z.string().trim().min(1).max(200).nullable().default(null),
+    })
+    .strict()
+    .refine((f) => f.assignee !== null || f.tags.length > 0 || f.section !== null, 'Pick at least one condition: assigned to me, a tag or a section');
+
+/** The filter as JSON text (how it is sent and stored), normalized to all three keys. */
+const ASANA_FILTER = /* @__PURE__ */ z
+    .string()
+    .max(2_000)
+    .transform((s, ctx) => {
+        let v: unknown;
+        try {
+            v = JSON.parse(s);
+        } catch {
+            ctx.addIssue({ code: 'custom', message: 'The filter must be JSON, e.g. {"assignee":"me"}' });
+            return z.NEVER;
+        }
+        const r = AsanaUserFilterSchema.safeParse(v);
+        if (!r.success) {
+            ctx.addIssue({ code: 'custom', message: r.error.issues[0]?.message ?? 'Invalid filter' });
+            return z.NEVER;
+        }
+        return JSON.stringify(r.data);
+    });
+
+/** PUT /api/asana/sources/:id/my-query — a member's filter on a personal source. */
+export const SetAsanaUserQuerySchema = /* @__PURE__ */ z.object({ filter: ASANA_FILTER, workflow_id: z.string().min(1).nullable().optional() }).strict();
+
+/** POST /api/asana/sources/:id/my-query/test — the saved filter, or this one. */
+export const TestAsanaUserQuerySchema = /* @__PURE__ */ z.object({ filter: ASANA_FILTER.optional() }).strict();
 
 /** POST /api/me/jira/test — omitted fields fall back to the saved config. */
 export const TestJiraConnectionSchema = z

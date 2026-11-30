@@ -74,6 +74,98 @@ describe('Admin → Users', () => {
         expect(row?.detail).toMatchObject({ status: { from: 'active', to: 'deactivated' } });
     });
 
+    it("sets a local account's password: the old one stops working, their sessions end, it is audited without the value", async () => {
+        await licensed(5);
+        const made = await app.inject({
+            method: 'POST',
+            url: '/api/admin/users',
+            payload: { email: 'tony@x.io', display_name: 'Tony', password: 'the-old-password-1' },
+        });
+        const id = made.json().id as string;
+        const login = (password: string) =>
+            app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'tony@x.io', password } });
+        expect((await login('the-old-password-1')).statusCode).toBe(200);
+        expect(await testDb.selectFrom('sessions').select('id_hash').where('user_id', '=', id).execute()).not.toEqual([]);
+
+        expect((await app.inject({ method: 'PATCH', url: `/api/admin/users/${id}`, payload: { password: 'short' } })).statusCode).toBe(400);
+        const res = await app.inject({ method: 'PATCH', url: `/api/admin/users/${id}`, payload: { password: 'the-new-password-2' } });
+        expect(res.statusCode).toBe(200);
+        expect(await testDb.selectFrom('sessions').select('id_hash').where('user_id', '=', id).execute()).toEqual([]);
+        expect((await login('the-old-password-1')).statusCode).toBe(401);
+        expect((await login('the-new-password-2')).statusCode).toBe(200);
+        const [row] = await audits('user.update');
+        expect(row?.detail).toEqual({ password: 'reset' });
+        expect(JSON.stringify(await audits('user.update'))).not.toContain('the-new-password-2');
+    });
+
+    it('a password an admin set must be changed first: the API refuses everything else until then', async () => {
+        await licensed(5);
+        const made = await app.inject({
+            method: 'POST',
+            url: '/api/admin/users',
+            payload: { email: 'tony@x.io', display_name: 'Tony', password: 'admin-typed-pass-1' },
+        });
+        expect(made.json().must_change_password).toBe(true);
+        const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'tony@x.io', password: 'admin-typed-pass-1' } });
+        const cookie = String(login.headers['set-cookie']).split(';')[0] ?? '';
+        const origin = { cookie, origin: 'http://localhost:4000' };
+        expect((await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } })).json().must_change_password).toBe(true);
+        const blocked = await app.inject({ method: 'GET', url: '/api/projects', headers: { cookie } });
+        expect(blocked.statusCode).toBe(403);
+        expect(blocked.json().details).toEqual({ code: 'password_change_required' });
+
+        const wrong = await app.inject({
+            method: 'POST',
+            url: '/api/auth/password',
+            headers: origin,
+            payload: { current_password: 'not-it-at-all', new_password: 'my-own-pass-123' },
+        });
+        expect(wrong.statusCode).toBe(400);
+        const same = await app.inject({
+            method: 'POST',
+            url: '/api/auth/password',
+            headers: origin,
+            payload: { current_password: 'admin-typed-pass-1', new_password: 'admin-typed-pass-1' },
+        });
+        expect(same.statusCode).toBe(400);
+        const ok = await app.inject({
+            method: 'POST',
+            url: '/api/auth/password',
+            headers: origin,
+            payload: { current_password: 'admin-typed-pass-1', new_password: 'my-own-pass-123' },
+        });
+        expect(ok.statusCode).toBe(204);
+        // The old session ended; the fresh cookie works and opens everything.
+        expect((await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } })).statusCode).toBe(401);
+        const fresh = String(ok.headers['set-cookie']).split(';')[0] ?? '';
+        const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie: fresh } });
+        expect(me.json().must_change_password).toBe(false);
+        expect((await app.inject({ method: 'GET', url: '/api/projects', headers: { cookie: fresh } })).statusCode).toBe(200);
+        expect(await audits('auth.password_change')).toHaveLength(1);
+
+        // An admin's reset of someone else sets the flag again.
+        await app.inject({ method: 'PATCH', url: `/api/admin/users/${made.json().id}`, payload: { password: 'reset-by-admin-1' } });
+        expect((await testDb.selectFrom('users').select('must_change_password').where('email', '=', 'tony@x.io').executeTakeFirstOrThrow()).must_change_password).toBe(true);
+    });
+
+    it("refuses a password on an SSO account, and from an admin's run token", async () => {
+        await licensed(5);
+        const sso = await createTestUser();
+        const res = await app.inject({ method: 'PATCH', url: `/api/admin/users/${sso.user.id}`, payload: { password: 'a-long-password-1' } });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toMatch(/signs in with SSO/);
+
+        await insertAgent({ id: 'agent-x' });
+        const run = await app.inject({
+            method: 'PATCH',
+            url: `/api/admin/users/${TEST_USER_ID.admin}`,
+            payload: { password: 'a-long-password-1' },
+            headers: await adminRunAs('agent-x'),
+        });
+        expect(run.statusCode).toBe(403);
+        expect(run.json().error).toBe('A run token cannot set a password');
+    });
+
     it('never demotes or deactivates the last active admin, nor lets an admin deactivate themselves', async () => {
         await ensureTestSession('admin');
         const demote = await app.inject({ method: 'PATCH', url: `/api/admin/users/${TEST_USER_ID.admin}`, payload: { org_role: 'member' } });

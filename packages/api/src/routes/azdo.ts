@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { CreateAzdoSourceSchema, SetAzdoConnectionSchema, UpdateAzdoSourceSchema } from '@atlas/shared';
+import { CreateAzdoSourceSchema, SetAzdoConnectionSchema, SetAzdoUserQuerySchema, TestAzdoUserQuerySchema, UpdateAzdoSourceSchema } from '@atlas/shared';
 import { z } from 'zod';
 import { auditFrom } from '../services/audit.js';
 import { azdoSync } from '../services/azdo-sync.js';
@@ -97,5 +97,31 @@ export async function azdoRoutes(app: FastifyInstance) {
         const { projectId } = req.params as { projectId: string };
         if (!(await projectExists(projectId, reply))) return;
         return reply.send(await azdoSync.syncProject(projectId));
+    });
+
+    // ── A member's own query on a personal source (always the caller's row) ──
+    const sourceId = (params: unknown) => Number((params as { id: string }).id);
+
+    app.get('/api/azdo/sources/:id/my-query', async (req, reply) => {
+        const q = await azdoSync.getMyQuery(requireUser(req).id, sourceId(req.params));
+        if (!q) return reply.status(404).send({ error: 'No query yet', kind: 'not_found' });
+        return reply.send(q);
+    });
+
+    app.put('/api/azdo/sources/:id/my-query', async (req, reply) => {
+        const { wiql, workflow_id } = SetAzdoUserQuerySchema.parse(req.body);
+        return reply.send(await azdoSync.setMyQuery(requireUser(req).id, sourceId(req.params), wiql, workflow_id));
+    });
+
+    app.delete('/api/azdo/sources/:id/my-query', async (req, reply) => {
+        if (!(await azdoSync.deleteMyQuery(requireUser(req).id, sourceId(req.params)))) {
+            return reply.status(404).send({ error: 'No query yet', kind: 'not_found' });
+        }
+        return reply.status(204).send();
+    });
+
+    app.post('/api/azdo/sources/:id/my-query/test', async (req, reply) => {
+        const { wiql } = TestAzdoUserQuerySchema.parse(req.body ?? {});
+        return reply.send(await azdoSync.testMyQuery(requireUser(req).id, sourceId(req.params), wiql));
     });
 }

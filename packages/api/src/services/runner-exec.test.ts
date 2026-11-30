@@ -8,7 +8,7 @@ import { insertAgent, insertProject, insertProjectRepo } from '../../tests/_item
 import { SIMULATED_CAPS, connectFake, makeRunner, makeSharedRunner, type FakeSocket } from '../../tests/_fake-runner.js';
 import { RunnerGoneError, resetRunnerGateway } from './runner-rpc.js';
 import { environmentSecretsService } from './environment-secrets.js';
-import { projectEnvFileService } from './project-env-file.js';
+import { projectEnvFileService, repoEnvFileService } from './project-env-file.js';
 import { credentialsService } from './credentials.js';
 import {
     executionMode,
@@ -21,6 +21,7 @@ import {
     runnerGitOp,
     runnerOfflineError,
     runnerPrepare,
+    secretValues,
     toRunnerRepo,
     userRunner,
 } from './runner-exec.js';
@@ -509,6 +510,13 @@ describe('engine wrappers', () => {
             expect(await jobSecretValues('p1', ['p1'], true)).toEqual([]); // setup_ps1_body is empty
             expect(await jobSecretValues('p1', [], false)).toEqual([]);
             expect(await jobSecretValues('p1', ['p1', 'repo-without-script'], false)).toEqual(['used-value-1']);
+        });
+
+        it('a2) secretValues masks every repo secret, even two repos holding one key', async () => {
+            await repoEnvFileService.dbUpsert('p1', [{ key: 'DB', value: 'repo-one-value' }]);
+            await repoEnvFileService.dbUpsert('repo-without-script', [{ key: 'DB', value: 'repo-two-value' }]);
+            const values = await secretValues('p1');
+            expect(values).toEqual(expect.arrayContaining(['used-value-1', 'proj-value-3', 'repo-one-value', 'repo-two-value']));
         });
 
         it('b) jobSecretValues decrypts nothing when no script has a placeholder', async () => {

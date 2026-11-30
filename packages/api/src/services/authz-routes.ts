@@ -136,12 +136,17 @@ const jiraAttachmentParam: Resolver = async (req) => {
     return row.item_id ? projectOfItem(row.item_id) : null;
 };
 
-const jiraSourceParam: Resolver = async (req) => {
-    const id = Number(params(req)['id']);
-    if (!Number.isInteger(id)) return undefined;
-    const row = await db.selectFrom('jira_sources').select('project_id').where('id', '=', id).executeTakeFirst();
-    return row?.project_id;
-};
+/** `:id` of a tracker source → its project (personal-source my-query routes). Add a bridge's sources table to the union. */
+const trackerSourceParam =
+    (table: 'jira_sources' | 'azdo_sources' | 'asana_sources' | 'linear_sources'): Resolver =>
+    async (req) => {
+        const id = Number(params(req)['id']);
+        if (!Number.isSafeInteger(id)) return undefined;
+        // Kysely is shown jira_sources for every table: each has id + project_id.
+        const row = await db.selectFrom(table as 'jira_sources').select('project_id').where('id', '=', id).executeTakeFirst();
+        return row?.project_id;
+    };
+const jiraSourceParam = trackerSourceParam('jira_sources');
 
 /** POST /api/run: the project named, else the item's, else an org-level ad-hoc run. */
 const runTarget: Resolver = async (req) => {
@@ -404,6 +409,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     // Identity and org administration.
     'POST /api/auth/logout': 'user',
     'GET /api/auth/me': 'user',
+    'POST /api/auth/password': 'user',
     'PUT /api/admin/sso': orgAdminUser(noRunWrite),
     'GET /api/admin/scim-tokens': 'org_admin',
     'POST /api/admin/scim-tokens': orgAdminUser(noRunWrite),
@@ -663,6 +669,9 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/projects/:id/env': admin(P),
     'GET /api/projects/:id/env/:key/value': { ...admin(P), check: noRunToken },
     'PUT /api/projects/:id/env': { ...admin(P), check: noRunWrite },
+    'GET /api/projects/:id/repos/:repoId/env': admin(P),
+    'GET /api/projects/:id/repos/:repoId/env/:key/value': { ...admin(P), check: noRunToken },
+    'PUT /api/projects/:id/repos/:repoId/env': { ...admin(P), check: noRunWrite },
     'POST /api/projects/:projectId/jira-sync': admin(PP),
     'GET /api/projects/:projectId/jira-sources': viewer(PP),
     'POST /api/projects/:projectId/jira-sources': admin(PP),
@@ -719,6 +728,10 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'PATCH /api/projects/:projectId/linear-sources/:id': admin(PP),
     'DELETE /api/projects/:projectId/linear-sources/:id': admin(PP),
     'POST /api/projects/:projectId/linear-sync': admin(PP),
+    'GET /api/linear/sources/:id/my-query': member(trackerSourceParam('linear_sources')),
+    'PUT /api/linear/sources/:id/my-query': member(trackerSourceParam('linear_sources')),
+    'DELETE /api/linear/sources/:id/my-query': member(trackerSourceParam('linear_sources')),
+    'POST /api/linear/sources/:id/my-query/test': member(trackerSourceParam('linear_sources')),
     // Asana (ADR 0053): the Linear rules — one org token, set by an org admin in person.
     'GET /api/asana/connection': 'user',
     'PUT /api/asana/connection': orgAdminUser(noRunWrite),
@@ -730,6 +743,11 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'PATCH /api/projects/:projectId/asana-sources/:id': admin(PP),
     'DELETE /api/projects/:projectId/asana-sources/:id': admin(PP),
     'POST /api/projects/:projectId/asana-sync': admin(PP),
+    'GET /api/asana/sources/:id/sections': member(trackerSourceParam('asana_sources')),
+    'GET /api/asana/sources/:id/my-query': member(trackerSourceParam('asana_sources')),
+    'PUT /api/asana/sources/:id/my-query': member(trackerSourceParam('asana_sources')),
+    'DELETE /api/asana/sources/:id/my-query': member(trackerSourceParam('asana_sources')),
+    'POST /api/asana/sources/:id/my-query/test': member(trackerSourceParam('asana_sources')),
     // Azure DevOps Boards (ADR 0054): like Linear, one org token set by an org admin in person.
     'GET /api/azdo/connection': 'user',
     'PUT /api/azdo/connection': orgAdminUser(noRunWrite),
@@ -742,6 +760,10 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'PATCH /api/projects/:projectId/azdo-sources/:id': admin(PP),
     'DELETE /api/projects/:projectId/azdo-sources/:id': admin(PP),
     'POST /api/projects/:projectId/azdo-sync': admin(PP),
+    'GET /api/azdo/sources/:id/my-query': member(trackerSourceParam('azdo_sources')),
+    'PUT /api/azdo/sources/:id/my-query': member(trackerSourceParam('azdo_sources')),
+    'DELETE /api/azdo/sources/:id/my-query': member(trackerSourceParam('azdo_sources')),
+    'POST /api/azdo/sources/:id/my-query/test': member(trackerSourceParam('azdo_sources')),
     'GET /api/projects/:projectId/guardrails': viewer(PP),
     'POST /api/projects/:projectId/guardrails': admin(PP),
     'PATCH /api/projects/:projectId/guardrails/:id': admin(PP),

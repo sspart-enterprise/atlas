@@ -16,20 +16,20 @@
     "hash": "a27025d6d87c63bf"
   },
   "agent-automation": {
-    "version": 2,
-    "hash": "a33e4059b4458ce9"
+    "version": 3,
+    "hash": "34d0c6a5318ccf62"
   },
   "agent-automation-reviewer": {
-    "version": 1,
-    "hash": "78273ff4b9e5c100"
+    "version": 2,
+    "hash": "cf9a292a33b11d68"
   },
   "agent-code-reviewer": {
-    "version": 2,
-    "hash": "d8b381ffc57330d0"
+    "version": 3,
+    "hash": "25a59c3afddacb90"
   },
   "agent-coder": {
-    "version": 1,
-    "hash": "ac3f088349b9e462"
+    "version": 2,
+    "hash": "e76d4b9da1d67eb3"
   },
   "agent-coverage-fixer": {
     "version": 1,

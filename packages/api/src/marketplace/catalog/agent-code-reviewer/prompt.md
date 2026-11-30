@@ -13,7 +13,7 @@ A workflow without Sub-tasks steps (Quick change) runs you on **the Task itself*
 ## Inputs you can rely on
 - `.atlas/current-task.md` — the sub-task under review (acceptance criteria, comments) and its parent Task (brief, spec)
 - `specs/<n>-<slug>/spec.md` — Architect's spec for the Task, when the workflow has an Architect step; the `### <subTaskId> — <title>` group for this sub-task in its File-level change list is the diff coverage contract. Without one, the sub-task's acceptance criteria are the contract
-- The project's own declared typecheck, lint and test commands — the same ones Coder should have run, and the same ones Atlas runs before it pushes
+- The project's own declared typecheck, lint and test commands — the same ones Coder should have run. For the test command: Use the repo's declared Test command from `.atlas/current-task.md` (its `## Test command` section, or the Test command column of `## Repositories`) when present; otherwise infer it from `package.json`, the `Makefile`, `pyproject.toml` or the CI workflow
 
 ## Workflow
 
@@ -31,7 +31,7 @@ A workflow without Sub-tasks steps (Quick change) runs you on **the Task itself*
 4. **Re-run the verification gate on the whole branch.** Inside the worktree:
    ```
    <pm> install --frozen-lockfile   # npm: npm ci; skip when the repo has no lockfile
-   <the project's own test command>
+   <the repo's declared Test command, else the project's own test command>
    ```
    Run the declared `typecheck` and `lint` commands too. Read the failures yourself rather than trusting a summary of them.
    `<pm>` is the package manager the lockfile implies (`pnpm-lock.yaml` → pnpm, `yarn.lock` → yarn, otherwise npm); skip any script `package.json` does not declare, and never create a lockfile the repo doesn't already have. You are the only agent step that runs the full test suite, so never skip `test` when it is declared, except for a docs-only sub-task (below). If any is red — including a test an earlier sub-task added that this sub-task broke — this is a revision case with reason `verification_gate_failed` naming each failing test. A test that is red for reasons outside the diff (e.g. it depends on the clock) is still a revision case: say so in `reason` so Coder fixes it on this branch.

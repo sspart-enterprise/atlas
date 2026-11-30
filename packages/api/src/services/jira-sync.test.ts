@@ -120,6 +120,7 @@ const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
     }
     if (url.pathname === '/rest/api/2/field')
         return json([{ id: 'customfield_1', name: 'Acceptance Criteria' }]);
+    if (url.pathname === '/rest/api/3/search/approximate-count') return json({ count: issues.length });
     if (url.pathname === '/rest/api/2/search/jql') {
         // The only JQL the fake understands: `labels = x` narrows, anything else matches all.
         const label = /labels = "?([\w-]+)"?/.exec(url.searchParams.get('jql') ?? '')?.[1];
@@ -2657,8 +2658,11 @@ describe('jira bridge — personal sources (migration 044)', () => {
         const source = await personal();
         expect(await jiraSync.getMyQuery(ME, source.id)).toBeNull();
         expect((await jiraSync.getMyQuery(BOB, source.id))?.jql).toBe('labels = design');
+        await testDb.updateTable('users').set({ jira_enabled: false }).where('id', '=', BOB).execute();
         await jiraSync.setMyQuery(BOB, source.id, 'labels = development');
         expect((await jiraSync.getMyQuery(BOB, source.id))?.jql).toBe('labels = development');
+        // Saving a query switches Import on: the query is the intent to import.
+        expect((await testDb.selectFrom('users').select('jira_enabled').where('id', '=', BOB).executeTakeFirstOrThrow()).jira_enabled).toBe(true);
         expect(await jiraSync.deleteMyQuery(BOB, source.id)).toBe(true);
         expect(await jiraSync.getMyQuery(BOB, source.id)).toBeNull();
 
@@ -2669,5 +2673,25 @@ describe('jira bridge — personal sources (migration 044)', () => {
     it('a JQL Jira rejects is refused on save, checked as scope AND query', async () => {
         const source = await personal();
         await expect(jiraSync.setMyQuery(BOB, source.id, 'labels = (x')).rejects.toThrow(/Jira rejects this JQL/);
+    });
+    it("queues on the member's own workflow when they pick one, and the preview names who owns a match", async () => {
+        const source = await personal();
+        await insertWorkflow('wf-mine');
+        await expect(jiraSync.setMyQuery(BOB, source.id, 'labels = design', 'wf-nope')).rejects.toThrow(/Workflow not found/);
+        expect((await jiraSync.setMyQuery(BOB, source.id, 'labels = design', 'wf-mine')).workflow_id).toBe('wf-mine');
+        // Saving the JQL alone keeps the chosen workflow.
+        expect((await jiraSync.setMyQuery(BOB, source.id, 'labels = design')).workflow_id).toBe('wf-mine');
+
+        await jiraSync.syncProject({ id: 'p1', name: 'Project p1' });
+        expect((await taskFor('ATL-2')).workflow_id).toBe('wf-mine');
+
+        // Someone else testing an overlapping query sees ATL-2 is Bob's already.
+        await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: ME, role: 'admin' }).onConflict((oc) => oc.doNothing()).execute();
+        const preview = await jiraSync.testMyQuery(ME, source.id, 'labels = design');
+        expect(preview.issues.find((i) => i.key === 'ATL-2')?.owned_by).toBe('Bob');
+        expect((await jiraSync.testMyQuery(BOB, source.id, undefined)).issues.find((i) => i.key === 'ATL-2')?.owned_by).toBeNull();
+
+        // null puts it back on the source's team workflow.
+        expect((await jiraSync.setMyQuery(BOB, source.id, 'labels = design', null)).workflow_id).toBeNull();
     });
 });

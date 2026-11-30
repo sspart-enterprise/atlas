@@ -7,11 +7,12 @@ import { withAdvisoryLock } from './cluster-lock.js';
 import { decrypt, deriveSubkey, encrypt } from './crypto.js';
 import { publicOrigin } from './principal.js';
 
-// OAuth connections (ADR 0057): a person's own Atlassian (3LO) and GitHub
-// (OAuth App) grants. Authorization code + PKCE; as in services/oidc.ts the
+// OAuth connections (ADR 0057): a person's own Atlassian (3LO), GitHub
+// (OAuth App), Azure DevOps (Entra ID), Linear and Asana grants. Authorization code + PKCE; as in services/oidc.ts the
 // verifier and state ride in a short-lived signed HttpOnly cookie, so the
 // server keeps no flow state. Tokens are sealed at rest. Atlassian access
-// tokens last an hour and every refresh rotates the refresh token.
+// tokens last an hour and every refresh rotates the refresh token (Entra,
+// Linear and Asana rotate too, or keep the old one: both are handled).
 
 export const OAUTH_FLOW_COOKIE = 'atlas_oauth';
 const FLOW_TTL_S = 600;
@@ -19,22 +20,127 @@ const FLOW_PATH = '/api/me/connections';
 // Refresh a little early so a token never expires mid-request.
 const REFRESH_SKEW_MS = 60_000;
 
-export const OAUTH_PROVIDERS: readonly OAuthProvider[] = ['atlassian', 'github'];
+export const OAUTH_PROVIDERS: readonly OAuthProvider[] = ['atlassian', 'github', 'azure_devops', 'linear', 'asana'];
 
-const SPEC = {
+interface IClient {
+    id: string;
+    secret: string;
+    /** Azure DevOps only: the Entra tenant, null for any work or school account. */
+    tenant: string | null;
+}
+
+interface IWho {
+    account_id: string | null;
+    account_name: string | null;
+    meta: IMeta;
+}
+
+interface ISpec {
+    label: string;
+    /** `{tenant}` becomes the Azure app's tenant, or `organizations`. */
+    authorize: string;
+    token: string;
+    scope: string;
+    extra: Record<string, string>;
+    /** Entra, Linear and Asana take only form-encoded token requests; Atlassian and GitHub keep JSON. */
+    form: boolean;
+    /** Entra wants the scope again on the code exchange and every refresh. */
+    scopeOnToken: boolean;
+    /** The account the token belongs to, and (Atlassian) the site its Jira calls go to. */
+    who: (token: string, site: string | null) => Promise<IWho>;
+    /** Best-effort revoke at the provider; absent when it has no API for it. */
+    revoke?: (client: IClient, row: { access_token: string; refresh_token: string | null }) => Promise<boolean>;
+}
+
+const SPEC: Record<OAuthProvider, ISpec> = {
     atlassian: {
+        label: 'Atlassian',
         authorize: 'https://auth.atlassian.com/authorize',
         token: 'https://auth.atlassian.com/oauth/token',
         scope: 'read:jira-work write:jira-work read:jira-user offline_access',
-        extra: { audience: 'api.atlassian.com', prompt: 'consent' } as Record<string, string>,
+        extra: { audience: 'api.atlassian.com', prompt: 'consent' },
+        form: false,
+        scopeOnToken: false,
+        who: atlassianWho,
     },
     github: {
+        label: 'GitHub',
         authorize: 'https://github.com/login/oauth/authorize',
         token: 'https://github.com/login/oauth/access_token',
         scope: 'repo read:user',
-        extra: {} as Record<string, string>,
+        extra: {},
+        form: false,
+        scopeOnToken: false,
+        who: async (token) => {
+            const me = await getJson<{ id?: number; login?: string; name?: string | null }>('https://api.github.com/user', token);
+            return { account_id: me.id != null ? String(me.id) : null, account_name: me.login ?? me.name ?? null, meta: {} };
+        },
+        revoke: (client, row) => revokeGithubGrant(client, row.access_token),
     },
-} as const;
+    azure_devops: {
+        label: 'Azure DevOps',
+        authorize: 'https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize',
+        token: 'https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token',
+        // The Azure DevOps resource; offline_access is what brings a refresh token.
+        scope: '499b84ac-1321-427f-aa17-267ca6975798/user_impersonation offline_access',
+        extra: {},
+        form: true,
+        scopeOnToken: true,
+        who: async (token) => {
+            const me = await getJson<{ id?: string; publicAlias?: string; displayName?: string; emailAddress?: string }>(
+                'https://app.vssps.visualstudio.com/_apis/profile/profiles/me?api-version=7.1',
+                token,
+            );
+            return { account_id: me.publicAlias ?? me.id ?? null, account_name: me.displayName ?? me.emailAddress ?? null, meta: {} };
+        },
+        // ponytail: no revoke; Entra grants are removed at myapps.microsoft.com.
+    },
+    linear: {
+        label: 'Linear',
+        authorize: 'https://linear.app/oauth/authorize',
+        token: 'https://api.linear.app/oauth/token',
+        scope: 'read,write',
+        extra: { actor: 'user' },
+        form: true,
+        scopeOnToken: false,
+        who: async (token) => {
+            const res = await upstream('https://api.linear.app/graphql', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ query: '{ viewer { id name email } }' }),
+            });
+            const me = ((await res.json()) as { data?: { viewer?: { id?: string; name?: string; email?: string } } }).data?.viewer;
+            return { account_id: me?.id ?? null, account_name: me?.name ?? me?.email ?? null, meta: {} };
+        },
+        revoke: async (_client, row) =>
+            formOk('https://api.linear.app/oauth/revoke', { token: row.access_token }, { Authorization: `Bearer ${row.access_token}` }),
+    },
+    asana: {
+        label: 'Asana',
+        authorize: 'https://app.asana.com/-/oauth_authorize',
+        token: 'https://app.asana.com/-/oauth_token',
+        // Granular scopes: `default` only works for apps registered with Full permissions. The writes are a
+        // personal source's milestone comments (stories:write) and completing the task at done (tasks:write).
+        scope: 'users:read workspaces:read projects:read tasks:read tasks:write stories:write',
+        extra: {},
+        form: true,
+        scopeOnToken: false,
+        who: async (token) => {
+            const me = await getJson<{ data?: { gid?: string; name?: string; email?: string } }>(
+                'https://app.asana.com/api/1.0/users/me?opt_fields=name,email',
+                token,
+            );
+            return { account_id: me.data?.gid ?? null, account_name: me.data?.name ?? me.data?.email ?? null, meta: {} };
+        },
+        // Asana revokes by refresh token only.
+        revoke: async (client, row) =>
+            row.refresh_token
+                ? formOk('https://app.asana.com/-/oauth_revoke', { client_id: client.id, client_secret: client.secret, token: row.refresh_token })
+                : false,
+    },
+};
+
+const endpoint = (url: string, client: IClient) => url.replace('{tenant}', encodeURIComponent(client.tenant ?? 'organizations'));
 
 export const ATLASSIAN_API = 'https://api.atlassian.com';
 
@@ -111,18 +217,20 @@ export function clearFlowCookie(): string {
 // ── The org's OAuth apps ────────────────────────────────────────────────────
 
 async function appsRow() {
-    return db
-        .selectFrom('org_settings')
-        .select(['oauth_atlassian_client_id', 'oauth_atlassian_secret_enc', 'oauth_github_client_id', 'oauth_github_secret_enc'])
-        .where('id', '=', 1)
-        .executeTakeFirstOrThrow();
+    return db.selectFrom('org_settings').selectAll().where('id', '=', 1).executeTakeFirstOrThrow();
 }
 
-async function clientOf(provider: OAuthProvider): Promise<{ id: string; secret: string } | null> {
+type AppsRow = Awaited<ReturnType<typeof appsRow>>;
+
+const appOf = (r: AppsRow, p: OAuthProvider) => ({
+    id: r[`oauth_${p}_client_id` as const],
+    secret: r[`oauth_${p}_secret_enc` as const],
+});
+
+async function clientOf(provider: OAuthProvider): Promise<IClient | null> {
     const r = await appsRow();
-    const id = provider === 'atlassian' ? r.oauth_atlassian_client_id : r.oauth_github_client_id;
-    const secret = provider === 'atlassian' ? r.oauth_atlassian_secret_enc : r.oauth_github_secret_enc;
-    return id && secret ? { id, secret: decrypt(secret) } : null;
+    const { id, secret } = appOf(r, provider);
+    return id && secret ? { id, secret: decrypt(secret), tenant: provider === 'azure_devops' ? r.oauth_azure_devops_tenant : null } : null;
 }
 
 async function requireClient(provider: OAuthProvider) {
@@ -131,18 +239,18 @@ async function requireClient(provider: OAuthProvider) {
     return c;
 }
 
-const label = (p: OAuthProvider) => (p === 'atlassian' ? 'Atlassian' : 'GitHub');
+const label = (p: OAuthProvider) => SPEC[p].label;
 
 export async function getOAuthApps(): Promise<IOAuthApps> {
     const r = await appsRow();
-    return {
-        atlassian_client_id: r.oauth_atlassian_client_id,
-        atlassian_secret_set: !!r.oauth_atlassian_secret_enc,
-        atlassian_callback_url: callbackUrl('atlassian'),
-        github_client_id: r.oauth_github_client_id,
-        github_secret_set: !!r.oauth_github_secret_enc,
-        github_callback_url: callbackUrl('github'),
-    };
+    const out: Record<string, string | boolean | null> = { azure_devops_tenant: r.oauth_azure_devops_tenant };
+    for (const p of OAUTH_PROVIDERS) {
+        const app = appOf(r, p);
+        out[`${p}_client_id`] = app.id;
+        out[`${p}_secret_set`] = !!app.secret;
+        out[`${p}_callback_url`] = callbackUrl(p);
+    }
+    return out as unknown as IOAuthApps;
 }
 
 export async function updateOAuthApps(patch: z.infer<typeof UpdateOAuthAppsSchema>): Promise<IOAuthApps> {
@@ -155,6 +263,8 @@ export async function updateOAuthApps(patch: z.infer<typeof UpdateOAuthAppsSchem
         if (id === null) set[`oauth_${p}_secret_enc`] = null;
         else if (secret !== undefined) set[`oauth_${p}_secret_enc`] = encrypt(secret);
     }
+    if (patch.azure_devops_client_id === null) set['oauth_azure_devops_tenant'] = null;
+    else if (patch.azure_devops_tenant !== undefined) set['oauth_azure_devops_tenant'] = patch.azure_devops_tenant;
     if (Object.keys(set).length > 0) await db.updateTable('org_settings').set(set).where('id', '=', 1).execute();
     return getOAuthApps();
 }
@@ -177,7 +287,7 @@ export async function startConnection(
         site,
         exp: Date.now() + FLOW_TTL_S * 1000,
     };
-    const url = new URL(spec.authorize);
+    const url = new URL(endpoint(spec.authorize, client));
     const q = {
         ...spec.extra,
         client_id: client.id,
@@ -192,13 +302,29 @@ export async function startConnection(
     return { redirect: url.href, cookie: flowCookie(signFlow(flow)) };
 }
 
-async function postToken(provider: OAuthProvider, body: Record<string, string>): Promise<ITokens> {
+async function upstream(url: string, init: RequestInit): Promise<Response> {
     let res: Response;
     try {
-        res = await fetch(SPEC[provider].token, {
+        res = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
+    } catch (err) {
+        throw new ApiError('upstream_unavailable', `${new URL(url).host} is unreachable: ${String(err)}`, 502);
+    }
+    if (!res.ok) throw new ApiError('upstream_unavailable', `${new URL(url).host} answered ${res.status}`, 502);
+    return res;
+}
+
+async function postToken(provider: OAuthProvider, client: IClient, body: Record<string, string>): Promise<ITokens> {
+    const spec = SPEC[provider];
+    const fields = { client_id: client.id, client_secret: client.secret, ...body, ...(spec.scopeOnToken ? { scope: spec.scope } : {}) };
+    let res: Response;
+    try {
+        res = await fetch(endpoint(spec.token, client), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify(body),
+            headers: {
+                'Content-Type': spec.form ? 'application/x-www-form-urlencoded' : 'application/json',
+                Accept: 'application/json',
+            },
+            body: spec.form ? new URLSearchParams(fields).toString() : JSON.stringify(fields),
             signal: AbortSignal.timeout(15_000),
         });
     } catch (err) {
@@ -217,24 +343,25 @@ async function postToken(provider: OAuthProvider, body: Record<string, string>):
 }
 
 async function getJson<T>(url: string, token: string): Promise<T> {
-    const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'User-Agent': 'atlas' },
-        signal: AbortSignal.timeout(15_000),
-    });
-    if (!res.ok) throw new ApiError('upstream_unavailable', `${new URL(url).host} answered ${res.status}`, 502);
+    const res = await upstream(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'User-Agent': 'atlas' } });
     return (await res.json()) as T;
 }
 
-/** The account the token belongs to, and (Atlassian) the site its Jira calls go to. */
-async function describe(
-    provider: OAuthProvider,
-    token: string,
-    site: string | null,
-): Promise<{ account_id: string | null; account_name: string | null; meta: IMeta }> {
-    if (provider === 'github') {
-        const me = await getJson<{ id?: number; login?: string; name?: string | null }>('https://api.github.com/user', token);
-        return { account_id: me.id != null ? String(me.id) : null, account_name: me.login ?? me.name ?? null, meta: {} };
+async function formOk(url: string, fields: Record<string, string>, headers: Record<string, string> = {}): Promise<boolean> {
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams(fields).toString(),
+            signal: AbortSignal.timeout(10_000),
+        });
+        return res.ok;
+    } catch {
+        return false;
     }
+}
+
+async function atlassianWho(token: string, site: string | null): Promise<IWho> {
     const sites = (await getJson<{ id: string; url: string; name: string; scopes?: string[] }[]>(
         `${ATLASSIAN_API}/oauth/token/accessible-resources`,
         token,
@@ -278,15 +405,13 @@ export async function finishConnection(
     }
     if (query.error || !query.code) throw new ApiError('validation_error', `${label(provider)} did not grant access`, 400);
     const client = await requireClient(provider);
-    const tokens = await postToken(provider, {
+    const tokens = await postToken(provider, client, {
         grant_type: 'authorization_code',
-        client_id: client.id,
-        client_secret: client.secret,
         code: query.code,
         redirect_uri: callbackUrl(provider),
         code_verifier: flow.v,
     });
-    const who = await describe(provider, tokens.access_token, flow.site);
+    const who = await SPEC[provider].who(tokens.access_token, flow.site);
     const row = {
         access_token_enc: encrypt(tokens.access_token),
         refresh_token_enc: tokens.refresh_token ? encrypt(tokens.refresh_token) : null,
@@ -315,8 +440,8 @@ async function connectionRow(userId: string, provider: OAuthProvider) {
 }
 
 /**
- * A live access token, or null when the user has no such connection. An
- * expiring Atlassian token is refreshed under a cluster lock: the refresh
+ * A live access token, or null when the user has no such connection; for any
+ * provider (`accessToken(userId, 'linear')`). An expiring token is refreshed under a cluster lock: the refresh
  * rotates the refresh token, so two replicas refreshing at once would leave
  * one holding a dead token.
  */
@@ -332,10 +457,8 @@ export async function accessToken(userId: string, provider: OAuthProvider): Prom
         if (!row) return null;
         if (fresh(row) || !row.refresh_token_enc) return decrypt(row.access_token_enc);
         const client = await requireClient(provider);
-        const tokens = await postToken(provider, {
+        const tokens = await postToken(provider, client, {
             grant_type: 'refresh_token',
-            client_id: client.id,
-            client_secret: client.secret,
             refresh_token: decrypt(row.refresh_token_enc),
         });
         await db
@@ -362,6 +485,19 @@ export async function atlassianJira(userId: string): Promise<{ api_base: string;
     return token ? { api_base: `${ATLASSIAN_API}/ex/jira/${meta.cloud_id}`, site_url: meta.site_url, token } : null;
 }
 
+/**
+ * The connected account's id at the provider (Atlassian accountId, GitHub id,
+ * Azure DevOps publicAlias, Linear user id, Asana gid) and display name, or
+ * null when not connected. Filters like "assigned to me" key on account_id.
+ */
+export async function connectedAccount(
+    userId: string,
+    provider: OAuthProvider,
+): Promise<{ account_id: string | null; account_name: string | null } | null> {
+    const row = await connectionRow(userId, provider);
+    return row ? { account_id: row.account_id, account_name: row.account_name } : null;
+}
+
 export async function hasConnection(userId: string, provider: OAuthProvider): Promise<boolean> {
     return !!(await connectionRow(userId, provider));
 }
@@ -376,10 +512,7 @@ export async function listConnections(userId: string): Promise<IUserConnection[]
         const meta = (r?.meta ?? {}) as IMeta;
         return {
             provider,
-            configured:
-                provider === 'atlassian'
-                    ? !!(apps.oauth_atlassian_client_id && apps.oauth_atlassian_secret_enc)
-                    : !!(apps.oauth_github_client_id && apps.oauth_github_secret_enc),
+            configured: (({ id, secret }) => !!(id && secret))(appOf(apps, provider)),
             connected: !!r,
             account_id: r?.account_id ?? null,
             account_name: r?.account_name ?? null,
@@ -392,22 +525,28 @@ export async function listConnections(userId: string): Promise<IUserConnection[]
 }
 
 /**
- * Forget a connection, and for GitHub also revoke the grant there so the app
- * leaves the user's Authorized OAuth Apps. Atlassian has no revoke endpoint for
- * 3LO apps; the user removes it under their Atlassian account → Connected apps.
+ * Forget a connection, and where the provider has an API for it (GitHub,
+ * Linear, Asana) revoke the grant there too. Atlassian and Entra ID have none
+ * for these apps; the user removes it in their account's connected apps.
  * Revoking is best effort: the local row goes either way.
  */
 export async function disconnectConnection(userId: string, provider: OAuthProvider): Promise<{ removed: boolean; revoked: boolean }> {
     const row = await connectionRow(userId, provider);
     if (!row) return { removed: false, revoked: false };
-    const revoked = provider === 'github' ? await revokeGithubGrant(decrypt(row.access_token_enc)) : false;
+    const revoke = SPEC[provider].revoke;
+    const client = revoke ? await clientOf(provider) : null;
+    const revoked =
+        revoke && client
+            ? await revoke(client, {
+                  access_token: decrypt(row.access_token_enc),
+                  refresh_token: row.refresh_token_enc ? decrypt(row.refresh_token_enc) : null,
+              })
+            : false;
     await db.deleteFrom('user_connections').where('user_id', '=', userId).where('provider', '=', provider).execute();
     return { removed: true, revoked };
 }
 
-async function revokeGithubGrant(token: string): Promise<boolean> {
-    const client = await clientOf('github');
-    if (!client) return false;
+async function revokeGithubGrant(client: IClient, token: string): Promise<boolean> {
     try {
         const res = await fetch(`https://api.github.com/applications/${encodeURIComponent(client.id)}/grant`, {
             method: 'DELETE',

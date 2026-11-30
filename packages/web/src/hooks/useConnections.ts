@@ -21,6 +21,24 @@ export function useGithubConnected(): boolean {
     return !!data?.find((c) => c.provider === 'github')?.connected;
 }
 
+/** Whether the caller's Azure DevOps account is connected (personal Azure DevOps queries run on it). */
+export function useAzdoConnected(): boolean {
+    const { data } = useConnections();
+    return !!data?.find((c) => c.provider === 'azure_devops')?.connected;
+}
+
+/** Whether the caller's Linear account is connected (personal Linear filters run on it). */
+export function useLinearConnected(): boolean {
+    const { data } = useConnections();
+    return !!data?.find((c) => c.provider === 'linear')?.connected;
+}
+
+/** Whether the caller's Asana account is connected (personal Asana filters run on it). */
+export function useAsanaConnected(): boolean {
+    const { data } = useConnections();
+    return !!data?.find((c) => c.provider === 'asana')?.connected;
+}
+
 export function useMyGithubRepos(q: string, enabled: boolean) {
     return useQuery({
         queryKey: ['me', 'connections', 'github', 'repos', q],

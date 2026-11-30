@@ -931,7 +931,7 @@ describe('POST /api/projects/:id/repos/:repoId/reclone — non-Error fallback (P
         await insertProject('p1', 'ATL', { git_path: '/some/path' });
         const { startReclone } = await import('../services/reclone-runner.js');
         (startReclone as ReturnType<typeof vi.fn>).mockImplementationOnce(() => {
-            // eslint-disable-next-line @typescript-eslint/only-throw-error
+             
             throw 'non-error-reclone';
         });
         const res = await app.inject({
@@ -949,7 +949,7 @@ describe('POST /api/projects/:id/delete — non-Error fallback (PROJX)', () => {
         await insertProject('p1', 'ATL');
         const { startDelete } = await import('../services/delete-runner.js');
         (startDelete as ReturnType<typeof vi.fn>).mockImplementationOnce(() => {
-            // eslint-disable-next-line @typescript-eslint/only-throw-error
+             
             throw 'non-error-delete';
         });
         const res = await app.inject({
@@ -967,7 +967,7 @@ describe('GET /api/projects/:id/repos/:repoId/status — cred-not-found + non-Er
         await insertProject('p1', 'ATL', { git_path: '/ws/core' });
         const { getProjectGitStatus } = await import('../services/git-status.js');
         (getProjectGitStatus as ReturnType<typeof vi.fn>).mockImplementationOnce(() => {
-            // eslint-disable-next-line @typescript-eslint/only-throw-error
+             
             throw 'non-error-git-status';
         });
         const res = await app.inject({ method: 'GET', url: '/api/projects/p1/repos/p1/status' });
@@ -996,7 +996,7 @@ describe('PUT /api/projects/:id/env — dbUpsert non-Error fallback (PROJX)', ()
         await insertProject('p1', 'ATL');
         const { projectEnvFileService } = await import('../services/project-env-file.js');
         const spy = vi.spyOn(projectEnvFileService, 'dbUpsert').mockImplementationOnce(() => {
-            // eslint-disable-next-line @typescript-eslint/only-throw-error
+             
             throw 'non-error-upsert';
         });
         const res = await app.inject({
@@ -1626,6 +1626,56 @@ describe('POST /api/projects/:id/generate-ai-scaffold — named repo and refusal
         (startWorkflowRun as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError('forbidden', 'Read-only licence', 403));
         const res = await app.inject({ method: 'POST', url: '/api/projects/p-s/generate-ai-scaffold' });
         expect(res.statusCode).toBe(403);
+    });
+});
+
+describe('repo secrets: /api/projects/:id/repos/:repoId/env', () => {
+    const base = '/api/projects/p1/repos/p1/env';
+
+    it('saves, lists metadata only, reveals one value and audits both under scope repo', async () => {
+        await insertProject('p1', 'ATL');
+        expect((await app.inject({ method: 'GET', url: base })).json()).toEqual({ vars: [] });
+        const put = await app.inject({ method: 'PUT', url: base, payload: { vars: [{ key: 'REPO_TOKEN', value: 'repo-secret-1' }] } });
+        expect(put.statusCode).toBe(200);
+        expect(put.body).not.toContain('repo-secret-1');
+        expect(put.json().vars).toEqual([expect.objectContaining({ key: 'REPO_TOKEN', has_value: true })]);
+        // The project tier is untouched.
+        expect((await app.inject({ method: 'GET', url: '/api/projects/p1/env' })).json()).toEqual({ vars: [] });
+        const rename = await app.inject({ method: 'PUT', url: base, payload: { vars: [{ key: 'RENAMED', keep: 'REPO_TOKEN' }] } });
+        expect(rename.json().vars.map((v: { key: string }) => v.key)).toEqual(['RENAMED']);
+        expect((await app.inject({ method: 'GET', url: `${base}/RENAMED/value` })).json()).toEqual({ key: 'RENAMED', value: 'repo-secret-1' });
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'target_id', 'detail']).orderBy('id').execute();
+        expect(audit.map((r) => r.action)).toEqual(['secret.update', 'secret.update', 'secret.reveal']);
+        expect(audit[0]).toMatchObject({ target_id: 'p1', detail: { scope: 'repo', repo_id: 'p1', added: ['REPO_TOKEN'] } });
+        expect(audit[2]).toMatchObject({ target_id: 'p1', detail: { scope: 'repo', repo_id: 'p1', key: 'RENAMED' } });
+        expect(JSON.stringify(audit)).not.toContain('repo-secret-1');
+    });
+
+    it("404s another project's repo, so its secrets are never read or written through this project", async () => {
+        await insertProject('p1', 'ATL');
+        await insertProject('p2', 'OTH');
+        const { repoEnvFileService } = await import('../services/project-env-file.js');
+        await repoEnvFileService.dbUpsert('p2', [{ key: 'THEIRS', value: 'their-secret' }]);
+        expect((await app.inject({ method: 'GET', url: '/api/projects/p1/repos/p2/env' })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'GET', url: '/api/projects/p1/repos/p2/env/THEIRS/value' })).statusCode).toBe(404);
+        const put = await app.inject({ method: 'PUT', url: '/api/projects/p1/repos/p2/env', payload: { vars: [] } });
+        expect(put.statusCode).toBe(404);
+        expect(await repoEnvFileService.dbList('p2')).toEqual([{ key: 'THEIRS', value: 'their-secret' }]);
+    });
+
+    it('400s a malformed key and a keep of an unknown key; 404s a key that is not stored', async () => {
+        await insertProject('p1', 'ATL');
+        expect((await app.inject({ method: 'GET', url: `${base}/lower/value` })).statusCode).toBe(400);
+        expect((await app.inject({ method: 'GET', url: `${base}/NOPE/value` })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'PUT', url: base, payload: { vars: [{ key: 'A', keep: 'NOPE' }] } })).statusCode).toBe(400);
+        expect((await app.inject({ method: 'PUT', url: base, payload: { vars: [{ key: 'bad', value: 'x' }] } })).statusCode).toBe(400);
+    });
+
+    it('goes when its repo is removed', async () => {
+        await insertProject('p1', 'ATL');
+        await app.inject({ method: 'PUT', url: base, payload: { vars: [{ key: 'GONE', value: 'gone-value' }] } });
+        await testDb.deleteFrom('project_repos').where('id', '=', 'p1').execute();
+        expect(await testDb.selectFrom('repo_env_vars').selectAll().execute()).toEqual([]);
     });
 });
 

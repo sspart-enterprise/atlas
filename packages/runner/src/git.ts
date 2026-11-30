@@ -53,7 +53,7 @@ export function withRepoLock<T>(repoId: string, fn: () => Promise<T>): Promise<T
 }
 
 /** Atlas's per-run files never reach a commit: kept out through the clone's own exclude file. */
-const EXCLUDES = ['.atlas/', '.claude/commands/atlas-*', '.github/agents/atlas-*'];
+const EXCLUDES = ['.atlas/', '.claude/commands/atlas-*', '.github/agents/atlas-*', '.github/prompts/atlas-*'];
 
 function ensureExcludes(clone: string): void {
     const file = join(clone, '.git', 'info', 'exclude');

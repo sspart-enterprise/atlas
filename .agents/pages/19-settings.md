@@ -86,12 +86,12 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
 - On first load, if timezone unset, the page auto-saves the detected timezone. The API rejects a zone `Intl.DateTimeFormat` doesn't know (400), and a bad stored zone falls back to server time rather than breaking sends. The API rejects a zone `Intl.DateTimeFormat` doesn't know (400), and a bad stored zone falls back to server time rather than breaking sends.
 
 ## Tab 3 — Connections (`ConnectionsTab`, ADR 0057, `?tab=connections`)
-One card per provider from `GET /api/me/connections` (`useConnections`), always both:
-- **Atlassian** — "Jira reads your issues and posts progress as you. Connecting replaces the API token in Settings → Jira." **GitHub** — "Lets Atlas browse the repos you can see, and lets your runner sign the gh CLI in as you."
+One card per provider from `GET /api/me/connections` (`useConnections`), always all five:
+- **Atlassian** — "Jira reads your issues and posts progress as you. Connecting replaces the API token in Settings → Jira." **GitHub** — "Lets Atlas browse the repos you can see, and lets your runner sign the gh CLI in as you." **Azure DevOps** — "Sign in with your work Microsoft account so Atlas can read Azure Boards work items as you." **Linear** — "Lets Atlas read your Linear issues as you." **Asana** — "Lets Atlas read your Asana tasks, including the ones assigned to you, and comment on and complete the ones it imports for you."
 - Status line: "Connected as <account> · <site>", "Not connected", or (no org app) "Not available yet: an org admin sets up the OAuth app in Admin → OAuth apps."
-- **Connect Atlassian** / **Connect GitHub** — a plain link (`href`) to `/api/me/connections/:provider/start`; shown only when the org app is configured and you're not connected. The provider sends you back here.
+- **Connect <Provider>** (Atlassian, GitHub, Azure DevOps, Linear, Asana) — a plain link (`href`) to `/api/me/connections/:provider/start`; shown only when the org app is configured and you're not connected. The provider sends you back here.
 - **Jira site** select — only when the Atlassian grant reaches more than one site; picking one navigates to `…/atlassian/start?site=<cloud id>` (a reconnect for that site).
-- **Disconnect** (outlined, error) → `DELETE /api/me/connections/:provider` (audited `connection.remove`; a finished Connect is `connection.add`). The row goes either way; for GitHub the server also revokes the grant at GitHub (best effort, `revoked` in the audit metadata) so Atlas leaves your Authorized OAuth Apps. Toast: GitHub "GitHub disconnected"; Atlassian (no revoke API) "Atlassian disconnected. To remove Atlas there too, open your Atlassian account → Connected apps."
+- **Disconnect** (outlined, error) → `DELETE /api/me/connections/:provider` (audited `connection.remove`; a finished Connect is `connection.add`). The row goes either way; for GitHub, Linear and Asana the server also revokes the grant there (best effort, `revoked` in the audit metadata). Toast: "<Provider> disconnected"; Azure DevOps (no revoke API) "Azure DevOps disconnected. To remove Atlas there too, open myapps.microsoft.com."; Atlassian (no revoke API) "Atlassian disconnected. To remove Atlas there too, open your Atlassian account → Connected apps."
 - Return alerts from the callback's query: `?connected=<provider>` → success "<Provider> connected."; `?error=not_configured` → "An org admin has not set up that OAuth app yet (Admin → OAuth apps)."; `?error=oauth_failed` (or anything else) → "The connection did not complete. Try again, or ask an org admin to check the server log."
 
 ## Tab 4 — Jira (`JiraTab`, ADR 0016, `?tab=jira`)
@@ -101,7 +101,7 @@ An alert on top points to Connections: success "Jira uses your Atlassian connect
   - Site URL (https; http only on loopback), Email, and API token (a password field). Saving the token also saves the typed site and email in the same request; changing a saved site or email alone clears the stored token; filling in a blank one keeps it, so the three fields can be entered in any order. The token is write-only *over the config read*: once stored, the field is empty with the placeholder "Stored. Type to replace.", and the GET never returns it. An **eye button** in the field (`Show Jira API token` / `Hide Jira API token`) fetches it on demand from `POST /api/me/jira/reveal-token`, which writes a `secret_reveal` audit line; the field is read-only while revealed, and the button is disabled when no token is stored. There is deliberately no local unmask mode — every field on this form saves on blur, so clicking the eye commits what you typed first.
   - **Test connection** button → `POST /api/me/jira/test`. It toasts "Connected to Jira as <name>" or the error, and is disabled until a token is stored.
 - **Import**
-  - Header switch **Jira sync enabled**: the minute tick only syncs your sources while it is on.
+  - Header switch **Jira sync enabled**: the minute tick only syncs your sources while it is on. It is **on by default** for new people (migration 048), and saving your own query on a personal source (`PUT …/my-query`) switches it on, so a member's import never waits on a hidden switch.
   - **Poll every** N minutes (≥ 5; an invalid value reverts), and **Extra fields** (comma-separated Jira field names or ids).
   - A footer line shows "Last sync <time> · <message>" (danger colour when the last sync failed) or "Not synced yet".
   - **Sync now** button → `POST /api/me/jira/sync` (every source you own). It toasts the counts, invalidates every query, and is disabled until a token is stored **and the Import switch is on**. G-014: a manual sync writes comments to live Jira issues, so it honours the same switch the poller does — it used to run from a switched-off bridge, posting one comment and then falling silent because only `tick` checked `enabled`. The API returns 409 `conflict` for the same case; credentials are checked first, so a blank config still gives 400 `credentials_missing`.
@@ -147,3 +147,7 @@ Moved out of Preferences to its own page, [`/about`](48-about.md), the last side
 
 ## Coming soon on this page
 - External-notification Chat-ID detect — see [coming-soon.md](../coming-soon.md).
+
+## Password (Profile tab)
+- **Password** section (local accounts only, `has_password`): Current password · New password (≥ 12) · Confirm → `POST /api/auth/password`; toast "Password changed"; other devices are signed out.
+- **Forced change**: when `must_change_password` is set (an admin created the account with a password or reset it), `AuthGate` renders only a "Set a new password" card (same form + Sign out) until it is changed; the API refuses everything else meanwhile.

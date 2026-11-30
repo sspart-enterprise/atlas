@@ -101,7 +101,7 @@ describe('WorkflowCanvas', () => {
         renderWithProviders(<WorkflowCanvas nodes={flow.nodes} edges={flow.edges} context={context()} />);
         const canvas = screen.getByTestId('workflow-canvas');
         expect(within(canvas).getByText('Script')).toBeInTheDocument();
-        expect(within(canvas).getByText('Needs a command')).toBeInTheDocument();
+        expect(within(canvas).getByText('Repo test command')).toBeInTheDocument();
     });
 
     it('renders overlay children inside the canvas', () => {

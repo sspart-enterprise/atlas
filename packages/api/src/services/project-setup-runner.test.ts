@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { testDb, truncateAll } from '../../tests/_pg-db.js';
 import { environmentSecretsService } from './environment-secrets.js';
-import { projectEnvFileService } from './project-env-file.js';
+import { projectEnvFileService, repoEnvFileService } from './project-env-file.js';
 
 // Mock node:child_process.execFile BEFORE importing the runner so the
 // promisified `execFileAsync` inside the runner picks up the mock.
@@ -350,7 +350,7 @@ describe('runProjectSetup', () => {
 
         execFileMock.mockImplementation(() =>
             Promise.reject({
-                // eslint-disable-next-line @typescript-eslint/only-throw-error
+                 
                 message: undefined,
                 code: 'ENOENT',
                 killed: false,
@@ -460,6 +460,31 @@ describe('setupScriptFor', () => {
         await projectEnvFileService.dbUpsert(mine, [{ key: 'TOKEN', value: 'mine-secret-123' }]);
         expect(await setupScriptFor(mine, theirs, false)).toEqual({ ok: false, kind: 'spawn_failed', output: 'repo not found' });
         expect(await setupScriptFor(mine, mine, false)).toMatchObject({ ok: true, script: 'echo mine' });
+    });
+
+    it('repo secrets win over project and org; another repo\'s secrets do not apply', async () => {
+        const projectId = await insertProject(null);
+        await testDb
+            .updateTable('project_repos')
+            .set({ setup_sh_body: 'echo ${variable.A} ${variable.B} ${variable.C}' } as never)
+            .where('id', '=', projectId)
+            .execute();
+        await testDb
+            .insertInto('project_repos')
+            .values({ id: `${projectId}-2`, project_id: projectId, name: 'other', git_path: '', git_url: '', default_branch: 'main', clone_status: 'ready', position: 1 } as never)
+            .execute();
+        await environmentSecretsService.replaceAll([
+            { key: 'A', value: 'org-a' },
+            { key: 'B', value: 'org-b' },
+            { key: 'C', value: 'org-c' },
+        ]);
+        await projectEnvFileService.dbUpsert(projectId, [
+            { key: 'B', value: 'project-b' },
+            { key: 'C', value: 'project-c' },
+        ]);
+        await repoEnvFileService.dbUpsert(projectId, [{ key: 'C', value: 'repo-c' }]);
+        await repoEnvFileService.dbUpsert(`${projectId}-2`, [{ key: 'A', value: 'other-repo-a' }]);
+        expect(await setupScriptFor(projectId, projectId, false)).toMatchObject({ ok: true, script: 'echo org-a project-b repo-c' });
     });
 
     it("picks the blob for the runner's OS, not this machine's", async () => {

@@ -1,7 +1,12 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as OAuthConnections from '../services/oauth-connections.js';
 import type { FastifyInstance } from 'fastify';
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
+vi.mock('../services/oauth-connections.js', async (importOriginal) => ({
+    ...(await importOriginal<typeof OAuthConnections>()),
+    accessToken: vi.fn(async () => 'member-oauth-token'),
+}));
 
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject, insertProjectRepo } from '../../tests/_items.js';
@@ -167,5 +172,41 @@ describe('Azure DevOps sources, pickers and Sync now', () => {
         ] as const) {
             expect((await app.inject({ method, url, ...(method === 'GET' || method === 'DELETE' ? {} : { payload: {} }) })).statusCode, `${method} ${url}`).toBe(404);
         }
+    });
+});
+
+describe('/api/azdo/sources/:id/my-query', () => {
+    it('a member saves, reads, tests and deletes their own query on a personal source; a viewer and an outsider are refused', async () => {
+        await connect();
+        const created = await app.inject({
+            method: 'POST',
+            url: '/api/projects/p1/azdo-sources',
+            payload: { azdo_project_id: 'proj-1', area_path: 'Fabrikam', repo_ids: ['r1'], personal: true },
+        });
+        expect(created.json()).toMatchObject({ personal: true });
+        const url = `/api/azdo/sources/${created.json().id as number}/my-query`;
+        const m = await createTestUser();
+        await addMember('p1', m.user.id, 'member');
+        const headers = { cookie: m.cookie };
+        expect((await app.inject({ method: 'GET', url, headers })).statusCode).toBe(404);
+        const put = await app.inject({ method: 'PUT', url, headers, payload: { wiql: '[System.AssignedTo] = @Me' } });
+        expect(put.statusCode).toBe(200);
+        expect(put.json()).toMatchObject({ wiql: '[System.AssignedTo] = @Me', workflow_id: null, last_sync_at: null });
+        expect((await app.inject({ method: 'GET', url, headers })).json()).toMatchObject({ wiql: '[System.AssignedTo] = @Me' });
+        // The admin's own row is separate.
+        expect((await app.inject({ method: 'GET', url })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'POST', url: `${url}/test`, headers, payload: {} })).json()).toMatchObject({ count: 0, items: [] });
+        expect((await app.inject({ method: 'PUT', url, headers, payload: { wiql: '' } })).statusCode).toBe(400);
+
+        const v = await createTestUser();
+        await addMember('p1', v.user.id, 'viewer');
+        const outsider = await createTestUser();
+        for (const h of [{ cookie: v.cookie }, { cookie: outsider.cookie }]) {
+            expect((await app.inject({ method: 'PUT', url, headers: h, payload: { wiql: 'x = 1' } })).statusCode).toBeGreaterThanOrEqual(403);
+            expect((await app.inject({ method: 'GET', url, headers: h })).statusCode).toBeGreaterThanOrEqual(403);
+        }
+        expect((await app.inject({ method: 'GET', url: '/api/azdo/sources/999/my-query', headers })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'DELETE', url, headers })).statusCode).toBe(204);
+        expect((await app.inject({ method: 'DELETE', url, headers })).statusCode).toBe(404);
     });
 });

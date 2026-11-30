@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { db } from '../db/kysely-client.js';
 import { mergeSecrets, REDACT_MIN_LENGTH, referencedValues, substitute, UnknownSecretError } from './secret-substitution.js';
 import { environmentSecretsService } from './environment-secrets.js';
-import { projectEnvFileService } from './project-env-file.js';
+import { projectEnvFileService, repoEnvFileService } from './project-env-file.js';
 
 // 2026-06-10 — Per-project setup script runner. Sits between worktree
 // staging and `spawnCli` in the orchestrator. If the script exits
@@ -86,6 +86,7 @@ export async function setupScriptFor(
     const merged = mergeSecrets(
         await environmentSecretsService.decryptAll(),
         new Map((await projectEnvFileService.dbList(projectId)).map((v) => [v.key, v.value])),
+        new Map((await repoEnvFileService.dbList(repoId)).map((v) => [v.key, v.value])),
     );
     try {
         return { ok: true, script: substitute(blob, merged), secrets: merged, referenced: referencedValues(blob, merged) };

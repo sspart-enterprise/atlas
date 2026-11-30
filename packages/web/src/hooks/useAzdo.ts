@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { IAzdoConnection, IAzdoProject, IAzdoSource, IAzdoSyncResult } from '@atlas/shared';
-import { request, type AzdoSourceInput } from '../api/api.js';
+import type { IAzdoConnection, IAzdoProject, IAzdoQueryTestResult, IAzdoSource, IAzdoSyncResult, IAzdoUserQuery } from '@atlas/shared';
+import { AtlasApiError, request, type AzdoSourceInput } from '../api/api.js';
 
 // The Azure DevOps calls live here, in the Trackers card's lazy chunk (as useLinear.ts), not in api.ts's shared chunk.
 const send = <T>(method: string, path: string, body?: unknown) =>
@@ -21,6 +21,11 @@ const azdoApi = {
         send<IAzdoSource>('PATCH', `/projects/${projectId}/azdo-sources/${id}`, data),
     remove: (projectId: string, id: number) => send<void>('DELETE', `/projects/${projectId}/azdo-sources/${id}`),
     sync: (projectId: string) => send<IAzdoSyncResult>('POST', `/projects/${projectId}/azdo-sync`, {}),
+    // A 404 is "no query yet".
+    myQuery: (id: number) => get<IAzdoUserQuery>(`/azdo/sources/${id}/my-query`).catch((e: unknown) => (e instanceof AtlasApiError && e.status === 404 ? null : Promise.reject(e))),
+    setMyQuery: (id: number, data: { wiql: string; workflow_id: string | null }) => send<IAzdoUserQuery>('PUT', `/azdo/sources/${id}/my-query`, data),
+    deleteMyQuery: (id: number) => send<void>('DELETE', `/azdo/sources/${id}/my-query`),
+    testMyQuery: (id: number, wiql: string) => send<IAzdoQueryTestResult>('POST', `/azdo/sources/${id}/my-query/test`, { wiql }),
 };
 
 // Azure DevOps Boards (ADR 0054): the org's one connection, and a project's area sources.
@@ -103,4 +108,31 @@ export function useSyncAzdo(projectId: string) {
         // A sync creates Tasks and notifications and stamps last_sync_*.
         onSettled: () => qc.invalidateQueries(),
     });
+}
+
+// A member's own WIQL clause on a personal source.
+const myQueryKey = (sourceId: number) => ['azdo-sources', sourceId, 'my-query'] as const;
+
+export function useMyAzdoQuery(sourceId: number) {
+    return useQuery({ queryKey: myQueryKey(sourceId), queryFn: () => azdoApi.myQuery(sourceId) });
+}
+
+export function useSetMyAzdoQuery(sourceId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (data: { wiql: string; workflow_id: string | null }) => azdoApi.setMyQuery(sourceId, data),
+        onSuccess: (q) => qc.setQueryData(myQueryKey(sourceId), q),
+    });
+}
+
+export function useDeleteMyAzdoQuery(sourceId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: () => azdoApi.deleteMyQuery(sourceId),
+        onSuccess: () => qc.setQueryData(myQueryKey(sourceId), null),
+    });
+}
+
+export function useTestMyAzdoQuery(sourceId: number) {
+    return useMutation({ mutationFn: (wiql: string) => azdoApi.testMyQuery(sourceId, wiql) });
 }

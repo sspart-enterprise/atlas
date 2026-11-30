@@ -28,6 +28,9 @@ import type { IRunOutcome, IRunOutcomeChecklistItem, RunOutcomeKind } from '@atl
 
 const VALID_OUTCOMES: ReadonlyArray<RunOutcomeKind> = ['done', 'rejected', 'asked_question'];
 const FENCE_RE = /```atlas-outcome\s*\n([\s\S]*?)\n```/g;
+// Fallback: models sometimes label the block ```yaml (or leave it bare) on a
+// resumed run. Accept it only when the body opens with `outcome:`.
+const LOOSE_FENCE_RE = /```(?:ya?ml)?[ \t]*\n(outcome:[\s\S]*?)\n```/g;
 
 // Claude CLI runs under `--output-format=stream-json`: every event is a JSON
 // object on its own line, and the agent's text lives inside JSON-escaped
@@ -62,13 +65,8 @@ export function extractClaudeResultText(outputText: string): string | null {
 
 /** Locate the LAST `atlas-outcome` block in the output; multiple is unusual but the last wins. */
 function extractBlockBody(outputText: string): string | null {
-    let last: RegExpExecArray | null = null;
-    let m: RegExpExecArray | null;
-    while ((m = FENCE_RE.exec(outputText)) !== null) {
-        last = m;
-    }
-    if (!last || !last[1]) return null;
-    return last[1];
+    const last = (re: RegExp) => [...outputText.matchAll(re)].at(-1)?.[1] || null;
+    return last(FENCE_RE) ?? last(LOOSE_FENCE_RE);
 }
 
 interface ParsedField {

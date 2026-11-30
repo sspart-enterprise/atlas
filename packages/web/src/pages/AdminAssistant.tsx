@@ -198,7 +198,7 @@ export function AdminAssistant() {
             <PageHeader
                 icon="assistant"
                 title="AI Assistant"
-                subtitle="One provider key for the whole org. Everyone can then use Chat, message their Telegram notification bot, or DM the Slack or Teams app, to have the assistant act in Atlas with their own permissions. Calls go straight to the provider, not through runners."
+                subtitle="One provider key for the whole org. Everyone can then use Chat, message their Telegram notification bot (each person sets theirs up in Settings → Notifications), or DM the Slack or Teams app, to have the assistant act in Atlas with their own permissions. Calls go straight to the provider, not through runners."
             />
             {!user || !data ? (
                 <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>

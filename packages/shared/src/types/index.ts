@@ -357,6 +357,8 @@ export interface IProjectRepo {
     max_concurrent_tasks: number;
     /** Generic git only: where "Branch pushed" links to; `{branch}` is replaced. */
     branch_url_template: string | null;
+    /** The repo's declared test suite (ADR 0028): run by a Script step with no command, named to agents. */
+    test_command: string | null;
     /** Derived from `git_url` on every read, never stored. */
     provider: GitProviderId;
 }
@@ -815,6 +817,8 @@ export interface IUser {
     has_password: boolean;
     /** Linked to an OIDC or SAML subject. */
     has_sso: boolean;
+    /** An admin set their password: the API refuses everything but changing it (and sign-out). */
+    must_change_password: boolean;
     last_login_at: string | null;
     created_at: string;
 }
@@ -935,6 +939,7 @@ export type AuditAction =
     | 'auth.login'
     | 'auth.login_failed'
     | 'auth.logout'
+    | 'auth.password_change'
     | 'setup.complete'
     | 'sso.update'
     | 'scim_token.create'
@@ -1373,6 +1378,8 @@ export interface IJiraSource {
 export interface IJiraUserQuery {
     source_id: number;
     jql: string;
+    /** The workflow its Tasks queue on; null: the source's team workflow. */
+    workflow_id: string | null;
     created_at: string;
 }
 
@@ -1381,19 +1388,20 @@ export interface IJiraQueryTestResult {
     /** The JQL that ran: `(<scope>) AND (<query>)`. */
     jql: string;
     count: number;
-    /** The first few matches. */
-    issues: { key: string; summary: string }[];
+    /** The first few matches; `owned_by` names who already owns an imported one (one issue is one Task). */
+    issues: { key: string; summary: string; owned_by: string | null }[];
 }
 
 /** ADR 0057 — a provider a person connects with OAuth. */
-export type OAuthProvider = 'atlassian' | 'github';
+export type OAuthProvider = 'atlassian' | 'github' | 'azure_devops' | 'linear' | 'asana';
 
-/** One entry of `GET /api/me/connections`: always both providers, connected or not. */
+/** One entry of `GET /api/me/connections`: always every provider, connected or not. */
 export interface IUserConnection {
     provider: OAuthProvider;
     /** An org admin has registered this provider's OAuth app (Admin → OAuth apps). */
     configured: boolean;
     connected: boolean;
+    /** The provider's id for the account (Atlassian accountId, GitHub id, Azure DevOps publicAlias, Linear user id, Asana gid). */
     account_id: string | null;
     account_name: string | null;
     scopes: string | null;
@@ -1412,6 +1420,17 @@ export interface IOAuthApps {
     github_client_id: string | null;
     github_secret_set: boolean;
     github_callback_url: string;
+    azure_devops_client_id: string | null;
+    azure_devops_secret_set: boolean;
+    azure_devops_callback_url: string;
+    /** Entra ID tenant id or domain; null signs in any work or school account (`organizations`). */
+    azure_devops_tenant: string | null;
+    linear_client_id: string | null;
+    linear_secret_set: boolean;
+    linear_callback_url: string;
+    asana_client_id: string | null;
+    asana_secret_set: boolean;
+    asana_callback_url: string;
 }
 
 /**
@@ -1514,6 +1533,36 @@ export interface ILinearSource {
     last_sync_at: string | null;
     last_sync_ok: boolean | null;
     last_sync_message: string | null;
+    /**
+     * Personal source: the team + labels are a scope that imports nothing by
+     * itself; each project member adds a Linear IssueFilter (`ILinearUserQuery`),
+     * run ANDed with it on their own Linear OAuth connection, and owns what it imports.
+     */
+    personal: boolean;
+}
+
+/** A member's own IssueFilter on a personal Linear source (`/api/linear/sources/:id/my-query`). */
+export interface ILinearUserQuery {
+    source_id: number;
+    /** A Linear GraphQL `IssueFilter` as JSON text, ANDed onto the source's scope, e.g. `{"assignee":{"isMe":{"eq":true}}}`. */
+    filter: string;
+    /** The workflow its Tasks queue on; null: the source's team workflow. */
+    workflow_id: string | null;
+    last_sync_at: string | null;
+    last_sync_ok: boolean | null;
+    last_sync_message: string | null;
+    created_at: string;
+}
+
+/** `POST /api/linear/sources/:id/my-query/test`: what scope AND filter matches now. */
+export interface ILinearQueryTestResult {
+    /** The IssueFilter that ran (scope AND the member's), as JSON. */
+    filter: string;
+    count: number;
+    /** True when there are more matches than `count` (Linear has no cheap count; Atlas stops paging there). */
+    count_capped: boolean;
+    /** The first few matches; `owned_by` names who already owns an imported one (one issue is one Task). */
+    items: { id: string; identifier: string; title: string; owned_by: string | null }[];
 }
 
 export type ILinearSyncResult = IGithubIssuesSyncResult;
@@ -1554,6 +1603,34 @@ export interface IAzdoSource {
     last_sync_at: string | null;
     last_sync_ok: boolean | null;
     last_sync_message: string | null;
+    /**
+     * Personal source: the area + types are a scope that imports nothing by
+     * itself; each project member adds a WIQL clause (`IAzdoUserQuery`), run
+     * ANDed with it on their own Azure DevOps OAuth connection, and owns what it imports.
+     */
+    personal: boolean;
+}
+
+/** A member's own WIQL clause on a personal Azure DevOps source (`/api/azdo/sources/:id/my-query`). */
+export interface IAzdoUserQuery {
+    source_id: number;
+    /** A WIQL WHERE fragment ANDed onto the source's scope, e.g. `[System.AssignedTo] = @Me`. */
+    wiql: string;
+    /** The workflow its Tasks queue on; null: the source's team workflow. */
+    workflow_id: string | null;
+    last_sync_at: string | null;
+    last_sync_ok: boolean | null;
+    last_sync_message: string | null;
+    created_at: string;
+}
+
+/** `POST /api/azdo/sources/:id/my-query/test`: what scope AND clause matches now. */
+export interface IAzdoQueryTestResult {
+    /** The WIQL WHERE clause that ran. */
+    wiql: string;
+    count: number;
+    /** The first few matches; `owned_by` names who already owns an imported one (one work item is one Task). */
+    items: { id: number; title: string; owned_by: string | null }[];
 }
 
 export type IAzdoSyncResult = IGithubIssuesSyncResult;
@@ -1593,6 +1670,45 @@ export interface IAsanaSource {
     last_sync_at: string | null;
     last_sync_ok: boolean | null;
     last_sync_message: string | null;
+    /**
+     * Personal source: the Asana project (+ section, tags) is a scope that imports
+     * nothing by itself; each project member adds a filter (`IAsanaUserQuery`),
+     * matched on their own Asana OAuth connection, and owns what it imports.
+     */
+    personal: boolean;
+}
+
+/**
+ * A member's filter on a personal Asana source. Asana has no query language, so Atlas matches it on the
+ * source's tasks: every condition set must hold, and at least one is set.
+ */
+export interface IAsanaUserFilter {
+    /** `me`: assigned to the member's own Asana user. */
+    assignee: 'me' | null;
+    /** The task carries every one of these (ignoring case). */
+    tags: string[];
+    /** In this section, by name (ignoring case) or gid. */
+    section: string | null;
+}
+
+/** A member's own filter on a personal Asana source (`/api/asana/sources/:id/my-query`). */
+export interface IAsanaUserQuery {
+    source_id: number;
+    /** An `IAsanaUserFilter` as JSON text, e.g. `{"assignee":"me","tags":[],"section":null}`. */
+    filter: string;
+    /** The workflow its Tasks queue on; null: the source's team workflow. */
+    workflow_id: string | null;
+    last_sync_at: string | null;
+    last_sync_ok: boolean | null;
+    last_sync_message: string | null;
+    created_at: string;
+}
+
+/** `POST /api/asana/sources/:id/my-query/test`: what the scope AND the filter matches now. */
+export interface IAsanaQueryTestResult {
+    count: number;
+    /** The first few matches; `owned_by` names who already owns an imported one (one task is one Task). */
+    tasks: { gid: string; name: string; owned_by: string | null }[];
 }
 
 export type IAsanaSyncResult = IGithubIssuesSyncResult;

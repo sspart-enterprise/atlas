@@ -87,7 +87,7 @@ export function useMyJiraQuery(sourceId: number) {
 export function useSetMyJiraQuery(sourceId: number) {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: (jql: string) => api.jiraSources.setMyQuery(sourceId, jql),
+        mutationFn: (q: { jql: string; workflow_id: string | null }) => api.jiraSources.setMyQuery(sourceId, q),
         onSuccess: (q) => qc.setQueryData(myQueryKey(sourceId), q),
     });
 }

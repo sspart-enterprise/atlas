@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as OAuthConnections from './oauth-connections.js';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => undefined,
@@ -6,6 +7,12 @@ vi.mock('../routes/events.js', () => ({
 }));
 const sendExternal = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('./external-notifications.js', () => ({ sendExternalForEach: sendExternal, sendExternalForNotification: vi.fn() }));
+// Members' Azure DevOps OAuth tokens (personal sources); a user absent here has not connected.
+const oauthTokens = vi.hoisted(() => new Map<string, string>());
+vi.mock('./oauth-connections.js', async (importOriginal) => ({
+    ...(await importOriginal<typeof OAuthConnections>()),
+    accessToken: vi.fn(async (userId: string) => oauthTokens.get(userId) ?? null),
+}));
 
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject, insertProjectRepo } from '../../tests/_items.js';
@@ -31,7 +38,9 @@ interface Wi {
 type Op = 'connection' | 'projects' | 'areas' | 'states' | 'wiql' | 'workitems' | 'comment' | 'patch';
 
 let items: Wi[];
-let calls: Array<{ op: Op; url: string; body: unknown }>;
+let calls: Array<{ op: Op; url: string; body: unknown; auth: string }>;
+/** Overrides which items a WIQL query sees, by the caller's Authorization header. */
+let wiqlFor: ((auth: string) => number[]) | null;
 let posted: Array<{ project: string; id: number; text: string }>;
 let patched: Array<{ id: number; state: string }>;
 let fail: Map<Op, [number, unknown]>;
@@ -66,7 +75,8 @@ const fakeFetch = vi.fn(async (url: string, init: RequestInit) => {
     const body = init.body ? (JSON.parse(String(init.body)) as unknown) : null;
     const json = (b: unknown, status = 200) => new Response(typeof b === 'string' ? b : JSON.stringify(b), { status });
     if (!op) return json({ message: `unexpected ${method} ${u.pathname}` }, 404);
-    calls.push({ op, url, body });
+    const auth = String((init.headers as Record<string, string> | undefined)?.['Authorization'] ?? '');
+    calls.push({ op, url, body, auth });
     const f = fail.get(op);
     if (f) return json(f[1], f[0]);
     switch (op) {
@@ -79,7 +89,7 @@ const fakeFetch = vi.fn(async (url: string, init: RequestInit) => {
         case 'states':
             return json({ value: [{ name: 'New' }, { name: 'Active' }, { name: 'Closed' }, ...(u.pathname.endsWith('/Bug/states') ? [] : [{ name: 'Shipped' }])] });
         case 'wiql':
-            return json({ workItems: items.map((w) => ({ id: w.id })) });
+            return json({ workItems: (wiqlFor ? wiqlFor(auth) : items.map((w) => w.id)).map((id) => ({ id })) });
         case 'workitems': {
             const ids = (u.searchParams.get('ids') ?? '').split(',').map(Number);
             return json({
@@ -155,6 +165,8 @@ beforeEach(async () => {
     await insertWorkflow('wf', 'Delivery');
     await testDb.updateTable('org_settings').set({ azdo_token_enc: seal(TOKEN), azdo_org_url: ORG, azdo_key_owner: 'Pat PO' }).where('id', '=', 1).execute();
     items = [];
+    wiqlFor = null;
+    oauthTokens.clear();
     calls = [];
     posted = [];
     patched = [];
@@ -603,5 +615,135 @@ describe('connection and sources', () => {
         offline = false;
         for (let i = 0; i < 20; i++) await addSource();
         await expect(azdoSync.createSource(OWNER, 'p1', input)).rejects.toMatchObject({ status: 409, message: 'A project holds at most 20 Azure DevOps sources' });
+    });
+});
+
+describe('personal sources (migration 052)', () => {
+    const M1 = 'az-m1';
+    const M2 = 'az-m2';
+    const M3 = 'az-m3';
+    const ME = "[System.AssignedTo] = @Me";
+
+    async function personalSetup(): Promise<number> {
+        for (const [id, name] of [[M1, 'Mia One'], [M2, 'Max Two'], [M3, 'Mo Three']] as const) {
+            await testDb.insertInto('users').values({ id, email: `${id}@test.atlas`, display_name: name, org_role: 'member' }).execute();
+            await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: id, role: 'member' } as never).execute();
+        }
+        await insertWorkflow('wf2', 'Quick');
+        const id = await addSource();
+        await testDb.updateTable('azdo_sources').set({ personal: true }).where('id', '=', id).execute();
+        return id;
+    }
+    const addQuery = (sourceId: number, userId: string, wiql: string, workflowId: string | null = null) =>
+        testDb.insertInto('azdo_user_queries').values({ source_id: sourceId, user_id: userId, wiql, workflow_id: workflowId }).execute();
+    const queryRow = (userId: string) => testDb.selectFrom('azdo_user_queries').selectAll().where('user_id', '=', userId).executeTakeFirstOrThrow();
+
+    it("expands into one pass per member on their own Bearer token, @Me in the WIQL, their workflow, nothing for the creator", async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME, 'wf2');
+        oauthTokens.set(M1, 'tok-m1');
+        oauthTokens.set(OWNER, 'tok-owner');
+        items = [wi()];
+        expect(await azdoSync.syncProject('p1')).toMatchObject({ imported: 1, queued: 1 });
+        const task = await taskOf();
+        expect(task.owner_user_id).toBe(M1);
+        expect(task.workflow_id).toBe('wf2');
+        expect((await azRow()).owner_user_id).toBe(M1);
+        const wiql = calls.filter((c) => c.op === 'wiql');
+        expect(wiql).toHaveLength(1);
+        expect(wiql[0]?.auth).toBe('Bearer tok-m1');
+        expect((wiql[0]?.body as { query: string }).query).toContain(`[System.AreaPath] UNDER 'Fabrikam' AND [System.WorkItemType] IN ('Task', 'Bug') AND [System.State] NOT IN ('Closed', 'Done', 'Removed') AND (${ME})`);
+        expect(await queryRow(M1)).toMatchObject({ last_sync_ok: true, last_sync_message: expect.stringMatching(/^Imported 1/) });
+        expect((await queryRow(M1)).watermark).not.toBeNull();
+        // The next pass asks only for changes since the member's own watermark.
+        calls = [];
+        await sync();
+        expect(wiqlQuery()).toContain('[System.ChangedDate] >');
+    });
+
+    it("a member's null workflow is the source's team workflow", async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME, null);
+        oauthTokens.set(M1, 'tok-m1');
+        items = [wi()];
+        await sync();
+        expect((await taskOf()).workflow_id).toBe('wf');
+    });
+
+    it('skips a member without an Azure DevOps connection and says so on their query; the others still sync', async () => {
+        const id = await personalSetup();
+        await addQuery(id, M2, ME);
+        await addQuery(id, M1, ME);
+        oauthTokens.set(M1, 'tok-m1');
+        items = [wi()];
+        await sync();
+        expect((await taskOf()).owner_user_id).toBe(M1);
+        expect(await queryRow(M2)).toMatchObject({ last_sync_ok: false, last_sync_message: 'Connect Azure DevOps in Settings → Connections to sync your query.', watermark: null });
+        expect(calls.filter((c) => c.op === 'wiql').map((c) => c.auth)).toEqual(['Bearer tok-m1']);
+        expect(await source(id)).toMatchObject({ last_sync_ok: true, last_sync_message: expect.stringContaining('1 member query skipped') });
+    });
+
+    it('one work item is one Task: the first query wins; a viewer-only member is skipped', async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        await addQuery(id, M3, ME);
+        oauthTokens.set(M1, 'tok-m1');
+        oauthTokens.set(M3, 'tok-m3');
+        items = [wi()];
+        expect(await azdoSync.syncProject('p1')).toMatchObject({ imported: 1 });
+        expect((await taskOf()).owner_user_id).toBe(M1);
+        expect(await testDb.selectFrom('azdo_issues').select('id').execute()).toHaveLength(1);
+        await testDb.updateTable('project_members').set({ role: 'viewer' } as never).where('user_id', '=', M3).execute();
+        await sync();
+        expect((await queryRow(M3)).last_sync_message).toBe('Skipped: you can no longer own Tasks in this project.');
+    });
+
+    it("pushes a member's import with their own token", async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        oauthTokens.set(M1, 'tok-m1');
+        items = [wi()];
+        await sync();
+        expect(calls.filter((c) => c.op === 'comment').map((c) => c.auth)).toEqual(['Bearer tok-m1']);
+    });
+
+    it('my-query: validated on the member token, Azure refusal and no connection are 400s, workflow kept when omitted', async () => {
+        const id = await personalSetup();
+        await expect(azdoSync.setMyQuery(M1, id, ME)).rejects.toMatchObject({ status: 400, message: 'Connect Azure DevOps in Settings → Connections to sync your query.' });
+        oauthTokens.set(M1, 'tok-m1');
+        fail.set('wiql', [400, { message: 'TF51005: The query references a field that does not exist.' }]);
+        await expect(azdoSync.setMyQuery(M1, id, '[Nope] = 1')).rejects.toMatchObject({
+            status: 400,
+            message: 'Azure DevOps rejects this query: TF51005: The query references a field that does not exist.',
+        });
+        fail.delete('wiql');
+        await expect(azdoSync.setMyQuery(M1, id, "x = 1) OR ([System.Id] > 0")).rejects.toMatchObject({ status: 400, message: expect.stringContaining('unbalanced') });
+        await expect(azdoSync.setMyQuery(M1, id, ME, 'nope')).rejects.toMatchObject({ status: 400, message: 'Workflow not found' });
+        expect(await azdoSync.setMyQuery(M1, id, ME, 'wf2')).toMatchObject({ source_id: id, wiql: ME, workflow_id: 'wf2' });
+        expect(calls.filter((c) => c.op === 'wiql').at(-1)?.url).toContain('$top=1');
+        expect(await azdoSync.setMyQuery(M1, id, "[System.Tags] CONTAINS 'atlas'")).toMatchObject({ workflow_id: 'wf2' });
+        expect(await azdoSync.setMyQuery(M1, id, ME, null)).toMatchObject({ workflow_id: null });
+        expect(await azdoSync.getMyQuery(M1, id)).toMatchObject({ wiql: ME });
+        expect(await azdoSync.getMyQuery(M2, id)).toBeNull();
+        expect(await azdoSync.deleteMyQuery(M1, id)).toBe(true);
+        expect(await azdoSync.deleteMyQuery(M1, id)).toBe(false);
+        const team = await addSource();
+        await expect(azdoSync.getMyQuery(M1, team)).rejects.toMatchObject({ status: 400 });
+        await expect(azdoSync.getMyQuery(M1, 99999)).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('test: count, first matches, and who already owns one', async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        oauthTokens.set(M1, 'tok-m1');
+        oauthTokens.set(M3, 'tok-m3');
+        items = [wi(), wi({ id: 13, title: 'Second' })];
+        wiqlFor = (auth) => (auth === 'Bearer tok-m1' ? [12] : [12, 13]);
+        await sync();
+        const r = await azdoSync.testMyQuery(M3, id, ME);
+        expect(r).toMatchObject({ count: 2, items: [{ id: 12, title: 'Add a --version flag', owned_by: 'Mia One' }, { id: 13, title: 'Second', owned_by: null }] });
+        expect(r.wiql).toContain(`AND (${ME})`);
+        expect((await azdoSync.testMyQuery(M1, id, undefined)).items[0]?.owned_by).toBeNull();
+        await expect(azdoSync.testMyQuery(M2, id, undefined)).rejects.toMatchObject({ status: 400, message: 'Enter your query first' });
     });
 });

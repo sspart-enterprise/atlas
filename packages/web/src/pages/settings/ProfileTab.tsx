@@ -9,6 +9,7 @@ import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { SettingsSection } from './SettingsSection.js';
 import { AccentColorPicker } from './AccentColorPicker.js';
 import { ThemeModeToggle } from '../../components/ThemeModeToggle.js';
+import { ChangePasswordForm } from '../../components/ChangePasswordForm.js';
 
 export function ProfileTab() {
     const toast = useToast();
@@ -97,6 +98,14 @@ export function ProfileTab() {
                     </Row>
                 </Box>
             </SettingsSection>
+            {user?.has_password && (
+                <SettingsSection
+                    title="Password"
+                    subtitle="Changing it signs you out on your other devices."
+                >
+                    <ChangePasswordForm onDone={() => toast.show({ message: 'Password changed' })} />
+                </SettingsSection>
+            )}
         </Box>
     );
 }

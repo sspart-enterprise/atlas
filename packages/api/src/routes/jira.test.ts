@@ -194,6 +194,7 @@ describe('/api/me/jira', () => {
                 site_url: 'https://acme.atlassian.net',
                 email: 'me@acme.test',
                 api_token: 'tok-123',
+                enabled: false,
             },
         });
         const res = await app.inject({ method: 'POST', url: '/api/me/jira/sync' });
@@ -213,6 +214,7 @@ describe('/api/me/jira', () => {
                 site_url: 'https://acme.atlassian.net',
                 email: 'me@acme.test',
                 api_token: 'tok-123',
+                enabled: false,
             },
         });
         await testDb

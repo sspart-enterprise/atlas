@@ -55,6 +55,7 @@ export function makeProjectRepo(overrides: Partial<IProjectRepo> = {}): IProject
         setup_ps1_body: '',
         max_concurrent_tasks: 1,
         branch_url_template: null,
+        test_command: null,
         provider: 'github',
         ...overrides,
     };
@@ -186,6 +187,7 @@ export function makeUser(overrides: Partial<IUser> = {}): IUser {
         status: 'active',
         has_password: true,
         has_sso: false,
+        must_change_password: false,
         last_login_at: ISO,
         created_at: ISO,
         ...overrides,

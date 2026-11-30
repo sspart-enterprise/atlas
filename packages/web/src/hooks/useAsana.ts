@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { IAsanaConnection, IAsanaProject, IAsanaSource, IAsanaSyncResult } from '@atlas/shared';
-import { request, type AsanaSourceInput } from '../api/api.js';
+import type { IAsanaConnection, IAsanaProject, IAsanaQueryTestResult, IAsanaSource, IAsanaSyncResult, IAsanaUserQuery } from '@atlas/shared';
+import { AtlasApiError, request, type AsanaSourceInput } from '../api/api.js';
 
 // The Asana calls live here, in the Trackers card's lazy chunk, as Linear's do (bundle budget).
 const send = <T>(method: string, path: string, body?: unknown) =>
     request<T>(path, body === undefined ? { method } : { method, body: JSON.stringify(body) });
 const get = <T>(path: string) => request<T>(path);
-type AsanaSourcePatch = Partial<Pick<AsanaSourceInput, 'tags' | 'workflow_id' | 'repo_ids'>>;
+type AsanaSourcePatch = Partial<Pick<AsanaSourceInput, 'tags' | 'workflow_id' | 'repo_ids' | 'personal'>>;
 const asanaApi = {
     connection: () => get<IAsanaConnection>('/asana/connection'),
     setToken: (body: { token: string; workspace_gid?: string }) => send<IAsanaConnection>('PUT', '/asana/connection', body),
@@ -18,6 +18,13 @@ const asanaApi = {
     update: (projectId: string, id: number, data: AsanaSourcePatch) => send<IAsanaSource>('PATCH', `/projects/${projectId}/asana-sources/${id}`, data),
     remove: (projectId: string, id: number) => send<void>('DELETE', `/projects/${projectId}/asana-sources/${id}`),
     sync: (projectId: string) => send<IAsanaSyncResult>('POST', `/projects/${projectId}/asana-sync`, {}),
+    sourceSections: (id: number) => get<IAsanaProject[]>(`/asana/sources/${id}/sections`),
+    // A 404 is "no query yet".
+    myQuery: (id: number) =>
+        get<IAsanaUserQuery>(`/asana/sources/${id}/my-query`).catch((e: unknown) => (e instanceof AtlasApiError && e.status === 404 ? null : Promise.reject(e))),
+    setMyQuery: (id: number, data: { filter: string; workflow_id: string | null }) => send<IAsanaUserQuery>('PUT', `/asana/sources/${id}/my-query`, data),
+    deleteMyQuery: (id: number) => send<void>('DELETE', `/asana/sources/${id}/my-query`),
+    testMyQuery: (id: number, filter: string) => send<IAsanaQueryTestResult>('POST', `/asana/sources/${id}/my-query/test`, { filter }),
 };
 
 // Asana (ADR 0053): the org's one connection, and a project's Asana-project sources.
@@ -91,4 +98,36 @@ export function useSyncAsana(projectId: string) {
         // A sync creates Tasks and notifications and stamps last_sync_*.
         onSettled: () => qc.invalidateQueries(),
     });
+}
+
+// A member's own filter on a personal source.
+const myQueryKey = (sourceId: number) => ['asana-sources', sourceId, 'my-query'] as const;
+
+/** The personal source's sections, for the My query section picker. */
+export function useAsanaSourceSections(sourceId: number) {
+    return useQuery({ queryKey: ['asana-sources', sourceId, 'sections'], queryFn: () => asanaApi.sourceSections(sourceId) });
+}
+
+export function useMyAsanaQuery(sourceId: number) {
+    return useQuery({ queryKey: myQueryKey(sourceId), queryFn: () => asanaApi.myQuery(sourceId) });
+}
+
+export function useSetMyAsanaQuery(sourceId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (data: { filter: string; workflow_id: string | null }) => asanaApi.setMyQuery(sourceId, data),
+        onSuccess: (q) => qc.setQueryData(myQueryKey(sourceId), q),
+    });
+}
+
+export function useDeleteMyAsanaQuery(sourceId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: () => asanaApi.deleteMyQuery(sourceId),
+        onSuccess: () => qc.setQueryData(myQueryKey(sourceId), null),
+    });
+}
+
+export function useTestMyAsanaQuery(sourceId: number) {
+    return useMutation({ mutationFn: (filter: string) => asanaApi.testMyQuery(sourceId, filter) });
 }

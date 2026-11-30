@@ -1,6 +1,6 @@
 [
   {
-    "label": "Full project test suite green - ran this project's own declared test command, unless the sub-task ships only documentation",
+    "label": "Full project test suite green - ran the repo's declared Test command from .atlas/current-task.md (else this project's own test command), unless the sub-task ships only documentation",
     "sort_order": 0,
     "required": true
   },

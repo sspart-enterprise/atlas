@@ -26,6 +26,7 @@ const ACTIONS: AuditAction[] = [
     'auth.login',
     'auth.login_failed',
     'auth.logout',
+    'auth.password_change',
     'setup.complete',
     'user.create',
     'user.update',

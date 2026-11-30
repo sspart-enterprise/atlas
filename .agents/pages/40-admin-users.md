@@ -15,6 +15,7 @@ Org admins manage who can sign in to this install ("Users & seats"): list everyo
 - **Table** (`aria-label="Users"`, one `data-testid="user-row-<email>"` per person): Person (name + email) · **Org role** select (Member / Admin; `aria-label="Org role for <name>"`) · **Reports to** select (No one + every other user; `aria-label="<name> reports to"`; sets `manager_id`, which scopes analytics spend) · Sign-in (`Local` when the account has a password, else `SSO`) · Status (Active / Deactivated) · Last sign-in (mono, or "Never") · **Deactivate** / **Reactivate** (not on your own row). An API refusal shows its message under the button
 
 ## Modals / drawers
+- **SetPasswordDialog** — **Set password** on a `Local` row (including your own): New password (≥ 12, `type=password`) → `PATCH /api/admin/users/:id { password }`; the person is signed out everywhere and must choose their own password at next sign-in (not you, for your own: no sign-out, no forced change). There is no self-service reset: a break-glass account that lost its password is recovered here.
 - **AddUserDialog** — Email · Name · Org role · Password (optional; helper: empty = an SSO account that links on the person's first sign-in, else at least 12 characters). **Add user** is disabled until email + name are set and a non-empty password is ≥ 12. Errors (no seat, duplicate email) show inline; success closes and refreshes users, people and licence seats.
 
 ## Why these affordances exist

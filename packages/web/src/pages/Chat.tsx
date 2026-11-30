@@ -415,8 +415,13 @@ export function Chat() {
     const [selected, setSelected] = useState<string | null>(params.get('c'));
     const active = selected ?? conversations[0]?.id ?? null;
 
+    // A chat keeps its "New chat" title until its first message: reopen that one
+    // instead of piling up empty chats.
+    const untouched = conversations.find((c) => c.source === 'web' && c.title === 'New chat');
     const newChat = () =>
-        create.mutate(undefined, {
+        untouched
+            ? setSelected(untouched.id)
+            : create.mutate(undefined, {
             onSuccess: (c) => setSelected(c.id),
             onError: (e: Error) =>
                 toast.show({ message: 'Could not start a chat', detail: e.message }),

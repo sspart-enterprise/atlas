@@ -1177,6 +1177,13 @@ describe('UpdateProjectRepoSchema', () => {
             expect(UpdateProjectRepoSchema.safeParse({ max_concurrent_tasks: bad }).success).toBe(false);
         }
     });
+
+    it('trims test_command and stores a blank one as null', () => {
+        expect(UpdateProjectRepoSchema.parse({ test_command: '  make test ' })).toEqual({ test_command: 'make test' });
+        expect(UpdateProjectRepoSchema.parse({ test_command: '   ' })).toEqual({ test_command: null });
+        expect(UpdateProjectRepoSchema.parse({ test_command: null })).toEqual({ test_command: null });
+        expect(UpdateProjectRepoSchema.safeParse({ test_command: 'x'.repeat(1001) }).success).toBe(false);
+    });
 });
 
 describe('SetBudgetSchema', () => {

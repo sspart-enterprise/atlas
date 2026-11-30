@@ -1183,14 +1183,21 @@ export function personalJql(scope: string, mine: string): string {
  */
 export async function sourcesOf(ownerId: string): Promise<IJiraSource[]> {
     const mine = new Map(
-        (await db.selectFrom('jira_user_queries').select(['source_id', 'jql']).where('user_id', '=', ownerId).execute()).map(
-            (q) => [q.source_id, q.jql]
-        )
+        (
+            await db
+                .selectFrom('jira_user_queries')
+                .select(['source_id', 'jql', 'workflow_id'])
+                .where('user_id', '=', ownerId)
+                .execute()
+        ).map((q) => [q.source_id, q])
     );
     return (await listAllSources()).flatMap((s) => {
         if (!s.personal) return s.owner_user_id === ownerId ? [s] : [];
         const q = mine.get(s.id);
-        return q === undefined ? [] : [{ ...s, jql: personalJql(s.jql, q), owner_user_id: ownerId }];
+        // The member's own workflow, else the source's team one.
+        return q === undefined
+            ? []
+            : [{ ...s, jql: personalJql(s.jql, q.jql), owner_user_id: ownerId, workflow_id: q.workflow_id ?? s.workflow_id }];
     });
 }
 
@@ -1733,9 +1740,10 @@ async function personalSource(id: number): Promise<IJiraSource> {
     return sourceRowToSource(source);
 }
 
-const toUserQuery = (r: { source_id: number; jql: string; created_at: string | Date }): IJiraUserQuery => ({
+const toUserQuery = (r: { source_id: number; jql: string; workflow_id: string | null; created_at: string | Date }): IJiraUserQuery => ({
     source_id: r.source_id,
     jql: r.jql,
+    workflow_id: r.workflow_id,
     created_at: new Date(r.created_at).toISOString(),
 });
 
@@ -1743,23 +1751,29 @@ async function getMyQuery(userId: string, sourceId: number): Promise<IJiraUserQu
     await personalSource(sourceId);
     const row = await db
         .selectFrom('jira_user_queries')
-        .select(['source_id', 'jql', 'created_at'])
+        .select(['source_id', 'jql', 'workflow_id', 'created_at'])
         .where('source_id', '=', sourceId)
         .where('user_id', '=', userId)
         .executeTakeFirst();
     return row ? toUserQuery(row) : null;
 }
 
-async function setMyQuery(userId: string, sourceId: number, jql: string): Promise<IJiraUserQuery> {
+/** `workflowId` undefined keeps the saved choice; null is the source's team workflow. */
+async function setMyQuery(userId: string, sourceId: number, jql: string, workflowId?: string | null): Promise<IJiraUserQuery> {
     const source = await personalSource(sourceId);
+    // ponytail: workflows have no owner, so "my own workflow" is any Task workflow in the project.
+    if (workflowId) await assertTaskWorkflow(source.project_id, workflowId);
     const errors = await jqlErrors(userId, personalJql(source.jql, jql));
     if (errors.length > 0) throw new ApiError('validation_error', `Jira rejects this JQL: ${errors.join(' ')}`, 400);
+    const wf = workflowId === undefined ? {} : { workflow_id: workflowId };
     const row = await db
         .insertInto('jira_user_queries')
-        .values({ source_id: sourceId, user_id: userId, jql })
-        .onConflict((oc) => oc.columns(['source_id', 'user_id']).doUpdateSet({ jql }))
-        .returning(['source_id', 'jql', 'created_at'])
+        .values({ source_id: sourceId, user_id: userId, jql, ...wf })
+        .onConflict((oc) => oc.columns(['source_id', 'user_id']).doUpdateSet({ jql, ...wf }))
+        .returning(['source_id', 'jql', 'workflow_id', 'created_at'])
         .executeTakeFirstOrThrow();
+    // Saving a query is the intent to import it; don't leave it waiting on Settings → Jira → Import.
+    await db.updateTable('users').set({ jira_enabled: true }).where('id', '=', userId).execute();
     return toUserQuery(row);
 }
 
@@ -1786,7 +1800,21 @@ async function testMyQuery(userId: string, sourceId: number, jql: string | undef
             `/rest/api/2/search/jql?${new URLSearchParams({ jql: composed, fields: 'summary', maxResults: '10' })}`
         ),
     ]);
-    const issues = (page.issues ?? []).map((i) => ({ key: i.key, summary: i.fields?.summary ?? '' }));
+    // One issue is one Task: say who already owns one someone else imported.
+    const keys = (page.issues ?? []).map((i) => i.key);
+    const owners = new Map(
+        keys.length === 0
+            ? []
+            : (
+                  await db
+                      .selectFrom('jira_issues as j')
+                      .leftJoin('users as u', 'u.id', 'j.owner_user_id')
+                      .select(['j.jira_key', 'j.owner_user_id', 'u.display_name'])
+                      .where('j.jira_key', 'in', keys)
+                      .execute()
+              ).flatMap((r) => (r.owner_user_id && r.owner_user_id !== userId ? [[r.jira_key, r.display_name ?? 'someone else'] as const] : []))
+    );
+    const issues = (page.issues ?? []).map((i) => ({ key: i.key, summary: i.fields?.summary ?? '', owned_by: owners.get(i.key) ?? null }));
     return { jql: composed, count: count.count ?? issues.length, issues };
 }
 

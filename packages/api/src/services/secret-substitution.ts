@@ -45,16 +45,11 @@ export function referencedValues(template: string, vars: ReadonlyMap<string, str
     return [...values];
 }
 
-export function mergeSecrets(
-    environmentSecrets: ReadonlyMap<string, string> | undefined,
-    projectSecrets: ReadonlyMap<string, string> | undefined,
-): Map<string, string> {
+/** Later tiers win: pass them org, project, repo. */
+export function mergeSecrets(...tiers: Array<ReadonlyMap<string, string> | undefined>): Map<string, string> {
     const merged = new Map<string, string>();
-    if (environmentSecrets) {
-        for (const [k, v] of environmentSecrets) merged.set(k, v);
-    }
-    if (projectSecrets) {
-        for (const [k, v] of projectSecrets) merged.set(k, v);
+    for (const tier of tiers) {
+        if (tier) for (const [k, v] of tier) merged.set(k, v);
     }
     return merged;
 }

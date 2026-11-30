@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as OAuthConnections from './oauth-connections.js';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => undefined,
@@ -6,6 +7,12 @@ vi.mock('../routes/events.js', () => ({
 }));
 const sendExternal = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('./external-notifications.js', () => ({ sendExternalForEach: sendExternal, sendExternalForNotification: vi.fn() }));
+// Members' Linear OAuth tokens (personal sources); a user absent here has not connected.
+const oauthTokens = vi.hoisted(() => new Map<string, string>());
+vi.mock('./oauth-connections.js', async (importOriginal) => ({
+    ...(await importOriginal<typeof OAuthConnections>()),
+    accessToken: vi.fn(async (userId: string) => oauthTokens.get(userId) ?? null),
+}));
 
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject, insertProjectRepo } from '../../tests/_items.js';
@@ -21,7 +28,9 @@ const ID = '00000000-0000-0000-0000-000000000012';
 
 let issues: LnIssue[];
 let commentsOf: Map<string, LnComment[]>;
-let calls: Array<{ op: string; vars: Record<string, unknown> }>;
+let calls: Array<{ op: string; vars: Record<string, unknown>; auth: string }>;
+/** Overrides which issues AtlasIssues answers, by the caller's Authorization header. */
+let issuesFor: ((auth: string) => LnIssue[]) | null;
 let posted: Array<{ issueId: string; body: string }>;
 let moved: Array<{ id: string; stateId: string }>;
 let states: Array<{ id: string; type: string; position: number }>;
@@ -57,7 +66,8 @@ const comment = (id: string, body: string, guest = false, name = 'Sam Dev'): LnC
 const fakeFetch = vi.fn(async (_url: string, init: RequestInit) => {
     if (offline) throw new TypeError('fetch failed');
     const { operationName: op, variables: vars } = JSON.parse(String(init.body)) as { operationName: string; variables: Record<string, unknown> };
-    calls.push({ op, vars });
+    const auth = String((init.headers as Record<string, string> | undefined)?.['Authorization'] ?? '');
+    calls.push({ op, vars, auth });
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
     const f = fail.get(op);
     if (f) return json(f[1], f[0]);
@@ -73,7 +83,11 @@ const fakeFetch = vi.fn(async (_url: string, init: RequestInit) => {
                 if (i === failPage) return json(BAD_KEY[1], BAD_KEY[0]);
                 return json({ data: { issues: { nodes: [issues[i]], pageInfo: { hasNextPage: i + 1 < issues.length, endCursor: String(i + 1) } } } });
             }
-            return json({ data: { issues: { nodes: issues, pageInfo: { hasNextPage: false, endCursor: null } } } });
+            const all = issuesFor ? issuesFor(auth) : issues;
+            const first = Number(vars['first']);
+            const start = after ? Number(after) : 0;
+            const more = start + first < all.length;
+            return json({ data: { issues: { nodes: all.slice(start, start + first), pageInfo: { hasNextPage: more, endCursor: more ? String(start + first) : null } } } });
         }
         case 'AtlasComments':
             return json({ data: { issue: { comments: { nodes: commentsOf.get(String(vars['id'])) ?? [] } } } });
@@ -127,6 +141,8 @@ beforeEach(async () => {
     await insertWorkflow('wf', 'Delivery');
     await testDb.updateTable('org_settings').set({ linear_api_key_enc: seal(KEY), linear_workspace: 'Example', linear_key_owner: 'Pat PO' }).where('id', '=', 1).execute();
     issues = [];
+    issuesFor = null;
+    oauthTokens.clear();
     commentsOf = new Map();
     calls = [];
     posted = [];
@@ -613,6 +629,14 @@ describe('connection and sources', () => {
         expect(await linearSync.deleteSource('p1', s.id)).toBe(false);
     });
 
+    it('only a personal source may have no labels, and its filter then has no label clause', async () => {
+        const base = { team_id: 'team-eng', workflow_id: null, repo_ids: ['r1'] };
+        await expect(linearSync.createSource(OWNER, 'p1', { ...base, labels: [] })).rejects.toMatchObject({ status: 400, message: 'Add at least one label, or make the source personal' });
+        const s = await linearSync.createSource(OWNER, 'p1', { ...base, labels: [], personal: true });
+        await expect(linearSync.updateSource('p1', s.id, { personal: false })).rejects.toMatchObject({ status: 400 });
+        expect(await linearSync.updateSource('p1', s.id, { personal: false, labels: ['atlas'] })).toMatchObject({ personal: false, labels: ['atlas'] });
+    });
+
     it('refuses with no key, a foreign repo, an unknown team (in that order), Linear unreachable, and a 21st source', async () => {
         const input = { team_id: 'team-eng', labels: ['atlas'], workflow_id: null, repo_ids: ['r1'] };
         await linearSync.clearKey();
@@ -627,5 +651,153 @@ describe('connection and sources', () => {
         offline = false;
         for (let i = 0; i < 20; i++) await addSource();
         await expect(linearSync.createSource(OWNER, 'p1', input)).rejects.toMatchObject({ status: 409, message: 'A project holds at most 20 Linear sources' });
+    });
+});
+
+describe('personal sources (migration 053)', () => {
+    const M1 = 'ln-m1';
+    const M2 = 'ln-m2';
+    const M3 = 'ln-m3';
+    const ME = '{"assignee":{"isMe":{"eq":true}}}';
+
+    async function personalSetup(): Promise<number> {
+        for (const [id, name] of [[M1, 'Mia One'], [M2, 'Max Two'], [M3, 'Mo Three']] as const) {
+            await testDb.insertInto('users').values({ id, email: `${id}@test.atlas`, display_name: name, org_role: 'member' }).execute();
+            await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: id, role: 'member' } as never).execute();
+        }
+        await insertWorkflow('wf2', 'Quick');
+        const id = await addSource();
+        await testDb.updateTable('linear_sources').set({ personal: true }).where('id', '=', id).execute();
+        return id;
+    }
+    const addQuery = (sourceId: number, userId: string, filter: string, workflowId: string | null = null) =>
+        testDb.insertInto('linear_user_queries').values({ source_id: sourceId, user_id: userId, filter, workflow_id: workflowId }).execute();
+    const queryRow = (userId: string) => testDb.selectFrom('linear_user_queries').selectAll().where('user_id', '=', userId).executeTakeFirstOrThrow();
+    const issueCalls = () => calls.filter((c) => c.op === 'AtlasIssues');
+
+    it('expands into one pass per member on their own Bearer token, the filter ANDed with the scope, their workflow, nothing for the creator', async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME, 'wf2');
+        oauthTokens.set(M1, 'tok-m1');
+        oauthTokens.set(OWNER, 'tok-owner');
+        issues = [lnIssue()];
+        expect(await linearSync.syncProject('p1')).toMatchObject({ imported: 1, queued: 1 });
+        const task = await taskOf();
+        expect(task.owner_user_id).toBe(M1);
+        expect(task.workflow_id).toBe('wf2');
+        expect((await lnRow()).owner_user_id).toBe(M1);
+        expect(issueCalls()).toHaveLength(1);
+        expect(issueCalls()[0]?.auth).toBe('Bearer tok-m1');
+        // The comment read for the description goes on the member's token too.
+        expect(calls.filter((c) => c.op === 'AtlasComments').map((c) => c.auth)).toEqual(['Bearer tok-m1']);
+        const filter = issueCalls()[0]?.vars['filter'] as { and: unknown[] };
+        expect(filter.and).toHaveLength(2);
+        expect(filter.and[0]).toMatchObject({ team: { id: { eq: 'team-eng' } }, state: { type: { nin: ['triage', 'completed', 'canceled'] } } });
+        expect(filter.and[1]).toEqual(JSON.parse(ME));
+        expect(await queryRow(M1)).toMatchObject({ last_sync_ok: true, last_sync_message: expect.stringMatching(/^Imported 1/) });
+        expect((await queryRow(M1)).watermark).not.toBeNull();
+        // The next pass asks only for changes since the member's own watermark.
+        calls = [];
+        await sync();
+        expect((issueCalls()[0]?.vars['filter'] as { and: Array<Record<string, unknown>> }).and[0]).toHaveProperty('updatedAt');
+    });
+
+    it("a member's null workflow is the source's team workflow", async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME, null);
+        oauthTokens.set(M1, 'tok-m1');
+        issues = [lnIssue()];
+        await sync();
+        expect((await taskOf()).workflow_id).toBe('wf');
+    });
+
+    it('skips a member without a Linear connection and says so on their filter; the others still sync', async () => {
+        const id = await personalSetup();
+        await addQuery(id, M2, ME);
+        await addQuery(id, M1, ME);
+        oauthTokens.set(M1, 'tok-m1');
+        issues = [lnIssue()];
+        await sync();
+        expect((await taskOf()).owner_user_id).toBe(M1);
+        expect(await queryRow(M2)).toMatchObject({ last_sync_ok: false, last_sync_message: 'Connect Linear in Settings → Connections to sync your filter.', watermark: null });
+        expect(issueCalls().map((c) => c.auth)).toEqual(['Bearer tok-m1']);
+        expect(await source(id)).toMatchObject({ last_sync_ok: true, last_sync_message: expect.stringContaining('1 member filter skipped') });
+    });
+
+    it('one issue is one Task: the first filter wins; a viewer-only member is skipped', async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        await addQuery(id, M3, ME);
+        oauthTokens.set(M1, 'tok-m1');
+        oauthTokens.set(M3, 'tok-m3');
+        issues = [lnIssue()];
+        expect(await linearSync.syncProject('p1')).toMatchObject({ imported: 1 });
+        expect((await taskOf()).owner_user_id).toBe(M1);
+        expect(await testDb.selectFrom('linear_issues').select('id').execute()).toHaveLength(1);
+        await testDb.updateTable('project_members').set({ role: 'viewer' } as never).where('user_id', '=', M3).execute();
+        await sync();
+        expect((await queryRow(M3)).last_sync_message).toBe('Skipped: you can no longer own Tasks in this project.');
+    });
+
+    it("pushes a member's import with their own token, the org key once they've disconnected", async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        oauthTokens.set(M1, 'tok-m1');
+        issues = [lnIssue()];
+        await sync();
+        expect(calls.filter((c) => c.op === 'AtlasCommentCreate').map((c) => c.auth)).toEqual(['Bearer tok-m1']);
+        oauthTokens.clear();
+        calls = [];
+        await setStatus((await taskOf()).id, 'in_progress');
+        await sync();
+        expect(calls.filter((c) => c.op === 'AtlasCommentCreate').map((c) => c.auth)).toEqual([KEY]);
+    });
+
+    it("my-query: validated on the member token, Linear's refusal and no connection are 400s, workflow kept when omitted", async () => {
+        const id = await personalSetup();
+        await expect(linearSync.setMyQuery(M1, id, ME)).rejects.toMatchObject({ status: 400, message: 'Connect Linear in Settings → Connections to sync your filter.' });
+        oauthTokens.set(M1, 'tok-m1');
+        fail.set('AtlasIssues', [400, { errors: [{ message: 'Field "nope" is not defined by type IssueFilter.' }] }]);
+        await expect(linearSync.setMyQuery(M1, id, '{"nope":1}')).rejects.toMatchObject({
+            status: 400,
+            message: 'Linear rejects this filter: Field "nope" is not defined by type IssueFilter.',
+        });
+        fail.delete('AtlasIssues');
+        await expect(linearSync.setMyQuery(M1, id, ME, 'nope')).rejects.toMatchObject({ status: 400, message: 'Workflow not found' });
+        expect(await linearSync.setMyQuery(M1, id, ME, 'wf2')).toMatchObject({ source_id: id, filter: ME, workflow_id: 'wf2' });
+        expect(issueCalls().at(-1)).toMatchObject({ auth: 'Bearer tok-m1', vars: { first: 1 } });
+        expect(await linearSync.setMyQuery(M1, id, '{"priority":{"eq":1}}')).toMatchObject({ workflow_id: 'wf2' });
+        expect(await linearSync.setMyQuery(M1, id, ME, null)).toMatchObject({ workflow_id: null });
+        expect(await linearSync.getMyQuery(M1, id)).toMatchObject({ filter: ME });
+        expect(await linearSync.getMyQuery(M2, id)).toBeNull();
+        expect(await linearSync.deleteMyQuery(M1, id)).toBe(true);
+        expect(await linearSync.deleteMyQuery(M1, id)).toBe(false);
+        const team = await addSource();
+        await expect(linearSync.getMyQuery(M1, team)).rejects.toMatchObject({ status: 400 });
+        await expect(linearSync.getMyQuery(M1, 99999)).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('test: count (capped at 250), first matches, and who already owns one', async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        oauthTokens.set(M1, 'tok-m1');
+        oauthTokens.set(M3, 'tok-m3');
+        const second = lnIssue({ id: 'id-13', identifier: 'ENG-13', title: 'Second', url: 'https://linear.app/example/issue/ENG-13' });
+        issuesFor = (auth) => (auth === 'Bearer tok-m1' ? [lnIssue()] : [lnIssue(), second]);
+        await sync();
+        const r = await linearSync.testMyQuery(M3, id, ME);
+        expect(r).toMatchObject({
+            count: 2,
+            count_capped: false,
+            items: [
+                { id: ID, identifier: 'ENG-12', title: 'Add a --version flag', owned_by: 'Mia One' },
+                { id: 'id-13', identifier: 'ENG-13', title: 'Second', owned_by: null },
+            ],
+        });
+        expect(JSON.parse(r.filter)).toMatchObject({ and: [{ team: { id: { eq: 'team-eng' } } }, JSON.parse(ME)] });
+        expect((await linearSync.testMyQuery(M1, id, undefined)).items[0]?.owned_by).toBeNull();
+        await expect(linearSync.testMyQuery(M2, id, undefined)).rejects.toMatchObject({ status: 400, message: 'Enter your filter first' });
+        issuesFor = () => Array.from({ length: 260 }, (_, i) => lnIssue({ id: `many-${i}`, identifier: `ENG-${100 + i}` }));
+        expect(await linearSync.testMyQuery(M3, id, ME)).toMatchObject({ count: 250, count_capped: true });
     });
 });

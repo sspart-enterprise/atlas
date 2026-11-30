@@ -1,4 +1,4 @@
-import type { ILinearConnection, ILinearSource, ILinearSyncResult, ILinearTeam, IssueStatus } from '@atlas/shared';
+import type { ILinearConnection, ILinearQueryTestResult, ILinearSource, ILinearSyncResult, ILinearTeam, ILinearUserQuery, IssueStatus } from '@atlas/shared';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
@@ -6,9 +6,13 @@ import { externalLinks } from './external-links.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { ISSUE_POLL_MINUTES, composeImported, emptyResult, errMsg, ownerEligible, sameFailure, stopsPass, summarize } from './issue-bridge.js';
 import {
+    type IssueQuery,
     type LnComment,
     type LnIssue,
+    bearer,
     firstCompletedState,
+    isBearer,
+    issueFilter,
     listComments,
     listIssues,
     listTeams as lnListTeams,
@@ -17,9 +21,11 @@ import {
     viewer,
 } from './linear-api.js';
 import { notificationsService } from './notifications.js';
+import { accessToken } from './oauth-connections.js';
 import { projectReposService } from './project-repos.js';
 import { tasksService } from './tasks.js';
 import { type TrackerBridge, assertTaskWorkflow, milestoneLine, taskPullRequests, trackerLock } from './tracker-common.js';
+import { type IUserQueryRow, expandPersonal, ownersOf, userQueries } from './tracker-personal.js';
 import { open, seal } from './user-preferences.js';
 import { workflowsService } from './workflows.js';
 
@@ -35,6 +41,9 @@ const FAILURE_KEY = 'linear.sync_failed';
 /** State types that end an issue: never imported, and followed to Draft once. */
 const FINISHED = ['completed', 'canceled'];
 const NOT_CONNECTED_SKIP = 'Source skipped: Linear is not connected.';
+const CONNECT_LINEAR = 'Connect Linear in Settings → Connections to sync your filter.';
+/** How far a filter test pages before it reports "250+": Linear has no cheap count. */
+const TEST_MAX = 250;
 /** A comment Linear keeps refusing is given up after this many passes (M3); a deleted issue is given up at once. */
 const MAX_PUSH_TRIES = 5;
 
@@ -50,6 +59,12 @@ async function requireKey(): Promise<string> {
     const key = await orgKey();
     if (!key) throw new ApiError('conflict', NOT_CONNECTED, 409);
     return key;
+}
+
+/** A member's own OAuth token as a Linear key (personal sources), or null when they haven't connected Linear. */
+async function memberKey(userId: string): Promise<string | null> {
+    const token = await accessToken(userId, 'linear');
+    return token ? bearer(token) : null;
 }
 
 async function connection(): Promise<ILinearConnection> {
@@ -116,6 +131,7 @@ function sourceQuery() {
             's.last_sync_at',
             's.last_sync_ok',
             's.last_sync_message',
+            's.personal',
         ])
         .orderBy('s.id', 'asc');
 }
@@ -139,11 +155,17 @@ async function assertProjectRepos(projectId: string, repoIds: string[]): Promise
     }
 }
 
+/** A team source imports every open issue in the team, so only a personal one (members narrow it) may skip labels. */
+function assertScoped(personal: boolean, labels: string[]): void {
+    if (!personal && labels.length === 0) throw new ApiError('validation_error', 'Add at least one label, or make the source personal', 400);
+}
+
 async function createSource(
     userId: string,
     projectId: string,
-    input: { team_id: string; labels: string[]; workflow_id: string | null; repo_ids: string[] },
+    input: { team_id: string; labels: string[]; workflow_id: string | null; repo_ids: string[]; personal?: boolean | undefined },
 ): Promise<ILinearSource> {
+    assertScoped(input.personal ?? false, input.labels);
     const key = await requireKey();
     await assertProjectRepos(projectId, input.repo_ids);
     // Unlike GitHub, an unreachable Linear refuses the source: the team's key and name cannot be read.
@@ -169,6 +191,7 @@ async function createSource(
             workflow_id: input.workflow_id,
             repo_ids: JSON.stringify(input.repo_ids),
             owner_user_id: userId,
+            personal: input.personal ?? false,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -178,15 +201,28 @@ async function createSource(
 async function updateSource(
     projectId: string,
     id: number,
-    patch: { labels?: string[] | undefined; workflow_id?: string | null | undefined; repo_ids?: string[] | undefined },
+    patch: {
+        labels?: string[] | undefined;
+        workflow_id?: string | null | undefined;
+        repo_ids?: string[] | undefined;
+        personal?: boolean | undefined;
+    },
 ): Promise<ILinearSource | null> {
     if (!Number.isSafeInteger(id)) return null;
     if (patch.repo_ids) await assertProjectRepos(projectId, patch.repo_ids);
     if (patch.workflow_id) await assertTaskWorkflow(projectId, patch.workflow_id);
+    if (patch.labels !== undefined || patch.personal !== undefined) {
+        const cur = await sourceQuery().where('s.id', '=', id).where('s.project_id', '=', projectId).executeTakeFirst();
+        if (cur) {
+            const was = toSource(cur);
+            assertScoped(patch.personal ?? Boolean(was.personal), patch.labels ?? was.labels);
+        }
+    }
     const set = {
         ...(patch.labels !== undefined ? { labels: JSON.stringify(patch.labels) } : {}),
         ...(patch.workflow_id !== undefined ? { workflow_id: patch.workflow_id } : {}),
         ...(patch.repo_ids !== undefined ? { repo_ids: JSON.stringify(patch.repo_ids) } : {}),
+        ...(patch.personal !== undefined ? { personal: patch.personal } : {}),
     };
     if (Object.keys(set).length === 0) {
         const same = await sourceQuery().where('s.id', '=', id).where('s.project_id', '=', projectId).executeTakeFirst();
@@ -220,6 +256,8 @@ interface Ctx {
     source: ILinearSource;
     key: string;
     result: ILinearSyncResult;
+    /** The member whose personal filter this pass runs; null for a team source. */
+    importer: string | null;
 }
 
 // A guest or an integration (creator null) is not trusted: the label approved the text as it was.
@@ -271,6 +309,7 @@ async function importIssue(c: Ctx, issue: LnIssue): Promise<void> {
             author_trusted: trustedUser(issue.creator),
             synced_title: title,
             synced_description: description,
+            owner_user_id: c.importer,
         })
         .execute();
     await externalLinks.create({ itemId: task.id, linkKind: 'linear_issue', url: issue.url, title: issue.title, externalRef: issue.identifier });
@@ -351,21 +390,77 @@ async function refreshIssue(c: Ctx, row: IssueRow, issue: LnIssue, itemId: strin
     }
 }
 
+const scopeOf = (source: ILinearSource, since: string | null, member: string | null = null): IssueQuery => ({
+    teamId: source.team_id,
+    labels: source.labels,
+    since,
+    member: member === null ? null : (JSON.parse(member) as Record<string, unknown>),
+});
+/** Two minutes back from the last good pass's start: clock skew. */
+const sinceOf = (watermark: string | Date | null | undefined) => (watermark ? new Date(new Date(watermark).getTime() - 2 * 60_000).toISOString() : null);
+
+/** Why `userId` may not import into the source's project now, or null. */
+async function ownerSkip(source: ILinearSource, userId: string | null): Promise<'inactive' | 'ineligible' | null> {
+    const owner = userId ? await db.selectFrom('users').select('status').where('id', '=', userId).executeTakeFirst() : undefined;
+    if (owner?.status !== 'active') return 'inactive';
+    // Its Tasks would run on the owner's runner: someone who lost the project must not get new ones.
+    if (!(await ownerEligible({ project_id: source.project_id, owner_user_id: userId }))) return 'ineligible';
+    return null;
+}
+
+const queries = userQueries('linear_user_queries', 'filter');
+
 /** One source's pull. Returns notes for the sync message; throws when Linear fails. */
 async function pullSource(source: ILinearSource, result: ILinearSyncResult): Promise<string[]> {
-    const owner = source.owner_user_id
-        ? await db.selectFrom('users').select('status').where('id', '=', source.owner_user_id).executeTakeFirst()
-        : undefined;
-    if (owner?.status !== 'active') return ['Source skipped: its owner is no longer active.'];
-    // Its Tasks would run on the owner's runner: someone who lost the project must not get new ones.
-    if (!(await ownerEligible(source))) return ['Source skipped: its owner can no longer own Tasks in this project.'];
+    if (source.personal) return pullPersonal(source, result);
+    const skip = await ownerSkip(source, source.owner_user_id);
+    if (skip === 'inactive') return ['Source skipped: its owner is no longer active.'];
+    if (skip === 'ineligible') return ['Source skipped: its owner can no longer own Tasks in this project.'];
     const key = await orgKey();
     if (!key) return [NOT_CONNECTED_SKIP];
-    const c: Ctx = { source, key, result };
     // The last complete pass's start, not the last attempt's: an issue finished in Linear during an outage is still listed (M4).
     const mark = await db.selectFrom('linear_sources').select('watermark').where('id', '=', source.id).executeTakeFirst();
-    const since = mark?.watermark ? new Date(new Date(mark.watermark).getTime() - 2 * 60_000).toISOString() : null;
-    const { issues } = await listIssues(key, { teamId: source.team_id, labels: source.labels, since });
+    await pullIssues({ source, key, result, importer: null }, scopeOf(source, sinceOf(mark?.watermark)));
+    return [];
+}
+
+/**
+ * A personal source: each member's filter on their own OAuth token, their own watermark and status, Tasks
+ * they own. A member who can't sync now is recorded on their query and skipped; only a rate limit stops the pass.
+ */
+async function pullPersonal(source: ILinearSource, result: ILinearSyncResult): Promise<string[]> {
+    // The org key is not used here, but a Disconnect pauses personal sources too, as Azure DevOps's do.
+    if (!(await orgKey())) return [NOT_CONNECTED_SKIP];
+    let skipped = 0;
+    for (const member of expandPersonal([source], await queries.list([source.id]))) {
+        const q = member.query as IUserQueryRow; // expandPersonal gives every personal row its query
+        const startedAt = new Date();
+        const mine = emptyResult();
+        try {
+            const skip = await ownerSkip(source, q.user_id);
+            const key = skip ? null : await memberKey(q.user_id);
+            if (!key) {
+                await queries.record(q.user_id, source.id, false, skip ? 'Skipped: you can no longer own Tasks in this project.' : CONNECT_LINEAR, startedAt);
+                skipped++;
+                continue;
+            }
+            const since = sinceOf(await queries.watermark(q.user_id, source.id));
+            await pullIssues({ source: member, key, result: mine, importer: q.user_id }, scopeOf(source, since, q.query));
+            await queries.record(q.user_id, source.id, true, summarize(mine), startedAt);
+        } catch (err) {
+            await queries.record(q.user_id, source.id, false, errMsg(err), startedAt);
+            if (err instanceof ApiError && err.kind === 'rate_limited') throw err;
+            skipped++;
+        } finally {
+            for (const k of Object.keys(mine) as (keyof ILinearSyncResult)[]) result[k] += mine[k];
+        }
+    }
+    return skipped > 0 ? [`${skipped} member filter${skipped === 1 ? '' : 's'} skipped; each says why on its My filter row.`] : [];
+}
+
+async function pullIssues(c: Ctx, scope: IssueQuery): Promise<void> {
+    const { source } = c;
+    const { issues } = await listIssues(c.key, scope);
     for (const issue of issues) {
         const row = await loadIssueRow(issue.id);
         if (!row) {
@@ -379,6 +474,8 @@ async function pullSource(source: ILinearSource, result: ILinearSyncResult): Pro
         await followIdentity(row, issue, row.item_id);
         // Another source's import: the first source keeps it.
         if (row.source_id !== null && row.source_id !== source.id) continue;
+        // One issue is one Task: another member's import of it is theirs to refresh.
+        if (c.importer !== null && row.owner_user_id !== null && row.owner_user_id !== c.importer) continue;
         // Its source was deleted (F29): the first source in the Task's project that sees it claims it.
         if (row.source_id === null) {
             if (row.item_project_id !== source.project_id) continue;
@@ -387,7 +484,6 @@ async function pullSource(source: ILinearSource, result: ILinearSyncResult): Pro
         await followState(row, issue, row.item_id);
         await refreshIssue(c, row, issue, row.item_id);
     }
-    return [];
 }
 
 /**
@@ -484,6 +580,7 @@ async function push(projectId: string | null, result: ILinearSyncResult): Promis
             'g.posted_comment_ids',
             'g.done_synced_at',
             'g.push_failures',
+            'g.owner_user_id',
             's.team_id',
             's.team_name',
             'i.id as task_id',
@@ -498,8 +595,18 @@ async function push(projectId: string | null, result: ILinearSyncResult): Promis
         .orderBy('g.id')
         .execute();
     const doneStates = new Map<string, string | null>();
+    // A personal import posts as the member who imported it; the org key when they've since disconnected.
+    const keys = new Map<string, string>();
+    const keyOf = async (userId: string | null): Promise<string> => {
+        if (userId === null) return key;
+        if (!keys.has(userId)) keys.set(userId, (await memberKey(userId).catch(() => null)) ?? key);
+        return keys.get(userId) ?? key;
+    };
     for (const r of rows) {
         const status = r.status as IssueStatus;
+        const k = await keyOf(r.owner_user_id);
+        // One member's refused token stops only their rows, not the pass.
+        const stops = (err: unknown) => stopsPass(err) && !(isBearer(k) && err instanceof ApiError && err.kind === 'credentials_invalid');
         // Atlas writes when it acts (Jira's G-013): a draft posts nothing.
         if (status === 'draft') {
             await db.updateTable('linear_issues').set({ pushed_status: 'draft' }).where('id', '=', r.id).execute();
@@ -508,7 +615,7 @@ async function push(projectId: string | null, result: ILinearSyncResult): Promis
         try {
             const reopened = r.done_synced_at !== null ? 'reopened, ' : '';
             const body = `**Atlas ${r.task_id}**: ${reopened}${await headline(r.task_id, status, r.workflow_id, r.pr_url)}`;
-            const commentId = await postComment(key, r.linear_id, body);
+            const commentId = await postComment(k, r.linear_id, body);
             result.comments_posted++;
             await db
                 .updateTable('linear_issues')
@@ -535,7 +642,7 @@ async function push(projectId: string | null, result: ILinearSyncResult): Promis
                     .execute();
             }
             await noteOnSource(r.source_id, `Could not comment on ${r.identifier}: ${errMsg(err)}${giveUp ? ' (gave up on this update)' : ''}`);
-            if (stopsPass(err)) break;
+            if (stops(err)) break;
             continue;
         }
         // ponytail: the source's team names the done state; an issue moved to another team (or orphaned) is not moved. Store the issue's team if that matters.
@@ -543,20 +650,87 @@ async function push(projectId: string | null, result: ILinearSyncResult): Promis
         // done_synced_at is set, so a failed move is reported, not retried
         // (retrying would re-post the final comment every tick).
         try {
-            if (!doneStates.has(r.team_id)) doneStates.set(r.team_id, await firstCompletedState(key, r.team_id));
+            if (!doneStates.has(r.team_id)) doneStates.set(r.team_id, await firstCompletedState(k, r.team_id));
             const stateId = doneStates.get(r.team_id);
             if (!stateId) {
                 await noteOnSource(r.source_id, `No completed state in ${r.team_name ?? r.team_id}`);
                 continue;
             }
-            await moveIssue(key, r.linear_id, stateId);
+            await moveIssue(k, r.linear_id, stateId);
             // Set before the next pull sees it, so the move is not followed back as a new transition.
             await db.updateTable('linear_issues').set({ state_type: 'completed' }).where('id', '=', r.id).execute();
         } catch (err) {
             await noteOnSource(r.source_id, `Could not move ${r.identifier} to done: ${errMsg(err)}`);
-            if (stopsPass(err)) break;
+            if (stops(err)) break;
         }
     }
+}
+
+// ── A member's own filter on a personal source ───────────────────────────────
+
+async function personalSource(id: number): Promise<ILinearSource> {
+    const row = Number.isSafeInteger(id) ? await sourceQuery().where('s.id', '=', id).executeTakeFirst() : undefined;
+    if (!row) throw new ApiError('not_found', 'Source not found', 404);
+    if (!row.personal) throw new ApiError('validation_error', 'This source is not personal: its project admins set its scope', 400);
+    return toSource(row);
+}
+
+const toUserQuery = (r: IUserQueryRow): ILinearUserQuery => ({
+    source_id: r.source_id,
+    filter: r.query,
+    workflow_id: r.workflow_id,
+    last_sync_at: r.last_sync_at,
+    last_sync_ok: r.last_sync_ok,
+    last_sync_message: r.last_sync_message,
+    created_at: r.created_at,
+});
+
+/** Runs the scope AND the filter on the member's token; Linear's own complaint comes back as a 400. */
+async function matching(userId: string, source: ILinearSource, filter: string, max: number): Promise<{ issues: LnIssue[]; more: boolean }> {
+    await requireKey();
+    const key = await memberKey(userId);
+    if (!key) throw new ApiError('validation_error', CONNECT_LINEAR, 400);
+    try {
+        return await listIssues(key, scopeOf(source, null, filter), max);
+    } catch (err) {
+        if (err instanceof ApiError && err.kind === 'validation_error') {
+            throw new ApiError('validation_error', `Linear rejects this filter: ${err.message.replace(/^Linear: /, '')}`, 400);
+        }
+        throw err;
+    }
+}
+
+async function getMyQuery(userId: string, sourceId: number): Promise<ILinearUserQuery | null> {
+    await personalSource(sourceId);
+    const r = await queries.get(userId, sourceId);
+    return r ? toUserQuery(r) : null;
+}
+
+/** `workflowId` undefined keeps the saved choice; null is the source's team workflow. */
+async function setMyQuery(userId: string, sourceId: number, filter: string, workflowId?: string | null): Promise<ILinearUserQuery> {
+    const source = await personalSource(sourceId);
+    return toUserQuery(await queries.set(userId, source, filter, workflowId, async () => void (await matching(userId, source, filter, 1))));
+}
+
+async function deleteMyQuery(userId: string, sourceId: number): Promise<boolean> {
+    await personalSource(sourceId);
+    return queries.remove(userId, sourceId);
+}
+
+/** What the scope AND this filter (or the saved one) matches now, on the caller's own connection. */
+async function testMyQuery(userId: string, sourceId: number, filter: string | undefined): Promise<ILinearQueryTestResult> {
+    const source = await personalSource(sourceId);
+    const f = filter ?? (await queries.get(userId, sourceId))?.query;
+    if (!f) throw new ApiError('validation_error', 'Enter your filter first', 400);
+    const { issues, more } = await matching(userId, source, f, TEST_MAX);
+    const first = issues.slice(0, 10);
+    const owners = await ownersOf('linear_issues', 'linear_id', first.map((i) => i.id), userId);
+    return {
+        filter: JSON.stringify(issueFilter(scopeOf(source, null, f))),
+        count: issues.length,
+        count_capped: more,
+        items: first.map((i) => ({ id: i.id, identifier: i.identifier, title: i.title, owned_by: owners.get(i.id) ?? null })),
+    };
 }
 
 // ── Orchestration ────────────────────────────────────────────────────────────
@@ -619,6 +793,10 @@ export const linearSync = {
     createSource,
     updateSource,
     deleteSource,
+    getMyQuery,
+    setMyQuery,
+    deleteMyQuery,
+    testMyQuery,
     syncProject,
     tick,
 } satisfies TrackerBridge & Record<string, unknown>;

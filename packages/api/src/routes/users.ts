@@ -42,6 +42,9 @@ export async function usersRoutes(app: FastifyInstance) {
     app.patch('/api/admin/users/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         const body = AdminUpdateUserSchema.parse(req.body);
+        // An agent's run token (an admin's) must not take over an account.
+        if (body.password !== undefined && req.principal?.kind === 'run')
+            throw new ApiError('forbidden', 'A run token cannot set a password', 403);
         return reply.send(toPublicUser(await adminUpdateUser(req, requireOrgAdmin(req), id, body)));
     });
 

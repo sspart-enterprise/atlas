@@ -52,3 +52,15 @@ Nothing is verified yet. The client was written from Microsoft's REST 7.1 refere
 - The done state is the source's, so a work item moved to another project is set to its old source's done state; if that project lacks the state, the failure is noted on the source and not retried.
 - A milestone comment Azure DevOps refuses is retried up to 5 times (`azdo_issues.push_failures`); a comment on a deleted work item is given up at once.
 - Removing a repo from the project strips it from every Azure DevOps source's repos.
+
+## Amendment (2026-11-30): personal sources
+
+Each member provides, once, their own query on a team's Azure DevOps source and picks the team workflow or their own; what it matches imports as Tasks they own, so they run on their own runner. This is Jira's personal source (ADR 0016, migrations 044/046) on Azure DevOps, using the per-user OAuth connection (ADR 0057).
+
+- `azdo_sources.personal` (migration 052). A personal source's area + types are a scope that imports nothing by itself. Each project member (role `member`+) saves a **WIQL WHERE fragment** in `azdo_user_queries(source_id, user_id, wiql, workflow_id, watermark, last_sync_*)`, ANDed in parentheses onto the scope: `… AND ([System.AssignedTo] = @Me)`. A clause with unbalanced parentheses or quotes is refused: it could OR its way out of the scope.
+- The member's pass runs on their **own Azure DevOps OAuth token** (`Authorization: Bearer`), so `@Me` is them. A member who has not connected Azure DevOps is skipped (never the org PAT) and their query records `Connect Azure DevOps in Settings → Connections to sync your query.` A member who can no longer own Tasks in the project is skipped likewise. Each query keeps its own watermark and status; the source's message counts the skipped queries. Only a rate limit stops the pass.
+- Owner = the member; workflow = theirs, else the source's (`null` = team). One work item is one Task: the first query to import it wins (`azdo_issues.owner_user_id` records the importing member) and only that member's pass refreshes it.
+- Saving validates the clause by running it once (`$top=1`) with the member's token; Azure's own message comes back as a 400 (`Azure DevOps rejects this query: …`). **Test** returns the count, the first 10 (`id`, `title`) and `owned_by` when someone else already owns the Task.
+- Push for a work item imported through a personal query posts comments and sets the done state with that member's token, falling back to the org PAT when they have since disconnected. One member's refused token stops only their rows.
+- The org connection is still required: it supplies the org URL and the Add-source pickers.
+- The tracker-agnostic pieces live in `services/tracker-personal.ts` (`expandPersonal`, `userQueries`, `ownersOf`) and `trackerSourceParam` in `authz-routes.ts`, for Linear and Asana to reuse.

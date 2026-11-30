@@ -36,3 +36,11 @@ A **Script** step (`script`) replaces the Check step.
 - The Owner has one more step to fill in per project. That is the point.
 - Lost safety: the pre-push verify gate was the one place a repo could not be pushed red without any workflow change. A workflow without Script steps now pushes unverified. The Owner accepted this on the plan.
 - Multi-repo Tasks run one command in every repo. A mixed-stack Task that needs a different command per repo has to split into two Script steps or wait for a per-repo command. This is the same limit the shared gate command had before.
+
+## Amendment: a per-repo test command, 2026-11-30
+
+A run parked because the QA agent could not find "the declared test suite" in a repo with no `package.json`; the owner had to name it in a comment. The repo had nowhere to declare it.
+
+- `project_repos.test_command` (migration 050, text, null = none) is the repo's declared test suite. It is set per repo on the project's Setup tab (`PATCH /api/projects/:id/repos/:repoId`, blank clears it). It is not `verify_command` back: End never runs it, and nothing runs it unless a workflow says so.
+- A Script step with **no command** runs each repo's `test_command` in that repo and skips repos that have none. When no repo of the run has one, it parks (`wiring_gap`) as before, naming both fixes: type a command, or set a repo's Test command. A typed command still runs in every repo and ignores `test_command`. The starter templates' empty Tests steps therefore run each repo's own suite, which also answers the mixed-stack limit above.
+- Agents read it from `.atlas/current-task.md`: a `## Test command` section for a single-repo run, a Test command column in `## Repositories` for a multi-repo one. The Coder, Code Reviewer, Automation and Automation Reviewer prompts use it when present and otherwise infer from `package.json`, the `Makefile`, `pyproject.toml` or CI; the automation pair no longer hard-code `pnpm -r typecheck` / `pnpm -r lint`.

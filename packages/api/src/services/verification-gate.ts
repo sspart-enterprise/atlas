@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { mergeSecrets } from './secret-substitution.js';
 import { environmentSecretsService } from './environment-secrets.js';
-import { projectEnvFileService } from './project-env-file.js';
+import { projectEnvFileService, repoEnvFileService } from './project-env-file.js';
 import { redactSecretValues } from './project-setup-runner.js';
 
 // ADR 0020 — Atlas runs the verification gate itself.
@@ -54,7 +54,7 @@ const MAX_LOG = 1024 * 1024;
  *
  * G-021 — the gate's failure output is persisted to the run log and rendered
  * to the Owner, and `redactSecretValues` masks only `environment_secrets` and
- * the project env file. The parent process carries `DATABASE_URL` (with the
+ * the project and repo secrets. The parent process carries `DATABASE_URL` (with the
  * password), `POSTGRES_PASSWORD` and `ATLAS_MASTER_KEY`, none of which are in
  * that mask set — so a test that dumps its environment on failure, which is
  * common, wrote a live DB password into a stored log with nobody doing
@@ -208,12 +208,13 @@ export async function runNamedCommand(opts: {
     // Same secret set the setup runner masks with. Failing to load them must
     // not block delivery, but it does mean we cannot mask — in that case the
     // output is dropped rather than risk persisting a plaintext secret.
-    let secrets: ReadonlyMap<string, string> | null = null;
+    let secrets: string[] | null = null;
     try {
-        secrets = mergeSecrets(
+        const merged = mergeSecrets(
             await environmentSecretsService.decryptAll(),
             new Map((await projectEnvFileService.dbList(opts.projectId)).map((v) => [v.key, v.value])),
         );
+        secrets = [...merged.values(), ...(await repoEnvFileService.dbListForProject(opts.projectId)).map((v) => v.value)];
     } catch {
         secrets = null;
     }

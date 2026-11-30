@@ -115,10 +115,10 @@ describe('checkout.prepare', () => {
         const exclude = join(clonePath(workspace, hookedRepo), '.git', 'info', 'exclude');
         rmSync(exclude);
         await prep({ run_id: 'r', repos: [hookedRepo], branch: 'nope' });
-        expect(readFileSync(exclude, 'utf8')).toBe('.atlas/\n.claude/commands/atlas-*\n.github/agents/atlas-*\n');
+        expect(readFileSync(exclude, 'utf8')).toBe('.atlas/\n.claude/commands/atlas-*\n.github/agents/atlas-*\n.github/prompts/atlas-*\n');
         writeFileSync(exclude, '.atlas/');
         await prep({ run_id: 'r', repos: [hookedRepo], branch: 'nope' });
-        expect(readFileSync(exclude, 'utf8')).toBe('.atlas/\n.claude/commands/atlas-*\n.github/agents/atlas-*\n');
+        expect(readFileSync(exclude, 'utf8')).toBe('.atlas/\n.claude/commands/atlas-*\n.github/agents/atlas-*\n.github/prompts/atlas-*\n');
     });
 
     it('commits leftovers before rebasing and gives up cleanly on a conflict', async () => {

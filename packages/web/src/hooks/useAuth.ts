@@ -41,6 +41,15 @@ export function useLogin() {
     });
 }
 
+/** Replaces the caller's own password; the server ends their other sessions. */
+export function useChangePassword() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (data: { current_password: string; new_password: string }) => api.auth.changePassword(data),
+        onSuccess: () => qc.invalidateQueries({ queryKey: CURRENT_USER_KEY }),
+    });
+}
+
 export function useLogout() {
     const qc = useQueryClient();
     return useMutation({

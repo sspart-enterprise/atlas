@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ILinearConnection, ILinearSource, ILinearSyncResult, ILinearTeam } from '@atlas/shared';
-import { request, type LinearSourceInput } from '../api/api.js';
+import type { ILinearConnection, ILinearQueryTestResult, ILinearSource, ILinearSyncResult, ILinearTeam, ILinearUserQuery } from '@atlas/shared';
+import { AtlasApiError, request, type LinearSourceInput } from '../api/api.js';
 
 // The Linear calls live here, in the Trackers card's lazy chunk, not in api.ts's
 // shared chunk: every route's first visit pays for that one (bundle budget).
@@ -18,6 +18,12 @@ const linearApi = {
         send<ILinearSource>('PATCH', `/projects/${projectId}/linear-sources/${id}`, data),
     remove: (projectId: string, id: number) => send<void>('DELETE', `/projects/${projectId}/linear-sources/${id}`),
     sync: (projectId: string) => send<ILinearSyncResult>('POST', `/projects/${projectId}/linear-sync`, {}),
+    // A 404 is "no filter yet".
+    myQuery: (id: number) =>
+        get<ILinearUserQuery>(`/linear/sources/${id}/my-query`).catch((e: unknown) => (e instanceof AtlasApiError && e.status === 404 ? null : Promise.reject(e))),
+    setMyQuery: (id: number, data: { filter: string; workflow_id: string | null }) => send<ILinearUserQuery>('PUT', `/linear/sources/${id}/my-query`, data),
+    deleteMyQuery: (id: number) => send<void>('DELETE', `/linear/sources/${id}/my-query`),
+    testMyQuery: (id: number, filter: string) => send<ILinearQueryTestResult>('POST', `/linear/sources/${id}/my-query/test`, { filter }),
 };
 
 // Linear (ADR 0046): the org's one connection, and a project's team sources.
@@ -84,4 +90,31 @@ export function useSyncLinear(projectId: string) {
         // A sync creates Tasks and notifications and stamps last_sync_*.
         onSettled: () => qc.invalidateQueries(),
     });
+}
+
+// A member's own IssueFilter on a personal source.
+const myQueryKey = (sourceId: number) => ['linear-sources', sourceId, 'my-query'] as const;
+
+export function useMyLinearQuery(sourceId: number) {
+    return useQuery({ queryKey: myQueryKey(sourceId), queryFn: () => linearApi.myQuery(sourceId) });
+}
+
+export function useSetMyLinearQuery(sourceId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (data: { filter: string; workflow_id: string | null }) => linearApi.setMyQuery(sourceId, data),
+        onSuccess: (q) => qc.setQueryData(myQueryKey(sourceId), q),
+    });
+}
+
+export function useDeleteMyLinearQuery(sourceId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: () => linearApi.deleteMyQuery(sourceId),
+        onSuccess: () => qc.setQueryData(myQueryKey(sourceId), null),
+    });
+}
+
+export function useTestMyLinearQuery(sourceId: number) {
+    return useMutation({ mutationFn: (filter: string) => linearApi.testMyQuery(sourceId, filter) });
 }

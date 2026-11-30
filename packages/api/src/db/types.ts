@@ -54,6 +54,8 @@ export interface UsersTable {
     scim_user_name: StrN;
     scim_external_id: StrN;
     password_hash: StrN;
+    // Migration 047 — an admin set the password; the person must replace it.
+    must_change_password: ColumnType<boolean, boolean | undefined, boolean>;
     org_role: OrgRoleColumn;
     manager_id: StrN;
     status: ColumnType<UserStatusColumn, UserStatusColumn | undefined, UserStatusColumn>;
@@ -209,6 +211,14 @@ export interface OrgSettingsTable {
     oauth_atlassian_secret_enc: StrN;
     oauth_github_client_id: StrN;
     oauth_github_secret_enc: StrN;
+    // Migration 051 — Azure DevOps (Entra ID, optional tenant), Linear and Asana apps.
+    oauth_azure_devops_client_id: StrN;
+    oauth_azure_devops_secret_enc: StrN;
+    oauth_azure_devops_tenant: StrN;
+    oauth_linear_client_id: StrN;
+    oauth_linear_secret_enc: StrN;
+    oauth_asana_client_id: StrN;
+    oauth_asana_secret_enc: StrN;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
@@ -442,6 +452,8 @@ export interface ProjectReposTable {
     created_at: CreatedAt;
     // Migration 024 — generic git only: the branch page URL, `{branch}` replaced.
     branch_url_template: StrN;
+    // Migration 050 — the repo's declared test suite (ADR 0028 amendment).
+    test_command: StrN;
 }
 
 export interface ProjectsTable {
@@ -489,6 +501,15 @@ export interface ProjectGuardrailsTable {
 export interface ProjectEnvVarsTable {
     id: string;
     project_id: string;
+    key: string;
+    value_encrypted: string;
+    updated_at: UpdatedAt;
+}
+
+// Migration 049 — per-repo tier; wins over project and org in that repo's setup script.
+export interface RepoEnvVarsTable {
+    id: string;
+    repo_id: string;
     key: string;
     value_encrypted: string;
     updated_at: UpdatedAt;
@@ -659,13 +680,15 @@ export interface JiraUserQueriesTable {
     source_id: number;
     user_id: string;
     jql: string;
+    // Migration 046 — null: the source's team workflow.
+    workflow_id: string | null;
     created_at: CreatedAt;
 }
 
 // Migration 043 — a person's OAuth grant per provider (ADR 0057).
 export interface UserConnectionsTable {
     user_id: string;
-    provider: 'atlassian' | 'github';
+    provider: 'atlassian' | 'github' | 'azure_devops' | 'linear' | 'asana';
     access_token_enc: string;
     refresh_token_enc: StrN;
     expires_at: TSn;
@@ -774,6 +797,22 @@ export interface LinearSourcesTable {
     last_sync_message: StrN;
     watermark: TSD;
     created_at: CreatedAt;
+    // Migration 053 — a scope members add their own IssueFilter to.
+    personal: Generated<boolean>;
+}
+
+// Migration 053 — a member's Linear IssueFilter (JSON text) on a personal Linear source.
+export interface LinearUserQueriesTable {
+    id: Generated<number>;
+    source_id: number;
+    user_id: string;
+    filter: string;
+    workflow_id: StrN;
+    watermark: TSD;
+    last_sync_at: TSD;
+    last_sync_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+    last_sync_message: StrN;
+    created_at: CreatedAt;
 }
 
 // One row per imported issue, keyed by Linear's issue UUID (the identifier
@@ -794,6 +833,8 @@ export interface LinearIssuesTable {
     done_synced_at: TSD;
     push_failures: Generated<number>;
     created_at: CreatedAt;
+    // Migration 053 — the member whose personal filter imported it (null: a team source's import).
+    owner_user_id: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 // Migration 039 — Asana bridge (ADR 0053). A source is one Asana project
@@ -814,6 +855,22 @@ export interface AsanaSourcesTable {
     last_sync_message: StrN;
     watermark: TSD;
     created_at: CreatedAt;
+    // Migration 054 — a scope members add their own filter to.
+    personal: Generated<boolean>;
+}
+
+// Migration 054 — a member's filter (JSON text: assignee / tags / section) on a personal Asana source.
+export interface AsanaUserQueriesTable {
+    id: Generated<number>;
+    source_id: number;
+    user_id: string;
+    filter: string;
+    workflow_id: StrN;
+    watermark: TSD;
+    last_sync_at: TSD;
+    last_sync_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+    last_sync_message: StrN;
+    created_at: CreatedAt;
 }
 
 // One row per imported task, keyed by Asana's task gid. `source_id` null = claimable (as Linear's F29).
@@ -830,6 +887,8 @@ export interface AsanaTasksTable {
     done_synced_at: TSD;
     push_failures: Generated<number>;
     created_at: CreatedAt;
+    // Migration 054 — the member whose personal filter imported it (null: a team source's import).
+    owner_user_id: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 // Migration 040 — Azure DevOps Boards bridge (ADR 0054). A source is one Azure
@@ -850,6 +909,22 @@ export interface AzdoSourcesTable {
     last_sync_message: StrN;
     watermark: TSD;
     created_at: CreatedAt;
+    // Migration 052 — a scope members add their own WIQL clause to.
+    personal: Generated<boolean>;
+}
+
+// Migration 052 — a member's WIQL clause on a personal Azure DevOps source.
+export interface AzdoUserQueriesTable {
+    id: Generated<number>;
+    source_id: number;
+    user_id: string;
+    wiql: string;
+    workflow_id: StrN;
+    watermark: TSD;
+    last_sync_at: TSD;
+    last_sync_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+    last_sync_message: StrN;
+    created_at: CreatedAt;
 }
 
 // One row per imported work item, keyed by its org-wide id. `source_id` null = claimable.
@@ -867,6 +942,8 @@ export interface AzdoIssuesTable {
     done_synced_at: TSD;
     push_failures: Generated<number>;
     created_at: CreatedAt;
+    // Migration 052 — the member whose personal query imported it; pushes use their token.
+    owner_user_id: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface ItemExternalLinksTable {
@@ -1405,6 +1482,7 @@ export interface DB {
     project_issue_counters: ProjectIssueCountersTable;
     project_guardrails: ProjectGuardrailsTable;
     project_env_vars: ProjectEnvVarsTable;
+    repo_env_vars: RepoEnvVarsTable;
     environment_secrets: EnvironmentSecretsTable;
     cli_models: CliModelsTable;
     tool_catalog: ToolCatalogTable;
@@ -1426,10 +1504,13 @@ export interface DB {
     gitlab_issues: GitlabIssuesTable;
     linear_sources: LinearSourcesTable;
     linear_issues: LinearIssuesTable;
+    linear_user_queries: LinearUserQueriesTable;
     asana_sources: AsanaSourcesTable;
     asana_tasks: AsanaTasksTable;
+    asana_user_queries: AsanaUserQueriesTable;
     azdo_sources: AzdoSourcesTable;
     azdo_issues: AzdoIssuesTable;
+    azdo_user_queries: AzdoUserQueriesTable;
     jira_attachments: JiraAttachmentsTable;
     agent_runs: AgentRunsTable;
     comments: CommentsTable;
