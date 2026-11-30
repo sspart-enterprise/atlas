@@ -9,6 +9,7 @@ import {
     useUpdateAgent,
 } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { relativeTime } from './agentViewModel.js';
 import { MarkdownPreview } from '../../components/MarkdownPreview.js';
@@ -86,6 +87,8 @@ interface PromptEditorCardProps {
     onChange: (v: string) => void;
     onSave: () => void;
     onDiscard: () => void;
+    /** Members: rendered markdown only, no editor, no Save. */
+    readOnly?: boolean;
 }
 
 function PromptEditorCard({
@@ -101,8 +104,10 @@ function PromptEditorCard({
     onChange,
     onSave,
     onDiscard,
+    readOnly = false,
 }: PromptEditorCardProps) {
-    const [mode, setMode] = useState<ViewMode>('split');
+    const [chosenMode, setMode] = useState<ViewMode>('split');
+    const mode: ViewMode = readOnly ? 'preview' : chosenMode;
     const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
     const dirty = value !== savedValue;
     const lineCount = useMemo(() => value.split('\n').length, [value]);
@@ -179,44 +184,48 @@ function PromptEditorCard({
                     {fileName}
                 </Typography>
                 <Box sx={{ flex: 1 }} />
-                <Typography
-                    sx={{
-                        fontSize: 11.5,
-                        color: dirty ? ATLAS_PALETTE.orange : ATLAS_PALETTE.slate40,
-                        fontFamily: MONO,
-                    }}
-                >
-                    {statusLabel}
-                </Typography>
-                <Box
-                    sx={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        p: 0.5,
-                        gap: 0.25,
-                        borderRadius: '8px',
-                        background: ATLAS_PALETTE.slate08,
-                    }}
-                >
-                    <ViewModeChip
-                        mode="edit"
-                        current={mode}
-                        onClick={() => setMode('edit')}
-                        label="Edit"
-                    />
-                    <ViewModeChip
-                        mode="split"
-                        current={mode}
-                        onClick={() => setMode('split')}
-                        label="Split"
-                    />
-                    <ViewModeChip
-                        mode="preview"
-                        current={mode}
-                        onClick={() => setMode('preview')}
-                        label="Preview"
-                    />
-                </Box>
+                {!readOnly && (
+                    <Typography
+                        sx={{
+                            fontSize: 11.5,
+                            color: dirty ? ATLAS_PALETTE.orange : ATLAS_PALETTE.slate40,
+                            fontFamily: MONO,
+                        }}
+                    >
+                        {statusLabel}
+                    </Typography>
+                )}
+                {!readOnly && (
+                    <Box
+                        sx={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            p: 0.5,
+                            gap: 0.25,
+                            borderRadius: '8px',
+                            background: ATLAS_PALETTE.slate08,
+                        }}
+                    >
+                        <ViewModeChip
+                            mode="edit"
+                            current={mode}
+                            onClick={() => setMode('edit')}
+                            label="Edit"
+                        />
+                        <ViewModeChip
+                            mode="split"
+                            current={mode}
+                            onClick={() => setMode('split')}
+                            label="Split"
+                        />
+                        <ViewModeChip
+                            mode="preview"
+                            current={mode}
+                            onClick={() => setMode('preview')}
+                            label="Preview"
+                        />
+                    </Box>
+                )}
             </Box>
 
             <Box
@@ -282,41 +291,45 @@ function PromptEditorCard({
                 )}
             </Box>
 
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 2,
-                    px: 3,
-                    py: 2,
-                    borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
-                    background: ATLAS_PALETTE.cloud,
-                }}
-            >
-                <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60, fontFamily: MONO }}>
-                    {statusLabel} · {lineCount} {lineCount === 1 ? 'line' : 'lines'}
-                </Typography>
-                <Box sx={{ flex: 1 }} />
-                {dirty && (
+            {!readOnly && (
+                <Box
+                    sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 2,
+                        px: 3,
+                        py: 2,
+                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        background: ATLAS_PALETTE.cloud,
+                    }}
+                >
+                    <Typography
+                        sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60, fontFamily: MONO }}
+                    >
+                        {statusLabel} · {lineCount} {lineCount === 1 ? 'line' : 'lines'}
+                    </Typography>
+                    <Box sx={{ flex: 1 }} />
+                    {dirty && (
+                        <Button
+                            variant="outlined"
+                            onClick={onDiscard}
+                            disabled={isSaving}
+                            sx={{ height: 30, textTransform: 'none', fontSize: 12.5 }}
+                        >
+                            Discard
+                        </Button>
+                    )}
                     <Button
-                        variant="outlined"
-                        onClick={onDiscard}
-                        disabled={isSaving}
+                        variant="contained"
+                        color="success"
+                        onClick={handleSave}
+                        disabled={!dirty || isSaving}
                         sx={{ height: 30, textTransform: 'none', fontSize: 12.5 }}
                     >
-                        Discard
+                        {isSaving ? 'Saving…' : 'Save'}
                     </Button>
-                )}
-                <Button
-                    variant="contained"
-                    color="success"
-                    onClick={handleSave}
-                    disabled={!dirty || isSaving}
-                    sx={{ height: 30, textTransform: 'none', fontSize: 12.5 }}
-                >
-                    {isSaving ? 'Saving…' : 'Save'}
-                </Button>
-            </Box>
+                </Box>
+            )}
         </Box>
     );
 }
@@ -325,7 +338,8 @@ interface VersionHistoryCardProps {
     versions: IAgentPromptVersion[];
     activeVersion: number;
     isReverting: boolean;
-    onRevert: (version: number) => void;
+    /** Absent for members: POST .../revert is org_admin. */
+    onRevert?: ((version: number) => void) | undefined;
 }
 
 function VersionHistoryCard({
@@ -527,35 +541,42 @@ function VersionHistoryCard({
                                     </Box>
                                     <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
                                         {!isActive ? (
-                                            <Box
-                                                onClick={() => onRevert(row.version)}
-                                                {...keyActivate(() => onRevert(row.version))}
-                                                aria-label={`Revert to v${row.version}`}
-                                                sx={{
-                                                    display: 'inline-flex',
-                                                    alignItems: 'center',
-                                                    gap: 0.5,
-                                                    fontSize: 12,
-                                                    color: ATLAS_PALETTE.brandBlue,
-                                                    cursor: isReverting ? 'wait' : 'pointer',
-                                                    pointerEvents: isReverting ? 'none' : 'auto',
-                                                    '&:hover .icon-link-text': {
-                                                        textDecoration: 'underline',
-                                                    },
-                                                }}
-                                            >
+                                            onRevert && (
                                                 <Box
-                                                    component="span"
-                                                    className="material-symbols-rounded"
-                                                    aria-hidden="true"
-                                                    sx={{ fontSize: 14 }}
+                                                    onClick={() => onRevert(row.version)}
+                                                    {...keyActivate(() => onRevert(row.version))}
+                                                    aria-label={`Revert to v${row.version}`}
+                                                    sx={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: 0.5,
+                                                        fontSize: 12,
+                                                        color: ATLAS_PALETTE.brandBlue,
+                                                        cursor: isReverting ? 'wait' : 'pointer',
+                                                        pointerEvents: isReverting
+                                                            ? 'none'
+                                                            : 'auto',
+                                                        '&:hover .icon-link-text': {
+                                                            textDecoration: 'underline',
+                                                        },
+                                                    }}
                                                 >
-                                                    undo
+                                                    <Box
+                                                        component="span"
+                                                        className="material-symbols-rounded"
+                                                        aria-hidden="true"
+                                                        sx={{ fontSize: 14 }}
+                                                    >
+                                                        undo
+                                                    </Box>
+                                                    <Box
+                                                        component="span"
+                                                        className="icon-link-text"
+                                                    >
+                                                        Revert
+                                                    </Box>
                                                 </Box>
-                                                <Box component="span" className="icon-link-text">
-                                                    Revert
-                                                </Box>
-                                            </Box>
+                                            )
                                         ) : (
                                             <Typography
                                                 sx={{
@@ -650,6 +671,8 @@ export function PromptTabContent({ agent }: Props) {
     const updateAgent = useUpdateAgent();
     const revertPrompt = useRevertAgentPrompt();
     const toast = useToast();
+    // PATCH /api/agents/:id and prompt revert are org_admin.
+    const isAdmin = useCurrentUser()?.org_role === 'admin';
 
     // T1 — single prompt per agent record. Each SDLC role splits into
     // two agent rows (performer + reviewer); both edit their own
@@ -707,13 +730,14 @@ export function PromptTabContent({ agent }: Props) {
                 onChange={setDraft}
                 onSave={() => void savePrompt()}
                 onDiscard={() => setDraft(agent.prompt_md)}
+                readOnly={!isAdmin}
             />
 
             <VersionHistoryCard
                 versions={versions}
                 activeVersion={agent.prompt_version}
                 isReverting={revertPrompt.isPending}
-                onRevert={(v) => handleRevert(v)}
+                onRevert={isAdmin ? (v) => handleRevert(v) : undefined}
             />
         </Box>
     );

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
-import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
+import { renderAsAdmin } from '../../test-utils/renderWithProviders.js';
 import { MarketplaceAgentCard } from './MarketplaceAgentCard.js';
 import { Toast } from '../../components/Toast.js';
 import { api } from '../../api/api.js';
@@ -30,7 +30,7 @@ function makeSummary(overrides: Partial<IMarketplaceAgentSummary> = {}): IMarket
 
 describe('MarketplaceAgentCard', () => {
     it('renders name + summary + version + add button in the not-installed state', () => {
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary()}
                 onOpen={() => {}}
@@ -46,7 +46,7 @@ describe('MarketplaceAgentCard', () => {
     });
 
     it('renders Installed chip when is_installed but no upgrade', () => {
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary({
                     is_installed: true,
@@ -63,7 +63,7 @@ describe('MarketplaceAgentCard', () => {
     });
 
     it('renders upgrade chip when upgrade_available', () => {
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary({
                     is_installed: true,
@@ -81,7 +81,7 @@ describe('MarketplaceAgentCard', () => {
 
     it('clicking the card body fires onOpen', () => {
         const onOpen = vi.fn();
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard agent={makeSummary()} onOpen={onOpen} onAfterInstall={() => {}} />
         );
         fireEvent.click(screen.getByText('Coder'));
@@ -90,7 +90,7 @@ describe('MarketplaceAgentCard', () => {
 
     it('clicking Add opens the modal without firing onOpen', () => {
         const onOpen = vi.fn();
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard agent={makeSummary()} onOpen={onOpen} onAfterInstall={() => {}} />
         );
         fireEvent.click(screen.getByRole('button', { name: 'Add Coder' }));
@@ -99,7 +99,7 @@ describe('MarketplaceAgentCard', () => {
     });
 
     it('falls back to "No summary available." when summary is empty', () => {
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary({ summary: '' })}
                 onOpen={() => {}}
@@ -110,7 +110,7 @@ describe('MarketplaceAgentCard', () => {
     });
 
     it('renders a selection checkbox when selectable', () => {
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary()}
                 onOpen={() => {}}
@@ -124,7 +124,7 @@ describe('MarketplaceAgentCard', () => {
     });
 
     it('renders no checkbox when not selectable', () => {
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary({
                     is_installed: true,
@@ -141,7 +141,7 @@ describe('MarketplaceAgentCard', () => {
     it('clicking the checkbox toggles selection without firing onOpen', () => {
         const onOpen = vi.fn();
         const onToggleSelect = vi.fn();
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary()}
                 onOpen={onOpen}
@@ -157,7 +157,7 @@ describe('MarketplaceAgentCard', () => {
     });
 
     it('reflects the selected state as checked', () => {
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary()}
                 onOpen={() => {}}
@@ -178,7 +178,7 @@ describe('MarketplaceAgentCard', () => {
                 HttpResponse.json({ id: 'agent-coder' })
             )
         );
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary()}
                 onOpen={() => {}}
@@ -199,7 +199,7 @@ describe('MarketplaceAgentCard', () => {
     it('onKeyDown Space on checkbox calls onToggleSelect', () => {
         const onToggleSelect = vi.fn();
         const onOpen = vi.fn();
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary()}
                 onOpen={onOpen}
@@ -218,7 +218,7 @@ describe('MarketplaceAgentCard', () => {
     it('onKeyDown Enter on checkbox calls onToggleSelect', () => {
         const onToggleSelect = vi.fn();
         const onOpen = vi.fn();
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary()}
                 onOpen={onOpen}
@@ -236,7 +236,7 @@ describe('MarketplaceAgentCard', () => {
 
     it('onKeyDown other keys on checkbox do not call onToggleSelect', () => {
         const onToggleSelect = vi.fn();
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary()}
                 onOpen={() => {}}
@@ -264,7 +264,7 @@ describe('MarketplaceAgentCard', () => {
             })
         );
         const onAfterInstall = vi.fn();
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary()}
                 onOpen={() => {}}
@@ -304,7 +304,7 @@ describe('MarketplaceAgentCard', () => {
             )
         );
         const onAfterInstall = vi.fn();
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary()}
                 onOpen={() => {}}
@@ -335,7 +335,7 @@ describe('MarketplaceAgentCard', () => {
             )
         );
         const onAfterInstall = vi.fn();
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary()}
                 onOpen={() => {}}
@@ -353,7 +353,7 @@ describe('MarketplaceAgentCard', () => {
 
     it('handleCardClick ignores clicks that originate inside a MuiDialog-root', () => {
         const onOpen = vi.fn();
-        const { container } = renderWithProviders(
+        const { container } = renderAsAdmin(
             <MarketplaceAgentCard agent={makeSummary()} onOpen={onOpen} onAfterInstall={() => {}} />
         );
         // Simulate a click whose target is inside .MuiDialog-root by dispatching
@@ -366,7 +366,7 @@ describe('MarketplaceAgentCard', () => {
     });
 
     it('falls back to "smart_toy" glyph when agent.glyph is falsy', () => {
-        renderWithProviders(
+        renderAsAdmin(
             <MarketplaceAgentCard
                 agent={makeSummary({ glyph: '' })}
                 onOpen={() => {}}
@@ -382,7 +382,7 @@ describe('MarketplaceAgentCard', () => {
 describe('MarketplaceAgentCard — failed installs and closing', () => {
     const BASE = 'http://localhost:3000/api';
     function mount() {
-        renderWithProviders(
+        renderAsAdmin(
             <>
                 <MarketplaceAgentCard agent={makeSummary()} onOpen={() => {}} onAfterInstall={() => {}} />
                 <Toast />

@@ -11,8 +11,10 @@ import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 interface Props {
     agent: IAgent;
     stats: AgentRuntimeStats;
-    onReplaceGlyph?: () => void;
-    onEditColor?: () => void;
+    /** Absent for members (PATCH /api/agents/:id is org_admin): the row is hidden. */
+    onReplaceGlyph?: (() => void) | undefined;
+    /** Absent for members: the color shows read-only. */
+    onEditColor?: (() => void) | undefined;
 }
 
 export const AgentSidebar = memo(function AgentSidebar({
@@ -21,6 +23,31 @@ export const AgentSidebar = memo(function AgentSidebar({
     onReplaceGlyph,
     onEditColor,
 }: Props) {
+    const swatch = (
+        <>
+            <Box
+                sx={{
+                    width: 12,
+                    height: 12,
+                    borderRadius: '3px',
+                    background: agent.accent_color,
+                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                }}
+            />
+            <Typography
+                className="accent-edit-affordance"
+                sx={{
+                    fontSize: 12,
+                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                    fontWeight: 500,
+                    color: ATLAS_PALETTE.slate,
+                    transition: 'color 120ms ease',
+                }}
+            >
+                {agent.accent_color.toUpperCase()}
+            </Typography>
+        </>
+    );
     return (
         <Box>
             <InfoPanel label="Identity" mb={2.5}>
@@ -56,74 +83,60 @@ export const AgentSidebar = memo(function AgentSidebar({
                     </Box>
                 </InfoRow>
                 <InfoRow label="Color">
-                    <ButtonBase
-                        onClick={onEditColor}
-                        disabled={!onEditColor}
-                        aria-label="Edit accent color"
-                        sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 0.75,
-                            cursor: onEditColor ? 'pointer' : 'default',
-                            '&:hover .accent-edit-affordance': {
-                                color: onEditColor ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate,
-                            },
-                        }}
-                    >
-                        <Box
+                    {onEditColor ? (
+                        <ButtonBase
+                            onClick={onEditColor}
+                            aria-label="Edit accent color"
                             sx={{
-                                width: 12,
-                                height: 12,
-                                borderRadius: '3px',
-                                background: agent.accent_color,
-                                border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 0.75,
+                                '&:hover .accent-edit-affordance': {
+                                    color: ATLAS_PALETTE.brandBlue,
+                                },
                             }}
-                        />
-                        <Typography
-                            className="accent-edit-affordance"
+                        >
+                            {swatch}
+                        </ButtonBase>
+                    ) : (
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                            {swatch}
+                        </Box>
+                    )}
+                </InfoRow>
+                {onReplaceGlyph && (
+                    <InfoRow label="Glyph">
+                        <ButtonBase
+                            onClick={onReplaceGlyph}
+                            aria-label="Replace glyph"
                             sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 0.5,
+                                color: ATLAS_PALETTE.brandBlue,
+                                cursor: 'pointer',
+                                fontFamily: 'inherit',
                                 fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
                                 fontWeight: 500,
-                                color: ATLAS_PALETTE.slate,
-                                transition: 'color 120ms ease',
+                                '&:hover .icon-link-text': {
+                                    textDecoration: 'underline',
+                                },
                             }}
                         >
-                            {agent.accent_color.toUpperCase()}
-                        </Typography>
-                    </ButtonBase>
-                </InfoRow>
-                <InfoRow label="Glyph">
-                    <ButtonBase
-                        onClick={onReplaceGlyph}
-                        aria-label="Replace glyph"
-                        sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 0.5,
-                            color: ATLAS_PALETTE.brandBlue,
-                            cursor: 'pointer',
-                            fontFamily: 'inherit',
-                            fontSize: 12,
-                            fontWeight: 500,
-                            '&:hover .icon-link-text': {
-                                textDecoration: 'underline',
-                            },
-                        }}
-                    >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 14 }}
-                        >
-                            change_circle
-                        </Box>
-                        <Box component="span" className="icon-link-text">
-                            Replace…
-                        </Box>
-                    </ButtonBase>
-                </InfoRow>
+                            <Box
+                                component="span"
+                                className="material-symbols-rounded"
+                                aria-hidden="true"
+                                sx={{ fontSize: 14 }}
+                            >
+                                change_circle
+                            </Box>
+                            <Box component="span" className="icon-link-text">
+                                Replace…
+                            </Box>
+                        </ButtonBase>
+                    </InfoRow>
+                )}
             </InfoPanel>
 
             <InfoPanel

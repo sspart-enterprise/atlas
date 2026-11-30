@@ -3,7 +3,7 @@ import { screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
-import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
+import { renderAsAdmin, renderAsMember } from '../../test-utils/renderWithProviders.js';
 import { makeAgent } from '../../test-utils/factories.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { PromptTabContent } from './PromptTabContent.js';
@@ -31,19 +31,19 @@ beforeEach(() => {
 
 describe('PromptTabContent', () => {
     it('renders without crashing', async () => {
-        const { container } = renderWithProviders(<PromptTabContent agent={agent} />);
+        const { container } = renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(container.firstChild).toBeInTheDocument());
     });
 
     it('shows auto-preamble banner', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() =>
             expect(screen.getByText(/Auto-prepended at run time/i)).toBeInTheDocument()
         );
     });
 
     it('shows textarea with agent prompt', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => {
             const textareas = Array.from(document.querySelectorAll('textarea'));
             const visible = textareas.find(
@@ -54,7 +54,7 @@ describe('PromptTabContent', () => {
     });
 
     it('typing in textarea makes Save button enabled', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText(/Active prompt/i)).toBeInTheDocument());
         const saveBtn = screen.getByRole('button', { name: /^Save$/i });
         expect(saveBtn).toBeDisabled();
@@ -79,7 +79,7 @@ describe('PromptTabContent', () => {
                 return HttpResponse.json({ ...agent, prompt_version: 2 });
             })
         );
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText(/Active prompt/i)).toBeInTheDocument());
 
         const textareas = Array.from(document.querySelectorAll('textarea'));
@@ -100,7 +100,7 @@ describe('PromptTabContent', () => {
         server.use(
             http.patch(`${BASE}/agents/${agent.id}`, () => new HttpResponse(null, { status: 500 }))
         );
-        renderWithProviders(
+        renderAsAdmin(
             <>
                 <PromptTabContent agent={agent} />
                 <Toast />
@@ -123,7 +123,7 @@ describe('PromptTabContent', () => {
     });
 
     it('Discard button reverts changes', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText(/Active prompt/i)).toBeInTheDocument());
 
         const textareas = Array.from(document.querySelectorAll('textarea'));
@@ -147,7 +147,7 @@ describe('PromptTabContent', () => {
     });
 
     it('version history shows "No prompt history yet" when empty', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText(/No prompt history yet/i)).toBeInTheDocument());
     });
 
@@ -166,7 +166,7 @@ describe('PromptTabContent', () => {
                 HttpResponse.json([version])
             )
         );
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText('owner')).toBeInTheDocument());
     });
 
@@ -186,7 +186,7 @@ describe('PromptTabContent', () => {
             )
         );
         // agent has prompt_version: 1, version row also has version: 1 → Active
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText('Active')).toBeInTheDocument());
     });
 
@@ -209,7 +209,7 @@ describe('PromptTabContent', () => {
                 HttpResponse.json([version])
             )
         );
-        renderWithProviders(<PromptTabContent agent={agentV2} />);
+        renderAsAdmin(<PromptTabContent agent={agentV2} />);
         await waitFor(() => expect(screen.getByText('Replaced')).toBeInTheDocument());
     });
 
@@ -228,7 +228,7 @@ describe('PromptTabContent', () => {
                 HttpResponse.json([version])
             )
         );
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText(/rev v3/i)).toBeInTheDocument());
     });
 
@@ -256,7 +256,7 @@ describe('PromptTabContent', () => {
                 return HttpResponse.json({ ...agent, prompt_version: 3 });
             })
         );
-        renderWithProviders(<PromptTabContent agent={agentV2} />);
+        renderAsAdmin(<PromptTabContent agent={agentV2} />);
         await waitFor(() => expect(screen.getByText('owner')).toBeInTheDocument());
         // Named by its version, so two Revert links don't read the same.
         await userEvent.click(await screen.findByRole('button', { name: 'Revert to v1' }));
@@ -264,7 +264,7 @@ describe('PromptTabContent', () => {
     });
 
     it('View mode chip "Edit" switches to edit-only mode', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => screen.getByText(/Active prompt/i));
 
         // Click the "Edit" chip
@@ -281,7 +281,7 @@ describe('PromptTabContent', () => {
     });
 
     it('View mode chip "Preview" shows markdown preview', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => screen.getByText(/Active prompt/i));
 
         const previewChip = screen.getByText('Preview');
@@ -299,14 +299,14 @@ describe('PromptTabContent', () => {
     });
 
     it('shows "Not saved yet" status when no changes and no save timestamp', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => screen.getByText(/Active prompt/i));
         // Status label shows "Not saved yet" initially
         expect(screen.getAllByText(/Not saved yet/i).length).toBeGreaterThan(0);
     });
 
     it('shows "Version history (0)" in header when no versions', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText(/Version history \(0\)/i)).toBeInTheDocument());
     });
 
@@ -325,17 +325,17 @@ describe('PromptTabContent', () => {
                 HttpResponse.json([version])
             )
         );
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText(/Version history \(1\)/i)).toBeInTheDocument());
     });
 
     it('shows the prompt fileName based on agent name', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText('coder.prompt.md')).toBeInTheDocument());
     });
 
     it('shows line count in footer', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => screen.getByText(/Active prompt/i));
         // "You are a coder agent." is 1 line
         expect(screen.getAllByText(/1 line$/i).length).toBeGreaterThan(0);
@@ -370,7 +370,7 @@ describe('PromptTabContent', () => {
                 </>
             );
         }
-        renderWithProviders(<Wrapper />);
+        renderAsAdmin(<Wrapper />);
         await waitFor(() => expect(screen.getByText(/Active prompt/i)).toBeInTheDocument());
         const textareas = Array.from(document.querySelectorAll('textarea'));
         const editableTextarea = textareas.find(
@@ -415,7 +415,7 @@ describe('PromptTabContent', () => {
         // agent has prompt_version: 1 and the version row also has version: 1 → "Active" shown,
         // no Revert button for the active row — handleRevert early-return is covered
         // by the fact that clicking any "Active" row does nothing (Revert is hidden).
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText('Active')).toBeInTheDocument());
         // Revert button is absent for the active version row
         expect(screen.queryByText('Revert')).not.toBeInTheDocument();
@@ -432,7 +432,7 @@ describe('PromptTabContent', () => {
         server.use(
             http.get(`${BASE}/agents/agent-pm/prompt-versions`, () => HttpResponse.json([]))
         );
-        renderWithProviders(<PromptTabContent agent={specialAgent} />);
+        renderAsAdmin(<PromptTabContent agent={specialAgent} />);
         // slug('Product Manager #1!') → 'product-manager-1' → fileName = 'product-manager-1.prompt.md'
         await waitFor(() =>
             expect(screen.getByText('product-manager-1.prompt.md')).toBeInTheDocument()
@@ -440,7 +440,7 @@ describe('PromptTabContent', () => {
     });
 
     it('ViewMode chip switches from Split → Edit — hides preview pane but keeps textarea', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => screen.getByText(/Active prompt/i));
 
         // Default is split — both textarea and MarkdownPreview present
@@ -464,7 +464,7 @@ describe('PromptTabContent', () => {
     });
 
     it('ViewMode switches Edit → Split → Preview cycling', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => screen.getByText(/Active prompt/i));
 
         // Start at split (default) → click Edit
@@ -485,7 +485,7 @@ describe('PromptTabContent', () => {
     });
 
     it('shows "Unsaved changes" status label when draft differs from saved value', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => screen.getByText(/Active prompt/i));
 
         const textareas = Array.from(document.querySelectorAll('textarea'));
@@ -500,7 +500,7 @@ describe('PromptTabContent', () => {
     });
 
     it('Save button is disabled when draft equals saved value (no-op guard)', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => screen.getByText(/Active prompt/i));
 
         // No changes made — Save button should be disabled
@@ -509,7 +509,7 @@ describe('PromptTabContent', () => {
     });
 
     it('VersionHistoryCard shows column headers: Version, Created, Edited by, Status, Action', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText('Version')).toBeInTheDocument());
         expect(screen.getByText('Created')).toBeInTheDocument();
         expect(screen.getByText('Edited by')).toBeInTheDocument();
@@ -519,7 +519,7 @@ describe('PromptTabContent', () => {
 
     it('VersionHistoryCard with versions.length === 0 shows empty-state message', async () => {
         // baseHandlers returns [] for prompt-versions — check empty state explicitly
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() =>
             expect(
                 screen.getByText(/No prompt history yet\. Saving a new version starts the trail\./i)
@@ -542,7 +542,7 @@ describe('PromptTabContent', () => {
                 HttpResponse.json([version])
             )
         );
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => expect(screen.getByText(/rev v7/i)).toBeInTheDocument());
     });
 
@@ -565,7 +565,7 @@ describe('PromptTabContent', () => {
                 HttpResponse.json({ ...agentV2, prompt_version: 3 })
             )
         );
-        renderWithProviders(
+        renderAsAdmin(
             <>
                 <PromptTabContent agent={agentV2} />
                 <Toast />
@@ -596,7 +596,7 @@ describe('PromptTabContent', () => {
                 () => new HttpResponse(null, { status: 500 })
             )
         );
-        renderWithProviders(
+        renderAsAdmin(
             <>
                 <PromptTabContent agent={agentV2} />
                 <Toast />
@@ -615,7 +615,7 @@ describe('PromptTabContent', () => {
                 return HttpResponse.json({ ...agent, prompt_version: 2 });
             })
         );
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => screen.getByText(/Active prompt/i));
 
         // No changes — draft === savedValue → dirty=false → Save is disabled
@@ -658,7 +658,7 @@ describe('PromptTabContent', () => {
                 </>
             );
         }
-        renderWithProviders(<Wrapper />);
+        renderAsAdmin(<Wrapper />);
         await waitFor(() => screen.getByText(/Active prompt/i));
 
         // Make a change so dirty becomes true
@@ -715,7 +715,7 @@ describe('PromptTabContent', () => {
                 </>
             );
         }
-        renderWithProviders(<Wrapper />);
+        renderAsAdmin(<Wrapper />);
         await waitFor(() => screen.getByText(/Active prompt/i));
 
         // Type into textarea to dirty the draft
@@ -746,7 +746,7 @@ describe('PromptTabContent', () => {
     });
 
     it('PromptEditorCard in Edit mode: textarea still present, no preview pane', async () => {
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => screen.getByText(/Active prompt/i));
 
         fireEvent.click(screen.getByText('Edit'));
@@ -786,7 +786,7 @@ describe('PromptTabContent — branch gap coverage', () => {
                 HttpResponse.json([])
             )
         );
-        renderWithProviders(<PromptTabContent agent={singleLineAgent} />);
+        renderAsAdmin(<PromptTabContent agent={singleLineAgent} />);
         // The footer shows "{lineCount} line" or "{lineCount} lines"
         await waitFor(() => expect(screen.getByText(/1 line(?!s)/i)).toBeInTheDocument(), {
             timeout: 3000,
@@ -800,7 +800,7 @@ describe('PromptTabContent — branch gap coverage', () => {
         // When draft === agent.prompt_md (not dirty), Save button is disabled.
         // fireEvent.click bypasses disabled in jsdom, triggering handleSave's early return.
         server.use(...baseHandlers());
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => screen.getByText(/Active prompt/i));
         // Save button is disabled when not dirty
         const saveBtns = screen.queryAllByRole('button', { name: /^Save$/i });
@@ -825,7 +825,7 @@ describe('PromptTabContent — branch gap coverage', () => {
                 HttpResponse.json([])
             )
         );
-        renderWithProviders(<PromptTabContent agent={multiLineAgent} />);
+        renderAsAdmin(<PromptTabContent agent={multiLineAgent} />);
         await waitFor(() => expect(screen.getAllByText(/3 lines/i).length).toBeGreaterThan(0));
     });
 
@@ -840,7 +840,7 @@ describe('PromptTabContent — branch gap coverage', () => {
                 patchProm.then(() => HttpResponse.json({ ...agent, prompt_version: 2 }))
             )
         );
-        renderWithProviders(<PromptTabContent agent={agent} />);
+        renderAsAdmin(<PromptTabContent agent={agent} />);
         await waitFor(() => screen.getByText(/Active prompt/i));
 
         const textareas = Array.from(document.querySelectorAll('textarea'));
@@ -886,7 +886,7 @@ describe('PromptTabContent — branch gap coverage', () => {
                 revertProm.then(() => HttpResponse.json({ ...agentV2, prompt_version: 3 }))
             )
         );
-        renderWithProviders(<PromptTabContent agent={agentV2} />);
+        renderAsAdmin(<PromptTabContent agent={agentV2} />);
         await waitFor(() => expect(screen.getByText('Revert')).toBeInTheDocument());
 
         const revertControl = screen.getByText('Revert').closest('div')!;
@@ -933,7 +933,7 @@ describe('PromptTabContent — branch gap coverage', () => {
                 HttpResponse.json({ ...agentV2, prompt_version: 3 })
             )
         );
-        renderWithProviders(<PromptTabContent agent={agentV2} />);
+        renderAsAdmin(<PromptTabContent agent={agentV2} />);
         // Wait for version history to load and show "current" for active row
         await waitFor(() => expect(screen.queryByText('current')).toBeInTheDocument(), {
             timeout: 3000,
@@ -946,4 +946,42 @@ describe('PromptTabContent — branch gap coverage', () => {
         // No error = L650 guard correctly short-circuits for active version
         expect(document.body).toBeTruthy();
     }, 15000);
+});
+
+describe('PromptTabContent — role gating', () => {
+    const oldVersion = {
+        id: 1,
+        agent_id: 'agent-coder',
+        version: 1,
+        prompt_md: 'Old prompt',
+        edited_by: 'owner',
+        reverted_from: null,
+        created_at: new Date().toISOString(),
+    };
+    const agentV2 = makeAgent({ ...agent, prompt_version: 2 });
+
+    beforeEach(() => {
+        server.use(
+            http.get(`${BASE}/agents/${agent.id}/prompt-versions`, () =>
+                HttpResponse.json([oldVersion])
+            )
+        );
+    });
+
+    it('a member reads the rendered prompt: no editor, no Save, no Revert', async () => {
+        renderAsMember(<PromptTabContent agent={agentV2} />);
+        expect(await screen.findByText('Replaced')).toBeInTheDocument();
+        expect(screen.getByText('You are a coder agent.')).toBeInTheDocument();
+        expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Save$/ })).not.toBeInTheDocument();
+        expect(screen.queryByText('Split')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Revert to v1')).not.toBeInTheDocument();
+    });
+
+    it('an admin can edit, save and revert', async () => {
+        renderAsAdmin(<PromptTabContent agent={agentV2} />);
+        expect(await screen.findByLabelText('Revert to v1')).toBeInTheDocument();
+        expect(screen.getByRole('textbox')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Save$/ })).toBeInTheDocument();
+    });
 });

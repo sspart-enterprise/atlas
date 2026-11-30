@@ -3,7 +3,7 @@ import { screen, waitFor, fireEvent, act, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { server } from '../test-setup.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { renderAsAdmin, renderAsMember } from '../test-utils/renderWithProviders.js';
 import { MarketplaceAgentDetail } from './MarketplaceAgentDetail.js';
 import { Toast } from '../components/Toast.js';
 import { api } from '../api/api.js';
@@ -53,7 +53,7 @@ const summaryRow = {
 };
 
 function renderAt(path: string) {
-    return renderWithProviders(
+    return renderAsAdmin(
         <Routes>
             <Route path="/marketplace/:id" element={<MarketplaceAgentDetail />} />
         </Routes>,
@@ -670,7 +670,7 @@ describe('MarketplaceAgentDetail page', () => {
         // Render MarketplaceAgentDetail directly (no route param) so `id` is undefined
         // and the `!id` side of `full.isLoading || !id` is exercised distinctly from isLoading.
         server.use(http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([summaryRow])));
-        const { container } = renderWithProviders(<MarketplaceAgentDetail />, {
+        const { container } = renderAsAdmin(<MarketplaceAgentDetail />, {
             initialEntries: ['/marketplace/no-id'],
         });
         // No crash — the loading skeleton renders because `!id` is true (id undefined)
@@ -797,7 +797,7 @@ describe('MarketplaceAgentDetail — install failures and closing', () => {
     });
 
     function mount() {
-        renderWithProviders(
+        renderAsAdmin(
             <>
                 <Routes>
                     <Route path="/marketplace/:id" element={<MarketplaceAgentDetail />} />
@@ -842,5 +842,55 @@ describe('MarketplaceAgentDetail — install failures and closing', () => {
         expect(screen.getByRole('dialog')).toBeInTheDocument();
         release();
         expect(await screen.findByText('model not in registry')).toBeInTheDocument();
+    });
+});
+
+describe('MarketplaceAgentDetail — role gating', () => {
+    const routes = (
+        <Routes>
+            <Route path="/marketplace/:id" element={<MarketplaceAgentDetail />} />
+        </Routes>
+    );
+
+    beforeEach(() => {
+        server.use(
+            http.get(`${BASE}/cli/availability`, () => HttpResponse.json([])),
+            http.get(`${BASE}/agents`, () => HttpResponse.json([])),
+            http.get(`${BASE}/marketplace/agents/agent-coder`, () => HttpResponse.json(fullPayload))
+        );
+    });
+
+    it('a member can export but not add', async () => {
+        server.use(http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([summaryRow])));
+        renderAsMember(routes, { initialEntries: ['/marketplace/agent-coder'] });
+        expect(await screen.findByRole('link', { name: /Export/ })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Add to my agents/ })).not.toBeInTheDocument();
+    });
+
+    it('a member opens the installed copy instead of reviewing an upgrade', async () => {
+        server.use(
+            http.get(`${BASE}/marketplace/agents`, () =>
+                HttpResponse.json([
+                    {
+                        ...summaryRow,
+                        is_installed: true,
+                        installed_agent_id: 'agent-coder',
+                        installed_version: 1,
+                        upgrade_available: true,
+                    },
+                ])
+            )
+        );
+        renderAsMember(routes, { initialEntries: ['/marketplace/agent-coder'] });
+        expect(
+            await screen.findByRole('button', { name: /Open installed agent/ })
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Review upgrade/ })).not.toBeInTheDocument();
+    });
+
+    it('an admin can add', async () => {
+        server.use(http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([summaryRow])));
+        renderAsAdmin(routes, { initialEntries: ['/marketplace/agent-coder'] });
+        expect(await screen.findByRole('button', { name: /Add to my agents/ })).toBeInTheDocument();
     });
 });

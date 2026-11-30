@@ -117,19 +117,23 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                         <ListItemText primaryTypographyProps={{ fontSize: 13 }}>Edit</ListItemText>
                     </MenuItem>
                 ) : null}
-                <MenuItem onClick={run(actions.onDuplicate)}>
-                    <ListItemIcon>
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
-                        >
-                            content_copy
-                        </Box>
-                    </ListItemIcon>
-                    <ListItemText primaryTypographyProps={{ fontSize: 13 }}>Duplicate</ListItemText>
-                </MenuItem>
+                {actions.onDuplicate ? (
+                    <MenuItem onClick={run(actions.onDuplicate)}>
+                        <ListItemIcon>
+                            <Box
+                                component="span"
+                                className="material-symbols-rounded"
+                                aria-hidden="true"
+                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
+                            >
+                                content_copy
+                            </Box>
+                        </ListItemIcon>
+                        <ListItemText primaryTypographyProps={{ fontSize: 13 }}>
+                            Duplicate
+                        </ListItemText>
+                    </MenuItem>
+                ) : null}
                 {actions.onExport ? (
                     <MenuItem onClick={run(actions.onExport)}>
                         <ListItemIcon>
@@ -147,40 +151,44 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                         </ListItemText>
                     </MenuItem>
                 ) : null}
-                <Divider sx={{ my: 0.5 }} />
-                <MenuItem onClick={run(actions.onPause)}>
-                    <ListItemIcon>
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
+                {actions.onPause ? <Divider sx={{ my: 0.5 }} /> : null}
+                {actions.onPause ? (
+                    <MenuItem onClick={run(actions.onPause)}>
+                        <ListItemIcon>
+                            <Box
+                                component="span"
+                                className="material-symbols-rounded"
+                                aria-hidden="true"
+                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
+                            >
+                                {actions.paused ? 'play_arrow' : 'pause'}
+                            </Box>
+                        </ListItemIcon>
+                        <ListItemText primaryTypographyProps={{ fontSize: 13 }}>
+                            {actions.paused ? 'Resume' : 'Pause'}
+                        </ListItemText>
+                    </MenuItem>
+                ) : null}
+                {actions.onDelete ? <Divider sx={{ my: 0.5 }} /> : null}
+                {actions.onDelete ? (
+                    <MenuItem onClick={run(actions.onDelete)}>
+                        <ListItemIcon>
+                            <Box
+                                component="span"
+                                className="material-symbols-rounded"
+                                aria-hidden="true"
+                                sx={{ fontSize: 18, color: ATLAS_PALETTE.error }}
+                            >
+                                delete
+                            </Box>
+                        </ListItemIcon>
+                        <ListItemText
+                            primaryTypographyProps={{ fontSize: 13, color: ATLAS_PALETTE.error }}
                         >
-                            {actions.paused ? 'play_arrow' : 'pause'}
-                        </Box>
-                    </ListItemIcon>
-                    <ListItemText primaryTypographyProps={{ fontSize: 13 }}>
-                        {actions.paused ? 'Resume' : 'Pause'}
-                    </ListItemText>
-                </MenuItem>
-                <Divider sx={{ my: 0.5 }} />
-                <MenuItem onClick={run(actions.onDelete)}>
-                    <ListItemIcon>
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18, color: ATLAS_PALETTE.error }}
-                        >
-                            delete
-                        </Box>
-                    </ListItemIcon>
-                    <ListItemText
-                        primaryTypographyProps={{ fontSize: 13, color: ATLAS_PALETTE.error }}
-                    >
-                        Delete
-                    </ListItemText>
-                </MenuItem>
+                            Delete
+                        </ListItemText>
+                    </MenuItem>
+                ) : null}
             </Menu>
         </>
     );

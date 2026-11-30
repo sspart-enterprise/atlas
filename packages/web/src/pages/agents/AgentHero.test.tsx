@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
-import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
+import { renderAsAdmin } from '../../test-utils/renderWithProviders.js';
 import { makeAgent } from '../../test-utils/factories.js';
 import { AgentHero } from './AgentHero.js';
 import { getAgentView, getRuntimeStats } from './agentViewModel.js';
@@ -24,7 +24,7 @@ const noopMenuActions: AgentCardMenuActions = {};
 describe('AgentHero', () => {
     it('renders agent name, Run now button, and Pause button', async () => {
         server.use(...defaultHandlers);
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent({ name: 'My Coder' })}
                 view={makeView()}
@@ -42,7 +42,7 @@ describe('AgentHero', () => {
 
     it('shows Resume button when agent is paused', async () => {
         server.use(...defaultHandlers);
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent({ status: 'inactive' })}
                 view={makeView()}
@@ -60,7 +60,7 @@ describe('AgentHero', () => {
     it('calls onRunNow when Run now is clicked', async () => {
         server.use(...defaultHandlers);
         const onRunNow = vi.fn();
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent()}
                 view={makeView()}
@@ -78,7 +78,7 @@ describe('AgentHero', () => {
     it('calls onPauseToggle when Pause is clicked', async () => {
         server.use(...defaultHandlers);
         const onPauseToggle = vi.fn();
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent()}
                 view={makeView()}
@@ -95,7 +95,7 @@ describe('AgentHero', () => {
 
     it('shows queue depth and last run metadata', async () => {
         server.use(...defaultHandlers);
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent()}
                 view={makeView()}
@@ -118,7 +118,7 @@ describe('AgentHero', () => {
                 HttpResponse.json({ ...agent, name: 'Coder Renamed' })
             )
         );
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={agent}
                 view={makeView()}
@@ -148,7 +148,7 @@ describe('AgentHero', () => {
     it('clicking agent name enters edit mode (onClick sets editingTitle)', async () => {
         const agent = makeAgent({ id: 'agent-coder', name: 'Coder' });
         server.use(...defaultHandlers);
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={agent}
                 view={makeView()}
@@ -177,7 +177,7 @@ describe('AgentHero', () => {
     it('Escape key cancels the edit without saving (Escape branch in onKeyDown)', async () => {
         const agent = makeAgent({ id: 'agent-coder', name: 'Coder' });
         server.use(...defaultHandlers);
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={agent}
                 view={makeView()}
@@ -206,7 +206,7 @@ describe('AgentHero', () => {
     it('commitTitle no-op when title is unchanged (early-return branch)', async () => {
         const agent = makeAgent({ id: 'agent-coder', name: 'Coder' });
         server.use(...defaultHandlers);
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={agent}
                 view={makeView()}
@@ -233,7 +233,7 @@ describe('AgentHero', () => {
 
     it('renders Queued statusLabel when stats.queuedCount > 0 on active agent (Queued branch)', async () => {
         server.use(...defaultHandlers);
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent({ status: 'active' })}
                 view={makeView()}
@@ -249,7 +249,7 @@ describe('AgentHero', () => {
 
     it('renders Queued when item queue depth > 0 and nothing is running', async () => {
         server.use(...defaultHandlers);
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent({ status: 'active' })}
                 view={makeView()}
@@ -266,7 +266,7 @@ describe('AgentHero', () => {
 
     it('colours the Failed state with the error slot so the dot is not green', async () => {
         server.use(...defaultHandlers);
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent({ status: 'active' })}
                 view={makeView()}
@@ -285,7 +285,7 @@ describe('AgentHero', () => {
     it('renders lastRunAt relative time when lastRunAt is set (truthy branch)', async () => {
         server.use(...defaultHandlers);
         const pastDate = new Date(Date.now() - 3_600_000).toISOString();
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent()}
                 view={makeView()}
@@ -302,7 +302,7 @@ describe('AgentHero', () => {
     it('renders without crashing when accent_color is an invalid hex (hexToRgba early-return branch)', async () => {
         server.use(...defaultHandlers);
         // 'notacolor' does not match the hex regex — hexToRgba returns it as-is
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent({ accent_color: 'notacolor' })}
                 view={makeView()}
@@ -318,7 +318,7 @@ describe('AgentHero', () => {
 
     it('shows singular "item" when queueDepth === 1 (L266 queueDepth===1 branch)', async () => {
         server.use(...defaultHandlers);
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent({ status: 'active' })}
                 view={makeView()}
@@ -344,7 +344,7 @@ describe('AgentHero', () => {
                 HttpResponse.json(makeAgent())
             )
         );
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent()}
                 view={makeView()}
@@ -389,7 +389,7 @@ describe('AgentHero', () => {
                 HttpResponse.json({ error: 'Server error' }, { status: 500 })
             )
         );
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={agent}
                 view={makeView()}
@@ -422,7 +422,7 @@ describe('AgentHero', () => {
         // when the trimmed value is empty string → !next is true
         const agent = makeAgent({ id: 'agent-coder', name: 'Coder' });
         server.use(...defaultHandlers);
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={agent}
                 view={makeView()}
@@ -459,7 +459,7 @@ describe('AgentHero', () => {
             ),
             ...defaultHandlers
         );
-        renderWithProviders(
+        renderAsAdmin(
             <AgentHero
                 agent={makeAgent({ cli: 'copilot' })}
                 view={makeView()}

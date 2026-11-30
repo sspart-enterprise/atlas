@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { server } from '../test-setup.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { renderAsAdmin, renderAsMember } from '../test-utils/renderWithProviders.js';
 import { makeAgent } from '../test-utils/factories.js';
 import { defaultHandlers, handlers } from '../test-utils/mock-handlers.js';
 import { Agents } from './Agents.js';
@@ -45,7 +45,7 @@ beforeEach(() => {
 
 describe('Agents page', () => {
     it('shows Agents heading', async () => {
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByRole('heading', { name: /Agents/i })).toBeTruthy());
     });
 
@@ -57,7 +57,7 @@ describe('Agents page', () => {
                 return HttpResponse.json([]);
             })
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         // MUI Skeleton components render as elements with role="progressbar" or just divs;
         // check for the skeleton via the Skeleton's wave animation class or just
         // verify no agent cards are showing yet by checking the page is still loading
@@ -68,7 +68,7 @@ describe('Agents page', () => {
 
     it('shows "No agents installed" when agents list is empty', async () => {
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
     });
 
@@ -76,7 +76,7 @@ describe('Agents page', () => {
         const agent1 = makeAgent({ id: 'a1', name: 'Code Writer' });
         const agent2 = makeAgent({ id: 'a2', name: 'Bug Hunter', category: 'software-dev' });
         server.use(handlers.listAgents([agent1, agent2]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Code Writer')).toBeTruthy());
         expect(screen.getByText('Bug Hunter')).toBeTruthy();
     });
@@ -87,14 +87,14 @@ describe('Agents page', () => {
                 HttpResponse.json({ error: 'Server error' }, { status: 500 })
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/couldn't load agents/i)).toBeTruthy());
     });
 
     it('shows filter chips when agents are loaded', async () => {
         const agent = makeAgent({ id: 'a1', name: 'Coder' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         // Filter chips use "All" as the default
         expect(screen.getByRole('button', { name: /all/i })).toBeTruthy();
@@ -102,7 +102,7 @@ describe('Agents page', () => {
 
     it('opens Add Agent dialog when PageFab is clicked', async () => {
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         // PageFab renders a Fab with aria-label or title "Add Agent"
         const fabs = screen.getAllByRole('button', { name: /add agent/i });
@@ -114,7 +114,7 @@ describe('Agents page', () => {
 
     it('Add Agent dialog has agent name field', async () => {
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         const fab = screen.getByRole('button', { name: /add agent/i });
         await userEvent.click(fab);
@@ -128,7 +128,7 @@ describe('Agents page', () => {
                 HttpResponse.json({ error: 'Server error' }, { status: 500 })
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByRole('button', { name: /retry/i })).toBeTruthy());
     });
 
@@ -139,7 +139,7 @@ describe('Agents page', () => {
                 HttpResponse.json({ id: 'new-agent', name: 'My Agent' })
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         // Open dialog via PageFab
         const fabs = screen.getAllByRole('button', { name: /add agent/i });
@@ -160,7 +160,7 @@ describe('Agents page', () => {
     it('shows Duplicate modal when onDuplicate is triggered from agent card menu', async () => {
         const agent = makeAgent({ id: 'a1', name: 'Coder' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
 
         // AgentCardMenu trigger is a Box containing 'more_vert' — click to open menu
@@ -191,7 +191,7 @@ describe('Agents page', () => {
     it('shows no-favorites message when favorites filter is active and none are starred', async () => {
         const agent = makeAgent({ id: 'a1', name: 'Coder' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
 
         // The favorites filter pill button may appear among multiple buttons;
@@ -216,7 +216,7 @@ describe('Agents page', () => {
     it('changes the sort dropdown to "last-run" to exercise sorted useMemo', async () => {
         const agent = makeAgent({ id: 'a1', name: 'Coder' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         // AgentFilterChips renders a sort select — find it by role
         const sortSelects = screen.queryAllByRole('combobox');
@@ -248,7 +248,7 @@ describe('Agents page', () => {
                 HttpResponse.json({ ...agent, status: 'inactive' })
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         // AgentCardMenu trigger is a Box containing 'more_vert' text — click to open menu
         const moreVertSpans = screen.queryAllByText('more_vert');
@@ -262,7 +262,7 @@ describe('Agents page', () => {
     it('exercises handleCardMenu onExport by clicking Export menu item', async () => {
         const agent = makeAgent({ id: 'a1', name: 'Coder' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         const moreVertSpans = screen.queryAllByText('more_vert');
         if (moreVertSpans.length > 0) {
@@ -275,7 +275,7 @@ describe('Agents page', () => {
     it('shows Delete modal when onDelete is triggered from menu', async () => {
         const agent = makeAgent({ id: 'a1', name: 'Coder' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         const moreVertSpans = screen.queryAllByText('more_vert');
         if (moreVertSpans.length > 0) {
@@ -320,7 +320,7 @@ describe('Agents page', () => {
                 ])
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         // The agent should have an upgrade pill if upgrade is available
         // (we just check it renders without throwing)
@@ -343,7 +343,7 @@ describe('Agents page', () => {
                 ])
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         expect(screen.getByText('Coder')).toBeInTheDocument();
     });
@@ -354,7 +354,7 @@ describe('Agents page', () => {
             makeAgent({ id: 'a2', name: 'Beta', category: 'software-dev' }),
         ];
         server.use(handlers.listAgents(agents));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Alpha')).toBeTruthy());
         // Try to find the sort select and change to queue-depth
         const sortSelects = screen.queryAllByRole('combobox');
@@ -380,7 +380,7 @@ describe('Agents page', () => {
             makeAgent({ id: 'a2', name: 'Beta', category: 'marketing' }),
         ];
         server.use(handlers.listAgents(agents));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => {
             expect(screen.getByText('Alpha')).toBeInTheDocument();
             expect(screen.getByText('Beta')).toBeInTheDocument();
@@ -389,7 +389,7 @@ describe('Agents page', () => {
 
     it('ImportAgentZip modal opens when Import button is clicked', async () => {
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         // AgentListHeader renders an Import button
         const allBtns = screen.getAllByRole('button');
@@ -409,7 +409,7 @@ describe('Agents page', () => {
             handlers.listAgents([agent]),
             http.get(`${BASE}/run`, () => HttpResponse.json({ error: 'fail' }, { status: 500 }))
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeInTheDocument());
         // The error banner appears when runsQuery has an error
         const retryBtn = screen.queryByRole('button', { name: /retry/i });
@@ -422,7 +422,7 @@ describe('Agents page', () => {
 
     it('exercises Add Agent form field onChange handlers (Category, CLI, AccentColor)', async () => {
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         // Open the dialog
         const fab = screen.getByRole('button', { name: /add agent/i });
@@ -460,7 +460,7 @@ describe('Agents page', () => {
 
     it('exercises Add Agent dialog Cancel button (setAddOpen(false))', async () => {
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         const fab = screen.getByRole('button', { name: /add agent/i });
         await userEvent.click(fab);
@@ -473,7 +473,7 @@ describe('Agents page', () => {
     it('exercises onToggleFavorite on an agent card', async () => {
         const agent = makeAgent({ id: 'a1', name: 'Coder' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         // AgentCard renders a favorite/star button — find it
         const favBtns = screen
@@ -494,7 +494,7 @@ describe('Agents page', () => {
     it('exercises onClick navigate to agent detail page', async () => {
         const agent = makeAgent({ id: 'a1', name: 'Coder' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         // Click the agent card (not the menu button) to navigate
         const coderCard = screen.getByText('Coder');
@@ -505,7 +505,7 @@ describe('Agents page', () => {
 
     it('exercises onBrowse from AgentsEmptyState — fn#14', async () => {
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         // AgentsEmptyState renders a "Browse marketplace" button
         const browseBtn =
@@ -522,7 +522,7 @@ describe('Agents page', () => {
         // Default sort is 'category-role' which renders grouped — fn#15 is the grouped path
         const agent = makeAgent({ id: 'a1', name: 'Coder', category: 'software-dev' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         // Find favorite/star buttons specifically in the grouped render path
         const favBtns = screen
@@ -545,7 +545,7 @@ describe('Agents page', () => {
             handlers.listAgents([agent]),
             http.get(`${BASE}/agents`, () => HttpResponse.json([agent]))
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         const moreVertSpans = screen.queryAllByText('more_vert');
         if (moreVertSpans.length > 0) {
@@ -569,7 +569,7 @@ describe('Agents page', () => {
     it('closes DeleteAgentModal via Cancel — fn#18 (onClose at line 470)', async () => {
         const agent = makeAgent({ id: 'a1', name: 'Coder' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         const moreVertSpans = screen.queryAllByText('more_vert');
         if (moreVertSpans.length > 0) {
@@ -597,7 +597,7 @@ describe('Agents page', () => {
             http.delete(`${BASE}/agents/a1`, () => new HttpResponse(null, { status: 204 })),
             http.get(`${BASE}/agents`, () => HttpResponse.json([]))
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         const moreVertSpans = screen.queryAllByText('more_vert');
         if (moreVertSpans.length > 0) {
@@ -620,7 +620,7 @@ describe('Agents page', () => {
 
     it('closes the Add Agent dialog via onClose (Escape) — fn#20 (line 493)', async () => {
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         const fab = screen.getByRole('button', { name: /add agent/i });
         await userEvent.click(fab);
@@ -656,7 +656,7 @@ describe('Agents page', () => {
                 ])
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         const fab = screen.getByRole('button', { name: /add agent/i });
         await userEvent.click(fab);
@@ -686,7 +686,7 @@ describe('Agents page', () => {
 
     it('exercises AccentColorPicker onChange — fn#25 (line 571)', async () => {
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         const fab = screen.getByRole('button', { name: /add agent/i });
         await userEvent.click(fab);
@@ -717,7 +717,7 @@ describe('Agents page', () => {
 
     it('closes ImportAgentZipModal — fn#28 (onClose at line 592)', async () => {
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         // AgentListHeader renders an "Import" button
         const allBtns = screen.getAllByRole('button');
@@ -744,7 +744,7 @@ describe('Agents page', () => {
 
     it('clicks PageFab (aria-label="Add Agent") — fn#30 (onClick at line 599)', async () => {
         server.use(handlers.listAgents([makeAgent({ id: 'a1', name: 'Coder' })]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         // PageFab renders with aria-label="Add Agent"
         const allBtns = screen.getAllByRole('button');
@@ -761,7 +761,7 @@ describe('Agents page', () => {
                 HttpResponse.json({ error: 'Server error' }, { status: 500 })
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         const moreVertSpans = screen.queryAllByText('more_vert');
         if (moreVertSpans.length > 0) {
@@ -788,7 +788,7 @@ describe('Agents page', () => {
 
     it('clicks AccentColorPicker swatch to trigger onChange — covers line 572', async () => {
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         const fab = screen.getByRole('button', { name: /add agent/i });
         await userEvent.click(fab);
@@ -812,7 +812,7 @@ describe('Agents page', () => {
             handlers.listAgents([]),
             http.post(`${BASE}/agents/import`, () => HttpResponse.json(importedAgent))
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
         // Open the ImportAgentZipModal via the Import button in AgentListHeader
         const allBtns = screen.getAllByRole('button');
@@ -862,7 +862,7 @@ describe('Agents page', () => {
         // Agent is only in 'marketing'; filtering by 'software-dev' makes filtered.length === 0
         const agent = makeAgent({ id: 'a1', name: 'Marketer', category: 'marketing' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Marketer')).toBeTruthy());
         // Click the "Software dev" filter chip
         const allBtns = screen.getAllByRole('button');
@@ -879,7 +879,7 @@ describe('Agents page', () => {
         // Agent exists but is not a favorite
         const agent = makeAgent({ id: 'a1', name: 'Coder' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         // Click "My favorites" filter chip
         const allBtns = screen.getAllByRole('button');
@@ -898,7 +898,7 @@ describe('Agents page', () => {
             makeAgent({ id: 'a2', name: 'Alpha', category: 'software-dev' }),
         ];
         server.use(handlers.listAgents(agents));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Zeta')).toBeTruthy());
         // The sort select has a "Role A → Z" option (value="role")
         const sortSelects = screen.queryAllByRole('combobox');
@@ -921,7 +921,7 @@ describe('Agents page', () => {
     it('exercises role filter dropdown onChange (setRoleFilter)', async () => {
         const agent = makeAgent({ id: 'a1', name: 'Coder', role_id: 'engineer' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         // The Role select is a combobox that starts at "All roles"
         const sortSelects = screen.queryAllByRole('combobox');
@@ -961,7 +961,7 @@ describe('Agents page', () => {
         };
         process.on('unhandledRejection', nodeHandler);
         try {
-            renderWithProviders(<Agents />);
+            renderAsAdmin(<Agents />);
             await waitFor(() => expect(screen.getByText(/no agents installed/i)).toBeTruthy());
             const fab = screen.getByRole('button', { name: /add agent/i });
             await userEvent.click(fab);
@@ -996,7 +996,7 @@ describe('Agents page', () => {
                 return new HttpResponse(null, { status: 204 });
             })
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         const moreVertSpans = screen.queryAllByText('more_vert');
         if (moreVertSpans.length > 0) {
@@ -1027,7 +1027,7 @@ describe('Agents page', () => {
         // When filter === 'favorites', grouped is null → renders flat grid even for category-role sort
         const agent = makeAgent({ id: 'a1', name: 'Coder', category: 'software-dev' });
         server.use(handlers.listAgents([agent]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeTruthy());
         // First mark agent as favorite so filter shows it
         const favBtns = screen
@@ -1058,7 +1058,7 @@ describe('Agents page', () => {
                 HttpResponse.json({ ...inactiveAgent, status: 'active' })
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Sleeper')).toBeTruthy());
         const moreVertSpans = screen.queryAllByText('more_vert');
         if (moreVertSpans.length > 0) {
@@ -1077,7 +1077,7 @@ describe('Agents page', () => {
         const agent1 = makeAgent({ id: 'a1', name: 'StarAgent', category: 'software-dev' });
         const agent2 = makeAgent({ id: 'a2', name: 'OtherAgent', category: 'software-dev' });
         server.use(handlers.listAgents([agent1, agent2]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('StarAgent')).toBeTruthy());
         // Find star/favorite buttons (role="button" with aria-label containing 'favorite' or 'star')
         const favBtns = screen
@@ -1112,7 +1112,7 @@ describe('Agents page', () => {
             handlers.listAgents(agents),
             http.get(`${BASE}/run`, () => HttpResponse.json([]))
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Zeta')).toBeTruthy());
         const sortSelects = screen.queryAllByRole('combobox');
         for (const sel of sortSelects) {
@@ -1156,7 +1156,7 @@ describe('Agents page', () => {
                 ])
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('NoRuns')).toBeTruthy());
         const sortSelects = screen.queryAllByRole('combobox');
         for (const sel of sortSelects) {
@@ -1209,7 +1209,7 @@ describe('Agents page', () => {
                 ])
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('Earlier')).toBeTruthy());
         const sortSelects = screen.queryAllByRole('combobox');
         for (const sel of sortSelects) {
@@ -1240,7 +1240,7 @@ describe('Agents page', () => {
             handlers.listAgents(agents),
             http.get(`${BASE}/run`, () => HttpResponse.json([]))
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('EngineerAgent')).toBeTruthy());
         const roleSelects = screen.queryAllByRole('combobox');
         for (const sel of roleSelects) {
@@ -1274,7 +1274,7 @@ describe('Agents page', () => {
             handlers.listAgents([agent]),
             http.get(`${BASE}/run`, () => HttpResponse.json([]))
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('ArchitectAgent')).toBeTruthy());
         expect(screen.getByText('ArchitectAgent')).toBeInTheDocument();
     });
@@ -1298,7 +1298,7 @@ describe('Agents page', () => {
                 return HttpResponse.json({ id: 'new-agent', name: 'Pending Agent' });
             })
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         const fabs = screen.getAllByRole('button', { name: /add agent/i });
         await userEvent.click(fabs[0]!);
         await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
@@ -1322,7 +1322,7 @@ describe('Agents page', () => {
             http.get(`${BASE}/run`, () => HttpResponse.json([])),
             http.get(`${BASE}/counts/queue-by-agent`, () => HttpResponse.json({ a2: 2 }))
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await waitFor(() => expect(screen.getByText('LowQueue')).toBeTruthy());
         expect(await screen.findByText('queue 2')).toBeInTheDocument();
         const sortSelects = screen.queryAllByRole('combobox');
@@ -1383,7 +1383,7 @@ describe('Agents — Add Agent surfaces API errors (F-002)', () => {
             })
         );
 
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         fireEvent.click(await screen.findByRole('button', { name: /^add agent$/i }));
 
         const name = await screen.findByLabelText(/agent name/i);
@@ -1419,7 +1419,7 @@ describe('Agents page — list interactions', () => {
                     : HttpResponse.json([makeAgent({ id: 'a1', name: 'Coder' })]);
             })
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await screen.findByText(/couldn't load agents/i);
 
         await userEvent.click(screen.getByRole('button', { name: /^Retry$/i }));
@@ -1437,7 +1437,7 @@ describe('Agents page — list interactions', () => {
                 makeAgent({ id: 'a2', name: 'Reviewer' }),
             ])
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await screen.findByText('Coder');
 
         await userEvent.click(screen.getAllByLabelText(/Add .* to favorites/i)[0]!);
@@ -1455,7 +1455,7 @@ describe('Agents page — list interactions', () => {
         // the Owner can add a favorite but never remove one.
         window.localStorage.setItem('atlas.agentFavorites', JSON.stringify(['a1']));
         server.use(handlers.listAgents([makeAgent({ id: 'a1', name: 'Coder' })]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await screen.findByText('Coder');
 
         await userEvent.click(screen.getByRole('button', { name: /My favorites/i }));
@@ -1469,7 +1469,7 @@ describe('Agents page — list interactions', () => {
     it('opens the agent from the flat favorites grid', async () => {
         window.localStorage.setItem('atlas.agentFavorites', JSON.stringify(['a1']));
         server.use(handlers.listAgents([makeAgent({ id: 'a1', name: 'Coder' })]));
-        renderWithProviders(
+        renderAsAdmin(
             <Routes>
                 <Route path="/agents" element={<Agents />} />
                 <Route path="/agents/:id" element={<div>agent detail a1</div>} />
@@ -1513,7 +1513,7 @@ describe('Agents page — list interactions', () => {
                 return HttpResponse.json(makeAgent({ id: 'new', name: 'Probe' }));
             })
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await userEvent.click(await screen.findByRole('button', { name: /^add agent$/i }));
         await userEvent.type(await screen.findByLabelText(/agent name/i), 'Probe');
 
@@ -1528,7 +1528,7 @@ describe('Agents page — list interactions', () => {
     it('offers the Add Agent FAB on mobile', async () => {
         isMobile = true;
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await screen.findByText(/no agents installed/i);
         const fab = screen.getAllByRole('button', { name: /^Add Agent$/i }).at(-1)!;
         await userEvent.click(fab);
@@ -1570,7 +1570,7 @@ describe('Agents page — sorting, badges and guards', () => {
                 makeAgent({ id: 'a2', name: 'Alpha', category: 'marketing' }),
             ])
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await screen.findByText('Zeta');
         // Default: category first, so software-dev's Zeta leads.
         expect(order(['Zeta', 'Alpha'])).toEqual(['Zeta', 'Alpha']);
@@ -1597,7 +1597,7 @@ describe('Agents page — sorting, badges and guards', () => {
                 ])
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await screen.findByText('Never');
         await chooseSort('Last run');
         await waitFor(() => expect(order(['Recent', 'Never', 'Older'])).toEqual(['Recent', 'Older', 'Never']));
@@ -1631,7 +1631,7 @@ describe('Agents page — sorting, badges and guards', () => {
                 ])
             )
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await screen.findByText('Current');
         expect(await screen.findAllByText('Upgrade')).toHaveLength(1);
         expect(await screen.findByText('Failing')).toBeInTheDocument();
@@ -1642,7 +1642,7 @@ describe('Agents page — sorting, badges and guards', () => {
 
     it('opens the Add Agent dialog from the empty state', async () => {
         server.use(handlers.listAgents([]));
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await screen.findByText(/no agents installed/i);
         const createButtons = screen.getAllByRole('button', { name: /create|add agent/i });
         fireEvent.click(createButtons.at(-1)!);
@@ -1659,7 +1659,7 @@ describe('Agents page — sorting, badges and guards', () => {
         server.use(handlers.listAgents([]));
         const spy = vi.spyOn(api.agents, 'create').mockRejectedValueOnce('nope');
         try {
-            renderWithProviders(<Agents />);
+            renderAsAdmin(<Agents />);
             fireEvent.click(await screen.findByRole('button', { name: /^add agent$/i }));
             fireEvent.change(await screen.findByLabelText(/agent name/i), { target: { value: 'Probe' } });
             fireEvent.click(screen.getAllByRole('button', { name: /^add agent$/i }).at(-1)!);
@@ -1682,7 +1682,7 @@ describe('Agents page — sorting, badges and guards', () => {
                 return new HttpResponse(null, { status: 204 });
             })
         );
-        renderWithProviders(<Agents />);
+        renderAsAdmin(<Agents />);
         await userEvent.click(await screen.findByText('more_vert'));
         await userEvent.click(await screen.findByRole('menuitem', { name: /Delete/ }));
         await userEvent.click(await screen.findByRole('button', { name: 'Delete agent' }));
@@ -1691,5 +1691,53 @@ describe('Agents page — sorting, badges and guards', () => {
         expect(screen.getByText('Delete Coder?')).toBeInTheDocument();
         release();
         await waitFor(() => expect(screen.queryByText('Delete Coder?')).not.toBeInTheDocument());
+    });
+});
+
+describe('Agents page — role gating', () => {
+    const agent = makeAgent({ id: 'a1', name: 'Code Writer' });
+
+    it('a member sees no Add Agent, Import zip or Fleet performance, and only Export on a card', async () => {
+        server.use(handlers.listAgents([agent]));
+        renderAsMember(<Agents />);
+        await userEvent.click(await screen.findByLabelText('Actions for Code Writer'));
+        expect(await screen.findByText('Export zip')).toBeInTheDocument();
+        for (const item of ['Duplicate', 'Pause', 'Delete']) {
+            expect(screen.queryByText(item)).not.toBeInTheDocument();
+        }
+        expect(
+            screen.queryByRole('button', { name: /Add Agent/, hidden: true })
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: /Import zip/, hidden: true })
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole('link', { name: /Fleet performance/, hidden: true })
+        ).not.toBeInTheDocument();
+    });
+
+    it('a member on an empty library is offered the Marketplace only', async () => {
+        server.use(handlers.listAgents([]));
+        renderAsMember(<Agents />);
+        expect(
+            await screen.findByRole('button', { name: /Browse marketplace/ })
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Create new/ })).not.toBeInTheDocument();
+    });
+
+    it('an admin keeps every control', async () => {
+        server.use(handlers.listAgents([agent]));
+        renderAsAdmin(<Agents />);
+        await userEvent.click(await screen.findByLabelText('Actions for Code Writer'));
+        for (const item of ['Duplicate', 'Pause', 'Delete', 'Export zip']) {
+            expect(await screen.findByText(item)).toBeInTheDocument();
+        }
+        expect(screen.getByRole('button', { name: /Add Agent/, hidden: true })).toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: /Import zip/, hidden: true })
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('link', { name: /Fleet performance/, hidden: true })
+        ).toBeInTheDocument();
     });
 });

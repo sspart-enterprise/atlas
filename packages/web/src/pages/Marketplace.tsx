@@ -17,6 +17,7 @@ import { BulkInstallBar } from './marketplace/BulkInstallBar.js';
 import { runBulkInstall } from './marketplace/bulkInstall.js';
 import type { AgentCategory, IMarketplaceAgentSummary } from '@atlas/shared';
 import { useToast } from '../hooks/useToast.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { useTabParam } from '../hooks/useTabParam.js';
 import { usePublishedWorkflows, useWorkflowTemplates } from '../hooks/useWorkflows.js';
 import { MarketplaceWorkflows } from './marketplace/MarketplaceWorkflows.js';
@@ -36,6 +37,8 @@ export function Marketplace() {
     useSetPageTitle('Marketplace');
     const navigate = useNavigate();
     const toast = useToast();
+    // Install is org_admin: members get no checkboxes, no Add, no bulk bar.
+    const isAdmin = useCurrentUser()?.org_role === 'admin';
     const queryClient = useQueryClient();
     const [tab, setTab] = useTabParam(TABS, 'agents');
     const templates = useWorkflowTemplates({ enabled: tab === 'workflows' });
@@ -278,7 +281,7 @@ export function Marketplace() {
                                         <MarketplaceAgentCard
                                             key={a.id}
                                             agent={a}
-                                            selectable={!a.is_installed}
+                                            selectable={isAdmin && !a.is_installed}
                                             selected={selected.has(a.id)}
                                             onToggleSelect={() => toggleSelected(a.id)}
                                             onOpen={() => navigate(`/agents/marketplace/${a.id}`)}

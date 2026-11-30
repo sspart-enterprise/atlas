@@ -53,6 +53,9 @@ handoff rules or git flags (ADR 0014: workflows own those).
 ## Permissions / guards
 - Auth: post-onboarding only. Install needs a signed-in session like every other write.
 
+### Role gating
+Install and upgrade are `org_admin`. A member sees Export; no "Add to my agents" on an uninstalled agent, and "Open installed agent" instead of "Review upgrade" when an upgrade is out. Admins are unchanged.
+
 ## Edge cases / quirks
 - **Every non-409 install error must toast.** `handleInstall`'s catch splits on `details.conflicting_id && details.suggested_id`; anything else (e.g. `MODEL_NOT_IN_REGISTRY` when the catalog names a pruned model) toasts with the message in `detail`. It used to re-throw inside an async click handler — an unhandled rejection with no UI at all (`:143`).
 - `closeAdd()` is a no-op while `installing`, so the dialog can't be dismissed mid-POST.

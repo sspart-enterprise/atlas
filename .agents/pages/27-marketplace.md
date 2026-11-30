@@ -64,6 +64,9 @@ None on this route. The rename-on-conflict flow lives on the detail page.
 - Auth: post-onboarding only.
 - Writes need a signed-in session and a same-origin `Origin` (the principal hook, `services/principal.ts`).
 
+### Role gating
+`POST /api/marketplace/agents/:id/install` is `org_admin`. A member browses the catalog and opens detail pages, but cards have no selection checkbox and no Add button, so the bulk "Add selected" bar never appears. Admins keep all of it. (The Workflows tab is unchanged here: using a template is gated by project role.)
+
 ## Edge cases / quirks
 - **Failure reasons are the point.** `bulkInstall.ts` carries `{id, status, reason}` per rejection. It used to return a bare `{ok:false}`, so the toast could only say "2 couldn't be added" — which is exactly why a pruned-model FK violation stayed invisible for as long as it did. Do not collapse this back to a count.
 - **Install is not a bulk endpoint.** `runBulkInstall` fans out one `POST …/install` per id. The pool is `max: 10` with no `connectionTimeoutMillis`, so extra installs queue rather than fail.

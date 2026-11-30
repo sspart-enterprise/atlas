@@ -24,6 +24,7 @@ import { useAgentFavorites } from '../hooks/useAgentFavorites.js';
 import { useQueueDepthByAgent } from '../hooks/useQueueDepthByAgent.js';
 import { useAgentQualification } from '../hooks/useAgentTests.js';
 import { useToast } from '../hooks/useToast.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import {
     cliUnavailableMessage,
     findMissingCli,
@@ -66,6 +67,8 @@ export function Agents() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const toast = useToast();
+    // Creating, importing and changing agents is org_admin (authz-routes.ts); members browse, run and export.
+    const isAdmin = useCurrentUser()?.org_role === 'admin';
     const { data: agents, isLoading, isError, refetch } = useAgentsWithPrompts();
     const updateAgent = useUpdateAgent();
     const favorites = useAgentFavorites();
@@ -282,6 +285,12 @@ export function Agents() {
     }
 
     function handleCardMenu(agent: IAgent) {
+        const onExport = () => {
+            // Browsers prefer an anchor click for downloads — the API
+            // endpoint streams the zip with Content-Disposition set.
+            window.location.href = api.agents.exportZipUrl(agent.id);
+        };
+        if (!isAdmin) return { onExport };
         return {
             onDuplicate: () => setDuplicateTarget(agent),
             onPause: () =>
@@ -301,11 +310,7 @@ export function Agents() {
                     }
                 ),
             onDelete: () => setDeleteTarget(agent),
-            onExport: () => {
-                // Browsers prefer an anchor click for downloads — the API
-                // endpoint streams the zip with Content-Disposition set.
-                window.location.href = api.agents.exportZipUrl(agent.id);
-            },
+            onExport,
         };
     }
 
@@ -321,8 +326,11 @@ export function Agents() {
             <AgentListHeader
                 installedCount={installedCount}
                 categoryCount={categoryCount}
-                onAdd={() => setAddOpen(true)}
-                onImport={() => setImportOpen(true)}
+                {...(isAdmin && {
+                    onAdd: () => setAddOpen(true),
+                    onImport: () => setImportOpen(true),
+                })}
+                showPerformance={isAdmin}
             />
 
             {!isLoading && !isError && agents && agents.length > 0 ? (
@@ -420,7 +428,7 @@ export function Agents() {
             ) : !agents || agents.length === 0 ? (
                 <AgentsEmptyState
                     onBrowse={() => navigate('/agents/marketplace')}
-                    onCreate={() => setAddOpen(true)}
+                    {...(isAdmin && { onCreate: () => setAddOpen(true) })}
                 />
             ) : filtered.length === 0 ? (
                 <Box
@@ -451,7 +459,7 @@ export function Agents() {
                                 onClick={() => navigate(`/agents/${w.id}`)}
                                 menuActions={handleCardMenu(w)}
                                 runtimeError={!!runsQuery.error}
-                                upgradeAvailable={upgradeByAgentId.get(w.id) === true}
+                                upgradeAvailable={isAdmin && upgradeByAgentId.get(w.id) === true}
                                 qualification={qualificationByAgentId.get(w.id)}
                                 cliWarning={cliWarningFor(w.cli)}
                             />
@@ -482,7 +490,7 @@ export function Agents() {
                             onClick={() => navigate(`/agents/${w.id}`)}
                             menuActions={handleCardMenu(w)}
                             runtimeError={!!runsQuery.error}
-                            upgradeAvailable={upgradeByAgentId.get(w.id) === true}
+                            upgradeAvailable={isAdmin && upgradeByAgentId.get(w.id) === true}
                             qualification={qualificationByAgentId.get(w.id)}
                             cliWarning={cliWarningFor(w.cli)}
                         />
@@ -636,7 +644,7 @@ export function Agents() {
                     navigate(`/agents/${agent.id}`);
                 }}
             />
-            <PageFab onClick={() => setAddOpen(true)} label="Add Agent" />
+            {isAdmin && <PageFab onClick={() => setAddOpen(true)} label="Add Agent" />}
         </Box>
     );
 }

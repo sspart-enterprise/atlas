@@ -3,7 +3,7 @@ import { screen, waitFor, fireEvent } from '@testing-library/react';
 import { Routes, Route } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { renderAsAdmin, renderAsMember } from '../test-utils/renderWithProviders.js';
 import { Marketplace } from './Marketplace.js';
 import { makePublishedWorkflow, makeTemplates } from '../test-utils/workflowFixtures.js';
 import type { IMarketplaceAgentSummary } from '@atlas/shared';
@@ -33,7 +33,7 @@ function makeSummary(overrides: Partial<IMarketplaceAgentSummary> = {}): IMarket
 describe('Marketplace page', () => {
     it('renders the heading and empty count when no agents', async () => {
         server.use(http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([])));
-        renderWithProviders(<Marketplace />);
+        renderAsAdmin(<Marketplace />);
         await waitFor(() => {
             expect(screen.getByText(/no catalog agents/i)).toBeInTheDocument();
         });
@@ -48,7 +48,7 @@ describe('Marketplace page', () => {
                 ])
             )
         );
-        renderWithProviders(<Marketplace />);
+        renderAsAdmin(<Marketplace />);
         await waitFor(() => {
             expect(screen.getByText('Coder')).toBeInTheDocument();
             expect(screen.getByText('Reviewer')).toBeInTheDocument();
@@ -68,7 +68,7 @@ describe('Marketplace page', () => {
                 ])
             )
         );
-        renderWithProviders(<Marketplace />);
+        renderAsAdmin(<Marketplace />);
         await waitFor(() => {
             expect(screen.getByText(/1 upgrade ready/)).toBeInTheDocument();
         });
@@ -91,7 +91,7 @@ describe('Marketplace page', () => {
                 return HttpResponse.json([makeSummary()]);
             })
         );
-        renderWithProviders(<Marketplace />);
+        renderAsAdmin(<Marketplace />);
         await waitFor(() => {
             expect(screen.getByText('Coder')).toBeInTheDocument();
         });
@@ -116,7 +116,7 @@ describe('Marketplace page', () => {
             })
         );
 
-        renderWithProviders(
+        renderAsAdmin(
             <Routes>
                 <Route path="/" element={<Marketplace />} />
                 <Route path="/agents" element={<div>Agents Page</div>} />
@@ -153,7 +153,7 @@ describe('Marketplace page', () => {
                 ])
             )
         );
-        renderWithProviders(<Marketplace />);
+        renderAsAdmin(<Marketplace />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeInTheDocument());
 
         // Installed QA has no checkbox → only the two installable cards do.
@@ -175,7 +175,7 @@ describe('Marketplace page', () => {
                 HttpResponse.json({ message: 'Internal Server Error' }, { status: 500 })
             )
         );
-        renderWithProviders(<Marketplace />);
+        renderAsAdmin(<Marketplace />);
         await waitFor(() => {
             expect(screen.getByText(/Failed to load marketplace/i)).toBeInTheDocument();
         });
@@ -190,7 +190,7 @@ describe('Marketplace page', () => {
                 return HttpResponse.json([makeSummary()]);
             })
         );
-        renderWithProviders(<Marketplace />);
+        renderAsAdmin(<Marketplace />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeInTheDocument());
         fireEvent.click(screen.getByText('Content'));
         await waitFor(() => {
@@ -212,7 +212,7 @@ describe('Marketplace page', () => {
                 ])
             )
         );
-        renderWithProviders(<Marketplace />);
+        renderAsAdmin(<Marketplace />);
         await waitFor(() => {
             expect(screen.getByText(/1 upgrade ready/)).toBeInTheDocument();
         });
@@ -240,7 +240,7 @@ describe('Marketplace page', () => {
                 ])
             )
         );
-        renderWithProviders(<Marketplace />);
+        renderAsAdmin(<Marketplace />);
         await waitFor(() => {
             expect(screen.getByText(/2 upgrades ready/)).toBeInTheDocument();
         });
@@ -260,7 +260,7 @@ describe('Marketplace page', () => {
                 );
             })
         );
-        renderWithProviders(
+        renderAsAdmin(
             <Routes>
                 <Route path="/" element={<Marketplace />} />
                 <Route path="/agents" element={<div>Agents Page</div>} />
@@ -300,7 +300,7 @@ describe('Marketplace page', () => {
                 HttpResponse.json({ message: 'conflict' }, { status: 409 })
             )
         );
-        renderWithProviders(
+        renderAsAdmin(
             <Routes>
                 <Route path="/" element={<Marketplace />} />
                 <Route path="/agents" element={<div>Agents Page</div>} />
@@ -331,7 +331,7 @@ describe('Marketplace page', () => {
                 HttpResponse.json({ id: 'agent-good' }, { status: 201 })
             )
         );
-        renderWithProviders(
+        renderAsAdmin(
             <Routes>
                 <Route path="/" element={<Marketplace />} />
                 <Route path="/agents" element={<div>Agents Page</div>} />
@@ -350,7 +350,7 @@ describe('Marketplace page', () => {
         server.use(
             http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([makeSummary()]))
         );
-        renderWithProviders(<Marketplace />);
+        renderAsAdmin(<Marketplace />);
         await waitFor(() => expect(screen.getByText('Coder')).toBeInTheDocument());
         const searchInput = screen.getByPlaceholderText(/search marketplace/i);
         fireEvent.change(searchInput, { target: { value: 'test query' } });
@@ -360,7 +360,7 @@ describe('Marketplace page', () => {
 
 describe('Marketplace page — selection, navigation and the workflows header', () => {
     function mountRoutes() {
-        renderWithProviders(
+        renderAsAdmin(
             <Routes>
                 <Route path="/" element={<Marketplace />} />
                 <Route path="/agents/marketplace/:id" element={<div>Catalog detail</div>} />
@@ -409,9 +409,30 @@ describe('Marketplace page — selection, navigation and the workflows header', 
             ),
             http.get(`${BASE}/agents`, () => HttpResponse.json([]))
         );
-        renderWithProviders(<Marketplace />);
+        renderAsAdmin(<Marketplace />);
         fireEvent.click(await screen.findByRole('tab', { name: 'Workflows' }));
         expect(await screen.findByText('Workflow Marketplace')).toBeInTheDocument();
         expect(await screen.findByText('1 starter workflow · 2 published')).toBeInTheDocument();
+    });
+});
+
+describe('Marketplace — role gating', () => {
+    it('a member browses the catalog with no checkboxes and no Add', async () => {
+        server.use(
+            http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([makeSummary()]))
+        );
+        renderAsMember(<Marketplace />);
+        expect(await screen.findByText('Coder')).toBeInTheDocument();
+        expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Add Coder' })).not.toBeInTheDocument();
+    });
+
+    it('an admin can select and add', async () => {
+        server.use(
+            http.get(`${BASE}/marketplace/agents`, () => HttpResponse.json([makeSummary()]))
+        );
+        renderAsAdmin(<Marketplace />);
+        expect(await screen.findByRole('checkbox', { name: 'Select Coder' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Add Coder' })).toBeInTheDocument();
     });
 });

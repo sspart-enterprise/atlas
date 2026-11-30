@@ -19,6 +19,7 @@ import {
 import { useQueueDepthByAgent } from '../hooks/useQueueDepthByAgent.js';
 import { RefreshButton } from '../components/index.js';
 import { useToast } from '../hooks/useToast.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { api } from '../api/api.js';
 import { CATEGORY_LABEL, getRuntimeStats, getAgentView } from './agents/agentViewModel.js';
 import { AgentBreadcrumbs } from './agents/AgentBreadcrumbs.js';
@@ -62,12 +63,16 @@ const PerformanceTabContent = lazy(() =>
 
 const TAB_KEYS = ['overview', 'prompt', 'tests', 'performance', 'runs', 'memory'] as const;
 type TabKey = (typeof TAB_KEYS)[number];
+// Tests and Performance read org_admin endpoints; a member's ?tab=tests falls back to Overview.
+const MEMBER_TAB_KEYS: readonly TabKey[] = ['overview', 'prompt', 'runs', 'memory'];
 
 export function AgentDetail() {
     const { id = '' } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const toast = useToast();
+    // Agent writes are org_admin (authz-routes.ts): members get a read-only page.
+    const isAdmin = useCurrentUser()?.org_role === 'admin';
     const { data: agent, isLoading } = useAgent(id);
     const updateAgent = useUpdateAgent();
     const { data: runs } = useAgentRuns(id);
@@ -82,7 +87,7 @@ export function AgentDetail() {
     // Local-state-first tab via useTabParam: click → useState update → render in
     // a single React pass. URL sync happens in a useEffect after the swap, so
     // it never appears in the click-to-paint hot path.
-    const [tab, setTab] = useTabParam<TabKey>(TAB_KEYS, 'overview');
+    const [tab, setTab] = useTabParam<TabKey>(isAdmin ? TAB_KEYS : MEMBER_TAB_KEYS, 'overview');
 
     // Defer secondary queries until the Owner actually opens the consumer.
     // DuplicateAgentModal needs the full agent list for collision detection;
@@ -137,13 +142,16 @@ export function AgentDetail() {
     }, [agent]);
 
     const menuActions = useMemo(
-        () => ({
-            onDuplicate: handleDuplicate,
-            onPause: handlePauseToggle,
-            onDelete: handleDelete,
-            onExport: handleExport,
-        }),
-        [handleDuplicate, handlePauseToggle, handleDelete, handleExport]
+        () =>
+            isAdmin
+                ? {
+                      onDuplicate: handleDuplicate,
+                      onPause: handlePauseToggle,
+                      onDelete: handleDelete,
+                      onExport: handleExport,
+                  }
+                : { onExport: handleExport },
+        [isAdmin, handleDuplicate, handlePauseToggle, handleDelete, handleExport]
     );
 
     if (isLoading) {
@@ -214,7 +222,7 @@ export function AgentDetail() {
                 menuActions={menuActions}
             />
 
-            <MarketplaceUpgradeBanner agent={agent} />
+            {isAdmin && <MarketplaceUpgradeBanner agent={agent} />}
 
             <Box
                 sx={{
@@ -285,36 +293,40 @@ export function AgentDetail() {
                                 }
                                 iconPosition="start"
                             />
-                            <Tab
-                                value="tests"
-                                label="Tests"
-                                icon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 16 }}
-                                    >
-                                        fact_check
-                                    </Box>
-                                }
-                                iconPosition="start"
-                            />
-                            <Tab
-                                value="performance"
-                                label="Performance"
-                                icon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 16 }}
-                                    >
-                                        monitoring
-                                    </Box>
-                                }
-                                iconPosition="start"
-                            />
+                            {isAdmin && (
+                                <Tab
+                                    value="tests"
+                                    label="Tests"
+                                    icon={
+                                        <Box
+                                            component="span"
+                                            className="material-symbols-rounded"
+                                            aria-hidden="true"
+                                            sx={{ fontSize: 16 }}
+                                        >
+                                            fact_check
+                                        </Box>
+                                    }
+                                    iconPosition="start"
+                                />
+                            )}
+                            {isAdmin && (
+                                <Tab
+                                    value="performance"
+                                    label="Performance"
+                                    icon={
+                                        <Box
+                                            component="span"
+                                            className="material-symbols-rounded"
+                                            aria-hidden="true"
+                                            sx={{ fontSize: 16 }}
+                                        >
+                                            monitoring
+                                        </Box>
+                                    }
+                                    iconPosition="start"
+                                />
+                            )}
                             <Tab
                                 value="runs"
                                 label="Runs"
@@ -368,8 +380,8 @@ export function AgentDetail() {
                     <AgentSidebar
                         agent={agent}
                         stats={stats}
-                        onEditColor={handleEditColor}
-                        onReplaceGlyph={handleReplaceGlyph}
+                        onEditColor={isAdmin ? handleEditColor : undefined}
+                        onReplaceGlyph={isAdmin ? handleReplaceGlyph : undefined}
                     />
                 </Box>
             </Box>

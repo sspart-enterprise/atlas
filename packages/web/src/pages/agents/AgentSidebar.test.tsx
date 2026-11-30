@@ -60,13 +60,15 @@ describe('AgentSidebar', () => {
         expect(onReplaceGlyph).toHaveBeenCalledOnce();
     });
 
-    it('disables the swatch button without onEditColor', async () => {
+    it('without handlers (a member) shows the color read-only and hides Replace glyph', async () => {
         server.use(...defaultHandlers);
         renderWithProviders(
             <AgentSidebar agent={makeAgent({ accent_color: '#AABBCC' })} stats={makeStats()} />
         );
         expect(await screen.findByText('#AABBCC')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Edit accent color' })).toBeDisabled();
+        expect(screen.queryByRole('button', { name: 'Edit accent color' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Replace glyph' })).not.toBeInTheDocument();
+        expect(screen.queryByText('Glyph')).not.toBeInTheDocument();
     });
 
     it('renders Telemetry panel with all token/cost rows when non-null', async () => {

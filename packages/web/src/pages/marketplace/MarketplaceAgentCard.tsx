@@ -10,6 +10,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { IMarketplaceAgentSummary } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useToast } from '../../hooks/useToast.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { AddFromMarketplaceModal } from './AddFromMarketplaceModal.js';
 import { iconOr } from '../../theme/icons.js';
@@ -46,6 +47,8 @@ export function MarketplaceAgentCard({
 }: Props) {
     const queryClient = useQueryClient();
     const toast = useToast();
+    // POST /api/marketplace/agents/:id/install is org_admin.
+    const isAdmin = useCurrentUser()?.org_role === 'admin';
     const [installing, setInstalling] = useState(false);
     const [addOpen, setAddOpen] = useState(false);
     const [slugTaken, setSlugTaken] = useState<SlugTaken | null>(null);
@@ -260,7 +263,7 @@ export function MarketplaceAgentCard({
                         variant="outlined"
                         sx={{ fontWeight: 500, color: ATLAS_PALETTE.slate60 }}
                     />
-                ) : (
+                ) : isAdmin ? (
                     <Button
                         size="small"
                         variant="contained"
@@ -280,7 +283,7 @@ export function MarketplaceAgentCard({
                     >
                         Add
                     </Button>
-                )}
+                ) : null}
             </Box>
 
             <AddFromMarketplaceModal
