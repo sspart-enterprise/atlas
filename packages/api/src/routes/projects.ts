@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { auditFrom, keyDiff } from '../services/audit.js';
 import { spawn } from 'node:child_process';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { workflowsService } from '../services/workflows.js';
 import { kickWorkflowDispatch, startWorkflowRun } from '../services/workflow-engine.js';
@@ -403,6 +404,14 @@ export async function projectsRoutes(app: FastifyInstance) {
             serverWorkspacePath(),
             projectReposService.repoFolderName(project.name, body.name),
         );
+        // A removed repo leaves its folder behind; say so instead of git's raw "fatal: already exists".
+        if (existsSync(destination) && readdirSync(destination).length > 0) {
+            throw new ApiError(
+                'conflict',
+                `${destination} already exists. Link it with Advanced → Use existing folder, or delete the folder and clone again.`,
+                409,
+            );
+        }
         const cloneId = await startClone(
             {
                 repo_url: body.repo_url,

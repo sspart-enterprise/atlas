@@ -3,6 +3,7 @@ import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
 import type * as WorkflowEngineModule from '../services/workflow-engine.js';
 import type { FastifyInstance } from 'fastify';
 import { EventEmitter } from 'node:events';
+import { join } from 'node:path';
 
 // The reveal route spawns Finder / File Explorer; never launch one from a test.
 const revealSpawn = vi.hoisted(() => ({ fail: null as Error | null }));
@@ -1316,6 +1317,30 @@ describe('project repos (ADR 0018)', () => {
         expect(call[0].destination).toMatch(/dhe-quest-api$/);
         const done = await call[1]({ git_url: 'https://github.com/org/api', git_path: call[0].destination });
         expect(done.repo?.name).toBe('api');
+    });
+
+    it('refuses to clone over a folder left behind by a removed repo, naming the way out', async () => {
+        await insertProject('p1', 'ATL', { name: 'Dhe Quest', git_path: '/ws/dhe' });
+        await insertTestCredential();
+        const { startClone } = await import('../services/clone-runner.js');
+        const { serverWorkspacePath } = await import('../config.js');
+        const { mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+        const left = join(serverWorkspacePath(), 'dhe-quest-api');
+        mkdirSync(left, { recursive: true });
+        writeFileSync(join(left, 'README.md'), 'x');
+        try {
+            (startClone as ReturnType<typeof vi.fn>).mockClear();
+            const res = await app.inject({
+                method: 'POST',
+                url: '/api/projects/p1/repos',
+                payload: { mode: 'clone', name: 'api', repo_url: 'https://github.com/org/api', credential_id: 'cred-1' },
+            });
+            expect(res.statusCode).toBe(409);
+            expect(JSON.parse(res.body).error).toMatch(/already exists\. Link it with Advanced → Use existing folder/);
+            expect(startClone).not.toHaveBeenCalled();
+        } finally {
+            rmSync(left, { recursive: true, force: true });
+        }
     });
 
     it('passes the client-chosen clone_id to the runner, and refuses a malformed one', async () => {
