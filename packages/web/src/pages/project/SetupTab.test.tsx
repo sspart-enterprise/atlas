@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { makeProjectRepo } from '../../test-utils/factories.js';
+import { makeProject, makeProjectRepo } from '../../test-utils/factories.js';
 import { SetupTab, scriptSummary } from './SetupTab.js';
 import { Toast } from '../../components/Toast.js';
 import * as apiModule from '../../api/api.js';
@@ -128,10 +128,26 @@ describe('SetupTab — dialog', () => {
         fireEvent.click(within(dialog).getByRole('button', { name: 'Save scripts' }));
         expect(await screen.findByText('Setup scripts saved for api')).toBeInTheDocument();
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-        expect(body).toEqual({ setup_sh_body: 'npm ci\nnpm run build', setup_ps1_body: '' });
+        expect(body).toEqual({ setup_sh_body: 'npm ci\nnpm run build', setup_ps1_body: '', test_command: '' });
         await waitFor(() =>
             expect(screen.getByRole('button', { name: 'Edit setup scripts for api' })).toHaveTextContent('.sh · 2 lines')
         );
+    });
+
+    it('saves the repo test command alone, which makes the dialog dirty', async () => {
+        let body: unknown;
+        server.use(
+            mockRepos([repo({ id: 'r1', name: 'web' })]),
+            http.patch(`${BASE}/projects/${PROJECT_ID}/repos/r1`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json(repo({ id: 'r1', name: 'web', test_command: 'make test' }));
+            })
+        );
+        renderWithProviders(<SetupTab projectId={PROJECT_ID} />);
+        const dialog = await openRepo('web');
+        fireEvent.change(within(dialog).getByLabelText('Test command'), { target: { value: 'make test' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save scripts' }));
+        await waitFor(() => expect(body).toMatchObject({ test_command: 'make test' }));
     });
 
     it('a failed save keeps the dialog and the edits, and says why', async () => {
@@ -275,5 +291,22 @@ describe('SetupTab — dialog', () => {
         fireEvent.change(within(dialog).getByLabelText('Bash setup script'), { target: { value: 'x' } });
         fireEvent.click(within(dialog).getByRole('button', { name: 'Save scripts' }));
         expect(await within(dialog).findByText(/Could not save: unknown error/)).toBeInTheDocument();
+    });
+});
+
+describe('SetupTab — repo secrets', () => {
+    it("opens the repo's own Secrets, read from its repo route", async () => {
+        server.use(
+            mockRepos([repo()]),
+            http.get(`${BASE}/projects/${PROJECT_ID}`, () => HttpResponse.json(makeProject({ id: PROJECT_ID, name: 'Acme' }))),
+            http.get(`${BASE}/projects/${PROJECT_ID}/repos/r1/env`, () =>
+                HttpResponse.json({ vars: [{ key: 'REPO_ONLY', updated_at: '2026-01-01T00:00:00Z', has_value: true }] })
+            )
+        );
+        renderWithProviders(<SetupTab projectId={PROJECT_ID} />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Secrets for atlas' }));
+        const dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByText('Repo Secrets')).toBeInTheDocument();
+        expect(await within(dialog).findByDisplayValue('REPO_ONLY')).toBeInTheDocument();
     });
 });

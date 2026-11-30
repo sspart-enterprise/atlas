@@ -8,8 +8,11 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import Skeleton from '@mui/material/Skeleton';
+import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import AddRounded from '@mui/icons-material/AddRounded';
@@ -17,18 +20,24 @@ import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import EditRounded from '@mui/icons-material/EditRounded';
 import SyncRounded from '@mui/icons-material/SyncRounded';
 import type { ILinearSource, IProject } from '@atlas/shared';
+import { Link as RouterLink } from 'react-router-dom';
 import {
     useClearLinearKey,
     useCreateLinearSource,
     useDeleteLinearSource,
+    useDeleteMyLinearQuery,
     useLinearConnection,
     useLinearSources,
     useLinearTeams,
+    useMyLinearQuery,
     useSetLinearKey,
+    useSetMyLinearQuery,
     useSyncLinear,
+    useTestMyLinearQuery,
     useUpdateLinearSource,
 } from '../../hooks/useLinear.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
+import { useLinearConnected } from '../../hooks/useConnections.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
@@ -36,14 +45,22 @@ import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
 
 const MONO = '"JetBrains Mono", monospace';
+const ASSIGNED_TO_ME = '{"assignee":{"isMe":{"eq":true}}}';
+const FILTER_DOCS = 'https://linear.app/developers/filtering';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
-/** A project's Linear sources (ADR 0046): one team + labels + repos + optional workflow per row, on the org's one key. */
+/**
+ * A project's Linear sources (ADR 0046): one team + labels + repos + optional workflow per row, on the org's one key.
+ * A personal source is a scope each member adds their own IssueFilter to; a member who isn't a project admin sees
+ * only those, and the card hides when there are none.
+ */
 export function ProjectLinearCard({ project }: { project: IProject }) {
     const projectId = project.id;
-    const { canAdmin } = useProjectRole(projectId);
+    const { canAdmin, canWrite } = useProjectRole(projectId);
+    const linearConnected = useLinearConnected();
     const orgAdmin = useCurrentUser()?.org_role === 'admin';
     const { data: conn } = useLinearConnection();
     const { data: sources, isLoading, error } = useLinearSources(projectId);
@@ -62,6 +79,8 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
     const configured = conn?.configured === true;
     const repoName = (id: string) => repos.find((r) => r.id === id)?.name ?? id;
     const workflowName = (id: string | null) => (id ? (workflows.find((w) => w.id === id)?.name ?? id) : null);
+    const shown = canAdmin ? sources : sources?.filter((s) => s.personal);
+    const taskWorkflows = workflows.filter((w) => w.input_kind === 'item' && (!w.project_id || w.project_id === projectId));
     const connectedLine = `Connected${conn?.workspace_name ? ` to ${conn.workspace_name}` : ''}${conn?.key_owner_name ? ` as ${conn.key_owner_name}` : ''}`;
 
     async function confirmRemove() {
@@ -94,6 +113,8 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
             toast.show({ message: errText(e, 'Sync failed') });
         }
     }
+
+    if (!canAdmin && !shown?.length) return null;
 
     return (
         <Box
@@ -163,6 +184,12 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
                     )}
                 </Box>
             )}
+            {canWrite && !linearConnected && shown?.some((s) => s.personal) && (
+                <Alert severity="info" sx={{ mb: 3 }}>
+                    Connect Linear in <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink> to sync
+                    your own filter: it runs as you.
+                </Alert>
+            )}
             {conn && !configured && !orgAdmin && (
                 <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
                     An org admin has to connect Linear first.
@@ -171,13 +198,13 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
 
             {isLoading && <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />}
             {error && <Alert severity="error">{errText(error, 'Could not load the sources')}</Alert>}
-            {sources?.length === 0 && (
+            {shown?.length === 0 && (
                 <Typography sx={{ py: 4, textAlign: 'center', fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
                     No Linear sources yet.
                 </Typography>
             )}
 
-            {sources?.map((s) => (
+            {shown?.map((s) => (
                 <Box
                     key={s.id}
                     data-testid={`linear-source-${s.id}`}
@@ -204,13 +231,16 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
                             ))}
                         </Box>
                         <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
-                            {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} · Syncs as{' '}
-                            {s.owner_name ?? 'nobody'}
+                            {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} ·{' '}
+                            {s.personal ? 'Personal: each member adds their own filter' : `Syncs as ${s.owner_name ?? 'nobody'}`}
                         </Typography>
                         {s.last_sync_ok === false && s.last_sync_message && (
                             <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 0.5 }}>
                                 {s.last_sync_message}
                             </Typography>
+                        )}
+                        {s.personal && canWrite && (
+                            <MyFilterRow sourceId={s.id} teamWorkflow={workflowName(s.workflow_id)} options={taskWorkflows} />
                         )}
                     </Box>
                     {canAdmin && (
@@ -263,6 +293,45 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
                 onConfirm={() => void confirmDisconnect()}
             />
         </Box>
+    );
+}
+
+/** A member's own IssueFilter on a personal source: ANDed with the team + labels, run with their OAuth token, imports Tasks they own. */
+function MyFilterRow({ sourceId, teamWorkflow, options }: { sourceId: number; teamWorkflow: string | null; options: TrackerWorkflowOption[] }) {
+    const { data: saved, isLoading } = useMyLinearQuery(sourceId);
+    const set = useSetMyLinearQuery(sourceId);
+    const del = useDeleteMyLinearQuery(sourceId);
+    const test = useTestMyLinearQuery(sourceId);
+    return isLoading ? null : (
+        <MyTrackerQueryForm
+            key={`${saved?.filter ?? ''}|${saved?.workflow_id ?? ''}`}
+            testId={`linear-my-query-${sourceId}`}
+            saved={saved ? { query: saved.filter, workflow_id: saved.workflow_id } : null}
+            placeholder={ASSIGNED_TO_ME}
+            helperText={
+                <>
+                    A Linear{' '}
+                    <Link href={FILTER_DOCS} target="_blank" rel="noreferrer">
+                        IssueFilter
+                    </Link>{' '}
+                    as JSON, ANDed with the source&apos;s team and labels and run as you. You own the Tasks it imports.
+                </>
+            }
+            presets={[{ label: 'Assigned to me', query: ASSIGNED_TO_ME }]}
+            teamWorkflow={teamWorkflow}
+            options={options}
+            onSave={(filter, workflow_id) => set.mutateAsync({ filter, workflow_id })}
+            onRemove={() => del.mutateAsync()}
+            onTest={async (filter) => {
+                const r = await test.mutateAsync(filter);
+                return { count: r.count, capped: r.count_capped, matches: r.items.map((i) => ({ label: i.identifier, owned_by: i.owned_by })) };
+            }}
+            footer={
+                saved?.last_sync_ok === false && saved.last_sync_message ? (
+                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 1 }}>{saved.last_sync_message}</Typography>
+                ) : null
+            }
+        />
     );
 }
 
@@ -323,6 +392,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
     // Null until the user picks: pre-filled with every repo (as the Jira dialog is), even when repos load after opening.
     const [repoIds, setRepoIds] = useState<string[] | null>(source?.repo_ids ?? null);
     const [workflowId, setWorkflowId] = useState(source?.workflow_id ?? '');
+    const [personal, setPersonal] = useState(source?.personal ?? false);
     const [error, setError] = useState<string | null>(null);
 
     const options = workflows.filter((w) => w.input_kind === 'item' && (!w.project_id || w.project_id === projectId));
@@ -331,7 +401,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
     const effectiveRepos = repoIds ?? repos.map((r) => r.id);
     const tooLong = labels.filter((l) => l.length > 50);
     const canSave =
-        labels.length > 0 &&
+        (personal || labels.length > 0) &&
         labels.length <= 10 &&
         tooLong.length === 0 &&
         effectiveRepos.length > 0 &&
@@ -342,8 +412,8 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
         setError(null);
         const wf = workflowId || null;
         try {
-            if (source) await update.mutateAsync({ id: source.id, data: { labels, workflow_id: wf, repo_ids: effectiveRepos } });
-            else await create.mutateAsync({ team_id: effectiveTeam, labels, workflow_id: wf, repo_ids: effectiveRepos });
+            if (source) await update.mutateAsync({ id: source.id, data: { labels, workflow_id: wf, repo_ids: effectiveRepos, personal } });
+            else await create.mutateAsync({ team_id: effectiveTeam, labels, workflow_id: wf, repo_ids: effectiveRepos, personal });
             toast.show({ message: source ? 'Source saved' : 'Source added' });
             onClose();
         } catch (e) {
@@ -393,7 +463,9 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                             helperText={
                                 tooLong.length > 0
                                     ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
-                                    : 'An issue must carry all of these.'
+                                    : personal
+                                      ? 'Optional on a personal source: an issue must carry all of these.'
+                                      : 'An issue must carry all of these.'
                             }
                         />
                     )}
@@ -432,6 +504,10 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                         </MenuItem>
                     ))}
                 </TextField>
+                <FormControlLabel
+                    control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
+                    label="Personal: each member adds their own filter, run as them"
+                />
                 {error && <Alert severity="error">{error}</Alert>}
             </DialogContent>
             <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>

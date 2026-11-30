@@ -167,8 +167,8 @@ export async function jiraRoutes(app: FastifyInstance) {
     });
 
     app.put('/api/jira/sources/:id/my-query', async (req, reply) => {
-        const { jql } = SetJiraUserQuerySchema.parse(req.body);
-        return reply.send(await jiraSync.setMyQuery(requireUser(req).id, sourceId(req.params), jql));
+        const { jql, workflow_id } = SetJiraUserQuerySchema.parse(req.body);
+        return reply.send(await jiraSync.setMyQuery(requireUser(req).id, sourceId(req.params), jql, workflow_id));
     });
 
     app.delete('/api/jira/sources/:id/my-query', async (req, reply) => {

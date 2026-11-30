@@ -33,6 +33,7 @@ const SOURCE: IAzdoSource = {
     last_sync_at: null,
     last_sync_ok: null,
     last_sync_message: null,
+    personal: false,
 };
 
 type Role = 'org-admin' | 'project-admin' | 'member';
@@ -60,6 +61,8 @@ function mock({
             HttpResponse.json([{ user_id: 'u-me', role: role === 'member' ? 'member' : 'admin' }]),
         ),
         http.get(`${BASE}/azdo/connection`, () => HttpResponse.json(connection)),
+        http.get(`${BASE}/me/connections`, () => HttpResponse.json([])),
+        http.get(`${BASE}/azdo/sources/:id/my-query`, () => HttpResponse.json({ error: 'No query yet' }, { status: 404 })),
         http.put(`${BASE}/azdo/connection`, async ({ request }) => {
             calls.keys.push(await request.json());
             connection = CONNECTED;
@@ -219,9 +222,10 @@ describe('ProjectAzdoCard', () => {
         expect(row.getByText('Delivery · Done sets Closed · Syncs as Alice')).toBeInTheDocument();
     });
 
-    it('a member sees sources but no Add, Sync now or row menu', async () => {
-        mock({ role: 'member', sources: [{ ...SOURCE, workflow_id: null, owner_name: null }] });
-        expect(await screen.findByText('No workflow: Tasks stay Draft · Done sets Closed · Syncs as nobody')).toBeInTheDocument();
+    it('a member sees only personal sources, with no Add, Sync now or row menu', async () => {
+        mock({ role: 'member', sources: [{ ...SOURCE, workflow_id: null, owner_name: null, personal: true }, { ...SOURCE, id: 8, area_path: 'Team only' }] });
+        expect(await screen.findByText('No workflow: Tasks stay Draft · Done sets Closed · Personal: each member adds their own query')).toBeInTheDocument();
+        expect(screen.queryByText('Team only')).toBeNull();
         await waitFor(() => expect(screen.queryByRole('button', { name: /Add Azure DevOps source/ })).toBeNull());
         expect(screen.queryByRole('button', { name: /Sync now/ })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Actions for source 7' })).toBeNull();
@@ -281,6 +285,7 @@ describe('ProjectAzdoCard', () => {
                     done_state: 'Shipped',
                     workflow_id: 'wf-1',
                     repo_ids: ['r-api', 'r-web'],
+                    personal: false,
                 },
             ]),
         );
@@ -343,7 +348,7 @@ describe('ProjectAzdoCard', () => {
         await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
         await waitFor(() =>
             expect(calls.patched).toEqual([
-                { area_path: 'Fabrikam\\Web', work_item_types: ['Task', 'Bug'], done_state: 'Closed', workflow_id: null, repo_ids: ['r-api'] },
+                { area_path: 'Fabrikam\\Web', work_item_types: ['Task', 'Bug'], done_state: 'Closed', workflow_id: null, repo_ids: ['r-api'], personal: false },
             ]),
         );
         expect(await screen.findByText('Source saved')).toBeInTheDocument();
@@ -366,5 +371,57 @@ describe('ProjectAzdoCard', () => {
         dialog = within(await screen.findByRole('dialog'));
         await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
         expect(await screen.findByText('Locked')).toBeInTheDocument();
+    });
+});
+
+describe('ProjectAzdoCard — personal sources', () => {
+    it('a member is told to connect Azure DevOps, tests their clause (owned by) and saves it with their workflow', async () => {
+        const saved: unknown[] = [];
+        server.use(
+            http.post(`${BASE}/azdo/sources/7/my-query/test`, () =>
+                HttpResponse.json({
+                    wiql: 'x',
+                    count: 2,
+                    items: [
+                        { id: 12, title: 'a', owned_by: null },
+                        { id: 13, title: 'b', owned_by: 'Ann' },
+                    ],
+                }),
+            ),
+            http.put(`${BASE}/azdo/sources/7/my-query`, async ({ request }) => {
+                const body = (await request.json()) as { wiql: string; workflow_id: string | null };
+                saved.push(body);
+                return HttpResponse.json({ source_id: 7, ...body, last_sync_at: null, last_sync_ok: null, last_sync_message: null, created_at: '2026-11-30T00:00:00.000Z' });
+            }),
+        );
+        mock({ role: 'member', sources: [{ ...SOURCE, personal: true }] });
+        expect(await screen.findByText(/to\s+sync your own query/)).toBeInTheDocument();
+        await userEvent.click(await screen.findByRole('textbox', { name: 'My query' }));
+        await userEvent.paste('[System.AssignedTo] = @Me');
+        await userEvent.click(screen.getByRole('button', { name: 'Test' }));
+        expect(await screen.findByText(/matches: AB#12, AB#13 \(owned by Ann\)/)).toBeInTheDocument();
+        await userEvent.click(screen.getByLabelText('My workflow'));
+        const listbox = within(await screen.findByRole('listbox'));
+        expect(listbox.getByText('Team workflow (Delivery)')).toBeInTheDocument();
+        await userEvent.click(listbox.getByText('Delivery'));
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(saved).toEqual([{ wiql: '[System.AssignedTo] = @Me', workflow_id: 'wf-1' }]));
+    });
+
+    it('a member with no personal source sees no card', async () => {
+        mock({ role: 'member', sources: [SOURCE] });
+        await waitFor(() => expect(screen.queryByTestId('project-azdo-card')).toBeNull());
+        await new Promise((r) => setTimeout(r, 50));
+        expect(screen.queryByTestId('project-azdo-card')).toBeNull();
+    });
+
+    it('an admin marks a new source personal', async () => {
+        const calls = mock({ sources: [] });
+        await userEvent.click(await screen.findByRole('button', { name: /Add Azure DevOps source/ }));
+        const dialog = within(await screen.findByRole('dialog'));
+        await waitFor(() => expect(dialog.getByLabelText('Done state')).toHaveTextContent('Closed'));
+        await userEvent.click(dialog.getByLabelText(/Personal: each member adds their own query/));
+        await userEvent.click(dialog.getByRole('button', { name: 'Add source' }));
+        await waitFor(() => expect(calls.created).toEqual([expect.objectContaining({ personal: true })]));
     });
 });

@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as OAuthConnections from './oauth-connections.js';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => undefined,
@@ -6,6 +7,16 @@ vi.mock('../routes/events.js', () => ({
 }));
 const sendExternal = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('./external-notifications.js', () => ({ sendExternalForEach: sendExternal, sendExternalForNotification: vi.fn() }));
+// Members' Asana OAuth tokens and user gids (personal sources); a user absent here has not connected.
+const oauth = vi.hoisted(() => new Map<string, { token: string; gid: string }>());
+vi.mock('./oauth-connections.js', async (importOriginal) => ({
+    ...(await importOriginal<typeof OAuthConnections>()),
+    accessToken: vi.fn(async (userId: string) => oauth.get(userId)?.token ?? null),
+    connectedAccount: vi.fn(async (userId: string) => {
+        const a = oauth.get(userId);
+        return a ? { account_id: a.gid, account_name: userId } : null;
+    }),
+}));
 
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject, insertProjectRepo } from '../../tests/_items.js';
@@ -22,7 +33,9 @@ const URL_ = 'https://app.asana.com/0/proj-1/1200000000000012';
 
 type Op = 'me' | 'projects' | 'sections' | 'tasks' | 'story' | 'complete';
 let tasks: AsTask[];
-let calls: Array<{ op: Op; url: URL; body: unknown }>;
+let calls: Array<{ op: Op; url: URL; body: unknown; auth: string }>;
+/** Answers a write for this token with this failure (e.g. a member token without the write scopes). */
+let refuseFor: Map<string, [number, unknown]>;
 let posted: Array<{ gid: string; text: string }>;
 let completed: string[];
 /** A failure for an operation: [status, body] answered instead of the normal one. */
@@ -69,8 +82,9 @@ const fakeFetch = vi.fn(async (raw: string, init: RequestInit) => {
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
     if (!op) return json({ errors: [{ message: `unexpected ${init.method} ${path}` }] }, 400);
     const body = init.body ? (JSON.parse(String(init.body)) as { data: Record<string, unknown> }) : undefined;
-    calls.push({ op, url, body });
-    const f = fail.get(op);
+    const auth = String((init.headers as Record<string, string> | undefined)?.['Authorization'] ?? '');
+    calls.push({ op, url, body, auth });
+    const f = fail.get(op) ?? (op === 'story' || op === 'complete' ? refuseFor.get(auth) : undefined);
     if (f) return json(f[1], f[0]);
     const gid = path.split('/')[2] ?? '';
     switch (op) {
@@ -139,6 +153,8 @@ beforeEach(async () => {
     await connect();
     tasks = [];
     calls = [];
+    oauth.clear();
+    refuseFor = new Map();
     posted = [];
     completed = [];
     fail = new Map();
@@ -602,5 +618,155 @@ describe('connection and sources', () => {
         offline = false;
         for (let i = 0; i < 20; i++) await addSource();
         await expect(asanaSync.createSource(OWNER, 'p1', input)).rejects.toMatchObject({ status: 409, message: 'A project holds at most 20 Asana sources' });
+    });
+});
+
+describe('personal sources (migration 054)', () => {
+    const M1 = 'as-m1';
+    const M2 = 'as-m2';
+    const M3 = 'as-m3';
+    const ME = '{"assignee":"me","tags":[],"section":null}';
+
+    async function personalSetup(): Promise<number> {
+        for (const [id, name] of [[M1, 'Mia One'], [M2, 'Max Two'], [M3, 'Mo Three']] as const) {
+            await testDb.insertInto('users').values({ id, email: `${id}@test.atlas`, display_name: name, org_role: 'member' }).execute();
+            await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: id, role: 'member' } as never).execute();
+        }
+        await insertWorkflow('wf2', 'Quick');
+        const id = await addSource({ tags: [] });
+        await testDb.updateTable('asana_sources').set({ personal: true }).where('id', '=', id).execute();
+        return id;
+    }
+    const addQuery = (sourceId: number, userId: string, filter: string, workflowId: string | null = null) =>
+        testDb.insertInto('asana_user_queries').values({ source_id: sourceId, user_id: userId, filter, workflow_id: workflowId }).execute();
+    const queryRow = (userId: string) => testDb.selectFrom('asana_user_queries').selectAll().where('user_id', '=', userId).executeTakeFirstOrThrow();
+    const mine = (over: Partial<AsTask> = {}) => asTask({ assignee: { gid: 'g-m1' }, ...over });
+
+    it('expands into one pass per member on their own token, "me" is their Asana gid, their workflow, nothing for the creator', async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME, 'wf2');
+        oauth.set(M1, { token: 'tok-m1', gid: 'g-m1' });
+        oauth.set(OWNER, { token: 'tok-owner', gid: 'g-owner' });
+        tasks = [mine(), asTask({ gid: '1200000000000099', name: 'Not mine', assignee: { gid: 'g-other' } })];
+        expect(await asanaSync.syncProject('p1')).toMatchObject({ imported: 1, queued: 1 });
+        const task = await taskOf();
+        expect(task.owner_user_id).toBe(M1);
+        expect(task.workflow_id).toBe('wf2');
+        expect((await asRow()).owner_user_id).toBe(M1);
+        const lists = calls.filter((c) => c.op === 'tasks');
+        expect(lists.map((c) => c.auth)).toEqual(['Bearer tok-m1']);
+        expect(await queryRow(M1)).toMatchObject({ last_sync_ok: true, last_sync_message: expect.stringMatching(/^Imported 1/) });
+        expect((await queryRow(M1)).watermark).not.toBeNull();
+        // The next pass asks only for changes since the member's own watermark.
+        calls = [];
+        await sync();
+        expect(calls.find((c) => c.op === 'tasks')?.url.searchParams.get('modified_since')).not.toBeNull();
+    });
+
+    it('matches tags and a section by name or gid; the source scope still applies', async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, '{"assignee":null,"tags":["Urgent"],"section":"ready"}');
+        oauth.set(M1, { token: 'tok-m1', gid: 'g-m1' });
+        tasks = [
+            asTask({ tags: [{ name: 'urgent' }], memberships: [{ section: { gid: 'sec-ready', name: 'Ready' } }] }),
+            asTask({ gid: '1200000000000021', tags: [{ name: 'urgent' }], memberships: [{ section: { gid: 'sec-done', name: 'Done' } }] }),
+            asTask({ gid: '1200000000000022', tags: [], memberships: [{ section: { gid: 'sec-ready', name: 'Ready' } }] }),
+        ];
+        expect(await asanaSync.syncProject('p1')).toMatchObject({ imported: 1 });
+        expect((await asRow()).owner_user_id).toBe(M1);
+        expect(await asanaSync.testMyQuery(M1, id, '{"assignee":null,"tags":[],"section":"sec-done"}')).toMatchObject({ count: 1 });
+    });
+
+    it("a member's null workflow is the source's team workflow", async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME, null);
+        oauth.set(M1, { token: 'tok-m1', gid: 'g-m1' });
+        tasks = [mine()];
+        await sync();
+        expect((await taskOf()).workflow_id).toBe('wf');
+    });
+
+    it('skips a member without an Asana connection and says so on their query; the others still sync', async () => {
+        const id = await personalSetup();
+        await addQuery(id, M2, ME);
+        await addQuery(id, M1, ME);
+        oauth.set(M1, { token: 'tok-m1', gid: 'g-m1' });
+        tasks = [mine()];
+        await sync();
+        expect((await taskOf()).owner_user_id).toBe(M1);
+        expect(await queryRow(M2)).toMatchObject({ last_sync_ok: false, last_sync_message: 'Connect Asana in Settings → Connections to sync your query.', watermark: null });
+        expect(calls.filter((c) => c.op === 'tasks').map((c) => c.auth)).toEqual(['Bearer tok-m1']);
+        expect(await source(id)).toMatchObject({ last_sync_ok: true, last_sync_message: expect.stringContaining('1 member query skipped') });
+    });
+
+    it('one task is one Task: the first query wins; a viewer-only member is skipped', async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        await addQuery(id, M3, '{"assignee":null,"tags":["atlas"],"section":null}');
+        oauth.set(M1, { token: 'tok-m1', gid: 'g-m1' });
+        oauth.set(M3, { token: 'tok-m3', gid: 'g-m3' });
+        tasks = [mine()];
+        expect(await asanaSync.syncProject('p1')).toMatchObject({ imported: 1 });
+        expect((await taskOf()).owner_user_id).toBe(M1);
+        expect(await testDb.selectFrom('asana_tasks').select('id').execute()).toHaveLength(1);
+        await testDb.updateTable('project_members').set({ role: 'viewer' } as never).where('user_id', '=', M3).execute();
+        await sync();
+        expect((await queryRow(M3)).last_sync_message).toBe('Skipped: you can no longer own Tasks in this project.');
+    });
+
+    it("pushes a member's import with their own token; a refused member write falls back to the org token", async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        oauth.set(M1, { token: 'tok-m1', gid: 'g-m1' });
+        tasks = [mine()];
+        await sync();
+        expect(calls.filter((c) => c.op === 'story').map((c) => c.auth)).toEqual(['Bearer tok-m1']);
+        // A token connected before Atlas asked for stories:write / tasks:write gets a 403.
+        refuseFor.set('Bearer tok-m1', [403, { errors: [{ message: 'forbidden scope' }] }]);
+        calls = [];
+        await setStatus((await taskOf()).id, 'done');
+        await sync();
+        expect(calls.filter((c) => c.op === 'story' || c.op === 'complete').map((c) => `${c.op} ${c.auth}`)).toEqual([
+            'story Bearer tok-m1',
+            `story Bearer ${TOKEN}`,
+            'complete Bearer tok-m1',
+            `complete Bearer ${TOKEN}`,
+        ]);
+        expect(completed).toEqual([GID]);
+    });
+
+    it('my-query: needs a connection, workflow kept when omitted, team sources refused', async () => {
+        const id = await personalSetup();
+        await expect(asanaSync.setMyQuery(M1, id, ME)).rejects.toMatchObject({ status: 400, message: 'Connect Asana in Settings → Connections to sync your query.' });
+        oauth.set(M1, { token: 'tok-m1', gid: 'g-m1' });
+        fail.set('tasks', [403, { errors: [{ message: 'project: Forbidden' }] }]);
+        await expect(asanaSync.setMyQuery(M1, id, ME)).rejects.toMatchObject({ status: 400, message: 'Asana: project: Forbidden' });
+        fail.delete('tasks');
+        await expect(asanaSync.setMyQuery(M1, id, ME, 'nope')).rejects.toMatchObject({ status: 400, message: 'Workflow not found' });
+        expect(await asanaSync.setMyQuery(M1, id, ME, 'wf2')).toMatchObject({ source_id: id, filter: ME, workflow_id: 'wf2' });
+        expect(await asanaSync.setMyQuery(M1, id, '{"assignee":null,"tags":["x"],"section":null}')).toMatchObject({ workflow_id: 'wf2' });
+        expect(await asanaSync.setMyQuery(M1, id, ME, null)).toMatchObject({ workflow_id: null });
+        expect(await asanaSync.getMyQuery(M1, id)).toMatchObject({ filter: ME });
+        expect(await asanaSync.getMyQuery(M2, id)).toBeNull();
+        expect(await asanaSync.sourceSections(id)).toEqual([{ gid: 'sec-ready', name: 'Ready' }]);
+        expect(await asanaSync.deleteMyQuery(M1, id)).toBe(true);
+        expect(await asanaSync.deleteMyQuery(M1, id)).toBe(false);
+        const team = await addSource();
+        await expect(asanaSync.getMyQuery(M1, team)).rejects.toMatchObject({ status: 400 });
+        await expect(asanaSync.getMyQuery(M1, 99999)).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('test: count, first matches, and who already owns one', async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        oauth.set(M1, { token: 'tok-m1', gid: 'g-m1' });
+        oauth.set(M3, { token: 'tok-m3', gid: 'g-m3' });
+        tasks = [mine()];
+        await sync();
+        tasks = [mine(), asTask({ gid: '1200000000000013', name: 'Second' })];
+        const r = await asanaSync.testMyQuery(M3, id, '{"assignee":null,"tags":["atlas"],"section":null}');
+        expect(r).toEqual({ count: 2, tasks: [{ gid: GID, name: 'Add a --version flag', owned_by: 'Mia One' }, { gid: '1200000000000013', name: 'Second', owned_by: null }] });
+        expect((await asanaSync.testMyQuery(M1, id, undefined)).tasks[0]?.owned_by).toBeNull();
+        await expect(asanaSync.testMyQuery(M2, id, undefined)).rejects.toMatchObject({ status: 400, message: 'Enter your query first' });
     });
 });

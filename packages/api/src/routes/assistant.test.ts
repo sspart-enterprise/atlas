@@ -154,7 +154,9 @@ describe('Chat', () => {
         await app.inject({ method: 'POST', url: `/api/chat/conversations/${c.id}/messages`, payload: { content: 'hi' } });
         await vi.waitFor(async () => {
             const d = await conversationsService.get(c.id);
-            expect(d?.messages.at(-1)?.content).toBe("Sorry, I couldn't finish that: overloaded");
+            expect(d?.messages.at(-1)?.content).toBe(
+            "Sorry, I couldn't finish that: the AI provider returned an error. An admin can check Admin → Assistant.",
+        );
         });
     });
 

@@ -22,6 +22,18 @@ const COPY: Record<OAuthProvider, { title: string; subtitle: string }> = {
         title: 'GitHub',
         subtitle: 'Lets Atlas browse the repos you can see, and lets your runner sign the gh CLI in as you.',
     },
+    azure_devops: {
+        title: 'Azure DevOps',
+        subtitle: 'Sign in with your work Microsoft account so Atlas can read Azure Boards work items as you.',
+    },
+    linear: {
+        title: 'Linear',
+        subtitle: 'Lets Atlas read your Linear issues as you.',
+    },
+    asana: {
+        title: 'Asana',
+        subtitle: 'Lets Atlas read your Asana tasks, including the ones assigned to you, and comment on and complete the ones it imports for you.',
+    },
 };
 
 // The callback lands here with ?connected= or ?error=; the reason itself stays in the server log.
@@ -30,7 +42,7 @@ const ERRORS: Record<string, string> = {
     oauth_failed: 'The connection did not complete. Try again, or ask an org admin to check the server log.',
 };
 
-/** Settings → Connections (ADR 0057): one-click OAuth for Atlassian and GitHub. */
+/** Settings → Connections (ADR 0057): one-click OAuth for Atlassian, GitHub, Azure DevOps, Linear and Asana. */
 export function ConnectionsTab() {
     const { data, error } = useConnections();
     const [params] = useSearchParams();
@@ -45,7 +57,7 @@ export function ConnectionsTab() {
             )}
             {done && !err && (
                 <Alert severity="success" sx={{ mb: 4 }}>
-                    {done === 'github' ? 'GitHub' : 'Atlassian'} connected.
+                    {COPY[done as OAuthProvider]?.title ?? 'Account'} connected.
                 </Alert>
             )}
             {error && <Alert severity="error">{error.message}</Alert>}
@@ -95,11 +107,13 @@ function ConnectionCard({ c }: { c: IUserConnection }) {
                             disconnect.mutate(c.provider, {
                                 onSuccess: () =>
                                     toast.show({
-                                        // Atlassian has no revoke API: the grant stays listed on their side.
+                                        // Atlassian and Entra ID have no revoke API: the grant stays listed on their side.
                                         message:
                                             c.provider === 'atlassian'
                                                 ? 'Atlassian disconnected. To remove Atlas there too, open your Atlassian account → Connected apps.'
-                                                : `${copy.title} disconnected`,
+                                                : c.provider === 'azure_devops'
+                                                  ? 'Azure DevOps disconnected. To remove Atlas there too, open myapps.microsoft.com.'
+                                                  : `${copy.title} disconnected`,
                                     }),
                                 onError: (e) => toast.show({ message: e.message }),
                             })

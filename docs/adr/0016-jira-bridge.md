@@ -192,5 +192,10 @@ meant pasting an API token.
   personal Jira sources, each with a **My query** row (JQL, Test with the match count, Save,
   Remove). Admins get a **Personal — each member adds their own query** switch in the source
   dialog.
+- **My workflow** (migration `046_jira_user_query_workflow`): a member's query may name its own
+  workflow (`jira_user_queries.workflow_id`, any Task workflow of the project or a global one);
+  null keeps the source's team workflow. Repos still come from the source. Workflows have no
+  owner, so "my own workflow" is one in the project the member chose. Test names who already
+  owns a matching issue's Task (`owned_by`), since one issue stays one Task.
 
 **Consequences.** JQL allows `ORDER BY` only at the end, so `personalJql` lifts a trailing `ORDER BY` out of the scope and out of the member's query and appends one after the composed filter; the member's wins. The split is at the last `ORDER BY` outside quotes, so a quoted field (`ORDER BY "Story Points"`) is lifted and a quoted value containing the words is left alone.

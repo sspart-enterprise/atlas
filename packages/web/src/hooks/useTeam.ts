@@ -69,7 +69,7 @@ export function useCreateUser() {
 export function useUpdateUser() {
     const invalidate = useInvalidateUsers();
     return useMutation({
-        mutationFn: ({ id, ...data }: { id: string; org_role?: OrgRole; status?: UserStatus; manager_id?: string | null }) =>
+        mutationFn: ({ id, ...data }: { id: string; org_role?: OrgRole; status?: UserStatus; manager_id?: string | null; password?: string }) =>
             api.admin.updateUser(id, data),
         onSuccess: invalidate,
     });

@@ -9,7 +9,7 @@ import { encrypt } from './crypto.js';
 import { getOrgSettings } from './org-settings.js';
 import { parseIdpMetadata, samlCertInfo } from './saml-metadata.js';
 import { hashPassword, verifyPassword } from './passwords.js';
-import { createSession } from './sessions.js';
+import { createSession, deleteUserSessions } from './sessions.js';
 import { findUserByEmail, type UserRow } from './users.js';
 
 const INVALID_LOGIN = 'Invalid email or password';
@@ -91,6 +91,37 @@ export async function loginLocal(
     await db.updateTable('users').set({ last_login_at: new Date().toISOString() }).where('id', '=', user.id).execute();
     await writeAudit({ user_id: user.id, action: 'auth.login', detail: { method: 'local' }, ip: meta.ip });
     return { user, session: await createSession(user.id, meta) };
+}
+
+/**
+ * The signed-in person replaces their own password: the current one is checked
+ * (a wrong one counts toward the sign-in lockout), every session ends, and a
+ * fresh one is returned so this browser stays signed in.
+ */
+export async function changePassword(
+    user: UserRow,
+    current: string,
+    next: string,
+    meta: { ip: string | null; user_agent: string | null },
+): Promise<{ token: string; expires_at: Date }> {
+    const key = `${meta.ip ?? '-'}|${user.email}`;
+    if ((await recentFailures(key)) >= MAX_FAILURES) {
+        throw new ApiError('rate_limited', 'Too many failed attempts. Try again in 15 minutes.', 429);
+    }
+    if (!user.password_hash) throw new ApiError('conflict', 'You sign in with SSO; there is no password to change', 409);
+    if (!(await verifyPassword(current, user.password_hash))) {
+        await recordFailure(key);
+        throw new ApiError('validation_error', 'Your current password is wrong', 400);
+    }
+    if (current === next) throw new ApiError('validation_error', 'Choose a password different from the current one', 400);
+    await db
+        .updateTable('users')
+        .set({ password_hash: await hashPassword(next), must_change_password: false })
+        .where('id', '=', user.id)
+        .execute();
+    await deleteUserSessions(user.id);
+    await writeAudit({ user_id: user.id, action: 'auth.password_change', ip: meta.ip });
+    return createSession(user.id, meta);
 }
 
 export async function updateSso(

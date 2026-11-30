@@ -27,7 +27,7 @@ You run in the same workflow worktree Automation just committed to, on the Task'
 
 4. **`not automated:` comment assertion.** Walk the QA sub-task's comments (the `comments` field on the `mcp__atlas__get_item` envelope or the thread in `.atlas/current-task.md`). There MUST be at least one comment from `agent-automation` whose body starts with `not automated:` and lists every `automation-no` row by `Summary`. Missing or incomplete → revision with reason `missing_not_automated_comment`.
 
-5. **Build verification.** `pnpm -r typecheck` and `pnpm -r lint` on the new test files. Red → revision with reason `build_red_on_pr_head`.
+5. **Build verification.** The repo's declared typecheck and lint commands (whatever `package.json`, the `Makefile`, `pyproject.toml` or the CI workflow declares; skip either when none is declared) on the new test files. For the test suite: Use the repo's declared Test command from `.atlas/current-task.md` (its `## Test command` section, or the Test command column of `## Repositories`) when present; otherwise infer it from `package.json`, the `Makefile`, `pyproject.toml` or the CI workflow. Red → revision with reason `build_red_on_pr_head`.
 
 6. **Anti-pattern scan** on new tests in the diff:
    - No `sleep` / `waitForTimeout` / hard-coded `setTimeout`.

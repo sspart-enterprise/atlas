@@ -365,12 +365,19 @@ export interface UpdateOAuthAppsInput {
     atlassian_secret?: string;
     github_client_id?: string | null;
     github_secret?: string;
+    azure_devops_client_id?: string | null;
+    azure_devops_secret?: string;
+    azure_devops_tenant?: string | null;
+    linear_client_id?: string | null;
+    linear_secret?: string;
+    asana_client_id?: string | null;
+    asana_secret?: string;
 }
-export type LinearSourceInput = Pick<ILinearSource, 'team_id' | 'labels' | 'workflow_id' | 'repo_ids'>;
-export type AsanaSourceInput = Pick<IAsanaSource, 'asana_project_gid' | 'section_gid' | 'tags' | 'workflow_id' | 'repo_ids'>;
+export type LinearSourceInput = Pick<ILinearSource, 'team_id' | 'labels' | 'workflow_id' | 'repo_ids' | 'personal'>;
+export type AsanaSourceInput = Pick<IAsanaSource, 'asana_project_gid' | 'section_gid' | 'tags' | 'workflow_id' | 'repo_ids' | 'personal'>;
 export type AzdoSourceInput = Pick<
     IAzdoSource,
-    'azdo_project_id' | 'area_path' | 'work_item_types' | 'done_state' | 'workflow_id' | 'repo_ids'
+    'azdo_project_id' | 'area_path' | 'work_item_types' | 'done_state' | 'workflow_id' | 'repo_ids' | 'personal'
 >;
 
 const get = <T>(path: string) => request<T>(path);
@@ -443,6 +450,8 @@ const issueSourcesApi = (kind: 'github' | 'gitlab') => ({
     sync: (projectId: string) =>
         post<IGithubIssuesSyncResult>(`/projects/${projectId}/${kind}-issues-sync`, {}),
 });
+
+const envBase = (id: string, repoId: string | null) => (repoId ? `/projects/${id}/repos/${repoId}` : `/projects/${id}`);
 
 export const api = {
     health: () => get<{ status: string }>('/health'),
@@ -523,7 +532,8 @@ export const api = {
                 if (err instanceof AtlasApiError && err.status === 404) return null;
                 throw err;
             }),
-        setMyQuery: (id: number, jql: string) => put<IJiraUserQuery>(`/jira/sources/${id}/my-query`, { jql }),
+        setMyQuery: (id: number, q: { jql: string; workflow_id: string | null }) =>
+            put<IJiraUserQuery>(`/jira/sources/${id}/my-query`, q),
         deleteMyQuery: (id: number) => del(`/jira/sources/${id}/my-query`),
         testMyQuery: (id: number, jql?: string) =>
             post<IJiraQueryTestResult>(`/jira/sources/${id}/my-query/test`, jql ? { jql } : {}),
@@ -553,6 +563,8 @@ export const api = {
         config: () => get<IAuthConfig>('/auth/config'),
         login: (data: LoginInput) => post<IUser>('/auth/login', data),
         logout: () => post<void>('/auth/logout', {}),
+        changePassword: (data: { current_password: string; new_password: string }) =>
+            post<void>('/auth/password', data),
         me: () => get<IUser>('/auth/me'),
     },
 
@@ -565,7 +577,7 @@ export const api = {
         users: () => get<IUser[]>('/admin/users'),
         createUser: (data: { email: string; display_name: string; org_role: OrgRole; password?: string }) =>
             post<IUser>('/admin/users', data),
-        updateUser: (id: string, data: { org_role?: OrgRole; status?: UserStatus; manager_id?: string | null }) =>
+        updateUser: (id: string, data: { org_role?: OrgRole; status?: UserStatus; manager_id?: string | null; password?: string }) =>
             patch<IUser>(`/admin/users/${encodeURIComponent(id)}`, data),
         audit: (opts: { before?: string; action?: string; from?: string; to?: string } = {}) => {
             const qs = new URLSearchParams();
@@ -944,6 +956,7 @@ export const api = {
                 setup_ps1_body?: string;
                 max_concurrent_tasks?: number;
                 branch_url_template?: string | null;
+                test_command?: string | null;
             }
         ) => patch<IProjectRepo>(`/projects/${id}/repos/${repoId}`, data),
         removeRepo: (id: string, repoId: string) => del(`/projects/${id}/repos/${repoId}`),
@@ -958,18 +971,23 @@ export const api = {
         // read model. UI components should check `has_value` (or the
         // dedicated reveal endpoint) — the optional `value` slot is a
         // compile-safety cushion, not a data path.
-        getEnv: (id: string) =>
+        // `repoId` addresses that repo's own tier (repo > project > shared).
+        getEnv: (id: string, repoId: string | null = null) =>
             get<{
                 vars: Array<{ key: string; updated_at?: string; has_value?: true; value?: string }>;
-            }>(`/projects/${id}/env`),
-        revealEnv: (id: string, key: string) =>
+            }>(`${envBase(id, repoId)}/env`),
+        revealEnv: (id: string, key: string, repoId: string | null = null) =>
             get<{ key: string; value: string }>(
-                `/projects/${id}/env/${encodeURIComponent(key)}/value`
+                `${envBase(id, repoId)}/env/${encodeURIComponent(key)}/value`
             ),
-        saveEnv: (id: string, vars: Array<{ key: string; value: string } | { key: string; keep: string }>) =>
+        saveEnv: (
+            id: string,
+            vars: Array<{ key: string; value: string } | { key: string; keep: string }>,
+            repoId: string | null = null,
+        ) =>
             put<{
                 vars: Array<{ key: string; updated_at?: string; has_value?: true; value?: string }>;
-            }>(`/projects/${id}/env`, { vars }),
+            }>(`${envBase(id, repoId)}/env`, { vars }),
     },
 
     // 2026-06-10 — Global tier of the two-scope secrets model. Edited

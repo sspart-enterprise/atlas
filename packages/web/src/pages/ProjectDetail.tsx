@@ -474,7 +474,17 @@ export function ProjectDetail() {
                         <ProjectReposCard project={project} displayId={displayId} />
                     )}
                     <Suspense fallback={null}>
-                        {currentTab === 'jira' && !canAdmin && <ProjectJiraCard project={project} />}
+                        {currentTab === 'jira' && !canAdmin && (
+                            <>
+                                <ProjectJiraCard project={project} />
+                                {/* Hidden unless the project has a personal Linear source. */}
+                                <ProjectLinearCard project={project} />
+                                {/* Hidden unless the project has a personal Azure DevOps source. */}
+                                <ProjectAzdoCard project={project} />
+                                {/* Hidden unless the project has a personal Asana source. */}
+                                <ProjectAsanaCard project={project} />
+                            </>
+                        )}
                         {currentTab === 'jira' && canAdmin && (
                             <>
                                 <ProjectGithubIssuesCard project={project} />

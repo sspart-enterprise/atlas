@@ -84,6 +84,9 @@ async function resolved(): Promise<IResolved> {
     return { provider: r.assistant_provider, model: r.assistant_model ?? DEFAULT_MODEL[r.assistant_provider], apiKey };
 }
 
+// Chat is a low-effort route; effort is a 400 on models before Opus 4.5 / Sonnet 4.6 (an admin may pick any id).
+const EFFORT_MODELS = /^claude-(opus-4-[5-9]|sonnet-4-6|(opus|sonnet|haiku|fable|mythos)-5)/;
+
 type ModelFactory = (c: IResolved) => BaseChatModel;
 
 const realModel: ModelFactory = (c) =>
@@ -92,7 +95,7 @@ const realModel: ModelFactory = (c) =>
         ? new ChatOpenAI({ model: c.model, apiKey: 'ollama', configuration: { baseURL: `${ollamaBaseUrl().replace(/\/$/, '')}/v1` } })
         : c.provider === 'openai'
         ? new ChatOpenAI({ model: c.model, apiKey: c.apiKey, ...(process.env['ATLAS_OPENAI_BASE_URL'] ? { configuration: { baseURL: process.env['ATLAS_OPENAI_BASE_URL'] } } : {}) })
-        : new ChatAnthropic({ model: c.model, apiKey: c.apiKey, ...(process.env['ATLAS_ANTHROPIC_BASE_URL'] ? { anthropicApiUrl: process.env['ATLAS_ANTHROPIC_BASE_URL'] } : {}) });
+        : new ChatAnthropic({ model: c.model, apiKey: c.apiKey, ...(EFFORT_MODELS.test(c.model) ? { outputConfig: { effort: 'low' as const } } : {}), ...(process.env['ATLAS_ANTHROPIC_BASE_URL'] ? { anthropicApiUrl: process.env['ATLAS_ANTHROPIC_BASE_URL'] } : {}) });
 
 let factory: ModelFactory = realModel;
 

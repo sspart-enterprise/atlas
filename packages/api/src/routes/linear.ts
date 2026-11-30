@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { CreateLinearSourceSchema, SetLinearConnectionSchema, UpdateLinearSourceSchema } from '@atlas/shared';
+import { CreateLinearSourceSchema, SetLinearConnectionSchema, SetLinearUserQuerySchema, TestLinearUserQuerySchema, UpdateLinearSourceSchema } from '@atlas/shared';
 import { auditFrom } from '../services/audit.js';
 import { linearSync } from '../services/linear-sync.js';
 import { requireUser } from '../services/principal.js';
@@ -79,5 +79,31 @@ export async function linearRoutes(app: FastifyInstance) {
         const { projectId } = req.params as { projectId: string };
         if (!(await projectExists(projectId, reply))) return;
         return reply.send(await linearSync.syncProject(projectId));
+    });
+
+    // ── A member's own filter on a personal source (always the caller's row) ──
+    const sourceId = (params: unknown) => Number((params as { id: string }).id);
+
+    app.get('/api/linear/sources/:id/my-query', async (req, reply) => {
+        const q = await linearSync.getMyQuery(requireUser(req).id, sourceId(req.params));
+        if (!q) return reply.status(404).send({ error: 'No filter yet', kind: 'not_found' });
+        return reply.send(q);
+    });
+
+    app.put('/api/linear/sources/:id/my-query', async (req, reply) => {
+        const { filter, workflow_id } = SetLinearUserQuerySchema.parse(req.body);
+        return reply.send(await linearSync.setMyQuery(requireUser(req).id, sourceId(req.params), filter, workflow_id));
+    });
+
+    app.delete('/api/linear/sources/:id/my-query', async (req, reply) => {
+        if (!(await linearSync.deleteMyQuery(requireUser(req).id, sourceId(req.params)))) {
+            return reply.status(404).send({ error: 'No filter yet', kind: 'not_found' });
+        }
+        return reply.status(204).send();
+    });
+
+    app.post('/api/linear/sources/:id/my-query/test', async (req, reply) => {
+        const { filter } = TestLinearUserQuerySchema.parse(req.body ?? {});
+        return reply.send(await linearSync.testMyQuery(requireUser(req).id, sourceId(req.params), filter));
     });
 }

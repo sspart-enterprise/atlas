@@ -54,3 +54,12 @@ A runner's stored output was masked only by the runner (`agent_runs.output_text`
 - Entra group overage and the any-host `gh` login probe are known limits, covered by pilot steps P1 and P3. A person removed from the IdP admin group keeps admin until their groups can be read.
 - One GitHub host per install; `ATLAS_EXECUTION=local` is github.com-only.
 - No runner-protocol change; `RUNNER_PROTOCOL_VERSION` is unchanged.
+
+## Amendment (2026-11): per-repo secrets
+
+A project with several repos needed different values for one key (each repo's own `DATABASE_URL`). Secrets gain a third tier, `repo_env_vars` (migration 049; `repo_id` → `project_repos` ON DELETE CASCADE, `UNIQUE (repo_id, key)`, AES-256-GCM like the project tier).
+
+- **Precedence:** a repo's setup script substitutes `${variable.KEY}` from repo > project > org (`setupScriptFor` merges the three; `mergeSecrets` takes the tiers in order). Another repo's values never apply.
+- **Masking:** decision 1 is unchanged (a job carries only what its scripts reference, which now may be a repo value). Decision 2's full server-side set is org + project + **every repo secret of the project**, appended rather than merged so two repos holding one key both mask (`secretValues`, the verification gate).
+- **Routes:** `GET` / `PUT /api/projects/:id/repos/:repoId/env` and `GET /api/projects/:id/repos/:repoId/env/:key/value`, project admin, 404 for a repo that is not the project's. Decision 3 extends to them: the reveal is `noRunToken`, the write `noRunWrite`. Audit rows reuse `secret.update` / `secret.reveal` on the project with `scope: 'repo', repo_id`.
+

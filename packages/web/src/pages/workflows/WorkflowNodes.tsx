@@ -455,7 +455,7 @@ function ScriptNode({ id, data, selected }: NodeProps<WfNode>) {
             />
             <Box sx={{ minWidth: 0, pr: 8 }}>
                 <Title>{data.label?.trim() || 'Script'}</Title>
-                <Caption>{command ? command.split('\n')[0] : 'Needs a command'}</Caption>
+                <Caption>{command ? command.split('\n')[0] : 'Repo test command'}</Caption>
             </Box>
         </NodeShell>
     );

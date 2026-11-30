@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from '@fastify/websocket';
 import { RunnerApproveSchema, RunnerDeviceCodeSchema, RunnerDeviceTokenSchema, UpdateRunnerSchema } from '@atlas/shared';
 import { viewerOf, visibleProjectIds } from '../services/authz.js';
-import { requireOrgAdmin, requireUser } from '../services/principal.js';
+import { actingUserId, requireOrgAdmin, requireUser } from '../services/principal.js';
 import { attachRunnerSocket } from '../services/runner-rpc.js';
 import { replicaState } from '../services/replica.js';
 import {
@@ -72,7 +72,8 @@ export async function runnersRoutes(app: FastifyInstance) {
     });
 
     app.get('/api/runners', async (req, reply) => {
-        return reply.send(await listRunners({ userId: requireUser(req).id }));
+        // 'personal': the chat assistant (a run token) lists its person's runners too.
+        return reply.send(await listRunners({ userId: await actingUserId(req) }));
     });
 
     app.get('/api/admin/runners', async (_req, reply) => {

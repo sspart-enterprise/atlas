@@ -41,6 +41,10 @@ interface GqlError {
     extensions?: { code?: unknown };
 }
 
+/** A member's OAuth access token as a `key`: Linear takes a personal API key bare and an OAuth token as `Bearer`. */
+export const bearer = (token: string) => `Bearer ${token}`;
+export const isBearer = (key: string) => key.startsWith('Bearer ');
+
 /** One GraphQL call. Never follows a redirect (fetch would resend the body to whatever Location names). Every thrown message is key-free and ≤300 chars. */
 async function linearRequest<T>(
     key: string,
@@ -48,14 +52,15 @@ async function linearRequest<T>(
     query: string,
     variables: Record<string, unknown>,
 ): Promise<T> {
-    const clean = (s: string): string => (key ? s.split(key).join('***') : s).slice(0, 300);
+    const secret = key.replace(/^Bearer /, '');
+    const clean = (s: string): string => (secret ? s.split(secret).join('***') : s).slice(0, 300);
     let res: Response;
     try {
         res = await fetch(linearApiUrl(), {
             method: 'POST',
             redirect: 'manual',
             headers: {
-                // ponytail: a personal key goes bare, an OAuth token needs `Bearer`; confirm L1 in pilot P10.
+                // A personal key goes bare; a member's OAuth token arrives already as `Bearer …` (see `bearer`).
                 Authorization: key,
                 'content-type': 'application/json',
             },
@@ -129,15 +134,30 @@ const ISSUES_QUERY = `query AtlasIssues($filter: IssueFilter, $first: Int!, $aft
   }
 }`;
 
-export async function listIssues(
-    key: string,
-    q: { teamId: string; labels: string[]; since: string | null },
-): Promise<{ issues: LnIssue[] }> {
-    const filter = {
+export interface IssueQuery {
+    teamId: string;
+    labels: string[];
+    since: string | null;
+    /** A member's own IssueFilter (personal sources), ANDed with the scope as a separate object so it cannot widen it. */
+    member?: Record<string, unknown> | null;
+}
+
+/**
+ * The IssueFilter: the team, every label. A first sync (no `since`) skips triage and finished states; later passes
+ * ask for everything updated since, in any state, so a move to done is seen.
+ */
+export function issueFilter(q: IssueQuery): Record<string, unknown> {
+    const scope = {
         team: { id: { eq: q.teamId } },
-        and: q.labels.map((l) => ({ labels: { some: { name: { eqIgnoreCase: l } } } })),
+        ...(q.labels.length ? { and: q.labels.map((l) => ({ labels: { some: { name: { eqIgnoreCase: l } } } })) } : {}),
         ...(q.since ? { updatedAt: { gt: q.since } } : { state: { type: { nin: ['triage', 'completed', 'canceled'] } } }),
     };
+    return q.member ? { and: [scope, q.member] } : scope;
+}
+
+/** The matching issues, at most `max`; `more` says Linear had more past it. */
+export async function listIssues(key: string, q: IssueQuery, max = Infinity): Promise<{ issues: LnIssue[]; more: boolean }> {
+    const filter = issueFilter(q);
     const issues: LnIssue[] = [];
     let after: string | null = null;
     for (;;) {
@@ -145,10 +165,11 @@ export async function listIssues(
             key,
             'AtlasIssues',
             ISSUES_QUERY,
-            { filter, first: LN_PAGE, after },
+            { filter, first: Math.min(LN_PAGE, max - issues.length), after },
         );
         issues.push(...d.issues.nodes);
-        if (!d.issues.pageInfo.hasNextPage || !d.issues.pageInfo.endCursor) return { issues };
+        const more = d.issues.pageInfo.hasNextPage && !!d.issues.pageInfo.endCursor;
+        if (!more || issues.length >= max) return { issues: issues.slice(0, max), more };
         after = d.issues.pageInfo.endCursor;
     }
 }

@@ -40,6 +40,7 @@ import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -261,7 +262,17 @@ export function ProjectJiraCard({ project }: Props) {
                                 />
                             ))}
                         </Box>
-                        {s.personal && canWrite && <MyQueryRow sourceId={s.id} />}
+                        {s.personal && canWrite && (
+                            <MyQueryRow
+                                sourceId={s.id}
+                                teamWorkflow={workflowName(s.workflow_id)}
+                                options={workflows.filter(
+                                    (w) =>
+                                        w.input_kind === 'item' &&
+                                        (!w.project_id || w.project_id === projectId)
+                                )}
+                            />
+                        )}
                     </Box>
                     {canAdmin && (
                         <RowActionMenu
@@ -310,101 +321,27 @@ export function ProjectJiraCard({ project }: Props) {
 }
 
 /** A member's own query on a personal source: ANDed with the source's JQL, run as them, imports Tasks they own. */
-function MyQueryRow({ sourceId }: { sourceId: number }) {
+function MyQueryRow({ sourceId, teamWorkflow, options }: { sourceId: number; teamWorkflow: string | null; options: TrackerWorkflowOption[] }) {
     const { data: saved, isLoading } = useMyJiraQuery(sourceId);
-    return isLoading ? null : (
-        <MyQueryForm key={saved?.jql ?? ''} sourceId={sourceId} saved={saved?.jql ?? null} />
-    );
-}
-
-function MyQueryForm({ sourceId, saved }: { sourceId: number; saved: string | null }) {
     const set = useSetMyJiraQuery(sourceId);
     const del = useDeleteMyJiraQuery(sourceId);
     const test = useTestMyJiraQuery(sourceId);
-    const toast = useToast();
-    const [jql, setJql] = useState(saved ?? '');
-    const trimmed = jql.trim();
-    const fail = (e: unknown) =>
-        toast.show({ message: e instanceof Error ? e.message : 'Something went wrong' });
-
-    return (
-        <Box
-            data-testid={`jira-my-query-${sourceId}`}
-            sx={{ mt: 2, p: 2, borderRadius: '8px', background: ATLAS_PALETTE.slate06 }}
-        >
-            <Typography sx={{ fontSize: 12, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 1 }}>
-                My query
-            </Typography>
-            <TextField
-                value={jql}
-                onChange={(e) => setJql(e.target.value)}
-                size="small"
-                fullWidth
-                multiline
-                placeholder="assignee = currentUser() AND status = 'To Do'"
-                slotProps={{
-                    htmlInput: {
-                        'aria-label': 'My query',
-                        style: { fontFamily: MONO, fontSize: 13 },
-                    },
-                }}
-                helperText="Runs with your Jira connection, ANDed with the source's JQL. You own the Tasks it imports."
-            />
-            <Box
-                sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1.5, flexWrap: 'wrap' }}
-            >
-                <Button
-                    size="small"
-                    variant="contained"
-                    disabled={!trimmed || trimmed === saved || set.isPending}
-                    onClick={() =>
-                        set.mutate(trimmed, {
-                            onSuccess: () => toast.show({ message: 'Your query is saved' }),
-                            onError: fail,
-                        })
-                    }
-                >
-                    Save
-                </Button>
-                <Button
-                    size="small"
-                    variant="outlined"
-                    disabled={!trimmed || test.isPending}
-                    onClick={() => test.mutate(trimmed, { onError: fail })}
-                >
-                    {test.isPending ? 'Testing…' : 'Test'}
-                </Button>
-                {saved !== null && (
-                    <Button
-                        size="small"
-                        color="error"
-                        disabled={del.isPending}
-                        onClick={() =>
-                            del.mutate(undefined, {
-                                onSuccess: () => {
-                                    setJql('');
-                                    toast.show({ message: 'Your query is removed' });
-                                },
-                                onError: fail,
-                            })
-                        }
-                    >
-                        Remove
-                    </Button>
-                )}
-                {test.data && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
-                        <Box component="span" sx={{ fontFamily: MONO }}>
-                            {test.data.count}
-                        </Box>{' '}
-                        {test.data.count === 1 ? 'match' : 'matches'}
-                        {test.data.issues.length > 0
-                            ? `: ${test.data.issues.map((i) => i.key).join(', ')}`
-                            : ''}
-                    </Typography>
-                )}
-            </Box>
-        </Box>
+    return isLoading ? null : (
+        <MyTrackerQueryForm
+            key={`${saved?.jql ?? ''}|${saved?.workflow_id ?? ''}`}
+            testId={`jira-my-query-${sourceId}`}
+            saved={saved ? { query: saved.jql, workflow_id: saved.workflow_id } : null}
+            placeholder="assignee = currentUser() AND status = 'To Do'"
+            helperText="Runs with your Jira connection, ANDed with the source's JQL. You own the Tasks it imports."
+            teamWorkflow={teamWorkflow}
+            options={options}
+            onSave={(jql, workflow_id) => set.mutateAsync({ jql, workflow_id })}
+            onRemove={() => del.mutateAsync()}
+            onTest={async (jql) => {
+                const r = await test.mutateAsync(jql);
+                return { count: r.count, matches: r.issues.map((i) => ({ label: i.key, owned_by: i.owned_by })) };
+            }}
+        />
     );
 }
 

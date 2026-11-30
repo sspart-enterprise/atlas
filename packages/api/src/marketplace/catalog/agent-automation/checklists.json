@@ -5,7 +5,7 @@
     "required": true
   },
   {
-    "label": "The full declared test suite runs green after the additions",
+    "label": "The full declared test suite runs green after the additions - the repo's Test command from .atlas/current-task.md, else the one package.json / Makefile / pyproject.toml / CI declares",
     "sort_order": 1,
     "required": true
   },

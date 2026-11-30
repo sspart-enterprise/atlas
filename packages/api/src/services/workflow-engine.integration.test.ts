@@ -97,6 +97,7 @@ import {
     retryStep,
     startWorkflowRun,
     STEP_RETRY_BACKOFF_MS,
+    scriptPlan,
     tickWorkflowDispatch,
     WorkflowStartError,
 } from './workflow-engine.js';
@@ -2137,7 +2138,31 @@ describe('workflow engine — script step edges', () => {
     it('an unlabelled step with no command names itself by id when it parks', async () => {
         await insertWorkflow('wf-check', { graph: checkGraph({}) });
         const runId = await startWorkflowRun('wf-check', 'ATL-2');
-        expect((await runOf(runId)).park_reason).toBe('The Script step "check" has no command. Type one in the workflow builder, then resume the run.');
+        expect((await runOf(runId)).park_reason).toBe(
+            'The Script step "check" has no command and no repo of this run declares a test command. ' +
+                "Type one in the workflow builder, or set a repo's Test command on the project's Setup tab, then resume the run."
+        );
+    });
+
+    it("a step with no command runs the repo's declared test command", async () => {
+        await testDb.updateTable('project_repos').set({ test_command: '  make test  ' }).where('id', '=', 'p1').execute();
+        await insertWorkflow('wf-check', { graph: checkGraph({}) });
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass', output: 'ok', log: 'ok' } as never);
+        const runId = await startWorkflowRun('wf-check', 'ATL-2');
+        expect(gate.runNamedCommand).toHaveBeenCalledWith(expect.objectContaining({ command: 'make test' }));
+        expect(await testDb.selectFrom('run_gate_results').select(['command', 'verdict']).where('workflow_run_id', '=', runId).execute()).toEqual([
+            { command: 'make test', verdict: 'pass' },
+        ]);
+        expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+    });
+
+    it("a typed command wins over the repo's test command", async () => {
+        await testDb.updateTable('project_repos').set({ test_command: 'make test' }).where('id', '=', 'p1').execute();
+        await insertWorkflow('wf-check', { graph: checkGraph({ command: 'make lint' }) });
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass', output: 'ok', log: 'ok' } as never);
+        await startWorkflowRun('wf-check', 'ATL-2');
+        expect(gate.runNamedCommand).toHaveBeenCalledTimes(1);
+        expect(gate.runNamedCommand).toHaveBeenCalledWith(expect.objectContaining({ command: 'make lint' }));
     });
 
     it('a step parked for no command runs the command typed in the builder on resume', async () => {
@@ -2786,5 +2811,21 @@ describe('workflow engine — park hints', () => {
         await finishStep('error', null);
         expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', park_hint: null });
         expect((await parkComments())[0]?.body).not.toContain('**Fix:**');
+    });
+});
+
+describe('scriptPlan', () => {
+    const r = (name: string, test_command: string | null) => ({ repo: { name, test_command }, path: `/w/${name}` });
+
+    it("uses each repo's own test command when the step has none, skipping repos without one", () => {
+        expect(scriptPlan([r('web', 'pnpm test'), r('docs', null), r('api', ' make test '), r('blank', '  ')], null)).toEqual([
+            { ...r('web', 'pnpm test'), command: 'pnpm test' },
+            { ...r('api', ' make test '), command: 'make test' },
+        ]);
+        expect(scriptPlan([r('docs', null)], null)).toEqual([]);
+    });
+
+    it('runs a typed command in every repo, test command or not', () => {
+        expect(scriptPlan([r('web', 'pnpm test'), r('docs', null)], 'make lint').map((p) => p.command)).toEqual(['make lint', 'make lint']);
     });
 });

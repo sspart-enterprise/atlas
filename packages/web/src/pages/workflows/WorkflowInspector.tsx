@@ -179,11 +179,10 @@ function ScriptPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: W
                 minRows={2}
                 maxRows={10}
                 value={node.data.command ?? ''}
-                error={empty}
                 onChange={(e) => onNodeData({ command: e.target.value })}
                 helperText={
                     empty
-                        ? 'Type the command this step runs, e.g. npm run build'
+                        ? "Leave empty to use each repo's test command (project Setup tab)"
                         : 'Runs in each repo of the Task, in its checkout'
                 }
                 fullWidth
@@ -191,8 +190,9 @@ function ScriptPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: W
             <Explain>
                 You type the command, and Atlas runs it itself with no AI. Exit 0 takes the green
                 pass connection. Any other exit takes the red fail connection to the fixer, who
-                reads the full output in <Box component="code">.atlas/checks/</Box>. A step saved
-                with no command parks the run instead of passing.
+                reads the full output in <Box component="code">.atlas/checks/</Box>. A step with no
+                command runs each repo&apos;s declared test command; when no repo declares one, it
+                parks the run instead of passing.
             </Explain>
         </Box>
     );

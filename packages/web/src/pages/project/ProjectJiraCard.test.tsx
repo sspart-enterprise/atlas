@@ -379,12 +379,19 @@ describe('ProjectJiraCard — personal sources', () => {
         const saved: unknown[] = [];
         server.use(
             http.post(`${BASE}/jira/sources/1/my-query/test`, () =>
-                HttpResponse.json({ jql: '(x) AND (y)', count: 2, issues: [{ key: 'ATL-1', summary: 'a' }, { key: 'ATL-2', summary: 'b' }] })
+                HttpResponse.json({
+                    jql: '(x) AND (y)',
+                    count: 2,
+                    issues: [
+                        { key: 'ATL-1', summary: 'a', owned_by: null },
+                        { key: 'ATL-2', summary: 'b', owned_by: 'Ann' },
+                    ],
+                })
             ),
             http.put(`${BASE}/jira/sources/1/my-query`, async ({ request }) => {
-                const body = (await request.json()) as { jql: string };
+                const body = (await request.json()) as { jql: string; workflow_id: string | null };
                 saved.push(body);
-                return HttpResponse.json({ source_id: 1, jql: body.jql, created_at: '2026-11-30T00:00:00.000Z' });
+                return HttpResponse.json({ source_id: 1, ...body, created_at: '2026-11-30T00:00:00.000Z' });
             })
         );
         renderCard();
@@ -392,9 +399,18 @@ describe('ProjectJiraCard — personal sources', () => {
         const box = await screen.findByRole('textbox', { name: 'My query' });
         await userEvent.type(box, 'assignee = currentUser()');
         await userEvent.click(screen.getByRole('button', { name: 'Test' }));
-        expect(await screen.findByText(/matches: ATL-1, ATL-2/)).toBeInTheDocument();
+        // One issue is one Task: a match someone else already owns says so.
+        expect(await screen.findByText(/matches: ATL-1, ATL-2 \(owned by Ann\)/)).toBeInTheDocument();
+        // The member picks their own workflow; the team one is the default.
+        await userEvent.click(screen.getByLabelText('My workflow'));
+        const listbox = await screen.findByRole('listbox');
+        expect(within(listbox).getByText('Team workflow (Delivery)')).toBeInTheDocument();
+        expect(within(listbox).queryByText('Other project')).not.toBeInTheDocument();
+        await userEvent.click(within(listbox).getByText('Delivery'));
         await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-        await waitFor(() => expect(saved).toEqual([{ jql: 'assignee = currentUser()' }]));
+        await waitFor(() =>
+            expect(saved).toEqual([{ jql: 'assignee = currentUser()', workflow_id: 'wf-1' }])
+        );
     });
 
     it('lets an admin mark a new source personal', async () => {

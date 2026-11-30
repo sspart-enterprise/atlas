@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { firstCompletedState, listComments, listIssues, listTeams, moveIssue, postComment, viewer } from './linear-api.js';
+import { firstCompletedState, issueFilter, listComments, listIssues, listTeams, moveIssue, postComment, viewer } from './linear-api.js';
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url), 'utf8')) as Record<string, unknown>;
 const KEY = 'lin_api_testkey0000000000000000000001';
@@ -55,6 +55,10 @@ describe('linearRequest', () => {
         expect(calls[0]?.body.variables['filter']).toMatchObject({ state: { type: { nin: ['triage', 'completed', 'canceled'] } } });
         expect(calls[1]?.body.variables['filter']).toMatchObject({ updatedAt: { gt: '2026-03-01T00:00:00Z' } });
         expect(calls[1]?.body.variables['filter']).not.toHaveProperty('state');
+    });
+
+    it('a team-wide personal scope (no labels) sends no label clause', () => {
+        expect(issueFilter({ teamId: 't', labels: [], since: null })).not.toHaveProperty('and');
     });
 
     it('c/F20) RATELIMITED (fixture, on a 200 or a 4xx) and HTTP 429 are rate_limited', async () => {

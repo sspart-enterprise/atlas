@@ -32,6 +32,7 @@ const SOURCE: IAsanaSource = {
     last_sync_at: null,
     last_sync_ok: null,
     last_sync_message: null,
+    personal: false,
 };
 
 type Role = 'org-admin' | 'project-admin' | 'member';
@@ -59,6 +60,9 @@ function mock({
             HttpResponse.json([{ user_id: 'u-me', role: role === 'member' ? 'member' : 'admin' }]),
         ),
         http.get(`${BASE}/asana/connection`, () => HttpResponse.json(connection)),
+        http.get(`${BASE}/me/connections`, () => HttpResponse.json([])),
+        http.get(`${BASE}/asana/sources/:id/my-query`, () => HttpResponse.json({ error: 'No query yet' }, { status: 404 })),
+        http.get(`${BASE}/asana/sources/:id/sections`, () => HttpResponse.json([{ gid: 'sec-1', name: 'Ready' }, { gid: 'sec-2', name: 'Doing' }])),
         http.put(`${BASE}/asana/connection`, async ({ request }) => {
             calls.tokens.push(await request.json());
             connection = CONNECTED;
@@ -212,9 +216,11 @@ describe('ProjectAsanaCard', () => {
         expect(other.getByText('No workflow: Tasks stay Draft · Syncs as nobody')).toBeInTheDocument();
     });
 
-    it('a member sees sources but no Add, Sync now or row menu', async () => {
-        mock({ role: 'member' });
+    it('a member sees only personal sources, with no Add, Sync now or row menu', async () => {
+        mock({ role: 'member', sources: [{ ...SOURCE, personal: true }, { ...SOURCE, id: 8, asana_project_name: 'Team only', section_name: null }] });
         expect(await screen.findByTestId('asana-source-7')).toBeInTheDocument();
+        expect(screen.getByText('Delivery · Personal: each member adds their own query')).toBeInTheDocument();
+        expect(screen.queryByText('Team only')).toBeNull();
         await waitFor(() => expect(screen.queryByRole('button', { name: /Add Asana source/ })).toBeNull());
         expect(screen.queryByRole('button', { name: /Sync now/ })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Actions for Asana source 7' })).toBeNull();
@@ -265,7 +271,7 @@ describe('ProjectAsanaCard', () => {
         await userEvent.click(add);
         await waitFor(() =>
             expect(calls.created).toEqual([
-                { asana_project_gid: 'proj-2', section_gid: 'proj-2-ready', tags: ['atlas'], workflow_id: 'wf-1', repo_ids: ['r-api', 'r-web'] },
+                { asana_project_gid: 'proj-2', section_gid: 'proj-2-ready', tags: ['atlas'], workflow_id: 'wf-1', repo_ids: ['r-api', 'r-web'], personal: false },
             ]),
         );
         expect(await screen.findByText('Source added')).toBeInTheDocument();
@@ -317,7 +323,7 @@ describe('ProjectAsanaCard', () => {
         await userEvent.click(await screen.findByRole('option', { name: 'No workflow (leave Tasks as Draft)' }));
         await userEvent.type(dialog.getByLabelText('Tags'), 'eng{Enter}');
         await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
-        await waitFor(() => expect(calls.patched).toEqual([{ tags: ['atlas', 'eng'], workflow_id: null, repo_ids: ['r-api'] }]));
+        await waitFor(() => expect(calls.patched).toEqual([{ tags: ['atlas', 'eng'], workflow_id: null, repo_ids: ['r-api'], personal: false }]));
         expect(await screen.findByText('Source saved')).toBeInTheDocument();
     });
 
@@ -338,5 +344,73 @@ describe('ProjectAsanaCard', () => {
         dialog = within(await screen.findByRole('dialog'));
         await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
         expect(await screen.findByText('Locked')).toBeInTheDocument();
+    });
+});
+
+describe('ProjectAsanaCard — personal sources', () => {
+    it('a member is told to connect Asana, builds a filter with plain controls (no JSON), tests it (owned by) and saves it with their workflow', async () => {
+        const saved: unknown[] = [];
+        const tested: unknown[] = [];
+        server.use(
+            http.post(`${BASE}/asana/sources/7/my-query/test`, async ({ request }) => {
+                tested.push(await request.json());
+                return HttpResponse.json({
+                    count: 2,
+                    tasks: [
+                        { gid: '1', name: 'Fix login', owned_by: null },
+                        { gid: '2', name: 'Ship docs', owned_by: 'Ann' },
+                    ],
+                });
+            }),
+            http.put(`${BASE}/asana/sources/7/my-query`, async ({ request }) => {
+                const body = (await request.json()) as { filter: string; workflow_id: string | null };
+                saved.push(body);
+                return HttpResponse.json({ source_id: 7, ...body, last_sync_at: null, last_sync_ok: null, last_sync_message: null, created_at: '2026-11-30T00:00:00.000Z' });
+            }),
+        );
+        mock({ role: 'member', sources: [{ ...SOURCE, personal: true }] });
+        expect(await screen.findByText(/to\s+sync\s+your own query/)).toBeInTheDocument();
+        const form = within(await screen.findByTestId('asana-my-query-7'));
+        // No query box to type JSON into; "Assigned to me" starts on.
+        expect(form.queryByRole('textbox', { name: 'My query' })).toBeNull();
+        expect(form.getByRole('checkbox', { name: 'Assigned to me' })).toBeChecked();
+        await userEvent.click(form.getByRole('combobox', { name: 'Tags' }));
+        await userEvent.paste('urgent');
+        await userEvent.keyboard('{Enter}');
+        await userEvent.click(form.getByLabelText('Section'));
+        await userEvent.click(within(await screen.findByRole('listbox')).getByText('Doing'));
+        await userEvent.click(form.getByRole('button', { name: 'Test' }));
+        expect(await form.findByText(/matches: Fix login, Ship docs \(owned by Ann\)/)).toBeInTheDocument();
+        expect(tested).toEqual([{ filter: '{"assignee":"me","tags":["urgent"],"section":"sec-2"}' }]);
+        await userEvent.click(form.getByLabelText('My workflow'));
+        const listbox = within(await screen.findByRole('listbox'));
+        expect(listbox.getByText('Team workflow (Delivery)')).toBeInTheDocument();
+        await userEvent.click(listbox.getByText('Delivery'));
+        await userEvent.click(form.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(saved).toEqual([{ filter: '{"assignee":"me","tags":["urgent"],"section":"sec-2"}', workflow_id: 'wf-1' }]));
+    });
+
+    it('with no condition the form says to pick one', async () => {
+        mock({ role: 'member', sources: [{ ...SOURCE, personal: true }] });
+        const form = within(await screen.findByTestId('asana-my-query-7'));
+        await userEvent.click(form.getByRole('checkbox', { name: 'Assigned to me' }));
+        expect(form.getByText('Pick at least one: assigned to me, a tag or a section.')).toBeInTheDocument();
+    });
+
+    it('a member with no personal source sees no card', async () => {
+        mock({ role: 'member', sources: [SOURCE] });
+        await waitFor(() => expect(screen.queryByTestId('project-asana-card')).toBeNull());
+        await new Promise((r) => setTimeout(r, 50));
+        expect(screen.queryByTestId('project-asana-card')).toBeNull();
+    });
+
+    it('an admin marks a new source personal', async () => {
+        const calls = mock({ sources: [] });
+        await userEvent.click(await screen.findByRole('button', { name: /Add Asana source/ }));
+        const dialog = within(await screen.findByRole('dialog'));
+        await waitFor(() => expect(dialog.getByLabelText('Asana project')).toHaveTextContent('Roadmap'));
+        await userEvent.click(dialog.getByLabelText(/Personal: each member adds their own query/));
+        await userEvent.click(dialog.getByRole('button', { name: 'Add source' }));
+        await waitFor(() => expect(calls.created).toEqual([expect.objectContaining({ personal: true })]));
     });
 });

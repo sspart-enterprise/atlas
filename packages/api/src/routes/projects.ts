@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { auditFrom, keyDiff } from '../services/audit.js';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
@@ -23,7 +23,7 @@ import { getProjectGitStatus } from '../services/git-status.js';
 import { credentialsService } from '../services/credentials.js';
 import { providerFor } from '../services/git-providers/index.js';
 import { gitAuthHeader } from '../services/git-providers/provider-id.js';
-import { projectEnvFileService, UnknownEnvKeyError, type EnvSaveRow } from '../services/project-env-file.js';
+import { projectEnvFileService, repoEnvFileService, UnknownEnvKeyError, type EnvSaveRow } from '../services/project-env-file.js';
 import {
     folderExists,
     hasGitDir,
@@ -552,48 +552,45 @@ export async function projectsRoutes(app: FastifyInstance) {
         },
     );
 
-    app.get('/api/projects/:id/env', async (req, reply) => {
-        const { id } = req.params as { id: string };
+    // Project tier (`project_env_vars`) and repo tier (`repo_env_vars`, ADR
+    // 0036 amendment) share these handlers. Lists are metadata only; a value
+    // leaves only through the reveal route, which logs and audits it.
+    type EnvStore = typeof projectEnvFileService;
+    type EnvScope = { store: EnvStore; ownerId: string; projectId: string; meta: Record<string, string> };
+
+    async function projectEnvScope(id: string, reply: FastifyReply): Promise<EnvScope | null> {
         const project = await projectsService.get(id);
-        if (!project) return reply.status(404).send({ error: 'Project not found' });
-        // Batch-9 enterprise-secrets read model: metadata only. UI
-        // fetches a single value on demand via
-        // `GET /api/projects/:id/env/:key/value`.
-        return reply.send({ vars: await projectEnvFileService.dbListMetadata(project.id) });
-    });
+        if (!project) {
+            await reply.status(404).send({ error: 'Project not found' });
+            return null;
+        }
+        return { store: projectEnvFileService, ownerId: project.id, projectId: project.id, meta: { scope: 'project' } };
+    }
 
-    // On-demand reveal for a single project env var.
-    app.get(
-        '/api/projects/:id/env/:key/value',
-        async (req, reply) => {
-            const { id, key } = req.params as { id: string; key: string };
-            const project = await projectsService.get(id);
-            if (!project) return reply.status(404).send({ error: 'Project not found' });
-            const KEY_RE_LOCAL = /^[A-Z][A-Z0-9_]*$/;
-            if (!KEY_RE_LOCAL.test(key)) {
-                return reply.status(400).send({
-                    error: `Invalid key "${key}" — must be UPPER_SNAKE_CASE`,
-                    kind: 'validation_error',
-                });
-            }
-            const value = await projectEnvFileService.dbRevealOne(project.id, key);
-            if (value === null) {
-                return reply.status(404).send({ error: 'Secret not found' });
-            }
-            req.log.info(
-                { tag: 'secret_reveal', scope: 'project', project_id: project.id, key },
-                'secret revealed',
-            );
-            await auditFrom(req, 'secret.reveal', { type: 'project', id: project.id }, { scope: 'project', key });
-            return reply.send({ key, value });
-        },
-    );
+    async function repoEnvScope(id: string, repoId: string, reply: FastifyReply): Promise<EnvScope | null> {
+        // Only this project's repo: its secrets are admin(P)-gated on this project's id.
+        const repo = await repoOr404(id, repoId, reply);
+        if (!repo) return null;
+        return { store: repoEnvFileService, ownerId: repo.id, projectId: id, meta: { scope: 'repo', repo_id: repo.id } };
+    }
 
-    app.put('/api/projects/:id/env', async (req, reply) => {
-        const { id } = req.params as { id: string };
-        const project = await projectsService.get(id);
-        if (!project) return reply.status(404).send({ error: 'Project not found' });
+    async function revealEnv(req: FastifyRequest, reply: FastifyReply, scope: EnvScope, key: string) {
+        if (!/^[A-Z][A-Z0-9_]*$/.test(key)) {
+            return reply.status(400).send({
+                error: `Invalid key "${key}" — must be UPPER_SNAKE_CASE`,
+                kind: 'validation_error',
+            });
+        }
+        const value = await scope.store.dbRevealOne(scope.ownerId, key);
+        if (value === null) {
+            return reply.status(404).send({ error: 'Secret not found' });
+        }
+        req.log.info({ tag: 'secret_reveal', ...scope.meta, project_id: scope.projectId, key }, 'secret revealed');
+        await auditFrom(req, 'secret.reveal', { type: 'project', id: scope.projectId }, { ...scope.meta, key });
+        return reply.send({ key, value });
+    }
 
+    async function saveEnv(req: FastifyRequest, reply: FastifyReply, scope: EnvScope) {
         const raw = req.body as { vars?: unknown };
         if (!raw || !Array.isArray(raw.vars)) {
             return reply.status(400).send({ error: 'Expected { vars: Array<{key,value}> }' });
@@ -622,10 +619,10 @@ export async function projectsRoutes(app: FastifyInstance) {
             next.push(hasKeep ? { key: v.key, keep: v.keep as string } : { key: v.key, value: v.value as string });
         }
 
-        const before = await projectEnvFileService.dbList(project.id);
+        const before = await scope.store.dbList(scope.ownerId);
         const oldValue = new Map(before.map((v) => [v.key, v.value]));
         try {
-            await projectEnvFileService.dbUpsert(project.id, next);
+            await scope.store.dbUpsert(scope.ownerId, next);
         } catch (err) {
             if (err instanceof UnknownEnvKeyError) return reply.status(400).send({ error: err.message });
             /* v8 ignore next 3 */
@@ -637,8 +634,49 @@ export async function projectsRoutes(app: FastifyInstance) {
         }
         // dbUpsert refused any keep of an unknown key above, so each one has a stored value.
         const after = next.map((r) => ('keep' in r ? { key: r.key, value: oldValue.get(r.keep)! } : r));
-        await auditFrom(req, 'secret.update', { type: 'project', id: project.id }, { scope: 'project', ...keyDiff(before, after) });
-        // Metadata-only post-write response — see the GET route above.
-        return reply.send({ vars: await projectEnvFileService.dbListMetadata(project.id) });
+        await auditFrom(req, 'secret.update', { type: 'project', id: scope.projectId }, { ...scope.meta, ...keyDiff(before, after) });
+        return reply.send({ vars: await scope.store.dbListMetadata(scope.ownerId) });
+    }
+
+    app.get('/api/projects/:id/env', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const scope = await projectEnvScope(id, reply);
+        if (!scope) return reply;
+        return reply.send({ vars: await scope.store.dbListMetadata(scope.ownerId) });
+    });
+
+    app.get('/api/projects/:id/env/:key/value', async (req, reply) => {
+        const { id, key } = req.params as { id: string; key: string };
+        const scope = await projectEnvScope(id, reply);
+        if (!scope) return reply;
+        return revealEnv(req, reply, scope, key);
+    });
+
+    app.put('/api/projects/:id/env', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const scope = await projectEnvScope(id, reply);
+        if (!scope) return reply;
+        return saveEnv(req, reply, scope);
+    });
+
+    app.get('/api/projects/:id/repos/:repoId/env', async (req, reply) => {
+        const { id, repoId } = req.params as { id: string; repoId: string };
+        const scope = await repoEnvScope(id, repoId, reply);
+        if (!scope) return reply;
+        return reply.send({ vars: await scope.store.dbListMetadata(scope.ownerId) });
+    });
+
+    app.get('/api/projects/:id/repos/:repoId/env/:key/value', async (req, reply) => {
+        const { id, repoId, key } = req.params as { id: string; repoId: string; key: string };
+        const scope = await repoEnvScope(id, repoId, reply);
+        if (!scope) return reply;
+        return revealEnv(req, reply, scope, key);
+    });
+
+    app.put('/api/projects/:id/repos/:repoId/env', async (req, reply) => {
+        const { id, repoId } = req.params as { id: string; repoId: string };
+        const scope = await repoEnvScope(id, repoId, reply);
+        if (!scope) return reply;
+        return saveEnv(req, reply, scope);
     });
 }

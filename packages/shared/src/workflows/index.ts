@@ -454,7 +454,7 @@ export function validateWorkflowGraph(graph: IWorkflowGraph, inputKind?: Workflo
         }
         if (n.type === 'agent' && !n.agent_id) errors.push({ node_id: n.id, message: 'Choose an agent for this node' });
         // A script step with no command is legal to save (templates ship with
-        // empty ones); it parks at run time rather than passing silently.
+        // empty ones); it runs each repo's test command, or parks when none has one.
         if (n.type !== 'script' && n.command !== undefined) {
             errors.push({ node_id: n.id, message: 'Only Script steps take a command' });
         }

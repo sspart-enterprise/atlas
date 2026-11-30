@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { CreateAsanaSourceSchema, SetAsanaConnectionSchema, UpdateAsanaSourceSchema } from '@atlas/shared';
+import { CreateAsanaSourceSchema, SetAsanaConnectionSchema, SetAsanaUserQuerySchema, TestAsanaUserQuerySchema, UpdateAsanaSourceSchema } from '@atlas/shared';
 import { asanaSync } from '../services/asana-sync.js';
 import { auditFrom } from '../services/audit.js';
 import { requireUser } from '../services/principal.js';
@@ -85,5 +85,35 @@ export async function asanaRoutes(app: FastifyInstance) {
         const { projectId } = req.params as { projectId: string };
         if (!(await projectExists(projectId, reply))) return;
         return reply.send(await asanaSync.syncProject(projectId));
+    });
+
+    // ── A member's own filter on a personal source (always the caller's row) ──
+    const sourceId = (params: unknown) => Number((params as { id: string }).id);
+
+    app.get('/api/asana/sources/:id/sections', async (req, reply) => {
+        return reply.send(await asanaSync.sourceSections(sourceId(req.params)));
+    });
+
+    app.get('/api/asana/sources/:id/my-query', async (req, reply) => {
+        const q = await asanaSync.getMyQuery(requireUser(req).id, sourceId(req.params));
+        if (!q) return reply.status(404).send({ error: 'No query yet', kind: 'not_found' });
+        return reply.send(q);
+    });
+
+    app.put('/api/asana/sources/:id/my-query', async (req, reply) => {
+        const { filter, workflow_id } = SetAsanaUserQuerySchema.parse(req.body);
+        return reply.send(await asanaSync.setMyQuery(requireUser(req).id, sourceId(req.params), filter, workflow_id));
+    });
+
+    app.delete('/api/asana/sources/:id/my-query', async (req, reply) => {
+        if (!(await asanaSync.deleteMyQuery(requireUser(req).id, sourceId(req.params)))) {
+            return reply.status(404).send({ error: 'No query yet', kind: 'not_found' });
+        }
+        return reply.status(204).send();
+    });
+
+    app.post('/api/asana/sources/:id/my-query/test', async (req, reply) => {
+        const { filter } = TestAsanaUserQuerySchema.parse(req.body ?? {});
+        return reply.send(await asanaSync.testMyQuery(requireUser(req).id, sourceId(req.params), filter));
     });
 }

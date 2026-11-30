@@ -14,8 +14,11 @@ import Typography from '@mui/material/Typography';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import TerminalRounded from '@mui/icons-material/TerminalRounded';
+import KeyRounded from '@mui/icons-material/KeyRounded';
 import type { IProjectRepo } from '@atlas/shared';
 import { useProjectRepos, useUpdateProjectRepo } from '../../hooks/useProjectRepos.js';
+import { useProject } from '../../hooks/useProjects.js';
+import { useProjectRole } from '../../hooks/useTeam.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
@@ -24,6 +27,7 @@ import { GenericGitChip } from './ProjectReposCard.js';
 import { RequiredToolsCard } from './RequiredToolsCard.js';
 
 const SetupTestDialog = lazyNamed(() => import('./SetupTestDialog.js'), 'SetupTestDialog');
+const ProjectEnvSecretsModal = lazyNamed(() => import('./ProjectEnvSecretsModal.js'), 'ProjectEnvSecretsModal');
 
 // Setup scripts, one `.sh` and one `.ps1` per repo (ADR 0018). The tab lists
 // the project's repos with what each has; a repo opens its two scripts in a
@@ -40,6 +44,11 @@ export function SetupTab({ projectId }: Props) {
     const { data: repos, isLoading, isError } = useProjectRepos(projectId);
     const [openId, setOpenId] = useState<string | null>(null);
     const open = repos?.find((r) => r.id === openId) ?? null;
+    const { data: project } = useProject(projectId);
+    // Repo secrets are project-admin only on the server; hide the control otherwise.
+    const { canAdmin } = useProjectRole(projectId);
+    const [secretsId, setSecretsId] = useState<string | null>(null);
+    const secretsRepo = repos?.find((r) => r.id === secretsId) ?? null;
 
     if (isError) {
         return (
@@ -109,7 +118,11 @@ export function SetupTab({ projectId }: Props) {
                     <Box
                         component="li"
                         key={r.id}
-                        sx={{ borderTop: i === 0 ? 'none' : `1px solid ${ATLAS_PALETTE.slate12}` }}
+                        sx={{
+                            borderTop: i === 0 ? 'none' : `1px solid ${ATLAS_PALETTE.slate12}`,
+                            display: 'flex',
+                            alignItems: 'center',
+                        }}
                     >
                         <ButtonBase
                             onClick={() => setOpenId(r.id)}
@@ -145,6 +158,17 @@ export function SetupTab({ projectId }: Props) {
                             </Box>
                             <ChevronRightRounded sx={{ color: ATLAS_PALETTE.slate40 }} />
                         </ButtonBase>
+                        {canAdmin && (
+                            <Button
+                                size="small"
+                                startIcon={<KeyRounded />}
+                                onClick={() => setSecretsId(r.id)}
+                                aria-label={`Secrets for ${r.name}`}
+                                sx={{ textTransform: 'none', mr: 1.5, flexShrink: 0 }}
+                            >
+                                Secrets
+                            </Button>
+                        )}
                     </Box>
                 ))}
             </Box>
@@ -155,6 +179,17 @@ export function SetupTab({ projectId }: Props) {
                     repo={open}
                     onClose={() => setOpenId(null)}
                 />
+            )}
+            {secretsRepo && project && (
+                <Suspense fallback={null}>
+                    <ProjectEnvSecretsModal
+                        open
+                        project={project}
+                        displayId={project.issue_key_prefix}
+                        repo={secretsRepo}
+                        onClose={() => setSecretsId(null)}
+                    />
+                </Suspense>
             )}
         </Box>
     );
@@ -203,9 +238,13 @@ function SetupScriptsDialog({
     const fullScreen = useIsMobile();
     const [sh, setSh] = useState(repo.setup_sh_body ?? '');
     const [ps1, setPs1] = useState(repo.setup_ps1_body ?? '');
+    const [testCmd, setTestCmd] = useState(repo.test_command ?? '');
     const [confirmDiscard, setConfirmDiscard] = useState(false);
     const [testing, setTesting] = useState(false);
-    const dirty = sh !== (repo.setup_sh_body ?? '') || ps1 !== (repo.setup_ps1_body ?? '');
+    const dirty =
+        sh !== (repo.setup_sh_body ?? '') ||
+        ps1 !== (repo.setup_ps1_body ?? '') ||
+        testCmd.trim() !== (repo.test_command ?? '');
 
     // A clean dialog follows the stored scripts if they change underneath it
     // (another tab saved); a dirty one keeps the Owner's edits. "Clean" is
@@ -227,7 +266,7 @@ function SetupScriptsDialog({
         try {
             await update.mutateAsync({
                 repoId: repo.id,
-                data: { setup_sh_body: sh, setup_ps1_body: ps1 },
+                data: { setup_sh_body: sh, setup_ps1_body: ps1, test_command: testCmd },
             });
             toast.show({ message: `Setup scripts saved for ${repo.name}` });
             onClose();
@@ -278,6 +317,21 @@ function SetupScriptsDialog({
                         Your edits are still here.
                     </Alert>
                 )}
+
+                <TextField
+                    fullWidth
+                    size="small"
+                    label="Test command"
+                    value={testCmd}
+                    onChange={(e) => setTestCmd(e.target.value)}
+                    placeholder="make test"
+                    helperText="Run by Script steps with no command and by agents as the declared suite"
+                    slotProps={{
+                        htmlInput: { spellCheck: false, maxLength: 1000 },
+                        input: { sx: { fontFamily: MONO, fontSize: 12.5 } },
+                    }}
+                    sx={{ mb: 2 }}
+                />
 
                 <SecretsHelp />
 
@@ -497,9 +551,10 @@ function SecretsHelp() {
                         and Shared Secrets save.
                     </li>
                     <li>
-                        Values come from <strong>Settings &gt; Shared Secrets</strong> and this
-                        project&apos;s <strong>Manage Secrets</strong>; the project&apos;s value
-                        wins when both have the key.
+                        Values come from <strong>Settings &gt; Shared Secrets</strong>, this
+                        project&apos;s <strong>Manage Secrets</strong> and the repo&apos;s own{' '}
+                        <strong>Secrets</strong>; when more than one has the key, the repo wins,
+                        then the project.
                     </li>
                     <li>
                         Shell expansions like{' '}

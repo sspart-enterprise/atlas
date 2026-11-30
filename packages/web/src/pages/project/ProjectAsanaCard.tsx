@@ -1,35 +1,45 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
 import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Skeleton from '@mui/material/Skeleton';
+import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import AddRounded from '@mui/icons-material/AddRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import EditRounded from '@mui/icons-material/EditRounded';
 import SyncRounded from '@mui/icons-material/SyncRounded';
-import type { IAsanaSource, IProject } from '@atlas/shared';
+import { Link as RouterLink } from 'react-router-dom';
+import type { IAsanaSource, IAsanaUserFilter, IProject } from '@atlas/shared';
 import {
     useAsanaConnection,
     useAsanaProjects,
     useAsanaSections,
+    useAsanaSourceSections,
     useAsanaSources,
     useClearAsanaToken,
     useCreateAsanaSource,
     useDeleteAsanaSource,
+    useDeleteMyAsanaQuery,
+    useMyAsanaQuery,
     useSetAsanaToken,
+    useSetMyAsanaQuery,
     useSyncAsana,
+    useTestMyAsanaQuery,
     useUpdateAsanaSource,
 } from '../../hooks/useAsana.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
+import { useAsanaConnected } from '../../hooks/useConnections.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
@@ -37,13 +47,19 @@ import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
 
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
-/** A project's Asana sources (ADR 0053): one Asana project (+ section, tags) + repos + optional workflow per row, on the org's one token. */
+/**
+ * A project's Asana sources (ADR 0053): one Asana project (+ section, tags) + repos + optional workflow per row, on
+ * the org's one token. A personal source is a scope each member adds their own filter to; a member who isn't a
+ * project admin sees only those, and the card hides when there are none.
+ */
 export function ProjectAsanaCard({ project }: { project: IProject }) {
     const projectId = project.id;
-    const { canAdmin } = useProjectRole(projectId);
+    const { canAdmin, canWrite } = useProjectRole(projectId);
+    const asanaConnected = useAsanaConnected();
     const orgAdmin = useCurrentUser()?.org_role === 'admin';
     const { data: conn } = useAsanaConnection();
     const { data: sources, isLoading, error } = useAsanaSources(projectId);
@@ -62,6 +78,8 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
     const configured = conn?.configured === true;
     const repoName = (id: string) => repos.find((r) => r.id === id)?.name ?? id;
     const workflowName = (id: string | null) => (id ? (workflows.find((w) => w.id === id)?.name ?? id) : null);
+    const shown = canAdmin ? sources : sources?.filter((s) => s.personal);
+    const taskWorkflows = workflows.filter((w) => w.input_kind === 'item' && (!w.project_id || w.project_id === projectId));
     const connectedLine = `Connected${conn?.workspace_name ? ` to ${conn.workspace_name}` : ''}${conn?.key_owner_name ? ` as ${conn.key_owner_name}` : ''}`;
 
     async function confirmRemove() {
@@ -94,6 +112,8 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
             toast.show({ message: errText(e, 'Sync failed') });
         }
     }
+
+    if (!canAdmin && !shown?.length) return null;
 
     return (
         <Box
@@ -163,6 +183,12 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                     )}
                 </Box>
             )}
+            {canWrite && !asanaConnected && shown?.some((s) => s.personal) && (
+                <Alert severity="info" sx={{ mb: 3 }}>
+                    Connect Asana in <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink> to sync
+                    your own query: it runs as you.
+                </Alert>
+            )}
             {conn && !configured && !orgAdmin && (
                 <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
                     An org admin has to connect Asana first.
@@ -171,13 +197,13 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
 
             {isLoading && <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />}
             {error && <Alert severity="error">{errText(error, 'Could not load the sources')}</Alert>}
-            {sources?.length === 0 && (
+            {shown?.length === 0 && (
                 <Typography sx={{ py: 4, textAlign: 'center', fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
                     No Asana sources yet.
                 </Typography>
             )}
 
-            {sources?.map((s) => (
+            {shown?.map((s) => (
                 <Box
                     key={s.id}
                     data-testid={`asana-source-${s.id}`}
@@ -203,13 +229,16 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                             ))}
                         </Box>
                         <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
-                            {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} · Syncs as{' '}
-                            {s.owner_name ?? 'nobody'}
+                            {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} ·{' '}
+                            {s.personal ? 'Personal: each member adds their own query' : `Syncs as ${s.owner_name ?? 'nobody'}`}
                         </Typography>
                         {s.last_sync_ok === false && s.last_sync_message && (
                             <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 0.5 }}>
                                 {s.last_sync_message}
                             </Typography>
+                        )}
+                        {s.personal && canWrite && (
+                            <MyQueryRow sourceId={s.id} teamWorkflow={workflowName(s.workflow_id)} options={taskWorkflows} />
                         )}
                     </Box>
                     {canAdmin && (
@@ -261,6 +290,104 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                 onCancel={() => setDisconnecting(false)}
                 onConfirm={() => void confirmDisconnect()}
             />
+        </Box>
+    );
+}
+
+const DEFAULT_FILTER: IAsanaUserFilter = { assignee: 'me', tags: [], section: null };
+
+function parseFilter(text: string): IAsanaUserFilter {
+    try {
+        return { ...DEFAULT_FILTER, ...(JSON.parse(text) as Partial<IAsanaUserFilter>) };
+    } catch {
+        return DEFAULT_FILTER;
+    }
+}
+
+/** Key order matches the API's normalized form, so an untouched saved filter reads as unchanged. */
+const filterText = (f: IAsanaUserFilter) => JSON.stringify({ assignee: f.assignee, tags: f.tags, section: f.section });
+
+/** A member's own filter on a personal source: matched on the source's tasks with their OAuth token; imports Tasks they own. */
+function MyQueryRow({ sourceId, teamWorkflow, options }: { sourceId: number; teamWorkflow: string | null; options: TrackerWorkflowOption[] }) {
+    const { data: saved, isLoading } = useMyAsanaQuery(sourceId);
+    const set = useSetMyAsanaQuery(sourceId);
+    const del = useDeleteMyAsanaQuery(sourceId);
+    const test = useTestMyAsanaQuery(sourceId);
+    return isLoading ? null : (
+        <MyTrackerQueryForm
+            key={`${saved?.filter ?? ''}|${saved?.workflow_id ?? ''}`}
+            testId={`asana-my-query-${sourceId}`}
+            saved={saved ? { query: saved.filter, workflow_id: saved.workflow_id } : null}
+            placeholder=""
+            helperText=""
+            teamWorkflow={teamWorkflow}
+            options={options}
+            onSave={(filter, workflow_id) => set.mutateAsync({ filter, workflow_id })}
+            onRemove={() => del.mutateAsync()}
+            onTest={async (filter) => {
+                const r = await test.mutateAsync(filter);
+                return { count: r.count, matches: r.tasks.map((t) => ({ label: t.name, owned_by: t.owned_by })) };
+            }}
+            editor={(query, setQuery) => <AsanaFilterFields sourceId={sourceId} query={query} setQuery={setQuery} />}
+            footer={
+                saved?.last_sync_ok === false && saved.last_sync_message ? (
+                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 1 }}>{saved.last_sync_message}</Typography>
+                ) : null
+            }
+        />
+    );
+}
+
+/** Asana has no query language: plain controls write the filter JSON, so nobody types it. */
+function AsanaFilterFields({ sourceId, query, setQuery }: { sourceId: number; query: string; setQuery: (q: string) => void }) {
+    const { data: sections = [] } = useAsanaSourceSections(sourceId);
+    // A new filter starts at "Assigned to me".
+    useEffect(() => {
+        if (query === '') setQuery(filterText(DEFAULT_FILTER));
+    }, [query, setQuery]);
+    const f = parseFilter(query);
+    const change = (patch: Partial<IAsanaUserFilter>) => setQuery(filterText({ ...f, ...patch }));
+    const empty = f.assignee === null && f.tags.length === 0 && f.section === null;
+    const known = f.section === null || sections.some((s) => s.gid === f.section);
+    return (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <FormControlLabel
+                control={<Checkbox size="small" checked={f.assignee === 'me'} onChange={(e) => change({ assignee: e.target.checked ? 'me' : null })} />}
+                label="Assigned to me"
+            />
+            <Autocomplete
+                multiple
+                freeSolo
+                size="small"
+                options={[] as string[]}
+                value={f.tags}
+                onChange={(_, v) => change({ tags: v.map((x) => x.trim()).filter(Boolean).slice(0, 10) })}
+                renderValue={(v, getProps) =>
+                    v.map((l, i) => {
+                        const { key, ...p } = getProps({ index: i });
+                        return <Chip key={key} label={l} size="small" {...p} />;
+                    })
+                }
+                renderInput={(params) => <TextField {...params} label="Tags" helperText="Optional: a task must carry all of these." />}
+            />
+            <TextField
+                select
+                size="small"
+                label="Section"
+                value={f.section ?? ''}
+                onChange={(e) => change({ section: e.target.value || null })}
+                slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+                helperText={empty ? 'Pick at least one: assigned to me, a tag or a section.' : "ANDed with the source's project, section and tags, and run as you."}
+                error={empty}
+            >
+                <MenuItem value="">Any section</MenuItem>
+                {!known && f.section && <MenuItem value={f.section}>{f.section}</MenuItem>}
+                {sections.map((s) => (
+                    <MenuItem key={s.gid} value={s.gid}>
+                        {s.name}
+                    </MenuItem>
+                ))}
+            </TextField>
         </Box>
     );
 }
@@ -334,6 +461,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
     // Null until the user picks: pre-filled with every repo (as the Linear dialog is), even when repos load after opening.
     const [repoIds, setRepoIds] = useState<string[] | null>(source?.repo_ids ?? null);
     const [workflowId, setWorkflowId] = useState(source?.workflow_id ?? '');
+    const [personal, setPersonal] = useState(source?.personal ?? false);
     const [error, setError] = useState<string | null>(null);
 
     const effectiveProject = source ? '' : asanaProject || projects.data?.[0]?.gid || '';
@@ -349,7 +477,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
         setError(null);
         const wf = workflowId || null;
         try {
-            if (source) await update.mutateAsync({ id: source.id, data: { tags, workflow_id: wf, repo_ids: effectiveRepos } });
+            if (source) await update.mutateAsync({ id: source.id, data: { tags, workflow_id: wf, repo_ids: effectiveRepos, personal } });
             else
                 await create.mutateAsync({
                     asana_project_gid: effectiveProject,
@@ -357,6 +485,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                     tags,
                     workflow_id: wf,
                     repo_ids: effectiveRepos,
+                    personal,
                 });
             toast.show({ message: source ? 'Source saved' : 'Source added' });
             onClose();
@@ -470,6 +599,10 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                         </MenuItem>
                     ))}
                 </TextField>
+                <FormControlLabel
+                    control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
+                    label="Personal: each member adds their own query, run as them"
+                />
                 {error && <Alert severity="error">{error}</Alert>}
             </DialogContent>
             <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>

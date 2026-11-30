@@ -209,7 +209,7 @@ describe('authorization matrix', () => {
     const R = `${CANARY}-r`;
     const CS = `${CANARY}-cs`;
     const JA = `${CANARY}-ja`;
-    let ids: { comment: number; link: number; extLink: number; jiraSource: number };
+    let ids: { comment: number; link: number; extLink: number; jiraSource: number; azdoSource: number; asanaSource: number; linearSource: number };
     let outsider: { user: { id: string }; cookie: string };
     let viewer: { user: { id: string }; cookie: string };
 
@@ -254,7 +254,22 @@ describe('authorization matrix', () => {
             .values({ project_id: P, jql: CANARY, repo_ids: '[]', personal: true })
             .returning('id')
             .executeTakeFirstOrThrow();
-        ids = { comment: Number(c.id), link: Number(l.id), extLink: Number(e.id), jiraSource: js.id };
+        const as = await testDb
+            .insertInto('azdo_sources')
+            .values({ project_id: P, azdo_project_id: 'x', azdo_project_name: 'x', area_path: CANARY, work_item_types: '[]', done_state: 'Closed', repo_ids: '[]', personal: true })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+        const ls = await testDb
+            .insertInto('linear_sources')
+            .values({ project_id: P, team_id: 'x', team_key: 'X', team_name: CANARY, labels: '["x"]', repo_ids: '[]', personal: true })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+        const asn = await testDb
+            .insertInto('asana_sources')
+            .values({ project_id: P, asana_project_gid: 'x', asana_project_name: CANARY, tags: '[]', repo_ids: '[]', personal: true })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+        ids = { comment: Number(c.id), link: Number(l.id), extLink: Number(e.id), jiraSource: js.id, azdoSource: as.id, asanaSource: asn.id, linearSource: ls.id };
         await testDb
             .insertInto('jira_attachments')
             .values({ id: JA, jira_key: 'ZZ-1', item_id: T, filename: `${CANARY}.png` } as never)
@@ -287,6 +302,9 @@ describe('authorization matrix', () => {
             [/^\/api\/cli\/sessions\/:id/, CS],
             [/^\/api\/jira-attachments\/:id/, JA],
             [/^\/api\/jira\/sources\/:id/, String(ids.jiraSource)],
+            [/^\/api\/azdo\/sources\/:id/, String(ids.azdoSource)],
+            [/^\/api\/asana\/sources\/:id/, String(ids.asanaSource)],
+            [/^\/api\/linear\/sources\/:id/, String(ids.linearSource)],
         ];
         const id = byPrefix.find(([re]) => re.test(url))?.[1] ?? 'x';
         return url
@@ -397,13 +415,15 @@ describe('secret reveal refuses run tokens', () => {
     beforeEach(async () => {
         const { mintRunToken, mintSessionToken, RUN_TOKEN_TTL_MS } = await import('../services/run-token.js');
         const { environmentSecretsService } = await import('../services/environment-secrets.js');
-        const { projectEnvFileService } = await import('../services/project-env-file.js');
+        const { projectEnvFileService, repoEnvFileService } = await import('../services/project-env-file.js');
         const { credentialsService } = await import('../services/credentials.js');
         admin = await createTestUser({ org_role: 'admin' });
         await insertProject(projectId, 'REV');
         await insertAgent({ id: 'agent-coder' });
         await environmentSecretsService.replaceAll([{ key: 'API_KEY', value: 'the-stored-value' }]);
         await projectEnvFileService.dbUpsert(projectId, [{ key: 'API_KEY', value: 'the-project-value' }]);
+        // insertProject's repo carries the project's id.
+        await repoEnvFileService.dbUpsert(projectId, [{ key: 'API_KEY', value: 'the-repo-value' }]);
         credentialId = (
             await credentialsService.create({
                 label: 'pat', host: 'github', kind: 'pat', username: 'x-access-token', token: 'ghp_thestoredtoken', scope: '', expires_at: null,
@@ -425,25 +445,27 @@ describe('secret reveal refuses run tokens', () => {
         '/api/environment-secrets/API_KEY/value',
         `/api/credentials/${credentialId}/token`,
         `/api/projects/${projectId}/env/API_KEY/value`,
+        `/api/projects/${projectId}/repos/${projectId}/env/API_KEY/value`,
     ];
 
-    it.each([0, 1, 2])('a) reveal route %i refuses an org admin’s run token and terminal token', async (i) => {
+    it.each([0, 1, 2, 3])('a) reveal route %i refuses an org admin’s run token and terminal token', async (i) => {
         const url = urls()[i] as string;
         for (const token of [adminRunToken, adminSessionToken]) {
             const res = await app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${token}` } });
             expect(res.statusCode).toBe(403);
             expect(res.json().error).toBe('A run token cannot reveal a secret');
-            expect(res.body).not.toMatch(/the-stored-value|the-project-value|ghp_thestoredtoken/);
+            expect(res.body).not.toMatch(/the-stored-value|the-project-value|the-repo-value|ghp_thestoredtoken/);
         }
         expect((await auditCount('secret.reveal')) + (await auditCount('credential.reveal'))).toBe(0);
     });
 
     it('b) the same admin, signed in, still reveals', async () => {
-        const [env, cred, proj] = urls() as [string, string, string];
+        const [env, cred, proj, repo] = urls() as [string, string, string, string];
         const get = (url: string) => app.inject({ method: 'GET', url, headers: { cookie: admin.cookie } });
         expect((await get(env)).json()).toEqual({ key: 'API_KEY', value: 'the-stored-value' });
         expect((await get(cred)).json()).toEqual({ id: credentialId, value: 'ghp_thestoredtoken' });
         expect((await get(proj)).json()).toEqual({ key: 'API_KEY', value: 'the-project-value' });
+        expect((await get(repo)).json()).toEqual({ key: 'API_KEY', value: 'the-repo-value' });
     });
 });
 
@@ -483,6 +505,7 @@ describe('secret and sign-in writes refuse run tokens', () => {
         ['PATCH', `/api/projects/${projectId}/repos/write-r`, setupPatch],
         ['PATCH', `/api/projects/${projectId}/repos/write-r`, { default_branch: 'dev' }],
         ['PUT', `/api/projects/${projectId}/env`, { vars: [{ key: 'API_KEY', value: 'x' }] }],
+        ['PUT', `/api/projects/${projectId}/repos/write-r/env`, { vars: [{ key: 'API_KEY', value: 'x' }] }],
         ['PUT', '/api/environment-secrets', { secrets: [{ key: 'API_KEY', value: 'x' }] }],
         ['PUT', '/api/admin/sso', {}],
         ['PUT', '/api/admin/email', { host: 'smtp.acme.test', port: 587, security: 'starttls', username: null, from_address: 'a@acme.test' }],

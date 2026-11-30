@@ -30,6 +30,7 @@ export function toPublicUser(row: UserRow): IUser {
         status: row.status,
         has_password: row.password_hash !== null,
         has_sso: row.oidc_subject !== null || row.saml_subject !== null,
+        must_change_password: row.must_change_password,
         last_login_at: row.last_login_at === null ? null : iso(row.last_login_at),
         created_at: iso(row.created_at),
     };
@@ -54,6 +55,7 @@ export async function createUser(
         display_name: string;
         org_role: OrgRole;
         password_hash?: string | null;
+        must_change_password?: boolean;
         oidc_subject?: string | null;
         saml_subject?: string | null;
         scim_user_name?: string | null;
@@ -69,6 +71,7 @@ export async function createUser(
             display_name: input.display_name,
             org_role: input.org_role,
             password_hash: input.password_hash ?? null,
+            must_change_password: input.must_change_password ?? false,
             oidc_subject: input.oidc_subject ?? null,
             saml_subject: input.saml_subject ?? null,
             scim_user_name: input.scim_user_name ?? null,
@@ -104,7 +107,14 @@ export async function adminCreateUser(
             throw new ApiError('conflict', 'No seat available: deactivate someone or add seats to the licence', 409);
         }
         return createUser(
-            { email: input.email, display_name: input.display_name, org_role: input.org_role, password_hash: passwordHash },
+            {
+                email: input.email,
+                display_name: input.display_name,
+                org_role: input.org_role,
+                password_hash: passwordHash,
+                // The admin knows it: the person picks their own at first sign-in.
+                must_change_password: passwordHash !== null,
+            },
             trx,
         );
     });
@@ -153,14 +163,25 @@ export async function adminUpdateUser(
     req: FastifyRequest,
     actor: UserRow | null,
     id: string,
-    patch: { org_role?: OrgRole | undefined; status?: 'active' | 'deactivated' | undefined; manager_id?: string | null | undefined },
+    patch: {
+        org_role?: OrgRole | undefined;
+        status?: 'active' | 'deactivated' | undefined;
+        manager_id?: string | null | undefined;
+        password?: string | undefined;
+    },
     /** Other columns written in the same UPDATE (SCIM's profile), so a refused status change leaves them untouched too. */
     columns: Updateable<UsersTable> = {},
 ): Promise<UserRow> {
+    // Hashed outside the transaction: it is slow on purpose.
+    const passwordHash = patch.password === undefined ? undefined : await hashPassword(patch.password);
     const { before, row } = await db.transaction().execute(async (trx) => {
         await sql`SELECT id FROM org_settings WHERE id = 1 FOR UPDATE`.execute(trx);
         const prior = await findUserById(id, trx);
         if (!prior) throw new ApiError('not_found', 'User not found', 404);
+        // Setting one on an SSO account would quietly make it a break-glass login SCIM can't touch.
+        if (passwordHash && !prior.password_hash) {
+            throw new ApiError('conflict', 'This person signs in with SSO; there is no password to set', 409);
+        }
         const losesAdmin =
             prior.org_role === 'admin' &&
             prior.status === 'active' &&
@@ -182,6 +203,8 @@ export async function adminUpdateUser(
                 ...(patch.org_role ? { org_role: patch.org_role } : {}),
                 ...(patch.status ? { status: patch.status } : {}),
                 ...(patch.manager_id !== undefined ? { manager_id: patch.manager_id } : {}),
+                // Someone else's reset is temporary; your own is not.
+                ...(passwordHash ? { password_hash: passwordHash, must_change_password: id !== actor?.id } : {}),
             })
             .where('id', '=', id)
             .returningAll()
@@ -209,11 +232,14 @@ export async function adminUpdateUser(
         await step('terminal pause', async () => (await import('./terminal-relay.js')).pauseTerminalsOf(id));
         await step('runner revoke', async () => (await import('./runners.js')).revokeRunnersOf(id, req));
     }
+    // A reset password ends the person's other sessions (an admin resetting their own stays signed in).
+    if (passwordHash && id !== actor?.id) await step('session delete', () => deleteUserSessions(id));
     await step('stream scope refresh', () => refreshStreamScopes(id));
     const detail: Record<string, unknown> = {};
     if (before.org_role !== row.org_role) detail['org_role'] = { from: before.org_role, to: row.org_role };
     if (before.status !== row.status) detail['status'] = { from: before.status, to: row.status };
     if (before.manager_id !== row.manager_id) detail['manager_id'] = { from: before.manager_id, to: row.manager_id };
+    if (passwordHash) detail['password'] = 'reset';
     if (Object.keys(detail).length > 0) await step('audit', () => auditFrom(req, 'user.update', { type: 'user', id }, detail));
     if (errors.length > 0) throw errors[0];
     return row;

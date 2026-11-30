@@ -6,6 +6,7 @@ import { db } from '../../db/kysely-client.js';
 import type { ChatMessagesTable } from '../../db/types.js';
 import { broadcastSSE } from '../../routes/events.js';
 import { ApiError } from '../../utils/errors.js';
+import { appLog } from '../app-log.js';
 import { sql } from 'kysely';
 import { attachmentsByMessage, contentBlocks, linkAttachments, toAttachment } from './attachments.js';
 import { getMemory } from './memory.js';
@@ -224,9 +225,9 @@ async function turn(conversationId: string, userId: string, input: ITurnInput): 
             userId,
             onApproval: async (approval) => {
                 broadcastSSE({ type: 'chat_approval', conversationId, chatApproval: approval }, scope);
-                if (telegram) await sendTelegramApproval(telegram, approval.id, approvalSummary(approval)).catch(() => undefined);
-                if (slack) await sendSlackApproval(slack, approval.id, approvalSummary(approval)).catch(() => undefined);
-                if (teams) await sendTeamsApproval(teams, approval.id, approvalSummary(approval)).catch(() => undefined);
+                if (telegram) await sendTelegramApproval(telegram, approval.id, approvalSummary(approval)).catch(sendFailed('telegram', conversationId));
+                if (slack) await sendSlackApproval(slack, approval.id, approvalSummary(approval)).catch(sendFailed('slack', conversationId));
+                if (teams) await sendTeamsApproval(teams, approval.id, approvalSummary(approval)).catch(sendFailed('teams', conversationId));
             },
         });
         const settings = await getAssistantSettings();
@@ -257,11 +258,22 @@ async function turn(conversationId: string, userId: string, input: ITurnInput): 
             }
         }
     } catch (err) {
-        reply = `Sorry, I couldn't finish that: ${(err as Error).message.slice(0, 500)}`;
+        // Our own errors (daily limit, not configured) are written for people; a
+        // provider's raw error text is not, and stays in the server log.
+        if (!(err instanceof ApiError)) appLog().error({ err, conversationId }, 'assistant turn failed');
+        reply =
+            err instanceof ApiError
+                ? `Sorry, I couldn't finish that: ${err.message}`
+                : "Sorry, I couldn't finish that: the AI provider returned an error. An admin can check Admin → Assistant.";
         await insertMessage(conversationId, { role: 'assistant', content: reply });
     }
-    if (telegram && reply) await sendTelegramText(telegram, reply).catch(() => undefined);
-    if (slack && reply) await sendSlackText(slack, reply).catch(() => undefined);
-    if (teams && reply) await sendTeamsText(teams, reply).catch(() => undefined);
+    if (telegram && reply) await sendTelegramText(telegram, reply).catch(sendFailed('telegram', conversationId));
+    if (slack && reply) await sendSlackText(slack, reply).catch(sendFailed('slack', conversationId));
+    if (teams && reply) await sendTeamsText(teams, reply).catch(sendFailed('teams', conversationId));
     return reply;
+}
+
+/** A reply a channel didn't take is logged, not lost silently (a wrong bot token, a blocked chat). */
+function sendFailed(channel: string, conversationId: string) {
+    return (err: unknown) => appLog().warn({ err, channel, conversationId }, 'assistant reply not delivered');
 }

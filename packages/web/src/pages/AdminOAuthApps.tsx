@@ -25,6 +25,20 @@ const APPS: Record<OAuthProvider, { title: string; subtitle: string }> = {
         title: 'GitHub',
         subtitle: 'A GitHub OAuth App (Settings → Developer settings → OAuth Apps). Use this callback URL as its authorization callback URL.',
     },
+    azure_devops: {
+        title: 'Azure DevOps (Microsoft Entra ID)',
+        subtitle:
+            'An app registration in the Entra admin center (Web platform) with the Azure DevOps user_impersonation delegated permission and a client secret. Add this callback URL as a Web redirect URI.',
+    },
+    linear: {
+        title: 'Linear',
+        subtitle: 'An OAuth application in Linear (Settings → API → OAuth applications). Add this callback URL as a redirect URI.',
+    },
+    asana: {
+        title: 'Asana',
+        subtitle:
+            'An app in the Asana developer console with the users:read, workspaces:read, projects:read and tasks:read scopes. Add this callback URL as a redirect URL.',
+    },
 };
 
 function AppForm({ provider, saved }: { provider: OAuthProvider; saved: IOAuthApps }) {
@@ -34,7 +48,9 @@ function AppForm({ provider, saved }: { provider: OAuthProvider; saved: IOAuthAp
     const secretSet = saved[`${provider}_secret_set`];
     const [clientId, setClientId] = useState(savedId);
     const [secret, setSecret] = useState('');
-    const dirty = clientId.trim() !== savedId || secret.trim() !== '';
+    const savedTenant = saved.azure_devops_tenant ?? '';
+    const [tenant, setTenant] = useState(savedTenant);
+    const dirty = clientId.trim() !== savedId || secret.trim() !== '' || (provider === 'azure_devops' && tenant.trim() !== savedTenant);
     // A new app needs both halves; a saved one keeps its secret when the box is empty.
     const valid = clientId.trim() === '' || secret.trim() !== '' || secretSet;
     const copy = APPS[provider];
@@ -50,6 +66,7 @@ function AppForm({ provider, saved }: { provider: OAuthProvider; saved: IOAuthAp
                         {
                             [`${provider}_client_id`]: clientId.trim() || null,
                             ...(secret.trim() ? { [`${provider}_secret`]: secret.trim() } : {}),
+                            ...(provider === 'azure_devops' ? { azure_devops_tenant: tenant.trim() || null } : {}),
                         },
                         {
                             onSuccess: () => {
@@ -77,6 +94,15 @@ function AppForm({ provider, saved }: { provider: OAuthProvider; saved: IOAuthAp
                     placeholder={secretSet ? 'Stored. Type to replace.' : ''}
                     helperText="Stored encrypted and never shown again. Clear the client ID to remove the app."
                 />
+                {provider === 'azure_devops' && (
+                    <TextField
+                        label="Tenant (optional)"
+                        value={tenant}
+                        onChange={(e) => setTenant(e.target.value)}
+                        placeholder="contoso.onmicrosoft.com"
+                        helperText="Leave empty to let anyone with a work or school account sign in. Set your tenant ID or domain to allow only your organisation."
+                    />
+                )}
                 {save.error && <Alert severity="error">{save.error.message}</Alert>}
                 <Box>
                     <Button type="submit" variant="contained" disabled={!dirty || !valid || save.isPending}>
@@ -100,7 +126,7 @@ export function AdminOAuthApps() {
             <PageHeader
                 icon="link"
                 title="OAuth apps"
-                subtitle="Register these once, and everyone connects their own Atlassian and GitHub account in Preferences → Connections, without pasting tokens."
+                subtitle="Register these once, and everyone connects their own Atlassian, GitHub, Azure DevOps, Linear and Asana account in Preferences → Connections, without pasting tokens."
             />
             {!user || !data ? (
                 <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
@@ -108,8 +134,9 @@ export function AdminOAuthApps() {
                 </Box>
             ) : (
                 <>
-                    <AppForm provider="atlassian" saved={data} />
-                    <AppForm provider="github" saved={data} />
+                    {(Object.keys(APPS) as OAuthProvider[]).map((p) => (
+                        <AppForm key={p} provider={p} saved={data} />
+                    ))}
                 </>
             )}
         </Box>

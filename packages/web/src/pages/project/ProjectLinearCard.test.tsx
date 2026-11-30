@@ -31,6 +31,7 @@ const SOURCE: ILinearSource = {
     last_sync_at: null,
     last_sync_ok: null,
     last_sync_message: null,
+    personal: false,
 };
 
 type Role = 'org-admin' | 'project-admin' | 'member';
@@ -57,6 +58,8 @@ function mock({
             HttpResponse.json([{ user_id: 'u-me', role: role === 'member' ? 'member' : 'admin' }]),
         ),
         http.get(`${BASE}/linear/connection`, () => HttpResponse.json(connection)),
+        http.get(`${BASE}/me/connections`, () => HttpResponse.json([])),
+        http.get(`${BASE}/linear/sources/:id/my-query`, () => HttpResponse.json({ error: 'No filter yet' }, { status: 404 })),
         http.put(`${BASE}/linear/connection`, async ({ request }) => {
             calls.keys.push(await request.json());
             connection = CONNECTED;
@@ -218,9 +221,11 @@ describe('ProjectLinearCard', () => {
         expect(row.getByText('r-gone')).toBeInTheDocument();
     });
 
-    it('d) a member sees sources but no Add, Sync now or row menu', async () => {
-        mock({ role: 'member' });
+    it('d) a member sees only personal sources, with no Add, Sync now or row menu', async () => {
+        mock({ role: 'member', sources: [{ ...SOURCE, personal: true }, { ...SOURCE, id: 8, team_name: 'Team only' }] });
         expect(await screen.findByTestId('linear-source-7')).toBeInTheDocument();
+        expect(screen.getByText('Delivery · Personal: each member adds their own filter')).toBeInTheDocument();
+        expect(screen.queryByText('Team only')).toBeNull();
         await waitFor(() => expect(screen.queryByRole('button', { name: /Add Linear source/ })).toBeNull());
         expect(screen.queryByRole('button', { name: /Sync now/ })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Actions for source 7' })).toBeNull();
@@ -287,7 +292,7 @@ describe('ProjectLinearCard', () => {
         await userEvent.click(add);
         await waitFor(() =>
             expect(calls.created).toEqual([
-                { team_id: 'team-ops', labels: ['atlas'], workflow_id: 'wf-1', repo_ids: ['r-api', 'r-web'] },
+                { team_id: 'team-ops', labels: ['atlas'], workflow_id: 'wf-1', repo_ids: ['r-api', 'r-web'], personal: false },
             ]),
         );
         expect(await screen.findByText('Source added')).toBeInTheDocument();
@@ -358,7 +363,7 @@ describe('ProjectLinearCard', () => {
         await userEvent.type(dialog.getByLabelText('Labels'), 'eng{Enter}');
         await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
         await waitFor(() =>
-            expect(calls.patched).toEqual([{ labels: ['atlas', 'eng'], workflow_id: null, repo_ids: ['r-api'] }]),
+            expect(calls.patched).toEqual([{ labels: ['atlas', 'eng'], workflow_id: null, repo_ids: ['r-api'], personal: false }]),
         );
         expect(await screen.findByText('Source saved')).toBeInTheDocument();
     });
@@ -380,5 +385,63 @@ describe('ProjectLinearCard', () => {
         dialog = within(await screen.findByRole('dialog'));
         await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
         expect(await screen.findByText('Locked')).toBeInTheDocument();
+    });
+});
+
+describe('ProjectLinearCard — personal sources', () => {
+    const ME_FILTER = '{"assignee":{"isMe":{"eq":true}}}';
+
+    it('a member is told to connect Linear, fills Assigned to me, tests it (250+, owned by) and saves it with their workflow', async () => {
+        const saved: unknown[] = [];
+        server.use(
+            http.post(`${BASE}/linear/sources/7/my-query/test`, () =>
+                HttpResponse.json({
+                    filter: 'x',
+                    count: 250,
+                    count_capped: true,
+                    items: [
+                        { id: 'a', identifier: 'ENG-12', title: 'a', owned_by: null },
+                        { id: 'b', identifier: 'ENG-13', title: 'b', owned_by: 'Ann' },
+                    ],
+                }),
+            ),
+            http.put(`${BASE}/linear/sources/7/my-query`, async ({ request }) => {
+                const body = (await request.json()) as { filter: string; workflow_id: string | null };
+                saved.push(body);
+                return HttpResponse.json({ source_id: 7, ...body, last_sync_at: null, last_sync_ok: null, last_sync_message: null, created_at: '2026-11-30T00:00:00.000Z' });
+            }),
+        );
+        mock({ role: 'member', sources: [{ ...SOURCE, personal: true }] });
+        expect(await screen.findByText(/to\s+sync your own filter/)).toBeInTheDocument();
+        expect(await screen.findByRole('link', { name: 'IssueFilter' })).toHaveAttribute('href', 'https://linear.app/developers/filtering');
+        await userEvent.click(await screen.findByRole('button', { name: 'Assigned to me' }));
+        expect(screen.getByRole('textbox', { name: 'My query' })).toHaveValue(ME_FILTER);
+        await userEvent.click(screen.getByRole('button', { name: 'Test' }));
+        expect(await screen.findByText(/matches: ENG-12, ENG-13 \(owned by Ann\)/)).toBeInTheDocument();
+        expect(screen.getByText('250+')).toBeInTheDocument();
+        await userEvent.click(screen.getByLabelText('My workflow'));
+        const listbox = within(await screen.findByRole('listbox'));
+        expect(listbox.getByText('Team workflow (Delivery)')).toBeInTheDocument();
+        await userEvent.click(listbox.getByText('Delivery'));
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(saved).toEqual([{ filter: ME_FILTER, workflow_id: 'wf-1' }]));
+    });
+
+    it('a member with no personal source sees no card', async () => {
+        mock({ role: 'member', sources: [SOURCE] });
+        await waitFor(() => expect(screen.queryByTestId('project-linear-card')).toBeNull());
+        await new Promise((r) => setTimeout(r, 50));
+        expect(screen.queryByTestId('project-linear-card')).toBeNull();
+    });
+
+    it('an admin marks a new source personal', async () => {
+        const calls = mock({ sources: [] });
+        await userEvent.click(await screen.findByRole('button', { name: /Add Linear source/ }));
+        const dialog = within(await screen.findByRole('dialog'));
+        const labels = dialog.getByLabelText('Labels');
+        await userEvent.type(labels, 'atlas{Enter}');
+        await userEvent.click(dialog.getByLabelText(/Personal: each member adds their own filter/));
+        await userEvent.click(dialog.getByRole('button', { name: 'Add source' }));
+        await waitFor(() => expect(calls.created).toEqual([expect.objectContaining({ personal: true })]));
     });
 });

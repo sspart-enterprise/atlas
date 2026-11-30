@@ -8,8 +8,10 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Skeleton from '@mui/material/Skeleton';
+import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import AddRounded from '@mui/icons-material/AddRounded';
@@ -17,6 +19,7 @@ import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import EditRounded from '@mui/icons-material/EditRounded';
 import SyncRounded from '@mui/icons-material/SyncRounded';
 import type { IAzdoSource, IProject } from '@atlas/shared';
+import { Link as RouterLink } from 'react-router-dom';
 import {
     useAzdoAreas,
     useAzdoConnection,
@@ -26,11 +29,16 @@ import {
     useClearAzdoKey,
     useCreateAzdoSource,
     useDeleteAzdoSource,
+    useDeleteMyAzdoQuery,
+    useMyAzdoQuery,
     useSetAzdoKey,
+    useSetMyAzdoQuery,
+    useTestMyAzdoQuery,
     useSyncAzdo,
     useUpdateAzdoSource,
 } from '../../hooks/useAzdo.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
+import { useAzdoConnected } from '../../hooks/useConnections.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
@@ -38,16 +46,22 @@ import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
 
 const MONO = '"JetBrains Mono", monospace';
 const DEFAULT_TYPES = ['Task', 'Bug', 'User Story'];
 const DEFAULT_DONE = 'Closed';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
-/** A project's Azure DevOps Boards sources (ADR 0054): one Azure project + area path + types + repos per row, on the org's one token. */
+/**
+ * A project's Azure DevOps Boards sources (ADR 0054): one Azure project + area path + types + repos per row, on the
+ * org's one token. A personal source is a scope each member adds their own WIQL clause to; a member who isn't a
+ * project admin sees only those, and the card hides when there are none.
+ */
 export function ProjectAzdoCard({ project }: { project: IProject }) {
     const projectId = project.id;
-    const { canAdmin } = useProjectRole(projectId);
+    const { canAdmin, canWrite } = useProjectRole(projectId);
+    const azdoConnected = useAzdoConnected();
     const orgAdmin = useCurrentUser()?.org_role === 'admin';
     const { data: conn } = useAzdoConnection();
     const { data: sources, isLoading, error } = useAzdoSources(projectId);
@@ -66,6 +80,8 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
     const configured = conn?.configured === true;
     const repoName = (id: string) => repos.find((r) => r.id === id)?.name ?? id;
     const workflowName = (id: string | null) => (id ? (workflows.find((w) => w.id === id)?.name ?? id) : null);
+    const shown = canAdmin ? sources : sources?.filter((s) => s.personal);
+    const taskWorkflows = workflows.filter((w) => w.input_kind === 'item' && (!w.project_id || w.project_id === projectId));
     const connectedLine = `Connected${conn?.org_url ? ` to ${conn.org_url}` : ''}${conn?.key_owner_name ? ` as ${conn.key_owner_name}` : ''}`;
 
     async function confirmRemove() {
@@ -98,6 +114,8 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
             toast.show({ message: errText(e, 'Sync failed') });
         }
     }
+
+    if (!canAdmin && !shown?.length) return null;
 
     return (
         <Box
@@ -167,6 +185,12 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
                     )}
                 </Box>
             )}
+            {canWrite && !azdoConnected && shown?.some((s) => s.personal) && (
+                <Alert severity="info" sx={{ mb: 3 }}>
+                    Connect Azure DevOps in <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink> to
+                    sync your own query: it runs as you.
+                </Alert>
+            )}
             {conn && !configured && !orgAdmin && (
                 <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
                     An org admin has to connect Azure DevOps first.
@@ -175,13 +199,13 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
 
             {isLoading && <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />}
             {error && <Alert severity="error">{errText(error, 'Could not load the sources')}</Alert>}
-            {sources?.length === 0 && (
+            {shown?.length === 0 && (
                 <Typography sx={{ py: 4, textAlign: 'center', fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
                     No Azure DevOps sources yet.
                 </Typography>
             )}
 
-            {sources?.map((s) => (
+            {shown?.map((s) => (
                 <Box
                     key={s.id}
                     data-testid={`azdo-source-${s.id}`}
@@ -208,13 +232,16 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
                             ))}
                         </Box>
                         <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
-                            {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} · Done sets {s.done_state} ·
-                            Syncs as {s.owner_name ?? 'nobody'}
+                            {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} · Done sets {s.done_state} ·{' '}
+                            {s.personal ? 'Personal: each member adds their own query' : `Syncs as ${s.owner_name ?? 'nobody'}`}
                         </Typography>
                         {s.last_sync_ok === false && s.last_sync_message && (
                             <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 0.5 }}>
                                 {s.last_sync_message}
                             </Typography>
+                        )}
+                        {s.personal && canWrite && (
+                            <MyQueryRow sourceId={s.id} teamWorkflow={workflowName(s.workflow_id)} options={taskWorkflows} />
                         )}
                     </Box>
                     {canAdmin && (
@@ -267,6 +294,36 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
                 onConfirm={() => void confirmDisconnect()}
             />
         </Box>
+    );
+}
+
+/** A member's own WIQL clause on a personal source: ANDed with the area + types, run with their OAuth token, imports Tasks they own. */
+function MyQueryRow({ sourceId, teamWorkflow, options }: { sourceId: number; teamWorkflow: string | null; options: TrackerWorkflowOption[] }) {
+    const { data: saved, isLoading } = useMyAzdoQuery(sourceId);
+    const set = useSetMyAzdoQuery(sourceId);
+    const del = useDeleteMyAzdoQuery(sourceId);
+    const test = useTestMyAzdoQuery(sourceId);
+    return isLoading ? null : (
+        <MyTrackerQueryForm
+            key={`${saved?.wiql ?? ''}|${saved?.workflow_id ?? ''}`}
+            testId={`azdo-my-query-${sourceId}`}
+            saved={saved ? { query: saved.wiql, workflow_id: saved.workflow_id } : null}
+            placeholder="[System.AssignedTo] = @Me"
+            helperText="A WIQL condition, ANDed with the source's area and types and run as you (@Me is you). You own the Tasks it imports."
+            teamWorkflow={teamWorkflow}
+            options={options}
+            onSave={(wiql, workflow_id) => set.mutateAsync({ wiql, workflow_id })}
+            onRemove={() => del.mutateAsync()}
+            onTest={async (wiql) => {
+                const r = await test.mutateAsync(wiql);
+                return { count: r.count, matches: r.items.map((i) => ({ label: `AB#${i.id}`, owned_by: i.owned_by })) };
+            }}
+            footer={
+                saved?.last_sync_ok === false && saved.last_sync_message ? (
+                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 1 }}>{saved.last_sync_message}</Typography>
+                ) : null
+            }
+        />
     );
 }
 
@@ -347,6 +404,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
     // Null until the user picks: pre-filled with every repo (as the Linear dialog is), even when repos load after opening.
     const [repoIds, setRepoIds] = useState<string[] | null>(source?.repo_ids ?? null);
     const [workflowId, setWorkflowId] = useState(source?.workflow_id ?? '');
+    const [personal, setPersonal] = useState(source?.personal ?? false);
     const [error, setError] = useState<string | null>(null);
 
     const options = workflows.filter((w) => w.input_kind === 'item' && (!w.project_id || w.project_id === projectId));
@@ -374,6 +432,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
             done_state: effectiveDone,
             workflow_id: workflowId || null,
             repo_ids: effectiveRepos,
+            personal,
         };
         try {
             if (source) await update.mutateAsync({ id: source.id, data: fields });
@@ -512,6 +571,10 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                         </MenuItem>
                     ))}
                 </TextField>
+                <FormControlLabel
+                    control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
+                    label="Personal: each member adds their own query, run as them"
+                />
                 {error && <Alert severity="error">{error}</Alert>}
             </DialogContent>
             <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>

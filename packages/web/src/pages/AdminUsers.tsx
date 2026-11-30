@@ -106,8 +106,48 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
     );
 }
 
+/** A local (break-glass) account's new password; the person's other sessions end. */
+function SetPasswordDialog({ u, onClose }: { u: IUser; onClose: () => void }) {
+    const update = useUpdateUser();
+    const [password, setPassword] = useState('');
+    return (
+        <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+            <DialogTitle>Set password for {u.display_name}</DialogTitle>
+            <DialogContent>
+                <TextField
+                    autoFocus
+                    fullWidth
+                    type="password"
+                    label="New password"
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    helperText="At least 12 characters. They are signed out everywhere and sign in with this."
+                    sx={{ mt: 1 }}
+                />
+                {update.error && (
+                    <Alert severity="error" sx={{ mt: 2 }}>
+                        {update.error.message}
+                    </Alert>
+                )}
+            </DialogContent>
+            <DialogActions>
+                <Button onClick={onClose}>Cancel</Button>
+                <Button
+                    variant="contained"
+                    disabled={password.length < 12 || update.isPending}
+                    onClick={() => update.mutate({ id: u.id, password }, { onSuccess: onClose })}
+                >
+                    Set password
+                </Button>
+            </DialogActions>
+        </Dialog>
+    );
+}
+
 function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
     const update = useUpdateUser();
+    const [settingPassword, setSettingPassword] = useState(false);
     const active = u.status === 'active';
     return (
         <TableRow data-testid={`user-row-${u.email}`}>
@@ -160,6 +200,14 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
                 {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : 'Never'}
             </TableCell>
             <TableCell align="right">
+                {u.has_password && (
+                    <Button size="small" onClick={() => setSettingPassword(true)}>
+                        Set password
+                    </Button>
+                )}
+                {settingPassword && (
+                    <SetPasswordDialog u={u} onClose={() => setSettingPassword(false)} />
+                )}
                 {u.id !== me.id && (
                     <Button
                         size="small"

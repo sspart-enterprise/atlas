@@ -96,12 +96,14 @@ export function repositoriesMarkdown(repos: RunRepo[], branch: string | null): s
         '',
         `This Task spans ${repos.length} repos, each checked out in its own folder here on branch \`${branch ?? ''}\`:`,
         '',
-        '| Folder | Remote | Base branch |',
-        '|---|---|---|',
+        '| Folder | Remote | Base branch | Test command |',
+        '|---|---|---|---|',
         ...repos.map(
-            (r, i) => `| \`./${basename(r.path)}\`${i === 0 ? ' (first)' : ''} | ${r.repo.git_url || '-'} | \`${r.repo.default_branch}\` |`
+            (r, i) =>
+                `| \`./${basename(r.path)}\`${i === 0 ? ' (first)' : ''} | ${r.repo.git_url || '-'} | \`${r.repo.default_branch}\` | ${testCommandCell(r.repo.test_command)} |`
         ),
         '',
+        '- A repo\'s Test command is its declared test suite: run it inside that repo. A repo without one has none declared, so infer it from that repo\'s package.json, Makefile, pyproject.toml or CI config.',
         '- This folder is not a git repo. Change each file in the repo it belongs to, and commit inside that repo (`git -C ./<repo> ...`).',
         '- Run every checklist script from inside each repo you changed: `(cd ./<repo> && bash ./.atlas/scripts/bash/<script>.sh)`.',
         `- Put Task-wide files (specs, QA CSVs) in the first repo, \`./${basename(first.path)}\`.`,
@@ -109,6 +111,22 @@ export function repositoriesMarkdown(repos: RunRepo[], branch: string | null): s
         '- **This shared parent folder is temporary.** It is deleted at teardown, and each repo is merged and built on its own. Never import or require across repos by relative path (`../<other-repo>/...`) and never point a config or test fixture at a sibling folder — it resolves here and nowhere else, so the test passes in this run and fails in CI, in a fresh clone, and after merge. Cross-repo agreement is asserted by duplicating the expected values in each repo, not by reaching across.',
         '',
     ].join('\n');
+}
+
+/**
+ * Appended to a single-repo run's `.atlas/current-task.md`: the repo's declared
+ * test suite (ADR 0028 amendment). Empty when the repo declares none.
+ */
+export function testCommandMarkdown(repo: Pick<IProjectRepo, 'test_command'>): string {
+    const command = repo.test_command?.trim();
+    if (!command) return '';
+    return ['', '## Test command', '', "This repo's declared test suite. Run it from the repo root:", '', '```sh', command, '```', ''].join('\n');
+}
+
+/** A table cell: the command on one line, pipes escaped (GFM), or `-` for none. */
+function testCommandCell(text: string | null | undefined): string {
+    const t = text?.trim().replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|');
+    return t ? `\`${t}\`` : '-';
 }
 
 export interface TaskCheckouts {

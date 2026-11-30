@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { CreateScimTokenSchema, LoginSchema, SetupSchema, UpdateSsoSchema } from '@atlas/shared';
-import { getAuthConfig, loginLocal, updateSso } from '../services/auth.js';
+import { ChangePasswordSchema, CreateScimTokenSchema, LoginSchema, SetupSchema, UpdateSsoSchema } from '@atlas/shared';
+import { changePassword, getAuthConfig, loginLocal, updateSso } from '../services/auth.js';
 import { writeAudit } from '../services/audit.js';
 import { requireOrgAdmin, requireUser } from '../services/principal.js';
 import { createScimToken, listScimTokens, revokeScimToken } from '../services/scim-tokens.js';
@@ -63,6 +63,13 @@ export async function authRoutes(app: FastifyInstance) {
         if (token) await deleteSession(token);
         await writeAudit({ user_id: user.id, action: 'auth.logout', ip: req.ip });
         return reply.status(204).header('set-cookie', clearSessionCookie()).send();
+    });
+
+    app.post('/api/auth/password', async (req, reply) => {
+        const body = ChangePasswordSchema.parse(req.body);
+        const user = requireUser(req);
+        const session = await changePassword(user, body.current_password, body.new_password, requestMeta(req));
+        return reply.status(204).header('set-cookie', sessionCookie(session.token, session.expires_at)).send();
     });
 
     app.get('/api/auth/me', async (req, reply) => {

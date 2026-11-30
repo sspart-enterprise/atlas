@@ -20,7 +20,7 @@ import { runRepos } from './run-repos.js';
 import { projectReposService } from './project-repos.js';
 import { mergeSecrets } from './secret-substitution.js';
 import { environmentSecretsService } from './environment-secrets.js';
-import { projectEnvFileService } from './project-env-file.js';
+import { projectEnvFileService, repoEnvFileService } from './project-env-file.js';
 import { redactSecretValues, setupScriptFor } from './project-setup-runner.js';
 import { failureHint, RUNNER_WAIT } from './failure-hints.js';
 
@@ -102,11 +102,13 @@ function maskRunnerError(err: unknown, mask: string[] | null): unknown {
     return new Error(mask ? redactSecretValues(err.message, mask) : 'the runner reported an error (withheld: the secret set could not be loaded to mask it)');
 }
 
-/** Every org + project secret value, for masking on the server. Never put this in a runner payload (ADR 0036). */
+/** Every org + project + repo secret value, for masking on the server. Never put this in a runner payload (ADR 0036). */
 export async function secretValues(projectId: string | null): Promise<string[]> {
     const envSecrets = await environmentSecretsService.decryptAll();
     const projectVars = projectId ? await projectEnvFileService.dbList(projectId) : [];
-    return [...mergeSecrets(envSecrets, new Map(projectVars.map((v) => [v.key, v.value]))).values()];
+    // Repo values are appended, not merged: two repos can hold one key with different values, and both must be masked.
+    const repoVars = projectId ? await repoEnvFileService.dbListForProject(projectId) : [];
+    return [...mergeSecrets(envSecrets, new Map(projectVars.map((v) => [v.key, v.value]))).values(), ...repoVars.map((v) => v.value)];
 }
 
 /** The secret values the setup scripts of `repoIds` (for the runner's OS) substitute: all a runner job is sent to mask. */

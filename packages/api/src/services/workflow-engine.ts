@@ -25,6 +25,7 @@ import { Cron } from 'croner';
 import {
     validateWorkflowGraph,
     type IFailureHint,
+    type IProjectRepo,
     type IRunOutcome,
     type IWorkflowGraph,
     type IWorkflowNode,
@@ -533,24 +534,26 @@ async function goTo(run: RunRow, nodeId: string, why?: string): Promise<void> {
  * every repo the Task touches, and route on its exit code. No AI is dispatched,
  * so the step costs nothing to run and its answer is the command's own.
  *
- * A step saved with no command parks rather than passing. An empty Script is an
- * unfinished workflow, and a green check that never ran would be worse than a
- * red one.
+ * A step with no command runs each repo's declared `test_command` in that repo
+ * (ADR 0028 amendment). When no repo declares one it parks rather than passing:
+ * a green check that never ran would be worse than a red one.
  */
 async function runScriptNode(run: RunRow, node: IWorkflowNode): Promise<void> {
-    // The run's snapshot is frozen, but the park below says to type the command
-    // in the builder and resume, so an empty step reads the saved workflow's.
+    // The run's snapshot is frozen, but the park says to type the command in
+    // the builder and resume, so an empty step reads the saved workflow's.
     const command = node.command?.trim() || (await liveScriptCommand(run.workflow_id, node.id));
-    if (command === '') {
-        await park(
-            run,
-            node.id,
-            `The Script step "${node.label ?? node.id}" has no command. Type one in the workflow builder, then resume the run.`,
-            'wiring_gap',
-        );
-        return;
-    }
-    await executeScriptCheck(run, node, command);
+    await executeScriptCheck(run, node, command || null);
+}
+
+/** The step's command in every repo, or (no command) each repo's own test command; repos without one are skipped. */
+export function scriptPlan<R extends { repo: Pick<IProjectRepo, 'test_command'> }>(
+    repos: R[],
+    stepCommand: string | null,
+): Array<R & { command: string }> {
+    return repos.flatMap((r) => {
+        const command = stepCommand ?? r.repo.test_command?.trim();
+        return command ? [{ ...r, command }] : [];
+    });
 }
 
 async function liveScriptCommand(workflowId: string, nodeId: string): Promise<string> {
@@ -576,7 +579,7 @@ async function stillOnStep(runId: string, nodeId: string): Promise<boolean> {
  * that could not run is absence of evidence, and treating it as red would
  * convert an unenforced gate into one that blocks every delivery.
  */
-async function executeScriptCheck(run: RunRow, node: IWorkflowNode, command: string): Promise<void> {
+async function executeScriptCheck(run: RunRow, node: IWorkflowNode, stepCommand: string | null): Promise<void> {
     await db
         .updateTable('workflow_runs')
         .set({ current_node_id: node.id, updated_at: new Date().toISOString() })
@@ -585,13 +588,24 @@ async function executeScriptCheck(run: RunRow, node: IWorkflowNode, command: str
 
     const item = run.item_id ? await loadItem(run.item_id) : undefined;
     const { repos, workspace } = await runRepos(run);
-    if (repos.length === 0) {
-        await park(run, node.id, `The check \`${command}\` had no repo to run in`, 'check_unavailable');
+    const plan = scriptPlan(repos, stepCommand);
+    if (plan.length === 0) {
+        if (stepCommand === null) {
+            await park(
+                run,
+                node.id,
+                `The Script step "${node.label ?? node.id}" has no command and no repo of this run declares a test command. ` +
+                    `Type one in the workflow builder, or set a repo's Test command on the project's Setup tab, then resume the run.`,
+                'wiring_gap',
+            );
+        } else {
+            await park(run, node.id, `The check \`${stepCommand}\` had no repo to run in`, 'check_unavailable');
+        }
         return;
     }
 
     const stepLabel = node.label?.trim() || node.id;
-    for (const { repo, path } of repos) {
+    for (const { repo, path, command } of plan) {
         const tag = workspace ? `${repo.name}: ` : '';
         let result: Awaited<ReturnType<typeof runNamedCommand>>;
         let logPath: string | null = null;
@@ -1495,7 +1509,8 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
             }
             // Verification is the workflow's own Script steps (ADR 0028): a
             // workflow with none pushes what its agents reported. The pre-push
-            // gate that ran `project_repos.verify_command` is gone with that column.
+            // gate that ran `project_repos.verify_command` is gone; a repo's
+            // `test_command` runs only through a Script step, never here.
             // push_to_default publishes straight onto the default branch; on a
             // non-fast-forward pushWorktree rebases onto it and retries once.
             const target = workflow.push_to_default ? base : branch;

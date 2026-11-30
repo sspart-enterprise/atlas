@@ -44,7 +44,7 @@ describe('asanaRequest', () => {
         expect(c.init.redirect).toBe('manual');
         expect(query(c)).toEqual({
             completed_since: 'now',
-            opt_fields: 'name,notes,permalink_url,modified_at,completed,memberships.section.gid,tags.name',
+            opt_fields: 'name,notes,permalink_url,modified_at,completed,memberships.section.gid,memberships.section.name,tags.name,assignee.gid',
             limit: '100',
         });
     });

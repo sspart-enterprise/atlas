@@ -74,6 +74,9 @@ const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 const UNAUTHORIZED: ApiErrorBody = { error: 'Sign in required', kind: 'unauthorized' };
 const CROSS_ORIGIN: ApiErrorBody = { error: 'Cross-origin request rejected', kind: 'forbidden' };
+const CHANGE_PASSWORD: ApiErrorBody = { error: 'Choose a new password first', kind: 'forbidden', details: { code: 'password_change_required' } };
+/** All a person whose password an admin set may do until they replace it. */
+const PASSWORD_CHANGE_ROUTES: ReadonlySet<string> = new Set(['GET /api/auth/me', 'POST /api/auth/password', 'POST /api/auth/logout']);
 
 function decodedPath(url: string): string {
     const path = url.split('?')[0] ?? '';
@@ -143,6 +146,9 @@ export function registerPrincipalHook(app: FastifyInstance): void {
         const isPublic = route !== undefined && PUBLIC_ROUTES.has(`${req.method} ${route}`);
         req.principal = await resolve(req);
         if (!req.principal && !isPublic) return reply.status(401).send(UNAUTHORIZED);
+        if (req.principal?.kind === 'user' && req.principal.user.must_change_password && !PASSWORD_CHANGE_ROUTES.has(`${req.method} ${route}`)) {
+            return reply.status(403).send(CHANGE_PASSWORD);
+        }
         // A bearer token is not sent ambiently by a browser, so it needs no
         // CSRF check; cookies and the unauthenticated login/setup writes do.
         const upgrade = String(req.headers['upgrade'] ?? '').toLowerCase() === 'websocket';

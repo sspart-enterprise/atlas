@@ -1,7 +1,13 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as OAuthConnections from '../services/oauth-connections.js';
 import type { FastifyInstance } from 'fastify';
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
+vi.mock('../services/oauth-connections.js', async (importOriginal) => ({
+    ...(await importOriginal<typeof OAuthConnections>()),
+    accessToken: vi.fn(async () => 'member-oauth-token'),
+    connectedAccount: vi.fn(async () => ({ account_id: 'u-me', account_name: 'Me' })),
+}));
 
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject, insertProjectRepo } from '../../tests/_items.js';
@@ -158,5 +164,46 @@ describe('Asana sources and Sync now', () => {
         ] as const) {
             expect((await app.inject({ method, url, ...(method === 'GET' || method === 'DELETE' ? {} : { payload: {} }) })).statusCode, `${method} ${url}`).toBe(404);
         }
+    });
+});
+
+describe('/api/asana/sources/:id/my-query', () => {
+    it('a member saves, reads, tests and deletes their own filter on a personal source; a viewer and an outsider are refused', async () => {
+        await app.inject({ method: 'PUT', url: '/api/asana/connection', payload: { token: TOKEN } });
+        const created = await app.inject({
+            method: 'POST',
+            url: '/api/projects/p1/asana-sources',
+            payload: { asana_project_gid: 'proj-1', repo_ids: ['r1'], personal: true },
+        });
+        expect(created.json()).toMatchObject({ personal: true });
+        const id = created.json().id as number;
+        const url = `/api/asana/sources/${id}/my-query`;
+        const m = await createTestUser();
+        await addMember('p1', m.user.id, 'member');
+        const headers = { cookie: m.cookie };
+        expect((await app.inject({ method: 'GET', url, headers })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'GET', url: `/api/asana/sources/${id}/sections`, headers })).json()).toEqual([{ gid: 'sec-1', name: 'Ready' }]);
+        const put = await app.inject({ method: 'PUT', url, headers, payload: { filter: '{"assignee":"me"}' } });
+        expect(put.statusCode).toBe(200);
+        // Stored normalized: every key present.
+        expect(put.json()).toMatchObject({ filter: '{"assignee":"me","tags":[],"section":null}', workflow_id: null, last_sync_at: null });
+        expect((await app.inject({ method: 'GET', url, headers })).json()).toMatchObject({ filter: '{"assignee":"me","tags":[],"section":null}' });
+        // The admin's own row is separate.
+        expect((await app.inject({ method: 'GET', url })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'POST', url: `${url}/test`, headers, payload: {} })).json()).toEqual({ count: 0, tasks: [] });
+        for (const bad of ['', 'nope', '{}', '{"assignee":null,"tags":[],"section":null}', '{"assignee":"you"}', '{"where":1}']) {
+            expect((await app.inject({ method: 'PUT', url, headers, payload: { filter: bad } })).statusCode).toBe(400);
+        }
+
+        const v = await createTestUser();
+        await addMember('p1', v.user.id, 'viewer');
+        const outsider = await createTestUser();
+        for (const h of [{ cookie: v.cookie }, { cookie: outsider.cookie }]) {
+            expect((await app.inject({ method: 'PUT', url, headers: h, payload: { filter: '{"assignee":"me"}' } })).statusCode).toBeGreaterThanOrEqual(403);
+            expect((await app.inject({ method: 'GET', url, headers: h })).statusCode).toBeGreaterThanOrEqual(403);
+        }
+        expect((await app.inject({ method: 'GET', url: '/api/asana/sources/999/my-query', headers })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'DELETE', url, headers })).statusCode).toBe(204);
+        expect((await app.inject({ method: 'DELETE', url, headers })).statusCode).toBe(404);
     });
 });

@@ -1,26 +1,32 @@
-import type { IAzdoConnection, IAzdoProject, IAzdoSource, IAzdoSyncResult, IssueStatus } from '@atlas/shared';
+import type { IAzdoConnection, IAzdoProject, IAzdoQueryTestResult, IAzdoSource, IAzdoSyncResult, IAzdoUserQuery, IssueStatus } from '@atlas/shared';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import {
     type AzWorkItem,
     type AzdoCreds,
+    type WorkItemQuery,
     connectionData,
+    getWorkItems,
     listAreas as azListAreas,
     listProjects as azListProjects,
     listStates as azListStates,
     listWorkItems,
     postComment,
+    queryWorkItemIds,
     setState,
     workItemUrl,
+    workItemWhere,
 } from './azdo-api.js';
 import { externalLinks } from './external-links.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { ISSUE_POLL_MINUTES, composeImported, emptyResult, errMsg, ownerEligible, sameFailure, stopsPass, summarize } from './issue-bridge.js';
 import { notificationsService } from './notifications.js';
+import { accessToken } from './oauth-connections.js';
 import { projectReposService } from './project-repos.js';
 import { tasksService } from './tasks.js';
 import { type TrackerBridge, assertTaskWorkflow, milestoneLine, taskPullRequests, trackerLock } from './tracker-common.js';
+import { type IUserQueryRow, expandPersonal, ownersOf, userQueries } from './tracker-personal.js';
 import { open, seal } from './user-preferences.js';
 import { workflowsService } from './workflows.js';
 
@@ -36,6 +42,7 @@ const FAILURE_KEY = 'azdo.sync_failed';
 /** States that end a work item in the standard processes; a source adds its own done state. */
 const FINISHED = ['Closed', 'Done', 'Removed'];
 const NOT_CONNECTED_SKIP = 'Source skipped: Azure DevOps is not connected.';
+const CONNECT_AZDO = 'Connect Azure DevOps in Settings → Connections to sync your query.';
 /** A comment Azure DevOps keeps refusing is given up after this many passes; a deleted work item at once. */
 const MAX_PUSH_TRIES = 5;
 
@@ -56,6 +63,12 @@ async function requireCreds(): Promise<AzdoCreds> {
     const c = await orgCreds();
     if (!c) throw new ApiError('conflict', NOT_CONNECTED, 409);
     return c;
+}
+
+/** A member's own OAuth token on the org (personal sources), or null when they haven't connected Azure DevOps. */
+async function memberCreds(orgUrl: string, userId: string): Promise<AzdoCreds | null> {
+    const token = await accessToken(userId, 'azure_devops');
+    return token ? { orgUrl, token, bearer: true } : null;
 }
 
 async function connection(): Promise<IAzdoConnection> {
@@ -128,6 +141,7 @@ function sourceQuery() {
             's.last_sync_at',
             's.last_sync_ok',
             's.last_sync_message',
+            's.personal',
         ])
         .orderBy('s.id', 'asc');
 }
@@ -166,7 +180,15 @@ async function assertAreaAndState(c: AzdoCreds, azdoProjectId: string, s: { area
 async function createSource(
     userId: string,
     projectId: string,
-    input: { azdo_project_id: string; area_path: string; work_item_types: string[]; done_state: string; workflow_id: string | null; repo_ids: string[] },
+    input: {
+        azdo_project_id: string;
+        area_path: string;
+        work_item_types: string[];
+        done_state: string;
+        workflow_id: string | null;
+        repo_ids: string[];
+        personal?: boolean | undefined;
+    },
 ): Promise<IAzdoSource> {
     const c = await requireCreds();
     await assertProjectRepos(projectId, input.repo_ids);
@@ -194,6 +216,7 @@ async function createSource(
             workflow_id: input.workflow_id,
             repo_ids: JSON.stringify(input.repo_ids),
             owner_user_id: userId,
+            personal: input.personal ?? false,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -209,6 +232,7 @@ async function updateSource(
         done_state?: string | undefined;
         workflow_id?: string | null | undefined;
         repo_ids?: string[] | undefined;
+        personal?: boolean | undefined;
     },
 ): Promise<IAzdoSource | null> {
     if (!Number.isSafeInteger(id)) return null;
@@ -229,6 +253,7 @@ async function updateSource(
         ...(patch.done_state !== undefined ? { done_state: patch.done_state } : {}),
         ...(patch.workflow_id !== undefined ? { workflow_id: patch.workflow_id } : {}),
         ...(patch.repo_ids !== undefined ? { repo_ids: JSON.stringify(patch.repo_ids) } : {}),
+        ...(patch.personal !== undefined ? { personal: patch.personal } : {}),
     };
     if (Object.keys(set).length === 0) return toSource(current);
     const row = await db.updateTable('azdo_sources').set(set).where('id', '=', id).where('project_id', '=', projectId).returning('id').executeTakeFirst();
@@ -259,6 +284,8 @@ interface Ctx {
     source: IAzdoSource;
     creds: AzdoCreds;
     result: IAzdoSyncResult;
+    /** The member whose personal query this pass runs; null for a team source. */
+    importer: string | null;
 }
 
 const taskTitle = (w: AzWorkItem) => `[${ref(w.id)}] ${w.title}`.slice(0, 500);
@@ -305,6 +332,7 @@ async function importItem(c: Ctx, w: AzWorkItem): Promise<void> {
             state: w.state,
             synced_title: title,
             synced_description: description,
+            owner_user_id: c.importer,
         })
         .execute();
     await externalLinks.create({ itemId: task.id, linkKind: 'azdo_work_item', url, title: w.title, externalRef: ref(w.id) });
@@ -378,24 +406,76 @@ async function refreshItem(c: Ctx, row: IssueRow, w: AzWorkItem, itemId: string)
     }
 }
 
+const scopeOf = (source: IAzdoSource, since: string | null, clause: string | null = null): WorkItemQuery => ({
+    areaPath: source.area_path,
+    types: source.work_item_types,
+    finished: finishedStates(source),
+    since,
+    clause,
+});
+/** Two minutes back from the last good pass's start: clock skew and Azure's indexing lag. */
+const sinceOf = (watermark: string | Date | null | undefined) => (watermark ? new Date(new Date(watermark).getTime() - 2 * 60_000).toISOString() : null);
+
+/** Why `userId` may not import into the source's project now, or null. */
+async function ownerSkip(source: IAzdoSource, userId: string | null): Promise<'inactive' | 'ineligible' | null> {
+    const owner = userId ? await db.selectFrom('users').select('status').where('id', '=', userId).executeTakeFirst() : undefined;
+    if (owner?.status !== 'active') return 'inactive';
+    if (!(await ownerEligible({ project_id: source.project_id, owner_user_id: userId }))) return 'ineligible';
+    return null;
+}
+
+const queries = userQueries('azdo_user_queries', 'wiql');
+
 /** One source's pull. Returns notes for the sync message; throws when Azure DevOps fails. */
 async function pullSource(source: IAzdoSource, result: IAzdoSyncResult): Promise<string[]> {
-    const owner = source.owner_user_id
-        ? await db.selectFrom('users').select('status').where('id', '=', source.owner_user_id).executeTakeFirst()
-        : undefined;
-    if (owner?.status !== 'active') return ['Source skipped: its owner is no longer active.'];
-    if (!(await ownerEligible(source))) return ['Source skipped: its owner can no longer own Tasks in this project.'];
+    if (source.personal) return pullPersonal(source, result);
+    const skip = await ownerSkip(source, source.owner_user_id);
+    if (skip === 'inactive') return ['Source skipped: its owner is no longer active.'];
+    if (skip === 'ineligible') return ['Source skipped: its owner can no longer own Tasks in this project.'];
     const creds = await orgCreds();
     if (!creds) return [NOT_CONNECTED_SKIP];
-    const c: Ctx = { source, creds, result };
     const mark = await db.selectFrom('azdo_sources').select('watermark').where('id', '=', source.id).executeTakeFirst();
-    const since = mark?.watermark ? new Date(new Date(mark.watermark).getTime() - 2 * 60_000).toISOString() : null;
-    const items = await listWorkItems(creds, source.azdo_project_id, {
-        areaPath: source.area_path,
-        types: source.work_item_types,
-        finished: finishedStates(source),
-        since,
-    });
+    await pullItems({ source, creds, result, importer: null }, scopeOf(source, sinceOf(mark?.watermark)));
+    return [];
+}
+
+/**
+ * A personal source: each member's clause on their own OAuth token, their own watermark and status, Tasks
+ * they own. A member who can't sync now is recorded on their query and skipped; only a rate limit stops the pass.
+ */
+async function pullPersonal(source: IAzdoSource, result: IAzdoSyncResult): Promise<string[]> {
+    const org = await orgCreds();
+    if (!org) return [NOT_CONNECTED_SKIP];
+    let skipped = 0;
+    for (const member of expandPersonal([source], await queries.list([source.id]))) {
+        const q = member.query as IUserQueryRow; // expandPersonal gives every personal row its query
+        const startedAt = new Date();
+        const mine = emptyResult();
+        try {
+            const skip = await ownerSkip(source, q.user_id);
+            const creds = skip ? null : await memberCreds(org.orgUrl, q.user_id);
+            if (!creds) {
+                await queries.record(q.user_id, source.id, false, skip ? 'Skipped: you can no longer own Tasks in this project.' : CONNECT_AZDO, startedAt);
+                skipped++;
+                continue;
+            }
+            const since = sinceOf(await queries.watermark(q.user_id, source.id));
+            await pullItems({ source: member, creds, result: mine, importer: q.user_id }, scopeOf(source, since, q.query));
+            await queries.record(q.user_id, source.id, true, summarize(mine), startedAt);
+        } catch (err) {
+            await queries.record(q.user_id, source.id, false, errMsg(err), startedAt);
+            if (err instanceof ApiError && err.kind === 'rate_limited') throw err;
+            skipped++;
+        } finally {
+            for (const k of Object.keys(mine) as (keyof IAzdoSyncResult)[]) result[k] += mine[k];
+        }
+    }
+    return skipped > 0 ? [`${skipped} member quer${skipped === 1 ? 'y' : 'ies'} skipped; each says why on its My query row.`] : [];
+}
+
+async function pullItems(c: Ctx, scope: WorkItemQuery): Promise<void> {
+    const { source } = c;
+    const items = await listWorkItems(c.creds, source.azdo_project_id, scope);
     for (const w of items) {
         const row = await loadIssueRow(w.id);
         if (!row) {
@@ -405,6 +485,8 @@ async function pullSource(source: IAzdoSource, result: IAzdoSyncResult): Promise
         if (row.item_id === null) continue;
         await followIdentity(c, row, w, row.item_id);
         if (row.source_id !== null && row.source_id !== source.id) continue;
+        // One work item is one Task: another member's import of it is theirs to refresh.
+        if (c.importer !== null && row.owner_user_id !== null && row.owner_user_id !== c.importer) continue;
         if (row.source_id === null) {
             if (row.item_project_id !== source.project_id) continue;
             await db.updateTable('azdo_issues').set({ source_id: source.id }).where('id', '=', row.id).execute();
@@ -412,7 +494,6 @@ async function pullSource(source: IAzdoSource, result: IAzdoSyncResult): Promise
         await followState(c, row, w, row.item_id);
         await refreshItem(c, row, w, row.item_id);
     }
-    return [];
 }
 
 /** As Linear's: the watermark moves to a successful pass's start; `quiet` (a deliberate Disconnect) notifies nobody. */
@@ -495,6 +576,7 @@ async function push(projectId: string | null, result: IAzdoSyncResult): Promise<
             'g.source_id',
             'g.done_synced_at',
             'g.push_failures',
+            'g.owner_user_id',
             's.done_state',
             'i.id as task_id',
             'i.status',
@@ -506,9 +588,19 @@ async function push(projectId: string | null, result: IAzdoSyncResult): Promise<
         .$if(projectId !== null, (q) => q.where('i.project_id', '=', projectId as string))
         .orderBy('g.id')
         .execute();
+    // A personal import posts as the member who imported it; the org token when they've since disconnected.
+    const tokens = new Map<string, AzdoCreds>();
+    const credsOf = async (userId: string | null): Promise<AzdoCreds> => {
+        if (userId === null) return creds;
+        if (!tokens.has(userId)) tokens.set(userId, (await memberCreds(creds.orgUrl, userId).catch(() => null)) ?? creds);
+        return tokens.get(userId) ?? creds;
+    };
     for (const r of rows) {
         const status = r.status as IssueStatus;
         const label = ref(r.work_item_id);
+        const c = await credsOf(r.owner_user_id);
+        // One member's refused token stops only their rows, not the pass.
+        const stops = (err: unknown) => stopsPass(err) && !(c.bearer && err instanceof ApiError && err.kind === 'credentials_invalid');
         if (status === 'draft') {
             await db.updateTable('azdo_issues').set({ pushed_status: 'draft' }).where('id', '=', r.id).execute();
             continue;
@@ -517,7 +609,7 @@ async function push(projectId: string | null, result: IAzdoSyncResult): Promise<
             const reopened = r.done_synced_at !== null ? 'reopened, ' : '';
             // Azure DevOps comments are HTML.
             const body = `<b>Atlas ${escapeHtml(r.task_id)}</b>: ${escapeHtml(`${reopened}${await headline(r.task_id, status, r.workflow_id, r.pr_url)}`)}`;
-            await postComment(creds, r.team_project, r.work_item_id, body);
+            await postComment(c, r.team_project, r.work_item_id, body);
             result.comments_posted++;
             await db
                 .updateTable('azdo_issues')
@@ -536,21 +628,91 @@ async function push(projectId: string | null, result: IAzdoSyncResult): Promise<
                     .execute();
             }
             await noteOnSource(r.source_id, `Could not comment on ${label}: ${errMsg(err)}${giveUp ? ' (gave up on this update)' : ''}`);
-            if (stopsPass(err)) break;
+            if (stops(err)) break;
             continue;
         }
         // An orphaned row has no source, so no done state: it gets the comment only.
         if (status !== 'done' || !r.done_state) continue;
         // done_synced_at is set, so a failed move is reported, not retried (retrying would re-post the final comment).
         try {
-            await setState(creds, r.work_item_id, r.done_state);
+            await setState(c, r.work_item_id, r.done_state);
             // Set before the next pull sees it, so the move is not followed back as a new transition.
             await db.updateTable('azdo_issues').set({ state: r.done_state }).where('id', '=', r.id).execute();
         } catch (err) {
             await noteOnSource(r.source_id, `Could not move ${label} to ${r.done_state}: ${errMsg(err)}`);
-            if (stopsPass(err)) break;
+            if (stops(err)) break;
         }
     }
+}
+
+// ── A member's own query on a personal source ────────────────────────────────
+
+async function personalSource(id: number): Promise<IAzdoSource> {
+    const row = Number.isSafeInteger(id) ? await sourceQuery().where('s.id', '=', id).executeTakeFirst() : undefined;
+    if (!row) throw new ApiError('not_found', 'Source not found', 404);
+    if (!row.personal) throw new ApiError('validation_error', 'This source is not personal: its project admins set its scope', 400);
+    return toSource(row);
+}
+
+const toUserQuery = (r: IUserQueryRow): IAzdoUserQuery => ({
+    source_id: r.source_id,
+    wiql: r.query,
+    workflow_id: r.workflow_id,
+    last_sync_at: r.last_sync_at,
+    last_sync_ok: r.last_sync_ok,
+    last_sync_message: r.last_sync_message,
+    created_at: r.created_at,
+});
+
+async function requireMemberCreds(userId: string): Promise<AzdoCreds> {
+    const c = await memberCreds((await requireCreds()).orgUrl, userId);
+    if (!c) throw new ApiError('validation_error', CONNECT_AZDO, 400);
+    return c;
+}
+
+/** Runs the scope AND the clause on the member's token; Azure's own complaint comes back as a 400. */
+async function matchingIds(userId: string, source: IAzdoSource, clause: string, top?: number): Promise<number[]> {
+    const c = await requireMemberCreds(userId);
+    try {
+        return await queryWorkItemIds(c, source.azdo_project_id, scopeOf(source, null, clause), top);
+    } catch (err) {
+        if (err instanceof ApiError && err.kind === 'validation_error') {
+            throw new ApiError('validation_error', `Azure DevOps rejects this query: ${err.message.replace(/^Azure DevOps: /, '')}`, 400);
+        }
+        throw err;
+    }
+}
+
+async function getMyQuery(userId: string, sourceId: number): Promise<IAzdoUserQuery | null> {
+    await personalSource(sourceId);
+    const r = await queries.get(userId, sourceId);
+    return r ? toUserQuery(r) : null;
+}
+
+/** `workflowId` undefined keeps the saved choice; null is the source's team workflow. */
+async function setMyQuery(userId: string, sourceId: number, wiql: string, workflowId?: string | null): Promise<IAzdoUserQuery> {
+    const source = await personalSource(sourceId);
+    return toUserQuery(await queries.set(userId, source, wiql, workflowId, async () => void (await matchingIds(userId, source, wiql, 1))));
+}
+
+async function deleteMyQuery(userId: string, sourceId: number): Promise<boolean> {
+    await personalSource(sourceId);
+    return queries.remove(userId, sourceId);
+}
+
+/** What the scope AND this clause (or the saved one) matches now, on the caller's own connection. */
+async function testMyQuery(userId: string, sourceId: number, wiql: string | undefined): Promise<IAzdoQueryTestResult> {
+    const source = await personalSource(sourceId);
+    const clause = wiql ?? (await queries.get(userId, sourceId))?.query;
+    if (!clause) throw new ApiError('validation_error', 'Enter your query first', 400);
+    const ids = await matchingIds(userId, source, clause);
+    const first = ids.slice(0, 10);
+    const [items, owners] = await Promise.all([getWorkItems(await requireMemberCreds(userId), first), ownersOf('azdo_issues', 'work_item_id', first, userId)]);
+    return {
+        wiql: workItemWhere(scopeOf(source, null, clause)),
+        count: ids.length,
+        items: items.map((w) => ({ id: w.id, title: w.title, owned_by: owners.get(String(w.id)) ?? null })),
+    };
 }
 
 // ── Orchestration ────────────────────────────────────────────────────────────
@@ -613,6 +775,10 @@ export const azdoSync = {
     createSource,
     updateSource,
     deleteSource,
+    getMyQuery,
+    setMyQuery,
+    deleteMyQuery,
+    testMyQuery,
     syncProject,
     tick,
 } satisfies TrackerBridge & Record<string, unknown>;

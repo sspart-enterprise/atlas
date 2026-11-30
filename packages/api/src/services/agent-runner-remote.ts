@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { CLI_DIALECT, type IAgent, type IAgentRunPayload, type IAgentRunResult, type IssueType } from '@atlas/shared';
@@ -8,7 +8,7 @@ import { replicaId } from './replica.js';
 import { broadcastSSE } from '../routes/events.js';
 import { runScope, runStartScope } from './sse-streams.js';
 import { stageCliWorktree } from './worktree-stage.js';
-import { repositoriesMarkdown } from './run-repos.js';
+import { repositoriesMarkdown, testCommandMarkdown } from './run-repos.js';
 import { buildPrompt } from './prompt-builder.js';
 import { assemblePreamble } from './preamble-assembler.js';
 import { buildWorktreePreamble } from './worktree-orchestrator.js';
@@ -111,7 +111,13 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
             includeOutcome: { agentId: agent.id },
         },
         async (stageDir) => {
-            if (!checkout || repos.length <= 1) return;
+            if (!checkout) return;
+            if (repos.length === 1) {
+                const md = testCommandMarkdown(repos[0]!); // reason: length checked
+                const taskFile = join(stageDir, '.atlas', 'current-task.md');
+                if (md && existsSync(taskFile)) appendFileSync(taskFile, md);
+                return;
+            }
             for (const repo of repos) {
                 await stageCliWorktree({
                     worktreePath: join(stageDir, repo.name),

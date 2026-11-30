@@ -6,10 +6,11 @@ import { testApiBase } from './git-providers/host-env.js';
 // documented REST API 7.1; no real organization was available, so every shape
 // is unverified until the ADR's "Verify against real Azure DevOps" checklist.
 
-/** The org URL and its personal access token. */
+/** The org URL and a token: the org's personal access token, or (`bearer`) a member's OAuth access token. */
 export interface AzdoCreds {
     orgUrl: string;
     token: string;
+    bearer?: boolean;
 }
 
 /** A work item, with its HTML description already turned into plain text. */
@@ -57,7 +58,7 @@ async function azdoRequest<T>(
             method,
             redirect: 'manual',
             headers: {
-                Authorization: `Basic ${basic}`,
+                Authorization: c.bearer ? `Bearer ${c.token}` : `Basic ${basic}`,
                 accept: 'application/json',
                 // Asks for a 401 instead of the sign-in redirect.
                 'X-TFS-FedAuthRedirect': 'Suppress',
@@ -136,26 +137,62 @@ export async function listStates(c: AzdoCreds, project: string, type: string): P
     return d.value.map((s) => s.name);
 }
 
+export interface WorkItemQuery {
+    areaPath: string;
+    types: string[];
+    finished: string[];
+    since: string | null;
+    /** A member's own WHERE fragment (personal sources), ANDed on in parentheses; `@Me` is the token's user. */
+    clause?: string | null;
+}
+
 /**
- * The work items under the area with one of the types. A first sync (no `since`) skips finished states; later
+ * The WHERE clause: the area with one of the types. A first sync (no `since`) skips finished states; later
  * passes ask for everything changed since, in any state, so a move to done is seen.
  */
-export async function listWorkItems(
-    c: AzdoCreds,
-    project: string,
-    q: { areaPath: string; types: string[]; finished: string[]; since: string | null },
-): Promise<AzWorkItem[]> {
+export function workItemWhere(q: WorkItemQuery): string {
     const where = [
         '[System.TeamProject] = @project',
         `[System.AreaPath] UNDER ${wiqlString(q.areaPath)}`,
         `[System.WorkItemType] IN (${q.types.map(wiqlString).join(', ')})`,
         q.since ? `[System.ChangedDate] > ${wiqlString(q.since)}` : `[System.State] NOT IN (${q.finished.map(wiqlString).join(', ')})`,
+        ...(q.clause ? [`(${q.clause})`] : []),
     ];
-    const query = `SELECT [System.Id] FROM WorkItems WHERE ${where.join(' AND ')} ORDER BY [System.ChangedDate] ASC`;
+    if (q.clause && !balanced(q.clause)) throw new ApiError('validation_error', 'Azure DevOps rejects this query: unbalanced parentheses or quotes', 400);
+    return where.join(' AND ');
+}
+
+/** A clause that closes a parenthesis it didn't open could OR its way out of the source's scope. */
+function balanced(clause: string): boolean {
+    let depth = 0;
+    let quote: string | null = null;
+    for (const ch of clause) {
+        if (quote) {
+            // WIQL doubles a quote to escape it: '' closes and reopens, which nets out.
+            if (ch === quote) quote = null;
+        } else if (ch === "'" || ch === '"') quote = ch;
+        else if (ch === '(') depth++;
+        else if (ch === ')' && --depth < 0) return false;
+    }
+    return depth === 0 && quote === null;
+}
+
+/** The ids the query matches, oldest change first. Azure's message for a bad clause comes back as a validation_error. */
+export async function queryWorkItemIds(c: AzdoCreds, project: string, q: WorkItemQuery, top?: number): Promise<number[]> {
+    const query = `SELECT [System.Id] FROM WorkItems WHERE ${workItemWhere(q)} ORDER BY [System.ChangedDate] ASC`;
     // timePrecision: without it WIQL compares dates by day only.
     // ponytail: WIQL refuses more than 20,000 results; add $top + paging if a source ever matches that many.
-    const d = await azdoRequest<{ workItems: { id: number }[] }>(c, 'POST', `${seg(project)}/_apis/wit/wiql?timePrecision=true`, { body: { query } });
-    const ids = d.workItems.map((w) => w.id);
+    const d = await azdoRequest<{ workItems: { id: number }[] }>(c, 'POST', `${seg(project)}/_apis/wit/wiql?timePrecision=true${top ? `&$top=${top}` : ''}`, {
+        body: { query },
+    });
+    return d.workItems.map((w) => w.id);
+}
+
+export async function listWorkItems(c: AzdoCreds, project: string, q: WorkItemQuery): Promise<AzWorkItem[]> {
+    return getWorkItems(c, await queryWorkItemIds(c, project, q));
+}
+
+export async function getWorkItems(c: AzdoCreds, ids: number[]): Promise<AzWorkItem[]> {
     const items: AzWorkItem[] = [];
     for (let i = 0; i < ids.length; i += BATCH) {
         const batch = ids.slice(i, i + BATCH);

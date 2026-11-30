@@ -7,20 +7,25 @@ import { api } from '../api/api.js';
 /** A row to save: a new value, or keep: an existing key whose stored value it keeps. */
 export type EnvSaveRow = { key: string; value: string } | { key: string; keep: string };
 
-export function useProjectEnv(projectId: string | null, enabled: boolean = true) {
+// `repoId` set = that repo's own secrets (repo > project > shared); null = the project's.
+const envKey = (projectId: string | null, repoId: string | null) =>
+    repoId ? ['projects', projectId, 'repos', repoId, 'env'] : ['projects', projectId, 'env'];
+
+export function useProjectEnv(projectId: string | null, enabled: boolean = true, repoId: string | null = null) {
     return useQuery({
-        queryKey: ['projects', projectId, 'env'],
-        queryFn: () => api.projects.getEnv(projectId!),
+        queryKey: envKey(projectId, repoId),
+        // `enabled` below holds this until projectId is set.
+        queryFn: () => api.projects.getEnv(projectId!, repoId),
         enabled: Boolean(projectId) && enabled,
     });
 }
 
-export function useSaveProjectEnv(projectId: string) {
+export function useSaveProjectEnv(projectId: string, repoId: string | null = null) {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: (vars: EnvSaveRow[]) => api.projects.saveEnv(projectId, vars),
+        mutationFn: (vars: EnvSaveRow[]) => api.projects.saveEnv(projectId, vars, repoId),
         onSuccess: (data) => {
-            qc.setQueryData(['projects', projectId, 'env'], data);
+            qc.setQueryData(envKey(projectId, repoId), data);
         },
     });
 }
@@ -29,8 +34,8 @@ export function useSaveProjectEnv(projectId: string) {
  * On-demand reveal for one project env var. Returns a mutation — the
  * plaintext MUST NOT be cached. See useRevealEnvironmentSecret.
  */
-export function useRevealProjectEnv(projectId: string) {
+export function useRevealProjectEnv(projectId: string, repoId: string | null = null) {
     return useMutation({
-        mutationFn: (key: string) => api.projects.revealEnv(projectId, key),
+        mutationFn: (key: string) => api.projects.revealEnv(projectId, key, repoId),
     });
 }
