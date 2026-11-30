@@ -111,3 +111,7 @@ None.
 ## Deleted agent
 
 A run outlives its agent (migration 007: `agent_runs.agent_id` ON DELETE SET NULL; the API returns `agent_id: ''`). Links to such a run use `/agents/-/runs/:runId` (`agentRunPath`, `utils/itemPath.ts`); the page skips the agent fetch, shows **Deleted agent** in the header and breadcrumb (no agent links), and hides Re-run. The transcript renders as stream-json even if the agent was a Copilot agent.
+
+## Whose work (ADR 0058)
+
+- Another member's run answers 404 to a member outside its work scope (owner: who triggered it, else its Task's owner). a member sees their own Tasks and runs plus every project they (or anyone below them in the reporting line) are project admin of; project and org admins see the whole project / everything. The page has no control for it; the API scopes the rows.

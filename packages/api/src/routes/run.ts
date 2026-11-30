@@ -1,4 +1,4 @@
-import { visibleProjectIds, visibleWhere } from '../services/authz.js';
+import { runSpendCols, visibleProjectIds, visibleWhere, workScope, workWhere } from '../services/authz.js';
 import { auditFrom } from '../services/audit.js';
 import { runTranscript, safeFileName } from '../services/transcript-search.js';
 import type { FastifyInstance } from 'fastify';
@@ -472,6 +472,7 @@ export async function runRoutes(app: FastifyInstance) {
         if (statuses?.length) q = q.where('r.status', 'in', statuses);
         // A project-less run (ad-hoc, agent test) is org-level: everyone sees it.
         q = q.where(visibleWhere('coalesce(i.project_id, r.project_id)', await visibleProjectIds(req), true));
+        q = q.where(workWhere(await workScope(req), ...runSpendCols('r')));
         const rows = await q.orderBy('r.created_at', 'desc').limit(n).execute();
         /* v8 ignore next */
         return reply.send(

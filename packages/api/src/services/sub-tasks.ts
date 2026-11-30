@@ -1,4 +1,4 @@
-import { scopeProjects } from './authz.js';
+import { itemWorkCols, scopeProjects, workWhere, type IWorkScope } from './authz.js';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
 import { itemScope } from './sse-streams.js';
@@ -35,12 +35,13 @@ export const subTasksService = {
         return rows.map((r) => rowToSubTask(r as never));
     },
 
-    async listAll(visible: readonly string[] | null = null): Promise<ISubTask[]> {
+    async listAll(visible: readonly string[] | null = null, work: IWorkScope | null = null): Promise<ISubTask[]> {
         const rows = await db
             .selectFrom('items_live')
             .selectAll()
             .where('type', '=', 'sub_task')
             .$call((q) => scopeProjects(q, 'project_id', visible))
+            .where(workWhere(work, ...itemWorkCols('items_live')))
             .orderBy('created_at', 'desc')
             .execute();
         return rows.map((r) => rowToSubTask(r as never));

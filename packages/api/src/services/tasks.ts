@@ -1,4 +1,4 @@
-import { scopeProjects } from './authz.js';
+import { itemWorkCols, scopeProjects, workWhere, type IWorkScope } from './authz.js';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
@@ -116,10 +116,13 @@ export const tasksService = {
     async list(
         projectId?: string,
         visible: readonly string[] | null = null,
-        doneCap = DONE_LIST_CAP
+        doneCap = DONE_LIST_CAP,
+        work: IWorkScope | null = null
     ): Promise<ITaskListItem[]> {
         const scoped = <Q extends ReturnType<typeof tasksOnly>>(q: Q): Q =>
-            scopeProjects(projectId ? (q.where('project_id', '=', projectId) as Q) : q, 'project_id', visible);
+            scopeProjects(projectId ? (q.where('project_id', '=', projectId) as Q) : q, 'project_id', visible).where(
+                workWhere(work, ...itemWorkCols('items_live')),
+            ) as Q;
         const recentDone = scoped(tasksOnly())
             .clearSelect()
             .select('id')
@@ -335,23 +338,25 @@ export const tasksService = {
         });
     },
 
-    async count(visible: readonly string[] | null = null): Promise<number> {
+    async count(visible: readonly string[] | null = null, work: IWorkScope | null = null): Promise<number> {
         const r = await db
             .selectFrom('items_live')
             .select(({ fn }) => fn.countAll<string>().as('n'))
             .where('type', '=', 'task')
             .$call((q) => scopeProjects(q, 'project_id', visible))
+            .where(workWhere(work, ...itemWorkCols('items_live')))
             .executeTakeFirst();
         return Number(r?.n ?? 0);
     },
 
-    async awaitingPickupCount(visible: readonly string[] | null = null): Promise<number> {
+    async awaitingPickupCount(visible: readonly string[] | null = null, work: IWorkScope | null = null): Promise<number> {
         const r = await db
             .selectFrom('items_live')
             .select(({ fn }) => fn.countAll<string>().as('n'))
             .where('type', '=', 'task')
             .where('status', '=', 'ready')
             .$call((q) => scopeProjects(q, 'project_id', visible))
+            .where(workWhere(work, ...itemWorkCols('items_live')))
             .executeTakeFirst();
         return Number(r?.n ?? 0);
     },

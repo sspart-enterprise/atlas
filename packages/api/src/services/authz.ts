@@ -99,44 +99,93 @@ export async function visibleProjectIds(req: FastifyRequest): Promise<string[] |
 }
 
 /**
- * Whose spend the request may read (owner ruling 2026-10-29): your own, plus
- * every project owned (project `admin`) by you or anyone below you in the
- * reporting line (`users.manager_id`), all the way down. null = everything.
+ * Whose work and spend the request may read (owner ruling 2026-10-29, extended
+ * to items and runs by ADR 0058): your own, plus every project owned (project
+ * `admin`) by you or anyone below you in the reporting line (`users.manager_id`),
+ * all the way down. null = everything (an org admin, or a run nobody started).
+ * A run token reads as its run's user.
  */
-export interface ISpendScope {
+export interface IWorkScope {
     userId: string | null;
     projectIds: string[];
 }
+export type ISpendScope = IWorkScope;
 
-export async function spendScope(req: FastifyRequest): Promise<ISpendScope | null> {
-    const s = await subjectOf(req);
-    if (s.orgAdmin || (s.run && !s.userId)) return null;
-    if (!s.userId) return { userId: null, projectIds: [] };
+/** Projects `userId` or anyone below them in the reporting line holds `admin` on. */
+export async function workProjectIds(userId: string): Promise<string[]> {
     // UNION (not UNION ALL) stops at a row already seen, so a cycle cannot loop.
     const { rows } = await sql<{ project_id: string }>`
         WITH RECURSIVE team(id) AS (
-            SELECT ${s.userId}::text
+            SELECT ${userId}::text
             UNION
             SELECT u.id FROM users u JOIN team t ON u.manager_id = t.id
         )
         SELECT DISTINCT pm.project_id FROM project_access pm JOIN team t ON t.id = pm.user_id WHERE pm.role = 'admin'
     `.execute(db);
-    return { userId: s.userId, projectIds: rows.map((r) => r.project_id) };
+    return rows.map((r) => r.project_id);
 }
 
-/** A WHERE predicate for `spendScope`: the row's acting user is the caller, or its project is one they oversee. */
-export function spendWhere(scope: ISpendScope | null, userExpr: string, projectExpr: string): RawBuilder<boolean> {
+const scopes = new WeakMap<FastifyRequest, Promise<IWorkScope | null>>();
+
+async function loadWorkScope(req: FastifyRequest): Promise<IWorkScope | null> {
+    const s = await subjectOf(req);
+    if (s.orgAdmin || (s.run && !s.userId)) return null;
+    if (!s.userId) return { userId: null, projectIds: [] };
+    return { userId: s.userId, projectIds: await workProjectIds(s.userId) };
+}
+
+export function workScope(req: FastifyRequest): Promise<IWorkScope | null> {
+    let w = scopes.get(req);
+    if (!w) {
+        w = loadWorkScope(req);
+        scopes.set(req, w);
+    }
+    return w;
+}
+export const spendScope = workScope;
+
+/** A WHERE predicate for `workScope`: the row's owner is the caller, or its project is one they oversee. */
+export function workWhere(scope: IWorkScope | null, userExpr: string, projectExpr: string): RawBuilder<boolean> {
     if (scope === null) return sql<boolean>`true`;
     const mine = scope.userId === null ? sql<boolean>`false` : sql<boolean>`${sql.raw(userExpr)} = ${scope.userId}`;
     const owned = scope.projectIds.length === 0 ? sql<boolean>`false` : sql<boolean>`${sql.raw(projectExpr)} in (${sql.join(scope.projectIds)})`;
     return sql<boolean>`(${mine} or ${owned})`;
 }
+export const spendWhere = workWhere;
 
-/** Who an agent run is charged to / which project, for `spendWhere`. `a` is the agent_runs alias. */
+/** Who an agent run is charged to / which project, for `workWhere`. `a` is the agent_runs alias. */
 export const runSpendCols = (a: string): [string, string] => [
     `coalesce(${a}.triggered_by_user_id, (select it.owner_user_id from items it where it.id = ${a}.item_id))`,
     `coalesce((select it.project_id from items it where it.id = ${a}.item_id), ${a}.project_id)`,
 ];
+
+/** An item's owner and project, for `workWhere`: a sub-task with no owner of its own follows its Task. `a` is the items alias. */
+export const itemWorkCols = (a: string): [string, string] => [
+    `coalesce(${a}.owner_user_id, (select pt.owner_user_id from items pt where pt.id = ${a}.parent_id))`,
+    `${a}.project_id`,
+];
+
+/** A workflow run's owner (its item's, else who started it) and project, for `workWhere`. `a` is the workflow_runs alias. */
+export const workflowRunWorkCols = (a: string): [string, string] => [
+    `coalesce((select it.owner_user_id from items it where it.id = ${a}.item_id), ${a}.started_by_user_id)`,
+    `coalesce(${a}.project_id, (select wf.project_id from workflows wf where wf.id = ${a}.workflow_id))`,
+];
+
+export interface IWorkTarget {
+    ownerUserId: string | null;
+    projectId: string | null;
+}
+
+export function inWorkScope(scope: IWorkScope | null, t: IWorkTarget): boolean {
+    if (scope === null) return true;
+    if (scope.userId !== null && t.ownerUserId === scope.userId) return true;
+    return t.projectId !== null && scope.projectIds.includes(t.projectId);
+}
+
+/** Someone else's item or run is 404 to a member outside its work scope: they cannot learn it exists. */
+export async function assertInWorkScope(req: FastifyRequest, t: IWorkTarget): Promise<void> {
+    if (!inWorkScope(await workScope(req), t)) throw new ApiError('not_found', 'Not found', 404);
+}
 
 // Any select builder: the filter takes a raw column ref, so the table and
 // row types of the query it narrows do not matter to it.
@@ -192,10 +241,18 @@ async function applyProjectRule(req: FastifyRequest, rule: IProjectRule): Promis
     if (projectId === null) {
         // An org-level row (a project-less workflow or run): the org reads it, admins change it.
         if (write && rule.orphan !== 'any') await requireOrgAdminSubject(req);
+        if (rule.scope) await scopeTarget(req, rule.scope);
         return;
     }
     const role = await requireProjectRole(req, projectId, rule.min);
+    // A project admin (and so an org admin) sees the whole project.
+    if (rule.scope && role !== 'admin') await scopeTarget(req, rule.scope);
     if (rule.check) await rule.check(req, role, await subjectOf(req));
+}
+
+async function scopeTarget(req: FastifyRequest, target: NonNullable<IProjectRule['scope']>): Promise<void> {
+    const t = await target(req);
+    if (t) await assertInWorkScope(req, t);
 }
 
 async function applyRule(req: FastifyRequest, rule: RouteRule): Promise<void> {

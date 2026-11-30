@@ -189,7 +189,7 @@ function broadcastRun(
         nodeId,
         ...(run.item_id ? { issueId: run.item_id } : {}),
         ...(run.parent_workflow_run_id ? { parentWorkflowRunId: run.parent_workflow_run_id } : {}),
-    }, projectScope(run.project_id));
+    }, run.item_id ? itemScope(run.item_id) : projectScope(run.project_id));
 }
 
 async function setItemStatus(

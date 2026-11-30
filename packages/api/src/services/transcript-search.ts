@@ -3,7 +3,7 @@ import { sql, type RawBuilder } from 'kysely';
 import JSZip from 'jszip';
 import { db } from '../db/kysely-client.js';
 import { extractSearchText } from './cli-dialects.js';
-import { visibleWhere } from './authz.js';
+import { runSpendCols, visibleWhere, workWhere, type IWorkScope } from './authz.js';
 import { listGateResultsForRun } from './run-gate-results.js';
 import { listRunEvents } from './workflow-run-events.js';
 
@@ -95,6 +95,8 @@ interface TranscriptSearchOpts {
     kinds: Array<'run' | 'terminal'>;
     /** From `visibleProjectIds`; null = every project. */
     visible: readonly string[] | null;
+    /** From `workScope`; null = everyone's runs. */
+    work?: IWorkScope | null;
     /** The signed-in person; null for a run token (no terminal hits). */
     userId: string | null;
     projectIds?: string[];
@@ -246,7 +248,7 @@ export async function searchTranscripts(o: TranscriptSearchOpts): Promise<Transc
             join agent_runs r on r.id = t.run_id
             left join items i on i.id = r.item_id
             cross join websearch_to_tsquery('english', ${o.q}) query
-            where ${narrow(o, RUN_PROJECT, updated)} and ${visibleWhere(RUN_PROJECT, o.visible, true)} and ${agents}
+            where ${narrow(o, RUN_PROJECT, updated)} and ${visibleWhere(RUN_PROJECT, o.visible, true)} and ${workWhere(o.work ?? null, ...runSpendCols('r'))} and ${agents}
         `));
     }
     // Terminal sessions are personal (ownCliSession): only the owner's, never a run token's.

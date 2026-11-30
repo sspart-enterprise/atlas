@@ -80,3 +80,7 @@ None.
 
 ## Coming soon on this page
 - None.
+
+## Whose work (ADR 0058)
+
+- Spend was already scoped ("Whose spend" above); ADR 0058 reuses the same scope (`workScope`, `spendScope` is an alias) for every item and run list in the app.

@@ -1,4 +1,4 @@
-import { scopeProjects } from './authz.js';
+import { itemWorkCols, scopeProjects, workWhere, type IWorkScope } from './authz.js';
 import { sql } from 'kysely';
 import path from 'node:path';
 import { basename } from 'node:path';
@@ -175,7 +175,7 @@ export const projectsService = {
      * days ago is archived; `sub_task_count` counts each listed Task's live
      * sub-tasks. `assignee_agent_ids` (Tasks only) drive the category filter.
      */
-    async taskSummary(): Promise<
+    async taskSummary(work: IWorkScope | null = null): Promise<
         Array<{ project_id: string; task_count: number; sub_task_count: number; assignee_agent_ids: string[] }>
     > {
         const { rows } = await sql<{
@@ -196,6 +196,7 @@ export const projectsService = {
             ) sc ON sc.parent_id = t.id
             WHERE t.type = 'task'
               AND (t.status <> 'done' OR t.updated_at >= NOW() - INTERVAL '7 days')
+              AND ${workWhere(work, ...itemWorkCols('t'))}
             GROUP BY t.project_id
         `.execute(db);
         return rows.map((r) => ({

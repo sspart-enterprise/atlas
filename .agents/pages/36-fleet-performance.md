@@ -61,3 +61,7 @@ Every agent that took a workflow step in the window, side by side, plus what the
 ## Connectivity
 - **Pages**: [Agents](15-agents.md) — header **Fleet performance** button; [Agent Detail](16-agent-detail.md) — row click target (Performance tab).
 - **Entities**: `agent_run`, `workflow_run`, `workflow_run_event`, `item_external_link`.
+
+## Whose work (ADR 0058)
+
+- Org admins only (route rule `org_admin`), so it always shows everyone's runs; members never reach it.

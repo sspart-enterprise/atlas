@@ -1,4 +1,4 @@
-import { scopeProjects } from './authz.js';
+import { itemWorkCols, scopeProjects, workWhere, type IWorkScope } from './authz.js';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { rowToSubTask, rowToTask } from './items.js';
@@ -17,6 +17,8 @@ interface BuildOpts {
     visible?: readonly string[] | null;
     /** Done Tasks listed at most (most recently done first); see `DONE_LIST_CAP`. */
     doneCap?: number;
+    /** From `workScope`; null = everyone's. Sub-tasks follow their Task. */
+    work?: IWorkScope | null;
 }
 
 function projectFromRow(r: Record<string, unknown>): IProject {
@@ -41,7 +43,7 @@ function projectFromRow(r: Record<string, unknown>): IProject {
 }
 
 export async function buildIssueTree(opts: BuildOpts = {}): Promise<IIssueTreeResponse> {
-    const { projectId, visible = null, doneCap = DONE_LIST_CAP } = opts;
+    const { projectId, visible = null, doneCap = DONE_LIST_CAP, work = null } = opts;
 
     // 1. Pull every item for the scope in one query: open Tasks plus the most
     // recent `doneCap` done in the last 7 days (the same cap as `GET /api/tasks`,
@@ -50,7 +52,9 @@ export async function buildIssueTree(opts: BuildOpts = {}): Promise<IIssueTreeRe
     // listed here; `/api/search` reaches it.
     const ids = () => {
         const q = db.selectFrom('items_live').select('id');
-        return scopeProjects(projectId ? q.where('project_id', '=', projectId) : q, 'project_id', visible);
+        return scopeProjects(projectId ? q.where('project_id', '=', projectId) : q, 'project_id', visible).where(
+            workWhere(work, ...itemWorkCols('items_live')),
+        );
     };
     const recentWindow = sql<boolean>`updated_at >= NOW() - INTERVAL '7 days'`;
     const recentDone = ids()

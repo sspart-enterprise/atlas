@@ -1,4 +1,4 @@
-import { requireProjectRole, viewerOf, visibleProjectIds } from '../services/authz.js';
+import { requireProjectRole, viewerOf, visibleProjectIds, workScope } from '../services/authz.js';
 import { runsForViewer as hintsForViewer } from '../services/failure-hint-context.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { IWorkflowRunDetail, IWorkflowRunSummary } from '@atlas/shared';
@@ -242,7 +242,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
 
     app.get('/api/workflows/:id/runs', async (req, reply) => {
         const { id } = req.params as { id: string };
-        return reply.send(await runsForViewer(req, await workflowsService.listRuns(id)));
+        return reply.send(await runsForViewer(req, await workflowsService.listRuns(id, 50, await workScope(req))));
     });
 
     app.post('/api/workflows/:id/runs', async (req, reply) => {

@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
+import { workflowRunWorkCols, workWhere, type IWorkScope } from './authz.js';
 import { iso } from '../utils/iso.js';
 import { decideRunRouting } from './agent-runner-outcome-routing.js';
 import type { IRunOutcome } from '@atlas/shared';
@@ -83,6 +84,8 @@ export interface ScorecardScope {
      * sets it; the Fleet performance page keeps them (its documented default).
      */
     exclude_test_items?: boolean;
+    /** Only root runs in this work scope (ADR 0058); null or absent = everyone's. */
+    work?: IWorkScope | null;
 }
 
 export type RoutedStep = {
@@ -172,6 +175,7 @@ export async function scoreAgents(scope: ScorecardScope = {}): Promise<Scorecard
     if (args.since) q = q.where('started_at', '>=', args.since);
     if (args.until) q = q.where('started_at', '<=', args.until);
     if (args.project) q = q.where('project_id', '=', args.project);
+    if (scope.work) q = q.where(workWhere(scope.work, ...workflowRunWorkCols('workflow_runs')));
     if (scope.exclude_test_items) {
         // NOT EXISTS, not NOT IN: one probe of idx_items_is_test per run, and
         // a run with no item matches nothing, so it stays in.
@@ -924,8 +928,8 @@ export interface ProjectHealth {
  * The Project page's Health card: the fleet page's delivery maths, scoped to
  * one project, plus the one number only a project view asks for.
  */
-export async function projectHealth(projectId: string, since: string): Promise<ProjectHealth> {
-    const card = await scoreAgents({ project_id: projectId, since });
+export async function projectHealth(projectId: string, since: string, work: IWorkScope | null = null): Promise<ProjectHealth> {
+    const card = await scoreAgents({ project_id: projectId, since, work });
     const delivery = await fleetDelivery(card);
 
     const reviewers = new Set(

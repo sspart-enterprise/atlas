@@ -1,4 +1,4 @@
-import { visibleWhere } from './authz.js';
+import { runSpendCols, visibleWhere, workWhere, type IWorkScope } from './authz.js';
 import { db } from '../db/kysely-client.js';
 import { sql, type Transaction } from 'kysely';
 import type { DB } from '../db/types.js';
@@ -460,7 +460,7 @@ export const agentsService = {
     },
 
     /** `visible` from `visibleProjectIds`; a project-less run is org-level and always listed. */
-    async getRuns(agentId: string, visible: readonly string[] | null = null): Promise<IAgentRun[]> {
+    async getRuns(agentId: string, visible: readonly string[] | null = null, work: IWorkScope | null = null): Promise<IAgentRun[]> {
         // List projection: drop prompt_snapshot entirely and truncate
         // output_text to head + tail. See `routes/run.ts` for full
         // rationale — same pattern, same trade-off. The Agent / Overview
@@ -490,6 +490,7 @@ export const agentsService = {
             ])
             .where('r.agent_id', '=', agentId)
             .where(visibleWhere('coalesce((select it.project_id from items it where it.id = r.item_id), r.project_id)', visible, true))
+            .where(workWhere(work, ...runSpendCols('r')))
             .orderBy('r.created_at', 'desc')
             .execute();
         return rows.map((r) => asAgentRun(r as never, (r.item_type as IssueType) ?? 'task'));
