@@ -25,13 +25,26 @@ function Trigger({
 }
 
 describe('Toast', () => {
-    it('renders nothing when no toasts', () => {
-        const { container } = render(
+    it('keeps an empty live region mounted when there are no toasts', () => {
+        render(
             <ToastProvider>
                 <Toast />
             </ToastProvider>
         );
-        expect(container.querySelector('[role]')).toBeNull();
+        const region = screen.getByRole('status');
+        expect(region).toHaveAttribute('aria-live', 'polite');
+        expect(region).toBeEmptyDOMElement();
+    });
+
+    it('announces a toast inside the live region', async () => {
+        render(
+            <ToastProvider>
+                <Trigger message="Saved" />
+                <Toast />
+            </ToastProvider>
+        );
+        await userEvent.click(screen.getByRole('button', { name: 'fire' }));
+        expect(await screen.findByRole('status')).toHaveTextContent('Saved');
     });
 
     it('renders a toast after show + dismisses on action', async () => {
