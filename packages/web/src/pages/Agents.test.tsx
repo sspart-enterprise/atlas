@@ -1440,9 +1440,9 @@ describe('Agents page — list interactions', () => {
         renderWithProviders(<Agents />);
         await screen.findByText('Coder');
 
-        await userEvent.click(screen.getAllByLabelText(/Add to favorites/i)[0]!);
+        await userEvent.click(screen.getAllByLabelText(/Add .* to favorites/i)[0]!);
         // The star flips in place, so the Owner can tell it took.
-        expect(await screen.findByLabelText(/Remove from favorites/i)).toBeInTheDocument();
+        expect(await screen.findByLabelText(/Remove .* from favorites/i)).toBeInTheDocument();
 
         await userEvent.click(screen.getByRole('button', { name: /My favorites/i }));
         expect(await screen.findByText('Coder')).toBeInTheDocument();
@@ -1460,7 +1460,7 @@ describe('Agents page — list interactions', () => {
 
         await userEvent.click(screen.getByRole('button', { name: /My favorites/i }));
         await screen.findByText('Coder');
-        await userEvent.click(screen.getByLabelText(/Remove from favorites/i));
+        await userEvent.click(screen.getByLabelText(/Remove .* from favorites/i));
 
         expect(await screen.findByText(/No favorites yet/i)).toBeInTheDocument();
         window.localStorage.removeItem('atlas.agentFavorites');

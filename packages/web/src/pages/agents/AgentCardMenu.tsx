@@ -18,7 +18,8 @@ export interface AgentCardMenuActions {
     paused?: boolean;
 }
 
-export function AgentCardMenu({ actions }: { actions: AgentCardMenuActions }) {
+/** `name`: the agent's, so a list of cards does not read as N identical "Agent actions" buttons. */
+export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions; name?: string }) {
     const [open, setOpen] = useState(false);
     const anchorRef = useRef<HTMLDivElement | null>(null);
 
@@ -43,7 +44,7 @@ export function AgentCardMenu({ actions }: { actions: AgentCardMenuActions }) {
                 ref={anchorRef}
                 onClick={handleTrigger}
                 {...keyActivate(() => setOpen(true))}
-                aria-label="Agent actions"
+                aria-label={name ? `Actions for ${name}` : 'Agent actions'}
                 aria-haspopup="menu"
                 sx={{
                     width: 28,

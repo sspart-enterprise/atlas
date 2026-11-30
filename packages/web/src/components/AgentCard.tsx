@@ -284,7 +284,7 @@ export function AgentCard({
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                     {onToggleFavorite ? (
                         <Tooltip
-                            title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                            title={isFavorite ? `Remove ${agent.name} from favorites` : `Add ${agent.name} to favorites`}
                             arrow
                         >
                             <Box
@@ -327,7 +327,7 @@ export function AgentCard({
                         </Tooltip>
                     ) : null}
                     {menuActions ? (
-                        <AgentCardMenu actions={{ ...menuActions, paused: isPaused }} />
+                        <AgentCardMenu actions={{ ...menuActions, paused: isPaused }} name={agent.name} />
                     ) : null}
                 </Box>
             </Box>
