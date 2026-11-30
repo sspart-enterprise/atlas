@@ -236,16 +236,48 @@ interface TruncateOptions {
 // un-awaited background query from the previous test, or another vitest
 // process on the same DB) used to park it silently until the 60s hook
 // timeout. Bound the wait, retry, and name the blocker when it never clears.
+// What `TRUNCATE <TRUNCATE_TABLES> RESTART IDENTITY CASCADE` did, as DELETEs:
+// the listed tables plus every table that references one (the CASCADE
+// closure), then their sequences restarted. TRUNCATE swaps every table's
+// files and syncs them to disk: ~170 ms a call, run before ~6000 tests, so it
+// was most of the suite's time, and parallel workers queued on the disk.
+// DELETE on these near-empty tables is ~2 ms. Built once per worker from the
+// catalog, so a new FK or serial column is picked up without editing it.
+let resetSql: Promise<string> | null = null;
+function resetStatements(): Promise<string> {
+    resetSql ??= sql<{ tables: string[]; seqs: string[] }>`
+        WITH RECURSIVE t(oid) AS (
+            SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relname = ANY(${TRUNCATE_TABLES}::text[])
+            UNION
+            SELECT con.conrelid FROM pg_constraint con JOIN t ON con.confrelid = t.oid WHERE con.contype = 'f'
+        )
+        SELECT
+            ARRAY(SELECT format('%I', c.relname) FROM t JOIN pg_class c ON c.oid = t.oid ORDER BY 1) AS tables,
+            ARRAY(
+                SELECT DISTINCT format('%I', s.relname) FROM pg_depend d JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S'
+                WHERE d.refobjid IN (SELECT oid FROM t) AND d.deptype IN ('a', 'i')
+            ) AS seqs
+    `
+        .execute(getTestDb())
+        .then(({ rows: [r] }) => [...r!.tables.map((x) => `DELETE FROM ${x}`), ...r!.seqs.map((x) => `ALTER SEQUENCE ${x} RESTART`)].join('; '))
+        .catch((err: unknown) => {
+            resetSql = null;
+            throw err;
+        });
+    return resetSql;
+}
+
 export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: TruncateOptions = {}): Promise<void> {
     const db = getTestDb();
-    // One statement, RESTART IDENTITY resets serial counters, CASCADE handles
-    // any FK dependency we forgot.
-    const list = sql.raw(TRUNCATE_TABLES.join(', '));
+    const reset = sql.raw(await resetStatements());
     for (let attempt = 1; ; attempt++) {
         try {
             await db.transaction().execute(async (trx) => {
                 await sql.raw(`SET LOCAL lock_timeout = ${Math.max(1, Math.floor(lockTimeoutMs))}`).execute(trx);
-                await sql`TRUNCATE ${list} RESTART IDENTITY CASCADE`.execute(trx);
+                // Triggers and FK checks off for the wipe, as TRUNCATE skips them.
+                await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+                await reset.execute(trx);
             });
             break;
         } catch (err) {

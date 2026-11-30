@@ -82,8 +82,28 @@ async function migrateOrRebuild(testUrl: string): Promise<void> {
     }
 }
 
+// One clone of the migrated DB per worker (`tests/_worker-db.ts` names them
+// `<db>_w<N>`). CREATE DATABASE … TEMPLATE copies schema and seed rows in one
+// file-level copy, far faster than migrating each. Rebuilt every run so a
+// clone never lags a new migration.
+async function cloneWorkerDatabases(testUrl: string, workers: number): Promise<void> {
+    if (workers < 2) return;
+    const { adminUrl, dbName } = parseDbName(testUrl);
+    const admin = new Client({ connectionString: adminUrl });
+    await admin.connect();
+    try {
+        for (let i = 1; i <= workers; i++) {
+            await admin.query(`DROP DATABASE IF EXISTS "${dbName}_w${i}" WITH (FORCE)`);
+            await admin.query(`CREATE DATABASE "${dbName}_w${i}" TEMPLATE "${dbName}"`);
+        }
+    } finally {
+        await admin.end();
+    }
+}
+
 export default async function setup(): Promise<() => Promise<void>> {
-    const testUrl = process.env['DATABASE_URL'] ?? DEFAULT_TEST_URL;
+    // The same precedence as vitest.config.ts's test.env, which the workers get.
+    const testUrl = process.env['TEST_DATABASE_URL'] ?? process.env['DATABASE_URL'] ?? DEFAULT_TEST_URL;
     if (!testUrl.includes('_test')) {
         // Guardrail: refuse to nuke a non-test DB by accident.
         throw new Error(
@@ -106,6 +126,7 @@ export default async function setup(): Promise<() => Promise<void>> {
 
     await ensureDatabase(testUrl);
     await migrateOrRebuild(testUrl);
+    await cloneWorkerDatabases(testUrl, Number(process.env['ATLAS_TEST_WORKERS']) || 1);
 
     return async () => {
         // The test DB persists between runs so reruns skip the CREATE/migrate

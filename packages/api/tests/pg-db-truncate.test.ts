@@ -12,7 +12,7 @@ describe('truncateAll lock handling', () => {
         await blocker.connect();
         try {
             await blocker.query('BEGIN');
-            await blocker.query('LOCK TABLE scratch_pad IN ACCESS SHARE MODE');
+            await blocker.query('LOCK TABLE scratch_pad IN SHARE MODE');
             await expect(truncateAll({ lockTimeoutMs: 200, attempts: 2 })).rejects.toThrow(
                 /blocked by.*LOCK TABLE scratch_pad/s,
             );

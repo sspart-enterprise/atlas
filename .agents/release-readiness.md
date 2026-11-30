@@ -6,7 +6,7 @@ cannot be proven in-house (bottom section); a customer pilot covers it.
 
 Run it in order on a clean checkout of the branch to ship. Only one e2e run at a time
 on a machine (global-setup drops `atlas_e2e`). Give the api unit run its own DB:
-`DATABASE_URL=… TEST_DATABASE_URL=…/atlas_<name>_test`.
+`TEST_DATABASE_URL=…/atlas_<name>_test` (globalSetup and the workers both read it).
 
 ## 1. Static
 

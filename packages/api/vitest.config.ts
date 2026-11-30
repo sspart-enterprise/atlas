@@ -1,6 +1,13 @@
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+
+// Test files run in parallel, each worker on its own clone of the migrated
+// test DB (`tests/_global-setup.ts` clones, `tests/_worker-db.ts` points the
+// worker at its clone), so one file's TRUNCATE never hits another's rows.
+// ATLAS_TEST_WORKERS=1 runs everything serially on the base DB, as before.
+const workers = Number(process.env['ATLAS_TEST_WORKERS']) || Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2)));
+process.env['ATLAS_TEST_WORKERS'] = String(workers);
 
 export default defineConfig({
     test: {
@@ -15,6 +22,7 @@ export default defineConfig({
                 'postgres://atlas:atlas@localhost:5500/atlas_test',
             // Silence Fastify pino during tests.
             ATLAS_LOG_LEVEL: 'error',
+            ATLAS_TEST_WORKERS: String(workers),
             // A fixed, obviously-fake deployment key (32 ASCII bytes) and the
             // origin the principal hook's Origin check compares against.
             ATLAS_MASTER_KEY: Buffer.from('test-master-key-for-atlas-tests!').toString('base64'),
@@ -38,21 +46,13 @@ export default defineConfig({
             ATLAS_WORKSPACE_PATH: join(tmpdir(), 'atlas-api-test-workspace'),
         },
         globalSetup: ['./tests/_global-setup.ts'],
-        // Run test files serially so they share one PG connection pool
-        // without stepping on each other's TRUNCATE between tests.
+        setupFiles: ['./tests/_worker-db.ts'],
         pool: 'forks',
-        // Vitest 4 decoupled singleFork from sequential file execution; without
-        // this, test files run in parallel in one fork and trip each other's
-        // TRUNCATE/INSERT in the shared atlas_test DB.
-        fileParallelism: false,
+        maxWorkers: workers,
+        fileParallelism: workers > 1,
         forks: {
-            singleFork: true,
-            // v8 coverage instrumentation retains per-file data across
-            // 130+ test files in the single-fork process, which can
-            // exhaust the default 4 GB v8 heap. 12 GB headroom — was
-            // 8 GB but the W6 chunk 15 + W1 chunk 27 expansions (+1473
-            // + +1408 LOC) pushed singleFork past 8 GB and the worker
-            // crashed early in coverage runs.
+            // v8 coverage instrumentation retains per-file data across a
+            // worker's files, which can exhaust the default 4 GB v8 heap.
             execArgv: ['--max-old-space-size=12288'],
         },
         // G-009 — this was a 155-entry explicit allowlist, added file by file
