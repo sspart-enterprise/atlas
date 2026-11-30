@@ -6,16 +6,18 @@ import CircularProgress from '@mui/material/CircularProgress';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
 import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
 import SyncRounded from '@mui/icons-material/SyncRounded';
+import LinkRounded from '@mui/icons-material/LinkRounded';
 import { useSettings } from '../hooks/useSettings.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { ProfileTab } from './settings/ProfileTab.js';
 import { NotificationsTab } from './settings/NotificationsTab.js';
 import { JiraTab } from './settings/JiraTab.js';
+import { ConnectionsTab } from './settings/ConnectionsTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PAGE_TABS_SX, PageHeader } from '../components/PageHeader.js';
 
-const TAB_KEYS = ['profile', 'notifications', 'jira'] as const;
+const TAB_KEYS = ['profile', 'notifications', 'connections', 'jira'] as const;
 // These org-level tabs moved under Admin; old links follow them.
 const MOVED_TO_ADMIN = ['secrets', 'models'];
 type TabKey = (typeof TAB_KEYS)[number];
@@ -92,6 +94,12 @@ export function Settings() {
                         icon={<NotificationsRounded sx={{ fontSize: 18 }} />}
                     />
                     <Tab
+                        value="connections"
+                        label="Connections"
+                        iconPosition="start"
+                        icon={<LinkRounded sx={{ fontSize: 18 }} />}
+                    />
+                    <Tab
                         value="jira"
                         label="Jira"
                         iconPosition="start"
@@ -103,6 +111,7 @@ export function Settings() {
             {/* Tab body */}
             {tab === 'profile' && <ProfileTab />}
             {tab === 'notifications' && <NotificationsTab />}
+            {tab === 'connections' && <ConnectionsTab />}
             {tab === 'jira' && <JiraTab />}
         </Box>
     );

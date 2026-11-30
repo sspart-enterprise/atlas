@@ -38,6 +38,11 @@ import type {
     IJiraSource,
     IJiraSyncResult,
     IJiraTestResult,
+    IJiraUserQuery,
+    IJiraQueryTestResult,
+    IUserConnection,
+    IOAuthApps,
+    OAuthProvider,
     IEmailSettings,
     IConfigRepo,
     IOrgSettings,
@@ -352,7 +357,15 @@ export type GithubIssueSourceInput = {
     labels: string[];
     workflow_id: string | null;
 };
-export type JiraSourceInput = Pick<IJiraSource, 'jql' | 'workflow_id' | 'repo_ids'>;
+export type JiraSourceInput = Pick<IJiraSource, 'jql' | 'workflow_id' | 'repo_ids' | 'personal'>;
+
+/** PUT /admin/oauth-apps body: a null client id forgets that app; secrets are write-only. */
+export interface UpdateOAuthAppsInput {
+    atlassian_client_id?: string | null;
+    atlassian_secret?: string;
+    github_client_id?: string | null;
+    github_secret?: string;
+}
 export type LinearSourceInput = Pick<ILinearSource, 'team_id' | 'labels' | 'workflow_id' | 'repo_ids'>;
 export type AsanaSourceInput = Pick<IAsanaSource, 'asana_project_gid' | 'section_gid' | 'tags' | 'workflow_id' | 'repo_ids'>;
 export type AzdoSourceInput = Pick<
@@ -504,6 +517,24 @@ export const api = {
         update: (projectId: string, id: number, data: Partial<JiraSourceInput>) =>
             patch<IJiraSource>(`/projects/${projectId}/jira-sources/${id}`, data),
         remove: (projectId: string, id: number) => del(`/projects/${projectId}/jira-sources/${id}`),
+        /** The caller's own query on a personal source; null when they have none. */
+        myQuery: (id: number) =>
+            get<IJiraUserQuery>(`/jira/sources/${id}/my-query`).catch((err: unknown) => {
+                if (err instanceof AtlasApiError && err.status === 404) return null;
+                throw err;
+            }),
+        setMyQuery: (id: number, jql: string) => put<IJiraUserQuery>(`/jira/sources/${id}/my-query`, { jql }),
+        deleteMyQuery: (id: number) => del(`/jira/sources/${id}/my-query`),
+        testMyQuery: (id: number, jql?: string) =>
+            post<IJiraQueryTestResult>(`/jira/sources/${id}/my-query/test`, jql ? { jql } : {}),
+    },
+
+    /** ADR 0057 — the caller's own OAuth connections. Connect is a browser navigation to `startUrl`. */
+    connections: {
+        list: () => get<IUserConnection[]>('/me/connections'),
+        startUrl: (provider: OAuthProvider, site?: string) =>
+            apiUrl(`/me/connections/${provider}/start${site ? `?site=${encodeURIComponent(site)}` : ''}`),
+        disconnect: (provider: OAuthProvider) => del(`/me/connections/${provider}`),
     },
 
     /** Every repo of every project (ADR 0018). */
@@ -575,6 +606,10 @@ export const api = {
             update: (data: UpdateEmailInput) => put<IEmailSettings>('/admin/email', data),
             // A failed send is a 400 { ok: false, error }, which request() throws with `error` as the message.
             test: () => post<{ ok: true }>('/admin/email/test', {}),
+        },
+        oauthApps: {
+            get: () => get<IOAuthApps>('/admin/oauth-apps'),
+            update: (data: UpdateOAuthAppsInput) => put<IOAuthApps>('/admin/oauth-apps', data),
         },
         configRepo: {
             get: () => get<IConfigRepo>('/admin/config-repo'),

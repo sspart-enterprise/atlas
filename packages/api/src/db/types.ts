@@ -204,6 +204,11 @@ export interface OrgSettingsTable {
     config_repo_last_message: StrN;
     config_repo_last_commit: StrN;
     config_repo_last_hash: StrN;
+    // Migration 043 — OAuth apps (ADR 0057) a person's Connect buttons use.
+    oauth_atlassian_client_id: StrN;
+    oauth_atlassian_secret_enc: StrN;
+    oauth_github_client_id: StrN;
+    oauth_github_secret_enc: StrN;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
@@ -644,6 +649,31 @@ export interface JiraSourcesTable {
     repo_ids: ColumnType<string[], string | undefined, string>;
     created_at: Generated<string>;
     owner_user_id: StrN;
+    // Migration 044 — the JQL is a scope; members' own queries import.
+    personal: ColumnType<boolean, boolean | undefined, boolean>;
+}
+
+// Migration 044 — a member's own query on a personal Jira source.
+export interface JiraUserQueriesTable {
+    id: Generated<number>;
+    source_id: number;
+    user_id: string;
+    jql: string;
+    created_at: CreatedAt;
+}
+
+// Migration 043 — a person's OAuth grant per provider (ADR 0057).
+export interface UserConnectionsTable {
+    user_id: string;
+    provider: 'atlassian' | 'github';
+    access_token_enc: string;
+    refresh_token_enc: StrN;
+    expires_at: TSn;
+    account_id: StrN;
+    account_name: StrN;
+    scopes: StrN;
+    meta: ColumnType<Record<string, unknown>, string | undefined, string>;
+    created_at: CreatedAt;
 }
 
 export interface JiraIssuesTable {
@@ -1387,6 +1417,8 @@ export interface DB {
     item_links: ItemLinksTable;
     item_external_links: ItemExternalLinksTable;
     jira_sources: JiraSourcesTable;
+    jira_user_queries: JiraUserQueriesTable;
+    user_connections: UserConnectionsTable;
     jira_issues: JiraIssuesTable;
     github_issue_sources: GithubIssueSourcesTable;
     github_issues: GithubIssuesTable;

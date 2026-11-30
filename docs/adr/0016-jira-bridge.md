@@ -161,3 +161,36 @@ are gone (`/admin/jira` redirects to `/settings?tab=jira`).
 queries match the same issue still get one Task (the `jira_key` PK), owned by whoever imported
 it first. The tick is a serial per-user loop; parallelise if hundreds of connected users make
 one tick exceed a minute.
+
+## Amendment: personal sources and OAuth, 2026-11-30
+
+**Context.** Only project admins could add a source, so a member who wanted "my issues" had
+to ask an admin for a query that then synced, and was owned, as that admin. And connecting
+meant pasting an API token.
+
+**Decision.**
+- **OAuth** ([ADR 0057](0057-oauth-connections.md)): a user's Atlassian connection
+  (Settings → Connections) is a Jira connection and wins over the API token; calls go through
+  `https://api.atlassian.com/ex/jira/<cloud id>` with a Bearer token. 409 copy on creating a
+  source without one is now "Connect Atlassian in Settings → Connections (or Jira in Settings
+  → Jira) first".
+- **Personal sources** (migration `044_jira_personal_queries`): `jira_sources.personal boolean
+  default false`. A project admin creates a source and marks it personal (as before, admin
+  only); its JQL is then a **scope** and imports nothing by itself. Each project member adds
+  their own query on it (`jira_user_queries(id, source_id → jira_sources cascade, user_id →
+  users cascade, jql, created_at, unique (source_id, user_id))`) through
+  `/api/jira/sources/:id/my-query` (GET/PUT/DELETE and POST `…/test`, rule `member` on the
+  source's project, always the caller's own row).
+- **Sync.** In a user's pass, a personal source they have a query on runs
+  `(<scope>) AND (<their query>)` with **their** connection (so `currentUser()` means them);
+  the imported Task and its `jira_issues.owner_user_id` are theirs; workflow and repos come
+  from the source. The source keeps its id, so lowest-id routing and the one-Task-per-key
+  dedupe are unchanged: if two members' queries match one issue, whoever imports it first owns
+  it. A member who can no longer own Tasks in the project (`ownerEligible`) is skipped with a
+  note. A project's Sync now runs each member who has a query on its personal sources.
+- **UI.** The project Trackers tab is open to members (not viewers) and shows them only the
+  personal Jira sources, each with a **My query** row (JQL, Test with the match count, Save,
+  Remove). Admins get a **Personal — each member adds their own query** switch in the source
+  dialog.
+
+**Consequences.** A scope with an `ORDER BY` breaks the composition; keep scopes to filters.

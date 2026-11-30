@@ -39,6 +39,7 @@ describe('Settings page', () => {
         expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
             'Profile',
             'Notifications',
+            'Connections',
             'Jira',
         ]);
     });

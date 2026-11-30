@@ -29,7 +29,7 @@
 **Route:** `/settings` • **Component:** `packages/web/src/pages/Settings.tsx` • **Slug:** `settings`
 
 ## Purpose
-3 personal tabs: Profile, Notifications, Jira. Tab is URL-controlled via `?tab=profile|notifications|jira` (default `profile`; the old `?tab=help` redirects to [`/about`](48-about.md); an unknown key, including the removed `environment`, falls back to `profile`; `secrets|models` redirect to their Admin page; the old `/admin/jira` redirects to `?tab=jira`, and Jira sync-failure notifications link here). Subtitle: `{display_name} · org admin|member · {org_name}`. The legacy "Allowed Tools" tab was removed by B14 (`d3cc9bf`) — spawned CLIs now inherit Owner's user-level MCP config wholesale. Legacy `?tab=telegram` URLs redirect to `notifications` so old bookmarks still work.
+4 personal tabs: Profile, Notifications, Connections, Jira. Tab is URL-controlled via `?tab=profile|notifications|connections|jira` (default `profile`; the old `?tab=help` redirects to [`/about`](48-about.md); an unknown key, including the removed `environment`, falls back to `profile`; `secrets|models` redirect to their Admin page; the old `/admin/jira` redirects to `?tab=jira`, and Jira sync-failure notifications link here). Subtitle: `{display_name} · org admin|member · {org_name}`. The legacy "Allowed Tools" tab was removed by B14 (`d3cc9bf`) — spawned CLIs now inherit Owner's user-level MCP config wholesale. Legacy `?tab=telegram` URLs redirect to `notifications` so old bookmarks still work.
 
 ## States
 - **Loading**: page-level spinner while `useSettings().isLoading`
@@ -85,7 +85,17 @@ The card Atlas sends looks like this — paste into [adaptivecards.io/designer](
 - **Enable** switch → `{ quiet_hours_enabled: boolean }`
 - On first load, if timezone unset, the page auto-saves the detected timezone. The API rejects a zone `Intl.DateTimeFormat` doesn't know (400), and a bad stored zone falls back to server time rather than breaking sends. The API rejects a zone `Intl.DateTimeFormat` doesn't know (400), and a bad stored zone falls back to server time rather than breaking sends.
 
-## Tab 3 — Jira (`JiraTab`, ADR 0016, `?tab=jira`)
+## Tab 3 — Connections (`ConnectionsTab`, ADR 0057, `?tab=connections`)
+One card per provider from `GET /api/me/connections` (`useConnections`), always both:
+- **Atlassian** — "Jira reads your issues and posts progress as you. Connecting replaces the API token in Settings → Jira." **GitHub** — "Lets Atlas browse the repos you can see, and lets your runner sign the gh CLI in as you."
+- Status line: "Connected as <account> · <site>", "Not connected", or (no org app) "Not available yet: an org admin sets up the OAuth app in Admin → OAuth apps."
+- **Connect Atlassian** / **Connect GitHub** — a plain link (`href`) to `/api/me/connections/:provider/start`; shown only when the org app is configured and you're not connected. The provider sends you back here.
+- **Jira site** select — only when the Atlassian grant reaches more than one site; picking one navigates to `…/atlassian/start?site=<cloud id>` (a reconnect for that site).
+- **Disconnect** (outlined, error) → `DELETE /api/me/connections/:provider`; toast "<Provider> disconnected".
+- Return alerts from the callback's query: `?connected=<provider>` → success "<Provider> connected."; `?error=not_configured` → "An org admin has not set up that OAuth app yet (Admin → OAuth apps)."; `?error=oauth_failed` (or anything else) → "The connection did not complete. Try again, or ask an org admin to check the server log."
+
+## Tab 4 — Jira (`JiraTab`, ADR 0016, `?tab=jira`)
+An alert on top points to Connections: success "Jira uses your Atlassian connection (<account>) on <site>." when connected with OAuth, else info "Connect Atlassian with one click instead of pasting an API token."; both end with an **Open Connections** link (`/settings?tab=connections`). **Test connection** and **Sync now** count an Atlassian connection as connected (ADR 0057).
 **Your own Jira connection** (2026-11, `010_personal_jira`; it was the org-wide Admin → Jira). Every source you add on a project syncs as you: its issues are read, and progress posted, with your account. Members and admins alike. Every field saves on blur (or on change for selects and switches) through `PUT /api/me/jira` and shows a toast.
 - **Your Jira connection**
   - Site URL (https; http only on loopback), Email, and API token (a password field). Saving the token also saves the typed site and email in the same request; changing a saved site or email alone clears the stored token; filling in a blank one keeps it, so the three fields can be entered in any order. The token is write-only *over the config read*: once stored, the field is empty with the placeholder "Stored. Type to replace.", and the GET never returns it. An **eye button** in the field (`Show Jira API token` / `Hide Jira API token`) fetches it on demand from `POST /api/me/jira/reveal-token`, which writes a `secret_reveal` audit line; the field is read-only while revealed, and the button is disabled when no token is stored. There is deliberately no local unmask mode — every field on this form saves on blur, so clicking the eye commits what you typed first.
@@ -112,7 +122,8 @@ Moved out of Preferences to its own page, [`/about`](48-about.md), the last side
 ## Hooks used
 - `useSettings` (org name in the subtitle), `useCurrentUser` (role + name)
 - `usePreferences`, `useUpdatePreferences` (Profile name/accent, Notifications tab)
-- `useJiraConfig`, `useUpdateJiraConfig`, `useTestJira`, `useSyncJira`, `useRevealJiraToken`, `useDisconnectJira` (Jira tab)
+- `useJiraConfig`, `useUpdateJiraConfig`, `useTestJira`, `useSyncJira`, `useRevealJiraToken`, `useDisconnectJira`, `useConnections` (Jira tab)
+- `useConnections`, `useDisconnect` (Connections tab, `hooks/useConnections.ts`)
 - `useToast`
 
 ## API endpoints touched
@@ -120,6 +131,7 @@ Moved out of Preferences to its own page, [`/about`](48-about.md), the last side
 - `GET /api/auth/me`
 - `GET/PATCH /api/me/preferences`, `POST /api/me/preferences/{notify-test,reveal-token,reveal-webhook}`
 - `GET/PUT/DELETE /api/me/jira`, `POST /api/me/jira/{test,sync,reveal-token}` (Jira tab)
+- `GET /api/me/connections`, `DELETE /api/me/connections/:provider`, navigation to `GET /api/me/connections/:provider/start` (Connections tab)
 
 ## Permissions / guards
 - Signed-in users only (`AuthGate`).

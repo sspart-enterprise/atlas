@@ -47,6 +47,10 @@ function mockSources(initial: IJiraSource[]) {
         http.get(`${BASE}/me/jira`, () =>
             HttpResponse.json({ api_token_set: true, enabled: true })
         ),
+        http.get(`${BASE}/me/connections`, () => HttpResponse.json([])),
+        http.get(`${BASE}/jira/sources/:id/my-query`, () =>
+            HttpResponse.json({ error: 'No query yet', kind: 'not_found' }, { status: 404 })
+        ),
         http.post(`${BASE}/projects/p1/jira-sources`, async ({ request }) => {
             const body = (await request.json()) as Record<string, unknown>;
             posted.push(body);
@@ -186,7 +190,7 @@ describe('ProjectJiraCard', () => {
         expect(await screen.findByRole('tooltip')).toHaveTextContent(/each with its owner's Jira connection/);
     });
 
-    it('points at Settings → Jira, and holds Add source, until you connect your Jira', async () => {
+    it('points at Settings → Connections, and holds Add source, until you connect', async () => {
         mockSources([SOURCE]);
         server.use(
             http.get(`${BASE}/me/jira`, () =>
@@ -194,8 +198,8 @@ describe('ProjectJiraCard', () => {
             )
         );
         renderCard();
-        expect(await screen.findByText(/Connect your Jira in/)).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Settings → Jira' })).toHaveAttribute('href', '/settings?tab=jira');
+        expect(await screen.findByText(/Connect Atlassian in/)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Settings → Connections' })).toHaveAttribute('href', '/settings?tab=connections');
         const add = screen.getByRole('button', { name: /Add source/i });
         expect(add).toBeDisabled();
         await userEvent.hover(add.parentElement as HTMLElement);
@@ -215,7 +219,7 @@ describe('ProjectJiraCard', () => {
         );
         renderCard();
         expect(await screen.findByText(/Your Jira import is switched off/)).toBeInTheDocument();
-        expect(screen.queryByText(/Connect your Jira in/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Connect Atlassian in/)).not.toBeInTheDocument();
     });
 
     it('shows why the sources could not load', async () => {
@@ -364,5 +368,42 @@ describe('ProjectJiraCard', () => {
         expect(
             await screen.findByText('Jira sync for Acme: 0 imported, 0 comment(s) posted')
         ).toBeInTheDocument();
+    });
+});
+
+describe('ProjectJiraCard — personal sources', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('shows a member their own query on a personal source, and tests and saves it', async () => {
+        mockSources([{ ...SOURCE, personal: true }]);
+        const saved: unknown[] = [];
+        server.use(
+            http.post(`${BASE}/jira/sources/1/my-query/test`, () =>
+                HttpResponse.json({ jql: '(x) AND (y)', count: 2, issues: [{ key: 'ATL-1', summary: 'a' }, { key: 'ATL-2', summary: 'b' }] })
+            ),
+            http.put(`${BASE}/jira/sources/1/my-query`, async ({ request }) => {
+                const body = (await request.json()) as { jql: string };
+                saved.push(body);
+                return HttpResponse.json({ source_id: 1, jql: body.jql, created_at: '2026-11-30T00:00:00.000Z' });
+            })
+        );
+        renderCard();
+        expect(await screen.findByText(/Personal: each member adds their own query/)).toBeInTheDocument();
+        const box = await screen.findByRole('textbox', { name: 'My query' });
+        await userEvent.type(box, 'assignee = currentUser()');
+        await userEvent.click(screen.getByRole('button', { name: 'Test' }));
+        expect(await screen.findByText(/matches: ATL-1, ATL-2/)).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(saved).toEqual([{ jql: 'assignee = currentUser()' }]));
+    });
+
+    it('lets an admin mark a new source personal', async () => {
+        mockSources([]);
+        renderCard();
+        await userEvent.click(await screen.findByRole('button', { name: /Add source/i }));
+        await userEvent.type(screen.getByLabelText('JQL'), 'project = ATL');
+        await userEvent.click(screen.getByLabelText(/Personal/));
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(posted).toContainEqual(expect.objectContaining({ jql: 'project = ATL', personal: true })));
     });
 });

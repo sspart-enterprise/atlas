@@ -134,6 +134,13 @@ const jiraAttachmentParam: Resolver = async (req) => {
     return row.item_id ? projectOfItem(row.item_id) : null;
 };
 
+const jiraSourceParam: Resolver = async (req) => {
+    const id = Number(params(req)['id']);
+    if (!Number.isInteger(id)) return undefined;
+    const row = await db.selectFrom('jira_sources').select('project_id').where('id', '=', id).executeTakeFirst();
+    return row?.project_id;
+};
+
 /** POST /api/run: the project named, else the item's, else an org-level ad-hoc run. */
 const runTarget: Resolver = async (req) => {
     const b = body(req);
@@ -401,6 +408,15 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/me/jira/reveal-token': 'user',
     'POST /api/me/jira/test': 'user',
     'POST /api/me/jira/sync': 'user',
+    // ADR 0057 — a person's own OAuth connections; start/callback are their browser's navigations.
+    'GET /api/me/connections': 'user',
+    'GET /api/me/connections/:provider/start': 'user',
+    'GET /api/me/connections/:provider/callback': 'user',
+    'DELETE /api/me/connections/:provider': 'user',
+    'GET /api/admin/oauth-apps': 'org_admin',
+    'PUT /api/admin/oauth-apps': orgAdminUser(noRunWrite),
+    // The runner's owner's own GitHub grant (the configure wizard); a shared runner gets 404.
+    'GET /api/runner/github-token': 'runner',
     'GET /api/reminders': 'personal',
     'GET /api/reminders/:id/fires': 'personal',
     'POST /api/reminders/:id/snooze': 'personal',
@@ -580,6 +596,11 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/projects/:projectId/jira-sources': admin(PP),
     'PATCH /api/projects/:projectId/jira-sources/:id': admin(PP),
     'DELETE /api/projects/:projectId/jira-sources/:id': admin(PP),
+    // A member's own query on a personal source: any member, own row only (the handler keys it by caller).
+    'GET /api/jira/sources/:id/my-query': member(jiraSourceParam),
+    'PUT /api/jira/sources/:id/my-query': member(jiraSourceParam),
+    'DELETE /api/jira/sources/:id/my-query': member(jiraSourceParam),
+    'POST /api/jira/sources/:id/my-query/test': member(jiraSourceParam),
     // GitHub Issues sources store no secret (each uses its repo's credential).
     'GET /api/projects/:projectId/github-issue-sources': viewer(PP),
     'POST /api/projects/:projectId/github-issue-sources': admin(PP),

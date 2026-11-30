@@ -38,6 +38,7 @@ const Login = lazyNamed(() => import('./pages/Login.js'), 'Login');
 const AdminLicense = lazyNamed(() => import('./pages/AdminLicense.js'), 'AdminLicense');
 const AdminEmail = lazyNamed(() => import('./pages/AdminEmail.js'), 'AdminEmail');
 const AdminConfigRepo = lazyNamed(() => import('./pages/AdminConfigRepo.js'), 'AdminConfigRepo');
+const AdminOAuthApps = lazyNamed(() => import('./pages/AdminOAuthApps.js'), 'AdminOAuthApps');
 const AdminAssistant = lazyNamed(() => import('./pages/AdminAssistant.js'), 'AdminAssistant');
 const AdminSso = lazyNamed(() => import('./pages/AdminSso.js'), 'AdminSso');
 const AdminOrg = lazyNamed(() => import('./pages/AdminOrg.js'), 'AdminOrg');
@@ -638,6 +639,14 @@ export function App() {
                                     element={
                                         <Wrap name="Email">
                                             <AdminEmail />
+                                        </Wrap>
+                                    }
+                                />
+                                <Route
+                                    path="/admin/oauth-apps"
+                                    element={
+                                        <Wrap name="OAuth apps">
+                                            <AdminOAuthApps />
                                         </Wrap>
                                     }
                                 />

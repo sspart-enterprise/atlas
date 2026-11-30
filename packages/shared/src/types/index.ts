@@ -1358,6 +1358,57 @@ export interface IJiraSource {
     /** Whose Jira connection the source syncs with (its creator). */
     owner_user_id: string | null;
     owner_name: string | null;
+    /**
+     * Personal source: the JQL is a scope that imports nothing by itself;
+     * each project member adds their own query (`IJiraUserQuery`), run ANDed
+     * with it on their own connection, and owns what it imports.
+     */
+    personal?: boolean;
+}
+
+/** A member's own query on a personal Jira source (`/api/jira/sources/:id/my-query`). */
+export interface IJiraUserQuery {
+    source_id: number;
+    jql: string;
+    created_at: string;
+}
+
+/** `POST /api/jira/sources/:id/my-query/test`: what scope AND query matches now. */
+export interface IJiraQueryTestResult {
+    /** The JQL that ran: `(<scope>) AND (<query>)`. */
+    jql: string;
+    count: number;
+    /** The first few matches. */
+    issues: { key: string; summary: string }[];
+}
+
+/** ADR 0057 — a provider a person connects with OAuth. */
+export type OAuthProvider = 'atlassian' | 'github';
+
+/** One entry of `GET /api/me/connections`: always both providers, connected or not. */
+export interface IUserConnection {
+    provider: OAuthProvider;
+    /** An org admin has registered this provider's OAuth app (Admin → OAuth apps). */
+    configured: boolean;
+    connected: boolean;
+    account_id: string | null;
+    account_name: string | null;
+    scopes: string | null;
+    /** Atlassian: the site Jira calls go to. */
+    site_url: string | null;
+    /** Atlassian: every site the grant reaches; reconnect with `?site=<id>` to switch. */
+    sites: { id: string; url: string; name: string }[];
+    connected_at: string | null;
+}
+
+/** `GET /api/admin/oauth-apps`: client ids, whether a secret is set, and the callback URLs to register. */
+export interface IOAuthApps {
+    atlassian_client_id: string | null;
+    atlassian_secret_set: boolean;
+    atlassian_callback_url: string;
+    github_client_id: string | null;
+    github_secret_set: boolean;
+    github_callback_url: string;
 }
 
 /**

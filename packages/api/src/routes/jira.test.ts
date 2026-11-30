@@ -262,7 +262,7 @@ describe('/api/projects/:projectId/jira-sources', () => {
         await app.inject({ method: 'DELETE', url: '/api/me/jira' });
         const refused = await create({ jql: 'project = ATL', repo_ids: ['p1'] });
         expect(refused.statusCode).toBe(409);
-        expect(JSON.parse(refused.body).error).toBe('Connect your Jira in Settings → Jira first');
+        expect(JSON.parse(refused.body).error).toBe('Connect Atlassian in Settings → Connections (or Jira in Settings → Jira) first');
         await app.inject({
             method: 'PUT',
             url: '/api/me/jira',
