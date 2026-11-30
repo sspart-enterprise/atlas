@@ -361,6 +361,24 @@ export interface IProjectRepo {
     provider: GitProviderId;
 }
 
+/** One repo a service credential can see (`GET /api/credentials/:id/repos`), for the Add repo picker. */
+export interface IRepoListing {
+    owner: string;
+    name: string;
+    full_name: string;
+    /** https, no userinfo: what `POST /api/projects/:id/repos` takes as `repo_url`. */
+    clone_url: string;
+    /** Null when the host's list does not say (Bitbucket Data Center). */
+    default_branch: string | null;
+    private: boolean;
+}
+
+/** `supported: false`: the credential's host has no repo list in Atlas (generic git); paste the URL instead. */
+export interface IRepoListResult {
+    supported: boolean;
+    repos: IRepoListing[];
+}
+
 export interface ICredential {
     id: string;
     label: string;

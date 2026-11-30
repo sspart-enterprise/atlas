@@ -3,6 +3,19 @@ import { assertGithubUrl, githubHost, githubRepoSlug, parseGithubPrUrl } from '.
 import { openPullRequest } from '../worktree-orchestrator.js';
 import { ownerOf } from './provider-id.js';
 import type { GitProvider } from './index.js';
+import { listings, REPO_LIST_CAP, REPO_LIST_PAGES, repoListing } from './repo-list.js';
+
+interface GhRepo {
+    name?: unknown;
+    full_name?: unknown;
+    owner?: { login?: unknown };
+    clone_url?: unknown;
+    default_branch?: unknown;
+    private?: unknown;
+}
+
+const ghListing = (r: GhRepo) =>
+    repoListing({ owner: r.owner?.login, name: r.name, full_name: r.full_name, clone_url: r.clone_url, default_branch: r.default_branch, private: r.private });
 
 // GitHub's functions stay where they were; this record only routes to them.
 // The PR fetchers are imported dynamically: external-links imports this
@@ -37,5 +50,21 @@ export const github: GitProvider = {
         runnerWire: {},
         cli: 'gh',
         serverOpensWithCredential: false,
+    },
+    // GitHub has no name filter on either list, so `q` filters each page here.
+    async listRepos(cred, token, q) {
+        const { githubPage } = await links();
+        const app = cred.kind === 'github_app';
+        let next: string | null = app
+            ? '/installation/repositories?per_page=100'
+            : '/user/repos?per_page=100&sort=full_name&affiliation=owner,collaborator,organization_member';
+        const out = [];
+        for (let page = 0; next && page < REPO_LIST_PAGES && out.length < REPO_LIST_CAP; page++) {
+            const r: Awaited<ReturnType<typeof githubPage>> = await githubPage(next, token);
+            if (!r) return null;
+            out.push(...listings(app ? (r.body as { repositories?: unknown } | null)?.repositories : r.body, ghListing, q));
+            next = r.next;
+        }
+        return out.slice(0, REPO_LIST_CAP);
     },
 };

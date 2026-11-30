@@ -17,7 +17,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generateKeyPairSync } from 'node:crypto';
-import { buildTestApp } from '../../tests/_auth.js';
+import { addMember, buildTestApp, createTestUser } from '../../tests/_auth.js';
+import { insertProject } from '../../tests/_items.js';
 import { credentialsService } from '../services/credentials.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 
@@ -561,5 +562,28 @@ describe('POST/PATCH /api/credentials — github_app create and error mapping', 
         tokens.refreshCredential.mockRejectedValueOnce('boom' as never);
         const res = await app.inject({ method: 'POST', url: `/api/credentials/${id}/refresh` });
         expect(res.statusCode).toBe(500);
+    });
+});
+
+describe('GET /api/credentials/:id/repos — the Add repo picker', () => {
+    beforeEach(async () => {
+        await insertProject('p1', 'ATL');
+        // Generic git has no list, so no host API is called.
+        await testDb
+            .insertInto('credentials')
+            .values({ id: 'cred-gen', label: 'Gitea', host: 'generic', kind: 'pat', username: 'u', token_encrypted: 'enc', token_fingerprint: 'fp', scope: 'repo', expires_at: null })
+            .execute();
+    });
+
+    it('a project admin lists; a member is refused; no project_id is a 400', async () => {
+        const pa = await createTestUser();
+        await addMember('p1', pa.user.id, 'admin');
+        const ok = await app.inject({ method: 'GET', url: '/api/credentials/cred-gen/repos?project_id=p1&q=web', headers: { cookie: pa.cookie } });
+        expect(ok.statusCode).toBe(200);
+        expect(ok.json()).toEqual({ supported: false, repos: [] });
+        const m = await createTestUser();
+        await addMember('p1', m.user.id, 'member');
+        expect((await app.inject({ method: 'GET', url: '/api/credentials/cred-gen/repos?project_id=p1', headers: { cookie: m.cookie } })).statusCode).toBe(403);
+        expect((await app.inject({ method: 'GET', url: '/api/credentials/cred-gen/repos', headers: { cookie: pa.cookie } })).statusCode).toBe(400);
     });
 });

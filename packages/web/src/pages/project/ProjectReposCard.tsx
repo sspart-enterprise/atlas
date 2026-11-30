@@ -227,11 +227,16 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                               icon: <EditRounded fontSize="small" />,
                                               onClick: () => setEditing(repo),
                                           },
-                                          {
-                                              label: 'Pull from remote…',
-                                              icon: <RefreshRounded fontSize="small" />,
-                                              onClick: () => setRecloning(repo),
-                                          },
+                                          // A linked repo has no server clone to pull into.
+                                          ...(repo.git_path
+                                              ? [
+                                                    {
+                                                        label: 'Pull from remote…',
+                                                        icon: <RefreshRounded fontSize="small" />,
+                                                        onClick: () => setRecloning(repo),
+                                                    },
+                                                ]
+                                              : []),
                                       ]
                                     : []),
                                 {

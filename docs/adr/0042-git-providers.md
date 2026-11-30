@@ -135,3 +135,22 @@ Wave 6b of the campaign spec adds Bitbucket. Neither edition has a CLI, so the s
 - One Data Center host per install, no context path. With `ATLAS_BITBUCKET_DC_HOST` unset, DC URLs are generic.
 - Bitbucket Cloud user API tokens are not supported: app passwords were retired on 2026-06-09, and Cloud API access here uses repository, project or workspace access tokens. A workspace that cannot issue those cannot connect.
 - Unverified against live servers (pilot checklist P3b): DC Bearer over git HTTPS, DC build-status path, DC `~user` personal keys in lower-case, Cloud short-hash to full-SHA resolution, Cloud access-token push over git.
+
+## Amendment: link-only repos and the repo picker (B2, 2026-11-30)
+
+### Context
+
+Adding a repo cloned it into the server's workspace (`mode:'clone'`) or registered a folder already there (`mode:'connect'`). Under `ATLAS_EXECUTION=runner` that clone is never used: each runner keeps its own (`runner_checkouts`). A non-technical user also had to type the URL.
+
+### Decision
+
+- `POST /api/projects/:id/repos` takes `mode:'link'`, the UI default. It checks the chosen org credential fits the URL's provider (`assertCredentialFits`) and can read it (`git ls-remote`, the check connect already ends with), then stores the repo with **no server folder**: `git_path = ''`. Nothing is cloned. Clone and connect stay, under Advanced, for `ATLAS_EXECUTION=local`.
+- No migration: an empty `git_path` already meant "no clone on this machine" to the readers that guard it (the engine's local path, the diff, cleanup, purge). The readers that did not guard it now refuse with 409 rather than run `git -C ''` (the API's own cwd): repo status, Pull from remote, local-mode reveal and local-mode terminals. Runner-mode terminals and agent tests no longer need a server path: the runner clones from `git_url`.
+- A provider record may carry `listRepos(cred, token, q)`: the repos the credential can see, at most 200, each `{owner, name, full_name, clone_url, default_branch, private}`. GitHub (App: installation repositories; PAT: `/user/repos`, filtered here by name), GitLab (`membership=true&search=`), Bitbucket Cloud (`role=member`, `full_name ~`) and Data Center (`name=`) have one; generic git has none, so `GET /api/credentials/:id/repos` answers `{supported:false}` and the picker falls back to a pasted URL. The route branches on the credential's provider record, never a host string, and sends the token only to that provider's API base.
+- The list is for the project admin adding the repo: the rule is admin of the `project_id` in the query, never a run token.
+
+### Consequences
+
+- Under `ATLAS_EXECUTION=local` a linked repo cannot run (the engine refuses with "has no cloned repository on disk"); use Clone on the server there.
+- A Data Center listing has no default branch; the picker falls back to `main`, which the user can change before linking.
+

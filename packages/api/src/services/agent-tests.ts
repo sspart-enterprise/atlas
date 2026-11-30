@@ -505,7 +505,8 @@ async function openWorkspace(
     runnerId: string | null,
 ): Promise<{ path: string; base_sha: string } | null> {
     const [repo] = await projectReposService.forTask({ project_id: projectId, repo_ids: repoIds });
-    if (!repo?.git_path) return null;
+    // A runner clones the repo itself, so only the server path needs a server clone (a linked repo has none).
+    if (!repo || (!runnerId && !repo.git_path)) return null;
     // On a runner: a detached checkout of the runner's own clone (`repo.op testOpen`).
     const workspace = runnerId
         ? ((await callRunner<IRepoOpResult>(runnerId, 'repo.op', { op: 'testOpen', repo: toRunnerRepo(repo), run_id: testRunId })) as { path: string; base_sha: string })

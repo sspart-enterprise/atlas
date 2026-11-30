@@ -872,8 +872,18 @@ export const RepoNameSchema = z
     .string()
     .regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'Use lowercase letters, digits and dashes (max 40)');
 
-/** POST /api/projects/:id/repos — clone a new repo into the workspace, or register a local clone. */
+/** POST /api/projects/:id/repos — link a repo (verify access, clone nothing), clone a new repo into the workspace, or register a local clone. */
 export const CreateProjectRepoSchema = z.discriminatedUnion('mode', [
+    // Runners clone it on their own machines; the server keeps no folder (`git_path` '').
+    z
+        .object({
+            mode: z.literal('link'),
+            name: RepoNameSchema,
+            repo_url: RepoUrlSchema,
+            credential_id: z.string().min(1),
+            default_branch: z.string().min(1).default('main'),
+        })
+        .strict(),
     z
         .object({
             mode: z.literal('clone'),
@@ -895,6 +905,12 @@ export const CreateProjectRepoSchema = z.discriminatedUnion('mode', [
         })
         .strict(),
 ]);
+
+/** GET /api/credentials/:id/repos — the project the caller adds a repo to (authz), and a name filter. */
+export const ListCredentialReposQuerySchema = z.object({
+    project_id: z.string().min(1),
+    q: z.string().trim().max(200).default(''),
+});
 
 /** PATCH /api/projects/:id/repos/:repoId — any repo (ADR 0018: none is primary). */
 export const UpdateProjectRepoSchema = z

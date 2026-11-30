@@ -378,12 +378,6 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 kind: 'validation_error',
             });
         }
-        if (!repo.git_path) {
-            return reply
-                .status(400)
-                .send({ error: 'repo has no git_path; cannot provision worktree', kind: 'validation_error' });
-        }
-
         // Validate the optional item link BEFORE we touch git -- a stale
         // item id should fail fast, not strand a worktree. We also pull
         // `type` so stageCliWorktree can render the right item snapshot
@@ -443,6 +437,14 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 title,
                 model,
                 initialPrompt,
+            });
+        }
+
+        // Local mode works in the server's own clone; a linked repo has none (runner mode clones on the runner, above).
+        if (!repo.git_path) {
+            return reply.status(409).send({
+                error: `${repo.name} has no clone on the server (it is linked). Terminals for it open on a runner: set ATLAS_EXECUTION=runner.`,
+                kind: 'conflict',
             });
         }
 
