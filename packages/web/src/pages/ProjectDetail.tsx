@@ -87,10 +87,11 @@ export function ProjectDetail() {
     const { id = '' } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const [tabParam, setTab] = useTabParam<TabKey>(TAB_KEYS, 'overview');
-    // Jira and Setup are project settings: only project admins see them.
-    const { role, canAdmin } = useProjectRole(id);
+    // Setup is project settings: only project admins see it. Trackers too,
+    // except that members see it for their own queries on personal Jira sources.
+    const { role, canAdmin, canWrite } = useProjectRole(id);
     const currentTab: TabKey =
-        role !== null && !canAdmin && (tabParam === 'jira' || tabParam === 'setup')
+        role !== null && ((!canAdmin && tabParam === 'setup') || (!canWrite && tabParam === 'jira'))
             ? 'overview'
             : tabParam;
     // The project being deleted, held apart from the query: a finished delete
@@ -372,7 +373,7 @@ export function ProjectDetail() {
                     iconPosition="start"
                     label="Repos"
                 />
-                {canAdmin && (
+                {canWrite && (
                     <Tab
                         value="jira"
                         icon={
@@ -473,7 +474,8 @@ export function ProjectDetail() {
                         <ProjectReposCard project={project} displayId={displayId} />
                     )}
                     <Suspense fallback={null}>
-                        {currentTab === 'jira' && (
+                        {currentTab === 'jira' && !canAdmin && <ProjectJiraCard project={project} />}
+                        {currentTab === 'jira' && canAdmin && (
                             <>
                                 <ProjectGithubIssuesCard project={project} />
                                 {/* Its sources need a GitLab repo (they cascade with it), so with none the card is noise. */}
