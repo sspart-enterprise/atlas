@@ -1002,6 +1002,7 @@ export const CreateJiraSourceSchema = z
         jql: JQL,
         workflow_id: z.string().min(1).nullable().default(null),
         repo_ids: REPO_IDS,
+        personal: z.boolean().optional(),
     })
     .strict();
 
@@ -1018,6 +1019,27 @@ export const UpdateJiraSourceSchema = z
         jql: JQL,
         workflow_id: z.string().min(1).nullable(),
         repo_ids: REPO_IDS,
+        personal: z.boolean(),
+    })
+    .partial()
+    .strict();
+
+/** PUT /api/jira/sources/:id/my-query — a member's own JQL on a personal source. */
+export const SetJiraUserQuerySchema = z.object({ jql: JQL }).strict();
+
+/** POST /api/jira/sources/:id/my-query/test — the saved query, or this one. */
+export const TestJiraUserQuerySchema = z.object({ jql: JQL.optional() }).strict();
+
+/**
+ * PUT /api/admin/oauth-apps (ADR 0057). A client id of null forgets that
+ * provider's app and its secret; a secret is write-only (omit to keep it).
+ */
+export const UpdateOAuthAppsSchema = z
+    .object({
+        atlassian_client_id: z.string().trim().min(1).max(200).nullable(),
+        atlassian_secret: z.string().trim().min(1).max(500),
+        github_client_id: z.string().trim().min(1).max(200).nullable(),
+        github_secret: z.string().trim().min(1).max(500),
     })
     .partial()
     .strict();

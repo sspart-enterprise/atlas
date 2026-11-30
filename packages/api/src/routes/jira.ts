@@ -2,7 +2,9 @@ import { createReadStream, existsSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import {
     CreateJiraSourceSchema,
+    SetJiraUserQuerySchema,
     TestJiraConnectionSchema,
+    TestJiraUserQuerySchema,
     UpdateJiraConfigSchema,
     UpdateJiraSourceSchema,
 } from '@atlas/shared';
@@ -10,6 +12,7 @@ import { db } from '../db/kysely-client.js';
 import { JiraSyncDisabledError, jiraSync } from '../services/jira-sync.js';
 import { requireUser } from '../services/principal.js';
 import { projectsService } from '../services/projects.js';
+import { ApiError } from '../utils/errors.js';
 
 // Jira bridge config + manual controls (ADR 0016). The API token is write-only:
 // no route returns it except the audited reveal.
@@ -149,4 +152,33 @@ export async function jiraRoutes(app: FastifyInstance) {
             return reply.status(204).send();
         }
     );
+
+    // ── A member's own query on a personal source (always the caller's row) ──
+    const sourceId = (params: unknown) => {
+        const id = Number((params as { id: string }).id);
+        if (!Number.isInteger(id)) throw new ApiError('not_found', 'Source not found', 404);
+        return id;
+    };
+
+    app.get('/api/jira/sources/:id/my-query', async (req, reply) => {
+        const q = await jiraSync.getMyQuery(requireUser(req).id, sourceId(req.params));
+        if (!q) return reply.status(404).send({ error: 'No query yet', kind: 'not_found' });
+        return reply.send(q);
+    });
+
+    app.put('/api/jira/sources/:id/my-query', async (req, reply) => {
+        const { jql } = SetJiraUserQuerySchema.parse(req.body);
+        return reply.send(await jiraSync.setMyQuery(requireUser(req).id, sourceId(req.params), jql));
+    });
+
+    app.delete('/api/jira/sources/:id/my-query', async (req, reply) => {
+        const ok = await jiraSync.deleteMyQuery(requireUser(req).id, sourceId(req.params));
+        if (!ok) return reply.status(404).send({ error: 'No query yet', kind: 'not_found' });
+        return reply.status(204).send();
+    });
+
+    app.post('/api/jira/sources/:id/my-query/test', async (req, reply) => {
+        const { jql } = TestJiraUserQuerySchema.parse(req.body ?? {});
+        return reply.send(await jiraSync.testMyQuery(requireUser(req).id, sourceId(req.params), jql));
+    });
 }

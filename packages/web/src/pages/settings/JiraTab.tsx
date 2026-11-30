@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import Alert from '@mui/material/Alert';
+import Link from '@mui/material/Link';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -25,6 +28,7 @@ import {
     useTestJira,
     useUpdateJiraConfig,
 } from '../../hooks/useJira.js';
+import { useConnections } from '../../hooks/useConnections.js';
 import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { SettingsSection } from './SettingsSection.js';
@@ -50,6 +54,9 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
     const reveal = useRevealJiraToken();
     const [interval, setIntervalMinutes] = useState(String(cfg.poll_interval_minutes));
     const [extra, setExtra] = useState(cfg.extra_fields.join(', '));
+    // ADR 0057 — an Atlassian OAuth connection is a Jira connection, and wins over the API token.
+    const atlassian = useConnections().data?.find((c) => c.provider === 'atlassian');
+    const connected = cfg.api_token_set || !!atlassian?.connected;
 
     function save(patch: JiraConfigUpdate, message = 'Jira settings saved') {
         const hadToken = cfg.api_token_set;
@@ -152,6 +159,14 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
 
     return (
         <Box>
+            <Alert severity={atlassian?.connected ? 'success' : 'info'} sx={{ mb: 4 }}>
+                {atlassian?.connected
+                    ? `Jira uses your Atlassian connection${atlassian.account_name ? ` (${atlassian.account_name})` : ''}${atlassian.site_url ? ` on ${atlassian.site_url}` : ''}. `
+                    : 'Connect Atlassian with one click instead of pasting an API token. '}
+                <Link component={RouterLink} to="/settings?tab=connections">
+                    Open Connections
+                </Link>
+            </Alert>
             <SettingsSection
                 title="Your Jira connection"
                 subtitle="Your Atlassian site, your account and your API token from id.atlassian.com → Security → API tokens. The sources you add sync as you, so issues are read and progress is posted with your Jira account. The token is stored encrypted; the eye reveals it on demand and every reveal is logged."
@@ -257,7 +272,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                         variant="outlined"
                         size="small"
                         onClick={runTest}
-                        disabled={test.isPending || !cfg.api_token_set}
+                        disabled={test.isPending || !connected}
                     >
                         {test.isPending ? 'Testing…' : 'Test connection'}
                     </Button>
@@ -347,7 +362,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                         variant="contained"
                         size="small"
                         onClick={runSync}
-                        disabled={sync.isPending || !cfg.api_token_set || !cfg.enabled}
+                        disabled={sync.isPending || !connected || !cfg.enabled}
                         title={
                             cfg.enabled
                                 ? undefined

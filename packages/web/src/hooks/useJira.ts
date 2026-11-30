@@ -76,3 +76,30 @@ export function useDeleteJiraSource(projectId: string) {
         onSuccess: () => qc.invalidateQueries({ queryKey: sourcesKey(projectId) }),
     });
 }
+
+// ── A member's own query on a personal source (migration 044) ──────────────
+const myQueryKey = (sourceId: number) => ['jira-sources', sourceId, 'my-query'] as const;
+
+export function useMyJiraQuery(sourceId: number) {
+    return useQuery({ queryKey: myQueryKey(sourceId), queryFn: () => api.jiraSources.myQuery(sourceId) });
+}
+
+export function useSetMyJiraQuery(sourceId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (jql: string) => api.jiraSources.setMyQuery(sourceId, jql),
+        onSuccess: (q) => qc.setQueryData(myQueryKey(sourceId), q),
+    });
+}
+
+export function useDeleteMyJiraQuery(sourceId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: () => api.jiraSources.deleteMyQuery(sourceId),
+        onSuccess: () => qc.setQueryData(myQueryKey(sourceId), null),
+    });
+}
+
+export function useTestMyJiraQuery(sourceId: number) {
+    return useMutation({ mutationFn: (jql?: string) => api.jiraSources.testMyQuery(sourceId, jql) });
+}

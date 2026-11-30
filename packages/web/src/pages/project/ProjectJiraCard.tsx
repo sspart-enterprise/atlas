@@ -7,8 +7,10 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Skeleton from '@mui/material/Skeleton';
+import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
@@ -21,12 +23,18 @@ import { Link as RouterLink } from 'react-router-dom';
 import {
     useCreateJiraSource,
     useDeleteJiraSource,
+    useDeleteMyJiraQuery,
     useJiraConfig,
+    useMyJiraQuery,
+    useSetMyJiraQuery,
     useSyncJira,
+    useTestMyJiraQuery,
     useUpdateJiraSource,
     useProjectJiraSources,
 } from '../../hooks/useJira.js';
+import { useAtlassianConnected } from '../../hooks/useConnections.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
+import { useProjectRole } from '../../hooks/useTeam.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
@@ -51,6 +59,10 @@ export function ProjectJiraCard({ project }: Props) {
     const projectId = project.id;
     const { data: sources, isLoading, error } = useProjectJiraSources(projectId);
     const { data: cfg } = useJiraConfig();
+    // ADR 0057 — an Atlassian OAuth connection counts as connected.
+    const oauth = useAtlassianConnected();
+    const connected = !!cfg?.api_token_set || oauth;
+    const { canWrite } = useProjectRole(projectId);
     const { data: repos = [] } = useProjectRepos(projectId);
     const { data: workflows = [] } = useWorkflows();
     const remove = useDeleteJiraSource(projectId);
@@ -134,9 +146,9 @@ export function ProjectJiraCard({ project }: Props) {
                     </Tooltip>
                     <Tooltip
                         title={
-                            cfg?.api_token_set
+                            connected
                                 ? ''
-                                : 'Connect your Jira in Settings → Jira first — a source syncs as you.'
+                                : 'Connect Atlassian in Settings → Connections first — a source syncs as you.'
                         }
                     >
                         <Box component="span" sx={{ display: 'inline-flex' }}>
@@ -145,7 +157,7 @@ export function ProjectJiraCard({ project }: Props) {
                                 size="small"
                                 startIcon={<AddRounded />}
                                 onClick={() => setAdding(true)}
-                                disabled={!cfg?.api_token_set}
+                                disabled={!connected}
                                 sx={{ textTransform: 'none' }}
                             >
                                 Add source
@@ -155,15 +167,15 @@ export function ProjectJiraCard({ project }: Props) {
                 </Box>
             </Box>
 
-            {cfg && !cfg.api_token_set && (
+            {cfg && !connected && (
                 <Alert severity="info" sx={{ mb: 3 }}>
-                    Connect your Jira in{' '}
-                    <RouterLink to="/settings?tab=jira">Settings → Jira</RouterLink> to add
-                    sources. Each source syncs as the person who added it.
+                    Connect Atlassian in{' '}
+                    <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink> to
+                    add sources or your own queries. Each source syncs as the person who added it.
                 </Alert>
             )}
 
-            {cfg?.api_token_set && !cfg.enabled && (
+            {cfg && connected && !cfg.enabled && (
                 <Alert severity="warning" sx={{ mb: 3 }}>
                     Your Jira import is switched off, so the sources you own are not polled
                     and no progress reaches Jira from your account. Turn it on in{' '}
@@ -229,7 +241,9 @@ export function ProjectJiraCard({ project }: Props) {
                                 {workflowName(s.workflow_id) ?? 'No workflow — you pick one'}
                             </Typography>
                             <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
-                                · Syncs as {s.owner_name ?? 'nobody'}
+                                {s.personal
+                                    ? '· Personal: each member adds their own query'
+                                    : `· Syncs as ${s.owner_name ?? 'nobody'}`}
                             </Typography>
                             {s.repo_ids.map((id) => (
                                 <Chip
@@ -240,6 +254,7 @@ export function ProjectJiraCard({ project }: Props) {
                                 />
                             ))}
                         </Box>
+                        {s.personal && canWrite && <MyQueryRow sourceId={s.id} />}
                     </Box>
                     <RowActionMenu
                         ariaLabel={`Actions for source ${s.id}`}
@@ -285,6 +300,85 @@ export function ProjectJiraCard({ project }: Props) {
     );
 }
 
+/** A member's own query on a personal source: ANDed with the source's JQL, run as them, imports Tasks they own. */
+function MyQueryRow({ sourceId }: { sourceId: number }) {
+    const { data: saved, isLoading } = useMyJiraQuery(sourceId);
+    return isLoading ? null : <MyQueryForm key={saved?.jql ?? ''} sourceId={sourceId} saved={saved?.jql ?? null} />;
+}
+
+function MyQueryForm({ sourceId, saved }: { sourceId: number; saved: string | null }) {
+    const set = useSetMyJiraQuery(sourceId);
+    const del = useDeleteMyJiraQuery(sourceId);
+    const test = useTestMyJiraQuery(sourceId);
+    const toast = useToast();
+    const [jql, setJql] = useState(saved ?? '');
+    const trimmed = jql.trim();
+    const fail = (e: unknown) => toast.show({ message: e instanceof Error ? e.message : 'Something went wrong' });
+
+    return (
+        <Box data-testid={`jira-my-query-${sourceId}`} sx={{ mt: 2, p: 2, borderRadius: '8px', background: ATLAS_PALETTE.slate06 }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 1 }}>My query</Typography>
+            <TextField
+                value={jql}
+                onChange={(e) => setJql(e.target.value)}
+                size="small"
+                fullWidth
+                multiline
+                placeholder="assignee = currentUser() AND status = 'To Do'"
+                slotProps={{ htmlInput: { 'aria-label': 'My query', style: { fontFamily: MONO, fontSize: 13 } } }}
+                helperText="Runs with your Jira connection, ANDed with the source's JQL. You own the Tasks it imports."
+            />
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1.5, flexWrap: 'wrap' }}>
+                <Button
+                    size="small"
+                    variant="contained"
+                    disabled={!trimmed || trimmed === saved || set.isPending}
+                    onClick={() =>
+                        set.mutate(trimmed, { onSuccess: () => toast.show({ message: 'Your query is saved' }), onError: fail })
+                    }
+                >
+                    Save
+                </Button>
+                <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={!trimmed || test.isPending}
+                    onClick={() => test.mutate(trimmed, { onError: fail })}
+                >
+                    {test.isPending ? 'Testing…' : 'Test'}
+                </Button>
+                {saved !== null && (
+                    <Button
+                        size="small"
+                        color="error"
+                        disabled={del.isPending}
+                        onClick={() =>
+                            del.mutate(undefined, {
+                                onSuccess: () => {
+                                    setJql('');
+                                    toast.show({ message: 'Your query is removed' });
+                                },
+                                onError: fail,
+                            })
+                        }
+                    >
+                        Remove
+                    </Button>
+                )}
+                {test.data && (
+                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <Box component="span" sx={{ fontFamily: MONO }}>
+                            {test.data.count}
+                        </Box>{' '}
+                        {test.data.count === 1 ? 'match' : 'matches'}
+                        {test.data.issues.length > 0 ? `: ${test.data.issues.map((i) => i.key).join(', ')}` : ''}
+                    </Typography>
+                )}
+            </Box>
+        </Box>
+    );
+}
+
 function JiraSourceDialog({
     projectId,
     source,
@@ -307,6 +401,7 @@ function JiraSourceDialog({
     const [repoIds, setRepoIds] = useState<string[]>(
         source?.repo_ids ?? repos.map((r) => r.id)
     );
+    const [personal, setPersonal] = useState(source?.personal ?? false);
     const [error, setError] = useState<string | null>(null);
 
     // Only workflows that take Tasks, and only this project's (or global) ones.
@@ -322,6 +417,7 @@ function JiraSourceDialog({
             jql: jql.trim(),
             workflow_id: workflowId || null,
             repo_ids: repoIds,
+            personal,
         };
         try {
             if (source) await update.mutateAsync({ id: source.id, data });
@@ -350,7 +446,15 @@ function JiraSourceDialog({
                     fullWidth
                     placeholder="project = ATL AND labels = api"
                     slotProps={{ htmlInput: { style: { fontFamily: MONO, fontSize: 13 } } }}
-                    helperText="Issues this query returns become Tasks in this project."
+                    helperText={
+                        personal
+                            ? 'The scope every member’s own query runs inside; it imports nothing by itself.'
+                            : 'Issues this query returns become Tasks in this project.'
+                    }
+                />
+                <FormControlLabel
+                    control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
+                    label="Personal — each member adds their own query"
                 />
                 <TextField
                     select
