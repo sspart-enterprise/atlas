@@ -144,31 +144,54 @@ export function workScope(req: FastifyRequest): Promise<IWorkScope | null> {
 }
 export const spendScope = workScope;
 
+/**
+ * A row's owner or project for `workWhere`: a plain column, or a predicate
+ * builder for a derived one. A derived owner/project is written as
+ * `col = $u OR (col IS NULL AND fk IN (SELECT id … WHERE owner = $u))`, never
+ * `coalesce(col, (SELECT …)) = $u`: the IN list is one hashed subplan built
+ * once from an index, where the coalesce ran a lookup per row, blinded the
+ * planner (costs in the millions, so JIT) and could use no index.
+ */
+export type WorkOwner = string | ((userId: string) => RawBuilder<boolean>);
+export type WorkProject = string | ((projectIds: readonly string[]) => RawBuilder<boolean>);
+
 /** A WHERE predicate for `workScope`: the row's owner is the caller, or its project is one they oversee. */
-export function workWhere(scope: IWorkScope | null, userExpr: string, projectExpr: string): RawBuilder<boolean> {
+export function workWhere(scope: IWorkScope | null, owner: WorkOwner, project: WorkProject): RawBuilder<boolean> {
     if (scope === null) return sql<boolean>`true`;
-    const mine = scope.userId === null ? sql<boolean>`false` : sql<boolean>`${sql.raw(userExpr)} = ${scope.userId}`;
-    const owned = scope.projectIds.length === 0 ? sql<boolean>`false` : sql<boolean>`${sql.raw(projectExpr)} in (${sql.join(scope.projectIds)})`;
+    const mine =
+        scope.userId === null ? sql<boolean>`false` : typeof owner === 'string' ? sql<boolean>`${sql.raw(owner)} = ${scope.userId}` : owner(scope.userId);
+    const ids = scope.projectIds;
+    const owned = ids.length === 0 ? sql<boolean>`false` : typeof project === 'string' ? sql<boolean>`${sql.raw(project)} in (${sql.join(ids)})` : project(ids);
     return sql<boolean>`(${mine} or ${owned})`;
 }
 export const spendWhere = workWhere;
 
-/** Who an agent run is charged to / which project, for `workWhere`. `a` is the agent_runs alias. */
-export const runSpendCols = (a: string): [string, string] => [
-    `coalesce(${a}.triggered_by_user_id, (select it.owner_user_id from items it where it.id = ${a}.item_id))`,
-    `coalesce((select it.project_id from items it where it.id = ${a}.item_id), ${a}.project_id)`,
+const ownedItemIds = (userId: string) => sql`select oi.id from items oi where oi.owner_user_id = ${userId}`;
+
+/**
+ * Who an agent run is charged to (who triggered it, else its item's owner) and
+ * which project (its item's, else its own), for `workWhere`. `a` is the
+ * agent_runs alias. The item FK (ON DELETE SET NULL) means a non-null item_id
+ * always has its row.
+ */
+export const runSpendCols = (a: string): [WorkOwner, WorkProject] => [
+    (u) => sql<boolean>`(${sql.raw(`${a}.triggered_by_user_id`)} = ${u} or (${sql.raw(`${a}.triggered_by_user_id`)} is null and ${sql.raw(`${a}.item_id`)} in (${ownedItemIds(u)})))`,
+    (ids) =>
+        sql<boolean>`(${sql.raw(`${a}.item_id`)} in (select pi.id from items pi where pi.project_id in (${sql.join(ids)})) or (${sql.raw(`${a}.item_id`)} is null and ${sql.raw(`${a}.project_id`)} in (${sql.join(ids)})))`,
 ];
 
 /** An item's owner and project, for `workWhere`: a sub-task with no owner of its own follows its Task. `a` is the items alias. */
-export const itemWorkCols = (a: string): [string, string] => [
-    `coalesce(${a}.owner_user_id, (select pt.owner_user_id from items pt where pt.id = ${a}.parent_id))`,
+export const itemWorkCols = (a: string): [WorkOwner, WorkProject] => [
+    (u) => sql<boolean>`(${sql.raw(`${a}.owner_user_id`)} = ${u} or (${sql.raw(`${a}.owner_user_id`)} is null and ${sql.raw(`${a}.parent_id`)} in (${ownedItemIds(u)})))`,
     `${a}.project_id`,
 ];
 
-/** A workflow run's owner (its item's, else who started it) and project, for `workWhere`. `a` is the workflow_runs alias. */
-export const workflowRunWorkCols = (a: string): [string, string] => [
-    `coalesce((select it.owner_user_id from items it where it.id = ${a}.item_id), ${a}.started_by_user_id)`,
-    `coalesce(${a}.project_id, (select wf.project_id from workflows wf where wf.id = ${a}.workflow_id))`,
+/** A workflow run's owner (its item's, else who started it) and project (its own, else its workflow's), for `workWhere`. `a` is the workflow_runs alias. */
+export const workflowRunWorkCols = (a: string): [WorkOwner, WorkProject] => [
+    (u) =>
+        sql<boolean>`(${sql.raw(`${a}.item_id`)} in (${ownedItemIds(u)}) or (${sql.raw(`${a}.started_by_user_id`)} = ${u} and not exists (select 1 from items wi where wi.id = ${sql.raw(`${a}.item_id`)} and wi.owner_user_id is not null)))`,
+    (ids) =>
+        sql<boolean>`(${sql.raw(`${a}.project_id`)} in (${sql.join(ids)}) or (${sql.raw(`${a}.project_id`)} is null and ${sql.raw(`${a}.workflow_id`)} in (select pw.id from workflows pw where pw.project_id in (${sql.join(ids)}))))`,
 ];
 
 export interface IWorkTarget {
