@@ -538,7 +538,9 @@ async function goTo(run: RunRow, nodeId: string, why?: string): Promise<void> {
  * red one.
  */
 async function runScriptNode(run: RunRow, node: IWorkflowNode): Promise<void> {
-    const command = node.command?.trim() ?? '';
+    // The run's snapshot is frozen, but the park below says to type the command
+    // in the builder and resume, so an empty step reads the saved workflow's.
+    const command = node.command?.trim() || (await liveScriptCommand(run.workflow_id, node.id));
     if (command === '') {
         await park(
             run,
@@ -549,6 +551,11 @@ async function runScriptNode(run: RunRow, node: IWorkflowNode): Promise<void> {
         return;
     }
     await executeScriptCheck(run, node, command);
+}
+
+async function liveScriptCommand(workflowId: string, nodeId: string): Promise<string> {
+    const graph = (await loadWorkflow(workflowId))?.graph as IWorkflowGraph | undefined;
+    return (graph ? nodeById(graph, nodeId)?.command?.trim() : undefined) ?? '';
 }
 
 /**

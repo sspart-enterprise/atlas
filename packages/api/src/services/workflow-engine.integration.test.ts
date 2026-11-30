@@ -2140,6 +2140,17 @@ describe('workflow engine — script step edges', () => {
         expect((await runOf(runId)).park_reason).toBe('The Script step "check" has no command. Type one in the workflow builder, then resume the run.');
     });
 
+    it('a step parked for no command runs the command typed in the builder on resume', async () => {
+        await insertWorkflow('wf-check', { graph: checkGraph({}) });
+        const runId = await startWorkflowRun('wf-check', 'ATL-2');
+        expect((await runOf(runId)).park_reason).toContain('has no command');
+        await testDb.updateTable('workflows').set({ graph: checkGraph({ command: 'make check' }) }).where('id', '=', 'wf-check').execute();
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass', output: 'ok', log: 'ok' } as never);
+        await resumeWorkflowRun(runId);
+        expect(gate.runNamedCommand).toHaveBeenCalledWith(expect.objectContaining({ command: 'make check' }));
+        expect(await runOf(runId)).toMatchObject({ status: 'completed' });
+    });
+
     it('records what a passing command said', async () => {
         await insertWorkflow('wf-check', { graph: checkGraph({ command: 'make check', label: '  ' }) });
         gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass', output: 'all good', log: 'all good' } as never);
