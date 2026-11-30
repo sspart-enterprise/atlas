@@ -17,7 +17,7 @@ Fastify 5 HTTP server on port 4001 (dev) / 5001 (prod). Owns:
 src/
 ├── server.ts           → Entry point. Register plugins + routes. No business logic.
 ├── db/
-│   ├── kysely-client.ts → Exports the `db` singleton (Kysely + pg Pool, max 10). Only file that opens connections.
+│   ├── kysely-client.ts → Exports the `db` singleton (Kysely + pg Pool, max 10, `SET jit = off` on each connection). Only file that opens connections.
 │   ├── migrations/     → Numbered Knex migrations (`001_baseline.sql` + `001_baseline.ts`, then `002_*.ts` …). Append only.
 │   └── seed.ts         → Syncs the on-disk marketplace catalog into `marketplace_agents`. NEVER writes to `agents` — install is marketplace-only (`docs/adr/0007`).
 ├── routes/             → One file per resource. Register as Fastify plugins. No DB calls here.

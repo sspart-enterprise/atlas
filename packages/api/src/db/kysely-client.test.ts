@@ -16,6 +16,10 @@ describe('kysely-client pool', () => {
         const again = await sql<{ one: number }>`select 1 as one`.execute(db);
         expect(again.rows[0]?.one).toBe(1);
     });
+    it('turns JIT off on every pooled connection', async () => {
+        const { rows } = await sql<{ jit: string }>`show jit`.execute(db);
+        expect(rows[0]?.jit).toBe('off');
+    });
     it('opens a new pool on the next query after closeDb', async () => {
         await closeDb();
         const { rows } = await sql<{ one: number }>`select 1 as one`.execute(db);
