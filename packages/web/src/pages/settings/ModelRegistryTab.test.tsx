@@ -115,7 +115,7 @@ describe('ModelRegistryTab', () => {
         );
         renderWithProviders(<ModelRegistryTab />);
         // Wait for the component to load then click "Add model"
-        const addBtns = await screen.findAllByRole('button', { name: /Add model/i });
+        const addBtns = await screen.findAllByRole('button', { name: /^Add .* model$/ });
         if (addBtns[0]) {
             fireEvent.click(addBtns[0]);
         }
@@ -138,7 +138,7 @@ describe('ModelRegistryTab', () => {
             http.get('http://localhost:3000/api/cli-models', () => HttpResponse.json(SEED_MODELS))
         );
         renderWithProviders(<ModelRegistryTab />);
-        const addBtns = await screen.findAllByRole('button', { name: /Add model/i });
+        const addBtns = await screen.findAllByRole('button', { name: /^Add .* model$/ });
         if (addBtns[0]) {
             fireEvent.click(addBtns[0]);
         }

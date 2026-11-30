@@ -61,8 +61,7 @@ describe('ModelEditModal — add mode (model=null)', () => {
         renderWithProviders(
             <ModelEditModal open onClose={vi.fn()} cli="claude" cliLabel="Claude" model={null} />
         );
-        const nameInput = screen.getAllByRole('textbox')[0]!;
-        await userEvent.type(nameInput, 'claude-opus-5');
+        await userEvent.type(screen.getByRole('textbox', { name: 'Model name' }), 'claude-opus-5');
         expect(screen.getByRole('button', { name: /Add model/i })).not.toBeDisabled();
     });
 
