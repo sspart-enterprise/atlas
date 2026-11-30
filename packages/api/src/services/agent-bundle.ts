@@ -120,10 +120,8 @@ export async function unpackAgentBundle(zipData: Buffer | Uint8Array): Promise<A
     let zip: JSZip;
     try {
         zip = await JSZip.loadAsync(zipData);
-    } catch (err) {
-        throw new AgentBundleParseError(
-            `agent bundle is not a valid zip archive: ${(err as Error).message}`,
-        );
+    } catch {
+        throw new AgentBundleParseError('agent bundle is not a valid zip archive. Pick the .zip Atlas exported.');
     }
     return await readAgentBundle(zip);
 }

@@ -82,6 +82,12 @@ describe('Workflows page', () => {
         expect(within(planning).getByText('Project run')).toBeInTheDocument();
     });
 
+    it('counts one workflow in the singular', async () => {
+        mount([makeWorkflow()]);
+        await screen.findByText('Development');
+        expect(screen.getByText(/^\s*workflow ·/)).toBeInTheDocument();
+    });
+
     it('shows the empty state when there are no workflows', async () => {
         mount([]);
         expect(await screen.findByText('No workflows yet')).toBeInTheDocument();
