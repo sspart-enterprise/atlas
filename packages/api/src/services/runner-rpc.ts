@@ -805,6 +805,23 @@ export async function cancelAgentRunJob(agentRunId: string): Promise<boolean> {
     return true;
 }
 
+/** Stop a stopped workflow run's in-flight runner jobs (a Script step's command, a checkout); its agents stop through `cancelAgentRunJob`. */
+export async function cancelWorkflowRunJobs(workflowRunIds: string[]): Promise<number> {
+    if (workflowRunIds.length === 0) return 0;
+    const rows = await db
+        .selectFrom('runner_jobs')
+        .select(['id', 'runner_id'])
+        .where('workflow_run_id', 'in', workflowRunIds)
+        .where('agent_run_id', 'is', null)
+        .where('status', 'in', ['sent', 'running'])
+        .execute();
+    for (const row of rows) {
+        sendToRunner(row.runner_id, { type: 'job.cancel', job_id: row.id });
+        await setJobStatus(row.id, 'cancelled');
+    }
+    return rows.length;
+}
+
 /** Test hook: forget every connection and job. */
 export function resetRunnerGateway(): void {
     for (const c of connections.values()) c.socket.close();

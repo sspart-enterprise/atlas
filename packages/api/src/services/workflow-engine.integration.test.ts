@@ -2151,6 +2151,21 @@ describe('workflow engine — script step edges', () => {
         expect(await runOf(runId)).toMatchObject({ status: 'completed' });
     });
 
+    it('a check that answers after the run was stopped routes nothing', async () => {
+        await insertWorkflow('wf-check', { graph: checkGraph({ command: 'make check' }) });
+        let answer!: (r: unknown) => void;
+        gate.runNamedCommand.mockImplementationOnce(() => new Promise((r) => (answer = r)) as never);
+        const started = startWorkflowRun('wf-check', 'ATL-2');
+        await vi.waitFor(() => expect(gate.runNamedCommand).toHaveBeenCalled());
+        const { id: runId } = await testDb.selectFrom('workflow_runs').select('id').where('workflow_id', '=', 'wf-check').executeTakeFirstOrThrow();
+        await cancelWorkflowRun(runId);
+        answer({ kind: 'fail', output: 'killed', log: 'killed', exitCode: 137 });
+        await started;
+        expect(await runOf(runId)).toMatchObject({ status: 'cancelled' });
+        expect(spawned).toHaveLength(0); // no fixer
+        expect(await gateRows(runId)).toEqual([]);
+    });
+
     it('records what a passing command said', async () => {
         await insertWorkflow('wf-check', { graph: checkGraph({ command: 'make check', label: '  ' }) });
         gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass', output: 'all good', log: 'all good' } as never);

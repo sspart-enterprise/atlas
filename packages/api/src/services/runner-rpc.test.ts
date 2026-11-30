@@ -15,6 +15,7 @@ import {
     attachRunnerSocket,
     callRunner,
     cancelAgentRunJob,
+    cancelWorkflowRunJobs,
     closeRunnerSockets,
     disconnectRunner,
     isRunnerOnline,
@@ -350,6 +351,28 @@ describe('cancelAgentRunJob', () => {
         sock.close();
         expect(await cancelAgentRunJob('ar-2')).toBe(true);
         expect(sock.of('job.cancel')).toHaveLength(0);
+    });
+});
+
+describe('cancelWorkflowRunJobs', () => {
+    it('cancels a stopped run\'s command jobs, not its agent jobs or other runs\' jobs', async () => {
+        const agentId = await insertAgent();
+        await testDb.insertInto('workflows').values({ id: 'wf-c', name: 'wf-c', input_kind: 'none', use_worktree: false } as never).execute();
+        await testDb
+            .insertInto('workflow_runs')
+            .values(['wr-stop', 'wr-other'].map((id) => ({ id, workflow_id: 'wf-c', status: 'running', graph_snapshot: '{}' })) as never)
+            .execute();
+        await testDb.insertInto('agent_runs').values({ id: 'ar-3', agent_id: agentId, status: 'in_progress' } as never).execute();
+        const sock = await connect();
+        expect(await cancelWorkflowRunJobs([])).toBe(0);
+        void callRunner(runner.id, 'command.run', { n: 1 }, { workflowRunId: 'wr-stop' }).catch(() => undefined);
+        void callRunner(runner.id, 'agent.run', {}, { workflowRunId: 'wr-stop', agentRunId: 'ar-3' }).catch(() => undefined);
+        void callRunner(runner.id, 'command.run', { n: 2 }, { workflowRunId: 'wr-other' }).catch(() => undefined);
+        await until(() => sock.of('job.start').length === 3, 'starts');
+        const stopId = sock.of('job.start').find((m) => (m.payload as { n?: number }).n === 1)!.job_id;
+        expect(await cancelWorkflowRunJobs(['wr-stop'])).toBe(1);
+        expect(sock.of('job.cancel')).toEqual([{ type: 'job.cancel', job_id: stopId }]);
+        await until(async () => (await jobRow(stopId)).status === 'cancelled', 'cancelled');
     });
 });
 
