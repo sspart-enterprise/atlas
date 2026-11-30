@@ -98,6 +98,27 @@ describe('JiraTab', () => {
         expect(screen.getByPlaceholderText('Stored. Type to replace.')).toBeInTheDocument();
     });
 
+    it('hides the token form while Atlassian is connected', async () => {
+        mount();
+        server.use(
+            http.get(`${apiBase}/me/connections`, () =>
+                HttpResponse.json([
+                    {
+                        provider: 'atlassian',
+                        connected: true,
+                        account_name: 'Acme',
+                        site_url: 'https://acme.atlassian.net',
+                    },
+                ])
+            )
+        );
+        expect(
+            await screen.findByText(/Jira uses your Atlassian connection \(Acme\)/)
+        ).toBeInTheDocument();
+        expect(screen.queryByText('Your Jira connection')).not.toBeInTheDocument();
+        expect(screen.getByText('Import')).toBeInTheDocument();
+    });
+
     it('says so when an email change clears the stored token', async () => {
         mount();
         server.use(
@@ -404,9 +425,7 @@ describe('JiraTab', () => {
             )
         );
         mount();
-        await userEvent.click(
-            await screen.findByRole('button', { name: 'Reveal Jira token' })
-        );
+        await userEvent.click(await screen.findByRole('button', { name: 'Reveal Jira token' }));
         expect(await screen.findByText('Could not reveal')).toBeInTheDocument();
         expect(screen.getByLabelText('Jira API token')).toHaveAttribute('type', 'password');
     });
@@ -455,11 +474,15 @@ describe('JiraTab', () => {
 
     it('sends a blank site and email as null alongside a new token', async () => {
         const puts: unknown[] = [];
-        mount((b) => puts.push(b), { config: { site_url: null, email: null, api_token_set: false } });
+        mount((b) => puts.push(b), {
+            config: { site_url: null, email: null, api_token_set: false },
+        });
         const token = await screen.findByLabelText('Jira API token');
         await userEvent.type(token, 'tok');
         await userEvent.tab();
-        await waitFor(() => expect(puts).toEqual([{ api_token: 'tok', site_url: null, email: null }]));
+        await waitFor(() =>
+            expect(puts).toEqual([{ api_token: 'tok', site_url: null, email: null }])
+        );
     });
 
     it('shows when the last sync ran and what it said', async () => {
