@@ -7,7 +7,7 @@ import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { TEST_ORIGIN, addMember, createTestUser } from '../../tests/_auth.js';
 import { buildApp } from '../server.js';
 import { broadcastSSE } from './events.js';
-import { closeAllStreams, itemScope, refreshStreamScopes, registerSseBus, runScope } from '../services/sse-streams.js';
+import { closeAllStreams, itemScope, refreshStreamScopes, registerSseBus, runScope, runStartScope } from '../services/sse-streams.js';
 import { createPeer, type Peer } from '../../tests/_peer.js';
 import { replicaTimings, setReplicaState, startReplica, stopReplica } from '../services/replica.js';
 import { busHooks, startBus, stopBus } from '../services/replica-bus.js';
@@ -124,6 +124,25 @@ describe('SSE scope', () => {
         expect(s1.received).toEqual([]);
         expect(s3.received).toEqual([]);
         [s1, s2, s3, s4].forEach((s) => s.close());
+    });
+
+    it("sends a run's queued/status events to whoever started it and the project's admins, in order, before its row exists", async () => {
+        await insertProject('p1', 'PRA');
+        const starter = await createTestUser();
+        const other = await createTestUser();
+        const lead = await createTestUser();
+        await addMember('p1', starter.user.id, 'member');
+        await addMember('p1', other.user.id, 'member');
+        await addMember('p1', lead.user.id, 'admin');
+        const [s1, s2, s3] = await Promise.all([listen(starter.cookie), listen(other.cookie), listen(lead.cookie)]);
+        const scope = runStartScope(starter.user.id, null, 'p1');
+        broadcastSSE({ type: 'counts_changed', issueId: 'FIRST' }, scope);
+        broadcastSSE({ type: 'counts_changed', issueId: 'SECOND' }, scope);
+        await settle();
+        expect(s1.received.map((e) => (JSON.parse(e) as { issueId: string }).issueId)).toEqual(['FIRST', 'SECOND']);
+        expect(s3.received).toHaveLength(2);
+        expect(s2.received).toEqual([]);
+        [s1, s2, s3].forEach((s) => s.close());
     });
 });
 

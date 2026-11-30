@@ -126,6 +126,17 @@ export async function itemScope(itemId: string): Promise<SseScope> {
     }
 }
 
+/**
+ * A run's events before (and while) its row exists: who triggered it, else its
+ * item's owner; with its project's admins (ADR 0058). Compute it once per run
+ * and reuse the promise, so the run's events keep their order.
+ */
+export async function runStartScope(ownerUserId: string | null | undefined, itemId: string | null | undefined, projectId: string | null): Promise<SseScope> {
+    if (ownerUserId) return { work: { ownerUserId, projectId } };
+    if (itemId) return itemScope(itemId);
+    return { work: { ownerUserId: null, projectId } };
+}
+
 /** Terminal sessions are personal: their events reach the owner only. */
 export async function cliSessionScope(id: string): Promise<SseScope> {
     try {
