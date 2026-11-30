@@ -1154,9 +1154,16 @@ async function refreshIssue(
     await db.updateTable('jira_issues').set(patch).where('jira_key', '=', row.jira_key).execute();
 }
 
-/** A personal source's scope ANDed with a member's own query. */
+// A trailing ORDER BY clause; no quotes after it, so text inside a quoted value never matches.
+const ORDER_BY = /\s*\border\s+by\b[^"']*$/i;
+
+/**
+ * A personal source's scope ANDed with a member's own query. ORDER BY is only
+ * valid at the end of JQL, so each side's is lifted out; the member's wins.
+ */
 export function personalJql(scope: string, mine: string): string {
-    return `(${scope}) AND (${mine})`;
+    const order = ORDER_BY.exec(mine)?.[0] ?? ORDER_BY.exec(scope)?.[0] ?? '';
+    return `(${scope.replace(ORDER_BY, '')}) AND (${mine.replace(ORDER_BY, '')})${order}`;
 }
 
 /**
