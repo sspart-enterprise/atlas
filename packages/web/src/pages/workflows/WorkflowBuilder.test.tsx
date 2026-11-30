@@ -365,6 +365,23 @@ describe('WorkflowBuilder', () => {
 
     // ─── Run now ────────────────────────────────────────────────────────────
 
+    it('trying Scheduled and switching back leaves nothing to save', async () => {
+        const user = userEvent.setup();
+        mount(makeWorkflow({ trigger: 'item_ready', schedule_preset: null, schedule_time_of_day: null }));
+        await screen.findByTestId('workflow-canvas');
+        await user.click(screen.getByRole('button', { name: 'On item ready' }));
+        const dialog = await screen.findByRole('dialog');
+        await user.click(within(dialog).getByRole('combobox', { name: 'Trigger' }));
+        await user.click(await screen.findByRole('option', { name: 'Scheduled' }));
+        await user.click(within(dialog).getByRole('combobox', { name: 'Trigger' }));
+        await user.click(await screen.findByRole('option', { name: 'On item ready' }));
+        await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        // The daily 09:00 default the Schedule pick filled in is not a change.
+        expect(screen.getByRole('button', { name: /^(save )?Save$/i })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /run now/i })).toBeEnabled();
+    });
+
     it('asks which Task to run when the workflow runs on a Task', async () => {
         const user = userEvent.setup();
         const wf = makeWorkflow();
