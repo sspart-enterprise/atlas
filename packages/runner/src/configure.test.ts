@@ -113,6 +113,9 @@ describe('atlas-runner configure', () => {
         await expect(configureRunner(opts)).rejects.toThrow('The code expired. Run configure again.');
         answers = [500];
         await expect(configureRunner(opts)).rejects.toThrow(/answered 500: \{"error":"nope"\}/);
+        // A restarting server (502-504) is waited out.
+        answers = [502, 503, { status: 'approved', runner_id: 'r-9', token: 't', name: 'n' }];
+        await expect(configureRunner(opts)).resolves.toMatchObject({ runner_id: 'r-9' });
         expiresIn = 0.05;
         await expect(configureRunner({ ...opts, intervalMs: 20 })).rejects.toThrow('The code expired. Run configure again.');
         // With no interval override, the server's interval (seconds) is used.

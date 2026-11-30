@@ -272,7 +272,7 @@ Fields: `id, item_id, link_kind, url, title, external_ref, created_at, created_b
 - `jql`, `workflow_id` → `workflows` `ON DELETE SET NULL` (null leaves imported Tasks as drafts with a `needs_you` notification).
 - `repo_ids jsonb`, ordered, the same shape as `items.repo_ids`; `projectRepos.remove()` strips a deleted repo from both.
 - `owner_user_id` → `users`: who created it. **The source syncs with its owner's Jira connection**; a source whose owner isn't connected (or switched sync off) is skipped. `IJiraSource` carries `owner_user_id` and `owner_name` (the owner's display name, joined) — the project tab shows "Syncs as <owner>".
-- `personal boolean NOT NULL DEFAULT false` (migration 044): the JQL is a **scope** that imports nothing by itself; each member's own query runs ANDed with it (`personalJql`: `(<scope>) AND (<query>)`, a trailing `ORDER BY` lifted off either side and appended once, the member's winning; one followed by a quoted field name is not lifted), on their connection, and imports Tasks they own. `IJiraSource.personal?`.
+- `personal boolean NOT NULL DEFAULT false` (migration 044): the JQL is a **scope** that imports nothing by itself; each member's own query runs ANDed with it (`personalJql`: `(<scope>) AND (<query>)`, a trailing `ORDER BY` lifted off either side and appended once, the member's winning; split at the last `ORDER BY` outside quotes), on their connection, and imports Tasks they own. `IJiraSource.personal?`.
 
 `jira_user_queries` (migration 044) — a member's own query on a personal source: `id serial`, `source_id` → `jira_sources` cascade, `user_id` → `users` cascade, `jql`, `created_at`, `UNIQUE (source_id, user_id)`. `IJiraUserQuery { source_id, jql, created_at }`.
 

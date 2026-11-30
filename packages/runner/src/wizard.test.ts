@@ -138,7 +138,7 @@ describe('interactive atlas-runner configure', () => {
         expect(out).toContain('✗ git not found.');
         expect(out).toContain('✓ glab is logged in.');
         expect(out).toContain('✗ No AI CLI found');
-        expect(out).toContain('run `claude`, then type /login');
+        expect(out).toContain('run `claude auth login`');
         expect(out).toContain('✗ You have not connected GitHub in Atlas. Connect it: http://atlas.test/settings?tab=connections');
         expect(out).toContain('✗ Jira is not connected. Connect it once in Atlas: http://atlas.test/settings?tab=connections');
         expect(h.configured[0]).toMatchObject({ name: 'desk', proxyPort: 0 });

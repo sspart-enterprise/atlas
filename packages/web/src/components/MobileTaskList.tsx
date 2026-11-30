@@ -12,7 +12,7 @@ import { TestItemTag } from './TestItemTag.js';
 import { ATLAS_PALETTE, TOUCH } from '../theme/tokens.js';
 import { ShowMoreButton, usePaged } from './ShowMore.js';
 import type { AgentSummary } from '../api/types.js';
-import { useUserNames } from '../hooks/useTeam.js';
+import { useUserChips } from '../hooks/useTeam.js';
 
 interface Props {
     rows: ITaskListItem[];
@@ -29,7 +29,7 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
     const projectsById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
     const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w])), [agents]);
     const paged = usePaged(rows);
-    const nameOf = useUserNames();
+    const ownerOf = useUserChips();
 
     if (rows.length === 0) {
         return (
@@ -191,8 +191,8 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                                     ) : (
                                         <AgentChip
                                             agent={{
-                                                name: nameOf(row.owner_user_id) ?? ownerName,
-                                                accent_color: ownerAccent,
+                                                name: ownerOf(row.owner_user_id)?.name ?? ownerName,
+                                                accent_color: ownerOf(row.owner_user_id)?.accent_color ?? ownerAccent,
                                             }}
                                             size="xs"
                                             showName={false}

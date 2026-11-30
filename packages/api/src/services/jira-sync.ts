@@ -1154,16 +1154,25 @@ async function refreshIssue(
     await db.updateTable('jira_issues').set(patch).where('jira_key', '=', row.jira_key).execute();
 }
 
-// A trailing ORDER BY clause; no quotes after it, so text inside a quoted value never matches.
-const ORDER_BY = /\s*\border\s+by\b[^"']*$/i;
+/** `jql` split at its last ORDER BY that sits outside quotes: [the filter, the ORDER BY clause or '']. */
+function splitOrderBy(jql: string): [string, string] {
+    let at = -1;
+    for (const m of jql.matchAll(/\s*\border\s+by\b/gi)) {
+        const before = jql.slice(0, m.index);
+        // Even quote counts before it: not inside a quoted value.
+        if ((before.match(/"/g)?.length ?? 0) % 2 === 0 && (before.match(/'/g)?.length ?? 0) % 2 === 0) at = m.index;
+    }
+    return at < 0 ? [jql, ''] : [jql.slice(0, at), jql.slice(at)];
+}
 
 /**
  * A personal source's scope ANDed with a member's own query. ORDER BY is only
  * valid at the end of JQL, so each side's is lifted out; the member's wins.
  */
 export function personalJql(scope: string, mine: string): string {
-    const order = ORDER_BY.exec(mine)?.[0] ?? ORDER_BY.exec(scope)?.[0] ?? '';
-    return `(${scope.replace(ORDER_BY, '')}) AND (${mine.replace(ORDER_BY, '')})${order}`;
+    const [scopeFilter, scopeOrder] = splitOrderBy(scope);
+    const [mineFilter, mineOrder] = splitOrderBy(mine);
+    return `(${scopeFilter}) AND (${mineFilter})${mineOrder || scopeOrder}`;
 }
 
 /**

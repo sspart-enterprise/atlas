@@ -2619,6 +2619,9 @@ describe('jira bridge — personal sources (migration 044)', () => {
             '(project = ATL) AND (labels = x) ORDER BY rank',
         );
         expect(personalJql('summary ~ "order by"', 'labels = x')).toBe('(summary ~ "order by") AND (labels = x)');
+        expect(personalJql('project = ATL ORDER BY "Story Points" DESC', 'labels = x')).toBe(
+            '(project = ATL) AND (labels = x) ORDER BY "Story Points" DESC',
+        );
     });
 
     it("runs each member's query inside the scope with that member's token, and the member owns the Task", async () => {
