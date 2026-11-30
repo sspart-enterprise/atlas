@@ -575,57 +575,60 @@ export function AgentRunDetail() {
                 )}
             </Box>
 
-            <Box
-                component={RouterLink}
-                to={itemPath(run.issue_type, run.issue_id)}
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.5,
-                    p: 2,
-                    mb: 3,
-                    borderRadius: '8px',
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                    background: ATLAS_PALETTE.white,
-                    textDecoration: 'none',
-                    transition: 'border-color 120ms ease, background 120ms ease',
-                    '&:hover': {
-                        borderColor: ATLAS_PALETTE.brandBlue,
-                        background: ATLAS_PALETTE.slate06,
-                    },
-                }}
-            >
+            {/* A Run-now run has no item: no link to a bare /tasks/. */}
+            {run.issue_id && (
                 <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 18, color: ATLAS_PALETTE.brandBlue }}
-                >
-                    flag
-                </Box>
-                <Typography
+                    component={RouterLink}
+                    to={itemPath(run.issue_type, run.issue_id)}
                     sx={{
-                        fontSize: 12,
-                        fontFamily: TYPOGRAPHY.fontFamilyMono,
-                        color: ATLAS_PALETTE.slate60,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1.5,
+                        p: 2,
+                        mb: 3,
+                        borderRadius: '8px',
+                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        background: ATLAS_PALETTE.white,
+                        textDecoration: 'none',
+                        transition: 'border-color 120ms ease, background 120ms ease',
+                        '&:hover': {
+                            borderColor: ATLAS_PALETTE.brandBlue,
+                            background: ATLAS_PALETTE.slate06,
+                        },
                     }}
                 >
-                    {run.issue_type} / {run.issue_id}
-                </Typography>
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 500 }}>
-                    Open issue
-                </Typography>
-                <Box sx={{ ml: 'auto' }}>
                     <Box
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 18, color: ATLAS_PALETTE.slate40 }}
+                        sx={{ fontSize: 18, color: ATLAS_PALETTE.brandBlue }}
                     >
-                        chevron_right
+                        flag
+                    </Box>
+                    <Typography
+                        sx={{
+                            fontSize: 12,
+                            fontFamily: TYPOGRAPHY.fontFamilyMono,
+                            color: ATLAS_PALETTE.slate60,
+                        }}
+                    >
+                        {run.issue_type} / {run.issue_id}
+                    </Typography>
+                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 500 }}>
+                        Open issue
+                    </Typography>
+                    <Box sx={{ ml: 'auto' }}>
+                        <Box
+                            component="span"
+                            className="material-symbols-rounded"
+                            aria-hidden="true"
+                            sx={{ fontSize: 18, color: ATLAS_PALETTE.slate40 }}
+                        >
+                            chevron_right
+                        </Box>
                     </Box>
                 </Box>
-            </Box>
+            )}
 
             {/* ADR 0023 — what the run actually did, read from its own
                 transcript at completion. Above the raw log because it is the

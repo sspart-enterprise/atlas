@@ -111,6 +111,17 @@ describe('AgentRunDetail page', () => {
         ).toBeInTheDocument();
     });
 
+    it('links its item; a Run-now run (issue_id "") has no item link', async () => {
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent())),
+            http.get(`${BASE}/run/${RUN_ID}`, () => HttpResponse.json(makeRun({ issue_type: 'task', issue_id: '' })))
+        );
+        renderPage();
+        expect(await screen.findByText('Completed')).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
+    });
+
     it('renders the live log while the run is queued', async () => {
         server.use(
             ...defaultHandlers,
