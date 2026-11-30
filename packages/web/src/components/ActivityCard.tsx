@@ -439,8 +439,10 @@ function EventRow({
 }) {
     const actor = event.actor_agent_id ? agentsById.get(event.actor_agent_id) : null;
     const personName = useUserNames();
-    // "Activity shows who did what": the person who acted, by name.
-    const actorName = actor?.name ?? personName(event.actor_user_id) ?? ownerName;
+    // "Activity shows who did what": the person who acted, by name. No agent
+    // and no person means Atlas itself (the workflow engine, a sync).
+    const system = !event.actor_agent_id && !event.actor_user_id;
+    const actorName = actor?.name ?? personName(event.actor_user_id) ?? (system ? 'Atlas' : ownerName);
     const actorColor = actor?.accent_color ?? ownerAccent;
 
     let icon = <FiberManualRecordRounded sx={{ fontSize: 14, color: ATLAS_PALETTE.slate40 }} />;

@@ -176,12 +176,12 @@ describe('ActivityCard event-type rendering', () => {
         await waitFor(() => expect(screen.getByText(/deleted this item/i)).toBeInTheDocument());
     });
 
-    it('falls back to the Owner name when actor_agent_id is null', async () => {
-        setupEvent(baseEvent({ event_type: 'created', actor_agent_id: null }));
+    it('names Atlas, not a person, when neither an agent nor a person acted', async () => {
+        setupEvent(baseEvent({ event_type: 'created', actor_agent_id: null, actor_user_id: null }));
         renderWithProviders(<ActivityCard issueType="task" issueId="S1" />);
         await waitFor(() => expect(screen.getByText(/created the item/i)).toBeInTheDocument());
-        // Default user in mock-handlers.ts is "Ada".
-        expect(await screen.findByText('Ada')).toBeInTheDocument();
+        expect(await screen.findByText('Atlas')).toBeInTheDocument();
+        expect(screen.queryByText('Ada')).not.toBeInTheDocument();
     });
 });
 
