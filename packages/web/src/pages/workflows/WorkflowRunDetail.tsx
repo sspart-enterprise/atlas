@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import Box from '@mui/material/Box';
@@ -27,6 +27,7 @@ import { useToast } from '../../hooks/useToast.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useSetPageTitle } from '../../components/shell/index.js';
+import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { FixHint } from '../../components/FixHint.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
@@ -364,6 +365,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
     const toast = useToast();
     const stop = useStopWorkflowRun();
     const resume = useResumeWorkflowRun();
+    const [confirmStop, setConfirmStop] = useState(false);
     const { data: agents = [] } = useAgents();
     const { data: workflows = [] } = useWorkflows(run.project_id);
     const { data: tree } = useIssues({ projectId: run.project_id ?? undefined });
@@ -495,13 +497,26 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                         <Button
                             variant="outlined"
                             color="error"
-                            onClick={() => act(stop, 'stop')}
+                            onClick={() => setConfirmStop(true)}
                             disabled={stop.isPending}
                             sx={{ textTransform: 'none', fontWeight: 600 }}
                         >
                             Stop
                         </Button>
                     )}
+                    <ConfirmActionModal
+                        open={confirmStop}
+                        title="Stop this run?"
+                        body="The run is cancelled and any step still working is killed. Commits already on the branch stay. Starting again begins a new run."
+                        confirmLabel="Stop run"
+                        tone="destructive"
+                        busy={stop.isPending}
+                        onCancel={() => setConfirmStop(false)}
+                        onConfirm={() => {
+                            setConfirmStop(false);
+                            act(stop, 'stop');
+                        }}
+                    />
                     {run.pr_url && (
                         <Button
                             variant="outlined"

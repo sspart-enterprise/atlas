@@ -236,6 +236,7 @@ test.describe('Team model: what each role sees and may do', () => {
 
             await openRun(page, runPath(t, myRun));
             await page.getByRole('button', { name: 'Stop' }).click();
+            await page.getByRole('dialog').getByRole('button', { name: 'Stop run' }).click();
             await expect.poll(() => one(`SELECT status FROM workflow_runs WHERE id = '${myRun}'`), { timeout: 30_000 }).toBe('cancelled');
         } finally {
             await ctx.close();
@@ -261,6 +262,7 @@ test.describe('Team model: what each role sees and may do', () => {
             await openRun(page, runPath(t));
             await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
             await page.getByRole('button', { name: 'Stop' }).click();
+            await page.getByRole('dialog').getByRole('button', { name: 'Stop run' }).click();
             await expect.poll(() => one(`SELECT status FROM workflow_runs WHERE id = '${t.runId}'`), { timeout: 30_000 }).toBe('cancelled');
             await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0);
             // Pam is not an org admin: the Admin pages stay hidden.
