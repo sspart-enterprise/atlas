@@ -990,7 +990,8 @@ describe('park hints per viewer on the run routes', () => {
         ann = { id: a.user.id, cookie: a.cookie };
         bob = { id: b.user.id, cookie: b.cookie };
         await addMember('p1', ann.id, 'member');
-        await addMember('p1', bob.id, 'member');
+        // A project admin, not an org admin: a plain member would get 404 on Alice's run (ADR 0058).
+        await addMember('p1', bob.id, 'admin');
         await testDb.updateTable('items').set({ owner_user_id: ann.id, status: 'waiting_for_info' }).where('id', '=', 'ATL-1').execute();
         await insertItem({ id: 'ATL-2', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-1', parent_type: 'task' });
         await testDb.updateTable('items').set({ owner_user_id: ann.id }).where('id', '=', 'ATL-2').execute();
@@ -1020,7 +1021,7 @@ describe('park hints per viewer on the run routes', () => {
         expect(run.children.find((c: { id: string }) => c.id === 'child-h').park_hint).toEqual({ ...credHint, link: null });
     });
 
-    it('GET /api/workflow-runs/:id and the run lists: another member reads the generic copy', async () => {
+    it('GET /api/workflow-runs/:id and the run lists: a project admin who is not the owner reads the generic copy', async () => {
         const run = (await get('/api/workflow-runs/run-h', bob.cookie)).json();
         expect(run.park_hint).toEqual(generic);
         expect(run.children.find((c: { id: string }) => c.id === 'child-h').park_hint).toEqual({ ...credHint, link: null });

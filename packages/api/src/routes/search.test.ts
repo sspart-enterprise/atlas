@@ -269,18 +269,21 @@ describe('GET /api/search/transcripts', () => {
         await seedRun('rMixed', null, t2);
         await seedSession('sMem', m.user.id, 'P1');
         await seedSession('sAdmin', TEST_USER_ID.admin, null);
+        // ADR 0058: the member owns PRA-1 (so rP1 is theirs); the outsider started the org-level run.
+        await testDb.updateTable('items').set({ owner_user_id: m.user.id }).where('id', '=', t1).execute();
+        await testDb.updateTable('agent_runs').set({ triggered_by_user_id: n.user.id }).where('id', '=', 'rOrg').execute();
     });
 
     it('a) org admin: every run, only their own terminal session', async () => {
         expect(await ids(admin)).toEqual(['run:rMixed', 'run:rOrg', 'run:rP1', 'run:rP2', 'terminal:sAdmin'].sort());
     });
-    it('b) project member: their project, org-level runs, their own session', async () => {
-        expect(await ids(mem)).toEqual(['run:rOrg', 'run:rP1', 'terminal:sMem'].sort());
+    it("b) project member: runs on their own Tasks and their own session, not another person's org-level run", async () => {
+        expect(await ids(mem)).toEqual(['run:rP1', 'terminal:sMem'].sort());
     });
-    it("c) project viewer reads the same runs as a member, and no one else's session", async () => {
-        expect(await ids(view)).toEqual(['run:rOrg', 'run:rP1'].sort());
+    it("c) project viewer owning nothing reads no one else's runs or sessions", async () => {
+        expect(await ids(view)).toEqual([]);
     });
-    it('d) a member of no project sees only org-level runs', async () => {
+    it('d) a member of no project sees only the org-level run they started', async () => {
         expect(await ids(none)).toEqual(['run:rOrg']);
     });
     it('e) a run token gets no terminal hits', async () => {

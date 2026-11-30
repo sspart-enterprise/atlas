@@ -903,13 +903,15 @@ describe('GET /api/run/:id/transcript — audited export', () => {
         app.inject({ method: 'GET', url, ...(who === 'admin' ? {} : { headers: { cookie: who.cookie, origin: TEST_ORIGIN } }) });
     const exports = () => testDb.selectFrom('audit_log').selectAll().where('action', '=', 'transcript.export').execute();
     let view: { cookie: string; user: { id: string } };
-    let none: { cookie: string };
+    let none: { cookie: string; user: { id: string } };
 
     beforeEach(async () => {
         await ensureTestSession('admin');
         view = await createTestUser();
         none = await createTestUser();
         await addMember('p1', view.user.id, 'viewer');
+        // The viewer's own Task: another member's run is 404 to them (ADR 0058).
+        await testDb.updateTable('items').set({ owner_user_id: view.user.id }).where('id', '=', 'ATL-100').execute();
         await testDb.insertInto('agent_runs').values({ id: 'r-t', agent_id: 'agent-coder', project_id: 'p1', item_id: 'ATL-100', status: 'completed', output_text: stored }).execute();
         await testDb.insertInto('agent_runs').values({ id: 'r-q', agent_id: 'agent-coder', project_id: 'p1', status: 'queued' }).execute();
     });
@@ -964,9 +966,11 @@ describe('GET /api/run/:id/transcript — audited export', () => {
         expect((await get(view, '/api/run/r-back')).statusCode).toBe(200);
         expect((await get(view, '/api/run/r-back/transcript')).statusCode).toBe(200);
     });
-    it('f) a run with no project and no Task stays org-readable', async () => {
-        await testDb.insertInto('agent_runs').values({ id: 'r-org', agent_id: 'agent-coder', project_id: null, status: 'completed', output_text: stored }).execute();
+    it('f) a run with no project and no Task is readable by who started it and org admins, 404 to anyone else (ADR 0058)', async () => {
+        await testDb.insertInto('agent_runs').values({ id: 'r-org', agent_id: 'agent-coder', project_id: null, status: 'completed', output_text: stored, triggered_by_user_id: none.user.id }).execute();
         expect((await get(none, '/api/run/r-org')).statusCode).toBe(200);
         expect((await get(none, '/api/run/r-org/transcript')).body).toBe(stored);
+        expect((await get(view, '/api/run/r-org')).statusCode).toBe(404);
+        expect((await get('admin', '/api/run/r-org')).statusCode).toBe(200);
     });
 });
