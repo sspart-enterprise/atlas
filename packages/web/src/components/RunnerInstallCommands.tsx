@@ -11,8 +11,9 @@ export function runnerInstallLines(origin = window.location.origin): string[] {
         // and esbuild need theirs.
         `curl -fsSLo atlas-runner.tgz ${origin}/runner/atlas-runner.tgz`,
         'npm i -g --allow-scripts=node-pty,esbuild ./atlas-runner.tgz',
-        `atlas-runner configure --url ${origin} --name laptop --workspace <folder for clones and worktrees>`,
-        'atlas-runner run --name laptop',
+        // On a terminal, configure asks for the rest (name, workspace, port), checks git, gh and the
+        // AI CLI, and offers to start the runner. Scripts pass --name and --workspace as well.
+        `atlas-runner configure --url ${origin}`,
     ];
 }
 

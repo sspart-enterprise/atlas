@@ -34,11 +34,11 @@ Then install a runner on the same machine, with the commands **My runners** show
 ```sh
 curl -fsSLo atlas-runner.tgz http://localhost:8080/runner/atlas-runner.tgz
 npm i -g --allow-scripts=node-pty,esbuild ./atlas-runner.tgz
-atlas-runner configure --url http://localhost:8080 --name laptop --workspace ~/atlas-work
-atlas-runner run --name laptop
+atlas-runner configure --url http://localhost:8080
 ```
 
-Open the link `configure` prints and approve it. If your AI CLI is not signed in yet, sign in now
+Answer its questions (the defaults are fine), open the link it prints, approve it, and say yes to
+starting the runner. If your AI CLI is not signed in yet, sign in before you start it
 (`claude auth login`, `codex login`, `copilot` then `/login`, run `gemini` once, or `opencode auth login`). *You should see* the
 runner **Online** on **My runners**; its page (click its name) lists your CLI with its version (the
 Login column reads "Login not checked" for the AI CLIs) and the toolchains it found.
@@ -291,16 +291,32 @@ with your server's address filled in:
 ```sh
 curl -fsSLo atlas-runner.tgz https://atlas.acme.com/runner/atlas-runner.tgz
 npm i -g --allow-scripts=node-pty,esbuild ./atlas-runner.tgz
-atlas-runner configure --url https://atlas.acme.com --name laptop --workspace ~/atlas-work
-atlas-runner run --name laptop
+atlas-runner configure --url https://atlas.acme.com
 ```
 
 - The package comes from your server, at your server's version. Re-run the `curl` and `npm i -g` lines
   after every server upgrade. The tarball is downloaded first because npm 12 refuses to install from
   a URL by default. (`--allow-scripts` is needed by npm 11+, which otherwise skips the native
   terminal module's install step; older npm ignores it.)
-- `configure` prints a code and a link to `/runners/connect`. Open it while signed in and approve:
-  the runner is now yours, and its token is saved under `~/.atlas-runner/<name>/`.
+- On a terminal, `configure` asks for anything you did not pass, one question per line: the server
+  URL (checked against `/api/health`), the runner name (default: this machine's short hostname), the
+  workspace folder (default `~/atlas-work`, created if missing) and the proxy port (blank: the first
+  free one from 4510). It then checks the machine and offers a fix where it can:
+  - **git identity** (`git config --global user.name` / `user.email`): asks for and sets any that are missing.
+  - **`gh`** (and `glab` if installed): when logged out, after approval it offers to log `gh` in with
+    your Atlas GitHub connection (**Preferences → Connections**; the token goes to
+    `gh auth login --with-token` on stdin and is never shown, then `gh auth setup-git`), or to run
+    `gh auth login` for you.
+  - **AI CLI**: lists which of claude, copilot, codex, gemini and opencode it found; with none it
+    tells you how to install Claude Code (`claude`, then `/login`).
+  - **Machine-only variables**: `KEY=VALUE` lines until a blank one, appended to `~/.atlas-runner/<name>/env`.
+- Scripts and CI pass every flag (`--url`, `--name`, `--workspace`, optional `--proxy-port`) and get
+  no questions; without a terminal, a missing flag prints the usage and exits 1, as before.
+- `configure` prints a code and a link to `/runners/connect`. Open it while signed in and approve it
+  **as yourself** (not as a shared runner, for your own machine): the runner is now yours, and its
+  token is saved under `~/.atlas-runner/<name>/`. It then reminds you to connect Jira once at
+  `/settings?tab=connections` and offers to start the runner; later, start it with
+  `atlas-runner run --name <name>`.
 - `run` connects outbound over one WebSocket to `wss://<your server>/api/runners/connect`, so the
   machine needs no inbound port. The runner shows **Online** on My runners, with the CLIs it found.
 - Agent steps run the AI CLIs on that machine. Start it with `ATLAS_AI_ENABLED=false` only for a dry

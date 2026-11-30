@@ -21,7 +21,7 @@ export const ENV_FILE_HEADER = [
     '',
 ].join('\n');
 
-const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+export const ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** A value of this length or more is masked whatever its key. */
 const MASK_MIN = 8;
 /** A shorter value is still masked from this length when its key names a secret (F12). */
@@ -46,7 +46,7 @@ function parseEnvFile(text: string): { env: Record<string, string>; warnings: st
             return;
         }
         const key = body.slice(0, eq).trim();
-        if (!KEY_RE.test(key)) {
+        if (!ENV_KEY_RE.test(key)) {
             warnings.push(`env file line ${i + 1} ignored: "${key}" is not a valid name`);
             return;
         }

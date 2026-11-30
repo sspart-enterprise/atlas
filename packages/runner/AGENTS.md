@@ -14,7 +14,7 @@ token) and the runner forgets it when the job ends.
 
 ```
 src/
-├── cli.ts         → `atlas-runner configure | run` (argv only; no logic)
+├── cli.ts         → `atlas-runner configure | run`: argv, plus the terminal ask/spawn the wizard is given
 ├── configure.ts   → device-code registration, saves ~/.atlas-runner/<name>/config.json (0600), then
 │                    registers the `atlas` MCP server (its local proxy URL) in ~/.claude.json and
 │                    ~/.copilot/mcp-config.json for the CLIs probe finds (the repo
@@ -23,6 +23,10 @@ src/
 │                    get an `atlas` entry upserted into ~/.gemini/settings.json before
 │                    each start (gemini-home.ts), and outside Atlas the proxy would
 │                    answer 401
+├── wizard.ts      → interactive `configure` (flags missing + a TTY): questions, then git identity / gh+glab /
+│                    AI CLI checks with fixes, machine variables, the device-code flow above, then
+│                    "Start the runner now?". All I/O injected (`IWizardDeps`); cli.ts supplies the terminal.
+│                    gh's token from `GET /api/runner/github-token` goes to `gh auth login --with-token` on stdin only
 ├── config.ts      → config file load/save (ATLAS_RUNNER_HOME moves the root)
 ├── env-file.ts    → the runner's env file (~/.atlas-runner/<name>/env): parse, 0600 check, withJobEnv for every
 │                    spawn, and the masks applied to everything the runner reports (ADR 0049)
