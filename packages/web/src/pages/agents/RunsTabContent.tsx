@@ -289,7 +289,7 @@ export function RunsTabContent({ agent, runs }: Props) {
                     <Tooltip title="Delete run">
                         <IconButton
                             size="small"
-                            aria-label="Delete run"
+                            aria-label={`Delete run ${run.id.slice(0, 8)}`}
                             // Stop the row-level navigate on click; the delete
                             // affordance is meant to *replace* open-the-run for
                             // this one tap.
@@ -479,12 +479,19 @@ export function RunsTabContent({ agent, runs }: Props) {
                 </DialogTitle>
                 <DialogContent>
                     <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70, mb: 1 }}>
-                        This will reset the item back to{' '}
-                        <Box component="strong" sx={{ color: ATLAS_PALETTE.slate }}>
-                            ready
-                        </Box>{' '}
-                        and clear the assignee so the next dispatcher tick can pick it up again. Any
-                        reviewer child run is removed too.
+                        {/* A Run-now run has no item to reset (issue_id ''). */}
+                        {pendingDelete?.issue_id ? (
+                            <>
+                                This will reset the item back to{' '}
+                                <Box component="strong" sx={{ color: ATLAS_PALETTE.slate }}>
+                                    ready
+                                </Box>{' '}
+                                and clear the assignee so the next dispatcher tick can pick it up
+                                again. Any reviewer child run is removed too.
+                            </>
+                        ) : (
+                            'The run and its log are removed. It worked on no item, so nothing else changes.'
+                        )}
                     </Typography>
                     {pendingDelete?.issue_id ? (
                         <Typography
@@ -513,10 +520,13 @@ export function RunsTabContent({ agent, runs }: Props) {
                         onClick={() => {
                             if (!pendingDelete) return;
                             const runId = pendingDelete.id;
+                            const hadItem = Boolean(pendingDelete.issue_id);
                             deleteRun.mutate(runId, {
                                 onSuccess: () => {
                                     setPendingDelete(null);
-                                    toast.show({ message: 'Run deleted. Item reset to ready.' });
+                                    toast.show({
+                                        message: hadItem ? 'Run deleted. Item reset to ready.' : 'Run deleted.',
+                                    });
                                 },
                                 onError: (err) => {
                                     toast.show({

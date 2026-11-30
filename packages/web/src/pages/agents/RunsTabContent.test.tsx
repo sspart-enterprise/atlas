@@ -180,6 +180,21 @@ describe('RunsTabContent', () => {
         await waitFor(() => expect(deleteCalled).toBe(true));
     });
 
+    it('a run with no item: names the run, says nothing is reset, toasts plainly', async () => {
+        server.use(http.delete(`${BASE}/run/run-001`, () => new HttpResponse(null, { status: 204 })));
+        renderWithProviders(
+            <>
+                <RunsTabContent agent={makeAgent()} runs={[makeRun({ issue_type: 'task', issue_id: '' })]} />
+                <Toast />
+            </>
+        );
+        fireEvent.click(await screen.findByRole('button', { name: 'Delete run run-001' }));
+        expect(await screen.findByText(/It worked on no item, so nothing else changes/)).toBeInTheDocument();
+        expect(screen.queryByText(/reset the item back/)).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /^Delete run$/i }));
+        expect(await screen.findByText('Run deleted.')).toBeInTheDocument();
+    });
+
     it('delete failure shows error toast', async () => {
         server.use(
             http.delete(`${BASE}/run/run-001`, () => new HttpResponse(null, { status: 500 }))
@@ -237,7 +252,7 @@ describe('RunsTabContent', () => {
         fireEvent.click(deleteBtn);
         await screen.findByText(/Delete run\?/i);
         // The dialog text about resetting item should be there
-        expect(screen.getByText(/reset the item back to/i)).toBeInTheDocument();
+        expect(screen.getByText(/It worked on no item/i)).toBeInTheDocument();
     });
 
     it('mobile layout shows stacked cards when useIsMobile returns true', async () => {
@@ -402,7 +417,7 @@ describe('RunsTabContent — keyboard on Delete, Escape and the phone card', () 
 
     it('a key pressed on Delete does not open the run, and Escape backs out of the confirm', async () => {
         mount([makeRun()]);
-        const del = await screen.findByRole('button', { name: 'Delete run' });
+        const del = await screen.findByRole('button', { name: /^Delete run run-/ });
         fireEvent.keyDown(del, { key: 'Enter' });
         expect(screen.queryByText('Run detail')).not.toBeInTheDocument();
         fireEvent.click(del);
