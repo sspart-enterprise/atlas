@@ -28,7 +28,7 @@ const ROUTES: Route[] = [
     { name: 'project tasks', path: `${P}?tab=tasks`, ready: (p) => p.getByText(/Showing \d+ tasks? in this project/), actions: (p) => [p.getByRole('link', { name: 'Open in Tasks' }), p.getByRole('button', { name: /ETM-1\b/ })] },
     { name: 'project guard-rails', path: `${P}?tab=guardrails`, ready: (p) => p.getByText('Guard-rails are active'), actions: (p) => [p.getByRole('button', { name: 'Add rule' }).first(), p.getByRole('tab', { name: /Scripts/ })] },
     { name: 'project repos', path: `${P}?tab=repos`, ready: (p) => p.getByTestId('repo-row-project'), actions: (p) => [p.getByRole('button', { name: 'Add repo' }), p.getByRole('button', { name: 'Actions for project' })] },
-    { name: 'project jira', path: `${P}?tab=jira`, ready: (p) => p.getByText('Jira sources'), actions: (p) => [p.getByTestId('project-jira-card').getByRole('link', { name: 'Settings → Jira' }), p.getByLabel('Jira statuses for Ready')] },
+    { name: 'project jira', path: `${P}?tab=jira`, ready: (p) => p.getByText('Jira sources'), actions: (p) => [p.getByTestId('project-jira-card').getByRole('link', { name: /^Settings → (Connections|Jira)$/ }).first(), p.getByLabel('Jira statuses for Ready')] },
     { name: 'project setup', path: `${P}?tab=setup`, ready: (p) => p.getByText('Setup scripts'), actions: (p) => [p.getByRole('button', { name: 'Edit setup scripts for project' }), p.getByRole('combobox', { name: /Default workflow/ })] },
     { name: 'project history', path: `${P}?tab=history`, ready: (p) => p.getByText('Agent activity'), actions: (p) => [p.getByRole('tab', { name: /Overview/ })] },
     { name: 'tasks list', path: '/tasks', ready: (p) => p.getByText('E2E linked task'), actions: (p) => [p.getByRole('button', { name: 'New task' }), p.getByLabel('Search tasks'), p.getByRole('button', { name: /E2E linked task/ })] },
@@ -123,7 +123,7 @@ const DIALOGS: Array<{ name: string; open: (p: Page) => Promise<void> }> = [
     { name: 'Delete project', open: async (p) => { await goto(p, P); await projectAction(p, 'Delete project…'); } },
     { name: 'Project Secrets', open: async (p) => { await goto(p, P); await projectAction(p, 'Manage Secrets'); } },
     { name: 'Add guard-rail', open: async (p) => { await goto(p, `${P}?tab=guardrails`); await p.getByRole('button', { name: 'Add rule' }).first().click(); } },
-    { name: 'Add repo (connect)', open: async (p) => { await goto(p, `${P}?tab=repos`); await p.getByRole('button', { name: 'Add repo' }).click(); await p.getByRole('button', { name: 'Use existing folder' }).click(); } },
+    { name: 'Add repo (connect)', open: async (p) => { await goto(p, `${P}?tab=repos`); await p.getByRole('button', { name: 'Add repo' }).click(); await p.getByRole('button', { name: 'Advanced' }).click(); await p.getByRole('button', { name: 'Use existing folder' }).click(); } },
     ...(['Edit', 'Pull from remote'] as const).map((item) => ({
         name: item,
         open: async (p: Page) => {
