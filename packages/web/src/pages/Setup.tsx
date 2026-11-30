@@ -59,7 +59,15 @@ export function Setup() {
             scheduling_timezone: timezone,
             ...(license.trim() ? { license: license.trim() } : {}),
         };
-        complete.mutate(body, { onSuccess: () => navigate('/', { replace: true }) });
+        complete.mutate(body, {
+            onSuccess: () => navigate('/', { replace: true }),
+            // Send the admin back to the step that holds the bad value.
+            onError: (err) => {
+                if (!(err instanceof AtlasApiError)) return;
+                if (err.status === 401) setStep(0);
+                else if (err.status === 400 && body.license) setStep(2);
+            },
+        });
     };
 
     // Enter submits the form, so every step's primary action lives here and
