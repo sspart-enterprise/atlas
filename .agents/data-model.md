@@ -272,6 +272,11 @@ Fields: `id, item_id, link_kind, url, title, external_ref, created_at, created_b
 - `jql`, `workflow_id` → `workflows` `ON DELETE SET NULL` (null leaves imported Tasks as drafts with a `needs_you` notification).
 - `repo_ids jsonb`, ordered, the same shape as `items.repo_ids`; `projectRepos.remove()` strips a deleted repo from both.
 - `owner_user_id` → `users`: who created it. **The source syncs with its owner's Jira connection**; a source whose owner isn't connected (or switched sync off) is skipped. `IJiraSource` carries `owner_user_id` and `owner_name` (the owner's display name, joined) — the project tab shows "Syncs as <owner>".
+- `personal boolean NOT NULL DEFAULT false` (migration 044): the JQL is a **scope** that imports nothing by itself; each member's own query runs ANDed with it, on their connection, and imports Tasks they own. `IJiraSource.personal?`.
+
+`jira_user_queries` (migration 044) — a member's own query on a personal source: `id serial`, `source_id` → `jira_sources` cascade, `user_id` → `users` cascade, `jql`, `created_at`, `UNIQUE (source_id, user_id)`. `IJiraUserQuery { source_id, jql, created_at }`.
+
+A user counts as connected to Jira with either the API token columns above or an Atlassian row in `user_connections` (ADR 0057), which wins.
 
 **Routing.** Every owner's sync runs the JQL of each source that owner owns. An issue matching several sources still
 becomes **one** Task — `jira_issues.jira_key` is the PK — in the project of the
@@ -773,3 +778,8 @@ No agent auto-dispatch exists. `tickWorkflowDispatch` (one-minute tick in `agent
 | Workflow starter templates | `packages/api/src/marketplace/workflows/*.json` |
 | Web hook layer | `packages/web/src/hooks/*` |
 | Web type-safe fetch | `packages/web/src/api/api.ts` |
+
+### IUserConnection / user_connections / IOAuthApps (ADR 0057, migration 043)
+`user_connections` — a person's OAuth grant per provider, PK `(user_id, provider)`, cascading with the user: `provider` (`atlassian` | `github`), `access_token_enc`, `refresh_token_enc` (Atlassian; rotated on every refresh), `expires_at` (null for GitHub OAuth App tokens), `account_id`, `account_name`, `scopes`, `meta jsonb` (Atlassian: `cloud_id`, `site_url`, `sites[{id,url,name}]`), `created_at` (re-stamped on reconnect). `IUserConnection` (`GET /api/me/connections`, always both providers): `provider`, `configured` (the org app exists), `connected`, `account_id`, `account_name`, `scopes`, `site_url`, `sites`, `connected_at` — never a token.
+
+`org_settings.oauth_atlassian_client_id`, `oauth_atlassian_secret_enc`, `oauth_github_client_id`, `oauth_github_secret_enc` — the org's OAuth apps, surfaced as `IOAuthApps` with `_secret_set` flags and the two callback URLs.
