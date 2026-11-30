@@ -209,6 +209,8 @@ describe('Search page', () => {
         // Fire a change event to exercise the setQuery arrow at line 230-233
         fireEvent.change(queryInput, { target: { value: 'status = "ready"' } });
         expect(queryInput.value).toBe('status = "ready"');
+        // Query mode has one search box: the free-text one would take typing that changes nothing.
+        expect(screen.queryByLabelText('Search titles, descriptions, IDs and transcripts…')).not.toBeInTheDocument();
     });
 
     describe('Create a Task from an empty search', () => {

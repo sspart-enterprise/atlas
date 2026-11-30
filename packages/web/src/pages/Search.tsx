@@ -189,13 +189,17 @@ export function Search() {
                 actions={<SearchModeToggle mode={mode} onChange={setMode} />}
             />
 
-            <Box sx={{ mb: 4 }}>
-                <SearchTextInput
-                    value={filters.text}
-                    onChange={(next) => setFilters((prev) => ({ ...prev, text: next }))}
-                    label="Search titles, descriptions, IDs and transcripts…"
-                />
-            </Box>
+            {/* Filters mode only: Query mode searches what its own query says (bare words are text),
+                so this box would take typing that changes nothing. */}
+            {mode === 'filters' && (
+                <Box sx={{ mb: 4 }}>
+                    <SearchTextInput
+                        value={filters.text}
+                        onChange={(next) => setFilters((prev) => ({ ...prev, text: next }))}
+                        label="Search titles, descriptions, IDs and transcripts…"
+                    />
+                </Box>
+            )}
 
             {mode === 'filters' ? (
                 <SearchFilterBuilder

@@ -579,7 +579,7 @@ export function promptHits(agents: IAgent[], f: FilterState): SearchHit[] {
 export const EXAMPLE_QUERIES: ExampleQuery[] = [
     {
         query: 'status = "Ready"',
-        description: 'items shaped and waiting for a agent to pick them up',
+        description: 'items shaped and waiting for an agent to pick them up',
     },
     { query: 'owner = me', description: 'items assigned to you (the Owner)' },
     {
