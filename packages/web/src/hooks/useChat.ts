@@ -137,7 +137,8 @@ export function useDeleteConversation() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: chatApi.remove,
-        onSuccess: () => qc.invalidateQueries({ queryKey: LIST }),
+        // exact: the deleted chat's detail sits under LIST and would refetch into a 404.
+        onSuccess: () => qc.invalidateQueries({ queryKey: LIST, exact: true }),
     });
 }
 

@@ -179,12 +179,21 @@ describe('Chat — conversation list', () => {
 
         await userEvent.click(within(chats).getByText('Other chat'));
         expect(await screen.findByText('third thread')).toBeInTheDocument();
+        // Deleting asks first; Cancel deletes nothing.
+        await userEvent.click(screen.getByRole('button', { name: 'Delete Web chat' }));
+        const confirm = await screen.findByRole('dialog', { name: 'Delete this chat?' });
+        await userEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(deleted).toEqual([]);
         // Deleting a chat that is not open keeps the open one.
         await userEvent.click(screen.getByRole('button', { name: 'Delete Web chat' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Delete chat' }));
         await waitFor(() => expect(deleted).toEqual(['c1']));
         expect(screen.getByText('third thread')).toBeInTheDocument();
         // Deleting the open one falls back to the first chat.
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         await userEvent.click(screen.getByRole('button', { name: 'Delete Other chat' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Delete chat' }));
         await waitFor(() => expect(deleted).toEqual(['c1', 'c3']));
         expect(await screen.findByText('first thread')).toBeInTheDocument();
     });
