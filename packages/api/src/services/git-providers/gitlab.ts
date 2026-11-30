@@ -7,6 +7,7 @@ import { callRunner } from '../runner-rpc.js';
 import type { OpenPullRequestResult } from '../worktree-orchestrator.js';
 import { testApiBase } from './host-env.js';
 import type { GitProvider, PrRead, PrRef } from './index.js';
+import { listings, REPO_LIST_CAP, repoListing } from './repo-list.js';
 import { BITBUCKET_CLOUD_HOST, bitbucketDcHost, CredentialMismatchError, gitlabHost, ownerOf, urlHost } from './provider-id.js';
 
 // GitLab (gitlab.com or one self-managed host per install, ATLAS_GITLAB_HOST)
@@ -253,4 +254,35 @@ export const gitlab: GitProvider = {
         cli: 'glab',
         serverOpensWithCredential: true,
     },
+    // GitLab filters by name itself, so two pages reach the cap.
+    async listRepos(_cred, token, q) {
+        const search = q ? `&search=${encodeURIComponent(q)}` : '';
+        const out = [];
+        for (let page = 1; page <= REPO_LIST_CAP / 100; page++) {
+            const rows = await glGet<unknown[]>(`/projects?membership=true&simple=true&order_by=path&sort=asc&per_page=100&page=${page}${search}`, token);
+            if (!Array.isArray(rows)) return null;
+            out.push(...listings(rows, glListing));
+            if (rows.length < 100) break;
+        }
+        return out.slice(0, REPO_LIST_CAP);
+    },
 };
+
+interface GlProject {
+    path?: unknown;
+    path_with_namespace?: unknown;
+    namespace?: { full_path?: unknown };
+    http_url_to_repo?: unknown;
+    default_branch?: unknown;
+    visibility?: unknown;
+}
+
+const glListing = (p: GlProject) =>
+    repoListing({
+        owner: p.namespace?.full_path,
+        name: p.path,
+        full_name: p.path_with_namespace,
+        clone_url: p.http_url_to_repo,
+        default_branch: p.default_branch,
+        private: p.visibility !== 'public',
+    });

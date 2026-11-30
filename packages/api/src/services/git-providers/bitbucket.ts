@@ -1,6 +1,7 @@
 import { GIT_PROVIDER_LABELS, type ExternalPrState } from '@atlas/shared';
 import { ApiError } from '../../utils/errors.js';
-import { bbAllValues, bbOpen, bbRequest, bitbucketCi, type BbStatus } from './bitbucket-common.js';
+import { bbAllValues, bbOpen, bbRequest, bitbucketCi, type BbPage, type BbResult, type BbStatus } from './bitbucket-common.js';
+import { listings, REPO_LIST_CAP, repoListing } from './repo-list.js';
 import { testApiBase } from './host-env.js';
 import type { GitProvider, PrRead, PrRef } from './index.js';
 import { BITBUCKET_CLOUD_HOST, ownerOf, urlHost } from './provider-id.js';
@@ -161,5 +162,38 @@ export const bitbucket: GitProvider = {
         runnerWire: {},
         cli: null,
         serverOpensWithCredential: true,
+    },    async listRepos(_cred, token, q) {
+        const base = bitbucketApiBase();
+        // Bitbucket's query language quotes the term; a quote or backslash in it would end the string.
+        const filter = q ? `&q=${encodeURIComponent(`full_name ~ "${q.replace(/["\\]/g, '')}"`)}` : '';
+        let at: string | null = `/repositories?role=member&pagelen=100&sort=full_name${filter}`;
+        const out = [];
+        for (let page = 0; at && page < REPO_LIST_CAP / 100; page++) {
+            const r: BbResult<BbPage> = await bbRequest<BbPage>(base, 'GET', at, token);
+            if (!r.ok) return null;
+            out.push(...listings(r.body.values, bbListing));
+            // A next URL off bitbucketApiBase() is dropped: the token must never go elsewhere.
+            at = typeof r.body.next === 'string' && r.body.next.startsWith(`${base}/`) ? r.body.next.slice(base.length) : null;
+        }
+        return out.slice(0, REPO_LIST_CAP);
     },
 };
+
+interface BbRepo {
+    slug?: unknown;
+    full_name?: unknown;
+    workspace?: { slug?: unknown };
+    mainbranch?: { name?: unknown } | null;
+    is_private?: unknown;
+}
+
+// The clone link carries the token owner's name as userinfo, so the URL is built from the full name.
+const bbListing = (r: BbRepo) =>
+    repoListing({
+        owner: r.workspace?.slug,
+        name: r.slug,
+        full_name: r.full_name,
+        clone_url: typeof r.full_name === 'string' ? `https://${BITBUCKET_CLOUD_HOST}/${r.full_name}.git` : null,
+        default_branch: r.mainbranch?.name,
+        private: r.is_private,
+    });

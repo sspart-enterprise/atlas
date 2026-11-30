@@ -1,0 +1,187 @@
+import { useEffect, useMemo, useState } from 'react';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
+import TextField from '@mui/material/TextField';
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
+import List from '@mui/material/List';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemText from '@mui/material/ListItemText';
+import Collapse from '@mui/material/Collapse';
+import Skeleton from '@mui/material/Skeleton';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
+import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
+import type { IRepoListing } from '@atlas/shared';
+import { useCredentialRepos } from '../../hooks/useCredentials.js';
+import { ATLAS_PALETTE } from '../../theme/tokens.js';
+
+const MONO = '"JetBrains Mono", monospace';
+// Mirrors REPO_LIST_CAP on the server.
+const LIST_CAP = 200;
+
+interface Props {
+    credentialId: string;
+    projectId: string;
+    selectedUrl: string;
+    onPick: (repo: IRepoListing) => void;
+    onPaste: () => void;
+}
+
+/** Search box + the credential's repos grouped by owner; picking one fills the dialog's URL. */
+export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPaste }: Props) {
+    const [text, setText] = useState('');
+    const [q, setQ] = useState('');
+    useEffect(() => {
+        const t = setTimeout(() => setQ(text.trim()), 300);
+        return () => clearTimeout(t);
+    }, [text]);
+    const list = useCredentialRepos(credentialId, projectId, q);
+    const repos = list.data?.repos ?? [];
+    const groups = useMemo(() => {
+        const byOwner = new Map<string, IRepoListing[]>();
+        for (const r of repos) byOwner.set(r.owner, [...(byOwner.get(r.owner) ?? []), r]);
+        return [...byOwner.entries()].sort(([a], [b]) => a.localeCompare(b));
+    }, [repos]);
+    const [opened, setOpened] = useState<Set<string>>(new Set());
+    // A search, or a single owner, opens every group: the match is what the user is after.
+    const isOpen = (owner: string) => q !== '' || groups.length === 1 || opened.has(owner);
+    const toggle = (owner: string) =>
+        setOpened((prev) => {
+            const next = new Set(prev);
+            if (next.has(owner)) next.delete(owner);
+            else next.add(owner);
+            return next;
+        });
+
+    if (list.data && !list.data.supported) {
+        return (
+            <Alert
+                severity="info"
+                sx={{ mb: 3 }}
+                action={
+                    <Button size="small" onClick={onPaste} sx={{ textTransform: 'none' }}>
+                        Paste URL
+                    </Button>
+                }
+            >
+                This credential&apos;s host has no repository list in Atlas. Paste the repository
+                URL instead.
+            </Alert>
+        );
+    }
+
+    return (
+        <Box sx={{ mb: 3 }}>
+            <TextField
+                fullWidth
+                size="small"
+                label="Search repositories"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                sx={{ mb: 1 }}
+            />
+            <Box
+                sx={{
+                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    borderRadius: '8px',
+                    maxHeight: 280,
+                    overflow: 'auto',
+                }}
+            >
+                {list.isPending ? (
+                    <Box sx={{ p: 2 }}>
+                        {[0, 1, 2].map((i) => (
+                            <Skeleton key={i} height={28} />
+                        ))}
+                    </Box>
+                ) : list.isError ? (
+                    <Alert severity="error" sx={{ m: 1 }}>
+                        {list.error instanceof Error
+                            ? list.error.message
+                            : 'Could not list repositories'}
+                    </Alert>
+                ) : groups.length === 0 ? (
+                    <Typography sx={{ p: 2, fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        {q ? 'No repositories match.' : 'This credential sees no repositories.'}
+                    </Typography>
+                ) : (
+                    <List dense disablePadding aria-label="Repositories">
+                        {groups.map(([owner, items]) => (
+                            <Box key={owner}>
+                                <ListItemButton
+                                    onClick={() => toggle(owner)}
+                                    aria-expanded={isOpen(owner)}
+                                >
+                                    {isOpen(owner) ? (
+                                        <ExpandMoreRounded
+                                            fontSize="small"
+                                            sx={{ mr: 1, color: ATLAS_PALETTE.slate60 }}
+                                        />
+                                    ) : (
+                                        <ChevronRightRounded
+                                            fontSize="small"
+                                            sx={{ mr: 1, color: ATLAS_PALETTE.slate60 }}
+                                        />
+                                    )}
+                                    <ListItemText
+                                        primary={owner}
+                                        secondary={`${items.length}`}
+                                        slotProps={{
+                                            primary: { sx: { fontWeight: 600, fontSize: 13 } },
+                                            secondary: { sx: { fontFamily: MONO, fontSize: 11 } },
+                                        }}
+                                        sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}
+                                    />
+                                </ListItemButton>
+                                <Collapse in={isOpen(owner)} unmountOnExit>
+                                    <List dense disablePadding>
+                                        {items.map((r) => (
+                                            <ListItemButton
+                                                key={r.full_name}
+                                                selected={r.clone_url === selectedUrl}
+                                                onClick={() => onPick(r)}
+                                                sx={{ pl: 6 }}
+                                            >
+                                                <ListItemText
+                                                    primary={r.name}
+                                                    secondary={[
+                                                        r.default_branch,
+                                                        r.private ? 'private' : null,
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(' · ')}
+                                                    slotProps={{
+                                                        primary: {
+                                                            sx: { fontFamily: MONO, fontSize: 13 },
+                                                        },
+                                                        secondary: { sx: { fontSize: 11 } },
+                                                    }}
+                                                />
+                                            </ListItemButton>
+                                        ))}
+                                    </List>
+                                </Collapse>
+                            </Box>
+                        ))}
+                    </List>
+                )}
+            </Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, mt: 1 }}>
+                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    {repos.length >= LIST_CAP
+                        ? `Showing the first ${LIST_CAP}. Search to narrow the list.`
+                        : ''}
+                </Typography>
+                <Link
+                    component="button"
+                    type="button"
+                    onClick={onPaste}
+                    sx={{ fontSize: 12, whiteSpace: 'nowrap' }}
+                >
+                    Paste URL instead
+                </Link>
+            </Box>
+        </Box>
+    );
+}

@@ -298,6 +298,9 @@ const noRunProjectWrite = refuseRun('A run token cannot change project settings'
 /** A webhook URL's query string can carry a credential, so a run token neither reads nor changes log sinks. */
 const noRunLogSink = refuseRun('A run token cannot read or change log sinks');
 
+/** Listing a credential's repos spends its token on the host's API: a person adding a repo, never an agent. */
+const noRunRepoList = refuseRun('A run token cannot list a credential’s repositories');
+
 const orgAdminUser = (check: typeof noRunToken): RouteRule => ({
     custom: async (req, s) => {
         await check(req, null, s);
@@ -522,6 +525,8 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/credentials': 'org_read',
     'GET /api/credentials/:id': 'org_admin',
     'GET /api/credentials/:id/token': orgAdminUser(noRunToken),
+    // The Add repo picker: admin of the project the repo is being added to (`?project_id=`).
+    'GET /api/credentials/:id/repos': { ...admin((req) => projectById(query(req)['project_id'])), check: noRunRepoList },
     'POST /api/credentials': 'org_admin',
     'PATCH /api/credentials/:id': 'org_admin',
     'DELETE /api/credentials/:id': 'org_admin',

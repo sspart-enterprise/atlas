@@ -1,6 +1,7 @@
 import { GIT_PROVIDER_LABELS, type ExternalPrState } from '@atlas/shared';
 import { ApiError } from '../../utils/errors.js';
-import { bbAllValues, bbOpen, bbRequest, bitbucketCi, type BbStatus } from './bitbucket-common.js';
+import { bbAllValues, bbOpen, bbRequest, bitbucketCi, type BbPage, type BbResult, type BbStatus } from './bitbucket-common.js';
+import { listings, REPO_LIST_CAP, repoListing } from './repo-list.js';
 import { testApiBase } from './host-env.js';
 import type { GitProvider, PrRead, PrRef } from './index.js';
 import { bitbucketDcHost, ownerOf, urlHost } from './provider-id.js';
@@ -186,5 +187,35 @@ export const bitbucketDc: GitProvider = {
         runnerWire: {},
         cli: null,
         serverOpensWithCredential: true,
+    },    async listRepos(_cred, token, q) {
+        const base = bitbucketDcApiBase();
+        const path = `/rest/api/1.0/repos?limit=100${q ? `&name=${encodeURIComponent(q)}` : ''}`;
+        let at: string | null = path;
+        const out = [];
+        for (let page = 0; at && page < REPO_LIST_CAP / 100; page++) {
+            const r: BbResult<BbPage> = await bbRequest<BbPage>(base, 'GET', at, token);
+            if (!r.ok) return null;
+            out.push(...listings(r.body.values, dcListing));
+            at = r.body.isLastPage === false && typeof r.body.nextPageStart === 'number' ? `${path}&start=${r.body.nextPageStart}` : null;
+        }
+        return out.slice(0, REPO_LIST_CAP);
     },
 };
+
+interface DcListedRepo {
+    slug?: unknown;
+    project?: { key?: unknown };
+    public?: unknown;
+    links?: { clone?: { name?: unknown; href?: unknown }[] };
+}
+
+// Data Center's list carries no default branch; the picker falls back to main.
+const dcListing = (r: DcListedRepo) =>
+    repoListing({
+        owner: r.project?.key,
+        name: r.slug,
+        full_name: typeof r.project?.key === 'string' && typeof r.slug === 'string' ? `${r.project.key}/${r.slug}` : null,
+        clone_url: Array.isArray(r.links?.clone) ? r.links.clone.find((l) => l?.name === 'http')?.href : null,
+        default_branch: null,
+        private: r.public !== true,
+    });

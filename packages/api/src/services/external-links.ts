@@ -57,7 +57,7 @@ export const GITHUB_HEADERS = (token: string) => ({
 // failure (non-2xx, network, timeout, bad JSON). Every GitHub read here is
 // best-effort. A next link off githubApiBase() is a failure too: the token
 // must only ever go there (github-issues-api.ts nextPath, the same rule).
-async function githubPage(path: string, token: string): Promise<{ body: unknown; next: string | null } | null> {
+export async function githubPage(path: string, token: string): Promise<{ body: unknown; next: string | null } | null> {
     try {
         const r = await fetch(`${githubApiBase()}${path}`, {
             headers: GITHUB_HEADERS(token),

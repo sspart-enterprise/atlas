@@ -507,7 +507,7 @@ describe('POST /api/projects/:id/generate-ai-scaffold', () => {
 
 describe('GET /api/projects/:id/repos/:repoId/status', () => {
     it('returns 200 with git status fields for an existing project', async () => {
-        await insertProject('p1', 'ATL');
+        await insertProject('p1', 'ATL', { git_path: '/ws/core' });
         const res = await app.inject({ method: 'GET', url: '/api/projects/p1/repos/p1/status' });
         expect(res.statusCode).toBe(200);
         const body = JSON.parse(res.body);
@@ -764,7 +764,7 @@ describe('GET /api/projects/:id/repos/:repoId/status — credential + error bran
     });
 
     it('returns 500 when getProjectGitStatus throws', async () => {
-        await insertProject('p1', 'ATL');
+        await insertProject('p1', 'ATL', { git_path: '/ws/core' });
         const { getProjectGitStatus } = await import('../services/git-status.js');
         (getProjectGitStatus as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
             new Error('git exploded'),
@@ -964,7 +964,7 @@ describe('POST /api/projects/:id/delete — non-Error fallback (PROJX)', () => {
 
 describe('GET /api/projects/:id/repos/:repoId/status — cred-not-found + non-Error fallback (PROJX)', () => {
     it('returns 500 with fallback message when getProjectGitStatus throws a non-Error (PROJX-5)', async () => {
-        await insertProject('p1', 'ATL');
+        await insertProject('p1', 'ATL', { git_path: '/ws/core' });
         const { getProjectGitStatus } = await import('../services/git-status.js');
         (getProjectGitStatus as ReturnType<typeof vi.fn>).mockImplementationOnce(() => {
             // eslint-disable-next-line @typescript-eslint/only-throw-error
@@ -1639,5 +1639,78 @@ describe('GET /api/projects/:id/env/:key/value — refusals', () => {
         const missing = await app.inject({ method: 'GET', url: '/api/projects/p1/env/NOPE/value' });
         expect(missing.statusCode).toBe(404);
         expect(missing.json()).toEqual({ error: 'Secret not found' });
+    });
+});
+
+describe('POST /api/projects/:id/repos — link mode (no server clone)', () => {
+    const link = (extra: Record<string, unknown> = {}) =>
+        app.inject({
+            method: 'POST',
+            url: '/api/projects/p1/repos',
+            payload: { mode: 'link', name: 'web', repo_url: 'https://github.com/acme/web.git', credential_id: 'cred-1', ...extra },
+        });
+
+    beforeEach(async () => {
+        await insertProject('p1', 'ATL');
+        await insertTestCredential();
+    });
+
+    it('verifies with ls-remote, clones nothing and stores no server path', async () => {
+        const { lsRemote } = await import('../services/git-verify.js');
+        const { startClone } = await import('../services/clone-runner.js');
+        (lsRemote as ReturnType<typeof vi.fn>).mockClear();
+        (startClone as ReturnType<typeof vi.fn>).mockClear();
+        const res = await link({ default_branch: 'trunk' });
+        expect(res.statusCode).toBe(201);
+        expect(res.json()).toMatchObject({
+            name: 'web',
+            git_url: 'https://github.com/acme/web.git',
+            git_path: '',
+            default_branch: 'trunk',
+            clone_status: 'ready',
+            credential_id: 'cred-1',
+        });
+        expect(lsRemote).toHaveBeenCalledTimes(1);
+        expect(startClone).not.toHaveBeenCalled();
+    });
+
+    it('defaults the branch to main', async () => {
+        const res = await link();
+        expect(res.json().default_branch).toBe('main');
+    });
+
+    it('400 auth_failed when the credential cannot read the repo, and nothing is stored', async () => {
+        const { lsRemote } = await import('../services/git-verify.js');
+        (lsRemote as ReturnType<typeof vi.fn>).mockResolvedValueOnce(false);
+        const res = await link();
+        expect(res.statusCode).toBe(400);
+        expect(res.json()).toMatchObject({ error_kind: 'auth_failed', kind: 'validation_error' });
+        expect(res.json().error).toMatch(/cannot read https:\/\/github\.com\/acme\/web\.git/);
+        const rows = await testDb.selectFrom('project_repos').select('id').where('name', '=', 'web').execute();
+        expect(rows).toHaveLength(0);
+    });
+
+    it('400 credential_missing when the token cannot be read', async () => {
+        const { credentialsService } = await import('../services/credentials.js');
+        (credentialsService.getToken as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('gone'));
+        const res = await link();
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error_kind).toBe('credential_missing');
+    });
+
+    it('server-side git routes refuse a linked repo with 409 instead of running git in the cwd', async () => {
+        const repoId = await insertProjectRepo('p1', { name: 'web', git_url: 'https://github.com/acme/web.git', git_path: '' });
+        const { getProjectGitStatus } = await import('../services/git-status.js');
+        const { startReclone } = await import('../services/reclone-runner.js');
+        (getProjectGitStatus as ReturnType<typeof vi.fn>).mockClear();
+        (startReclone as ReturnType<typeof vi.fn>).mockClear();
+        const status = await app.inject({ method: 'GET', url: `/api/projects/p1/repos/${repoId}/status` });
+        const reclone = await app.inject({ method: 'POST', url: `/api/projects/p1/repos/${repoId}/reclone`, payload: {} });
+        for (const res of [status, reclone]) {
+            expect(res.statusCode).toBe(409);
+            expect(res.json().error).toMatch(/web has no clone on the server/);
+        }
+        expect(getProjectGitStatus).not.toHaveBeenCalled();
+        expect(startReclone).not.toHaveBeenCalled();
     });
 });

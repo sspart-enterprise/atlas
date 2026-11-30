@@ -163,6 +163,7 @@ export async function projectsRoutes(app: FastifyInstance) {
                 .status(400)
                 .send({ error: `Reveal is not supported on ${process.platform}` });
         }
+        if (refuseNoServerClone(repo, reply)) return reply;
         // The opener is detached and its exit code is unreliable (explorer.exe
         // exits 1 on success), so check the folder up front.
         if (!folderExists(repo.git_path)) {
@@ -194,6 +195,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         const { id, repoId } = req.params as { id: string; repoId: string };
         const repo = await repoOr404(id, repoId, reply);
         if (!repo) return reply;
+        if (refuseNoServerClone(repo, reply)) return reply;
         try {
             const recloneId = await startReclone({
                 repoId: repo.id,
@@ -212,6 +214,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         const { id, repoId } = req.params as { id: string; repoId: string };
         const repo = await repoOr404(id, repoId, reply);
         if (!repo) return reply;
+        if (refuseNoServerClone(repo, reply)) return reply;
 
         try {
             const s = await getProjectGitStatus(repo.git_path, repo.default_branch, repo.credential_id, repo.git_url);
@@ -302,22 +305,40 @@ export async function projectsRoutes(app: FastifyInstance) {
             };
         }
 
+        const reach = await reachRemote(body);
+        checks.ls_remote_ok = reach === null;
+        if (reach) return { error: { ok: false, checks, error_kind: reach } };
+
+        return { checks, head: await readHead(body.folder_path) };
+    }
+
+    // `git ls-remote` with the credential: null when it can read the repo. Connect and link both ask it.
+    async function reachRemote(body: { repo_url: string; credential_id: string }): Promise<'credential_missing' | 'auth_failed' | null> {
         const cred = await credentialsService.get(body.credential_id);
-        if (!cred) return { error: { ok: false, checks, error_kind: 'credential_missing' } };
+        if (!cred) return 'credential_missing';
         let token: string;
         try {
             token = await credentialsService.getToken(body.credential_id);
         } catch {
-            return { error: { ok: false, checks, error_kind: 'credential_missing' } };
+            return 'credential_missing';
         }
         // A Bearer header (Bitbucket Data Center) has no URL-userinfo form: lsRemote writes it for the plain URL.
         const header = gitAuthHeader(cred.host, cred.username, token, cred.label);
-        checks.ls_remote_ok = header.startsWith('AUTHORIZATION: basic ')
+        const ok = header.startsWith('AUTHORIZATION: basic ')
             ? await lsRemote(injectToken(body.repo_url, cred.username, token))
             : await lsRemote(body.repo_url, header);
-        if (!checks.ls_remote_ok) return { error: { ok: false, checks, error_kind: 'auth_failed' } };
+        return ok ? null : 'auth_failed';
+    }
 
-        return { checks, head: await readHead(body.folder_path) };
+    // A linked repo (git_path '') has no folder on the server: the server-side git routes below refuse it
+    // rather than run git in the API's own working directory (`git -C ''` is the cwd).
+    function refuseNoServerClone(repo: IProjectRepo, reply: FastifyReply): boolean {
+        if (repo.git_path) return false;
+        void reply.status(409).send({
+            error: `${repo.name} has no clone on the server: it is linked, and each runner clones it on its own machine.`,
+            kind: 'conflict',
+        });
+        return true;
     }
 
     // ADR 0018 — a project's repos, all equal; none is primary.
@@ -336,6 +357,27 @@ export async function projectsRoutes(app: FastifyInstance) {
         providerFor(body.repo_url).assertRepoUrl(body.repo_url);
         await projectReposService.assertCredentialFits(body.credential_id, body.repo_url);
         await projectReposService.assertNameFree(id, body.name);
+        if (body.mode === 'link') {
+            const reach = await reachRemote(body);
+            if (reach) {
+                const message =
+                    reach === 'credential_missing'
+                        ? 'That credential is gone or cannot mint a token. Pick another in Admin → Service credentials.'
+                        : `The credential cannot read ${body.repo_url}. Check the URL and that the token can read this repository.`;
+                return reply.status(400).send({ error: message, kind: 'validation_error', error_kind: reach });
+            }
+            const repo = await projectReposService.insert({
+                project_id: id,
+                name: body.name,
+                git_url: body.repo_url,
+                git_path: '',
+                credential_id: body.credential_id,
+                default_branch: body.default_branch,
+            });
+            await credentialsService.markUsed(body.credential_id);
+            await auditFrom(req, 'repo.add', { type: 'project', id }, { repo_id: repo.id, name: body.name, mode: 'link' });
+            return reply.status(201).send(repo);
+        }
         if (body.mode === 'connect') {
             const verified = await checkLocalClone(body);
             if ('error' in verified) return reply.status(400).send(verified.error);

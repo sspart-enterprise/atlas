@@ -26,6 +26,14 @@ export function useCloneProjectRepo(projectId: string) {
     });
 }
 
+export function useLinkProjectRepo(projectId: string) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (data: Parameters<typeof api.projects.linkRepo>[1]) => api.projects.linkRepo(projectId, data),
+        onSuccess: () => void qc.invalidateQueries({ queryKey: reposKey(projectId) }),
+    });
+}
+
 /** Resolves with the raw `{ ok, body }` so a failed check can render its ConnectError. */
 export function useConnectProjectRepo(projectId: string) {
     const qc = useQueryClient();

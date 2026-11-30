@@ -21,6 +21,7 @@ import type {
     IAgentChecklistItem,
     IProject,
     IProjectRepo,
+    IRepoListResult,
     ITask,
     ITaskListItem,
     ISubTask,
@@ -883,6 +884,11 @@ export const api = {
                 mode: 'clone',
                 ...data,
             }),
+        /** Link: the server checks the credential can read the repo and clones nothing (201 + the repo). */
+        linkRepo: (
+            id: string,
+            data: { name: string; repo_url: string; credential_id: string; default_branch: string }
+        ) => post<IProjectRepo>(`/projects/${id}/repos`, { mode: 'link', ...data }),
         connectRepo: (
             id: string,
             data: { name: string; folder_path: string; repo_url: string; credential_id: string }
@@ -1003,6 +1009,11 @@ export const api = {
         // On-demand plaintext for a stored PAT. Never cache the result —
         // same read model as environment-secrets / project env reveal.
         revealToken: (id: string) => get<{ id: string; value: string }>(`/credentials/${id}/token`),
+        /** The Add repo picker: the repos this credential can see; `project_id` is the project being added to. */
+        repos: (id: string, projectId: string, q: string) =>
+            get<IRepoListResult>(
+                `/credentials/${id}/repos?project_id=${encodeURIComponent(projectId)}&q=${encodeURIComponent(q)}`
+            ),
     },
 
     tasks: {
