@@ -1,8 +1,8 @@
-import { visibleProjectIds } from '../services/authz.js';
+import { visibleProjectIds, workScope } from '../services/authz.js';
 import type { FastifyInstance } from 'fastify';
 import { auditFrom } from '../services/audit.js';
 import { safeFileName, taskTranscriptZip } from '../services/transcript-search.js';
-import { tasksService } from '../services/tasks.js';
+import { DONE_LIST_CAP, tasksService } from '../services/tasks.js';
 import { issueFullService } from '../services/issue-full.js';
 import {
     CreateTaskSchema,
@@ -21,14 +21,15 @@ import { principalAgentId } from '../services/principal.js';
 export async function tasksRoutes(app: FastifyInstance) {
     app.get('/api/tasks', async (req, reply) => {
         const { project_id } = req.query as { project_id?: string };
-        return reply.send(await tasksService.list(project_id, await visibleProjectIds(req)));
+        return reply.send(await tasksService.list(project_id, await visibleProjectIds(req), DONE_LIST_CAP, await workScope(req)));
     });
 
     app.get('/api/tasks/stats', async (req, reply) => {
         const visible = await visibleProjectIds(req);
+        const work = await workScope(req);
         return reply.send({
-            total: await tasksService.count(visible),
-            awaiting_pickup: await tasksService.awaitingPickupCount(visible),
+            total: await tasksService.count(visible, work),
+            awaiting_pickup: await tasksService.awaitingPickupCount(visible, work),
         });
     });
 

@@ -99,7 +99,9 @@ test('an org budget below spend: the admin gets the Budgets link, a member the a
             graph: chainGraph({ type: 'agent', agent_id: 'agent-po-writer' }),
         });
         expect((await request.put(`${API}/api/budgets`, { data: { scope: 'org', scope_id: null, monthly_usd: 0.01 } })).status()).toBeLessThan(300);
+        // The member's own Task: members see only their own work in the queue (ADR 0058).
         const task = await apiPost<{ id: string }>(request, '/api/tasks', { project_id: projectId, title: 'Held by the budget' });
+        expect((await request.patch(`${API}/api/tasks/${task.id}`, { data: { owner_user_id: member.id } })).status()).toBeLessThan(300);
         expect((await request.patch(`${API}/api/tasks/${task.id}/status`, { data: { status: 'ready' } })).status()).toBeLessThan(300);
         expect((await request.put(`${API}/api/items/${task.id}/workflow`, { data: { workflow_id: wf.id } })).status()).toBeLessThan(300);
 

@@ -1,4 +1,4 @@
-import { currentUserId } from './authz.js';
+import { currentUserId, itemWorkCols, workWhere, type IWorkScope } from './authz.js';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import type { EventsLogExecutor } from './events-log.js';
@@ -310,7 +310,7 @@ export interface SearchFilters {
     labels?: string[];
 }
 
-export async function searchItems(filters: SearchFilters, limit = 50): Promise<SearchHit[]> {
+export async function searchItems(filters: SearchFilters, limit = 50, work: IWorkScope | null = null): Promise<SearchHit[]> {
     const q = filters.q?.trim() ?? '';
     const hasQuery = q.length > 0;
 
@@ -326,7 +326,7 @@ export async function searchItems(filters: SearchFilters, limit = 50): Promise<S
         hasQuery
             ? sql<number>`ts_rank(search_tsv, websearch_to_tsquery('english', ${q}))`.as('rank')
             : sql<number>`0`.as('rank'),
-    ]);
+    ]).where(workWhere(work, ...itemWorkCols('items_live')));
 
     if (hasQuery) {
         // Full-text alone misses two things people search for: an issue key

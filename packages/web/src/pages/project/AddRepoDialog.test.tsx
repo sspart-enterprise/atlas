@@ -26,7 +26,8 @@ beforeEach(() => {
     server.use(
         http.get(`${BASE}/credentials`, () => HttpResponse.json([CREDENTIAL])),
         http.get(`${BASE}/fs/stat`, () => HttpResponse.json({ exists: true, is_directory: true })),
-        http.get(`${BASE}/projects/folder-origin`, () => HttpResponse.json({ origin: null }))
+        http.get(`${BASE}/projects/folder-origin`, () => HttpResponse.json({ origin: null })),
+        http.get(`${BASE}/credentials/:id/repos`, () => HttpResponse.json({ supported: true, repos: [] }))
     );
 });
 
@@ -34,13 +35,17 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-function renderDialog(onClose = vi.fn()) {
+// Link (the default) lists repos; these tests drive the Advanced clone path with a pasted URL.
+async function renderDialog(onClose = vi.fn()) {
     renderWithProviders(
         <>
             <AddRepoDialog projectId="p1" onClose={onClose} />
             <Toast />
         </>
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clone on the server' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Paste URL instead' }));
     return onClose;
 }
 
@@ -49,8 +54,77 @@ const name = () => screen.getByLabelText(/^name/i);
 const cloneButton = () => screen.getByRole('button', { name: 'Clone repo' });
 
 describe('AddRepoDialog', () => {
+    it('link (default): picks a repo from the credential list grouped by owner and links it', async () => {
+        let body: unknown;
+        let query = '';
+        server.use(
+            http.get(`${BASE}/credentials/:id/repos`, ({ request }) => {
+                query = new URL(request.url).search;
+                return HttpResponse.json({
+                    supported: true,
+                    repos: [
+                        { owner: 'acme', name: 'web', full_name: 'acme/web', clone_url: 'https://github.com/acme/web.git', default_branch: 'trunk', private: true },
+                        { owner: 'zeta', name: 'api', full_name: 'zeta/api', clone_url: 'https://github.com/zeta/api.git', default_branch: 'main', private: false },
+                    ],
+                });
+            }),
+            http.post(`${BASE}/projects/p1/repos`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json(makeProjectRepo({ name: 'web' }), { status: 201 });
+            })
+        );
+        const onClose = vi.fn();
+        renderWithProviders(<AddRepoDialog projectId="p1" onClose={onClose} />);
+        fireEvent.click(await screen.findByRole('button', { name: /acme/ }));
+        fireEvent.click(await screen.findByRole('button', { name: /^web/ }));
+        expect(query).toContain('project_id=p1');
+        expect(name()).toHaveValue('web');
+        expect(screen.getByLabelText('Default branch')).toHaveValue('trunk');
+        const link = screen.getByRole('button', { name: 'Link repo' });
+        await waitFor(() => expect(link).toBeEnabled());
+        fireEvent.click(link);
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(body).toEqual({
+            mode: 'link',
+            name: 'web',
+            repo_url: 'https://github.com/acme/web.git',
+            credential_id: 'cred-1',
+            default_branch: 'trunk',
+        });
+    });
+
+    it('with GitHub connected: browses "My GitHub" and still links with the chosen credential', async () => {
+        let body: unknown;
+        server.use(
+            http.get(`${BASE}/me/connections`, () =>
+                HttpResponse.json([
+                    { provider: 'github', configured: true, connected: true, account_id: '1', account_name: 'ada', scopes: null, site_url: null, sites: [], connected_at: null },
+                ])
+            ),
+            http.get(`${BASE}/me/connections/github/repos`, () =>
+                HttpResponse.json({
+                    supported: true,
+                    repos: [{ owner: 'ada', name: 'engine', full_name: 'ada/engine', clone_url: 'https://github.com/ada/engine.git', default_branch: 'main', private: true }],
+                })
+            ),
+            http.post(`${BASE}/projects/p1/repos`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json(makeProjectRepo({ name: 'engine' }), { status: 201 });
+            })
+        );
+        const onClose = vi.fn();
+        renderWithProviders(<AddRepoDialog projectId="p1" onClose={onClose} />);
+        fireEvent.click(await screen.findByRole('button', { name: 'My GitHub' }));
+        fireEvent.click(await screen.findByRole('button', { name: /^engine/ }));
+        const link = screen.getByRole('button', { name: 'Link repo' });
+        await waitFor(() => expect(link).toBeEnabled());
+        fireEvent.click(link);
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(body).toMatchObject({ mode: 'link', repo_url: 'https://github.com/ada/engine.git', credential_id: 'cred-1' });
+    });
+
     it('names the credential picker and makes "manage in Settings" a real button', async () => {
-        const onClose = renderDialog();
+        const onClose = await renderDialog();
         await screen.findByText(/My PAT/);
         expect(screen.getByRole('combobox', { name: 'Git credential' })).toBeInTheDocument();
         const manage = screen.getByRole('button', { name: 'manage in Settings' });
@@ -60,7 +134,7 @@ describe('AddRepoDialog', () => {
     });
 
     it('clone mode: the name follows the URL and the branch defaults to main', async () => {
-        renderDialog();
+        await renderDialog();
         fireEvent.change(url(), { target: { value: 'https://github.com/acme/Orion_Web.git' } });
 
         expect(name()).toHaveValue('orion-web');
@@ -69,7 +143,7 @@ describe('AddRepoDialog', () => {
     });
 
     it('keeps submit disabled for a non-github or http URL', async () => {
-        renderDialog();
+        await renderDialog();
         await screen.findByText(/My PAT/);
         for (const bad of ['http://github.com/acme/web.git', 'https://gitlab.com/acme/web.git']) {
             fireEvent.change(url(), { target: { value: bad } });
@@ -82,7 +156,7 @@ describe('AddRepoDialog', () => {
         server.use(
             http.get(`${BASE}/settings`, () => HttpResponse.json(makeOrgSettings({ github_host: 'ghe.example.com' })))
         );
-        renderDialog();
+        await renderDialog();
         await screen.findByText(/My PAT/);
         expect(
             await screen.findByText(
@@ -113,7 +187,7 @@ describe('AddRepoDialog', () => {
                 return HttpResponse.json({ clone_id: 'x', destination: '/ws/proj' }, { status: 202 });
             })
         );
-        renderDialog();
+        await renderDialog();
         await screen.findByText(/gitlab\.example\.com, bitbucket\.org get pull requests/);
         fireEvent.change(url(), { target: { value: 'https://gitlab.example.com/grp/sub/proj.git' } });
         expect(name()).toHaveValue('proj');
@@ -128,7 +202,7 @@ describe('AddRepoDialog', () => {
     });
 
     it('a generic URL says push only, and with no generic credential submit stays disabled', async () => {
-        renderDialog();
+        await renderDialog();
         await screen.findByText(/My PAT/);
         fireEvent.change(url(), { target: { value: 'https://git.example.com/acme/web.git' } });
         expect(name()).toHaveValue('web');
@@ -152,7 +226,7 @@ describe('AddRepoDialog', () => {
                 ])
             )
         );
-        renderDialog();
+        await renderDialog();
         await screen.findByText(/My PAT/);
         fireEvent.change(url(), { target: { value: 'https://bitbucket.org/ws/repo.git' } });
         expect(await screen.findByText('Bitbucket Cloud')).toBeInTheDocument();
@@ -165,7 +239,7 @@ describe('AddRepoDialog', () => {
     });
 
     it('f) a bitbucket.org URL with no Cloud credential disables submit and says what to add', async () => {
-        renderDialog();
+        await renderDialog();
         await screen.findByText(/My PAT/);
         fireEvent.change(url(), { target: { value: 'https://bitbucket.org/ws/repo.git' } });
         expect(
@@ -176,7 +250,7 @@ describe('AddRepoDialog', () => {
     });
 
     it('g) a URL with userinfo names only the user part and never the password', async () => {
-        renderDialog();
+        await renderDialog();
         await screen.findByText(/My PAT/);
         fireEvent.change(url(), { target: { value: ['https://alice', 's3cret@bitbucket.org/ws/repo.git'].join(':') } });
         const hint = screen.getByText('Remove "alice@" from the URL: Atlas signs in with the credential.');
@@ -190,7 +264,7 @@ describe('AddRepoDialog', () => {
                 HttpResponse.json(makeOrgSettings({ bitbucket_dc_host: 'bitbucket.corp.example' }))
             )
         );
-        renderDialog();
+        await renderDialog();
         expect(
             await screen.findByText(
                 'HTTPS. github.com, gitlab.com, bitbucket.org and bitbucket.corp.example get pull requests; any other host is push only.'
@@ -199,7 +273,7 @@ describe('AddRepoDialog', () => {
     });
 
     it('flags an invalid name and keeps submit disabled', async () => {
-        renderDialog();
+        await renderDialog();
         fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
         fireEvent.change(name(), { target: { value: 'Web App' } });
 
@@ -208,7 +282,7 @@ describe('AddRepoDialog', () => {
     });
 
     it('keeps submit disabled with an empty default branch', async () => {
-        renderDialog();
+        await renderDialog();
         fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
         await waitFor(() => expect(cloneButton()).toBeEnabled());
         fireEvent.change(screen.getByLabelText('Default branch'), { target: { value: ' ' } });
@@ -224,7 +298,7 @@ describe('AddRepoDialog', () => {
                 return HttpResponse.json({ clone_id, destination: '/ws/web' }, { status: 202 });
             })
         );
-        const onClose = renderDialog();
+        const onClose = await renderDialog();
         fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
         fireEvent.change(screen.getByLabelText('Default branch'), { target: { value: 'develop' } });
         await waitFor(() => expect(cloneButton()).toBeEnabled());
@@ -268,7 +342,7 @@ describe('AddRepoDialog', () => {
                 return HttpResponse.json({ clone_id, destination: '/ws/web' }, { status: 202 });
             })
         );
-        const onClose = renderDialog();
+        const onClose = await renderDialog();
         fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
         await waitFor(() => expect(cloneButton()).toBeEnabled());
         fireEvent.click(cloneButton());
@@ -282,7 +356,7 @@ describe('AddRepoDialog', () => {
                 HttpResponse.json({ error: 'A repo named "web" already exists' }, { status: 409 })
             )
         );
-        const onClose = renderDialog();
+        const onClose = await renderDialog();
         fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
         await waitFor(() => expect(cloneButton()).toBeEnabled());
         fireEvent.click(cloneButton());
@@ -300,7 +374,7 @@ describe('AddRepoDialog', () => {
                 return HttpResponse.json({ clone_id: cloneId, destination: '/ws/web' }, { status: 202 });
             })
         );
-        renderDialog();
+        await renderDialog();
         fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
         await waitFor(() => expect(cloneButton()).toBeEnabled());
         fireEvent.click(cloneButton());
@@ -321,7 +395,7 @@ describe('AddRepoDialog', () => {
                 return HttpResponse.json(makeProjectRepo({ name: 'web' }), { status: 201 });
             })
         );
-        const onClose = renderDialog();
+        const onClose = await renderDialog();
         fireEvent.click(screen.getByRole('button', { name: /use existing folder/i }));
         expect(screen.queryByLabelText('Default branch')).toBeNull();
         fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
@@ -352,7 +426,7 @@ describe('AddRepoDialog', () => {
                 return HttpResponse.json({ clone_id: cloneId, destination: '/ws/web' }, { status: 202 });
             })
         );
-        const onClose = renderDialog();
+        const onClose = await renderDialog();
         fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
         await waitFor(() => expect(cloneButton()).toBeEnabled());
         fireEvent.click(cloneButton());
@@ -371,7 +445,7 @@ describe('AddRepoDialog', () => {
 
     it('a non-Error failure to start the clone shows a generic message', async () => {
         vi.spyOn(apiModule.api.projects, 'cloneRepo').mockRejectedValueOnce('nope');
-        renderDialog();
+        await renderDialog();
         fireEvent.change(url(), { target: { value: 'https://github.com/acme/web.git' } });
         await waitFor(() => expect(cloneButton()).toBeEnabled());
         fireEvent.click(cloneButton());
@@ -388,7 +462,7 @@ describe('AddRepoDialog', () => {
                 return HttpResponse.json({ origin: 'https://github.com/acme/from-folder.git' });
             })
         );
-        renderDialog();
+        await renderDialog();
         fireEvent.click(screen.getByRole('button', { name: /use existing folder/i }));
         const folder = screen.getByLabelText('Existing folder');
 
@@ -425,7 +499,7 @@ describe('AddRepoDialog', () => {
                 )
             )
         );
-        renderDialog();
+        await renderDialog();
         await submitConnect();
         expect(await screen.findByText('Folder is not a git repository')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: /edit details/i }));
@@ -439,7 +513,7 @@ describe('AddRepoDialog', () => {
             ),
             http.post(`${BASE}/projects/p1/repos`, () => HttpResponse.json({}, { status: 500 }))
         );
-        renderDialog();
+        await renderDialog();
         await submitConnect();
         expect(await screen.findByText('Folder is outside the workspace')).toBeInTheDocument();
 
@@ -458,7 +532,7 @@ describe('AddRepoDialog — before settings answer', () => {
                 return HttpResponse.json(makeOrgSettings({ gitlab_host: 'gitlab.com' }));
             })
         );
-        renderDialog();
+        await renderDialog();
         await screen.findByText(/My PAT/);
         expect(
             screen.getByText('HTTPS. github.com, bitbucket.org get pull requests; any other host is push only.')

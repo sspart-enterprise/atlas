@@ -28,7 +28,7 @@ List every Task across all projects (ADR 0015: a Task is the top-level item; its
 - State lives in the URL (`?project` by name — an id also works, `?status`, `?filter`, `?q`)
 
 **TaskTable**
-- Columns: ID, Task, Sub-tasks (`sub_task_count`), Reporter, Assignee, Status, Updated; ID / Task / Updated sortable
+- Columns: ID, Task, Sub-tasks (`sub_task_count`), Reporter, Assignee, Status, Updated; ID / Task / Updated sortable. A human Reporter / Assignee chip names the row's Task owner (`owner_user_id` via `useUserNames`, falling back to the viewer), not the viewer, in `TaskTable` and `MobileTaskList`, because an admin's list holds other people's Tasks (ADR 0058)
 - Row click (or Enter / Space on the focused row) → `/tasks/:id`; sort headers are buttons named "Sort by X" / "X, sorted ascending|descending"; client-side pagination footer (default 20 rows; **First / Previous / Next / Last page** buttons). **Rows: All** with 60+ rows virtualises against the app shell's scroller (`useShellVirtualizer`); until 2026-09-28 it listened to `window`, which never scrolls here, and everything past the first screen was blank.
 
 **Kanban view**
@@ -74,3 +74,7 @@ None.
 
 ## Coming soon on this page
 None.
+
+## Whose work (ADR 0058)
+
+- The list, the sidenav badge and `/api/tasks/stats` are scoped by `workScope`: a member sees their own Tasks and runs plus every project they (or anyone below them in the reporting line) are project admin of; project and org admins see the whole project / everything. The page has no control for it; the API scopes the rows. The Assignee chips (All / Assigned to me / AI) are about the agent assignee and stay.

@@ -4,8 +4,8 @@ import { one } from '../helpers/db.js';
 import { retire, seedPerson, signedInAs } from '../helpers/team.js';
 
 // Atlas Enterprise P2: two people, one shared project. User A
-// (the e2e admin) creates a Task; user B is a viewer and cannot queue it: the
-// Workflow control is read-only for B and the API refuses B's write with 403.
+// (the e2e admin) creates a Task; user B is a viewer, who sees only their own
+// work (ADR 0058): A's Task is not found for B and the API refuses B's queue.
 // B is seeded with a live session (helpers/team.ts says why).
 
 async function privateProject(request: APIRequestContext): Promise<string> {
@@ -15,7 +15,7 @@ async function privateProject(request: APIRequestContext): Promise<string> {
 }
 
 test.describe('Team model: a viewer on a shared project', () => {
-    test('user A creates a Task; viewer B sees it but cannot queue it', async ({ request, browser }) => {
+    test('user A creates a Task; viewer B does not see it and cannot queue it', async ({ request, browser }) => {
         // A: a project with a workflow and a Task (the seeded project has both ready).
         const projectId = 'e2e-terminal-project';
         const wf = await apiPost<{ id: string; name: string }>(request, '/api/workflows', {
@@ -48,16 +48,14 @@ test.describe('Team model: a viewer on a shared project', () => {
 
             const ctx = await signedInAs(browser, b);
             const page = await ctx.newPage();
+            // ADR 0058: a viewer sees their own work only, so A's Task is not there for B.
             await page.goto(`/tasks/${task.id}`, { waitUntil: 'load' });
-            await expect(page.getByText('Shared Task from A').first()).toBeVisible();
-            // The Workflow row is read-only for a viewer: no picker, no Start now.
-            await expect(page.getByRole('combobox', { name: 'Workflow' })).toHaveCount(0);
-            await expect(page.getByRole('button', { name: 'Start now' })).toHaveCount(0);
-            await expect(page.getByRole('button', { name: 'Add sub-task' })).toHaveCount(0);
+            await expect(page.getByText('Task not found')).toBeVisible();
+            expect((await ctx.request.get(`${API}/api/tasks/${task.id}`)).status()).toBe(404);
 
-            // And the server refuses the queue itself.
+            // And the server refuses the queue itself (the viewer role, or the work scope).
             const queued = await ctx.request.put(`${API}/api/items/${task.id}/workflow`, { data: { workflow_id: wf.id } });
-            expect(queued.status()).toBe(403);
+            expect([403, 404]).toContain(queued.status());
             expect(one(`SELECT coalesce(workflow_id, '') FROM items WHERE id = '${task.id}'`)).toBe('');
 
             // A project B is not on does not exist for B.

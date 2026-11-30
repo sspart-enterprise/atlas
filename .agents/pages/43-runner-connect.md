@@ -3,7 +3,7 @@
 **Route:** `/runners/connect?code=XXXX-XXXX` • **Component:** `packages/web/src/pages/RunnerConnect.tsx` • **Slug:** `43-runner-connect`
 
 ## Purpose
-The approval half of the device-code registration: `atlas-runner configure` prints a link with a code; the signed-in user confirms that runner belongs to them. No secret is ever copied by hand.
+The approval half of the device-code registration: `atlas-runner configure` prints a link with a code; the signed-in user confirms that runner belongs to them. No secret is ever copied by hand. Run on a terminal without flags, `configure` first asks for the server, name, workspace and port and checks git, `gh` and the AI CLIs (Claude Code's login through `claude auth status`, the probe's `LOGIN_CHECKS`); it then prints the link indented on its own line with "For your own machine, approve it as yourself, not as a shared runner." After approval it asks `GET /api/runner/connections` and prints "Jira is connected as <account>." or "✗ Jira is not connected. Connect it once in Atlas: <url>/settings?tab=connections" (the plain "Connect Jira once in Atlas: …" line when the call fails), then offers to start the runner.
 
 ## States
 - **No / short code** — just the Code field

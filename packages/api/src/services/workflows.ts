@@ -1,4 +1,4 @@
-import { scopeProjectsOrNull } from './authz.js';
+import { scopeProjectsOrNull, workflowRunWorkCols, workWhere, type IWorkScope } from './authz.js';
 // Workflow CRUD, starter templates and run read-models (ADR 0014). Execution
 // lives in `workflow-engine.ts`.
 
@@ -620,13 +620,14 @@ export const workflowsService = {
         return (await this.get(id)) as IWorkflow;
     },
 
-    async listRuns(workflowId: string, limit = 50): Promise<IWorkflowRunSummary[]> {
+    async listRuns(workflowId: string, limit = 50, work: IWorkScope | null = null): Promise<IWorkflowRunSummary[]> {
         const rows = await db
             .selectFrom('workflow_runs as wr')
             .leftJoin('items as i', 'i.id', 'wr.item_id')
             .selectAll('wr')
             .select('i.title as item_title')
             .where('wr.workflow_id', '=', workflowId)
+            .where(workWhere(work, ...workflowRunWorkCols('wr')))
             .orderBy('wr.started_at', 'desc')
             .limit(limit)
             .execute();

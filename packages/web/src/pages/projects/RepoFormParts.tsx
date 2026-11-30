@@ -379,7 +379,7 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                                   'Or pick a different folder',
                               ]
                             : error.error_kind === 'not_git'
-                              ? ['Pick a folder cloned with git', 'Or use Clone fresh instead']
+                              ? ['Pick a folder cloned with git', 'Or use Clone on the server instead']
                               : ['Pick a different folder', 'Verify the path still exists on disk']
                     ).map((t) => (
                         <Box key={t} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>

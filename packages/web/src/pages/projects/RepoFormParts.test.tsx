@@ -136,7 +136,7 @@ describe('ConnectErrorDetails', () => {
         renderErr(connectError({ error_kind: 'not_git', checks: { ...ALL_OK, has_git: false } }));
         expect(screen.getByText('Folder is not a git repository')).toBeInTheDocument();
         expect(screen.getByText(/doesn't contain a .git directory/)).toBeInTheDocument();
-        expect(screen.getByText('Or use Clone fresh instead')).toBeInTheDocument();
+        expect(screen.getByText('Or use Clone on the server instead')).toBeInTheDocument();
     });
 
     it('missing folder', () => {

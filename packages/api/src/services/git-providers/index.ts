@@ -1,4 +1,6 @@
-import type { GitProviderId, ExternalPrState } from '@atlas/shared';
+import type { CredentialKind, GitProviderId, ExternalPrState, IRepoListing, IRepoListResult } from '@atlas/shared';
+import { ApiError } from '../../utils/errors.js';
+import { credentialsService } from '../credentials.js';
 import type { CiResult } from '../ci-routing.js';
 import type { openPullRequest, OpenPullRequestResult } from '../worktree-orchestrator.js';
 import { bitbucket } from './bitbucket.js';
@@ -61,6 +63,9 @@ export interface GitProvider {
     repoSlug(gitUrl: string | null): string | null;
     /** Null: the host has no pull-request support in Atlas. */
     pr: PullRequests | null;
+    /** The repos `token` can see whose full name contains `q`, at most REPO_LIST_CAP; null on any failure.
+     *  Absent: the host has no repo list (generic git), so the picker falls back to a pasted URL. */
+    listRepos?: (cred: { kind: CredentialKind }, token: string, q: string) => Promise<IRepoListing[] | null>;
 }
 
 // Data Center is listed always; with ATLAS_BITBUCKET_DC_HOST unset it owns no
@@ -68,6 +73,26 @@ export interface GitProvider {
 const PROVIDERS: Record<GitProviderId, GitProvider> = { github, gitlab, bitbucket, bitbucket_dc: bitbucketDc, generic };
 
 export { urlHost };
+
+/** GET /api/credentials/:id/repos: what the credential's own provider lists (Add repo picker). */
+export async function listCredentialRepos(credentialId: string, q: string): Promise<IRepoListResult> {
+    const cred = await credentialsService.get(credentialId);
+    if (!cred) throw new ApiError('not_found', 'Credential not found', 404);
+    const provider = PROVIDERS[cred.host];
+    if (!provider.listRepos) return { supported: false, repos: [] };
+    const repos = await provider.listRepos(cred, await credentialsService.getToken(credentialId), q);
+    if (!repos) {
+        throw new ApiError('credentials_invalid', `${provider.label} did not list repositories for ${cred.label}: check the token is valid and can read repositories.`, 502);
+    }
+    return { supported: true, repos };
+}
+
+/** The GitHub repos a person's own OAuth connection can see (browsing only; linking still uses an org credential). */
+export async function listGithubReposWithToken(token: string, q: string): Promise<IRepoListResult> {
+    const repos = await github.listRepos!({ kind: 'pat' }, token, q);
+    if (!repos) throw new ApiError('credentials_invalid', 'GitHub did not list your repositories. Reconnect GitHub in Settings → Connections.', 502);
+    return { supported: true, repos };
+}
 
 export function providerFor(gitUrl: string | null): GitProvider {
     return PROVIDERS[providerIdFor(gitUrl)];

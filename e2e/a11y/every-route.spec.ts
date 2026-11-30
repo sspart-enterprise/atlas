@@ -85,6 +85,7 @@ const ROUTES: Array<{ pattern: string; url: (ids: Ids) => string; signedOut?: bo
     { pattern: '/admin/audit', url: () => '/admin/audit' },
     { pattern: '/admin/assistant', url: () => '/admin/assistant' },
     { pattern: '/admin/license', url: () => '/admin/license' },
+    { pattern: '/admin/oauth-apps', url: () => '/admin/oauth-apps' },
 ];
 
 const ids: Ids = { runner: '', workflow: '', run: '', published: '' };

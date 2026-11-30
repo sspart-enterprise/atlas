@@ -19,6 +19,7 @@ import { TestItemTag } from './TestItemTag.js';
 import { SortableHeader } from './filterPrimitives.js';
 import { useShellVirtualizer } from '../hooks/useShellVirtualizer.js';
 import type { AgentSummary } from '../api/types.js';
+import { useUserChips } from '../hooks/useTeam.js';
 
 export type TaskTablePageSize = 20 | 50 | 100 | 'all';
 
@@ -83,13 +84,17 @@ const TaskRow = memo(function TaskRow({
     project,
     reporter,
     assignee,
-    ownerName,
-    ownerAccent,
+    ownerName: viewerName,
+    ownerAccent: viewerAccent,
     isLast,
     onOpen,
     select,
     offsetY,
 }: TaskRowProps) {
+    // Admins see other people's Tasks (ADR 0058): name the Task's owner, not the viewer.
+    const owner = useUserChips()(row.owner_user_id);
+    const ownerName = owner?.name ?? viewerName;
+    const ownerAccent = owner?.accent_color ?? viewerAccent;
     // ButtonBase: the row opens from the keyboard (Tab, Enter/Space) too. The
     // selection checkbox sits beside it, not inside: a control nested in a
     // role="button" is unreachable to screen readers (axe nested-interactive).

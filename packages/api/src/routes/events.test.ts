@@ -7,7 +7,7 @@ import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { TEST_ORIGIN, addMember, createTestUser } from '../../tests/_auth.js';
 import { buildApp } from '../server.js';
 import { broadcastSSE } from './events.js';
-import { closeAllStreams, itemScope, refreshStreamScopes, registerSseBus, runScope } from '../services/sse-streams.js';
+import { closeAllStreams, itemScope, refreshStreamScopes, registerSseBus, runScope, runStartScope } from '../services/sse-streams.js';
 import { createPeer, type Peer } from '../../tests/_peer.js';
 import { replicaTimings, setReplicaState, startReplica, stopReplica } from '../services/replica.js';
 import { busHooks, startBus, stopBus } from '../services/replica-bus.js';
@@ -100,7 +100,7 @@ describe('SSE scope', () => {
         s.close();
     });
 
-    it("sends a workflow step's live output to its Task's project, not the org", async () => {
+    it("sends a workflow step's live output to its Task's owner and project admins, not the org or other members (ADR 0058)", async () => {
         await insertProject('p1', 'PRA');
         await insertProject('p2', 'PRB');
         await insertAgent({ id: 'ag' });
@@ -109,14 +109,40 @@ describe('SSE scope', () => {
         await testDb.insertInto('agent_runs').values({ id: 'step', agent_id: 'ag', project_id: null, item_id: task, status: 'in_progress' }).execute();
         const p1 = await createTestUser();
         const p2 = await createTestUser();
+        const other = await createTestUser();
+        const lead = await createTestUser();
         await addMember('p1', p1.user.id, 'member');
         await addMember('p2', p2.user.id, 'viewer');
-        const [s1, s2] = await Promise.all([listen(p1.cookie), listen(p2.cookie)]);
+        await addMember('p2', other.user.id, 'member');
+        await addMember('p2', lead.user.id, 'admin');
+        await testDb.updateTable('items').set({ owner_user_id: p2.user.id }).where('id', '=', task).execute();
+        const [s1, s2, s3, s4] = await Promise.all([listen(p1.cookie), listen(p2.cookie), listen(other.cookie), listen(lead.cookie)]);
         broadcastSSE({ type: 'counts_changed', issueId: 'LIVE' }, runScope('step'));
         await settle();
         expect(s2.received.some((e) => e.includes('LIVE'))).toBe(true);
+        expect(s4.received.some((e) => e.includes('LIVE'))).toBe(true);
         expect(s1.received).toEqual([]);
-        [s1, s2].forEach((s) => s.close());
+        expect(s3.received).toEqual([]);
+        [s1, s2, s3, s4].forEach((s) => s.close());
+    });
+
+    it("sends a run's queued/status events to whoever started it and the project's admins, in order, before its row exists", async () => {
+        await insertProject('p1', 'PRA');
+        const starter = await createTestUser();
+        const other = await createTestUser();
+        const lead = await createTestUser();
+        await addMember('p1', starter.user.id, 'member');
+        await addMember('p1', other.user.id, 'member');
+        await addMember('p1', lead.user.id, 'admin');
+        const [s1, s2, s3] = await Promise.all([listen(starter.cookie), listen(other.cookie), listen(lead.cookie)]);
+        const scope = runStartScope(starter.user.id, null, 'p1');
+        broadcastSSE({ type: 'counts_changed', issueId: 'FIRST' }, scope);
+        broadcastSSE({ type: 'counts_changed', issueId: 'SECOND' }, scope);
+        await settle();
+        expect(s1.received.map((e) => (JSON.parse(e) as { issueId: string }).issueId)).toEqual(['FIRST', 'SECOND']);
+        expect(s3.received).toHaveLength(2);
+        expect(s2.received).toEqual([]);
+        [s1, s2, s3].forEach((s) => s.close());
     });
 });
 
@@ -175,7 +201,7 @@ describe('SSE across replicas', () => {
         const item = await insertItem({ type: 'task', project_id: 'p1' });
         broadcastSSE({ type: 'counts_changed', issueId: item }, itemScope(item));
         await until(() => peer.received.length === 1);
-        expect(peer.received[0]?.['scope']).toEqual({ projectId: 'p1' });
+        expect(peer.received[0]?.['scope']).toEqual({ work: { ownerUserId: null, projectId: 'p1' } });
     });
 
     it('d) a membership change made on another replica re-scopes local streams', async () => {

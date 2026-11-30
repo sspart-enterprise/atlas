@@ -5,9 +5,20 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
 import { buildTestApp, createTestUser, runAs } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { insertAgent, insertProject } from '../../tests/_items.js';
+import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { db } from '../db/kysely-client.js';
-import { keepVisible, requireProjectRole, scopeProjects, scopeProjectsOrNull, visibleProjectIds, visibleWhere } from './authz.js';
+import {
+    itemWorkCols,
+    keepVisible,
+    requireProjectRole,
+    runSpendCols,
+    scopeProjects,
+    scopeProjectsOrNull,
+    visibleProjectIds,
+    visibleWhere,
+    workflowRunWorkCols,
+    workWhere,
+} from './authz.js';
 import type { IRunClaims } from './principal.js';
 
 const rq = (principal: unknown) => ({ principal }) as unknown as FastifyRequest;
@@ -130,5 +141,60 @@ describe('the preHandler', () => {
         const res = await app.inject({ method: 'GET', url: '/api/projects', headers: { authorization: `Bearer ${token}` } });
         expect(res.statusCode).toBe(403);
         expect(res.json().error).toContain('runner gateway');
+    });
+});
+
+// The predicates are written as `col = $u OR (col IS NULL AND fk IN (…))`, not
+// `coalesce(col, (select …)) = $u`; these rows pin each branch of the coalesce.
+describe('work-scope predicates (ADR 0058)', () => {
+    it('pick the items, agent runs and workflow runs their owner/project rules name', async () => {
+        const me = (await createTestUser()).user.id;
+        const other = (await createTestUser()).user.id;
+        await insertAgent();
+        await insertItem({ id: 't1', type: 'task', project_id: 'p1' });
+        await insertItem({ id: 's1', type: 'sub_task', project_id: 'p1', parent_id: 't1', parent_type: 'task' });
+        await insertItem({ id: 't2', type: 'task', project_id: 'p1' });
+        await insertItem({ id: 's2', type: 'sub_task', project_id: 'p1', parent_id: 't2', parent_type: 'task' });
+        await insertItem({ id: 't3', type: 'task', project_id: 'p2' });
+        await testDb.updateTable('items').set({ owner_user_id: me }).where('id', '=', 't1').execute();
+        await testDb.updateTable('items').set({ owner_user_id: other }).where('id', '=', 't2').execute();
+        const scope = { userId: me, projectIds: ['p2'] };
+
+        const items = await db.selectFrom('items as x').select('x.id').where(workWhere(scope, ...itemWorkCols('x'))).orderBy('x.id').execute();
+        // s1 follows t1 (mine), s2 follows t2 (not mine), t3 is in an overseen project.
+        expect(items.map((r) => r.id)).toEqual(['s1', 't1', 't3']);
+
+        const run = (id: string, item_id: string | null, project_id: string | null, by: string | null) =>
+            testDb.insertInto('agent_runs').values({ id, agent_id: 'agent-coder', item_id, project_id, status: 'completed', triggered_by_user_id: by } as never).execute();
+        await run('r-item-owner', 't1', null, null); // nobody triggered it: its item's owner
+        await run('r-trigger-wins', 't1', null, other); // who triggered it wins over the item's owner
+        await run('r-mine-elsewhere', 't2', null, me);
+        await run('r-subtask-item', 's1', null, null); // an ownerless sub-task follows its Task (mine)
+        await run('r-item-project', 't3', 'p1', other); // the item's project wins over the run's
+        await run('r-run-project', null, 'p2', other); // no item: the run's own project
+        await run('r-no-item-p1', null, 'p1', other);
+        const runs = await db.selectFrom('agent_runs as a').select('a.id').where(workWhere(scope, ...runSpendCols('a'))).orderBy('a.id').execute();
+        expect(runs.map((r) => r.id)).toEqual(['r-item-owner', 'r-item-project', 'r-mine-elsewhere', 'r-run-project', 'r-subtask-item']);
+
+        await testDb
+            .insertInto('workflows')
+            .values([
+                { id: 'w1', name: 'w1', project_id: 'p1' },
+                { id: 'w2', name: 'w2', project_id: 'p2' },
+            ] as never)
+            .execute();
+        const wr = (id: string, workflow_id: string, item_id: string | null, project_id: string | null, by: string | null) =>
+            testDb
+                .insertInto('workflow_runs')
+                .values({ id, workflow_id, item_id, project_id, status: 'completed', graph_snapshot: '{}', started_by_user_id: by } as never)
+                .execute();
+        await wr('wr-item-owner', 'w1', 't1', null, other); // its item's owner wins over who started it
+        await wr('wr-owned-item-other', 'w1', 't2', null, me);
+        await wr('wr-ownerless-item', 'w1', 's1', null, me); // an item with no owner: who started it
+        await wr('wr-no-item', 'w1', null, null, me);
+        await wr('wr-via-workflow', 'w2', null, null, other); // no project of its own: its workflow's
+        await wr('wr-own-project', 'w2', null, 'p1', other); // its own project wins over its workflow's
+        const wruns = await db.selectFrom('workflow_runs as w').select('w.id').where(workWhere(scope, ...workflowRunWorkCols('w'))).orderBy('w.id').execute();
+        expect(wruns.map((r) => r.id)).toEqual(['wr-item-owner', 'wr-no-item', 'wr-ownerless-item', 'wr-via-workflow']);
     });
 });

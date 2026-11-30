@@ -1,4 +1,4 @@
-import { visibleProjectIds, visibleWhere } from '../services/authz.js';
+import { runSpendCols, visibleProjectIds, visibleWhere, workScope, workWhere } from '../services/authz.js';
 import { auditFrom } from '../services/audit.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -229,7 +229,7 @@ export async function agentsRoutes(app: FastifyInstance) {
 
     app.get('/api/agents/:id/runs', async (req, reply) => {
         const { id } = req.params as { id: string };
-        return reply.send(await agentsService.getRuns(id, await visibleProjectIds(req)));
+        return reply.send(await agentsService.getRuns(id, await visibleProjectIds(req), await workScope(req)));
     });
 
     app.get('/api/agents/:id/checklists', async (req, reply) => {
@@ -306,6 +306,7 @@ export async function agentsRoutes(app: FastifyInstance) {
         // non-finite to the default 10 and clamp to [1, 50].
         const rawN = limit ? Number(limit) : 10;
         const n = Math.min(Math.max(Number.isFinite(rawN) ? rawN : 10, 1), 50);
+        const work = await workScope(req);
         const rows = await db
             .selectFrom('commit_verifications')
             .selectAll()
@@ -315,6 +316,16 @@ export async function agentsRoutes(app: FastifyInstance) {
                     '(select coalesce(it.project_id, ar.project_id) from agent_runs ar left join items it on it.id = ar.item_id where ar.id = commit_verifications.run_id)',
                     await visibleProjectIds(req),
                     true,
+                ),
+            )
+            .$if(work !== null, (q) =>
+                q.where(({ exists, selectFrom }) =>
+                    exists(
+                        selectFrom('agent_runs as ar')
+                            .select('ar.id')
+                            .whereRef('ar.id', '=', 'commit_verifications.run_id')
+                            .where(workWhere(work, ...runSpendCols('ar'))),
+                    ),
                 ),
             )
             .orderBy('checked_at', 'desc')

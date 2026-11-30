@@ -12,6 +12,7 @@ import { ATLAS_VERSION } from './config.js';
 import { settingsRoutes } from './routes/settings.js';
 import { configRepoRoutes } from './routes/config-repo.js';
 import { jiraRoutes } from './routes/jira.js';
+import { connectionsRoutes } from './routes/connections.js';
 import { githubIssuesRoutes } from './routes/github-issues.js';
 import { gitlabIssuesRoutes } from './routes/gitlab-issues.js';
 import { linearRoutes } from './routes/linear.js';
@@ -423,6 +424,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     await server.register(settingsRoutes);
     await server.register(configRepoRoutes);
     await server.register(jiraRoutes);
+    await server.register(connectionsRoutes);
     await server.register(githubIssuesRoutes);
     await server.register(gitlabIssuesRoutes);
     await server.register(linearRoutes);

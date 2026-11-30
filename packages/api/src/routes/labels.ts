@@ -1,4 +1,4 @@
-import { scopeProjects, visibleProjectIds } from '../services/authz.js';
+import { itemWorkCols, scopeProjects, visibleProjectIds, workScope, workWhere } from '../services/authz.js';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
@@ -20,7 +20,7 @@ export async function labelsRoutes(app: FastifyInstance): Promise<void> {
         if (q.project_id) {
             query = query.where('project_id', '=', q.project_id);
         }
-        query = scopeProjects(query, 'project_id', await visibleProjectIds(req));
+        query = scopeProjects(query, 'project_id', await visibleProjectIds(req)).where(workWhere(await workScope(req), ...itemWorkCols('items_live')));
         const rows = await query.execute();
         const labels = rows
             .map((r) => (r as unknown as { label: string }).label)

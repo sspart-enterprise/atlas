@@ -523,3 +523,56 @@ describe('migration 016 — analytics and keyset indexes', () => {
         });
     }
 });
+
+// A second, light user beside PLAN_SEED's plan-n, and an audit log that is
+// mostly logins, so a per-user or per-action keyset is selective.
+const KEYSET_SEED = `
+    INSERT INTO users (id, email, display_name, org_role) VALUES ('plan-o', 'plan-o@example.com', 'Other', 'member');
+    INSERT INTO notifications (event_type, message, kind, created_at, user_id, read_at)
+        SELECT 'reminder', 'n', 'update', now() - g * interval '1 minute', 'plan-o', CASE WHEN g % 3 <> 0 THEN now() END
+          FROM generate_series(1, 30) g;
+    UPDATE notifications SET read_at = now() WHERE user_id = 'plan-n' AND id % 4 <> 0;
+    INSERT INTO audit_log (user_id, action, target_type, target_id, created_at)
+        SELECT CASE WHEN g % 100 = 0 THEN 'plan-o' ELSE 'plan-n' END,
+               CASE WHEN g % 200 = 0 THEN 'sso.update' ELSE 'auth.login' END, 'user', 'x', now() - g * interval '1 minute'
+          FROM generate_series(1, 20000) g;
+    ANALYZE notifications, audit_log;
+`;
+
+describe('migration 045 — audit and notification keyset indexes', () => {
+    it('creates the four indexes and drops the single-column user ones they replace', async () => {
+        const added = ['idx_audit_log_action_created', 'idx_audit_log_user_created', 'idx_notifications_user_created', 'idx_notifications_user_unread'];
+        expect(await indexNames(added)).toEqual(added.sort());
+        expect(await indexNames(['idx_audit_log_user', 'idx_notifications_user'])).toEqual([]);
+    });
+
+    const cases: Array<[label: string, index: string, query: string]> = [
+        [
+            'Admin → Audit filtered by action',
+            'idx_audit_log_action_created',
+            `SELECT * FROM audit_log WHERE action = 'sso.update' ORDER BY created_at DESC, id DESC LIMIT 50`,
+        ],
+        [
+            'Admin → Audit filtered by user',
+            'idx_audit_log_user_created',
+            `SELECT * FROM audit_log WHERE user_id = 'plan-o' ORDER BY created_at DESC, id DESC LIMIT 50`,
+        ],
+        [
+            'the bell list for one user',
+            'idx_notifications_user_created',
+            `SELECT n.id FROM notifications n WHERE n.user_id = 'plan-o' ORDER BY n.created_at DESC, n.id DESC LIMIT 50`,
+        ],
+        [
+            'the unread count for one user',
+            'idx_notifications_user_unread',
+            `SELECT count(*) FROM notifications n WHERE n.user_id = 'plan-o' AND n.read_at IS NULL AND n.in_app`,
+        ],
+    ];
+    for (const [label, index, query] of cases) {
+        it(`${label} uses ${index}`, async () => {
+            const plan = await planWithoutSeqScan(query, KEYSET_SEED);
+            expect(plan).toMatch(new RegExp(`using ${index}\\b`));
+            if (/LIMIT 50/.test(query)) expect(plan).not.toMatch(/Sort Key/);
+        });
+    }
+});

@@ -45,6 +45,7 @@ function mockRepos(initial: IProjectRepo[]) {
     server.use(
         http.get(`${BASE}/projects/p1/repos`, () => HttpResponse.json(rows)),
         http.get(`${BASE}/credentials`, () => HttpResponse.json([CREDENTIAL])),
+        http.get(`${BASE}/credentials/:id/repos`, () => HttpResponse.json({ supported: true, repos: [] })),
         http.get(`${BASE}/fs/stat`, () => HttpResponse.json({ exists: true, is_directory: true })),
         http.get(`${BASE}/projects/folder-origin`, () => HttpResponse.json({ origin: null }))
     );
@@ -72,10 +73,22 @@ async function clickRowAction(repoName: string, action: string) {
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 }
 
+/** The Advanced accordion holds clone and connect; Link (the default) lists repos instead of a URL field. */
+function openAdvanced(dialog: HTMLElement, mode: RegExp) {
+    const summary = within(dialog).getByRole('button', { name: 'Advanced' });
+    if (summary.getAttribute('aria-expanded') !== 'true') fireEvent.click(summary);
+    fireEvent.click(within(dialog).getByRole('button', { name: mode }));
+}
+
+async function openClone(dialog: HTMLElement) {
+    openAdvanced(dialog, /clone on the server/i);
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Paste URL instead' }));
+}
+
 async function fillConnectForm() {
     fireEvent.click(await screen.findByRole('button', { name: /add repo/i }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: /use existing folder/i }));
+    openAdvanced(dialog, /use existing folder/i);
     fireEvent.change(within(dialog).getByLabelText('Existing folder'), {
         target: { value: '/ws/web' },
     });
@@ -227,6 +240,7 @@ describe('ProjectReposCard', () => {
 
         fireEvent.click(await screen.findByRole('button', { name: /add repo/i }));
         const dialog = await screen.findByRole('dialog');
+        await openClone(dialog);
         fireEvent.change(within(dialog).getByLabelText(/repository url/i), {
             target: { value: 'https://github.com/acme/web.git' },
         });
@@ -666,6 +680,7 @@ describe('ProjectReposCard', () => {
         renderCard();
         fireEvent.click(await screen.findByRole('button', { name: /add repo/i }));
         const dialog = await screen.findByRole('dialog');
+        await openClone(dialog);
 
         fireEvent.change(within(dialog).getByLabelText(/repository url/i), {
             target: { value: 'https://github.com/acme/web.git' },
@@ -677,7 +692,7 @@ describe('ProjectReposCard', () => {
         expect(branch).toHaveValue('develop');
 
         // Switching to "use existing folder" retires the field entirely.
-        fireEvent.click(within(dialog).getByRole('button', { name: /use existing folder/i }));
+        openAdvanced(dialog, /use existing folder/i);
         await waitFor(() => expect(within(dialog).queryByLabelText(/default branch/i)).toBeNull());
     });
 

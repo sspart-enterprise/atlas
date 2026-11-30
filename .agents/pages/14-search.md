@@ -75,3 +75,7 @@ None.
 - **Entities**: `task`, `sub_task`, `agent` (prompt search).
 
 ## Coming soon on this page
+
+## Whose work (ADR 0058)
+
+- Item hits and run transcript hits are scoped by `workScope`: a member sees their own Tasks and runs plus every project they (or anyone below them in the reporting line) are project admin of; project and org admins see the whole project / everything. The page has no control for it; the API scopes the rows.

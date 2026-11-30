@@ -28,6 +28,7 @@ describe('AdminLayout', () => {
             ['Teams', '/admin/teams'],
             ['SSO', '/admin/sso'],
             ['Email', '/admin/email'],
+            ['OAuth apps', '/admin/oauth-apps'],
             ['Config repo', '/admin/config-repo'],
             ['AI Assistant', '/admin/assistant'],
             ['Runners', '/admin/runners'],

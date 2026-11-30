@@ -11,13 +11,22 @@ import Alert from '@mui/material/Alert';
 import LinearProgress from '@mui/material/LinearProgress';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Accordion from '@mui/material/Accordion';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import Link from '@mui/material/Link';
 import CloseRounded from '@mui/icons-material/CloseRounded';
-import { GIT_PROVIDER_LABELS } from '@atlas/shared';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
+import { GIT_PROVIDER_LABELS, type IRepoListing } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
 import { useCloneJob } from '../../hooks/useCloneJob.js';
 import { newJobId } from '../../hooks/sse-hub.js';
-import { useCloneProjectRepo, useConnectProjectRepo } from '../../hooks/useProjectRepos.js';
+import {
+    useCloneProjectRepo,
+    useConnectProjectRepo,
+    useLinkProjectRepo,
+} from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useSettings } from '../../hooks/useSettings.js';
 import { gitProviderOf, githubRepoUrlRe, repoUrlRe } from '../../utils/githubUrls.js';
@@ -31,12 +40,14 @@ import {
     LABEL_SX,
     inputSx,
 } from '../projects/RepoFormParts.js';
+import { RepoPicker } from './RepoPicker.js';
 
 const MONO = '"JetBrains Mono", monospace';
 // Mirrors RepoNameSchema: the name is the repo's folder in a multi-repo workspace.
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
-type Mode = 'clone' | 'connect';
+// Link is the default: the server checks access and clones nothing; runners clone on their own machines.
+type Mode = 'link' | 'clone' | 'connect';
 
 // git's "Receiving objects:  42% (…)" progress, the newest one, for a determinate bar.
 function receivePercent(lines: string[]): number | null {
@@ -84,8 +95,11 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const dcHost = settings?.bitbucket_dc_host ?? null;
     const cloneRepo = useCloneProjectRepo(projectId);
     const connectRepo = useConnectProjectRepo(projectId);
+    const linkRepo = useLinkProjectRepo(projectId);
 
-    const [mode, setMode] = useState<Mode>('clone');
+    const [mode, setMode] = useState<Mode>('link');
+    // The picker lists the credential's repos; pasting keeps the old URL field.
+    const [pasteUrl, setPasteUrl] = useState(false);
     const [repoUrl, setRepoUrl] = useState('');
     const [nameChoice, setNameChoice] = useState<string | null>(null);
     const [credentialChoice, setCredentialChoice] = useState<string | null>(null);
@@ -111,19 +125,22 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const shapeValid = (provider === 'github' ? githubRepoUrlRe(host) : repoUrlRe).test(trimmedUrl);
     // The provider (caption, credential list, submit) waits for the hosts; the name does not.
     const urlValid = hostsKnown && shapeValid;
-    // The server refuses a credential of another provider, so offer only this URL's.
-    const offered = urlValid ? credentials.filter((c) => c.host === provider) : credentials;
+    const typedUrl = pasteUrl || mode === 'connect';
+    // The server refuses a credential of another provider, so offer only a typed URL's. A picked
+    // URL came from the credential itself, and filtering would stop the user switching credential.
+    const offered =
+        urlValid && typedUrl ? credentials.filter((c) => c.host === provider) : credentials;
     const name = nameChoice ?? (shapeValid ? slugFromUrl(trimmedUrl) : '');
     const credentialId = offered.find((c) => c.id === credentialChoice)?.id ?? offered[0]?.id ?? '';
     const userinfo = /^https:\/\/([^/@?#\s:]+)[^/@?#\s]*@/i.exec(trimmedUrl)?.[1];
     const cloning = cloneId !== null && job.status === 'cloning';
-    const busy = cloning || cloneRepo.isPending || connectRepo.isPending;
+    const busy = cloning || cloneRepo.isPending || connectRepo.isPending || linkRepo.isPending;
     const nameInvalid = name !== '' && !NAME_RE.test(name);
     const canSubmit =
         NAME_RE.test(name) &&
         urlValid &&
         credentialId !== '' &&
-        (mode === 'clone' ? defaultBranch.trim() !== '' : folder.trim() !== '') &&
+        (mode === 'connect' ? folder.trim() !== '' : defaultBranch.trim() !== '') &&
         !busy;
 
     useEffect(() => {
@@ -138,6 +155,18 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     function manageCredentials() {
         onClose();
         navigate('/admin/credentials');
+    }
+
+    function pickRepo(repo: IRepoListing) {
+        setRepoUrl(repo.clone_url);
+        setDefaultBranch(repo.default_branch ?? 'main');
+        setNameChoice(null);
+    }
+
+    function pickCredential(id: string) {
+        setCredentialChoice(id);
+        // A picked repo belongs to the credential that listed it.
+        if (!typedUrl) setRepoUrl('');
     }
 
     function handleFolderChange(next: string) {
@@ -156,6 +185,17 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
         setSubmitError(null);
         setConnectError(null);
         try {
+            if (mode === 'link') {
+                await linkRepo.mutateAsync({
+                    name,
+                    repo_url: trimmedUrl,
+                    credential_id: credentialId,
+                    default_branch: defaultBranch.trim(),
+                });
+                toast.show({ message: `Repo linked — ${name}` });
+                onClose();
+                return;
+            }
             if (mode === 'clone') {
                 // Subscribe (via useCloneJob) before the POST: a fast clone's
                 // clone_completed can land before the response does.
@@ -273,17 +313,17 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                     </>
                 ) : (
                     <>
-                        <ToggleButtonGroup
-                            exclusive
-                            fullWidth
-                            size="small"
-                            value={mode}
-                            onChange={(_, next: Mode | null) => next && setMode(next)}
-                            sx={{ mb: 3, '& .MuiToggleButton-root': { textTransform: 'none' } }}
-                        >
-                            <ToggleButton value="clone">Clone fresh</ToggleButton>
-                            <ToggleButton value="connect">Use existing folder</ToggleButton>
-                        </ToggleButtonGroup>
+                        <CredentialSelect
+                            credentials={offered}
+                            value={credentialId}
+                            onChange={pickCredential}
+                            onManage={manageCredentials}
+                            githubHost={host}
+                            {...(urlValid &&
+                                typedUrl && {
+                                    emptyMessage: `Add a ${GIT_PROVIDER_LABELS[provider]} credential in Admin → Service credentials first.`,
+                                })}
+                        />
 
                         {mode === 'connect' && (
                             <>
@@ -300,30 +340,74 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             </>
                         )}
 
-                        <TextField
-                            fullWidth
-                            size="small"
-                            required
-                            label="Repository URL"
-                            value={repoUrl}
-                            onChange={(e) => setRepoUrl(e.target.value)}
-                            placeholder={`https://${host}/acme/orion-web.git`}
-                            error={userinfo !== undefined}
-                            helperText={
-                                userinfo !== undefined
-                                    ? `Remove "${userinfo}@" from the URL: Atlas signs in with the credential.`
-                                    : mode === 'clone'
-                                      ? `HTTPS. ${host},${gitlabHost ? ` ${gitlabHost},` : ''} bitbucket.org${dcHost ? ` and ${dcHost}` : ''} get pull requests; any other host is push only.`
-                                      : "We verify this matches the folder's remote."
-                            }
-                            sx={{ mb: urlValid ? 1 : 3 }}
-                        />
-                        {urlValid && (
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mb: 3 }}>
-                                {provider === 'generic'
-                                    ? 'Generic git: push only (no pull requests)'
-                                    : GIT_PROVIDER_LABELS[provider]}
-                            </Typography>
+                        {typedUrl ? (
+                            <>
+                                <TextField
+                                    fullWidth
+                                    size="small"
+                                    required
+                                    label="Repository URL"
+                                    value={repoUrl}
+                                    onChange={(e) => setRepoUrl(e.target.value)}
+                                    placeholder={`https://${host}/acme/orion-web.git`}
+                                    error={userinfo !== undefined}
+                                    helperText={
+                                        userinfo !== undefined
+                                            ? `Remove "${userinfo}@" from the URL: Atlas signs in with the credential.`
+                                            : mode !== 'connect'
+                                              ? `HTTPS. ${host},${gitlabHost ? ` ${gitlabHost},` : ''} bitbucket.org${dcHost ? ` and ${dcHost}` : ''} get pull requests; any other host is push only.`
+                                              : "We verify this matches the folder's remote."
+                                    }
+                                    sx={{ mb: urlValid ? 1 : 3 }}
+                                />
+                                {urlValid && (
+                                    <Typography
+                                        sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mb: 3 }}
+                                    >
+                                        {provider === 'generic'
+                                            ? 'Generic git: push only (no pull requests)'
+                                            : GIT_PROVIDER_LABELS[provider]}
+                                    </Typography>
+                                )}
+
+                                {mode !== 'connect' && (
+                                    <Link
+                                        component="button"
+                                        type="button"
+                                        onClick={() => {
+                                            setPasteUrl(false);
+                                            setRepoUrl('');
+                                        }}
+                                        sx={{ fontSize: 12, mb: 3, display: 'block' }}
+                                    >
+                                        Pick from the list instead
+                                    </Link>
+                                )}
+                            </>
+                        ) : (
+                            credentialId !== '' && (
+                                <>
+                                    <RepoPicker
+                                        credentialId={credentialId}
+                                        projectId={projectId}
+                                        selectedUrl={trimmedUrl}
+                                        onPick={pickRepo}
+                                        onPaste={() => setPasteUrl(true)}
+                                    />
+                                    {urlValid && (
+                                        <Typography
+                                            sx={{
+                                                fontSize: 12,
+                                                color: ATLAS_PALETTE.slate60,
+                                                mb: 3,
+                                                fontFamily: MONO,
+                                            }}
+                                        >
+                                            {trimmedUrl}
+                                        </Typography>
+                                    )}
+                                </>
+                            )
                         )}
 
                         <Box
@@ -331,7 +415,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                 display: 'grid',
                                 gridTemplateColumns: {
                                     xs: '1fr',
-                                    md: mode === 'clone' ? '1fr 1fr' : '1fr',
+                                    md: mode === 'connect' ? '1fr' : '1fr 1fr',
                                 },
                                 gap: 3,
                                 mb: 3,
@@ -352,7 +436,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                 }
                                 slotProps={{ htmlInput: { style: { fontFamily: MONO } } }}
                             />
-                            {mode === 'clone' && (
+                            {mode !== 'connect' && (
                                 <TextField
                                     fullWidth
                                     size="small"
@@ -363,16 +447,46 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             )}
                         </Box>
 
-                        <CredentialSelect
-                            credentials={offered}
-                            value={credentialId}
-                            onChange={setCredentialChoice}
-                            onManage={manageCredentials}
-                            githubHost={host}
-                            {...(urlValid && {
-                                emptyMessage: `Add a ${GIT_PROVIDER_LABELS[provider]} credential in Admin → Service credentials first.`,
-                            })}
-                        />
+                        <Accordion
+                            disableGutters
+                            elevation={0}
+                            defaultExpanded={false}
+                            sx={{
+                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                borderRadius: '8px',
+                                '&:before': { display: 'none' },
+                            }}
+                        >
+                            <AccordionSummary expandIcon={<ExpandMoreRounded />}>
+                                <Typography sx={{ fontSize: 13 }}>
+                                    Advanced
+                                </Typography>
+                            </AccordionSummary>
+                            <AccordionDetails>
+                                <ToggleButtonGroup
+                                    exclusive
+                                    fullWidth
+                                    size="small"
+                                    value={mode}
+                                    onChange={(_, next: Mode | null) => next && setMode(next)}
+                                    sx={{
+                                        mb: 1,
+                                        '& .MuiToggleButton-root': { textTransform: 'none' },
+                                    }}
+                                >
+                                    <ToggleButton value="link">Link only</ToggleButton>
+                                    <ToggleButton value="clone">Clone on the server</ToggleButton>
+                                    <ToggleButton value="connect">Use existing folder</ToggleButton>
+                                </ToggleButtonGroup>
+                                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                                    {mode === 'link'
+                                        ? 'Atlas checks the credential can read the repo and clones nothing. Each runner clones it on its own machine.'
+                                        : mode === 'clone'
+                                          ? "Clones into the server's workspace, for ATLAS_EXECUTION=local."
+                                          : "Registers a clone already on the server's disk."}
+                                </Typography>
+                            </AccordionDetails>
+                        </Accordion>
                     </>
                 )}
 
@@ -423,7 +537,11 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                     },
                                 }}
                             >
-                                {mode === 'clone' ? 'Clone repo' : 'Verify & add'}
+                                {mode === 'link'
+                                    ? 'Link repo'
+                                    : mode === 'clone'
+                                      ? 'Clone repo'
+                                      : 'Verify & add'}
                             </Button>
                         )
                     )}

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { auditFrom } from '../services/audit.js';
-import { CreateCredentialSchema, UpdateCredentialSchema } from '@atlas/shared';
+import { CreateCredentialSchema, ListCredentialReposQuerySchema, UpdateCredentialSchema } from '@atlas/shared';
+import { listCredentialRepos } from '../services/git-providers/index.js';
 import {
     credentialsService,
     stripSecretsForApi,
@@ -21,6 +22,14 @@ export async function credentialsRoutes(app: FastifyInstance) {
         const c = await credentialsService.get(id);
         if (!c) throw new ApiError('not_found', 'Credential not found', 404);
         return reply.send(stripSecretsForApi(c));
+    });
+
+    // The Add repo picker: what this credential can see on its host. Project
+    // admins add repos, so the rule checks the project named in the query.
+    app.get('/api/credentials/:id/repos', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const { q } = ListCredentialReposQuerySchema.parse(req.query);
+        return reply.send(await listCredentialRepos(id, q));
     });
 
     // On-demand reveal for a stored PAT. Every read route strips the

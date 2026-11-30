@@ -1,7 +1,9 @@
 import type { z } from 'zod';
 import type {
     IJiraConfig,
+    IJiraQueryTestResult,
     IJiraSource,
+    IJiraUserQuery,
     IJiraSyncResult,
     IJiraTestResult,
     IProjectRepo,
@@ -28,6 +30,8 @@ import { type TrackerBridge, assertTaskWorkflow, milestoneLine, quoteUntrusted, 
 import { open, seal } from './user-preferences.js';
 import { workflowsService } from './workflows.js';
 import { tryWithAdvisoryLock, withAdvisoryLock } from './cluster-lock.js';
+import { ownerEligible } from './issue-bridge.js';
+import { atlassianJira } from './oauth-connections.js';
 
 // Jira bridge (ADR 0016, sources per repo from ADR 0017). No AI anywhere: the
 // one-minute scheduler tick runs each source's JQL, with its owner's own Jira
@@ -47,10 +51,26 @@ export class JiraSyncDisabledError extends Error {
     }
 }
 
+/**
+ * How to reach one user's Jira: REST calls go to `api_base` with `auth`;
+ * browse links use `site_url`. An API token (Basic) calls the site itself; an
+ * Atlassian OAuth connection (Bearer, ADR 0057) calls the API gateway.
+ */
 interface Creds {
+    api_base: string;
     site_url: string;
-    email: string;
-    token: string;
+    auth: string;
+    /** Who the connection is, when Jira doesn't say. */
+    label: string;
+}
+
+function basicCreds(site_url: string, email: string, token: string): Creds {
+    return {
+        api_base: site_url,
+        site_url,
+        auth: 'Basic ' + Buffer.from(`${email}:${token}`).toString('base64'),
+        label: email,
+    };
 }
 
 interface JiraComment {
@@ -225,10 +245,10 @@ async function jiraFetch<T>(
 ): Promise<T> {
     let res: Response;
     try {
-        res = await fetch(c.site_url + path, {
+        res = await fetch(c.api_base + path, {
             method: init.method ?? 'GET',
             headers: {
-                Authorization: 'Basic ' + Buffer.from(`${c.email}:${c.token}`).toString('base64'),
+                Authorization: c.auth,
                 Accept: 'application/json',
                 ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
             },
@@ -260,8 +280,26 @@ async function jiraFetch<T>(
 
 // ── Config (per user, migration 010_personal_jira) ──────────────────────────
 
+/** Users, with whether each has an Atlassian OAuth connection (which counts as connected). */
+function usersQuery() {
+    return db
+        .selectFrom('users')
+        .selectAll('users')
+        .select((eb) =>
+            eb
+                .exists(
+                    eb
+                        .selectFrom('user_connections as uc')
+                        .select('uc.user_id')
+                        .whereRef('uc.user_id', '=', 'users.id')
+                        .where('uc.provider', '=', 'atlassian')
+                )
+                .as('atlassian_oauth')
+        );
+}
+
 async function loadUser(userId: string) {
-    return db.selectFrom('users').selectAll().where('id', '=', userId).executeTakeFirst();
+    return usersQuery().where('users.id', '=', userId).executeTakeFirst();
 }
 
 type UserRow = NonNullable<Awaited<ReturnType<typeof loadUser>>>;
@@ -280,24 +318,33 @@ function rowToConfig(row: UserRow | undefined): IJiraConfig {
     };
 }
 
+const hasApiToken = (row: UserRow | undefined): row is UserRow =>
+    Boolean(row?.jira_site_url && row.jira_email && row.jira_api_token_enc);
+
 function connected(row: UserRow | undefined): row is UserRow {
-    return Boolean(row?.jira_site_url && row.jira_email && row.jira_api_token_enc);
+    return Boolean(row?.atlassian_oauth) || hasApiToken(row);
 }
 
-function credsOfUser(row: UserRow | undefined): Creds {
-    if (!connected(row)) {
-        throw new ApiError(
-            'credentials_missing',
-            'Enter the Jira site URL, email and API token first',
-            400
-        );
+const NOT_CONNECTED =
+    'Connect Atlassian in Settings → Connections, or enter the Jira site URL, email and API token first';
+
+/** The stored API token connection, for the reveal and the Basic path. */
+function apiTokenOf(row: UserRow | undefined): { site_url: string; email: string; token: string } {
+    if (!hasApiToken(row)) throw new ApiError('credentials_missing', NOT_CONNECTED, 400);
+    // hasApiToken() proved all three are set.
+    return { site_url: row.jira_site_url!, email: row.jira_email!, token: open(row.jira_api_token_enc)! };
+}
+
+/** The user's Jira: their Atlassian OAuth connection when they have one, else their API token. */
+async function credsOfUser(row: UserRow | undefined): Promise<Creds> {
+    if (row?.atlassian_oauth) {
+        const oauth = await atlassianJira(row.id);
+        if (oauth) {
+            return { api_base: oauth.api_base, site_url: oauth.site_url, auth: `Bearer ${oauth.token}`, label: row.display_name };
+        }
     }
-    return {
-        // connected() proved all three are set.
-        site_url: row.jira_site_url!,
-        email: row.jira_email!,
-        token: open(row.jira_api_token_enc)!,
-    };
+    const t = apiTokenOf(row);
+    return basicCreds(t.site_url, t.email, t.token);
 }
 
 const MAX_SOURCES_PER_PROJECT = 50;
@@ -310,6 +357,7 @@ function sourceRowToSource(r: {
     repo_ids: string[];
     owner_user_id: string | null;
     owner_name: string | null;
+    personal: boolean;
 }): IJiraSource {
     return {
         id: r.id,
@@ -319,6 +367,7 @@ function sourceRowToSource(r: {
         repo_ids: r.repo_ids,
         owner_user_id: r.owner_user_id,
         owner_name: r.owner_name,
+        personal: r.personal,
     };
 }
 
@@ -380,7 +429,7 @@ async function jqlErrors(userId: string, jql: string): Promise<string[]> {
     const row = await loadUser(userId);
     if (!connected(row)) return [];
     const parsed = await jiraFetch<{ queries?: { errors?: string[] }[] }>(
-        credsOfUser(row),
+        await credsOfUser(row),
         '/rest/api/3/jql/parse?validation=strict',
         { method: 'POST', body: { queries: [jql] } }
     ).catch(() => null);
@@ -390,11 +439,11 @@ async function jqlErrors(userId: string, jql: string): Promise<string[]> {
 async function createSource(
     userId: string,
     projectId: string,
-    input: { jql: string; workflow_id: string | null; repo_ids: string[] }
+    input: { jql: string; workflow_id: string | null; repo_ids: string[]; personal?: boolean | undefined }
 ): Promise<IJiraSource> {
     // A source syncs as its creator, so the creator needs a connection.
     if (!connected(await loadUser(userId)))
-        throw new ApiError('conflict', 'Connect your Jira in Settings → Jira first', 409);
+        throw new ApiError('conflict', 'Connect Atlassian in Settings → Connections (or Jira in Settings → Jira) first', 409);
     await validateSource(userId, projectId, input);
     const existing = await db
         .selectFrom('jira_sources')
@@ -416,6 +465,7 @@ async function createSource(
             jql: input.jql,
             workflow_id: input.workflow_id,
             repo_ids: JSON.stringify(input.repo_ids),
+            personal: input.personal ?? false,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -426,7 +476,12 @@ async function updateSource(
     userId: string,
     projectId: string,
     id: number,
-    patch: { jql?: string | undefined; workflow_id?: string | null | undefined; repo_ids?: string[] | undefined }
+    patch: {
+        jql?: string | undefined;
+        workflow_id?: string | null | undefined;
+        repo_ids?: string[] | undefined;
+        personal?: boolean | undefined;
+    }
 ): Promise<IJiraSource | null> {
     await validateSource(userId, projectId, patch);
     const row = await db
@@ -435,6 +490,7 @@ async function updateSource(
             ...(patch.jql !== undefined ? { jql: patch.jql } : {}),
             ...(patch.workflow_id !== undefined ? { workflow_id: patch.workflow_id } : {}),
             ...(patch.repo_ids !== undefined ? { repo_ids: JSON.stringify(patch.repo_ids) } : {}),
+            ...(patch.personal !== undefined ? { personal: patch.personal } : {}),
         })
         .where('id', '=', id)
         .where('project_id', '=', projectId)
@@ -518,10 +574,10 @@ async function testConnection(
     }
     const creds =
         overrides.api_token && site_url && email
-            ? { site_url, email, token: overrides.api_token }
-            : credsOfUser(row && { ...row, jira_site_url: site_url, jira_email: email });
+            ? basicCreds(site_url, email, overrides.api_token)
+            : await credsOfUser(row && { ...row, jira_site_url: site_url, jira_email: email });
     const me = await jiraFetch<{ displayName?: string }>(creds, '/rest/api/2/myself');
-    return { ok: true, display_name: me.displayName ?? creds.email };
+    return { ok: true, display_name: me.displayName ?? creds.label };
 }
 
 // ── Reading Jira ─────────────────────────────────────────────────────────────
@@ -755,12 +811,14 @@ async function syncAttachments(c: Creds, issue: JiraIssue): Promise<string[]> {
     return notes;
 }
 
-/** Download a Jira attachment's bytes (Basic auth); null when over the size cap. */
+/** Download a Jira attachment's bytes; null when over the size cap. */
 async function jiraDownload(c: Creds, url: string): Promise<Uint8Array | null> {
+    // An OAuth token only opens the API gateway, so a site URL is rewritten onto it.
+    const target = c.api_base !== c.site_url && url.startsWith(c.site_url + '/') ? c.api_base + url.slice(c.site_url.length) : url;
     let res: Response;
     try {
-        res = await fetch(url, {
-            headers: { Authorization: `Basic ${Buffer.from(`${c.email}:${c.token}`).toString('base64')}` },
+        res = await fetch(target, {
+            headers: { Authorization: c.auth },
             signal: AbortSignal.timeout(60_000),
         });
     } catch (err) {
@@ -1096,6 +1154,46 @@ async function refreshIssue(
     await db.updateTable('jira_issues').set(patch).where('jira_key', '=', row.jira_key).execute();
 }
 
+/** `jql` split at its last ORDER BY that sits outside quotes: [the filter, the ORDER BY clause or '']. */
+function splitOrderBy(jql: string): [string, string] {
+    let at = -1;
+    for (const m of jql.matchAll(/\s*\border\s+by\b/gi)) {
+        const before = jql.slice(0, m.index);
+        // Even quote counts before it: not inside a quoted value.
+        if ((before.match(/"/g)?.length ?? 0) % 2 === 0 && (before.match(/'/g)?.length ?? 0) % 2 === 0) at = m.index;
+    }
+    return at < 0 ? [jql, ''] : [jql.slice(0, at), jql.slice(at)];
+}
+
+/**
+ * A personal source's scope ANDed with a member's own query. ORDER BY is only
+ * valid at the end of JQL, so each side's is lifted out; the member's wins.
+ */
+export function personalJql(scope: string, mine: string): string {
+    const [scopeFilter, scopeOrder] = splitOrderBy(scope);
+    const [mineFilter, mineOrder] = splitOrderBy(mine);
+    return `(${scopeFilter}) AND (${mineFilter})${mineOrder || scopeOrder}`;
+}
+
+/**
+ * What one owner syncs, in global id order: the sources they own that aren't
+ * personal, plus, for each personal source they have a query on, that source
+ * with the composed JQL and them as owner. A personal source imports nothing
+ * for its creator by itself.
+ */
+export async function sourcesOf(ownerId: string): Promise<IJiraSource[]> {
+    const mine = new Map(
+        (await db.selectFrom('jira_user_queries').select(['source_id', 'jql']).where('user_id', '=', ownerId).execute()).map(
+            (q) => [q.source_id, q.jql]
+        )
+    );
+    return (await listAllSources()).flatMap((s) => {
+        if (!s.personal) return s.owner_user_id === ownerId ? [s] : [];
+        const q = mine.get(s.id);
+        return q === undefined ? [] : [{ ...s, jql: personalJql(s.jql, q), owner_user_id: ownerId }];
+    });
+}
+
 /** Returns notes for the sync message (sources skipped because their repo is gone). */
 async function pull(
     owner: UserRow,
@@ -1106,8 +1204,9 @@ async function pull(
     const cfg = rowToConfig(owner);
     // Ordered by id across every project: the lowest-id matching source wins an
     // issue that several match, because one issue is one Task. Only this
-    // owner's sources: each searches with its owner's connection.
-    let sources = (await listAllSources()).filter((s) => s.owner_user_id === owner.id);
+    // owner's sources (and their own queries on personal sources): each
+    // searches with its owner's connection.
+    let sources = await sourcesOf(owner.id);
     if (projectId !== null) {
         // A project sync still searches every other project's lower-id source,
         // so an issue both match goes to the same project a full sync picks.
@@ -1133,6 +1232,11 @@ async function pull(
         });
         if (resolved.length === 0) {
             notes.push(`Source ${i + 1} skipped: none of its repos exist any more.`);
+            continue;
+        }
+        // A member's own query imports Tasks they own: only while they still may.
+        if (source.personal && !(await ownerEligible(source))) {
+            notes.push(`Source ${i + 1} skipped: you can no longer own Tasks in its project.`);
             continue;
         }
         const match: Match = { source, repos: resolved };
@@ -1566,7 +1670,7 @@ async function fullSync(
     const stamp = project === null;
     const link = project ? `/projects/${project.id}?tab=jira` : undefined;
     try {
-        const creds = credsOfUser(owner);
+        const creds = await credsOfUser(owner);
         const notes = await pull(owner, creds, result, project?.id ?? null);
         const { posted, errors } = await push(owner.id, creds, true, project?.id ?? null);
         result.comments_posted = posted;
@@ -1595,13 +1699,10 @@ const tickLock = async (f: () => Promise<void>): Promise<void> => {
 async function tick(now: Date = new Date()): Promise<void> {
     if (running) return;
     const owners = (
-        await db
-            .selectFrom('users')
-            .selectAll()
-            .where('jira_enabled', '=', true)
-            .where('jira_api_token_enc', 'is not', null)
-            .where('status', '=', 'active')
-            .orderBy('id')
+        await usersQuery()
+            .where('users.jira_enabled', '=', true)
+            .where('users.status', '=', 'active')
+            .orderBy('users.id')
             .execute()
     ).filter(ready);
     if (owners.length === 0) return;
@@ -1613,7 +1714,7 @@ async function tick(now: Date = new Date()): Promise<void> {
                 if (now.getTime() - last >= owner.jira_poll_interval_minutes * 60_000) {
                     await fullSync(owner);
                 } else {
-                    const { errors } = await push(owner.id, credsOfUser(owner), false);
+                    const { errors } = await push(owner.id, await credsOfUser(owner), false);
                     if (errors.length > 0) await recordSync(owner.id, false, errors.join(' '), false);
                 }
             } catch {
@@ -1621,6 +1722,72 @@ async function tick(now: Date = new Date()): Promise<void> {
             }
         }
     }, tickLock);
+}
+
+// ── A member's own query on a personal source ────────────────────────────────
+
+async function personalSource(id: number): Promise<IJiraSource> {
+    const source = await sourceQuery().where('s.id', '=', id).executeTakeFirst();
+    if (!source) throw new ApiError('not_found', 'Source not found', 404);
+    if (!source.personal) throw new ApiError('validation_error', 'This source is not personal: its project admins set its query', 400);
+    return sourceRowToSource(source);
+}
+
+const toUserQuery = (r: { source_id: number; jql: string; created_at: string | Date }): IJiraUserQuery => ({
+    source_id: r.source_id,
+    jql: r.jql,
+    created_at: new Date(r.created_at).toISOString(),
+});
+
+async function getMyQuery(userId: string, sourceId: number): Promise<IJiraUserQuery | null> {
+    await personalSource(sourceId);
+    const row = await db
+        .selectFrom('jira_user_queries')
+        .select(['source_id', 'jql', 'created_at'])
+        .where('source_id', '=', sourceId)
+        .where('user_id', '=', userId)
+        .executeTakeFirst();
+    return row ? toUserQuery(row) : null;
+}
+
+async function setMyQuery(userId: string, sourceId: number, jql: string): Promise<IJiraUserQuery> {
+    const source = await personalSource(sourceId);
+    const errors = await jqlErrors(userId, personalJql(source.jql, jql));
+    if (errors.length > 0) throw new ApiError('validation_error', `Jira rejects this JQL: ${errors.join(' ')}`, 400);
+    const row = await db
+        .insertInto('jira_user_queries')
+        .values({ source_id: sourceId, user_id: userId, jql })
+        .onConflict((oc) => oc.columns(['source_id', 'user_id']).doUpdateSet({ jql }))
+        .returning(['source_id', 'jql', 'created_at'])
+        .executeTakeFirstOrThrow();
+    return toUserQuery(row);
+}
+
+async function deleteMyQuery(userId: string, sourceId: number): Promise<boolean> {
+    const res = await db
+        .deleteFrom('jira_user_queries')
+        .where('source_id', '=', sourceId)
+        .where('user_id', '=', userId)
+        .executeTakeFirst();
+    return res.numDeletedRows > 0n;
+}
+
+/** What the scope AND this query (or the saved one) matches now, on the caller's own connection. */
+async function testMyQuery(userId: string, sourceId: number, jql: string | undefined): Promise<IJiraQueryTestResult> {
+    const source = await personalSource(sourceId);
+    const mine = jql ?? (await getMyQuery(userId, sourceId))?.jql;
+    if (!mine) throw new ApiError('validation_error', 'Enter your query first', 400);
+    const creds = await credsOfUser(await loadUser(userId));
+    const composed = personalJql(source.jql, mine);
+    const [count, page] = await Promise.all([
+        jiraFetch<{ count?: number }>(creds, '/rest/api/3/search/approximate-count', { method: 'POST', body: { jql: composed } }),
+        jiraFetch<{ issues?: { key: string; fields?: { summary?: string } }[] }>(
+            creds,
+            `/rest/api/2/search/jql?${new URLSearchParams({ jql: composed, fields: 'summary', maxResults: '10' })}`
+        ),
+    ]);
+    const issues = (page.issues ?? []).map((i) => ({ key: i.key, summary: i.fields?.summary ?? '' }));
+    return { jql: composed, count: count.count ?? issues.length, issues };
 }
 
 export const jiraSync = {
@@ -1634,7 +1801,7 @@ export const jiraSync = {
      * is in place. The route logs the reveal, so it stays auditable.
      */
     async revealToken(userId: string): Promise<string> {
-        return credsOfUser(await loadUser(userId)).token;
+        return apiTokenOf(await loadUser(userId)).token;
     },
 
     // G-014: the switch means the bridge is OFF, and a manual sync writes to a
@@ -1646,7 +1813,7 @@ export const jiraSync = {
         const owner = await loadUser(userId);
         // credsOfUser first: "connect the site" is the more useful complaint
         // when nothing is configured at all.
-        credsOfUser(owner);
+        await credsOfUser(owner);
         if (!ready(owner)) {
             throw new JiraSyncDisabledError(
                 'Jira sync is switched off. Turn on Import in Settings → Jira to sync.'
@@ -1667,7 +1834,16 @@ export const jiraSync = {
             throw new ApiError('validation_error', 'Add a Jira source on this project first', 400);
         const owners: UserRow[] = [];
         const skipped: string[] = [];
-        for (const id of new Set(sources.map((s) => s.owner_user_id))) {
+        // A personal source syncs as each member with a query on it, not as its creator.
+        const personal = sources.filter((s) => s.personal).map((s) => s.id);
+        const queriers =
+            personal.length === 0
+                ? []
+                : (
+                      await db.selectFrom('jira_user_queries').select('user_id').distinct().where('source_id', 'in', personal).execute()
+                  ).map((q) => q.user_id);
+        const ownerIds = [...sources.filter((s) => !s.personal).map((s) => s.owner_user_id), ...queriers];
+        for (const id of new Set(ownerIds)) {
             const owner = id ? await loadUser(id) : undefined;
             if (owner && ready(owner)) owners.push(owner);
             else
@@ -1703,4 +1879,8 @@ export const jiraSync = {
     createSource,
     updateSource,
     deleteSource,
+    getMyQuery,
+    setMyQuery,
+    deleteMyQuery,
+    testMyQuery,
 } satisfies TrackerBridge & Record<string, unknown>;

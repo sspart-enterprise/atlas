@@ -79,3 +79,7 @@ The panels are read-only listings; clicking a row navigates to `/tasks/:id` or `
 
 ## Coming soon on this page
 None.
+
+## Whose work (ADR 0058)
+
+- KPI tiles (Tasks, in progress, done this week, in motion), Running now / queued counts, In motion and Today's pass rows and the agent-category running counts are all scoped by `workScope`: a member sees their own Tasks and runs plus every project they (or anyone below them in the reporting line) are project admin of; project and org admins see the whole project / everything. The page has no control for it; the API scopes the rows. Agents and Projects counts are not (org library, project visibility).

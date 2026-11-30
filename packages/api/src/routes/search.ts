@@ -1,4 +1,4 @@
-import { visibleProjectIds } from '../services/authz.js';
+import { visibleProjectIds, workScope } from '../services/authz.js';
 import type { FastifyInstance } from 'fastify';
 import { searchItems } from '../services/items.js';
 import { searchTranscripts } from '../services/transcript-search.js';
@@ -124,6 +124,7 @@ export async function searchRoutes(app: FastifyInstance) {
                 ...(labels.length > 0 ? { labels } : {}),
             },
             limit,
+            await workScope(req),
         );
         const out: SearchResult[] = hits.map((h) => ({
             issue_type: h.type,
@@ -156,6 +157,7 @@ export async function searchRoutes(app: FastifyInstance) {
             q,
             kinds: asked.length > 0 ? asked : ['run', 'terminal'],
             visible: await visibleProjectIds(req),
+            work: await workScope(req),
             userId: req.principal?.kind === 'user' ? req.principal.user.id : null,
             ...(projectIds.length > 0 ? { projectIds } : {}),
             ...(agentIds.length > 0 ? { agentIds } : {}),

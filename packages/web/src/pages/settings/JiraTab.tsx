@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import Alert from '@mui/material/Alert';
+import Link from '@mui/material/Link';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -25,6 +28,7 @@ import {
     useTestJira,
     useUpdateJiraConfig,
 } from '../../hooks/useJira.js';
+import { useConnections } from '../../hooks/useConnections.js';
 import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { SettingsSection } from './SettingsSection.js';
@@ -50,6 +54,9 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
     const reveal = useRevealJiraToken();
     const [interval, setIntervalMinutes] = useState(String(cfg.poll_interval_minutes));
     const [extra, setExtra] = useState(cfg.extra_fields.join(', '));
+    // ADR 0057 — an Atlassian OAuth connection is a Jira connection, and wins over the API token.
+    const atlassian = useConnections().data?.find((c) => c.provider === 'atlassian');
+    const connected = cfg.api_token_set || !!atlassian?.connected;
 
     function save(patch: JiraConfigUpdate, message = 'Jira settings saved') {
         const hadToken = cfg.api_token_set;
@@ -152,117 +159,130 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
 
     return (
         <Box>
-            <SettingsSection
-                title="Your Jira connection"
-                subtitle="Your Atlassian site, your account and your API token from id.atlassian.com → Security → API tokens. The sources you add sync as you, so issues are read and progress is posted with your Jira account. The token is stored encrypted; the eye reveals it on demand and every reveal is logged."
-            >
-                <FormRow label="Site URL">
-                    <TextField
-                        slotProps={{ htmlInput: { 'aria-label': 'Site URL' } }}
-                        fullWidth
-                        size="small"
-                        value={siteUrl}
-                        placeholder="https://your-site.atlassian.net"
-                        onChange={(e) => setSiteUrl(e.target.value)}
-                        onBlur={() => commitText('site_url', siteUrl)}
-                    />
-                </FormRow>
-                <FormRow label="Email">
-                    <TextField
-                        slotProps={{ htmlInput: { 'aria-label': 'Email' } }}
-                        fullWidth
-                        size="small"
-                        type="email"
-                        value={email}
-                        placeholder="you@example.com"
-                        onChange={(e) => setEmail(e.target.value)}
-                        onBlur={() => commitText('email', email)}
-                    />
-                </FormRow>
-                <FormRow label="API token">
-                    <TextField
-                        fullWidth
-                        size="small"
-                        type={revealed !== null ? 'text' : 'password'}
-                        autoComplete="off"
-                        value={revealed ?? token}
-                        placeholder={
-                            cfg.api_token_set
-                                ? 'Stored. Type to replace.'
-                                : 'Paste your Jira API token'
-                        }
-                        onChange={(e) => {
-                            setRevealed(null);
-                            setToken(e.target.value);
-                        }}
-                        onBlur={commitToken}
-                        slotProps={{
-                            htmlInput: {
-                                'aria-label': 'Jira API token',
-                                readOnly: revealed !== null,
-                            },
-                            input: {
-                                endAdornment: (
-                                    <InputAdornment position="end">
-                                        <Tooltip
-                                            // Sits over Test connection; never swallow its click.
-                                            disableInteractive
-                                            title={
-                                                revealed !== null
-                                                    ? 'Hide token'
-                                                    : 'Reveal the stored token'
-                                            }
-                                        >
-                                            <span>
-                                                <IconButton
-                                                    size="small"
-                                                    aria-label={
-                                                        revealed !== null
-                                                            ? 'Hide Jira token'
-                                                            : 'Reveal Jira token'
-                                                    }
-                                                    disabled={
-                                                        reveal.isPending || !cfg.api_token_set
-                                                    }
-                                                    onClick={toggleReveal}
-                                                >
-                                                    {revealed !== null ? (
-                                                        <VisibilityOffOutlined
-                                                            sx={{ fontSize: 18 }}
-                                                        />
-                                                    ) : (
-                                                        <VisibilityOutlined sx={{ fontSize: 18 }} />
-                                                    )}
-                                                </IconButton>
-                                            </span>
-                                        </Tooltip>
-                                    </InputAdornment>
-                                ),
-                            },
-                        }}
-                    />
-                </FormRow>
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2, pt: 1 }}>
-                    {(cfg.api_token_set || cfg.site_url || cfg.email) && (
-                        <Button
-                            variant="text"
+            <Alert severity={atlassian?.connected ? 'success' : 'info'} sx={{ mb: 4 }}>
+                {atlassian?.connected
+                    ? `Jira uses your Atlassian connection${atlassian.account_name ? ` (${atlassian.account_name})` : ''}${atlassian.site_url ? ` on ${atlassian.site_url}` : ''}. `
+                    : 'Connect Atlassian with one click instead of pasting an API token. '}
+                <Link component={RouterLink} to="/settings?tab=connections">
+                    Open Connections
+                </Link>
+            </Alert>
+            {/* The Atlassian connection replaces the token, so the form only shows without it. */}
+            {!atlassian?.connected && (
+                <SettingsSection
+                    title="Your Jira connection"
+                    subtitle="Your Atlassian site, your account and your API token from id.atlassian.com → Security → API tokens. The sources you add sync as you, so issues are read and progress is posted with your Jira account. The token is stored encrypted; the eye reveals it on demand and every reveal is logged."
+                >
+                    <FormRow label="Site URL">
+                        <TextField
+                            slotProps={{ htmlInput: { 'aria-label': 'Site URL' } }}
+                            fullWidth
                             size="small"
-                            color="error"
-                            onClick={() => setConfirmDisconnect(true)}
+                            value={siteUrl}
+                            placeholder="https://your-site.atlassian.net"
+                            onChange={(e) => setSiteUrl(e.target.value)}
+                            onBlur={() => commitText('site_url', siteUrl)}
+                        />
+                    </FormRow>
+                    <FormRow label="Email">
+                        <TextField
+                            slotProps={{ htmlInput: { 'aria-label': 'Email' } }}
+                            fullWidth
+                            size="small"
+                            type="email"
+                            value={email}
+                            placeholder="you@example.com"
+                            onChange={(e) => setEmail(e.target.value)}
+                            onBlur={() => commitText('email', email)}
+                        />
+                    </FormRow>
+                    <FormRow label="API token">
+                        <TextField
+                            fullWidth
+                            size="small"
+                            type={revealed !== null ? 'text' : 'password'}
+                            autoComplete="off"
+                            value={revealed ?? token}
+                            placeholder={
+                                cfg.api_token_set
+                                    ? 'Stored. Type to replace.'
+                                    : 'Paste your Jira API token'
+                            }
+                            onChange={(e) => {
+                                setRevealed(null);
+                                setToken(e.target.value);
+                            }}
+                            onBlur={commitToken}
+                            slotProps={{
+                                htmlInput: {
+                                    'aria-label': 'Jira API token',
+                                    readOnly: revealed !== null,
+                                },
+                                input: {
+                                    endAdornment: (
+                                        <InputAdornment position="end">
+                                            <Tooltip
+                                                // Sits over Test connection; never swallow its click.
+                                                disableInteractive
+                                                title={
+                                                    revealed !== null
+                                                        ? 'Hide token'
+                                                        : 'Reveal the stored token'
+                                                }
+                                            >
+                                                <span>
+                                                    <IconButton
+                                                        size="small"
+                                                        aria-label={
+                                                            revealed !== null
+                                                                ? 'Hide Jira token'
+                                                                : 'Reveal Jira token'
+                                                        }
+                                                        disabled={
+                                                            reveal.isPending || !cfg.api_token_set
+                                                        }
+                                                        onClick={toggleReveal}
+                                                    >
+                                                        {revealed !== null ? (
+                                                            <VisibilityOffOutlined
+                                                                sx={{ fontSize: 18 }}
+                                                            />
+                                                        ) : (
+                                                            <VisibilityOutlined
+                                                                sx={{ fontSize: 18 }}
+                                                            />
+                                                        )}
+                                                    </IconButton>
+                                                </span>
+                                            </Tooltip>
+                                        </InputAdornment>
+                                    ),
+                                },
+                            }}
+                        />
+                    </FormRow>
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2, pt: 1 }}>
+                        {(cfg.api_token_set || cfg.site_url || cfg.email) && (
+                            <Button
+                                variant="text"
+                                size="small"
+                                color="error"
+                                onClick={() => setConfirmDisconnect(true)}
+                            >
+                                Disconnect
+                            </Button>
+                        )}
+                        <Button
+                            variant="outlined"
+                            size="small"
+                            onClick={runTest}
+                            disabled={test.isPending || !connected}
                         >
-                            Disconnect
+                            {test.isPending ? 'Testing…' : 'Test connection'}
                         </Button>
-                    )}
-                    <Button
-                        variant="outlined"
-                        size="small"
-                        onClick={runTest}
-                        disabled={test.isPending || !cfg.api_token_set}
-                    >
-                        {test.isPending ? 'Testing…' : 'Test connection'}
-                    </Button>
-                </Box>
-            </SettingsSection>
+                    </Box>
+                </SettingsSection>
+            )}
 
             <SettingsSection
                 title="Import"
@@ -347,7 +367,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                         variant="contained"
                         size="small"
                         onClick={runSync}
-                        disabled={sync.isPending || !cfg.api_token_set || !cfg.enabled}
+                        disabled={sync.isPending || !connected || !cfg.enabled}
                         title={
                             cfg.enabled
                                 ? undefined
@@ -363,9 +383,9 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                 <DialogTitle>Disconnect Jira?</DialogTitle>
                 <DialogContent>
                     <DialogContentText>
-                        Atlas forgets your site, email and API token and stops syncing your
-                        sources. Imported Tasks, your sources, the poll interval and extra fields
-                        stay, so you can reconnect later.
+                        Atlas forgets your site, email and API token and stops syncing your sources.
+                        Imported Tasks, your sources, the poll interval and extra fields stay, so
+                        you can reconnect later.
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions>

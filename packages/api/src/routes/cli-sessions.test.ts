@@ -457,8 +457,8 @@ describe('POST /api/cli/sessions', () => {
             url: '/api/cli/sessions',
             payload: { project_id: 'p1' },
         });
-        expect(res.statusCode).toBe(400);
-        expect(res.json().kind).toBe('validation_error');
+        expect(res.statusCode).toBe(409);
+        expect(res.json().kind).toBe('conflict');
     });
 
     it('rejects unknown project_id with 404', async () => {

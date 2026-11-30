@@ -172,7 +172,9 @@ function AddRunner() {
             </Typography>
             <RunnerInstallCommands />
             <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
-                Configure prints a code: open the link it shows and approve it while signed in here. Agent steps run your real AI CLIs;
+                Configure asks for the rest, checks git, gh and your AI CLI, then prints a code: open the link it shows and approve it
+                as yourself while signed in here. It offers to start the runner; later, start it with{' '}
+                <Box component="code">atlas-runner run --name &lt;name&gt;</Box>. Agent steps run your real AI CLIs;
                 start it with <Box component="code">ATLAS_AI_ENABLED=false</Box> only for a simulated dry run.
             </Typography>
         </Paper>

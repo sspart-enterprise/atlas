@@ -17,7 +17,7 @@ vi.mock('./external-notifications.js', () => ({
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
 import { commentsService } from './comments.js';
-import { composeCommentsSection, composeFilesSection, composeTaskDescription, jiraSync, flatten, jiraErrorText } from './jira-sync.js';
+import { composeCommentsSection, composeFilesSection, composeTaskDescription, jiraSync, flatten, jiraErrorText, personalJql } from './jira-sync.js';
 
 const SITE = 'https://acme.atlassian.net';
 // The connected user every source belongs to (inserted in beforeEach).
@@ -335,7 +335,7 @@ describe('jira bridge config', () => {
 
     it("checks the JQL with the caller's Jira on save: a syntax error or unknown field is refused, a good one saves; with no connection there is no source", async () => {
         const source = (jql: string) => jiraSync.createSource(ME, 'p1', { jql, workflow_id: null, repo_ids: ['p1'] });
-        await expect(source('labels = x')).rejects.toMatchObject({ status: 409, message: 'Connect your Jira in Settings → Jira first' });
+        await expect(source('labels = x')).rejects.toMatchObject({ status: 409, message: 'Connect Atlassian in Settings → Connections (or Jira in Settings → Jira) first' });
         await configure();
         await expect(source('project = ATL AND (labels = x')).rejects.toThrow(/Jira rejects this JQL: Expecting '\)'/);
         await expect(source('labels = x AND nosuchfield = 1')).rejects.toThrow(/Field 'nosuchfield' does not exist/);
@@ -2584,5 +2584,90 @@ describe('jira bridge — personal connections', () => {
         expect((await jiraSync.getConfig(ME)).last_sync_message).toContain('Skipped the sources of Bob');
         await jiraSync.disconnect(ME);
         await expect(jiraSync.syncProject({ id: 'p1', name: 'Project p1' })).rejects.toMatchObject({ name: 'JiraSyncDisabledError' });
+    });
+});
+
+describe('jira bridge — personal sources (migration 044)', () => {
+    const BOB = 'u-bob';
+    const auth = (email: string, token: string) => 'Basic ' + Buffer.from(`${email}:${token}`).toString('base64');
+    const authOf = (init?: RequestInit) => new Headers(init?.headers).get('Authorization');
+    const searchJql = () =>
+        fakeFetch.mock.calls
+            .filter(([u]) => String(u).includes('/search/jql'))
+            .map(([u, i]) => ({ jql: new URL(String(u)).searchParams.get('jql'), auth: authOf(i) }));
+
+    /** Me: an admin's personal source scoped to ATL. Bob: a member with his own Jira and his own query on it. */
+    async function personal({ bobMember = true } = {}) {
+        issues = [issue('ATL-1', ['development']), issue('ATL-2', ['design'])];
+        await configure();
+        await testDb.deleteFrom('jira_sources').execute();
+        const source = await jiraSync.createSource(ME, 'p1', { jql: 'project = ATL', workflow_id: 'wf-dev', repo_ids: ['p1'], personal: true });
+        await testDb.insertInto('users').values({ id: BOB, email: 'bob@test.atlas', display_name: 'Bob', org_role: 'member' }).execute();
+        if (bobMember) await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: BOB, role: 'member' }).execute();
+        await jiraSync.saveConfig(BOB, { enabled: true, site_url: SITE, email: 'bob@acme.test', api_token: 'bob-token' });
+        await jiraSync.setMyQuery(BOB, source.id, 'labels = design');
+        fakeFetch.mockClear();
+        return source;
+    }
+
+    it('composes scope AND query', () => {
+        expect(personalJql('project = ATL', 'assignee = currentUser()')).toBe('(project = ATL) AND (assignee = currentUser())');
+        expect(personalJql('project = ATL ORDER BY created DESC', 'assignee = currentUser()')).toBe(
+            '(project = ATL) AND (assignee = currentUser()) ORDER BY created DESC',
+        );
+        expect(personalJql('project = ATL order by created', 'labels = x ORDER BY rank')).toBe(
+            '(project = ATL) AND (labels = x) ORDER BY rank',
+        );
+        expect(personalJql('summary ~ "order by"', 'labels = x')).toBe('(summary ~ "order by") AND (labels = x)');
+        expect(personalJql('project = ATL ORDER BY "Story Points" DESC', 'labels = x')).toBe(
+            '(project = ATL) AND (labels = x) ORDER BY "Story Points" DESC',
+        );
+    });
+
+    it("runs each member's query inside the scope with that member's token, and the member owns the Task", async () => {
+        const source = await personal();
+        expect(source.personal).toBe(true);
+
+        await jiraSync.syncProject({ id: 'p1', name: 'Project p1' });
+
+        // The creator's own pass searches nothing for a personal source; Bob's runs the composed JQL as Bob.
+        expect(searchJql()).toEqual([{ jql: '(project = ATL) AND (labels = design)', auth: auth('bob@acme.test', 'bob-token') }]);
+        const task = await taskFor('ATL-2');
+        expect(task.owner_user_id).toBe(BOB);
+        expect(task.workflow_id).toBe('wf-dev');
+        expect(task.repo_ids).toEqual(['p1']);
+        const rows = await testDb.selectFrom('jira_issues').select(['jira_key', 'owner_user_id']).execute();
+        expect(rows).toEqual([{ jira_key: 'ATL-2', owner_user_id: BOB }]);
+    });
+
+    it("a personal source imports nothing for its creator's own sync", async () => {
+        await personal();
+        await expect(jiraSync.syncNow(ME)).rejects.toThrow(/Add a Jira source/);
+        expect(searchJql()).toEqual([]);
+    });
+
+    it('skips the query of someone who can no longer own Tasks in the project', async () => {
+        await personal({ bobMember: false });
+        await jiraSync.syncNow(BOB);
+        expect(searchJql()).toEqual([]);
+        expect((await jiraSync.getConfig(BOB)).last_sync_message).toContain('can no longer own Tasks');
+    });
+
+    it('my-query is per user: get, replace, delete, and refused on a source that is not personal', async () => {
+        const source = await personal();
+        expect(await jiraSync.getMyQuery(ME, source.id)).toBeNull();
+        expect((await jiraSync.getMyQuery(BOB, source.id))?.jql).toBe('labels = design');
+        await jiraSync.setMyQuery(BOB, source.id, 'labels = development');
+        expect((await jiraSync.getMyQuery(BOB, source.id))?.jql).toBe('labels = development');
+        expect(await jiraSync.deleteMyQuery(BOB, source.id)).toBe(true);
+        expect(await jiraSync.getMyQuery(BOB, source.id)).toBeNull();
+
+        const plain = await jiraSync.createSource(ME, 'p1', { jql: 'project = ATL', workflow_id: null, repo_ids: ['p1'] });
+        await expect(jiraSync.setMyQuery(BOB, plain.id, 'labels = x')).rejects.toMatchObject({ kind: 'validation_error' });
+    });
+
+    it('a JQL Jira rejects is refused on save, checked as scope AND query', async () => {
+        const source = await personal();
+        await expect(jiraSync.setMyQuery(BOB, source.id, 'labels = (x')).rejects.toThrow(/Jira rejects this JQL/);
     });
 });

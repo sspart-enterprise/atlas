@@ -1,6 +1,17 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '../api/api.js';
 
+/** The repos a credential can see, for the Add repo picker. Off until a credential is picked. */
+export function useCredentialRepos(credentialId: string, projectId: string, q: string, enabled = true) {
+    return useQuery({
+        queryKey: ['credentials', credentialId, 'repos', projectId, q],
+        queryFn: () => api.credentials.repos(credentialId, projectId, q),
+        enabled: enabled && credentialId !== '',
+        staleTime: 60_000,
+        retry: false,
+    });
+}
+
 export function useCredentials() {
     return useQuery({ queryKey: ['credentials'], queryFn: () => api.credentials.list() });
 }

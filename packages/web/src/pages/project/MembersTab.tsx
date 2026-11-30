@@ -60,8 +60,9 @@ export function MembersTab({ projectId }: { projectId: string }) {
     return (
         <Stack spacing={3}>
             <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                Org admins can open every project, so they are not listed here. Viewers read everything; members also
-                create and work Tasks; admins also change project settings and members. People on the project's team hold
+                Org admins can open every project, so they are not listed here. Viewers and members see their own
+                Tasks and runs; members also create and work Tasks; admins see everyone's work and also change project
+                settings and members. People on the project's team hold
                 their team role here; a direct role can raise it, and the higher one counts.
             </Typography>
             {error && <Alert severity="error">{error.message}</Alert>}

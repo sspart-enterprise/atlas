@@ -54,10 +54,14 @@ async function loggedIn(bin: string, args: readonly string[] | undefined, instal
 /**
  * A login check per AI CLI: argv that exits 0 logged in and non-zero logged out, never prompts
  * and calls no model. A CLI left out reports `null` ("Login not checked").
- * ponytail: empty until pilot P12 verifies each candidate (`claude auth status`, `codex login status`,
- * …) logged in and out on real machines; never log out a user's CLI to find out.
+ * `claude auth status` was verified on Claude Code 2.1: exit 0 logged in, 1 with an empty
+ * CLAUDE_CONFIG_DIR, no model call.
+ * ponytail: the others wait until each candidate (`codex login status`, …) is verified the same
+ * way, logged in and out; never log out a user's CLI to find out.
  */
-const LOGIN_CHECKS: Partial<Record<'claude' | 'codex' | 'copilot' | 'gemini' | 'opencode', string[]>> = {};
+const LOGIN_CHECKS: Partial<Record<'claude' | 'codex' | 'copilot' | 'gemini' | 'opencode', string[]>> = {
+    claude: ['auth', 'status'],
+};
 
 /** `<tool> --version`, except where the tool spells it otherwise. */
 const TOOL_VERSION_ARGS: Record<string, string[]> = { java: ['-version'], go: ['version'] };

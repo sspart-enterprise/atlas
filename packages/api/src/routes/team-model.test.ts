@@ -47,6 +47,7 @@ describe('owners and authorship', () => {
         const taskId = await insertItem({ type: 'task', project_id: 'p1' });
         const ann = await createTestUser();
         await addMember('p1', ann.user.id, 'member');
+        await testDb.updateTable('items').set({ owner_user_id: ann.user.id }).where('id', '=', taskId).execute();
         const mine = await send(ann.cookie, 'POST', '/api/comments', { issue_type: 'task', issue_id: taskId, body: 'hi', author: 'agent', agent_id: 'agent-coder' });
         expect(mine.json()).toMatchObject({ author: 'owner', agent_id: null, author_user_id: ann.user.id });
         const { authorization } = await runAs('agent-coder', 'p1');
@@ -69,7 +70,7 @@ describe('owners and authorship', () => {
         expect(ok.json().owner_user_id).toBe(admin.user.id);
     });
 
-    it('lets a member start or stop runs only on Tasks they own', async () => {
+    it("a member cannot stop or override runs on another member's Task: it is 404 to them (ADR 0058)", async () => {
         await insertProject('p1', 'PRO');
         const ann = await createTestUser();
         const bob = await createTestUser();
@@ -79,9 +80,9 @@ describe('owners and authorship', () => {
         await testDb.insertInto('workflows').values({ id: 'wf1', project_id: 'p1', name: 'W' } as never).execute();
         await testDb.insertInto('workflow_runs').values({ id: 'wr1', workflow_id: 'wf1', item_id: task.id, project_id: 'p1', status: 'running', graph_snapshot: '{}' } as never).execute();
         const stop = await send(bob.cookie, 'POST', '/api/workflow-runs/wr1/stop', {});
-        expect(stop.statusCode).toBe(403);
+        expect(stop.statusCode).toBe(404);
         const override = await send(bob.cookie, 'PATCH', `/api/tasks/${task.id}/status?override=1`, { status: 'done' });
-        expect(override.statusCode).toBe(403);
+        expect(override.statusCode).toBe(404);
     });
 });
 

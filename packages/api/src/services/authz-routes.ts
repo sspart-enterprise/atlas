@@ -2,7 +2,7 @@ import type { FastifyRequest } from 'fastify';
 import type { ProjectRole } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
-import type { ISubject } from './authz.js';
+import type { ISubject, IWorkTarget } from './authz.js';
 import { runProject } from './transcript-search.js';
 
 // Every registered /api route has exactly one rule here.
@@ -29,6 +29,8 @@ export interface IProjectRule {
     orphan?: 'any';
     /** Extra check once the role is known (own-Task rules). */
     check?: (req: FastifyRequest, role: ProjectRole, subject: ISubject) => Promise<void>;
+    /** The item or run the route touches: below project admin, outside the caller's work scope is 404 (ADR 0058). */
+    scope?: (req: FastifyRequest) => Promise<IWorkTarget | undefined>;
 }
 
 export type RouteRule =
@@ -134,6 +136,13 @@ const jiraAttachmentParam: Resolver = async (req) => {
     return row.item_id ? projectOfItem(row.item_id) : null;
 };
 
+const jiraSourceParam: Resolver = async (req) => {
+    const id = Number(params(req)['id']);
+    if (!Number.isInteger(id)) return undefined;
+    const row = await db.selectFrom('jira_sources').select('project_id').where('id', '=', id).executeTakeFirst();
+    return row?.project_id;
+};
+
 /** POST /api/run: the project named, else the item's, else an org-level ad-hoc run. */
 const runTarget: Resolver = async (req) => {
     const b = body(req);
@@ -157,6 +166,65 @@ async function ownerOf(itemId: string | undefined): Promise<string | null | unde
     if (row.owner_user_id || !row.parent_id) return row.owner_user_id;
     return ownerOf(row.parent_id);
 }
+
+// ADR 0058 — whose item or run a route touches, for the work-scope check.
+async function itemTarget(itemId: string | null | undefined): Promise<IWorkTarget | undefined> {
+    if (!itemId) return undefined;
+    const row = await db.selectFrom('items').select('project_id').where('id', '=', itemId).executeTakeFirst();
+    if (!row) return undefined;
+    return { ownerUserId: (await ownerOf(itemId)) ?? null, projectId: row.project_id };
+}
+
+type Target = NonNullable<IProjectRule['scope']>;
+const ITEM_T: Target = (req) => itemTarget(params(req)['id']);
+
+const commentT: Target = async (req) => {
+    const id = Number(params(req)['id']);
+    if (!Number.isInteger(id)) return undefined;
+    return itemTarget((await db.selectFrom('comments').select('item_id').where('id', '=', id).executeTakeFirst())?.item_id);
+};
+
+const linkT: Target = async (req) => {
+    const id = Number(params(req)['linkId']);
+    if (!Number.isInteger(id)) return undefined;
+    return itemTarget((await db.selectFrom('item_links').select('from_id').where('id', '=', id).executeTakeFirst())?.from_id);
+};
+
+const externalLinkT: Target = async (req) => {
+    const id = Number(params(req)['linkId']);
+    if (!Number.isInteger(id)) return undefined;
+    return itemTarget((await db.selectFrom('item_external_links').select('item_id').where('id', '=', id).executeTakeFirst())?.item_id);
+};
+
+const jiraAttachmentT: Target = async (req) => {
+    const id = params(req)['id'];
+    if (!id) return undefined;
+    return itemTarget((await db.selectFrom('jira_attachments').select('item_id').where('id', '=', id).executeTakeFirst())?.item_id);
+};
+
+/** A workflow run belongs to its item's owner, else who started it. */
+const workflowRunT: Target = async (req) => {
+    const id = params(req)['id'];
+    if (!id) return undefined;
+    const row = await db
+        .selectFrom('workflow_runs as r')
+        .innerJoin('workflows as w', 'w.id', 'r.workflow_id')
+        .select(['r.item_id', 'r.started_by_user_id', 'r.project_id as run_project', 'w.project_id as wf_project'])
+        .where('r.id', '=', id)
+        .executeTakeFirst();
+    if (!row) return undefined;
+    return (await itemTarget(row.item_id)) ?? { ownerUserId: row.started_by_user_id, projectId: row.run_project ?? row.wf_project };
+};
+
+/** An agent run belongs to who triggered it, else its item's owner (`runSpendCols`). */
+const agentRunT: Target = async (req) => {
+    const id = params(req)['id'];
+    if (!id) return undefined;
+    const row = await db.selectFrom('agent_runs').select(['triggered_by_user_id', 'item_id']).where('id', '=', id).executeTakeFirst();
+    if (!row) return undefined;
+    const owner = row.triggered_by_user_id ?? (row.item_id ? ((await ownerOf(row.item_id)) ?? null) : null);
+    return { ownerUserId: owner, projectId: (await runProject(id)) ?? null };
+};
 
 /** A project member may stop, override or start runs on Tasks they own; project admins on any. */
 function ownTask(itemOf: (req: FastifyRequest) => Promise<string | null | undefined>) {
@@ -254,8 +322,12 @@ function agentRunWrite(min: ProjectRole, check?: IProjectRule['check']) {
                 if (subject.orgAdmin || (subject.userId && row.triggered_by_user_id === subject.userId)) return;
                 throw new ApiError('forbidden', 'Only who started this run or an org admin can do that', 403);
             }
-            const { requireProjectRole } = await import('./authz.js');
+            const { assertInWorkScope, requireProjectRole } = await import('./authz.js');
             const role = await requireProjectRole(req, project, min);
+            if (role !== 'admin') {
+                const t = await agentRunT(req);
+                if (t) await assertInWorkScope(req, t);
+            }
             if (check) await check(req, role, subject);
         },
     };
@@ -268,9 +340,12 @@ const bulkItemsMember: RouteRule = {
         if (!Array.isArray(ids)) return;
         const strs = ids.filter((i): i is string => typeof i === 'string');
         if (strs.length === 0) return;
-        const rows = await db.selectFrom('items').select('project_id').distinct().where('id', 'in', strs).execute();
-        const { requireProjectRole } = await import('./authz.js');
-        for (const r of rows) await requireProjectRole(req, r.project_id, 'member');
+        const rows = await db.selectFrom('items').select(['id', 'project_id']).where('id', 'in', strs).execute();
+        const { assertInWorkScope, requireProjectRole } = await import('./authz.js');
+        for (const r of rows) {
+            const role = await requireProjectRole(req, r.project_id, 'member');
+            if (role !== 'admin') await assertInWorkScope(req, { ownerUserId: (await ownerOf(r.id)) ?? null, projectId: r.project_id });
+        }
     },
 };
 
@@ -298,6 +373,9 @@ const noRunProjectWrite = refuseRun('A run token cannot change project settings'
 /** A webhook URL's query string can carry a credential, so a run token neither reads nor changes log sinks. */
 const noRunLogSink = refuseRun('A run token cannot read or change log sinks');
 
+/** Listing a credential's repos spends its token on the host's API: a person adding a repo, never an agent. */
+const noRunRepoList = refuseRun('A run token cannot list a credential’s repositories');
+
 const orgAdminUser = (check: typeof noRunToken): RouteRule => ({
     custom: async (req, s) => {
         await check(req, null, s);
@@ -305,13 +383,14 @@ const orgAdminUser = (check: typeof noRunToken): RouteRule => ({
     },
 });
 
-const viewer = (project: Resolver): IProjectRule => ({ project, min: 'viewer' });
+const viewer = (project: Resolver, extra: Partial<IProjectRule> = {}): IProjectRule => ({ project, min: 'viewer', ...extra });
 const member = (project: Resolver, extra: Partial<IProjectRule> = {}): IProjectRule => ({ project, min: 'member', ...extra });
 const admin = (project: Resolver): IProjectRule => ({ project, min: 'admin' });
 
 const P = projectParam('id');
 const PP = projectParam('projectId');
 const ITEM = itemParam('id');
+const OWN_ITEM = { scope: ITEM_T };
 
 export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     // Swagger UI and the spec (no data).
@@ -398,6 +477,18 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/me/jira/reveal-token': 'user',
     'POST /api/me/jira/test': 'user',
     'POST /api/me/jira/sync': 'user',
+    // ADR 0057 — a person's own OAuth connections; start/callback are their browser's navigations.
+    'GET /api/me/connections': 'user',
+    'GET /api/me/connections/:provider/start': 'user',
+    'GET /api/me/connections/:provider/callback': 'user',
+    'DELETE /api/me/connections/:provider': 'user',
+    'GET /api/me/connections/github/repos': 'user',
+    'GET /api/admin/oauth-apps': 'org_admin',
+    'PUT /api/admin/oauth-apps': orgAdminUser(noRunWrite),
+    // The runner's owner's own GitHub grant (the configure wizard); a shared runner gets 404.
+    'GET /api/runner/github-token': 'runner',
+    // Which connections the runner's owner has, never a token (the configure wizard).
+    'GET /api/runner/connections': 'runner',
     'GET /api/reminders': 'personal',
     'GET /api/reminders/:id/fires': 'personal',
     'POST /api/reminders/:id/snooze': 'personal',
@@ -522,6 +613,8 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/credentials': 'org_read',
     'GET /api/credentials/:id': 'org_admin',
     'GET /api/credentials/:id/token': orgAdminUser(noRunToken),
+    // The Add repo picker: admin of the project the repo is being added to (`?project_id=`).
+    'GET /api/credentials/:id/repos': { ...admin((req) => projectById(query(req)['project_id'])), check: noRunRepoList },
     'POST /api/credentials': 'org_admin',
     'PATCH /api/credentials/:id': 'org_admin',
     'DELETE /api/credentials/:id': 'org_admin',
@@ -575,6 +668,11 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/projects/:projectId/jira-sources': admin(PP),
     'PATCH /api/projects/:projectId/jira-sources/:id': admin(PP),
     'DELETE /api/projects/:projectId/jira-sources/:id': admin(PP),
+    // A member's own query on a personal source: any member, own row only (the handler keys it by caller).
+    'GET /api/jira/sources/:id/my-query': member(jiraSourceParam),
+    'PUT /api/jira/sources/:id/my-query': member(jiraSourceParam),
+    'DELETE /api/jira/sources/:id/my-query': member(jiraSourceParam),
+    'POST /api/jira/sources/:id/my-query/test': member(jiraSourceParam),
     // GitHub Issues sources store no secret (each uses its repo's credential).
     'GET /api/projects/:projectId/github-issue-sources': viewer(PP),
     'POST /api/projects/:projectId/github-issue-sources': admin(PP),
@@ -653,7 +751,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/projects/:projectId/guardrail-scripts': admin(PP),
     'PATCH /api/projects/:projectId/guardrail-scripts/:id': admin(PP),
     'DELETE /api/projects/:projectId/guardrail-scripts/:id': admin(PP),
-    'GET /api/jira-attachments/:id': viewer(jiraAttachmentParam),
+    'GET /api/jira-attachments/:id': viewer(jiraAttachmentParam, { scope: jiraAttachmentT }),
 
     // Tasks, sub-tasks, comments, links.
     'GET /api/tasks': 'list',
@@ -664,38 +762,38 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/search': 'list',
     // Runs by visibleProjectIds; terminal hits are the caller's own sessions, none for a run token.
     'GET /api/search/transcripts': 'list',
-    'GET /api/tasks/:id': viewer(ITEM),
-    'GET /api/tasks/:id/transcripts': viewer(ITEM),
-    'GET /api/tasks/:id/full': viewer(ITEM),
+    'GET /api/tasks/:id': viewer(ITEM, OWN_ITEM),
+    'GET /api/tasks/:id/transcripts': viewer(ITEM, OWN_ITEM),
+    'GET /api/tasks/:id/full': viewer(ITEM, OWN_ITEM),
     'POST /api/tasks': member(bodyProject('project_id')),
-    'PATCH /api/tasks/:id': member(ITEM, { check: ownerChangeIsAdmin }),
-    'PATCH /api/tasks/:id/status': member(ITEM, { check: overrideOwnTask }),
-    'PUT /api/tasks/:id/sub-tasks/order': member(ITEM),
-    'PATCH /api/tasks/:id/assign': member(ITEM),
-    'DELETE /api/tasks/:id': member(ITEM),
-    'GET /api/tasks/:id/sub-tasks': viewer(ITEM),
-    'POST /api/tasks/:id/sub-tasks': member(ITEM),
-    'GET /api/sub-tasks/:id': viewer(ITEM),
-    'GET /api/sub-tasks/:id/full': viewer(ITEM),
-    'PATCH /api/sub-tasks/:id': member(ITEM),
-    'PATCH /api/sub-tasks/:id/status': member(ITEM, { check: overrideOwnTask }),
-    'PATCH /api/sub-tasks/:id/assign': member(ITEM),
-    'DELETE /api/sub-tasks/:id': member(ITEM),
-    'GET /api/comments': viewer((req) => projectOfItem(query(req)['issue_id'])),
-    'POST /api/comments': member((req) => projectOfItem(str(body(req)['issue_id']))),
-    'PATCH /api/comments/:id': member(commentParam, { check: ownComment }),
-    'DELETE /api/comments/:id': member(commentParam, { check: ownComment }),
-    'GET /api/issues/:type/:id/activity': viewer(ITEM),
+    'PATCH /api/tasks/:id': member(ITEM, { check: ownerChangeIsAdmin, scope: ITEM_T }),
+    'PATCH /api/tasks/:id/status': member(ITEM, { check: overrideOwnTask, scope: ITEM_T }),
+    'PUT /api/tasks/:id/sub-tasks/order': member(ITEM, OWN_ITEM),
+    'PATCH /api/tasks/:id/assign': member(ITEM, OWN_ITEM),
+    'DELETE /api/tasks/:id': member(ITEM, OWN_ITEM),
+    'GET /api/tasks/:id/sub-tasks': viewer(ITEM, OWN_ITEM),
+    'POST /api/tasks/:id/sub-tasks': member(ITEM, OWN_ITEM),
+    'GET /api/sub-tasks/:id': viewer(ITEM, OWN_ITEM),
+    'GET /api/sub-tasks/:id/full': viewer(ITEM, OWN_ITEM),
+    'PATCH /api/sub-tasks/:id': member(ITEM, OWN_ITEM),
+    'PATCH /api/sub-tasks/:id/status': member(ITEM, { check: overrideOwnTask, scope: ITEM_T }),
+    'PATCH /api/sub-tasks/:id/assign': member(ITEM, OWN_ITEM),
+    'DELETE /api/sub-tasks/:id': member(ITEM, OWN_ITEM),
+    'GET /api/comments': viewer((req) => projectOfItem(query(req)['issue_id']), { scope: (req) => itemTarget(query(req)['issue_id']) }),
+    'POST /api/comments': member((req) => projectOfItem(str(body(req)['issue_id'])), { scope: (req) => itemTarget(str(body(req)['issue_id'])) }),
+    'PATCH /api/comments/:id': member(commentParam, { check: ownComment, scope: commentT }),
+    'DELETE /api/comments/:id': member(commentParam, { check: ownComment, scope: commentT }),
+    'GET /api/issues/:type/:id/activity': viewer(ITEM, OWN_ITEM),
     'POST /api/issues/:type/:id/history/prune': admin(ITEM),
-    'GET /api/issues/:type/:id/links': viewer(ITEM),
-    'POST /api/issues/:type/:id/links': member(ITEM),
-    'DELETE /api/issues/links/:linkId': member(linkParam),
-    'GET /api/issues/:type/:id/external-links': viewer(ITEM),
-    'POST /api/issues/:type/:id/external-links/refresh': member(ITEM),
-    'POST /api/issues/:type/:id/external-links': member(ITEM),
-    'DELETE /api/issues/external-links/:linkId': member(externalLinkParam),
-    'GET /api/issues/:type/:id/reply-context': viewer(ITEM),
-    'POST /api/issues/:type/:id/reply': member(ITEM),
+    'GET /api/issues/:type/:id/links': viewer(ITEM, OWN_ITEM),
+    'POST /api/issues/:type/:id/links': member(ITEM, OWN_ITEM),
+    'DELETE /api/issues/links/:linkId': member(linkParam, { scope: linkT }),
+    'GET /api/issues/:type/:id/external-links': viewer(ITEM, OWN_ITEM),
+    'POST /api/issues/:type/:id/external-links/refresh': member(ITEM, OWN_ITEM),
+    'POST /api/issues/:type/:id/external-links': member(ITEM, OWN_ITEM),
+    'DELETE /api/issues/external-links/:linkId': member(externalLinkParam, { scope: externalLinkT }),
+    'GET /api/issues/:type/:id/reply-context': viewer(ITEM, OWN_ITEM),
+    'POST /api/issues/:type/:id/reply': member(ITEM, OWN_ITEM),
 
     // Workflows and runs.
     'GET /api/workflows': 'list',
@@ -711,26 +809,28 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/workflows/:id/runs': viewer(workflowParam),
     'POST /api/workflows/:id/runs': member(workflowParam, {
         check: ownTask(async (req) => str(body(req)['item_id'])),
+        scope: (req) => itemTarget(str(body(req)['item_id'])),
     }),
     'GET /api/workflows/:id/tests': 'org_admin',
     'POST /api/workflows/:id/tests': 'org_admin',
     'GET /api/workflows/:id/evals/parked': 'org_admin',
-    'GET /api/workflow-runs/:id': viewer(workflowRunParam),
-    'GET /api/workflow-runs/:id/gate-results': viewer(workflowRunParam),
-    'GET /api/workflow-runs/:id/diff': viewer(workflowRunParam),
-    'GET /api/workflow-runs/:id/diff/file': viewer(workflowRunParam),
-    'POST /api/workflow-runs/:id/stop': member(workflowRunParam, { check: ownTask(runItem) }),
-    'POST /api/workflow-runs/:id/resume': member(workflowRunParam, { check: ownTask(runItem) }),
-    'GET /api/items/:id/workflow-runs': viewer(ITEM),
-    'PUT /api/items/:id/workflow': member(ITEM),
+    'GET /api/workflow-runs/:id': viewer(workflowRunParam, { scope: workflowRunT }),
+    'GET /api/workflow-runs/:id/gate-results': viewer(workflowRunParam, { scope: workflowRunT }),
+    'GET /api/workflow-runs/:id/diff': viewer(workflowRunParam, { scope: workflowRunT }),
+    'GET /api/workflow-runs/:id/diff/file': viewer(workflowRunParam, { scope: workflowRunT }),
+    'POST /api/workflow-runs/:id/stop': member(workflowRunParam, { check: ownTask(runItem), scope: workflowRunT }),
+    'POST /api/workflow-runs/:id/resume': member(workflowRunParam, { check: ownTask(runItem), scope: workflowRunT }),
+    'GET /api/items/:id/workflow-runs': viewer(ITEM, OWN_ITEM),
+    'PUT /api/items/:id/workflow': member(ITEM, OWN_ITEM),
     'POST /api/workflows/:id/queue': bulkItemsMember,
     'POST /api/run': member(runTarget, {
         orphan: 'any',
         check: ownTask(async (req) => str(body(req)['issue_id'])),
+        scope: (req) => itemTarget(str(body(req)['issue_id'])),
     }),
     'GET /api/run': 'list',
-    'GET /api/run/:id': viewer(agentRunParam),
-    'GET /api/run/:id/transcript': viewer(agentRunParam),
+    'GET /api/run/:id': viewer(agentRunParam, { scope: agentRunT }),
+    'GET /api/run/:id/transcript': viewer(agentRunParam, { scope: agentRunT }),
     'DELETE /api/run/:id': agentRunWrite('admin'),
     'POST /api/run/:id/stop': agentRunWrite('member', ownTask(agentRunItem)),
 
@@ -744,6 +844,6 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/analytics': 'list',
     'GET /api/analytics/project/:projectId': viewer(PP),
     'GET /api/analytics/project/:projectId/tasks': viewer(PP),
-    'GET /api/analytics/task/:taskId': viewer(itemParam('taskId')),
-    'GET /api/analytics/task/:taskId/children': viewer(itemParam('taskId')),
+    'GET /api/analytics/task/:taskId': viewer(itemParam('taskId'), { scope: (req) => itemTarget(params(req)['taskId']) }),
+    'GET /api/analytics/task/:taskId/children': viewer(itemParam('taskId'), { scope: (req) => itemTarget(params(req)['taskId']) }),
 };

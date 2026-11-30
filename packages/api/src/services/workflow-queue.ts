@@ -1,4 +1,4 @@
-import { scopeProjects, scopeProjectsOrNull } from './authz.js';
+import { itemWorkCols, scopeProjects, scopeProjectsOrNull, workflowRunWorkCols, workWhere, type IWorkScope } from './authz.js';
 // What each workflow is working on and has lined up (ADR 0015). Read-only;
 // dispatch itself lives in `workflow-engine.ts` (`tickWorkflowDispatch`).
 
@@ -150,7 +150,7 @@ export interface IDashboardPipelines {
 // Tasks waiting for dispatch: `ready` (and `draft`, only to feed `unassigned`)
 // with no live run. Listed in the same order dispatch picks them (`dispatchOrder`),
 // with the Tasks dispatch skips for now among them (`taskWaitReasons` says why).
-function waitingTasks(projectId?: string, visible: readonly string[] | null = null) {
+function waitingTasks(projectId?: string, visible: readonly string[] | null = null, work: IWorkScope | null = null) {
     let q = db
         .selectFrom('items_live as i')
         .where('i.type', '=', 'task')
@@ -172,10 +172,10 @@ function waitingTasks(projectId?: string, visible: readonly string[] | null = nu
         );
     if (projectId) q = q.where('i.project_id', '=', projectId);
     q = scopeProjects(q, 'i.project_id', visible);
-    return q;
+    return q.where(workWhere(work, ...itemWorkCols('i')));
 }
 
-function liveRuns(workflowIds: string[], visible: readonly string[] | null = null) {
+function liveRuns(workflowIds: string[], visible: readonly string[] | null = null, work: IWorkScope | null = null) {
     return workflowIds.length === 0
         ? Promise.resolve([])
         : db
@@ -187,6 +187,7 @@ function liveRuns(workflowIds: string[], visible: readonly string[] | null = nul
               .where('wr.parent_workflow_run_id', 'is', null)
               .where('wr.status', 'in', LIVE)
               .$call((q) => scopeProjectsOrNull(q, 'wr.project_id', visible))
+              .where(workWhere(work, ...workflowRunWorkCols('wr')))
               .orderBy('wr.started_at', 'asc')
               .execute()
               .then((rows) => rows.map((r) => asRunSummary(r as never)));
@@ -194,7 +195,12 @@ function liveRuns(workflowIds: string[], visible: readonly string[] | null = nul
 
 export const workflowQueueService = {
     /** `viewer` fills the hint maps; without one (tests, internal callers) they are left out. */
-    async get(projectId?: string, visible: readonly string[] | null = null, viewer?: { id: string | null; orgAdmin: boolean }): Promise<IWorkflowQueue> {
+    async get(
+        projectId?: string,
+        visible: readonly string[] | null = null,
+        viewer?: { id: string | null; orgAdmin: boolean },
+        work: IWorkScope | null = null,
+    ): Promise<IWorkflowQueue> {
         // Sub-task workflows only run inside a Task's run, so they never queue.
         const workflows = (await workflowsService.list(projectId, visible)).filter(
             (w) => w.input_kind !== 'sub_task'
@@ -202,8 +208,8 @@ export const workflowQueueService = {
         const ids = workflows.map((w) => w.id);
 
         const [runs, taskRows] = await Promise.all([
-            liveRuns(ids, visible).then((rs) => runsForViewer(rs, viewer ?? { id: null, orgAdmin: false })),
-            waitingTasks(projectId, visible).selectAll('i').$call(dispatchOrder).execute(),
+            liveRuns(ids, visible, work).then((rs) => runsForViewer(rs, viewer ?? { id: null, orgAdmin: false })),
+            waitingTasks(projectId, visible, work).selectAll('i').$call(dispatchOrder).execute(),
         ]);
         const tasks = taskRows.map((r) => rowToTask(r as never));
 
@@ -239,14 +245,18 @@ export const workflowQueueService = {
      * waiting Task: on a large backlog `get()` is hundreds of KB of Tasks the
      * panel only counts.
      */
-    async dashboardSummary(visible: readonly string[] | null = null, viewer: { id: string | null; orgAdmin: boolean } = { id: null, orgAdmin: false }): Promise<IDashboardPipelines> {
+    async dashboardSummary(
+        visible: readonly string[] | null = null,
+        viewer: { id: string | null; orgAdmin: boolean } = { id: null, orgAdmin: false },
+        work: IWorkScope | null = null,
+    ): Promise<IDashboardPipelines> {
         const workflows = (await workflowsService.list(undefined, visible)).filter(
             (w) => w.input_kind !== 'sub_task'
         );
         const byId = new Map(workflows.map((w) => [w.id, w]));
         const [runs, counts] = await Promise.all([
-            liveRuns(workflows.map((w) => w.id), visible).then((rs) => runsForViewer(rs, viewer)),
-            waitingTasks(undefined, visible)
+            liveRuns(workflows.map((w) => w.id), visible, work).then((rs) => runsForViewer(rs, viewer)),
+            waitingTasks(undefined, visible, work)
                 .select(['i.workflow_id', 'i.status'])
                 .select(({ fn }) => fn.countAll<string>().as('n'))
                 .groupBy(['i.workflow_id', 'i.status'])
