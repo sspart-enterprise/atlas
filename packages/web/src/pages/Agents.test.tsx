@@ -1647,6 +1647,10 @@ describe('Agents page — sorting, badges and guards', () => {
         const createButtons = screen.getAllByRole('button', { name: /create|add agent/i });
         fireEvent.click(createButtons.at(-1)!);
         expect(await screen.findByLabelText(/agent name/i)).toBeInTheDocument();
+        // Each picker is named by its label, not just captioned by it.
+        expect(screen.getByRole('combobox', { name: 'Category' })).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'CLI' })).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'Model' })).toBeInTheDocument();
     });
 
     it('says the agent could not be added when the failure carries no message', async () => {

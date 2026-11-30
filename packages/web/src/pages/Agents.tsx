@@ -549,8 +549,9 @@ export function Agents() {
                         autoFocus
                     />
                     <FormControl fullWidth>
-                        <InputLabel>Category</InputLabel>
+                        <InputLabel id="add-agent-category">Category</InputLabel>
                         <Select
+                            labelId="add-agent-category"
                             value={newAgent.category}
                             label="Category"
                             onChange={(e) =>
@@ -568,8 +569,9 @@ export function Agents() {
                     </FormControl>
                     <Box sx={{ display: 'flex', gap: 3 }}>
                         <FormControl fullWidth>
-                            <InputLabel>CLI</InputLabel>
+                            <InputLabel id="add-agent-cli">CLI</InputLabel>
                             <Select
+                                labelId="add-agent-cli"
                                 value={newAgent.cli}
                                 label="CLI"
                                 onChange={(e) =>
