@@ -438,6 +438,8 @@ describe('GET /api/tasks/:id/transcripts — audited export', () => {
         await seedRun('run-s-cccccccc', 'ATL-2', stored[2] ?? '', '2026-01-03T00:00:00Z');
         await seedRun('run-q', 'ATL-1', null, '2026-01-04T00:00:00Z');
         await seedRun('run-u', 'ATL-3', 'other task', '2026-01-01T00:00:00Z');
+        // The viewer's own Tasks: another member's would be 404 to them (ADR 0058).
+        await testDb.updateTable('items').set({ owner_user_id: view.user.id }).where('project_id', '=', 'p1').where('type', '=', 'task').execute();
     });
 
     it('e) zips every run of the Task and its Sub-tasks with a manifest', async () => {

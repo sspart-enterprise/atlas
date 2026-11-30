@@ -54,3 +54,7 @@ None.
 
 ## Coming soon on this page
 - None.
+
+## Whose work (ADR 0058)
+
+- The item counts and the Tasks table (`/project/:id/tasks`) list only Tasks in the viewer's work scope, not other members' Tasks at $0: a member sees their own Tasks and runs plus every project they (or anyone below them in the reporting line) are project admin of; project and org admins see the whole project / everything. The page has no control for it; the API scopes the rows.

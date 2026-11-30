@@ -2,6 +2,7 @@ import type { SSEEvent } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { busBroadcast, busHooks, onBus } from './replica-bus.js';
 import { runProject } from './transcript-search.js';
+import { workProjectIds } from './authz.js';
 
 // SSE filtering. The open streams and who each may hear live here,
 // apart from routes/events.ts (the route and `broadcastSSE`), so the scope
@@ -15,13 +16,22 @@ import { runProject } from './transcript-search.js';
  *   { userId }    — that user only
  *   'org'         — every signed-in user (org library changes everyone reads)
  *   'admins'      — org admins only
+ *   { work }      — one item's or run's: its owner, the admins of its project
+ *                   (and up their reporting line) and org admins (ADR 0058)
  */
-export type SseScope = { projectId: string } | { userId: string } | 'org' | 'admins';
+export type SseScope =
+    | { projectId: string }
+    | { userId: string }
+    | { work: { ownerUserId: string | null; projectId: string | null } }
+    | 'org'
+    | 'admins';
 
 export interface IStream {
     userId: string;
     orgAdmin: boolean;
     projects: Set<string>;
+    /** Projects whose every item and run this stream hears (`workProjectIds`). */
+    workProjects: Set<string>;
     send: (event: SSEEvent) => void;
     close: () => void;
 }
@@ -32,6 +42,10 @@ function reaches(s: IStream, scope: SseScope): boolean {
     if (scope === 'org') return true;
     if (scope === 'admins') return s.orgAdmin;
     if ('userId' in scope) return s.userId === scope.userId;
+    if ('work' in scope) {
+        const w = scope.work;
+        return s.orgAdmin || (w.ownerUserId !== null && w.ownerUserId === s.userId) || (w.projectId !== null && s.workProjects.has(w.projectId));
+    }
     return s.orgAdmin || s.projects.has(scope.projectId);
 }
 
@@ -50,6 +64,7 @@ export async function loadScope(s: IStream): Promise<void> {
     s.orgAdmin = user.org_role === 'admin';
     const rows = await db.selectFrom('project_access').select('project_id').where('user_id', '=', s.userId).execute();
     s.projects = new Set(rows.map((r) => r.project_id));
+    s.workProjects = new Set(s.orgAdmin ? [] : await workProjectIds(s.userId));
 }
 
 async function refreshLocal(userId: string): Promise<void> {
@@ -96,11 +111,16 @@ export function projectScope(projectId: string | null | undefined): SseScope {
 
 // The lookups below never reject: an event nobody can place goes to admins.
 
-/** For an item-scoped event: the item's project. */
+/** For an item-scoped event: its owner (a sub-task's Task owner) and its project's admins. */
 export async function itemScope(itemId: string): Promise<SseScope> {
     try {
-        const row = await db.selectFrom('items').select('project_id').where('id', '=', itemId).executeTakeFirst();
-        return row ? { projectId: row.project_id } : 'admins';
+        const row = await db
+            .selectFrom('items as i')
+            .leftJoin('items as p', 'p.id', 'i.parent_id')
+            .select(['i.project_id', (eb) => eb.fn.coalesce('i.owner_user_id', 'p.owner_user_id').as('owner')])
+            .where('i.id', '=', itemId)
+            .executeTakeFirst();
+        return row ? { work: { ownerUserId: row.owner, projectId: row.project_id } } : 'admins';
     } catch {
         return 'admins';
     }
@@ -116,11 +136,19 @@ export async function cliSessionScope(id: string): Promise<SseScope> {
     }
 }
 
-/** A run's live output goes where its transcript is readable: its Task's project, else its own (D12). */
+/** A run's live output goes where its transcript is readable: who triggered it (else its Task's owner) and the admins of its project (D12). */
 export async function runScope(runId: string): Promise<SseScope> {
     try {
         const project = await runProject(runId);
-        return project === undefined ? 'admins' : projectScope(project);
+        if (project === undefined) return 'admins';
+        const row = await db
+            .selectFrom('agent_runs as r')
+            .leftJoin('items as i', 'i.id', 'r.item_id')
+            .leftJoin('items as p', 'p.id', 'i.parent_id')
+            .select((eb) => eb.fn.coalesce('r.triggered_by_user_id', 'i.owner_user_id', 'p.owner_user_id').as('owner'))
+            .where('r.id', '=', runId)
+            .executeTakeFirst();
+        return { work: { ownerUserId: row?.owner ?? null, projectId: project } };
     } catch {
         return 'admins';
     }

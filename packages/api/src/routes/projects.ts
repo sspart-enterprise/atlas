@@ -9,7 +9,7 @@ import { actingUserId, requireOrgAdmin, requireUser } from '../services/principa
 import { executionMode } from '../services/runner-exec.js';
 import { revealOnRunner } from '../services/runner-local.js';
 import { startSetupTest } from '../services/setup-test.js';
-import { keepVisible, visibleProjectIds } from '../services/authz.js';
+import { keepVisible, visibleProjectIds, workScope } from '../services/authz.js';
 import { projectsService, PrefixCollisionError } from '../services/projects.js';
 import { projectReposService } from '../services/project-repos.js';
 import { projectHealth } from '../services/agent-scorecard.js';
@@ -60,7 +60,7 @@ export async function projectsRoutes(app: FastifyInstance) {
     });
 
     app.get('/api/projects/task-summary', async (req, reply) =>
-        reply.send(keepVisible(await projectsService.taskSummary(), await visibleProjectIds(req), (r) => r.project_id)),
+        reply.send(keepVisible(await projectsService.taskSummary(await workScope(req)), await visibleProjectIds(req), (r) => r.project_id)),
     );
 
     app.get('/api/projects/:id', async (req, reply) => {
@@ -76,7 +76,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         if (!(await projectsService.get(id))) return reply.status(404).send({ error: 'Project not found' });
         const since = new Date(Date.now() - PROJECT_HEALTH_DAYS * 24 * 60 * 60 * 1000).toISOString();
-        return reply.send(await projectHealth(id, since));
+        return reply.send(await projectHealth(id, since, await workScope(req)));
     });
 
     app.post('/api/projects', async (req, reply) => {

@@ -74,3 +74,7 @@ None.
 
 ## Coming soon on this page
 None.
+
+## Whose work (ADR 0058)
+
+- The list, the sidenav badge and `/api/tasks/stats` are scoped by `workScope`: a member sees their own Tasks and runs plus every project they (or anyone below them in the reporting line) are project admin of; project and org admins see the whole project / everything. The page has no control for it; the API scopes the rows. The Assignee chips (All / Assigned to me / AI) are about the agent assignee and stay.

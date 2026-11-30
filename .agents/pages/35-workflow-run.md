@@ -74,3 +74,7 @@ Watch one workflow run move node-by-node: the run's `graph_snapshot` on a read-o
 
 ## Coming soon on this page
 None.
+
+## Whose work (ADR 0058)
+
+- Another member's run answers 404 to a member outside its work scope (owner: its item's owner, else who started it); the workflow's run list is scoped the same way. a member sees their own Tasks and runs plus every project they (or anyone below them in the reporting line) are project admin of; project and org admins see the whole project / everything. The page has no control for it; the API scopes the rows.

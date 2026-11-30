@@ -147,3 +147,7 @@ Procedural-memory editor backed by the `agent_memory` table.
 - **Pages**: [Agents](15-agents.md) — list / card entry; [Queue](13-queue.md) — Full-trace target.
 - **Routes**: `PUT /agents/:id/checklists` — replaces the whole checklist because rows are read and ordered together.
 - **Entities**: `agent`, `agent_checklist_item`, `agent_run`, `cli_model`.
+
+## Whose work (ADR 0058)
+
+- The Runs tab and commit verifications list only runs in the viewer's work scope: a member sees their own Tasks and runs plus every project they (or anyone below them in the reporting line) are project admin of; project and org admins see the whole project / everything. The page has no control for it; the API scopes the rows.

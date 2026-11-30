@@ -1,4 +1,4 @@
-import { runSpendCols, spendScope, spendWhere } from '../services/authz.js';
+import { itemWorkCols, runSpendCols, spendScope, spendWhere, workWhere } from '../services/authz.js';
 import type { FastifyInstance } from 'fastify';
 import { sql, type RawBuilder } from 'kysely';
 import { db } from '../db/kysely-client.js';
@@ -104,7 +104,7 @@ const SummaryWindowSchema = z.object({ window: z.enum(ANALYTICS_WINDOWS).default
  * and sorted by cost. Paged in SQL: the summary needs the top 25 and the
  * "View all" table one page, never the full list.
  */
-async function projectTaskRollup(projectId: string, limit: number, offset: number, seen: RawBuilder<boolean>) {
+async function projectTaskRollup(projectId: string, limit: number, offset: number, seen: RawBuilder<boolean>, owned: RawBuilder<boolean>) {
     const result = await sql<{
         root_id: string;
         root_title: string;
@@ -142,6 +142,8 @@ async function projectTaskRollup(projectId: string, limit: number, offset: numbe
                 ON r.item_id = tree.id AND ${finishedRun('r.status')} AND ${seen}
               LEFT JOIN items_live e ON e.id = tree.root_id
              GROUP BY tree.root_id, e.title
+            -- ADR 0058: a Task in the viewer's work scope, or one with spend of theirs in it.
+            HAVING bool_or(${owned}) OR COUNT(r.id) > 0
         )
         SELECT
             root_id,
@@ -791,6 +793,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
         if (!project) throw new ApiError('not_found', 'Project not found', 404);
         const scope = await spendScope(req);
         const seen = spendWhere(scope, ...runSpendCols('r'));
+        const owned = (a: string) => workWhere(scope, ...itemWorkCols(a));
 
         // One pass: every item in the project, joined to its finished
         // runs. Aggregating in SQL covers the project totals + the
@@ -829,10 +832,10 @@ export async function analyticsRoutes(app: FastifyInstance) {
                   FROM items_live i
                   LEFT JOIN agent_runs r
                     ON r.item_id = i.id AND ${finishedRun('r.status')} AND ${seen}
-                 WHERE i.project_id = ${projectId}
+                 WHERE i.project_id = ${projectId} AND (${owned('i')} OR r.id IS NOT NULL)
                  GROUP BY i.type
             `.execute(db),
-            projectTaskRollup(projectId, 25, 0, seen),
+            projectTaskRollup(projectId, 25, 0, seen, owned('e')),
             // Terminal-session summary scoped to this project. All-time
             // (matches the agent-run rollups above, which are also
             // all-time for the drill-down). Finished sessions only — same
@@ -1020,7 +1023,8 @@ export async function analyticsRoutes(app: FastifyInstance) {
             .executeTakeFirst();
         if (!project) throw new ApiError('not_found', 'Project not found', 404);
 
-        const { rows, total } = await projectTaskRollup(projectId, limit, offset, spendWhere(await spendScope(req), ...runSpendCols('r')));
+        const scope = await spendScope(req);
+        const { rows, total } = await projectTaskRollup(projectId, limit, offset, spendWhere(scope, ...runSpendCols('r')), workWhere(scope, ...itemWorkCols('e')));
 
         return reply.send({ rows, total, page, limit });
     });

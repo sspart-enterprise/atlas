@@ -218,7 +218,8 @@ describe('agent run writes', () => {
         const asUser = (id: string) => rq({ params: { id: 'ar' }, principal: { kind: 'user', user: { id, org_role: 'member' } } } as never);
         const stop = custom('POST /api/run/:id/stop').custom;
         await expect(stop(asUser(alice), user(alice))).resolves.toBeUndefined();
-        await expect(stop(asUser(bob), user(bob))).rejects.toMatchObject({ status: 403 });
+        // Alice's run is outside bob's work scope: 404 before the own-Task rule (ADR 0058).
+        await expect(stop(asUser(bob), user(bob))).rejects.toMatchObject({ status: 404 });
         await expect(custom('DELETE /api/run/:id').custom(asUser(alice), user(alice))).rejects.toMatchObject({ status: 403 });
     });
 
@@ -240,7 +241,7 @@ describe('agent run writes', () => {
     });
 
     it('the run stop check tolerates a run with no item', async () => {
-        await testDb.insertInto('agent_runs').values({ id: 'ar2', agent_id: 'agent-coder', project_id: 'p1', status: 'in_progress' } as never).execute();
+        await testDb.insertInto('agent_runs').values({ id: 'ar2', agent_id: 'agent-coder', project_id: 'p1', status: 'in_progress', triggered_by_user_id: bob } as never).execute();
         await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: bob, role: 'member' }).execute();
         const req = rq({ params: { id: 'ar2' }, principal: { kind: 'user', user: { id: bob, org_role: 'member' } } } as never);
         await expect(custom('POST /api/run/:id/stop').custom(req, user(bob))).resolves.toBeUndefined();

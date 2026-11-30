@@ -360,11 +360,16 @@ describe('authorization matrix', () => {
         expect(leaks).toEqual([]);
     });
 
-    it('lets a viewer read the project and a member write to it', async () => {
+    it('lets a viewer read the project and their own Task, and a member write to theirs (ADR 0058)', async () => {
         await seed();
         expect((await call('GET', '/api/projects/:id', viewer.cookie)).statusCode).toBe(200);
+        // Nobody's Task is outside a viewer's work scope: 404, as for a project they are not in.
+        expect((await call('GET', '/api/tasks/:id', viewer.cookie)).statusCode).toBe(404);
+        await testDb.updateTable('items').set({ owner_user_id: viewer.user.id }).where('id', '=', T).execute();
         expect((await call('GET', '/api/tasks/:id', viewer.cookie)).statusCode).toBe(200);
         await addMember(P, outsider.user.id, 'member');
+        expect((await call('POST', '/api/comments', outsider.cookie)).statusCode).toBe(404);
+        await testDb.updateTable('items').set({ owner_user_id: outsider.user.id }).where('id', '=', T).execute();
         expect((await call('POST', '/api/comments', outsider.cookie)).statusCode).toBe(201);
     });
 

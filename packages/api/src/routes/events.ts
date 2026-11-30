@@ -31,6 +31,7 @@ export async function eventsRoutes(app: FastifyInstance) {
             userId: user.id,
             orgAdmin: user.org_role === 'admin',
             projects: new Set(),
+            workProjects: new Set(),
             send: () => {},
             close: () => {},
         };

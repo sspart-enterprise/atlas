@@ -89,3 +89,7 @@ Both modals are rendered outside the empty/populated branches so they don't unmo
 
 ## Coming soon on this page
 - (none)
+
+## Whose work (ADR 0058)
+
+- Per-project Task counts (`/api/projects/task-summary`) count only Tasks in the viewer's work scope: a member sees their own Tasks and runs plus every project they (or anyone below them in the reporting line) are project admin of; project and org admins see the whole project / everything. The page has no control for it; the API scopes the rows.

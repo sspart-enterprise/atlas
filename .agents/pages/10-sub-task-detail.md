@@ -59,3 +59,7 @@ One sub-task of a Task (ADR 0015). Sub-tasks are never queued for a workflow of 
 
 ## Coming soon on this page
 None.
+
+## Whose work (ADR 0058)
+
+- A sub-task follows its Task's owner: another member's sub-task answers 404 to a member outside its work scope. a member sees their own Tasks and runs plus every project they (or anyone below them in the reporting line) are project admin of; project and org admins see the whole project / everything. The page has no control for it; the API scopes the rows.

@@ -555,7 +555,8 @@ describe('GET /api/workflow-queue wait hints', () => {
         ann = { id: a.user.id, cookie: a.cookie };
         bob = { id: b.user.id, cookie: b.cookie };
         await addMember('p1', ann.id, 'member');
-        await addMember('p1', bob.id, 'member');
+        // A project admin who is not an org admin: sees Ann's Tasks (ADR 0058) and reads the non-owner copy.
+        await addMember('p1', bob.id, 'admin');
         await workflow('wf-dev', 'p1');
     });
     afterEach(() => {
@@ -646,7 +647,8 @@ describe('park hints on live runs, per viewer', () => {
         ann = { id: a.user.id, cookie: a.cookie };
         bob = { id: b.user.id, cookie: b.cookie };
         await addMember('p1', ann.id, 'member');
-        await addMember('p1', bob.id, 'member');
+        // A project admin who is not an org admin: sees Ann's Tasks (ADR 0058) and reads the non-owner copy.
+        await addMember('p1', bob.id, 'admin');
         await workflow('wf-dev', 'p1');
         await insertItem({ id: 'ATL-1', type: 'task', project_id: 'p1', title: 'Parked', status: 'waiting_for_info' });
         await insertItem({ id: 'ATL-2', type: 'task', project_id: 'p1', title: 'Parked 2', status: 'waiting_for_info' });
