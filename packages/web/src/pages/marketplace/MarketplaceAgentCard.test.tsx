@@ -42,7 +42,7 @@ describe('MarketplaceAgentCard', () => {
         expect(screen.getByText(/v3/)).toBeInTheDocument();
         expect(screen.queryByText(/Installed/)).not.toBeInTheDocument();
         expect(screen.queryByText(/Upgrade/)).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Add Coder' })).toBeInTheDocument();
     });
 
     it('renders Installed chip when is_installed but no upgrade', () => {
@@ -93,7 +93,7 @@ describe('MarketplaceAgentCard', () => {
         renderWithProviders(
             <MarketplaceAgentCard agent={makeSummary()} onOpen={onOpen} onAfterInstall={() => {}} />
         );
-        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add Coder' }));
         expect(screen.getByText(/add coder to your agents/i)).toBeInTheDocument();
         expect(onOpen).not.toHaveBeenCalled();
     });
@@ -186,7 +186,7 @@ describe('MarketplaceAgentCard', () => {
             />
         );
         // Open modal
-        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add Coder' }));
         await waitFor(() =>
             expect(screen.getByText(/add coder to your agents/i)).toBeInTheDocument()
         );
@@ -272,7 +272,7 @@ describe('MarketplaceAgentCard', () => {
             />
         );
         // Open the AddFromMarketplaceModal
-        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add Coder' }));
         await waitFor(() =>
             expect(screen.getByText(/add coder to your agents/i)).toBeInTheDocument()
         );
@@ -311,7 +311,7 @@ describe('MarketplaceAgentCard', () => {
                 onAfterInstall={onAfterInstall}
             />
         );
-        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add Coder' }));
         await waitFor(() =>
             expect(screen.getByText(/add coder to your agents/i)).toBeInTheDocument()
         );
@@ -342,7 +342,7 @@ describe('MarketplaceAgentCard', () => {
                 onAfterInstall={onAfterInstall}
             />
         );
-        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add Coder' }));
         await waitFor(() =>
             expect(screen.getByText(/add coder to your agents/i)).toBeInTheDocument()
         );
@@ -360,7 +360,7 @@ describe('MarketplaceAgentCard', () => {
         // a synthetic event from within a mocked modal descendant. We test the
         // branch indirectly: clicking the Add button opens the modal (portal)
         // and the card click handler must NOT fire onOpen for that event.
-        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add Coder' }));
         expect(onOpen).not.toHaveBeenCalled();
         expect(container).toBeTruthy();
     });
@@ -388,7 +388,7 @@ describe('MarketplaceAgentCard — failed installs and closing', () => {
                 <Toast />
             </>
         );
-        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add Coder' }));
     }
 
     it('says why an install failed when it is not a slug clash', async () => {
@@ -430,7 +430,7 @@ describe('MarketplaceAgentCard — failed installs and closing', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
         await waitFor(() => expect(screen.queryByText(/add coder to your agents/i)).not.toBeInTheDocument());
 
-        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add Coder' }));
         fireEvent.click(await screen.findByRole('button', { name: /add to my agents/i }));
         await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled());
         fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });

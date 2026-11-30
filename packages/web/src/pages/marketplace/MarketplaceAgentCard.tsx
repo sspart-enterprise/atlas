@@ -265,6 +265,7 @@ export function MarketplaceAgentCard({
                         size="small"
                         variant="contained"
                         disabled={installing}
+                        aria-label={`Add ${agent.name}`}
                         onClick={(e) => {
                             e.stopPropagation();
                             openAdd();

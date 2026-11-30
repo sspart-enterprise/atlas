@@ -395,7 +395,7 @@ describe('Marketplace page — selection, navigation and the workflows header', 
             )
         );
         mountRoutes();
-        fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Add Coder' }));
         fireEvent.click(await screen.findByRole('button', { name: /add to my agents/i }));
         expect(await screen.findByText('Installed agent page')).toBeInTheDocument();
     });
