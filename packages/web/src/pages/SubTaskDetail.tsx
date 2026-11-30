@@ -114,8 +114,9 @@ export function SubTaskDetail() {
         );
     }
 
-    // The Task owner the sub-task inherited, not the viewer.
-    const owner = people?.find((u) => u.id === subTask.owner_user_id);
+    // The sub-task's owner, else its Task's (ADR 0058), never the viewer.
+    const ownerId = subTask.owner_user_id ?? parentTask?.owner_user_id;
+    const owner = people?.find((u) => u.id === ownerId);
     const ownerName = owner?.display_name ?? currentUser?.display_name ?? '';
     const ownerAccent = owner?.accent_color ?? currentUser?.accent_color ?? ATLAS_PALETTE.slate;
 
@@ -298,6 +299,8 @@ export function SubTaskDetail() {
                     agents={agents}
                     onOpenPicker={canWrite ? setPickerMode : undefined}
                     allowAddTestLink
+                    ownerName={ownerName}
+                    ownerAccent={ownerAccent}
                 />
 
                 <ConversationCard

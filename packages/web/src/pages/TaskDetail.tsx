@@ -524,6 +524,8 @@ export function TaskDetail() {
                     externalLinks={full?.external_links}
                     agents={agents}
                     onOpenPicker={canWrite ? setPickerMode : undefined}
+                    ownerName={ownerName}
+                    ownerAccent={ownerAccent}
                 />
 
                 <ConversationCard
