@@ -21,6 +21,14 @@ Connecting Jira meant pasting a site URL, an email and an API token from id.atla
 ## Consequences
 
 - A person's Jira sync and comments use their own Atlassian identity with no token to paste. The API-token path stays for sites where an org can't register a 3LO app.
-- Disconnect deletes the row; it does not revoke the grant at the provider.
+- Disconnect deletes the row. GitHub's grant is also revoked there (amendment below); Atlassian's stays listed under the person's Atlassian account → Connected apps until they remove it.
 - Atlassian's PKCE support is assumed: if it rejects `code_verifier`, drop it from the Atlassian leg only.
 - The callback must be reached with the session cookie (`SameSite=Lax` is sent on the provider's top-level redirect), so it is a `user` route, not a public one.
+
+## Amendments, 2026-11-30
+
+- **Revoke on disconnect.** `DELETE /api/me/connections/github` first calls `DELETE https://api.github.com/applications/<client id>/grant` (Basic client id:secret, the stored token in the body, 10 s), so Atlas leaves the person's Authorized OAuth Apps. 204 or 404 counts as revoked; a failure is ignored and the row goes anyway. Atlassian has no revoke endpoint for 3LO apps: the toast tells the person to remove Atlas under their Atlassian account → Connected apps.
+- **Audit.** `oauth_app.update` (target `org_settings`, the field names sent, never a secret), `connection.add` and `connection.remove` (target `user_connection` `<user id>:<provider>`; `provider`, and `revoked` on remove). They are in the Admin → Audit log filter.
+- **Runner checks.** `GET /api/runner/github-token` also returns `login` (the connection's account name), which `atlas-runner configure` prints after `gh auth login`. `GET /api/runner/connections` (rule `runner`) returns `{ atlassian, github }`, each `{ connected, account_name }`, no tokens; the wizard uses it to say whether Jira is connected before it offers to start the runner.
+- **My GitHub in Add repo.** `GET /api/me/connections/github/repos?q=` (rule `user`) lists the repos the caller's own grant sees, in the same `IRepoListResult` as `/api/credentials/:id/repos`. The Add repo picker shows a **This credential / My GitHub** toggle when GitHub is connected. Browsing only: the repo is still verified, linked and pushed with the dialog's org credential, so a repo that credential cannot read is refused.
+- **ORDER BY in personal Jira queries.** `personalJql` lifts a trailing `ORDER BY` out of both the source scope and the member's query and appends one at the end (the member's wins), since JQL allows it only last. See the 0016 amendment.

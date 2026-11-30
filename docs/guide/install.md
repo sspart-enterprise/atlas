@@ -41,7 +41,7 @@ Answer its questions (the defaults are fine), open the link it prints, approve i
 starting the runner. If your AI CLI is not signed in yet, sign in before you start it
 (`claude auth login`, `codex login`, `copilot` then `/login`, run `gemini` once, or `opencode auth login`). *You should see* the
 runner **Online** on **My runners**; its page (click its name) lists your CLI with its version (the
-Login column reads "Login not checked" for the AI CLIs) and the toolchains it found.
+Login column reads "Logged in" for Claude Code and "Login not checked" for the other AI CLIs) and the toolchains it found.
 
 **3. First PR (5 minutes).** Follow the **Get started** checklist on the Dashboard: add your repository
 as a project. A new server has no **Quick change** workflow yet: the checklist's **Add Quick change**
@@ -307,15 +307,18 @@ atlas-runner configure --url https://atlas.acme.com
     your Atlas GitHub connection (**Preferences → Connections**; the token goes to
     `gh auth login --with-token` on stdin and is never shown, then `gh auth setup-git`), or to run
     `gh auth login` for you.
-  - **AI CLI**: lists which of claude, copilot, codex, gemini and opencode it found; with none it
-    tells you how to install Claude Code (`claude`, then `/login`).
+  - **AI CLI**: lists which of claude, copilot, codex, gemini and opencode it found, each logged in,
+    not logged in (with how to log in) or login not checked; only Claude Code is checked
+    (`claude auth status`). With none it tells you how to install Claude Code (`claude`, then `/login`).
   - **Machine-only variables**: `KEY=VALUE` lines until a blank one, appended to `~/.atlas-runner/<name>/env`.
 - Scripts and CI pass every flag (`--url`, `--name`, `--workspace`, optional `--proxy-port`) and get
   no questions; without a terminal, a missing flag prints the usage and exits 1, as before.
 - `configure` prints a code and a link to `/runners/connect`. Open it while signed in and approve it
   **as yourself** (not as a shared runner, for your own machine): the runner is now yours, and its
-  token is saved under `~/.atlas-runner/<name>/`. It then reminds you to connect Jira once at
-  `/settings?tab=connections` and offers to start the runner; later, start it with
+  token is saved under `~/.atlas-runner/<name>/`. It then checks your Atlassian connection: "Jira is
+  connected as <account>.", or "Jira is not connected. Connect it once in Atlas:
+  <url>/settings?tab=connections" (an older server without `/api/runner/connections` gets the plain
+  reminder), and offers to start the runner; later, start it with
   `atlas-runner run --name <name>`.
 - `run` connects outbound over one WebSocket to `wss://<your server>/api/runners/connect`, so the
   machine needs no inbound port. The runner shows **Online** on My runners, with the CLIs it found.
@@ -378,7 +381,8 @@ atlas-runner configure --url https://atlas.acme.com
   the toolchains, labels and slots, the env-file key names (never values), its checkouts and recent
   runs. **Re-check** probes again after you install a tool or edit the env file. The owner edits the
   labels of a personal runner there; labels are a routing hint, not a security boundary (ADR 0049).
-  Login state reads **Login not checked** until the per-CLI checks land (see the pilot checklist, P12).
+  Claude Code's login is checked with `claude auth status`; the other AI CLIs read **Login not checked**
+  until their checks land (see the pilot checklist, P12).
 
 ### Shared runners (always-on)
 

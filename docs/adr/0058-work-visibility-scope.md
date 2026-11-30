@@ -30,6 +30,12 @@ Org admins, and runs nobody started, see everything. A run token reads as its ru
 
 - An unowned Task (no `owner_user_id`) is visible only to project admins.
 - A project `viewer` who owns nothing sees an empty project.
-- Run status pings still go to the whole project. These are `run_queued` and `agent_status`, sent with `projectScope` from `agent-runner*.ts`, and they carry ids and status only. Create-time `counts_changed` pings also still go project-wide. Ceiling: a member's client refetches on someone else's run starting. The fix is to switch those call sites to `runScope`, which needs the run row to exist first.
+- Create-time `counts_changed` pings still go project-wide (ids only). Ceiling: a member's client refetches counts when someone else creates a Task. (Run status pings closed in the amendment below.)
 - A manager's reporting-line reach is through projects their reports *admin*, as for spend. A report's own Tasks in a project the report merely belongs to are not included.
 - A change to `users.manager_id` does not refresh open SSE streams. They pick it up on reconnect.
+
+## Amendment: run live events, 2026-11-30
+
+`run_queued`, `agent_status` and the setup-result event were still sent with `projectScope`, so every project member's client heard about everyone's runs. They now use `runStartScope(triggeredBy, itemId, projectId)` in `services/sse-streams.ts`: who triggered the run, else its item's owner (`itemScope`), with the project's admins, the same audience as `runScope` but without needing the run row. `agent-runner.ts` and `agent-runner-remote.ts` compute it once per run and reuse the promise so the run's events keep their order. Run-now's `run_queued` in `routes/run.ts` is sent after its INSERT and uses `runScope(runId)`. Covered in `routes/events.test.ts`.
+
+The task list's Reporter / Assignee chips (`TaskTable`, `MobileTaskList`) now name each row's Task owner (`owner_user_id`), not the viewer, since an admin's list holds other people's Tasks.

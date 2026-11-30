@@ -26,7 +26,8 @@ src/
 ├── wizard.ts      → interactive `configure` (flags missing + a TTY): questions, then git identity / gh+glab /
 │                    AI CLI checks with fixes, machine variables, the device-code flow above, then
 │                    "Start the runner now?". All I/O injected (`IWizardDeps`); cli.ts supplies the terminal.
-│                    gh's token from `GET /api/runner/github-token` goes to `gh auth login --with-token` on stdin only
+│                    gh's token from `GET /api/runner/github-token` goes to `gh auth login --with-token` on stdin only;
+│                    Jira's state from `GET /api/runner/connections` (no tokens) is printed before the start prompt
 ├── config.ts      → config file load/save (ATLAS_RUNNER_HOME moves the root)
 ├── env-file.ts    → the runner's env file (~/.atlas-runner/<name>/env): parse, 0600 check, withJobEnv for every
 │                    spawn, and the masks applied to everything the runner reports (ADR 0049)
@@ -42,7 +43,7 @@ src/
 ├── oneshot.ts     → `prompt.oneshot` (memory regeneration, test judge); simulated when AI is off
 ├── local-rpc.ts   → `local.rpc`: fs.list/stat/join/home (folder picker), reveal, gh.prView (gh, or `glab api` for GitLab)
 ├── repo-op.ts     → `repo.op`: agent-test workspace open/collect, test check script, setupTest (a setup script in a throwaway worktree, streamed)
-└── probe.ts       → capabilities reported in hello
+└── probe.ts       → capabilities reported in hello (AI CLI logins via `LOGIN_CHECKS`: only `claude auth status` so far; the rest report null)
 ```
 
 CLI argv comes from `CLI_DIALECTS` in `@atlas/shared`; per-dialect disk paths are the `Record<CliDialect, …>` tables in `terminal.ts` (`TRANSCRIPT_FILES`) and `configure.ts` (`MCP_CONFIG_FILE`).

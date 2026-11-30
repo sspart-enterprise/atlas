@@ -178,7 +178,7 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 - A real SAML IdP and SCIM client (Okta, Entra ID) — mocked by `_mock-saml.ts` and `_scim-requests.ts`.
 - Windows PowerShell 5.1 setup scripts, and `scripts/bootstrap.ps1`.
 - Load: runner latency over a real WAN and corporate proxies, a managed Postgres's NOTIFY and connection limits, and the customer's real Task mix — in-house numbers are in section 8.
-- Real CLI login checks on each OS (Task 3's spike covers one machine, and was deferred to pilot P12): `LOGIN_CHECKS` ships empty, so the four AI CLIs read "Login not checked".
+- Real CLI login checks on each OS (Task 3's spike covers one machine, and was deferred to pilot P12): `LOGIN_CHECKS` holds only `claude: ['auth','status']` (verified on Claude Code 2.1, one machine), so the other AI CLIs read "Login not checked".
 - A customer's own runner machine with its toolchain and proxy in the env file (pilot P12).
 
 ## Last run
