@@ -530,6 +530,7 @@ function VersionHistoryCard({
                                             <Box
                                                 onClick={() => onRevert(row.version)}
                                                 {...keyActivate(() => onRevert(row.version))}
+                                                aria-label={`Revert to v${row.version}`}
                                                 sx={{
                                                     display: 'inline-flex',
                                                     alignItems: 'center',

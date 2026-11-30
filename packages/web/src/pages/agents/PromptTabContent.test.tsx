@@ -258,8 +258,8 @@ describe('PromptTabContent', () => {
         );
         renderWithProviders(<PromptTabContent agent={agentV2} />);
         await waitFor(() => expect(screen.getByText('owner')).toBeInTheDocument());
-        await waitFor(() => expect(screen.getByText('Revert')).toBeInTheDocument());
-        await userEvent.click(screen.getByText('Revert'));
+        // Named by its version, so two Revert links don't read the same.
+        await userEvent.click(await screen.findByRole('button', { name: 'Revert to v1' }));
         await waitFor(() => expect(reverted).toBe(true));
     });
 
