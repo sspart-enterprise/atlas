@@ -27,6 +27,8 @@ export interface IScreenState {
     feed(data: string, onParsed: () => void): void;
     whenFlushed(cb: () => void): void;
     snapshot(): string;
+    /** The rows on screen right now, as plain text. */
+    visibleText(): string;
     dispose(): void;
 }
 
@@ -51,6 +53,13 @@ export function createScreenState(cols: number, rows: number, windowsPty?: IWind
         },
         snapshot() {
             return disposed ? '' : serialize.serialize({ scrollback: SCROLLBACK_ROWS });
+        },
+        visibleText() {
+            if (disposed) return '';
+            const buf = term.buffer.active;
+            const lines: string[] = [];
+            for (let y = buf.viewportY; y < buf.viewportY + rows; y++) lines.push(buf.getLine(y)?.translateToString(true) ?? '');
+            return lines.join('\n');
         },
         dispose() {
             if (disposed) return;

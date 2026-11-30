@@ -601,6 +601,12 @@ function attachPtyToEntry(entry: SessionEntry, pty: IPty): void {
     });
 }
 
+// Claude asks whether to trust a folder it has not seen before its prompt box appears. Typed
+// text plus Enter would answer that menu instead ("No, exit" ends the session), so the initial
+// prompt waits until the person has answered it.
+const TRUST_PROMPT = /trust this folder|trust the files in this folder/i;
+const trustPromptShowing = (entry: SessionEntry): boolean => TRUST_PROMPT.test(entry.screen?.visibleText() ?? '');
+
 export function startSession(input: StartSessionInput): void {
     if (SESSIONS.has(input.sessionId)) {
         throw new CliSessionSpawnError('already_running', `Session ${input.sessionId} is already attached.`);
@@ -655,7 +661,15 @@ export function startSession(input: StartSessionInput): void {
         // this timer is pending, the WS input handler queues user keystrokes
         // so they don't interleave with the auto-write.
         const prompt = input.initialPrompt!;
-        setTimeout(() => {
+        const typePrompt = (): void => {
+            if (entry.pty && trustPromptShowing(entry)) {
+                // Let the person's keys through to answer it, then type once it is gone.
+                entry.autoPromptPending = false;
+                for (const chunk of entry.pendingInputQueue) entry.pty.write(chunk);
+                entry.pendingInputQueue.length = 0;
+                setTimeout(typePrompt, 500);
+                return;
+            }
             if (entry.pty) entry.pty.write(prompt);
             // Enter as its own write, a beat later: sent with the text, the
             // CLI reads the burst as a paste and the \r as a newline in it,
@@ -669,7 +683,8 @@ export function startSession(input: StartSessionInput): void {
                 }
                 entry.pendingInputQueue.length = 0;
             }, 500);
-        }, 1_500);
+        };
+        setTimeout(typePrompt, 1_500);
     }
 }
 

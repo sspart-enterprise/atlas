@@ -30,7 +30,9 @@ beforeAll(() => {
         [
             "process.stdout.write('READY ' + process.argv.slice(2).join(' ') + ' base=' + (process.env.ANTHROPIC_BASE_URL ?? '-') + ' tok=' + (process.env.ATLAS_RUN_TOKEN ?? '-') + ' mcp=' + (process.env.ATLAS_MCP_URL ?? '-') + '\\r\\n');",
             'process.stdin.setRawMode?.(true);',
-            "process.stdin.on('data', (d) => { const s = d.toString(); process.stdout.write('GOT:' + JSON.stringify(s) + '\\r\\n'); if (s.includes('q')) process.exit(7); });",
+            // FAKE_TRUST: Claude's trust-this-folder menu first; Enter answers it and clears the screen.
+            "let trusting = !!process.env.FAKE_TRUST; if (trusting) process.stdout.write('Is this a project you trust?\\r\\n> 1. Yes, I trust this folder\\r\\n  2. No, exit\\r\\n');",
+            "process.stdin.on('data', (d) => { const s = d.toString(); if (trusting) { if (s.includes('\\r')) { trusting = false; process.stdout.write('\\x1b[2J\\x1b[HTRUSTED\\r\\n'); } else process.stdout.write('MENU-GOT:' + JSON.stringify(s) + '\\r\\n'); return; } process.stdout.write('GOT:' + JSON.stringify(s) + '\\r\\n'); if (s.includes('q')) process.exit(7); });",
         ].join('\n'),
     );
     for (const name of ['fake-claude', 'fake-copilot', 'fake-codex']) {
@@ -165,6 +167,27 @@ describe('terminal host', () => {
         h.input(id, 'ignored');
         h.attach(id, 'late');
         expect(status(id, 'not_live')).toMatchObject({ viewer: 'late' });
+    });
+
+    it('holds the initial prompt while Claude asks to trust the folder, then types it', async () => {
+        process.env['FAKE_TRUST'] = '1';
+        try {
+            const { h, seen } = host();
+            const id = 'sess-trust-abcdef';
+            await h.run(start({ session_id: id, cli_session_id: 'cli-t', initial_prompt: 'hello there', session_token: 'ats_t' }));
+            h.attach(id, 'v');
+            await until(() => seen('v').includes('trust this folder'));
+            await new Promise((r) => setTimeout(r, 2_500));
+            // Neither the prompt nor its Enter reached the menu.
+            expect(seen('v')).not.toContain('MENU-GOT');
+            expect(seen('v')).not.toContain('TRUSTED');
+            h.input(id, '\r');
+            await until(() => seen('v').includes('TRUSTED'));
+            await until(() => seen('v').includes('GOT:"hello there"'));
+            await h.run({ action: 'kill', session_id: id, cli: 'claude', cli_session_id: 'cli-t', cwd: root });
+        } finally {
+            delete process.env['FAKE_TRUST'];
+        }
     });
 
     it('resumes Copilot through cmd.exe, runs Ollama against its base URL, and pause / killAll end PTYs', async () => {
