@@ -27,7 +27,7 @@ function caps(over: Partial<IRunnerCapabilities>, loggedIn: Partial<IRunnerCapab
 }
 
 /** Scripted answers in order; every question and log line recorded. */
-function harness(answers: string[], probe: IRunnerCapabilities, tokenStatus = 200) {
+function harness(answers: string[], probe: IRunnerCapabilities, tokenStatus = 200, jira = true) {
     const questions: string[] = [];
     const lines: string[] = [];
     const shCalls: Array<{ cmd: string; args: string[]; opts?: { input?: string; interactive?: boolean } }> = [];
@@ -37,8 +37,11 @@ function harness(answers: string[], probe: IRunnerCapabilities, tokenStatus = 20
         const u = String(input);
         if (u.startsWith('http://down')) throw new Error('ECONNREFUSED');
         if (u.endsWith('/api/health')) return Response.json({ status: 'ok', service: u.includes('other') ? 'nginx' : 'atlas-api' });
-        expect(u).toBe('http://atlas.test/api/runner/github-token');
         expect(new Headers(init?.headers).get('authorization')).toBe('Bearer atrn_x');
+        if (u === 'http://atlas.test/api/runner/connections') {
+            return Response.json({ atlassian: { connected: jira, account_name: jira ? 'Ada L' : null }, github: { connected: tokenStatus === 200, account_name: null } });
+        }
+        expect(u).toBe('http://atlas.test/api/runner/github-token');
         return tokenStatus === 200 ? Response.json({ token: TOKEN, login: 'ada' }) : new Response('{}', { status: tokenStatus });
     });
     const deps: IWizardDeps = {
@@ -108,7 +111,7 @@ describe('interactive atlas-runner configure', () => {
         expect(out).toContain('\n    Open http://atlas.test/runners/connect and enter code  ABCD-1234\n');
         expect(out).toContain('approve it as yourself, not as a shared runner');
         expect(out).toContain('✓ gh is logged in as ada.');
-        expect(out).toContain('Connect Jira once in Atlas: http://atlas.test/settings?tab=connections');
+        expect(out).toContain('✓ Jira is connected as Ada L.');
         expect(out).not.toContain(TOKEN);
 
         expect(h.shCalls).toContainEqual({ cmd: 'git', args: ['config', '--global', 'user.name', 'Ada Lovelace'] });
@@ -122,7 +125,7 @@ describe('interactive atlas-runner configure', () => {
     });
 
     it('with some flags: asks only the rest, points at Connections when GitHub is not connected, and starts', async () => {
-        const h = harness(['', 'y', '', ''], caps({ git: false, glab: true }, { gh: false, glab: true }), 404);
+        const h = harness(['', 'y', '', ''], caps({ git: false, glab: true }, { gh: false, glab: true }), 404, false);
         await runWizard({ url: 'http://atlas.test', name: 'desk', workspace: join(root, 'ws-b'), proxyPort: 0 }, h.deps);
 
         expect(h.questions).toEqual([
@@ -137,6 +140,7 @@ describe('interactive atlas-runner configure', () => {
         expect(out).toContain('✗ No AI CLI found');
         expect(out).toContain('run `claude`, then type /login');
         expect(out).toContain('✗ You have not connected GitHub in Atlas. Connect it: http://atlas.test/settings?tab=connections');
+        expect(out).toContain('✗ Jira is not connected. Connect it once in Atlas: http://atlas.test/settings?tab=connections');
         expect(h.configured[0]).toMatchObject({ name: 'desk', proxyPort: 0 });
         expect(h.shCalls).toEqual([{ cmd: 'gh', args: ['auth', 'login'], opts: { interactive: true } }]);
         expect(h.start).toHaveBeenCalledWith('desk');

@@ -185,7 +185,12 @@ export async function runWizard(flags: IWizardFlags, deps: IWizardDeps): Promise
         if (!done && (await yes('Run gh auth login now?'))) await sh('gh', ['auth', 'login'], { interactive: true });
     }
 
-    log(`\nConnect Jira once in Atlas: ${config.url}/settings?tab=connections`);
+    const conns = await doFetch(`${config.url}/api/runner/connections`, { headers: { authorization: `Bearer ${config.token}` } })
+        .then(async (r) => (r.ok ? ((await r.json()) as { atlassian: { connected: boolean; account_name: string | null } }) : null))
+        .catch(() => null);
+    if (conns?.atlassian.connected) ok(`Jira is connected${conns.atlassian.account_name ? ` as ${conns.atlassian.account_name}` : ''}.`);
+    else if (conns) log(`✗ Jira is not connected. Connect it once in Atlas: ${config.url}/settings?tab=connections`);
+    else log(`\nConnect Jira once in Atlas: ${config.url}/settings?tab=connections`);
     if (await yes('Start the runner now?')) await deps.start(config.name);
     return config;
 }

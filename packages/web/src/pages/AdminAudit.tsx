@@ -79,6 +79,9 @@ const ACTIONS: AuditAction[] = [
     'config_repo.update',
     'config_repo.backup',
     'config_repo.restore',
+    'oauth_app.update',
+    'connection.add',
+    'connection.remove',
 ];
 
 /** Local-day bounds as instants: `to` is the midnight after `toDay`, so the last day is included whole. */

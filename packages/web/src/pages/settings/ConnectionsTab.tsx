@@ -93,7 +93,14 @@ function ConnectionCard({ c }: { c: IUserConnection }) {
                         disabled={disconnect.isPending}
                         onClick={() =>
                             disconnect.mutate(c.provider, {
-                                onSuccess: () => toast.show({ message: `${copy.title} disconnected` }),
+                                onSuccess: () =>
+                                    toast.show({
+                                        // Atlassian has no revoke API: the grant stays listed on their side.
+                                        message:
+                                            c.provider === 'atlassian'
+                                                ? 'Atlassian disconnected. To remove Atlas there too, open your Atlassian account → Connected apps.'
+                                                : `${copy.title} disconnected`,
+                                    }),
                                 onError: (e) => toast.show({ message: e.message }),
                             })
                         }

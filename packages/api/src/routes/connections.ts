@@ -12,6 +12,7 @@ import {
     startConnection,
     updateOAuthApps,
 } from '../services/oauth-connections.js';
+import { auditFrom } from '../services/audit.js';
 import { requireUser } from '../services/principal.js';
 import { readCookie } from '../services/sessions.js';
 import { ApiError } from '../utils/errors.js';
@@ -49,7 +50,9 @@ export async function connectionsRoutes(app: FastifyInstance) {
         const provider = providerOf(req.params);
         const q = req.query as { code?: string; state?: string; error?: string };
         try {
-            await finishConnection(requireUser(req).id, provider, q, readCookie(req.headers['cookie'], OAUTH_FLOW_COOKIE));
+            const user = requireUser(req);
+            await finishConnection(user.id, provider, q, readCookie(req.headers['cookie'], OAUTH_FLOW_COOKIE));
+            await auditFrom(req, 'connection.add', { type: 'user_connection', id: `${user.id}:${provider}` }, { provider });
             return reply.header('set-cookie', clearFlowCookie()).redirect(`${SETTINGS}&connected=${provider}`);
         } catch (err) {
             req.log.warn({ provider, reason: err instanceof Error ? err.message : String(err) }, '[oauth] callback failed');
@@ -58,8 +61,11 @@ export async function connectionsRoutes(app: FastifyInstance) {
     });
 
     app.delete('/api/me/connections/:provider', async (req, reply) => {
-        const ok = await disconnectConnection(requireUser(req).id, providerOf(req.params));
-        if (!ok) return reply.status(404).send({ error: 'Not connected', kind: 'not_found' });
+        const user = requireUser(req);
+        const provider = providerOf(req.params);
+        const { removed, revoked } = await disconnectConnection(user.id, provider);
+        if (!removed) return reply.status(404).send({ error: 'Not connected', kind: 'not_found' });
+        await auditFrom(req, 'connection.remove', { type: 'user_connection', id: `${user.id}:${provider}` }, { provider, revoked });
         return reply.status(204).send();
     });
 
@@ -68,7 +74,11 @@ export async function connectionsRoutes(app: FastifyInstance) {
     });
 
     app.put('/api/admin/oauth-apps', async (req, reply) => {
-        return reply.send(await updateOAuthApps(UpdateOAuthAppsSchema.parse(req.body)));
+        const patch = UpdateOAuthAppsSchema.parse(req.body);
+        const apps = await updateOAuthApps(patch);
+        // Which fields changed, never the secret itself.
+        await auditFrom(req, 'oauth_app.update', { type: 'org_settings', id: '1' }, { fields: Object.keys(patch) });
+        return reply.send(apps);
     });
 
     // The runner wizard hands its owner's own GitHub grant to `gh auth login
@@ -76,8 +86,20 @@ export async function connectionsRoutes(app: FastifyInstance) {
     app.get('/api/runner/github-token', async (req, reply) => {
         const ownerId = req.principal?.kind === 'runner' ? req.principal.runner.user_id : null;
         const token = ownerId ? await accessToken(ownerId, 'github') : null;
-        if (!token) return reply.status(404).send({ error: 'No GitHub connection for this runner’s owner', kind: 'not_found' });
+        if (!ownerId || !token) return reply.status(404).send({ error: 'No GitHub connection for this runner’s owner', kind: 'not_found' });
+        const login = (await listConnections(ownerId)).find((c) => c.provider === 'github')?.account_name ?? null;
         req.log.info({ tag: 'secret_reveal', scope: 'github_oauth_token' }, 'secret revealed');
-        return reply.send({ token });
+        return reply.send({ token, login });
+    });
+
+    // Which connections the runner's owner has (the configure wizard's checklist); no tokens.
+    app.get('/api/runner/connections', async (req, reply) => {
+        const ownerId = req.principal?.kind === 'runner' ? req.principal.runner.user_id : null;
+        const rows = ownerId ? await listConnections(ownerId) : [];
+        const of = (p: string) => rows.find((c) => c.provider === p);
+        return reply.send({
+            atlassian: { connected: !!of('atlassian')?.connected, account_name: of('atlassian')?.account_name ?? null },
+            github: { connected: !!of('github')?.connected, account_name: of('github')?.account_name ?? null },
+        });
     });
 }
