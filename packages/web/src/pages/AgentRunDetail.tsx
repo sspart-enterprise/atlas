@@ -269,7 +269,9 @@ export function AgentRunDetail() {
         mutationFn: () => {
             /* v8 ignore next -- unreachable: the Re-run button only renders after the `!run` early-return above */
             if (!run) throw new Error('Run not loaded');
-            return api.run.trigger(run.agent_id, run.issue_type, run.issue_id);
+            // Re-run is only offered for a run with no item (canRerun); a Run-now run is stored as
+            // issue_type 'task' + issue_id '', which POST /api/run refuses as an item run.
+            return api.run.trigger(run.agent_id, null, null);
         },
         onSuccess: ({ runId: newRunId }) => {
             toast.show({ message: 'Re-run queued' });

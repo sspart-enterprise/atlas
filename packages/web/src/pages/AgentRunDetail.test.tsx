@@ -204,15 +204,16 @@ describe('AgentRunDetail page', () => {
         expect(screen.queryByRole('button', { name: /Re-run/i })).not.toBeInTheDocument();
     });
 
-    it('clicks "Re-run with same inputs" — POSTs /run and shows the toast', async () => {
-        let posted = false;
+    it('clicks "Re-run with same inputs" — POSTs /run with no item and shows the toast', async () => {
+        let posted: unknown = null;
         const NEW_ID = 'aaaaaaaa-1111-2222-3333-444444444444';
         server.use(
             ...defaultHandlers,
             http.get(`${BASE}/agents/agent-coder`, () => HttpResponse.json(makeAgent())),
-            http.get(`${BASE}/run/${RUN_ID}`, () => HttpResponse.json(makeRun(PROJECT_RUN))),
-            http.post(`${BASE}/run`, async () => {
-                posted = true;
+            // How the API stores a Run-now run: issue_type 'task', issue_id ''.
+            http.get(`${BASE}/run/${RUN_ID}`, () => HttpResponse.json(makeRun({ issue_type: 'task', issue_id: '' }))),
+            http.post(`${BASE}/run`, async ({ request }) => {
+                posted = await request.json();
                 return HttpResponse.json({ runId: NEW_ID });
             }),
             // Navigation lands on the new run id — return the same payload so
@@ -222,7 +223,8 @@ describe('AgentRunDetail page', () => {
         renderPage();
         const rerun = await screen.findByRole('button', { name: /Re-run with same inputs/i });
         fireEvent.click(rerun);
-        await waitFor(() => expect(posted).toBe(true));
+        // POST /api/run refuses any item, so Re-run must not echo the stored 'task' / ''.
+        await waitFor(() => expect(posted).toEqual({ agent_id: 'agent-coder', issue_type: null, issue_id: null }));
     });
 
     it('clicks "Copy log" — invokes navigator.clipboard.writeText', async () => {
