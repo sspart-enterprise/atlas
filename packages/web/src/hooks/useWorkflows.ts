@@ -117,7 +117,8 @@ export function useUnpublishWorkflow() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: (id: string) => api.publishedWorkflows.unpublish(id),
-        onSuccess: () => void qc.invalidateQueries({ queryKey: ['workflows', 'published'] }),
+        // Only the list: the entry is gone, and refetching its open detail would 404.
+        onSuccess: () => void qc.invalidateQueries({ queryKey: ['workflows', 'published', 'list'] }),
     });
 }
 
