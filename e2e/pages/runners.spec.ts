@@ -53,6 +53,7 @@ test.describe('My runners', () => {
         await expect(row.getByText('claude')).toBeVisible();
 
         await row.getByRole('button', { name: 'Revoke' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Revoke runner' }).click();
         await expect(row.getByText('Revoked')).toBeVisible();
         ws.close();
     });

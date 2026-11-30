@@ -20,6 +20,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import type { IRunner } from '@atlas/shared';
+import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { EmptyState } from '../components/EmptyState.js';
 import { RUNNER_INSTALL_COMMANDS_ID, RunnerInstallCommands, runnerInstallLines } from '../components/RunnerInstallCommands.js';
@@ -89,6 +90,7 @@ function EditRunnerDialog({ r, onClose }: { r: IRunner; onClose: () => void }) {
 function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
     const revoke = useRevokeRunner();
     const [editing, setEditing] = useState(false);
+    const [confirmRevoke, setConfirmRevoke] = useState(false);
     const status = statusOf(r);
     const caps = r.capabilities;
     return (
@@ -152,10 +154,23 @@ function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
                     </Button>
                 )}
                 {!r.revoked_at && (
-                    <Button size="small" color="error" disabled={revoke.isPending} onClick={() => revoke.mutate(r.id)}>
+                    <Button size="small" color="error" disabled={revoke.isPending} onClick={() => setConfirmRevoke(true)}>
                         Revoke
                     </Button>
                 )}
+                <ConfirmActionModal
+                    open={confirmRevoke}
+                    title={`Revoke ${r.name}?`}
+                    body="It disconnects now and its jobs stop. To use the machine again, run atlas-runner configure there and approve it again."
+                    confirmLabel="Revoke runner"
+                    tone="destructive"
+                    busy={revoke.isPending}
+                    onCancel={() => setConfirmRevoke(false)}
+                    onConfirm={() => {
+                        setConfirmRevoke(false);
+                        revoke.mutate(r.id);
+                    }}
+                />
                 {editing && <EditRunnerDialog r={r} onClose={() => setEditing(false)} />}
             </TableCell>
         </TableRow>

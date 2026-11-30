@@ -62,6 +62,9 @@ describe('My runners', () => {
         expect(screen.getByText(new RegExp(`curl -fsSLo atlas-runner.tgz ${window.location.origin}/runner/atlas-runner.tgz`))).toBeInTheDocument();
         expect(screen.getByText(/npm i -g --allow-scripts=node-pty,esbuild \.\/atlas-runner.tgz/)).toBeInTheDocument();
         await userEvent.click(within(row).getByRole('button', { name: 'Revoke' }));
+        // It asks first: revoking disconnects the machine until it is approved again.
+        expect(revoked).toBe('');
+        await userEvent.click(await screen.findByRole('button', { name: 'Revoke runner' }));
         await waitFor(() => expect(revoked).toBe('r-1'));
     });
 
