@@ -535,6 +535,8 @@ export const api = {
         startUrl: (provider: OAuthProvider, site?: string) =>
             apiUrl(`/me/connections/${provider}/start${site ? `?site=${encodeURIComponent(site)}` : ''}`),
         disconnect: (provider: OAuthProvider) => del(`/me/connections/${provider}`),
+        /** The repos the caller's own GitHub connection sees (Add repo → My GitHub). */
+        githubRepos: (q: string) => get<IRepoListResult>(`/me/connections/github/repos?q=${encodeURIComponent(q)}`),
     },
 
     /** Every repo of every project (ADR 0018). */

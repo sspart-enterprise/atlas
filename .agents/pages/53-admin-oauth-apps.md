@@ -23,11 +23,11 @@ Per provider (**Atlassian (Jira)**, then **GitHub**), a `SettingsSection` whose 
 - `useCurrentUser()`, `useOAuthApps()`, `useUpdateOAuthApps()` (`hooks/useConnections.ts`; a save also invalidates `['me', 'connections']`), `useToast()`.
 
 ## Endpoints
-`GET` and `PUT /api/admin/oauth-apps` (`UpdateOAuthAppsSchema`). Org admins only (`PUT`: signed in, not a run token).
+`GET` and `PUT /api/admin/oauth-apps` (`UpdateOAuthAppsSchema`). Org admins only (`PUT`: signed in, not a run token). A save audits `oauth_app.update` with the field names sent, never a secret. The GitHub app's client id and secret are also what Disconnect uses to revoke a person's GitHub grant.
 
 ## Permissions / guards
 - Org admins only; members get Not found.
 
 ## Connectivity
-- **Pages**: [Admin hub](47-admin-hub.md), [Settings → Connections](19-settings.md).
+- **Pages**: [Admin hub](47-admin-hub.md), [Settings → Connections](19-settings.md), [Service credentials](20-credentials.md) (the org's tokens; these apps are for people's own grants).
 - **Entities**: `org_settings.oauth_*` (`IOAuthApps`), `user_connections`.

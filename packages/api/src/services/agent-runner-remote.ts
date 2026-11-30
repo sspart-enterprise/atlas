@@ -6,7 +6,7 @@ import { CLI_DIALECT, type IAgent, type IAgentRunPayload, type IAgentRunResult, 
 import { db } from '../db/kysely-client.js';
 import { replicaId } from './replica.js';
 import { broadcastSSE } from '../routes/events.js';
-import { projectScope, runScope } from './sse-streams.js';
+import { runScope, runStartScope } from './sse-streams.js';
 import { stageCliWorktree } from './worktree-stage.js';
 import { repositoriesMarkdown } from './run-repos.js';
 import { buildPrompt } from './prompt-builder.js';
@@ -161,8 +161,10 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
             .execute();
     }
     const item = { ...(issueType ? { issueType } : {}), ...(issueId ? { issueId } : {}) };
-    if (!input.existingRunId) broadcastSSE({ type: 'run_queued', agentId: agent.id, runId, ...item }, projectScope(effectiveProjectId));
-    broadcastSSE({ type: 'agent_status', agentId: agent.id, runId, ...item, status: 'queued' }, projectScope(effectiveProjectId));
+    // Every live event of this run reaches its owner and project admins, not the whole project.
+    const runSse = runStartScope(input.triggeredByUserId, issueId, effectiveProjectId);
+    if (!input.existingRunId) broadcastSSE({ type: 'run_queued', agentId: agent.id, runId, ...item }, runSse);
+    broadcastSSE({ type: 'agent_status', agentId: agent.id, runId, ...item, status: 'queued' }, runSse);
 
     let mask: string[] = [];
     setTimeout(() => {
@@ -175,7 +177,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
     async function execute(): Promise<void> {
         const promoted = await db.updateTable('agent_runs').set({ status: 'in_progress', replica_id: replicaId() }).where('id', '=', runId).where('status', '=', 'queued').executeTakeFirst();
         if (promoted.numUpdatedRows === 0n) return;
-        broadcastSSE({ type: 'agent_status', agentId: agent.id, runId, ...item, status: 'in_progress' }, projectScope(effectiveProjectId));
+        broadcastSSE({ type: 'agent_status', agentId: agent.id, runId, ...item, status: 'in_progress' }, runSse);
 
         // The full set masks what comes back here; the runner is sent only what the scripts substitute (ADR 0036).
         mask = await secretValues(effectiveProjectId);
@@ -255,7 +257,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
                     setupFailedKind: failed.kind as 'unknown_secret' | 'nonzero' | 'timeout' | 'spawn_failed',
                     ...(failed.exit_code !== undefined ? { exitCode: failed.exit_code } : {}),
                 },
-                projectScope(effectiveProjectId),
+                runSse,
             );
         }
         const { onStepFinished } = await import('./workflow-engine.js');

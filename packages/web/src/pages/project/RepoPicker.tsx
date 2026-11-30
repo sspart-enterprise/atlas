@@ -14,6 +14,9 @@ import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import type { IRepoListing } from '@atlas/shared';
 import { useCredentialRepos } from '../../hooks/useCredentials.js';
+import { useGithubConnected, useMyGithubRepos } from '../../hooks/useConnections.js';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 
 const MONO = '"JetBrains Mono", monospace';
@@ -36,7 +39,14 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
         const t = setTimeout(() => setQ(text.trim()), 300);
         return () => clearTimeout(t);
     }, [text]);
-    const list = useCredentialRepos(credentialId, projectId, q);
+    // With GitHub connected, the person can browse their own repos too; the
+    // dialog's credential still verifies and links whichever they pick.
+    const githubConnected = useGithubConnected();
+    const [source, setSource] = useState<'credential' | 'mine'>('credential');
+    const mine = githubConnected && source === 'mine';
+    const credentialList = useCredentialRepos(credentialId, projectId, q, !mine);
+    const myList = useMyGithubRepos(q, mine);
+    const list = mine ? myList : credentialList;
     const repos = list.data?.repos ?? [];
     const groups = useMemo(() => {
         const byOwner = new Map<string, IRepoListing[]>();
@@ -73,6 +83,23 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
 
     return (
         <Box sx={{ mb: 3 }}>
+            {githubConnected && (
+                <ToggleButtonGroup
+                    exclusive
+                    size="small"
+                    value={source}
+                    onChange={(_, v: 'credential' | 'mine' | null) => v && setSource(v)}
+                    aria-label="Browse repositories from"
+                    sx={{ mb: 1 }}
+                >
+                    <ToggleButton value="credential" sx={{ textTransform: 'none' }}>
+                        This credential
+                    </ToggleButton>
+                    <ToggleButton value="mine" sx={{ textTransform: 'none' }}>
+                        My GitHub
+                    </ToggleButton>
+                </ToggleButtonGroup>
+            )}
             <TextField
                 fullWidth
                 size="small"
@@ -103,7 +130,11 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                     </Alert>
                 ) : groups.length === 0 ? (
                     <Typography sx={{ p: 2, fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                        {q ? 'No repositories match.' : 'This credential sees no repositories.'}
+                        {q
+                            ? 'No repositories match.'
+                            : mine
+                              ? 'Your GitHub account sees no repositories.'
+                              : 'This credential sees no repositories.'}
                     </Typography>
                 ) : (
                     <List dense disablePadding aria-label="Repositories">

@@ -23,7 +23,7 @@ export interface IConfigureOptions {
 
 async function post<T>(url: string, body: unknown): Promise<T> {
     const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (!res.ok) throw new Error(`${url} answered ${res.status}: ${await res.text()}`);
+    if (!res.ok) throw Object.assign(new Error(`${url} answered ${res.status}: ${await res.text()}`), { status: res.status });
     return (await res.json()) as T;
 }
 
@@ -152,7 +152,16 @@ export async function configureRunner(opts: IConfigureOptions): Promise<IRunnerC
     const interval = opts.intervalMs ?? code.interval * 1000;
     while (Date.now() < deadline) {
         await new Promise((r) => setTimeout(r, interval));
-        const answer = await post<IRunnerDeviceToken>(`${base}/api/runners/device-code/token`, { device_code: code.device_code });
+        let answer: IRunnerDeviceToken;
+        try {
+            answer = await post<IRunnerDeviceToken>(`${base}/api/runners/device-code/token`, { device_code: code.device_code });
+        } catch (err) {
+            // A server restarting or a proxy in between (no answer, 502-504) is
+            // not the user's answer: keep waiting until the code expires.
+            const status = (err as { status?: number }).status;
+            if (status === undefined || status === 502 || status === 503 || status === 504) continue;
+            throw err;
+        }
         if (answer.status === 'pending') continue;
         if (answer.status !== 'approved') throw new Error(answer.status === 'denied' ? 'The connection was denied in the browser.' : 'The code expired. Run configure again.');
         const config: IRunnerConfig = {

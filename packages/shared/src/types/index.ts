@@ -992,7 +992,10 @@ export type AuditAction =
     | 'log_sink.test'
     | 'config_repo.update'
     | 'config_repo.backup'
-    | 'config_repo.restore';
+    | 'config_repo.restore'
+    | 'oauth_app.update'
+    | 'connection.add'
+    | 'connection.remove';
 
 export type BudgetScope = 'org' | 'project' | 'user';
 

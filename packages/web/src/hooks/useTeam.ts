@@ -26,6 +26,13 @@ export function useUsers() {
     });
 }
 
+/** id → the person's name and accent colour, for owner chips. */
+export function useUserChips(): (id: string | null | undefined) => { name: string; accent_color: string } | null {
+    const { data } = useUsers();
+    const byId = new Map((data ?? []).map((u: IUser) => [u.id, { name: u.display_name, accent_color: u.accent_color }]));
+    return (id) => (id ? (byId.get(id) ?? null) : null);
+}
+
 /** id → display name, for "who did it" in activity and owner chips. */
 export function useUserNames(): (id: string | null | undefined) => string | null {
     const { data } = useUsers();

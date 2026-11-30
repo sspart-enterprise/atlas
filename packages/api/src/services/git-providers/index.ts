@@ -87,6 +87,13 @@ export async function listCredentialRepos(credentialId: string, q: string): Prom
     return { supported: true, repos };
 }
 
+/** The GitHub repos a person's own OAuth connection can see (browsing only; linking still uses an org credential). */
+export async function listGithubReposWithToken(token: string, q: string): Promise<IRepoListResult> {
+    const repos = await github.listRepos!({ kind: 'pat' }, token, q);
+    if (!repos) throw new ApiError('credentials_invalid', 'GitHub did not list your repositories. Reconnect GitHub in Settings → Connections.', 502);
+    return { supported: true, repos };
+}
+
 export function providerFor(gitUrl: string | null): GitProvider {
     return PROVIDERS[providerIdFor(gitUrl)];
 }

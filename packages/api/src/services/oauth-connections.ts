@@ -391,7 +391,37 @@ export async function listConnections(userId: string): Promise<IUserConnection[]
     });
 }
 
-export async function disconnectConnection(userId: string, provider: OAuthProvider): Promise<boolean> {
-    const res = await db.deleteFrom('user_connections').where('user_id', '=', userId).where('provider', '=', provider).executeTakeFirst();
-    return res.numDeletedRows > 0n;
+/**
+ * Forget a connection, and for GitHub also revoke the grant there so the app
+ * leaves the user's Authorized OAuth Apps. Atlassian has no revoke endpoint for
+ * 3LO apps; the user removes it under their Atlassian account → Connected apps.
+ * Revoking is best effort: the local row goes either way.
+ */
+export async function disconnectConnection(userId: string, provider: OAuthProvider): Promise<{ removed: boolean; revoked: boolean }> {
+    const row = await connectionRow(userId, provider);
+    if (!row) return { removed: false, revoked: false };
+    const revoked = provider === 'github' ? await revokeGithubGrant(decrypt(row.access_token_enc)) : false;
+    await db.deleteFrom('user_connections').where('user_id', '=', userId).where('provider', '=', provider).execute();
+    return { removed: true, revoked };
+}
+
+async function revokeGithubGrant(token: string): Promise<boolean> {
+    const client = await clientOf('github');
+    if (!client) return false;
+    try {
+        const res = await fetch(`https://api.github.com/applications/${encodeURIComponent(client.id)}/grant`, {
+            method: 'DELETE',
+            headers: {
+                Authorization: `Basic ${Buffer.from(`${client.id}:${client.secret}`).toString('base64')}`,
+                Accept: 'application/vnd.github+json',
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ access_token: token }),
+            signal: AbortSignal.timeout(10_000),
+        });
+        // 404: the grant is already gone, which is what we wanted.
+        return res.status === 204 || res.status === 404;
+    } catch {
+        return false;
+    }
 }

@@ -6,6 +6,7 @@ import {
     OAUTH_FLOW_COOKIE,
     accessToken,
     atlassianJira,
+    disconnectConnection,
     finishConnection,
     listConnections,
     openFlow,
@@ -16,6 +17,8 @@ import {
 const ME = 'u-me';
 let tokenCalls: Record<string, string>[];
 let tokenAnswer: Record<string, unknown>;
+let revokeCalls: Array<{ auth: string | null; body: unknown }>;
+let revokeStatus: number;
 
 const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
@@ -33,6 +36,10 @@ const fakeFetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
     const me = /^https:\/\/api\.atlassian\.com\/ex\/jira\/([^/]+)\/rest\/api\/3\/myself$/.exec(url);
     if (me) return json({ accountId: `acc-${me[1]}`, displayName: 'Me Person' });
     if (url === 'https://api.github.com/user') return json({ id: 42, login: 'me-gh' });
+    if (url === 'https://api.github.com/applications/gh-id/grant') {
+        revokeCalls.push({ auth: new Headers(init?.headers).get('authorization'), body: JSON.parse(String(init?.body)) });
+        return new Response(null, { status: revokeStatus });
+    }
     return json({ error: `unexpected ${url}` }, 404);
 });
 
@@ -48,6 +55,8 @@ beforeEach(async () => {
     await testDb.insertInto('users').values({ id: ME, email: 'me@test.atlas', display_name: 'Me', org_role: 'member' }).execute();
     await updateOAuthApps({ atlassian_client_id: 'atl-id', atlassian_secret: 'atl-secret', github_client_id: 'gh-id', github_secret: 'gh-secret' });
     tokenCalls = [];
+    revokeCalls = [];
+    revokeStatus = 204;
     tokenAnswer = { access_token: 'at-1', refresh_token: 'rt-1', expires_in: 3600, scope: 'read:jira-work offline_access' };
     fakeFetch.mockClear();
     vi.stubGlobal('fetch', fakeFetch);
@@ -197,5 +206,41 @@ describe('oauth connections: access tokens', () => {
     it('no connection is null', async () => {
         expect(await accessToken(ME, 'github')).toBeNull();
         expect(await atlassianJira(ME)).toBeNull();
+    });
+});
+
+describe('oauth connections: disconnect', () => {
+    async function connect(provider: 'atlassian' | 'github') {
+        await testDb
+            .insertInto('user_connections')
+            .values({ user_id: ME, provider, access_token_enc: encrypt(`at-${provider}`), meta: JSON.stringify({}) })
+            .execute();
+    }
+    const left = () => testDb.selectFrom('user_connections').select('provider').execute();
+
+    it('GitHub: revokes the grant there with the app credentials, then forgets it here', async () => {
+        await connect('github');
+        expect(await disconnectConnection(ME, 'github')).toEqual({ removed: true, revoked: true });
+        expect(revokeCalls).toEqual([
+            { auth: `Basic ${Buffer.from('gh-id:gh-secret').toString('base64')}`, body: { access_token: 'at-github' } },
+        ]);
+        expect(await left()).toEqual([]);
+    });
+
+    it('GitHub refusing the revoke still forgets the connection here', async () => {
+        await connect('github');
+        revokeStatus = 500;
+        expect(await disconnectConnection(ME, 'github')).toEqual({ removed: true, revoked: false });
+        expect(await left()).toEqual([]);
+    });
+
+    it('Atlassian has no revoke API: only the local row goes', async () => {
+        await connect('atlassian');
+        expect(await disconnectConnection(ME, 'atlassian')).toEqual({ removed: true, revoked: false });
+        expect(revokeCalls).toEqual([]);
+    });
+
+    it('nothing connected is not removed', async () => {
+        expect(await disconnectConnection(ME, 'github')).toEqual({ removed: false, revoked: false });
     });
 });

@@ -91,7 +91,7 @@ One card per provider from `GET /api/me/connections` (`useConnections`), always 
 - Status line: "Connected as <account> · <site>", "Not connected", or (no org app) "Not available yet: an org admin sets up the OAuth app in Admin → OAuth apps."
 - **Connect Atlassian** / **Connect GitHub** — a plain link (`href`) to `/api/me/connections/:provider/start`; shown only when the org app is configured and you're not connected. The provider sends you back here.
 - **Jira site** select — only when the Atlassian grant reaches more than one site; picking one navigates to `…/atlassian/start?site=<cloud id>` (a reconnect for that site).
-- **Disconnect** (outlined, error) → `DELETE /api/me/connections/:provider`; toast "<Provider> disconnected".
+- **Disconnect** (outlined, error) → `DELETE /api/me/connections/:provider` (audited `connection.remove`; a finished Connect is `connection.add`). The row goes either way; for GitHub the server also revokes the grant at GitHub (best effort, `revoked` in the audit metadata) so Atlas leaves your Authorized OAuth Apps. Toast: GitHub "GitHub disconnected"; Atlassian (no revoke API) "Atlassian disconnected. To remove Atlas there too, open your Atlassian account → Connected apps."
 - Return alerts from the callback's query: `?connected=<provider>` → success "<Provider> connected."; `?error=not_configured` → "An org admin has not set up that OAuth app yet (Admin → OAuth apps)."; `?error=oauth_failed` (or anything else) → "The connection did not complete. Try again, or ask an org admin to check the server log."
 
 ## Tab 4 — Jira (`JiraTab`, ADR 0016, `?tab=jira`)

@@ -70,8 +70,8 @@ describe('probeCapabilities', () => {
             gemini: false,
             opencode: false,
             versions: { git: 'git version 1.2.3', gh: 'gh version 1.2.3', claude: 'claude version 1.2.3', copilot: 'copilot version 1.2.3' },
-            // W11 (7c3a2ddd): logins of the AI CLIs are null until pilot P12 fills LOGIN_CHECKS.
-            logged_in: { gh: true, glab: null, ...noLogins },
+            // `claude auth status` is the one AI CLI login check so far; the rest stay null.
+            logged_in: { gh: true, glab: null, ...noLogins, claude: true },
             simulated: false,
             arch: process.arch,
             tools: {},

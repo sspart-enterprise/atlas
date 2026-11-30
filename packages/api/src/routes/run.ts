@@ -7,7 +7,7 @@ import { sql } from 'kysely';
 import { spawnAgentRun, runOutputRegistry, cancelRun } from '../services/agent-runner.js';
 import { cancelWorkflowRun, onStepFinished } from '../services/workflow-engine.js';
 import { broadcastSSE } from './events.js';
-import { projectScope, runScope } from '../services/sse-streams.js';
+import { runScope } from '../services/sse-streams.js';
 import { asAgentRun } from '../services/agents.js';
 import { db } from '../db/kysely-client.js';
 import { replicaId } from '../services/replica.js';
@@ -96,7 +96,7 @@ export async function runRoutes(app: FastifyInstance) {
             })
             .execute();
 
-        broadcastSSE({ type: 'run_queued', agentId: agent_id, runId }, projectScope(project_id));
+        broadcastSSE({ type: 'run_queued', agentId: agent_id, runId }, runScope(runId));
 
         queueMicrotask(() => {
             void spawnAgentRun({

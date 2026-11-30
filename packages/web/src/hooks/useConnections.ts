@@ -15,6 +15,22 @@ export function useAtlassianConnected(): boolean {
     return !!data?.find((c) => c.provider === 'atlassian')?.connected;
 }
 
+/** Whether the caller's GitHub account is connected. */
+export function useGithubConnected(): boolean {
+    const { data } = useConnections();
+    return !!data?.find((c) => c.provider === 'github')?.connected;
+}
+
+export function useMyGithubRepos(q: string, enabled: boolean) {
+    return useQuery({
+        queryKey: ['me', 'connections', 'github', 'repos', q],
+        queryFn: () => api.connections.githubRepos(q),
+        enabled,
+        staleTime: 60_000,
+        retry: false,
+    });
+}
+
 export function useDisconnect() {
     const qc = useQueryClient();
     return useMutation({

@@ -38,7 +38,7 @@ export interface IWizardDeps {
 const NAME_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const AI_CLIS = ['claude', 'copilot', 'codex', 'gemini', 'opencode'] as const;
 const AI_LOGIN: Record<(typeof AI_CLIS)[number], string> = {
-    claude: 'run `claude`, then type /login',
+    claude: 'run `claude auth login`',
     copilot: 'run `copilot`, then type /login',
     codex: 'run `codex login`',
     gemini: 'run `gemini` once',
@@ -133,7 +133,7 @@ export async function runWizard(flags: IWizardFlags, deps: IWizardDeps): Promise
         ok(`${[cli, caps.versions[cli]].filter(Boolean).join(' ')} (${state})`);
     }
     if (found.length === 0) {
-        bad('No AI CLI found (claude, copilot, codex, gemini or opencode).', 'install Claude Code (npm i -g @anthropic-ai/claude-code), run `claude`, then type /login.');
+        bad('No AI CLI found (claude, copilot, codex, gemini or opencode).', 'install Claude Code (npm i -g @anthropic-ai/claude-code), then run `claude auth login`.');
     }
 
     const vars: string[] = [];
@@ -171,12 +171,12 @@ export async function runWizard(flags: IWizardFlags, deps: IWizardDeps): Promise
         if (await yes('Log gh in with your Atlas GitHub connection?')) {
             const res = await doFetch(`${config.url}/api/runner/github-token`, { headers: { authorization: `Bearer ${config.token}` } });
             if (res.ok) {
-                const { token, login } = (await res.json()) as { token: string; login: string };
+                const { token, login } = (await res.json()) as { token: string; login: string | null };
                 // The token goes on gh's stdin only: never argv, never the screen.
                 done = (await sh('gh', ['auth', 'login', '--with-token'], { input: token })).code === 0;
                 if (done) {
                     await sh('gh', ['auth', 'setup-git']);
-                    ok(`gh is logged in as ${login}.`);
+                    ok(login ? `gh is logged in as ${login}.` : 'gh is logged in.');
                 } else log('✗ gh refused the token.');
             } else if (res.status === 404) {
                 log(`✗ You have not connected GitHub in Atlas. Connect it: ${config.url}/settings?tab=connections`);
@@ -185,7 +185,12 @@ export async function runWizard(flags: IWizardFlags, deps: IWizardDeps): Promise
         if (!done && (await yes('Run gh auth login now?'))) await sh('gh', ['auth', 'login'], { interactive: true });
     }
 
-    log(`\nConnect Jira once in Atlas: ${config.url}/settings?tab=connections`);
+    const conns = await doFetch(`${config.url}/api/runner/connections`, { headers: { authorization: `Bearer ${config.token}` } })
+        .then(async (r) => (r.ok ? ((await r.json()) as { atlassian: { connected: boolean; account_name: string | null } }) : null))
+        .catch(() => null);
+    if (conns?.atlassian.connected) ok(`Jira is connected${conns.atlassian.account_name ? ` as ${conns.atlassian.account_name}` : ''}.`);
+    else if (conns) log(`✗ Jira is not connected. Connect it once in Atlas: ${config.url}/settings?tab=connections`);
+    else log(`\nConnect Jira once in Atlas: ${config.url}/settings?tab=connections`);
     if (await yes('Start the runner now?')) await deps.start(config.name);
     return config;
 }

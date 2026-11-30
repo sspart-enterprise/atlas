@@ -193,4 +193,4 @@ meant pasting an API token.
   Remove). Admins get a **Personal — each member adds their own query** switch in the source
   dialog.
 
-**Consequences.** A scope with an `ORDER BY` breaks the composition; keep scopes to filters.
+**Consequences.** JQL allows `ORDER BY` only at the end, so `personalJql` lifts a trailing `ORDER BY` out of the scope and out of the member's query and appends one after the composed filter; the member's wins. The split is at the last `ORDER BY` outside quotes, so a quoted field (`ORDER BY "Story Points"`) is lifted and a quoted value containing the words is left alone.

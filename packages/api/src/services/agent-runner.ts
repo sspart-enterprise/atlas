@@ -30,7 +30,7 @@ import { db } from '../db/kysely-client.js';
 import type { AgentRunsTable } from '../db/types.js';
 import { replicaId } from './replica.js';
 import { broadcastSSE } from '../routes/events.js';
-import { projectScope, runScope } from './sse-streams.js';
+import { runScope, runStartScope } from './sse-streams.js';
 import { buildPrompt } from './prompt-builder.js';
 import { stageCliWorktree } from './worktree-stage.js';
 import { projectReposService } from './project-repos.js';
@@ -1299,6 +1299,8 @@ export async function spawnAgentRun(
         effectiveProjectId = itemRow?.project_id ?? null;
         repoIdsForRun = itemRow?.repo_ids ?? [];
     }
+    // Every live event of this run reaches its owner and project admins, not the whole project.
+    const runSse = runStartScope(triggeredByUserId, issueId, effectiveProjectId);
     if (effectiveProjectId) {
         const [firstRepo] = await projectReposService.forTask({
             project_id: effectiveProjectId,
@@ -1398,7 +1400,7 @@ export async function spawnAgentRun(
                     err instanceof CredentialMismatchError
                         ? `[agent-runner] warning: ${err.message} Re-pick that repo's credential on the project's Repos tab; this run has no git auth.`
                         : `[agent-runner] warning: could not prepare per-repo git auth: ${(err as Error).message}`,
-            }, projectScope(effectiveProjectId));
+            }, runSse);
         }
     } else if (effectiveProjectId && projectCredentialId) {
         try {
@@ -1419,7 +1421,7 @@ export async function spawnAgentRun(
                     err instanceof CredentialMismatchError
                         ? `[agent-runner] warning: repo ${projectRepoName ?? '(first repo)'}: ${err.message} Re-pick its credential on the project's Repos tab; this run has no git auth.`
                         : `[agent-runner] warning: could not prepare git auth: ${(err as Error).message}`,
-            }, projectScope(effectiveProjectId));
+            }, runSse);
         }
     }
 
@@ -1507,7 +1509,7 @@ export async function spawnAgentRun(
         runId,
         ...(issueType ? { issueType } : {}),
         ...(issueId ? { issueId } : {}),
-    }, projectScope(effectiveProjectId));
+    }, runSse);
     broadcastSSE({
         type: 'agent_status',
         agentId,
@@ -1515,7 +1517,7 @@ export async function spawnAgentRun(
         ...(issueType ? { issueType } : {}),
         ...(issueId ? { issueId } : {}),
         status: 'queued',
-    }, projectScope(effectiveProjectId));
+    }, runSse);
 
     setTimeout(() => {
         void (async () => {
@@ -1538,7 +1540,7 @@ export async function spawnAgentRun(
                 ...(issueType ? { issueType } : {}),
                 ...(issueId ? { issueId } : {}),
                 status: 'in_progress',
-            }, projectScope(effectiveProjectId));
+            }, runSse);
 
             const aiEnabled = process.env['ATLAS_AI_ENABLED'] === 'true';
             if (aiEnabled) {
@@ -1573,7 +1575,7 @@ export async function spawnAgentRun(
                                 ...(setupResult.exitCode !== undefined
                                     ? { exitCode: setupResult.exitCode }
                                     : {}),
-                            }, projectScope(effectiveProjectId));
+                            }, runSse);
                         }
                         await notifyStep(runId);
                         return;
