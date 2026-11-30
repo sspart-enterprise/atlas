@@ -156,6 +156,16 @@ function simulatedBody(agent: IAgent, recent: IAgentRun[]): string {
     ].join('\n');
 }
 
+/**
+ * What one run did, for the memory prompt: its final reply when the CLI streams JSON, else the end
+ * of its output. Never the start: a stream-json transcript opens with hook and init events, so the
+ * first 600 chars told the model nothing about the run.
+ */
+export function runExcerpt(outputText: string | null): string {
+    const out = outputText ?? '';
+    return (extractClaudeResultText(out) ?? out.slice(-600)).slice(0, 600).replace(/\s+/g, ' ').trim();
+}
+
 // reason: only reachable via realCliBody(), which itself requires
 // ATLAS_AI_ENABLED=true and a live `claude` CLI spawn — both already
 // v8-ignored below. Extend the ignore up to here so this pure string
@@ -166,7 +176,7 @@ function buildMemoryPrompt(agent: IAgent, recent: IAgentRun[]): string {
     const failed = recent.filter((r) => r.status === 'error').length;
 
     const runLines = recent.slice(0, 10).map((r, i) => {
-        const out = (r.output_text ?? '').slice(0, 600).replace(/\s+/g, ' ').trim();
+        const out = runExcerpt(r.output_text);
         const head = `${i + 1}. [${r.status}] run ${r.id.slice(0, 8)} on ${r.issue_type} ${r.issue_id}`;
         return out ? `${head}\n   output: ${out}` : head;
     }).join('\n');

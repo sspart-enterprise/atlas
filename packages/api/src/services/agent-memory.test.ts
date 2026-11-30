@@ -6,6 +6,7 @@ import {
     detectBoundaryViolations,
     MEMORY_BOUNDARY_RULE,
     memoryAnswer,
+    runExcerpt,
 } from './agent-memory.js';
 import { commentsService } from './comments.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
@@ -546,5 +547,18 @@ describe('agentMemoryService — mode=replace (put) vs mode=append behaviors', (
         const after = await agentMemoryService.appendLesson(a.id, 'my first lesson');
         expect(after.body_md).toContain('## Course corrections');
         expect(after.body_md).toContain('my first lesson');
+    });
+});
+
+describe('runExcerpt', () => {
+    it('uses the final result of a stream-json run, not its hook/init head', () => {
+        const head = Array.from({ length: 20 }, (_, i) => JSON.stringify({ type: 'system', subtype: 'hook_started', n: i })).join('\n');
+        const out = `${head}\n${JSON.stringify({ type: 'result', result: 'Answered 4.\nNo files changed.' })}`;
+        expect(runExcerpt(out)).toBe('Answered 4. No files changed.');
+    });
+
+    it('falls back to the end of plain-text output', () => {
+        expect(runExcerpt(`${'x'.repeat(1000)} the end`)).toMatch(/x the end$/);
+        expect(runExcerpt(null)).toBe('');
     });
 });
