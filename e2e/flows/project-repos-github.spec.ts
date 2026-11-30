@@ -77,6 +77,10 @@ async function openAddRepo(page: Page) {
     await page.getByRole('button', { name: 'Add repo' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('Add repo', { exact: true })).toBeVisible();
+    // Link (with the repo picker) is the default; these tests drive Advanced → Clone on the server with a pasted URL.
+    await dialog.getByRole('button', { name: 'Advanced' }).click();
+    await dialog.getByRole('button', { name: 'Clone on the server' }).click();
+    await dialog.getByRole('button', { name: 'Paste URL instead' }).click();
     return dialog;
 }
 
@@ -93,7 +97,7 @@ test.describe('Add repo, clone', () => {
         rmSync(join(WORKSPACE, 'robin-repos-alpha'), { recursive: true, force: true });
         const url = fakeGithubRepo('rgh-alpha');
         const dialog = await openAddRepo(page);
-        await expect(dialog.getByRole('button', { name: 'Clone fresh' })).toHaveAttribute('aria-pressed', 'true');
+        await expect(dialog.getByRole('button', { name: 'Clone on the server' })).toHaveAttribute('aria-pressed', 'true');
         await dialog.getByLabel('Repository URL').fill(url);
         await dialog.getByLabel('Name').fill('alpha');
         await expect(dialog.getByLabel('Default branch')).toHaveValue('main');
@@ -277,7 +281,7 @@ test.describe('Add repo, connect an existing folder', () => {
         mkdirSync(CONNECT_DIR, { recursive: true });
         dialog = await connect(page, CONNECT_DIR, 'https://github.com/atlas-e2e/rgh-beta.git');
         await expect(dialog.getByText('Folder is not a git repository')).toBeVisible();
-        await expect(dialog).toContainText('Or use Clone fresh instead');
+        await expect(dialog).toContainText('Or use Clone on the server instead');
     });
 
     test('a folder another project already registered is refused, naming it', async ({ page }) => {

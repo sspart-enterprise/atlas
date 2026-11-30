@@ -135,26 +135,19 @@ test.describe('Team model: what each role sees and may do', () => {
         }
     });
 
-    test('a project viewer reads everything and can write nothing', async ({ browser, request }) => {
+    test('a project viewer sees only their own work (ADR 0058) and can write nothing', async ({ browser, request }) => {
         const t = await team(request, [['Vic', 'viewer']]);
         const ctx = await signedInAs(browser, t.as['Vic']!);
         try {
             const page = await ctx.newPage();
             await openAsRole(page, '/tasks');
-            await expect(page.getByText(t.task.title).first()).toBeVisible();
             await expect(page.getByRole('button', { name: 'New task' })).toHaveCount(0);
-
-            await openTask(page, t.task.id, t.task.title);
-            await expect(page.getByPlaceholder('Comment on this item…')).toHaveCount(0);
-            await expect(page.getByRole('button', { name: 'Edit title' })).toHaveCount(0);
-            await expect(page.getByRole('button', { name: /^Status/ })).toHaveCount(0);
-            await expect(page.getByRole('button', { name: /^Task owner/ })).toHaveCount(0);
-            await expect(page.getByRole('combobox', { name: 'Workflow' })).toHaveCount(0);
-            await expect(page.getByRole('button', { name: 'Start now' })).toHaveCount(0);
-
-            await openRun(page, runPath(t));
-            await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0);
-            await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(0);
+            // Someone else's Task and its run are not there for a viewer.
+            await expect(page.getByText(t.task.title)).toHaveCount(0);
+            await page.goto(`/tasks/${t.task.id}`, { waitUntil: 'load' });
+            await expect(page.getByText('Task not found')).toBeVisible();
+            expect((await ctx.request.get(`${API}/api/tasks/${t.task.id}`)).status()).toBe(404);
+            expect((await ctx.request.get(`${API}/api/workflow-runs/${t.runId}`)).status()).toBe(404);
 
             await openAsRole(page, `/workflows/${t.wf.id}`);
             await expect(page.getByRole('heading', { name: t.wf.name })).toBeVisible();
@@ -172,7 +165,8 @@ test.describe('Team model: what each role sees and may do', () => {
                 ['stop a run', r.post(`${API}/api/workflow-runs/${t.runId}/stop`)],
                 ['edit the workflow', r.patch(`${API}/api/workflows/${t.wf.id}`, { data: { name: 'Hijacked' } })],
             ];
-            for (const [what, call] of refused) expect((await call).status(), what).toBe(403);
+            // 403 for the viewer role, or 404 where the work scope hides the target first.
+            for (const [what, call] of refused) expect([403, 404], what).toContain((await call).status());
             expect(one(`SELECT title FROM items WHERE id = '${t.task.id}'`)).toBe(t.task.title);
             // The park itself posts a comment; none may be the viewer's.
             expect(one(`SELECT count(*) FROM comments WHERE item_id = '${t.task.id}' AND author_user_id = '${t.as['Vic']!.id}'`)).toBe('0');
@@ -193,18 +187,13 @@ test.describe('Team model: what each role sees and may do', () => {
             await goto(page, '/');
             await expect(page.getByText('Nothing needs you.')).toBeVisible();
 
-            // Someone else's Task: comment yes; owner, Start and Stop no.
-            await openTask(page, t.task.id, t.task.title);
-            await expect(page.getByPlaceholder('Comment on this item…')).toBeVisible();
-            await expect(page.getByRole('button', { name: /^Task owner/ })).toHaveCount(0);
-            await expect(page.getByRole('button', { name: 'Start now' })).toHaveCount(0);
-            await openRun(page, runPath(t));
-            await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0);
-            await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(0);
+            // Someone else's Task is not there for a member (ADR 0058): not found, no stop, no reassign.
+            await page.goto(`/tasks/${t.task.id}`, { waitUntil: 'load' });
+            await expect(page.getByText('Task not found')).toBeVisible();
             const stop = await ctx.request.post(`${API}/api/workflow-runs/${t.runId}/stop`);
-            expect(stop.status()).toBe(403);
+            expect([403, 404]).toContain(stop.status());
             const reassign = await ctx.request.patch(`${API}/api/tasks/${t.task.id}`, { data: { owner_user_id: mel.id } });
-            expect(reassign.status()).toBe(403);
+            expect([403, 404]).toContain(reassign.status());
             expect(one(`SELECT status FROM workflow_runs WHERE id = '${t.runId}'`)).toBe('waiting_for_owner');
             expect(one(`SELECT owner_user_id FROM items WHERE id = '${t.task.id}'`)).not.toBe(mel.id);
 

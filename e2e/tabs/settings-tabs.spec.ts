@@ -4,6 +4,7 @@ import { goto } from '../helpers/nav.js';
 const TABS = [
     { label: 'Profile',       key: 'profile'       },
     { label: 'Notifications', key: 'notifications' },
+    { label: 'Connections',   key: 'connections'   },
     { label: 'Jira',          key: 'jira'          },
 ] as const;
 // Help & About is its own page now (/about); ?tab=help redirects there.

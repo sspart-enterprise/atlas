@@ -310,6 +310,8 @@ export function startApi(
                 // The e2e stack executes workflow steps in-process
                 // (no runner on the CI box); runners.spec.ts covers the runner UI.
                 ATLAS_EXECUTION: 'local',
+                // Unlicensed (one seat), whatever the developer's .env holds: dotenv never overrides a set var.
+                ATLAS_LICENSE: '',
                 ATLAS_WORKSPACE_PATH: join(o.dataDir, 'workspace'),
                 ATLAS_LOG_LEVEL: 'error',
                 // Disable per-request log noise.
