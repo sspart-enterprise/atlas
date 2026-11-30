@@ -998,7 +998,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             color: ATLAS_PALETTE.slate60,
                         }}
                     >
-                        {plainCount} key{plainCount === 1 ? '' : 's'} · paste multiline at root
+                        {plainCount} key{plainCount === 1 ? '' : 's'}
                     </Typography>
                 </Box>
 

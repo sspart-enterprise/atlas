@@ -202,7 +202,7 @@ describe('ProjectGuardrailScriptsTab', () => {
                         project_id: undefined,
                     },
                     {
-                        ...makeScript({ id: 'no-secrets', name: 'No secrets' }),
+                        ...makeScript({ id: 'no-secrets', name: 'No secrets', body_sh: 'scan.sh', body_ps1: 'scan.ps1' }),
                         project_id: undefined,
                     },
                 ])
@@ -222,11 +222,11 @@ describe('ProjectGuardrailScriptsTab', () => {
         fireEvent.click(chip);
         expect(screen.getByRole('textbox', { name: /slug/i })).toHaveValue('no-secrets');
         expect(screen.getByRole('textbox', { name: /^name/i })).toHaveValue('No secrets');
-        const allTextboxes = screen.getAllByRole('textbox');
-        fireEvent.change(allTextboxes[3]!, { target: { value: '#!/bin/sh\nexit 0' } });
-        fireEvent.change(allTextboxes[4]!, { target: { value: 'exit 0' } });
+        // The override starts from the workspace script's bodies.
+        expect(screen.getByRole('textbox', { name: /\.sh body/i })).toHaveValue('scan.sh');
+        expect(screen.getByRole('textbox', { name: /\.ps1 body/i })).toHaveValue('scan.ps1');
         fireEvent.click(screen.getByRole('button', { name: /^Add script$/i }));
-        await waitFor(() => expect(created).toMatchObject({ id: 'no-secrets' }));
+        await waitFor(() => expect(created).toMatchObject({ id: 'no-secrets', body_sh: 'scan.sh', body_ps1: 'scan.ps1' }));
     });
 
     it('renders loading state while scripts query is pending (isLoading branch)', () => {

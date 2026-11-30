@@ -40,7 +40,7 @@ export interface ScriptModalProps {
     }) => Promise<void> | void;
     onDelete?: (id: string) => Promise<void> | void;
     /** Project scope: workspace scripts a same-slug project script would override (add mode only). */
-    slugSuggestions?: Array<{ id: string; name: string }>;
+    slugSuggestions?: Array<{ id: string; name: string; body_sh: string; body_ps1: string }>;
 }
 
 // Mirrors CreateGuardrailScriptSchema's slug regex. Kept here as a
@@ -196,7 +196,10 @@ export function ScriptModal({
                                         disabled={submitting}
                                         onClick={() => {
                                             setId(s.id);
+                                            // Start the override from the workspace script, not from blank.
                                             if (!name.trim()) setName(s.name);
+                                            if (!bodySh.trim()) setBodySh(s.body_sh);
+                                            if (!bodyPs1.trim()) setBodyPs1(s.body_ps1);
                                         }}
                                         sx={{
                                             fontFamily:
