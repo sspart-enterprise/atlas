@@ -261,15 +261,17 @@ describe('ScratchPadEditor — plain Google-Keep surface', () => {
         expect(bodyArea.value).toBe('updated content');
     });
 
-    it('shows "Not saved yet" footer label on first open (savedAt=null branch)', () => {
+    it('a stored tile opens as saved, with when (not "Not saved yet")', () => {
+        const twoDaysAgo = new Date(Date.now() - 2 * 24 * 3600_000).toISOString();
         renderWithProviders(
             <ScratchPadEditor
                 open
                 onClose={vi.fn()}
-                tile={makeTile({ title: 'Fresh', body_md: '' })}
+                tile={makeTile({ title: 'Fresh', body_md: '', updated_at: twoDaysAgo })}
             />
         );
-        expect(screen.getByText('Not saved yet')).toBeInTheDocument();
+        expect(screen.getByText('Saved · 2d ago')).toBeInTheDocument();
+        expect(screen.queryByText('Not saved yet')).not.toBeInTheDocument();
     });
 
     it('flushAndClose: does NOT fire PATCH when content is unchanged (no-op close branch)', async () => {
