@@ -10,6 +10,7 @@ import swaggerUi from '@fastify/swagger-ui';
 import websocket from '@fastify/websocket';
 import { ATLAS_VERSION } from './config.js';
 import { settingsRoutes } from './routes/settings.js';
+import { configRepoRoutes } from './routes/config-repo.js';
 import { jiraRoutes } from './routes/jira.js';
 import { githubIssuesRoutes } from './routes/github-issues.js';
 import { gitlabIssuesRoutes } from './routes/gitlab-issues.js';
@@ -420,6 +421,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     await server.register(runnersRoutes);
     await server.register(onboardingRoutes);
     await server.register(settingsRoutes);
+    await server.register(configRepoRoutes);
     await server.register(jiraRoutes);
     await server.register(githubIssuesRoutes);
     await server.register(gitlabIssuesRoutes);

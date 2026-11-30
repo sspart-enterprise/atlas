@@ -76,6 +76,9 @@ const ACTIONS: AuditAction[] = [
     'log_sink.update',
     'log_sink.delete',
     'log_sink.test',
+    'config_repo.update',
+    'config_repo.backup',
+    'config_repo.restore',
 ];
 
 /** Local-day bounds as instants: `to` is the midnight after `toDay`, so the last day is included whole. */

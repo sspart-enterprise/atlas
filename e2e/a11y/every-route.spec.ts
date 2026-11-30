@@ -76,6 +76,7 @@ const ROUTES: Array<{ pattern: string; url: (ids: Ids) => string; signedOut?: bo
     { pattern: '/admin/teams', url: () => '/admin/teams' },
     { pattern: '/admin/sso', url: () => '/admin/sso' },
     { pattern: '/admin/email', url: () => '/admin/email' },
+    { pattern: '/admin/config-repo', url: () => '/admin/config-repo' },
     { pattern: '/admin/runners', url: () => '/admin/runners' },
     { pattern: '/admin/budgets', url: () => '/admin/budgets' },
     { pattern: '/admin/credentials', url: () => '/admin/credentials' },

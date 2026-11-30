@@ -15,6 +15,7 @@ import { checkInIfDue } from './license.js';
 import { onStepFinished, reconcileWorkflowRuns, tickWorkflowDispatch } from './workflow-engine.js';
 import type { TrackerBridge } from './tracker-common.js';
 import { pruneSamlCache } from './saml-cache.js';
+import { tickConfigRepo } from './config-repo.js';
 import { indexRunTranscript } from './transcript-search.js';
 
 // Single clock-driven poller. One setInterval ticks every minute on every
@@ -112,6 +113,9 @@ export async function tickAgentScheduler(): Promise<void> {
         const n = await pruneSamlCache();
         return ifAny(n, `pruned ${n} SAML cache row(s)`);
     });
+
+    // Late: a push to a slow git host never delays this minute's run work.
+    await runJob('config-repo', () => tickConfigRepo(now));
 
     // Last, so a slow or unreachable portal never delays this minute's work.
     await runJob('license', async () => {

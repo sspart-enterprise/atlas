@@ -540,6 +540,16 @@ export const UpdateEmailSettingsSchema = z
         message: 'A username and password need STARTTLS or TLS',
     });
 
+/** PUT /api/admin/config-repo (ADR 0056). A null `repo_url` turns the backup off. */
+export const UpdateConfigRepoSchema = z
+    .object({
+        repo_url: z.string().trim().min(1).max(2_000).nullable(),
+        credential_id: z.string().min(1).nullable(),
+        branch: z.string().trim().min(1).max(200).regex(/^[\w./-]+$/, 'Not a branch name'),
+        interval_minutes: z.number().int().min(5).max(10_080),
+    })
+    .strict();
+
 const logSinkCommon = {
     name: z.string().trim().min(1).max(100),
     ca_pem: z.string().max(20_000).nullable().optional(),

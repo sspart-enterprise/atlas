@@ -194,6 +194,16 @@ export interface OrgSettingsTable {
     azdo_token_enc: StrN;
     azdo_org_url: StrN;
     azdo_key_owner: StrN;
+    // Migration 042 — the config repo (ADR 0056): where the config is backed up, and the last outcome.
+    config_repo_url: StrN;
+    config_repo_credential_id: StrN;
+    config_repo_branch: Str;
+    config_repo_interval_minutes: Int;
+    config_repo_last_sync_at: TSn;
+    config_repo_last_ok: ColumnType<boolean | null, boolean | null | undefined, boolean | null | undefined>;
+    config_repo_last_message: StrN;
+    config_repo_last_commit: StrN;
+    config_repo_last_hash: StrN;
     created_at: CreatedAt;
     updated_at: UpdatedAt;
 }
