@@ -93,6 +93,36 @@ describe('AddRepoDialog', () => {
         });
     });
 
+    it('with GitHub connected: browses "My GitHub" and still links with the chosen credential', async () => {
+        let body: unknown;
+        server.use(
+            http.get(`${BASE}/me/connections`, () =>
+                HttpResponse.json([
+                    { provider: 'github', configured: true, connected: true, account_id: '1', account_name: 'ada', scopes: null, site_url: null, sites: [], connected_at: null },
+                ])
+            ),
+            http.get(`${BASE}/me/connections/github/repos`, () =>
+                HttpResponse.json({
+                    supported: true,
+                    repos: [{ owner: 'ada', name: 'engine', full_name: 'ada/engine', clone_url: 'https://github.com/ada/engine.git', default_branch: 'main', private: true }],
+                })
+            ),
+            http.post(`${BASE}/projects/p1/repos`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json(makeProjectRepo({ name: 'engine' }), { status: 201 });
+            })
+        );
+        const onClose = vi.fn();
+        renderWithProviders(<AddRepoDialog projectId="p1" onClose={onClose} />);
+        fireEvent.click(await screen.findByRole('button', { name: 'My GitHub' }));
+        fireEvent.click(await screen.findByRole('button', { name: /^engine/ }));
+        const link = screen.getByRole('button', { name: 'Link repo' });
+        await waitFor(() => expect(link).toBeEnabled());
+        fireEvent.click(link);
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(body).toMatchObject({ mode: 'link', repo_url: 'https://github.com/ada/engine.git', credential_id: 'cred-1' });
+    });
+
     it('names the credential picker and makes "manage in Settings" a real button', async () => {
         const onClose = await renderDialog();
         await screen.findByText(/My PAT/);

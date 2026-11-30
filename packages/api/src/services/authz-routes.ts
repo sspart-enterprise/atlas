@@ -482,6 +482,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/me/connections/:provider/start': 'user',
     'GET /api/me/connections/:provider/callback': 'user',
     'DELETE /api/me/connections/:provider': 'user',
+    'GET /api/me/connections/github/repos': 'user',
     'GET /api/admin/oauth-apps': 'org_admin',
     'PUT /api/admin/oauth-apps': orgAdminUser(noRunWrite),
     // The runner's owner's own GitHub grant (the configure wizard); a shared runner gets 404.

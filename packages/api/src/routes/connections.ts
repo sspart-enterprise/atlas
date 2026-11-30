@@ -13,6 +13,7 @@ import {
     updateOAuthApps,
 } from '../services/oauth-connections.js';
 import { auditFrom } from '../services/audit.js';
+import { listGithubReposWithToken } from '../services/git-providers/index.js';
 import { requireUser } from '../services/principal.js';
 import { readCookie } from '../services/sessions.js';
 import { ApiError } from '../utils/errors.js';
@@ -58,6 +59,14 @@ export async function connectionsRoutes(app: FastifyInstance) {
             req.log.warn({ provider, reason: err instanceof Error ? err.message : String(err) }, '[oauth] callback failed');
             return reply.header('set-cookie', clearFlowCookie()).redirect(`${SETTINGS}&error=oauth_failed`);
         }
+    });
+
+    // The Add repo picker's "My GitHub" view: the repos the caller's own grant sees.
+    app.get('/api/me/connections/github/repos', async (req, reply) => {
+        const token = await accessToken(requireUser(req).id, 'github');
+        if (!token) return reply.status(404).send({ error: 'Connect GitHub first in Settings → Connections', kind: 'not_found' });
+        const { q } = req.query as { q?: string };
+        return reply.send(await listGithubReposWithToken(token, (q ?? '').slice(0, 200)));
     });
 
     app.delete('/api/me/connections/:provider', async (req, reply) => {
