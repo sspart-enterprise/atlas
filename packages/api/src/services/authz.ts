@@ -169,13 +169,14 @@ export const spendWhere = workWhere;
 const ownedItemIds = (userId: string) => sql`select oi.id from items oi where oi.owner_user_id = ${userId}`;
 
 /**
- * Who an agent run is charged to (who triggered it, else its item's owner) and
+ * Who an agent run is charged to (who triggered it, else its item's owner, a
+ * sub-task with no owner following its Task) and
  * which project (its item's, else its own), for `workWhere`. `a` is the
  * agent_runs alias. The item FK (ON DELETE SET NULL) means a non-null item_id
  * always has its row.
  */
 export const runSpendCols = (a: string): [WorkOwner, WorkProject] => [
-    (u) => sql<boolean>`(${sql.raw(`${a}.triggered_by_user_id`)} = ${u} or (${sql.raw(`${a}.triggered_by_user_id`)} is null and ${sql.raw(`${a}.item_id`)} in (${ownedItemIds(u)})))`,
+    (u) => sql<boolean>`(${sql.raw(`${a}.triggered_by_user_id`)} = ${u} or (${sql.raw(`${a}.triggered_by_user_id`)} is null and (${sql.raw(`${a}.item_id`)} in (${ownedItemIds(u)}) or ${sql.raw(`${a}.item_id`)} in (select si.id from items si where si.owner_user_id is null and si.parent_id in (${ownedItemIds(u)})))))`,
     (ids) =>
         sql<boolean>`(${sql.raw(`${a}.item_id`)} in (select pi.id from items pi where pi.project_id in (${sql.join(ids)})) or (${sql.raw(`${a}.item_id`)} is null and ${sql.raw(`${a}.project_id`)} in (${sql.join(ids)})))`,
 ];

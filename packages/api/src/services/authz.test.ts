@@ -169,12 +169,12 @@ describe('work-scope predicates (ADR 0058)', () => {
         await run('r-item-owner', 't1', null, null); // nobody triggered it: its item's owner
         await run('r-trigger-wins', 't1', null, other); // who triggered it wins over the item's owner
         await run('r-mine-elsewhere', 't2', null, me);
-        await run('r-subtask-item', 's1', null, null); // the run's item's own owner (null here), not its parent's
+        await run('r-subtask-item', 's1', null, null); // an ownerless sub-task follows its Task (mine)
         await run('r-item-project', 't3', 'p1', other); // the item's project wins over the run's
         await run('r-run-project', null, 'p2', other); // no item: the run's own project
         await run('r-no-item-p1', null, 'p1', other);
         const runs = await db.selectFrom('agent_runs as a').select('a.id').where(workWhere(scope, ...runSpendCols('a'))).orderBy('a.id').execute();
-        expect(runs.map((r) => r.id)).toEqual(['r-item-owner', 'r-item-project', 'r-mine-elsewhere', 'r-run-project']);
+        expect(runs.map((r) => r.id)).toEqual(['r-item-owner', 'r-item-project', 'r-mine-elsewhere', 'r-run-project', 'r-subtask-item']);
 
         await testDb
             .insertInto('workflows')
