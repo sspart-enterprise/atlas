@@ -60,6 +60,9 @@ interface Props {
      * prop — a Task isn't a sensible `from` side for a `tested_by` edge.
      */
     allowAddTestLink?: boolean | undefined;
+    /** The page item's owner, for related rows with no owner of their own; defaults to the viewer. */
+    ownerName?: string | undefined;
+    ownerAccent?: string | undefined;
 }
 
 const PR_STATE_CHIP: Record<ExternalPrState, { label: string; bg: string; fg: string }> = {
@@ -92,6 +95,8 @@ export function RelatedItemsCard({
     agents: propAgents,
     onOpenPicker,
     allowAddTestLink,
+    ownerName: pageOwnerName,
+    ownerAccent: pageOwnerAccent,
 }: Props) {
     const navigate = useNavigate();
     // Only fetch links/agents when the parent did not pre-supply them.
@@ -139,8 +144,8 @@ export function RelatedItemsCard({
 
     const currentUser = useCurrentUser();
 
-    const ownerName = currentUser?.display_name ?? '';
-    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerName = pageOwnerName ?? currentUser?.display_name ?? '';
+    const ownerAccent = pageOwnerAccent ?? currentUser?.accent_color ?? ATLAS_PALETTE.slate;
 
     const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w] as const)), [agents]);
 

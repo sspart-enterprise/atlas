@@ -80,6 +80,26 @@ describe('RelatedItemsCard', () => {
         expect(screen.getByText('QA covers')).toBeInTheDocument();
     });
 
+    it('names the page owner, not the viewer, on a row with no reporter or assignee', async () => {
+        server.use(...defaultHandlers);
+        const links = [makeLink({ id: 12, relation_type: 'tested_by', short_id: 'ATL-5', title: 'QA twin' })];
+        renderWithProviders(
+            <RelatedItemsCard
+                issueType="sub_task"
+                issueId="S1"
+                relatedLinks={links}
+                agents={[]}
+                onOpenPicker={vi.fn()}
+                allowAddTestLink
+                ownerName="Tony Owner"
+                ownerAccent="#123456"
+            />
+        );
+        expect((await screen.findAllByText('Tony Owner')).length).toBeGreaterThan(0);
+        // Default signed-in user in mock-handlers.ts is "Ada".
+        expect(screen.queryByText('Ada')).not.toBeInTheDocument();
+    });
+
     it('renders the empty Tested-by state when allowAddTestLink + no rows', () => {
         renderWithProviders(
             <RelatedItemsCard
