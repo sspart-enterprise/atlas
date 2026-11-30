@@ -95,6 +95,8 @@ const TRUNCATE_TABLES = [
     'jira_issues',
     'jira_attachments',
     // Migration 010 — cascades from projects, but truncate runs before them.
+    // Migration 044 — members' own queries on personal sources.
+    'jira_user_queries',
     'jira_sources',
     // Migration 019 — GitHub Issues bridge.
     'github_issues',
@@ -154,6 +156,8 @@ const TRUNCATE_TABLES = [
     'chat_conversations',
     'user_memory',
     // Last: every personal/attribution column references it.
+    // Migration 043 — OAuth connections (ADR 0057).
+    'user_connections',
     'users',
 ] as const;
 
@@ -281,7 +285,8 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             slack_bot_token_enc=NULL, slack_app_token_enc=NULL, slack_team_name=NULL,
             teams_app_id=NULL, teams_app_password_enc=NULL, teams_tenant_id=NULL,
             config_repo_url=NULL, config_repo_credential_id=NULL, config_repo_branch=DEFAULT, config_repo_interval_minutes=DEFAULT,
-            config_repo_last_sync_at=NULL, config_repo_last_ok=NULL, config_repo_last_message=NULL, config_repo_last_commit=NULL, config_repo_last_hash=NULL
+            config_repo_last_sync_at=NULL, config_repo_last_ok=NULL, config_repo_last_message=NULL, config_repo_last_commit=NULL, config_repo_last_hash=NULL,
+            oauth_atlassian_client_id=NULL, oauth_atlassian_secret_enc=NULL, oauth_github_client_id=NULL, oauth_github_secret_enc=NULL
         WHERE id=1
     `.execute(db);
     // Reference data, not test data — see reseedCliModels above.

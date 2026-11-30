@@ -47,6 +47,7 @@ function mount(
     let current = { ...CONFIG, ...config };
     server.use(
         http.get(`${apiBase}/me/jira`, () => HttpResponse.json(current)),
+        http.get(`${apiBase}/me/connections`, () => HttpResponse.json([])),
         http.put(`${apiBase}/me/jira`, async ({ request }) => {
             const body = (await request.json()) as Partial<IJiraConfig>;
             onPut(body);

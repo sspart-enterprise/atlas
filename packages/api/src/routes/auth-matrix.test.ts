@@ -209,7 +209,7 @@ describe('authorization matrix', () => {
     const R = `${CANARY}-r`;
     const CS = `${CANARY}-cs`;
     const JA = `${CANARY}-ja`;
-    let ids: { comment: number; link: number; extLink: number };
+    let ids: { comment: number; link: number; extLink: number; jiraSource: number };
     let outsider: { user: { id: string }; cookie: string };
     let viewer: { user: { id: string }; cookie: string };
 
@@ -249,7 +249,12 @@ describe('authorization matrix', () => {
             .values({ item_id: T, link_kind: 'pull_request', url: `https://github.com/o/${CANARY}/pull/1` } as never)
             .returning('id')
             .executeTakeFirstOrThrow();
-        ids = { comment: Number(c.id), link: Number(l.id), extLink: Number(e.id) };
+        const js = await testDb
+            .insertInto('jira_sources')
+            .values({ project_id: P, jql: CANARY, repo_ids: '[]', personal: true })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+        ids = { comment: Number(c.id), link: Number(l.id), extLink: Number(e.id), jiraSource: js.id };
         await testDb
             .insertInto('jira_attachments')
             .values({ id: JA, jira_key: 'ZZ-1', item_id: T, filename: `${CANARY}.png` } as never)
@@ -281,6 +286,7 @@ describe('authorization matrix', () => {
             [/^\/api\/comments\/:id/, String(ids.comment)],
             [/^\/api\/cli\/sessions\/:id/, CS],
             [/^\/api\/jira-attachments\/:id/, JA],
+            [/^\/api\/jira\/sources\/:id/, String(ids.jiraSource)],
         ];
         const id = byPrefix.find(([re]) => re.test(url))?.[1] ?? 'x';
         return url
