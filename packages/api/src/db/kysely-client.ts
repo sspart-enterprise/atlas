@@ -21,6 +21,16 @@ function createPool(): pg.Pool {
     p.on('error', (err) => {
         process.stderr.write(`[db] idle connection lost: ${err.message}\n`);
     });
+    // The work-scope predicates (`coalesce((select …))` in services/authz.ts)
+    // inflate plan costs past jit_above_cost, so Postgres JIT-compiles ordinary
+    // list queries and spends 100–450 ms compiling to save a few. A SET (not the
+    // `options` startup parameter) so a session-mode pooler accepts it; it is
+    // queued ahead of the client's first query.
+    p.on('connect', (client) => {
+        client.query('SET jit = off').catch((err: Error) => {
+            process.stderr.write(`[db] SET jit = off failed: ${err.message}\n`);
+        });
+    });
     return p;
 }
 
