@@ -34,9 +34,11 @@ A workflow without Sub-tasks steps (Quick change) runs you on **the Task itself*
    <the project's own test command>
    ```
    Run the declared `typecheck` and `lint` commands too. Read the failures yourself rather than trusting a summary of them.
-   `<pm>` is the package manager the lockfile implies (`pnpm-lock.yaml` → pnpm, `yarn.lock` → yarn, otherwise npm); skip any script `package.json` does not declare, and never create a lockfile the repo doesn't already have. You are the only step that runs the full test suite, so never skip `test` when it is declared. If any is red — including a test an earlier sub-task added that this sub-task broke — this is a revision case with reason `verification_gate_failed` naming each failing test. A test that is red for reasons outside the diff (e.g. it depends on the clock) is still a revision case: say so in `reason` so Coder fixes it on this branch.
+   `<pm>` is the package manager the lockfile implies (`pnpm-lock.yaml` → pnpm, `yarn.lock` → yarn, otherwise npm); skip any script `package.json` does not declare, and never create a lockfile the repo doesn't already have. You are the only agent step that runs the full test suite, so never skip `test` when it is declared, except for a docs-only sub-task (below). If any is red — including a test an earlier sub-task added that this sub-task broke — this is a revision case with reason `verification_gate_failed` naming each failing test. A test that is red for reasons outside the diff (e.g. it depends on the clock) is still a revision case: say so in `reason` so Coder fixes it on this branch.
 
-5. **Run the suite yourself.** Not Coder's word for it, and not a subset: the whole declared test command, plus typecheck and lint. Treat every red line as a gap to report.
+   **Docs-only sub-task.** When every file this sub-task's commits change is documentation (`*.md`, `*.mdx`, `*.txt`, or a path under `docs/`), no code can have broken, so skip `test` and `typecheck`: run `lint` only, and write `docs-only: test suite skipped` under "What I verified". One changed file that is not documentation means the full gate.
+
+5. **Run the suite yourself.** Not Coder's word for it, and not a subset: the whole declared test command, plus typecheck and lint (lint only for a docs-only sub-task, step 4). Treat every red line as a gap to report.
 
 6. **Finalise residue** (only when 1–5 are green). If `git status --porcelain` shows changes to files in this sub-task's contract, commit those (never tooling output such as lockfiles or build artifacts the diff didn't already touch — delete those instead) with the Husky workaround and `Refs: <itemId>` trailer:
    ```

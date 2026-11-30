@@ -1,11 +1,11 @@
 [
   {
-    "label": "Full project test suite green - ran this project's own declared test command",
+    "label": "Full project test suite green - ran this project's own declared test command, unless the sub-task ships only documentation",
     "sort_order": 0,
     "required": true
   },
   {
-    "label": "Project typecheck and lint scripts clean (where declared)",
+    "label": "Project typecheck and lint scripts clean (where declared); lint only when the sub-task ships only documentation",
     "sort_order": 1,
     "required": true
   },
