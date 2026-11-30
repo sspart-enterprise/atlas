@@ -17,6 +17,7 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IUser, OrgRole } from '@atlas/shared';
+import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
@@ -148,6 +149,7 @@ function SetPasswordDialog({ u, onClose }: { u: IUser; onClose: () => void }) {
 function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
     const update = useUpdateUser();
     const [settingPassword, setSettingPassword] = useState(false);
+    const [confirmSelfDemote, setConfirmSelfDemote] = useState(false);
     const active = u.status === 'active';
     return (
         <TableRow data-testid={`user-row-${u.email}`}>
@@ -163,9 +165,12 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
                     size="small"
                     value={u.org_role}
                     disabled={update.isPending}
-                    onChange={(e) =>
-                        update.mutate({ id: u.id, org_role: e.target.value as OrgRole })
-                    }
+                    onChange={(e) => {
+                        const role = e.target.value as OrgRole;
+                        // Demoting yourself locks you out of Admin at once: ask first.
+                        if (u.id === me.id && role !== 'admin') setConfirmSelfDemote(true);
+                        else update.mutate({ id: u.id, org_role: role });
+                    }}
                     slotProps={{ htmlInput: { 'aria-label': `Org role for ${u.display_name}` } }}
                 >
                     <MenuItem value="member">Member</MenuItem>
@@ -208,6 +213,18 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
                 {settingPassword && (
                     <SetPasswordDialog u={u} onClose={() => setSettingPassword(false)} />
                 )}
+                <ConfirmActionModal
+                    open={confirmSelfDemote}
+                    title="Remove your own admin role?"
+                    body="You lose access to Admin as soon as this saves. Only another admin can give it back."
+                    confirmLabel="Make me a member"
+                    tone="destructive"
+                    onCancel={() => setConfirmSelfDemote(false)}
+                    onConfirm={() => {
+                        setConfirmSelfDemote(false);
+                        update.mutate({ id: u.id, org_role: 'member' });
+                    }}
+                />
                 {u.id !== me.id && (
                     <Button
                         size="small"

@@ -9,7 +9,7 @@ describe('ProjectsEmptyState', () => {
     it('renders and fires the New Project CTA', async () => {
         const onNewProject = vi.fn();
         renderWithProviders(<ProjectsEmptyState onNewProject={onNewProject} />);
-        expect(screen.getByText(/No projects yet/)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: /No projects yet/ })).toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: /New Project/ }));
         expect(onNewProject).toHaveBeenCalled();
     });

@@ -68,6 +68,29 @@ describe('AdminUsers — managing people', () => {
         expect(await within(row).findByText('At least one admin must remain')).toBeInTheDocument();
     });
 
+    it('asks before an admin demotes themselves; Cancel sends nothing', async () => {
+        let sent: unknown = null;
+        server.use(
+            http.patch(`${BASE}/admin/users/u-admin`, async ({ request }) => {
+                sent = await request.json();
+                return HttpResponse.json({ ...me, org_role: 'member' });
+            }),
+        );
+        mount([me, gone]);
+        const row = await screen.findByTestId('user-row-ada@x.io');
+        await userEvent.click(within(row).getAllByRole('combobox')[0]!);
+        await userEvent.click(screen.getByRole('option', { name: 'Member' }));
+        const dialog = await screen.findByRole('dialog', { name: /remove your own admin role/i });
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(sent).toBeNull();
+
+        await userEvent.click(within(row).getAllByRole('combobox')[0]!);
+        await userEvent.click(screen.getByRole('option', { name: 'Member' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Make me a member' }));
+        await waitFor(() => expect(sent).toEqual({ org_role: 'member' }));
+    });
+
     it('adds an admin with a password, closes the dialog, and Cancel clears the form', async () => {
         let sent: unknown = null;
         server.use(

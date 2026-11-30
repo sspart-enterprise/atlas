@@ -24,6 +24,7 @@ export function ProjectsEmptyState({ onNewProject }: IProjectsEmptyStateProps) {
     const noCredentials = (credentials?.length ?? 0) === 0;
     return (
         <HeroEmptyState
+            titleComponent="h1"
             icon={
                 <FolderOpenRounded sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 28 }} />
             }
