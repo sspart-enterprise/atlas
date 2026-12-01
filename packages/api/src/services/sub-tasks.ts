@@ -102,6 +102,8 @@ export const subTasksService = {
             'acceptance_criteria',
             'priority',
         ], actorAgentId);
+        // Others viewing this sub-task refetch it (as the Task update does).
+        broadcastSSE({ type: 'counts_changed', issueType: 'sub_task', issueId: id }, itemScope(id));
         return (await this.get(id))!;
     },
 

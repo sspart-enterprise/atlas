@@ -39,6 +39,7 @@ vi.mock('./events-log.js', () => {
 });
 
 import { subTasksService } from './sub-tasks.js';
+import { broadcastSSE } from '../routes/events.js';
 import { eventsLog } from './events-log.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
@@ -126,6 +127,10 @@ describe('subTasksService', () => {
             expect(after.title).toBe('New');
             expect(eventsLog.record).toHaveBeenCalledWith(
                 expect.objectContaining({ field: 'title' }),
+            );
+            expect(broadcastSSE).toHaveBeenCalledWith(
+                { type: 'counts_changed', issueType: 'sub_task', issueId: t.id },
+                expect.anything(),
             );
         });
 
