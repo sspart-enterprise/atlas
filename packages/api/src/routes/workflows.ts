@@ -46,6 +46,11 @@ function parseBody<T>(schema: { safeParse: (v: unknown) => { success: true; data
     return parsed.data;
 }
 
+// Only a person in person: an agent run must not become who a schedule acts for.
+function personOf(req: FastifyRequest): string | null {
+    return req.principal?.kind === 'user' ? req.principal.user.id : null;
+}
+
 function mapStartError(err: unknown): never {
     if (err instanceof WorkflowStartError) {
         const status = err.code === 'not_found' ? 404 : err.code === 'conflict' ? 409 : 400;
@@ -186,7 +191,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
 
     app.post('/api/workflows', async (req, reply) => {
         const input = parseBody(CreateWorkflowSchema, req.body);
-        const wf = await workflowsService.create(input);
+        const wf = await workflowsService.create(input, undefined, personOf(req));
         await auditFrom(req, 'workflow.create', { type: 'workflow', id: wf.id }, { name: wf.name });
         return reply.status(201).send(wf);
     });
@@ -228,7 +233,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
     app.patch('/api/workflows/:id', async (req, reply) => {
         const { id } = req.params as { id: string };
         const patch = parseBody(UpdateWorkflowSchema, req.body);
-        const wf = await workflowsService.update(id, patch);
+        const wf = await workflowsService.update(id, patch, personOf(req));
         await auditFrom(req, 'workflow.update', { type: 'workflow', id }, { fields: Object.keys(patch).filter((k) => k !== 'base_updated_at').sort() });
         return reply.send(wf);
     });

@@ -85,6 +85,7 @@ vi.mock('./external-notifications.js', () => ({
 }));
 
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { createTestUser } from '../../tests/_auth.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import {
     cancelWorkflowRun,
@@ -1019,6 +1020,34 @@ describe('workflow engine — delivery modes', () => {
         expect(await runOf(runId)).toMatchObject({ status: 'completed', pr_url: 'https://github.com/o/r/pull/7' });
         const title = (git.openPullRequest.mock.calls[0] as unknown as [{ title: string }])[0].title;
         expect(title).toContain('Readiness scan');
+    });
+
+    it('a scheduled project run acts for whoever enabled the schedule; a run started by hand does not inherit them', async () => {
+        const { user } = await createTestUser({ org_role: 'member' });
+        await testDb
+            .insertInto('workflows')
+            .values({
+                id: 'wf-digest',
+                project_id: 'p1',
+                name: 'Digest',
+                input_kind: 'none',
+                trigger: 'schedule',
+                cron_expr: '0 9 * * *',
+                next_run_at: new Date(Date.now() - 60_000).toISOString(),
+                run_as_user_id: user.id,
+                graph: JSON.stringify({
+                    nodes: [node('start', 'start'), node('scout', 'agent', { agent_id: 'agent-coder' }), node('end', 'end')],
+                    edges: [edge('start', 'scout'), edge('scout', 'end')],
+                }),
+            } as never)
+            .execute();
+        expect(await tickWorkflowDispatch()).toBe(1);
+        const fired = await testDb.selectFrom('workflow_runs').select('started_by_user_id').where('workflow_id', '=', 'wf-digest').executeTakeFirstOrThrow();
+        expect(fired.started_by_user_id).toBe(user.id);
+        await finishStep('completed', 'done');
+
+        const byHand = await startWorkflowRun('wf-digest', null);
+        expect((await runOf(byHand)).started_by_user_id).toBeNull();
     });
 
     it('a scheduled Task workflow drains the Tasks ready at its fire, up to its parallel limit', async () => {

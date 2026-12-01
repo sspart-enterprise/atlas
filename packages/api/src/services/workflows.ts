@@ -288,7 +288,8 @@ export const workflowsService = {
      */
     async create(
         input: CreateWorkflowInput,
-        provenance?: { source_id: string; pulled_version: number }
+        provenance?: { source_id: string; pulled_version: number },
+        runAsUserId: string | null = null
     ): Promise<IWorkflow> {
         const graph = input.graph ?? emptyGraph();
         const base = {
@@ -340,6 +341,8 @@ export const workflowsService = {
                 schedule_time_of_day: input.schedule_time_of_day ?? null,
                 schedule_weekday: input.schedule_weekday ?? null,
                 ...schedule,
+                // A scheduled run has no Task owner, so it acts for whoever set it up.
+                run_as_user_id: runAsUserId,
                 marketplace_source_id: provenance?.source_id ?? null,
                 marketplace_pulled_version: provenance?.pulled_version ?? null,
                 // MUST come from the DB clock, not JS. `updated_at` is written by
@@ -354,7 +357,7 @@ export const workflowsService = {
         return (await this.get(id)) as IWorkflow;
     },
 
-    async update(id: string, input: UpdateWorkflowInput): Promise<IWorkflow> {
+    async update(id: string, input: UpdateWorkflowInput, runAsUserId: string | null = null): Promise<IWorkflow> {
         const { base_updated_at: base, ...patch } = input;
         const current = await this.get(id);
         if (!current) throw new ApiError('not_found', 'Workflow not found', 404);
@@ -366,12 +369,15 @@ export const workflowsService = {
         assertDeliveryRules(merged);
         const schedule = await resolveSchedule(merged);
         const { graph, ...scalars } = patch;
+        // Whoever switches it on or changes when it fires is who its scheduled runs act for.
+        const firing = ['status', 'trigger', 'schedule_preset', 'schedule_time_of_day', 'schedule_weekday', 'cron_expr'].some((k) => k in defined);
         const r = await db
             .updateTable('workflows')
             .set({
                 ...scalars,
                 ...(graph ? { graph: JSON.stringify(graph) } : {}),
                 ...schedule,
+                ...(runAsUserId && firing ? { run_as_user_id: runAsUserId } : {}),
             })
             .where('id', '=', id)
             // Compared in the UPDATE, so two saves racing cannot both pass. The API
