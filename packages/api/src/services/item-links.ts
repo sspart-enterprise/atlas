@@ -2,6 +2,8 @@ import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { getItem } from './items.js';
 import { eventsLog } from './events-log.js';
+import { broadcastSSE } from '../routes/events.js';
+import { itemScope } from './sse-streams.js';
 import type { ItemRelation, ItemType } from '../db/types.js';
 import type { IssueStatus } from '@atlas/shared';
 
@@ -34,6 +36,9 @@ async function recordLinkEvent(
             detail: `${relation} ← ${fromId}`,
         }),
     ]);
+    // Tabs open on either item refetch their Related items and blockers.
+    const items = await db.selectFrom('items').select(['id', 'type']).where('id', 'in', [fromId, toId]).execute();
+    for (const i of items) broadcastSSE({ type: 'counts_changed', issueType: i.type, issueId: i.id }, itemScope(i.id));
 }
 
 interface IItemLink {

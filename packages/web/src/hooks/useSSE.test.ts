@@ -259,6 +259,7 @@ describe('useSSE', () => {
         // A comment (yours from another tab, or an agent's note) appears without a reload.
         expect(keys).toContainEqual(['comments']);
         expect(keys).toContainEqual(['activity']);
+        expect(keys).toContainEqual(['issue-links']);
     });
 
     // One agent step emits several events naming the same keys. They go out

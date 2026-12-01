@@ -164,6 +164,8 @@ export function useSSE() {
                 // An open item's conversation and activity log (comments, agent notes).
                 invalidate(['comments']);
                 invalidate(['activity']);
+                // Its Related items card (links and blockers).
+                invalidate(['issue-links']);
                 // The same event reports the `agents` and `projects` badge
                 // counts, but neither list query was invalidated — so a
                 // marketplace install (which broadcasts this) left an open
